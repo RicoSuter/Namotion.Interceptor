@@ -9,26 +9,64 @@ namespace HomeBlaze.Installation
         public System.TimeSpan? RetryAfter { get; }
     }
     [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
+    [HomeBlaze.Abstractions.Attributes.SubjectIcon("Tab")]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.Description("Open browser tab of this installation")]
+    [System.ComponentModel.DisplayName("Circuit")]
+    public class HomeBlazeCircuit : HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Messaging.INotificationPublisher, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public HomeBlazeCircuit() { }
+        public HomeBlazeCircuit(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.State("Client", Position=2)]
+        [HomeBlaze.Abstractions.Attributes.SubjectPath(typeof(HomeBlaze.Installation.HomeBlazeClient))]
+        public string? ClientPath { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=3)]
+        public System.DateTimeOffset ConnectedAt { get; }
+        public string? IconColor { get; }
+        public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=1)]
+        public string Id { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=4)]
+        [System.ComponentModel.Category("Network")]
+        public string? IpAddress { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=5)]
+        [System.ComponentModel.Category("Network")]
+        public string? UserAgent { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Names the browser of this tab, which keeps it when the browser closes.", Icon="Edit", Position=1, Title="Name browser")]
+        public System.Threading.Tasks.Task RenameAsync(string name, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task<HomeBlaze.Abstractions.Messaging.NotificationResult> SendNotificationAsync(HomeBlaze.Abstractions.Messaging.Notification notification, System.Threading.CancellationToken cancellationToken) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("Devices")]
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    [System.ComponentModel.Description("Browser connected to this installation, which shows notifications as a dialog")]
+    [System.ComponentModel.Description("Named browser of this installation, which shows notifications as a dialog")]
     [System.ComponentModel.DisplayName("Client")]
     public class HomeBlazeClient : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Messaging.INotificationPublisher, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public HomeBlazeClient() { }
         public HomeBlazeClient(Namotion.Interceptor.IInterceptorSubjectContext context) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=4)]
-        public int ConnectionCount { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public int CircuitCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=6)]
+        public System.Collections.Generic.Dictionary<string, HomeBlaze.Installation.HomeBlazeCircuit> Circuits { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? IconColor { get; }
         public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=1)]
         public string Id { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=3)]
-        public bool IsConnected { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=2)]
         [Namotion.Interceptor.Attributes.Derived]
-        public bool IsNamed { get; }
+        public bool IsConnected { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=5)]
         public System.DateTimeOffset? LastConnected { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -40,7 +78,7 @@ namespace HomeBlaze.Installation
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Description="Removes the name of this client; its open tabs become anonymous clients again.", Icon="Delete", Position=2, RequiresConfirmation=true, Title="Forget")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Removes this client; its open tabs become anonymous.", Icon="Delete", Position=2, RequiresConfirmation=true, Title="Forget")]
         public System.Threading.Tasks.Task ForgetAsync(System.Threading.CancellationToken cancellationToken) { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
@@ -59,7 +97,7 @@ namespace HomeBlaze.Installation
     [System.ComponentModel.DisplayName("Installation")]
     public class HomeBlazeInstallation : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
-        public HomeBlazeInstallation(Microsoft.Extensions.Hosting.IHostEnvironment hostEnvironment, System.Net.Http.IHttpClientFactory httpClientFactory, HomeBlaze.Services.DeveloperModeService developerModeService, HomeBlaze.Services.Clients.ClientConnectionService clientConnectionService, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Installation.HomeBlazeInstallation> logger) { }
+        public HomeBlazeInstallation(Microsoft.Extensions.Hosting.IHostEnvironment hostEnvironment, System.Net.Http.IHttpClientFactory httpClientFactory, HomeBlaze.Services.DeveloperModeService developerModeService, HomeBlaze.Services.Clients.ClientCircuitService clientCircuitService, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Installation.HomeBlazeInstallation> logger) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=404)]
         [System.ComponentModel.Category("Build")]
         public string? Branch { get; }
@@ -72,6 +110,9 @@ namespace HomeBlaze.Installation
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=401)]
         [System.ComponentModel.Category("Build")]
         public HomeBlaze.Installation.InstallationChannel Channel { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=447)]
+        [System.ComponentModel.Category("Runtime")]
+        public System.Collections.Generic.Dictionary<string, HomeBlaze.Installation.HomeBlazeCircuit> Circuits { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public System.Collections.Generic.Dictionary<string, HomeBlaze.Installation.HomeBlazeClient> Clients { get; set; }
         [HomeBlaze.Abstractions.Attributes.State(Position=402)]
