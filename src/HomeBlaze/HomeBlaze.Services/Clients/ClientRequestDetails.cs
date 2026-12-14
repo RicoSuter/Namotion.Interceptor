@@ -39,19 +39,11 @@ public sealed record ClientRequestDetails(string? IpAddress, string? UserAgent)
             return null;
         }
 
-        var needsCleaning = userAgent.Length > MaximumUserAgentLength;
-        if (!needsCleaning)
-        {
-            foreach (var character in userAgent)
-            {
-                if (char.IsControl(character))
-                {
-                    needsCleaning = true;
-                    break;
-                }
-            }
-        }
-
+        // The two ranges are exactly the characters for which char.IsControl is true.
+        var span = userAgent.AsSpan();
+        var needsCleaning = userAgent.Length > MaximumUserAgentLength
+            || span.ContainsAnyInRange('\0', '\x1F')
+            || span.ContainsAnyInRange('\x7F', '\x9F');
         if (!needsCleaning)
         {
             return userAgent;

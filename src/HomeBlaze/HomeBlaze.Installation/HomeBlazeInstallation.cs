@@ -340,7 +340,8 @@ public partial class HomeBlazeInstallation : BackgroundService,
         {
             _developerModeService.OnChange += RefreshDeveloperMode;
             _clientCircuitService.Changed += OnClientCircuitsChanged;
-            renameRegistration = _clientCircuitService.SetRenameHandler(RenameCircuitAsync);
+            renameRegistration = _clientCircuitService.SetRenameHandler(
+                (openCircuit, name, cancellationToken) => NameCircuitAsync(openCircuit.CircuitId, name, cancellationToken));
 
             // Read after subscribing, so a change in between is not missed.
             RefreshDeveloperMode();

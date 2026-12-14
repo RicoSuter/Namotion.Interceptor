@@ -10,7 +10,7 @@ public partial class HomeBlazeInstallation
     /// <summary>
     /// The open circuits by id, one per browser tab, anonymous or of a named client.
     /// </summary>
-    [State(Position = 441)]
+    [State(Position = 447)]
     [Category("Runtime")]
     public partial Dictionary<string, HomeBlazeCircuit> Circuits { get; internal set; }
 
@@ -27,27 +27,27 @@ public partial class HomeBlazeInstallation
     }
 
     /// <summary>
-    /// Keeps the existing circuit of each open connection and creates one for a new connection.
+    /// Keeps the existing circuit of each open circuit and creates one for a new open circuit.
     /// </summary>
-    private Dictionary<string, HomeBlazeCircuit> CreateCircuits(ImmutableArray<ClientCircuit> connections)
+    private Dictionary<string, HomeBlazeCircuit> CreateCircuits(ImmutableArray<ClientCircuit> openCircuits)
     {
         var currentCircuits = Circuits;
-        var nextCircuits = new Dictionary<string, HomeBlazeCircuit>(connections.Length);
-        foreach (var connection in connections)
+        var nextCircuits = new Dictionary<string, HomeBlazeCircuit>(openCircuits.Length);
+        foreach (var openCircuit in openCircuits)
         {
-            if (!currentCircuits.TryGetValue(connection.CircuitId, out var circuit))
+            if (!currentCircuits.TryGetValue(openCircuit.CircuitId, out var circuit))
             {
                 circuit = new HomeBlazeCircuit
                 {
-                    Id = connection.CircuitId,
-                    ConnectedAt = connection.ConnectedAt,
-                    IpAddress = connection.IpAddress,
-                    UserAgent = connection.UserAgent,
+                    Id = openCircuit.CircuitId,
+                    ConnectedAt = openCircuit.ConnectedAt,
+                    IpAddress = openCircuit.IpAddress,
+                    UserAgent = openCircuit.UserAgent,
                     Installation = this
                 };
             }
 
-            nextCircuits[connection.CircuitId] = circuit;
+            nextCircuits[openCircuit.CircuitId] = circuit;
         }
 
         return nextCircuits;
@@ -58,31 +58,31 @@ public partial class HomeBlazeInstallation
     /// </summary>
     private static void UpdateClientCircuits(
         Dictionary<string, HomeBlazeClient> clients,
-        ImmutableArray<ClientCircuit> connections,
-        HomeBlazeClient?[] clientOfConnection,
+        ImmutableArray<ClientCircuit> openCircuits,
+        HomeBlazeClient?[] clientOfOpenCircuit,
         Dictionary<string, HomeBlazeCircuit> circuits)
     {
         foreach (var client in clients.Values)
         {
-            if (!HasSameCircuits(client, connections, clientOfConnection, circuits))
+            if (!HasSameCircuits(client, openCircuits, clientOfOpenCircuit, circuits))
             {
-                client.Circuits = CreateClientCircuits(client, connections, clientOfConnection, circuits);
+                client.Circuits = CreateClientCircuits(client, openCircuits, clientOfOpenCircuit, circuits);
             }
         }
     }
 
     private static Dictionary<string, HomeBlazeCircuit> CreateClientCircuits(
         HomeBlazeClient client,
-        ImmutableArray<ClientCircuit> connections,
-        HomeBlazeClient?[] clientOfConnection,
+        ImmutableArray<ClientCircuit> openCircuits,
+        HomeBlazeClient?[] clientOfOpenCircuit,
         Dictionary<string, HomeBlazeCircuit> circuits)
     {
         var clientCircuits = new Dictionary<string, HomeBlazeCircuit>();
-        for (var index = 0; index < connections.Length; index++)
+        for (var index = 0; index < openCircuits.Length; index++)
         {
-            if (ReferenceEquals(clientOfConnection[index], client))
+            if (ReferenceEquals(clientOfOpenCircuit[index], client))
             {
-                var circuitId = connections[index].CircuitId;
+                var circuitId = openCircuits[index].CircuitId;
                 clientCircuits[circuitId] = circuits[circuitId];
             }
         }
@@ -91,24 +91,24 @@ public partial class HomeBlazeInstallation
     }
 
     /// <summary>
-    /// Returns whether the circuits of the client are exactly the circuits of the connections that belong to it.
+    /// Returns whether the circuits of the client are exactly the circuits of the open circuits that belong to it.
     /// </summary>
     private static bool HasSameCircuits(
         HomeBlazeClient client,
-        ImmutableArray<ClientCircuit> connections,
-        HomeBlazeClient?[] clientOfConnection,
+        ImmutableArray<ClientCircuit> openCircuits,
+        HomeBlazeClient?[] clientOfOpenCircuit,
         Dictionary<string, HomeBlazeCircuit> circuits)
     {
         var currentCircuits = client.Circuits;
         var count = 0;
-        for (var index = 0; index < connections.Length; index++)
+        for (var index = 0; index < openCircuits.Length; index++)
         {
-            if (!ReferenceEquals(clientOfConnection[index], client))
+            if (!ReferenceEquals(clientOfOpenCircuit[index], client))
             {
                 continue;
             }
 
-            var circuitId = connections[index].CircuitId;
+            var circuitId = openCircuits[index].CircuitId;
             if (!currentCircuits.TryGetValue(circuitId, out var current) || !ReferenceEquals(current, circuits[circuitId]))
             {
                 return false;
@@ -121,35 +121,35 @@ public partial class HomeBlazeInstallation
     }
 
     /// <summary>
-    /// Links the circuit and its connection to the named client of the connection, or to none, and queues the token
-    /// of the client for a browser that does not store it yet.
+    /// Links the circuit and its open circuit to the named client of the open circuit, or to none, and queues the
+    /// token of the client for a browser that does not store it yet.
     /// </summary>
     private static void UpdateCircuit(
-        ClientCircuit connection,
+        ClientCircuit openCircuit,
         HomeBlazeCircuit circuit,
         HomeBlazeClient? client,
-        ref List<(ClientCircuit Connection, string Token)>? tokensToStore)
+        ref List<(ClientCircuit OpenCircuit, string Token)>? tokensToStore)
     {
         circuit.SetClient(client);
         if (client is null)
         {
             // An anonymous tab keeps its own circuit id as client id, which no notification of a named client matches.
-            connection.Assign(connection.CircuitId, string.Empty);
+            openCircuit.Assign(openCircuit.CircuitId, string.Empty);
             return;
         }
 
-        connection.Assign(client.Id, client.Name);
-        if (client.LastConnected is not { } lastConnected || connection.ConnectedAt > lastConnected)
+        openCircuit.Assign(client.Id, client.Name);
+        if (client.LastConnected is not { } lastConnected || openCircuit.ConnectedAt > lastConnected)
         {
-            client.LastConnected = connection.ConnectedAt;
+            client.LastConnected = openCircuit.ConnectedAt;
         }
 
         var tokenHash = client.TokenHash;
         var token = tokenHash is null ? null : client.GetIssuedToken(tokenHash);
-        if (token is not null && connection.CookieTokenHash != tokenHash)
+        if (token is not null && openCircuit.CookieTokenHash != tokenHash)
         {
-            connection.CookieTokenHash = tokenHash;
-            (tokensToStore ??= []).Add((connection, token));
+            openCircuit.CookieTokenHash = tokenHash;
+            (tokensToStore ??= []).Add((openCircuit, token));
         }
     }
 

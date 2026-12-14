@@ -22,7 +22,6 @@ namespace HomeBlaze.Installation
         public string? ClientPath { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=3)]
         public System.DateTimeOffset ConnectedAt { get; }
-        [Namotion.Interceptor.Attributes.Derived]
         public string? IconColor { get; }
         public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=1)]
@@ -111,7 +110,7 @@ namespace HomeBlaze.Installation
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=401)]
         [System.ComponentModel.Category("Build")]
         public HomeBlaze.Installation.InstallationChannel Channel { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=441)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=447)]
         [System.ComponentModel.Category("Runtime")]
         public System.Collections.Generic.Dictionary<string, HomeBlaze.Installation.HomeBlazeCircuit> Circuits { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]

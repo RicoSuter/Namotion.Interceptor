@@ -69,9 +69,7 @@ public partial class HomeBlazeCircuit :
     {
         get
         {
-            // The client is a field, so only the client path, which changes with it, tracks a new client; the reconcile
-            // recalculates the title for a change the path does not show, such as without a path resolver.
-            _ = ClientPath;
+            // The client is a field, so SetClient recalculates the title for a new client.
             var shortId = Id[..Math.Min(4, Id.Length)];
             return Client is { } client ? $"{client.Name} ({shortId}…)" : $"Anonymous ({shortId}…)";
         }
@@ -79,7 +77,6 @@ public partial class HomeBlazeCircuit :
 
     public string IconName => "Tab";
 
-    [Derived]
     public string? IconColor => "Success";
 
     public HomeBlazeCircuit()
