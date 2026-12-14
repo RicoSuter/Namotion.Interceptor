@@ -32,11 +32,32 @@ NUT must run on a host that is wired to the UPS, such as a Raspberry Pi or a ser
 
 `upsd` has no authentication for reads, so HomeBlaze needs no entry in `upsd.users` and sends no user name or password. Access is controlled only by the `LISTEN` address in `upsd.conf` and by a firewall: restrict port 3493 so that only HomeBlaze can reach it. The protocol is unencrypted, so anyone on the network path can read the UPS values.
 
-The values are not authenticated either. Anyone who can answer on the network path, or pose as the `upsd` host, can forge them, for example report "on battery" or "battery low". When automations act on these values, use the [Docker Compose setup](#setup-with-docker-compose) or a dedicated network segment between HomeBlaze and `upsd`. HomeBlaze bounds what it accepts from the server (the number of UPS and variables, the size of a reply and the length of text values), but it cannot tell a forged value from a real one.
+The values are not authenticated either. Anyone who can answer on the network path, or pose as the `upsd` host, can forge them, for example report "on battery" or "battery low". When automations act on these values, run NUT on the same host as HomeBlaze (see below) or use a dedicated network segment between HomeBlaze and `upsd`. HomeBlaze bounds what it accepts from the server (the number of UPS and variables, the size of a reply and the length of text values), but it cannot tell a forged value from a real one.
+
+## Setup on the Same Host as HomeBlaze
+
+When the UPS is wired to the host that runs HomeBlaze, keep `upsd` on the loopback address so that nothing else on the network can reach it. This works when HomeBlaze runs directly on the host or in a container with `network_mode: host` (which HomeBlaze uses for the discovery of devices such as Hue bridges).
+
+1. Install the NUT server from the distribution, for example `sudo apt install nut-server` on Debian or Ubuntu. The package also installs udev rules that give the `nut` user access to supported USB UPS. A UPS that was plugged in before the install gets the access only after it is plugged in again or after `sudo udevadm trigger --subsystem-match=usb --action=add`.
+2. Set `MODE=netserver` in `/etc/nut/nut.conf`.
+3. Define the UPS in `/etc/nut/ups.conf`, for example:
+
+   ```ini
+   [ups]
+       driver = usbhid-ups
+       port = auto
+       desc = "UPS"
+   ```
+
+4. Set `LISTEN 127.0.0.1 3493` in `/etc/nut/upsd.conf`.
+5. Restart the services, for example `sudo systemctl restart nut-driver-enumerator.service nut-server.service`, and check with `upsc ups@127.0.0.1` that the values appear.
+6. In HomeBlaze, set `HostAddress` to `localhost` and `Port` to 3493.
+
+A HomeBlaze container on a bridge network cannot reach the host's loopback address; use the [Docker Compose setup](#setup-with-docker-compose) there instead.
 
 ## Setup with Docker Compose
 
-When HomeBlaze runs in Docker Compose on the host that is wired to the UPS, run NUT as a second service in the same compose file. HomeBlaze then reaches `upsd` by its service name over the internal compose network, and port 3493 is never published to the network, which avoids the missing authentication and encryption entirely.
+When HomeBlaze runs in Docker Compose on the host that is wired to the UPS, run NUT as a second service in the same compose file. HomeBlaze then reaches `upsd` by its service name over the internal compose network, and port 3493 is never published to the network, which avoids the missing authentication and encryption entirely. A HomeBlaze container with `network_mode: host` cannot use service names; publish the port on the loopback address only (`ports: ["127.0.0.1:3493:3493"]`) and set `HostAddress` to `localhost` instead.
 
 ```yaml
 services:
