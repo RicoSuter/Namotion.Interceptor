@@ -15,7 +15,9 @@ public static class HistoryIntegralUnits
         (StateUnit.Kilowatt, StateUnit.KilowattHour),
         (StateUnit.VoltAmpere, StateUnit.VoltAmpereHour),
         (StateUnit.VoltAmpereReactive, StateUnit.VoltAmpereReactiveHour),
-        (StateUnit.Ampere, StateUnit.AmpereHour)
+        (StateUnit.Ampere, StateUnit.AmpereHour),
+        (StateUnit.MillimeterPerHour, StateUnit.Millimeter),
+        (StateUnit.KilometerPerHour, StateUnit.Kilometer)
     ];
 
     /// <summary>

@@ -825,7 +825,8 @@ public class GetPropertyHistoryToolTests
 
         // Assert
         var series = json.GetProperty("series");
-        const string expected = "Integral requires a property in Watt, Kilowatt, VoltAmpere, VoltAmpereReactive or Ampere that is " +
+        const string expected = "Integral requires a property in Watt, Kilowatt, VoltAmpere, VoltAmpereReactive, Ampere, MillimeterPerHour or " +
+            "KilometerPerHour that is " +
             "not cumulative (the unit and IsCumulative of its State attribute).";
         Assert.Equal(expected, series.GetProperty("/Power").GetProperty("error").GetString());
         Assert.Equal(expected, series.GetProperty("/Energy").GetProperty("error").GetString());
