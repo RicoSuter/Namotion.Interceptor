@@ -61,7 +61,7 @@ namespace Namotion.Devices.Nut
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddNutServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Namotion.Devices.Nut.NutServer>? configure = null, System.Func<System.IServiceProvider, Namotion.Interceptor.IInterceptorSubjectContext?>? contextResolver = null) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class NutUps : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.Devices.Energy.IUninterruptiblePowerSupply, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Sensors.IPowerSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class NutUps : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.Devices.Energy.IUninterruptiblePowerSupply, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Sensors.IPowerSensor, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public NutUps(string name) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=358)]
@@ -78,6 +78,8 @@ namespace Namotion.Devices.Nut
         public string? IconColor { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=359, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Hertz)]
+        public decimal? InputFrequency { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=352, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Volt)]
         public decimal? InputVoltage { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
@@ -100,15 +102,21 @@ namespace Namotion.Devices.Nut
         public decimal? NominalApparentPower { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=350, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
         public decimal? NominalPower { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=360, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Hertz)]
+        public decimal? OutputFrequency { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=353, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Volt)]
         public decimal? OutputVoltage { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsEstimated=true)]
         public decimal? Power { get; }
         public string? ProductCode { get; }
         public System.TimeSpan? RemainingBatteryRuntime { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=361)]
+        public string? SelfTestResult { get; }
         public string? SerialNumber { get; }
         public string? SoftwareVersion { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=357)]
         public string? StatusFlags { get; }
+        public decimal? Temperature { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
         public decimal? TotalConsumedEnergy { get; }

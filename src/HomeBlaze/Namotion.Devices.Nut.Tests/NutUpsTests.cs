@@ -21,6 +21,10 @@ public class NutUpsTests
         ["ups.power.nominal"] = "1600",
         ["input.voltage"] = "0230.0",
         ["output.voltage"] = "229.5",
+        ["input.frequency"] = "50.1",
+        ["output.frequency"] = "49.9",
+        ["ups.temperature"] = "31.5",
+        ["ups.test.result"] = "Done and passed",
         ["ups.alarm"] = "Replace battery",
         ["ups.status"] = status,
         ["device.mfr"] = "CPS",
@@ -57,6 +61,10 @@ public class NutUpsTests
         Assert.Equal(229.5m, ups.OutputVoltage);
         Assert.Equal(24.1m, ups.BatteryVoltage);
         Assert.Equal("Replace battery", ups.Alarm);
+        Assert.Equal(50.1m, ups.InputFrequency);
+        Assert.Equal(49.9m, ups.OutputFrequency);
+        Assert.Equal("Done and passed", ups.SelfTestResult);
+        Assert.Equal(31.5m, ups.Temperature);
         Assert.Equal("CPS", ups.Manufacturer);
         Assert.Equal("CP1600EPFCLCD", ups.Model);
         Assert.Equal("CXXKT2000123", ups.SerialNumber);
@@ -98,7 +106,7 @@ public class NutUpsTests
         // Arrange
         var longText = new string('x', NutLineParser.MaxTextLength + 1);
         var variables = FullVariables("OL " + longText);
-        foreach (var key in new[] { "ups.alarm", "device.mfr", "device.model", "device.serial", "ups.firmware" })
+        foreach (var key in new[] { "ups.alarm", "ups.test.result", "device.mfr", "device.model", "device.serial", "ups.firmware" })
         {
             variables[key] = longText;
         }
@@ -110,7 +118,7 @@ public class NutUpsTests
 
         // Assert
         Assert.All(
-            [ups.Description, ups.StatusFlags, ups.Alarm, ups.Manufacturer, ups.Model, ups.SerialNumber, ups.SoftwareVersion],
+            [ups.Description, ups.StatusFlags, ups.Alarm, ups.SelfTestResult, ups.Manufacturer, ups.Model, ups.SerialNumber, ups.SoftwareVersion],
             value => Assert.Equal(NutLineParser.MaxTextLength, value!.Length));
         Assert.True(ups.IsOnline);
     }
@@ -229,7 +237,7 @@ public class NutUpsTests
     {
         // Arrange
         var variables = FullVariables();
-        variables["ups.realpower"] = "n/a";
+        variables["input.voltage"] = "n/a";
         variables["battery.charge"] = "";
         variables["battery.runtime"] = "99999999999999999999";
 
@@ -237,7 +245,7 @@ public class NutUpsTests
         var ups = CreateUps(variables);
 
         // Assert
-        Assert.Null(ups.Power);
+        Assert.Null(ups.InputVoltage);
         Assert.Null(ups.BatteryLevel);
         Assert.Null(ups.RemainingBatteryRuntime);
     }
@@ -247,7 +255,63 @@ public class NutUpsTests
     {
         // Arrange
         var variables = FullVariables();
+        variables.Remove("ups.temperature");
+
+        // Act
+        var ups = CreateUps(variables);
+
+        // Assert
+        Assert.Null(ups.Temperature);
+    }
+
+    [Fact]
+    public void WhenRealPowerIsReported_ThenItWinsOverTheLoad()
+    {
+        // Arrange
+        var variables = FullVariables();
+        variables["ups.realpower"] = "168";
+        variables["ups.load"] = "23";
+        variables["ups.realpower.nominal"] = "960";
+
+        // Act
+        var ups = CreateUps(variables);
+
+        // Assert
+        Assert.Equal(168m, ups.Power);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("n/a")]
+    public void WhenRealPowerIsMissingOrUnparseable_ThenPowerIsComputedFromLoadAndNominalPower(string? realPower)
+    {
+        // Arrange
+        var variables = FullVariables();
         variables.Remove("ups.realpower");
+        if (realPower is not null)
+        {
+            variables["ups.realpower"] = realPower;
+        }
+
+        variables["ups.load"] = "23";
+        variables["ups.realpower.nominal"] = "960";
+
+        // Act
+        var ups = CreateUps(variables);
+
+        // Assert
+        Assert.Equal(220.8m, ups.Power);
+    }
+
+    [Theory]
+    [InlineData("ups.load")]
+    [InlineData("ups.realpower.nominal")]
+    public void WhenRealPowerAndLoadOrNominalPowerAreMissing_ThenPowerIsNull(string missingKey)
+    {
+        // Arrange
+        var variables = FullVariables();
+        variables.Remove("ups.realpower");
+        variables.Remove(missingKey);
 
         // Act
         var ups = CreateUps(variables);
@@ -289,5 +353,9 @@ public class NutUpsTests
         Assert.Null(ups.IsOverloaded);
         Assert.Null(ups.StatusFlags);
         Assert.Null(ups.Alarm);
+        Assert.Null(ups.InputFrequency);
+        Assert.Null(ups.OutputFrequency);
+        Assert.Null(ups.SelfTestResult);
+        Assert.Null(ups.Temperature);
     }
 }

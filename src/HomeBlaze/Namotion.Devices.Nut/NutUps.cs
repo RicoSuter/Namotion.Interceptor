@@ -14,10 +14,10 @@ namespace Namotion.Devices.Nut;
 
 /// <summary>
 /// A UPS of a NUT server. Its live readings are null while the UPS is stale or reports no <c>ups.status</c>. Text
-/// values from the server are cut to <see cref="NutLineParser.MaxTextLength"/> characters.
+/// values from the server are cut to 256 characters.
 /// </summary>
 [InterceptorSubject]
-public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDeviceInfo, ISoftwareState, ITitleProvider, IIconProvider, IConnectionState, ILastUpdatedProvider
+public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, ITemperatureSensor, IDeviceInfo, ISoftwareState, ITitleProvider, IIconProvider, IConnectionState, ILastUpdatedProvider
 {
     private const string NoDescription = "Description unavailable";
 
@@ -56,7 +56,11 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
     /// <inheritdoc />
     public partial bool? IsBatteryReplacementNeeded { get; internal set; }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// The real power of the load in watts: <c>ups.realpower</c>, or <c>ups.load</c> times <c>ups.realpower.nominal</c>
+    /// when the UPS reports no real power.
+    /// </summary>
+    [State(IsEstimated = true)]
     public partial decimal? Power { get; internal set; }
 
     /// <inheritdoc />
@@ -105,6 +109,21 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
     /// <summary>The alarm text of the UPS (<c>ups.alarm</c>).</summary>
     [State(Position = 358)]
     public partial string? Alarm { get; internal set; }
+
+    /// <summary>The input frequency in hertz (<c>input.frequency</c>).</summary>
+    [State(Unit = StateUnit.Hertz, Position = 359)]
+    public partial decimal? InputFrequency { get; internal set; }
+
+    /// <summary>The output frequency in hertz (<c>output.frequency</c>).</summary>
+    [State(Unit = StateUnit.Hertz, Position = 360)]
+    public partial decimal? OutputFrequency { get; internal set; }
+
+    /// <summary>The result text of the last self-test (<c>ups.test.result</c>).</summary>
+    [State(Position = 361)]
+    public partial string? SelfTestResult { get; internal set; }
+
+    /// <summary>The UPS temperature in degrees Celsius (<c>ups.temperature</c>).</summary>
+    public partial decimal? Temperature { get; internal set; }
 
     /// <inheritdoc />
     public partial string? Manufacturer { get; internal set; }
@@ -168,10 +187,11 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
             IsRunningOnBattery = NutVariableMapper.HasStatusToken(status, "OB");
             IsBatteryReplacementNeeded = NutVariableMapper.HasStatusToken(status, "RB");
             RemainingBatteryRuntime = GetRuntime(variables, logger);
-            Power = GetDecimal(variables, "ups.realpower", logger);
             Load = GetFraction(variables, "ups.load", logger);
             ApparentPower = GetDecimal(variables, "ups.power", logger);
             NominalPower = GetDecimal(variables, "ups.realpower.nominal", logger);
+            // Many consumer UPS report no real power, only the load as a percentage of the nominal power.
+            Power = GetDecimal(variables, "ups.realpower", logger) ?? Load * NominalPower;
             NominalApparentPower = GetDecimal(variables, "ups.power.nominal", logger);
             InputVoltage = GetDecimal(variables, "input.voltage", logger);
             OutputVoltage = GetDecimal(variables, "output.voltage", logger);
@@ -180,6 +200,10 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
             IsOverloaded = NutVariableMapper.HasStatusToken(status, "OVER");
             StatusFlags = NutLineParser.Truncate(status);
             Alarm = GetText(variables, "ups.alarm");
+            InputFrequency = GetDecimal(variables, "input.frequency", logger);
+            OutputFrequency = GetDecimal(variables, "output.frequency", logger);
+            SelfTestResult = GetText(variables, "ups.test.result");
+            Temperature = GetDecimal(variables, "ups.temperature", logger);
         }
         else
         {
@@ -215,6 +239,10 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
         IsOverloaded = null;
         StatusFlags = null;
         Alarm = null;
+        InputFrequency = null;
+        OutputFrequency = null;
+        SelfTestResult = null;
+        Temperature = null;
     }
 
     private static string? GetText(IReadOnlyDictionary<string, string> variables, string key)
