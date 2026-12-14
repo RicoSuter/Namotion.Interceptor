@@ -291,10 +291,10 @@ public class NutUpsTests
     }
 
     [Theory]
-    [InlineData("1e17", "1e14")]
+    [InlineData("100000000000000000", "100000000000000")]
     [InlineData("-5", "1000")]
     [InlineData("5000", "1000")]
-    [InlineData("23", "1e14")]
+    [InlineData("23", "20000000")]
     [InlineData("23", "-1")]
     public void WhenLoadOrNominalPowerIsOutOfRange_ThenPowerIsNull(string load, string nominalPower)
     {
