@@ -427,8 +427,8 @@
     // height it gets with its data from its first render on.
     private void PlanLayout()
     {
-        // Bars when every line asks for Delta of a counter in buckets, which the history stores of HomeBlaze offer. With a
-        // store that does not, the chart draws lines, and their legend moves once they are drawn.
+        // Bars when every line asks for Delta of a counter or Integral of a power in buckets, which the history stores of
+        // HomeBlaze offer. With a store that does not, the chart draws lines, and their legend moves once they are drawn.
         var isBars = PropertyHistoryChartModel.TryGetPeriod(_resolvedBucket, out var period) && !period.IsRaw;
         var hasLines = false;
         var bandSeries = new List<int>();
@@ -449,9 +449,9 @@
             else
             {
                 hasLines = true;
-                isBars &= entry.IsCumulative &&
-                    PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var aggregation) &&
-                    aggregation == HistoryAggregations.Delta;
+                isBars &= PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var aggregation) &&
+                    (aggregation == HistoryAggregations.Delta && entry.IsCumulative ||
+                     aggregation == HistoryAggregations.Integral && HistoryIntegralUnits.TryGetIntegralUnit(entry.Unit, out _));
             }
         }
 
@@ -566,7 +566,7 @@
                 }
 
                 var aggregation = HistoryChartSeriesResolver.ChooseAggregation(
-                    property.Type, isBand, entry.IsCumulative, period.IsRaw, storeAggregations, entry.Aggregation);
+                    property.Type, isBand, entry.IsCumulative, period.IsRaw, storeAggregations, entry.Aggregation, entry.Unit);
                 queryNotes[index] = HistoryChartSeriesResolver.GetAggregationNote(entry, period.IsRaw, aggregation);
                 requestSeries.Add(index);
                 requests.Add(new HistoryChartSeriesRequest(

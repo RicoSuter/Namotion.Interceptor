@@ -797,6 +797,90 @@ public class GetPropertyHistoryToolTests
     }
 
     [Fact]
+    public async Task WhenIntegralIsAskedOfAWattProperty_ThenTheSeriesIsInWattHoursAndRounded()
+    {
+        // Arrange
+        void Configure(TestHistoryStore store) => store.Points =
+            [new HistoryIntegralPoint(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), 1250.5000000000002, TimeSpan.FromHours(1))];
+
+        // Act
+        var json = await InvokeAsync(
+            new { paths = new[] { "/GridPower" }, from = "2026-01-01T00:00:00Z", to = "2026-01-01T01:00:00Z", bucket = "1h", aggregation = "integral" },
+            Configure);
+
+        // Assert
+        var series = json.GetProperty("series").GetProperty("/GridPower");
+        Assert.Equal("WattHour", series.GetProperty("unit").GetString());
+        Assert.Equal("1250.5", series.GetProperty("points")[0][1].GetRawText());
+        Assert.False(series.TryGetProperty("partial", out _));
+    }
+
+    [Fact]
+    public async Task WhenIntegralIsAskedOfAPropertyWithoutAnHourBasedUnit_ThenThatPathCarriesAnError()
+    {
+        // Act
+        var json = await InvokeAsync(
+            new { paths = new[] { "/Power", "/GridPower" }, from = "2026-01-01T00:00:00Z", to = "2026-01-02T00:00:00Z", bucket = "1h", aggregation = "Integral" },
+            store => { });
+
+        // Assert
+        var series = json.GetProperty("series");
+        Assert.Equal(
+            "Integral requires a property in Watt, Kilowatt, VoltAmpere, VoltAmpereReactive or Ampere (the unit of its State attribute).",
+            series.GetProperty("/Power").GetProperty("error").GetString());
+        Assert.False(series.GetProperty("/GridPower").TryGetProperty("error", out _));
+    }
+
+    [Fact]
+    public async Task WhenIntegralPathDoesNotResolve_ThenThatPathCarriesANotFoundError()
+    {
+        // Act
+        var json = await InvokeAsync(
+            new { paths = new[] { "/Missing" }, from = "2026-01-01T00:00:00Z", to = "2026-01-02T00:00:00Z", bucket = "1h", aggregation = "Integral" },
+            store => { });
+
+        // Assert
+        Assert.Equal(
+            "Property not found; Integral needs the property to read its unit.",
+            json.GetProperty("series").GetProperty("/Missing").GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task WhenIntegralHasNoBucket_ThenStructuredError()
+    {
+        // Act - raw samples ignore the aggregation, so they would read as energy although they are power.
+        var json = await InvokeAsync(
+            new { paths = new[] { "/GridPower" }, from = "2026-01-01T00:00:00Z", to = "2026-01-02T00:00:00Z", aggregation = "Integral" },
+            store => { });
+
+        // Assert
+        Assert.Equal("Integral needs a bucket.", json.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task WhenAnIntegralDayWasKnownForOnlyPartOfIt_ThenTheSeriesListsItWithItsKnownShare()
+    {
+        // Arrange - fully covered Zurich days; the value of the second day was recorded as null for a quarter of it.
+        void Configure(TestHistoryStore store) => store.Points =
+        [
+            new HistoryIntegralPoint(new DateTimeOffset(2025, 12, 31, 23, 0, 0, TimeSpan.Zero), 24_000, TimeSpan.FromHours(24)),
+            new HistoryIntegralPoint(new DateTimeOffset(2026, 1, 1, 23, 0, 0, TimeSpan.Zero), 18_000, TimeSpan.FromHours(18))
+        ];
+
+        // Act
+        var json = await InvokeAsync(
+            new { paths = new[] { "/GridPower" }, from = "2026-01-01", to = "2026-01-03", bucket = "day", time_zone = "Europe/Zurich", aggregation = "Integral" },
+            Configure);
+
+        // Assert
+        Assert.False(json.GetProperty("coverage").TryGetProperty("partial", out _));
+        var partial = json.GetProperty("series").GetProperty("/GridPower").GetProperty("partial").EnumerateArray().ToArray();
+        var entry = Assert.Single(partial);
+        Assert.Equal("2026-01-02", entry[0].GetString());
+        Assert.Equal(0.75, entry[1].GetDouble());
+    }
+
+    [Fact]
     public async Task WhenAPropertyHasAUnit_ThenItsSeriesCarriesIt()
     {
         // Act

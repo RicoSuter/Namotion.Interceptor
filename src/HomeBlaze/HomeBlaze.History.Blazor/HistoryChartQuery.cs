@@ -129,7 +129,8 @@ internal static class HistoryChartQuery
     /// Queries every requested series over [<paramref name="from"/>, <paramref name="to"/>) and builds lines
     /// and bands from the results. Lines are queried in <paramref name="bucket"/>, one batch per aggregation;
     /// bands are always queried as raw samples with the value held entering the window. The lines are bars when
-    /// each of them is bucketed with <see cref="HistoryAggregations.Delta"/>, see <see cref="HistoryChartData.IsBars"/>.
+    /// each of them is bucketed with <see cref="HistoryAggregations.Delta"/> or <see cref="HistoryAggregations.Integral"/>,
+    /// see <see cref="HistoryChartData.IsBars"/>.
     /// A bar chart in a calendar bucket keeps the bars of <paramref name="previous"/> that ended before every store had
     /// committed what it then covered, less <see cref="SettleTime"/>, and queries its lines only from the bucket holding
     /// that instant. It queries everything when the newest bucket, the requests, the stores, the bucket or the coverage of
@@ -258,11 +259,13 @@ internal static class HistoryChartQuery
                 // A raw query returns the samples whatever its aggregation, and a count of samples is no percent.
                 var isPercent = request.Unit == StateUnit.Percent &&
                     (bucket is null || request.Aggregation != HistoryAggregations.Count);
-                var points = PropertyHistoryChartModel.HidePartialTotals(
+                var (points, partialShares) = PropertyHistoryChartModel.HidePartialTotals(
                     result.Points, request.Aggregation, bucket, to, result.CoverageRanges);
                 var runs = isBars ? GetBars(points) : PropertyHistoryChartModel.SplitIntoGapRuns(points, bucket, to);
+                var unit = bucket is null ? request.Unit : PropertyHistoryChartModel.GetPointUnit(request.Unit, request.Aggregation);
                 lines.Add(new HistoryChartLine(
-                    request.Label, request.Color ?? HistoryChartPalette.GetLineColor(lines.Count), runs, isPercent, request.Unit, request.IsNegated));
+                    request.Label, request.Color ?? HistoryChartPalette.GetLineColor(lines.Count), runs, isPercent, unit,
+                    request.IsNegated, partialShares));
             }
         }
 
@@ -453,7 +456,8 @@ internal static class HistoryChartQuery
     }
 
     /// <summary>
-    /// Gets whether bucketed requests draw bars: every line asks for <see cref="HistoryAggregations.Delta"/>, and there is
+    /// Gets whether bucketed requests draw bars: every line asks for a total per bucket
+    /// (<see cref="PropertyHistoryChartModel.IsBarAggregation"/>), and there is
     /// at least one line. A chart draws either bars or lines, so one line of another aggregation draws every line as a line.
     /// </summary>
     public static bool IsBars(IReadOnlyList<HistoryChartSeriesRequest> requests)
@@ -463,7 +467,7 @@ internal static class HistoryChartQuery
         {
             if (!request.IsBand)
             {
-                if (request.Aggregation != HistoryAggregations.Delta)
+                if (!PropertyHistoryChartModel.IsBarAggregation(request.Aggregation))
                 {
                     return false;
                 }

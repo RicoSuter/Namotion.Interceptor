@@ -270,7 +270,7 @@ public class HistoryChartWidgetTests
         // Assert
         await Assertions.Expect(error).ToHaveCountAsync(1, new() { Timeout = Timeout });
         await Assertions.Expect(error).ToHaveTextAsync(
-            "Unknown aggregation 'Median': use one of TimeWeightedAverage, Average, SampleAverage, Minimum, Maximum, Sum, StandardDeviation, Last, First, Count, Delta");
+            "Unknown aggregation 'Median': use one of TimeWeightedAverage, Average, SampleAverage, Minimum, Maximum, Sum, StandardDeviation, Last, First, Count, Delta, Integral");
     }
 
     [Fact]
@@ -729,6 +729,42 @@ public class HistoryChartWidgetTests
         return await OpenAsync(BarsPageName, DesktopWidth);
     }
 
+    // The chart queries once after its first render and then at most once a minute, so the page is opened only when the
+    // stores hold a 10 s bucket in which the power of the motor was known throughout.
+    private async Task<IPage> OpenIntegralPageAsync()
+    {
+        var motor = (Motor)((MarkdownFile)_fixture.GetDemoFolder().Children[BarsPageName]).Children[BarMotorName];
+        var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
+        var path = motor.TryGetRegisteredProperty(nameof(Motor.Power))!.GetHistoryPath(resolver)
+            ?? throw new InvalidOperationException("The motor is not in the graph");
+        var registry = _fixture.ServerServices.GetRequiredService<IInterceptorSubjectContext>().GetService<ISubjectRegistry>();
+        var bucket = TimeSpan.FromSeconds(10);
+
+        // The condition is synchronous, so a poll starts a query and a later poll reads its result.
+        Task<HistorySeries>? query = null;
+        await AsyncTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                if (query is { IsCompletedSuccessfully: true } &&
+                    query.Result.Points.Any(point => point is HistoryIntegralPoint integral && integral.KnownDuration >= bucket))
+                {
+                    return true;
+                }
+
+                if (query is null || query.IsCompleted)
+                {
+                    var now = DateTimeOffset.UtcNow;
+                    query = registry.KnownSubjects.Keys.OfType<IHistoryStore>().ToArray().QueryHistoryAsync(
+                        new HistoryQuery(path, now.AddMinutes(-2), now, bucket, HistoryAggregations.Integral),
+                        CancellationToken.None);
+                }
+
+                return false;
+            },
+            message: $"The history stores did not hold a 10 s bucket in which {path} was known throughout");
+        return await OpenAsync(BarsPageName, DesktopWidth);
+    }
+
     [Fact]
     public async Task WhenAChartShowsTheDeltaOfACounterPerDay_ThenItDrawsOneBarPerDayEndingToday()
     {
@@ -782,6 +818,39 @@ public class HistoryChartWidgetTests
         var legendValue = view.GetByTestId("history-chart-legend-entry").Filter(new() { HasText = "Fed in" })
             .GetByTestId("history-chart-legend-value");
         await Assertions.Expect(legendValue).Not.ToHaveTextAsync(new System.Text.RegularExpressions.Regex("^-"), new() { Timeout = AssertionTimeouts.Absence });
+    }
+
+    [Fact]
+    public async Task WhenAChartShowsTheIntegralOfAPower_ThenItDrawsEnergyBarsNextToTheIncreaseOfTheCounter()
+    {
+        // Arrange & Act
+        var page = await OpenIntegralPageAsync();
+        var view = GetChart(page, "Integrated power").GetByTestId("history-chart-view");
+        await Assertions.Expect(view).ToHaveAttributeAsync("data-plot-ready", "", new() { Timeout = Timeout });
+
+        // Assert - one bar per 10 s bucket of the hour and series, and the power of the motor fills the buckets it was
+        // known in throughout. A bucket the store recorded only partly, such as the one it started in, is a gap.
+        var bars = view.GetByTestId("history-chart-lines").Locator("svg").First.Locator(".mud-charts-bar-series path.mud-chart-bar");
+        // The range ends now, so it touches 361 buckets unless now is on a bucket start.
+        await Assertions.Expect(bars.Nth(719)).ToBeAttachedAsync(new() { Timeout = Timeout });
+
+        // Each series has its own color, so the tallest bar of each color shows that both series drew a bar.
+        var tallestByColor = await bars.EvaluateAllAsync<double[]>(
+            """
+            paths => {
+                const tallest = new Map();
+                for (const path of paths) {
+                    const color = getComputedStyle(path).fill;
+                    tallest.set(color, Math.max(tallest.get(color) ?? 0, path.getBBox().height));
+                }
+                return [...tallest.values()];
+            }
+            """);
+        Assert.Equal(2, tallestByColor.Length);
+        Assert.All(tallestByColor, height => Assert.True(height > 0, $"A series drew no bar: {string.Join(", ", tallestByColor)}"));
+
+        // Integral is offered for a power in W, so the chart shows it rather than falling back to the average.
+        await Assertions.Expect(view.GetByTestId("history-chart-legend-note")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
     }
 
     [Theory]

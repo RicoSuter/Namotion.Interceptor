@@ -42,8 +42,8 @@ public interface IHistoryStore
     /// (following move chains), or null if none. The result is coverage-scoped: null when
     /// <paramref name="asOf"/> is not covered, and never a sample older than the start of the
     /// coverage range containing <paramref name="asOf"/>. Coverage ranges are half-open, so an
-    /// <paramref name="asOf"/> exactly at a range's end is not covered. Used by TimeWeightedAverage integration
-    /// and Last LOCF gap-fill.
+    /// <paramref name="asOf"/> exactly at a range's end is not covered. Used by TimeWeightedAverage and Integral
+    /// integration and Last LOCF gap-fill.
     /// </summary>
     ValueTask<HistoryPoint?> GetSampleAtOrBeforeAsync(
         string propertyPath, DateTimeOffset asOf, CancellationToken cancellationToken);
@@ -211,6 +211,17 @@ public record HistoryQuery(
 /// null sample or a bucket with no known value.
 /// </summary>
 public record HistoryPoint(DateTimeOffset Timestamp, double? Number, JsonElement? Json);
+
+/// <summary>
+/// A bucket point of <see cref="HistoryAggregations.Integral"/>, which also carries how long the value was known in the
+/// bucket: recorded and not null, within the part of the bucket that was measured. A bucket with no covered part is a
+/// plain <see cref="HistoryPoint"/> with no value.
+/// </summary>
+/// <param name="Timestamp">The start of the bucket.</param>
+/// <param name="Number">The integral in value times hours, or null when the value was never known in the bucket.</param>
+/// <param name="KnownDuration">How long the value was known in the bucket.</param>
+public record HistoryIntegralPoint(DateTimeOffset Timestamp, double? Number, TimeSpan KnownDuration)
+    : HistoryPoint(Timestamp, Number, null);
 
 /// <summary>
 /// The result of a history query: the points for a property path, ascending by timestamp,

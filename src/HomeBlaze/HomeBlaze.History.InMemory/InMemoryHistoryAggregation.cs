@@ -8,13 +8,13 @@ namespace HomeBlaze.History.InMemory;
 /// </summary>
 internal static class InMemoryHistoryAggregation
 {
-    public static bool IsCarryDependent(string aggregation) =>
-        aggregation is HistoryAggregations.Last or HistoryAggregations.TimeWeightedAverage;
+    private const double SecondsPerHour = 3600;
 
     public static bool IsNumeric(string aggregation) =>
         aggregation is HistoryAggregations.SampleAverage or HistoryAggregations.TimeWeightedAverage
             or HistoryAggregations.Minimum or HistoryAggregations.Maximum
-            or HistoryAggregations.Sum or HistoryAggregations.StandardDeviation or HistoryAggregations.Delta;
+            or HistoryAggregations.Sum or HistoryAggregations.StandardDeviation or HistoryAggregations.Delta
+            or HistoryAggregations.Integral;
 
     public static HistoryPoint AggregateBucket(
         string aggregation,
@@ -49,8 +49,17 @@ internal static class InMemoryHistoryAggregation
                 return Delta(bucketStart, samples, isUlong, ref carriedNumber);
 
             case HistoryAggregations.TimeWeightedAverage:
-                return TimeWeightedAverage(
-                    bucketStart, measured, samples, isUlong, ref carriedNumber);
+            {
+                var (weightedSum, totalDuration) = Integrate(measured, samples, isUlong, ref carriedNumber);
+                return new HistoryPoint(bucketStart, totalDuration > 0 ? weightedSum / totalDuration : null, null);
+            }
+
+            case HistoryAggregations.Integral:
+            {
+                var (weightedSum, totalDuration) = Integrate(measured, samples, isUlong, ref carriedNumber);
+                return new HistoryIntegralPoint(
+                    bucketStart, totalDuration > 0 ? weightedSum / SecondsPerHour : null, TimeSpan.FromSeconds(totalDuration));
+            }
 
             default:
                 return AggregateNumeric(aggregation, bucketStart, samples, isUlong);
@@ -80,8 +89,8 @@ internal static class InMemoryHistoryAggregation
         return new HistoryPoint(sample.Timestamp, null, null);
     }
 
-    private static HistoryPoint TimeWeightedAverage(
-        DateTimeOffset bucketStart,
+    // The held value times how long it held over the measured part, and the known duration, both in seconds.
+    private static (double WeightedSum, double TotalDuration) Integrate(
         HistoryCoverage measured,
         ReadOnlySpan<Sample> samples,
         bool isUlong,
@@ -114,10 +123,7 @@ internal static class InMemoryHistoryAggregation
         }
 
         carriedNumber = previousValue;
-        return new HistoryPoint(
-            bucketStart,
-            totalDuration > 0 ? weightedSum / totalDuration : null,
-            null);
+        return (weightedSum, totalDuration);
     }
 
     private static HistoryPoint Delta(

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Blazor;
 using Xunit;
@@ -380,6 +381,33 @@ public class PropertyHistoryChartModelTests
         Assert.Equal(HistoryAggregations.Delta, result[^1]);
     }
 
+    [Theory]
+    [InlineData(StateUnit.Watt, true)]
+    [InlineData(StateUnit.Kilowatt, true)]
+    [InlineData(StateUnit.Ampere, true)]
+    [InlineData(StateUnit.DegreeCelsius, false)]
+    [InlineData(StateUnit.Default, false)]
+    public void WhenANumberHasAUnit_ThenIntegralIsOfferedOnlyForAnHourBasedCounterpart(StateUnit unit, bool isOffered)
+    {
+        // Act
+        var result = PropertyHistoryChartModel.GateAggregations(
+            ValueColumn.Double, isCumulative: false, HistoryEligibilityUnionAll(), unit: unit);
+
+        // Assert
+        Assert.Equal(isOffered, result.Contains(HistoryAggregations.Integral));
+    }
+
+    [Fact]
+    public void WhenACounterIsInWatt_ThenIntegralIsNotOffered()
+    {
+        // Act
+        var result = PropertyHistoryChartModel.GateAggregations(
+            ValueColumn.Double, isCumulative: true, HistoryEligibilityUnionAll(), unit: StateUnit.Watt);
+
+        // Assert
+        Assert.DoesNotContain(HistoryAggregations.Integral, result);
+    }
+
     [Fact]
     public void WhenNumericNonCumulative_ThenDeltaIsNotOffered()
     {
@@ -495,7 +523,7 @@ public class PropertyHistoryChartModelTests
         ];
 
         // Act
-        var shown = PropertyHistoryChartModel.HidePartialTotals(
+        var (shown, _) = PropertyHistoryChartModel.HidePartialTotals(
             points, aggregation, TimeSpan.FromSeconds(10), start.AddSeconds(35), coverage);
 
         // Assert
@@ -515,11 +543,63 @@ public class PropertyHistoryChartModelTests
         ImmutableArray<HistoryCoverage> coverage = [new(start.AddSeconds(coverageStartSeconds), start.AddSeconds(20))];
 
         // Act
-        var shown = PropertyHistoryChartModel.HidePartialTotals(
+        var (shown, _) = PropertyHistoryChartModel.HidePartialTotals(
             points, HistoryAggregations.Count, TimeSpan.FromSeconds(10), start.AddSeconds(20), coverage);
 
         // Assert
         Assert.Equal(new double?[] { expected, 2d }, shown.Select(point => point.Number));
+    }
+
+    [Theory]
+    [InlineData(HistoryAggregations.Count)]
+    [InlineData(HistoryAggregations.Sum)]
+    public void WhenATotalBucketIsRecordedForAtLeast99Percent_ThenItIsShownWithItsRecordedShare(string aggregation)
+    {
+        // Arrange - 1000 s buckets; a 5 s restart gap in the first leaves 99.5 % of it recorded, a 20 s gap in the second
+        // leaves 98 %.
+        var start = new DateTimeOffset(2026, 6, 22, 12, 0, 0, TimeSpan.Zero);
+        HistoryPoint[] points = [new(start, 1d, null), new(start.AddSeconds(1000), 2d, null)];
+        ImmutableArray<HistoryCoverage> coverage =
+        [
+            new(start, start.AddSeconds(500)),
+            new(start.AddSeconds(505), start.AddSeconds(1500)),
+            new(start.AddSeconds(1520), start.AddSeconds(2000))
+        ];
+
+        // Act
+        var (shown, partialShares) = PropertyHistoryChartModel.HidePartialTotals(
+            points, aggregation, TimeSpan.FromSeconds(1000), start.AddSeconds(2000), coverage);
+
+        // Assert
+        Assert.Equal(new double?[] { 1d, null }, shown.Select(point => point.Number));
+        Assert.NotNull(partialShares);
+        Assert.Equal(0.995, partialShares[start], 9);
+        Assert.Single(partialShares);
+    }
+
+    [Fact]
+    public void WhenAnIntegralBucketIsKnownForLessThan99Percent_ThenItIsHiddenAlthoughItIsCovered()
+    {
+        // Arrange - fully covered 1000 s buckets; the value was known for 995 s of the first and, recorded as null for
+        // 100 s, for 900 s of the second.
+        var start = new DateTimeOffset(2026, 6, 22, 12, 0, 0, TimeSpan.Zero);
+        HistoryPoint[] points =
+        [
+            new HistoryIntegralPoint(start, 10d, TimeSpan.FromSeconds(995)),
+            new HistoryIntegralPoint(start.AddSeconds(1000), 20d, TimeSpan.FromSeconds(900)),
+            new HistoryIntegralPoint(start.AddSeconds(2000), 30d, TimeSpan.FromSeconds(1000))
+        ];
+        ImmutableArray<HistoryCoverage> coverage = [new(start, start.AddSeconds(3000))];
+
+        // Act
+        var (shown, partialShares) = PropertyHistoryChartModel.HidePartialTotals(
+            points, HistoryAggregations.Integral, TimeSpan.FromSeconds(1000), start.AddSeconds(3000), coverage);
+
+        // Assert
+        Assert.Equal(new double?[] { 10d, null, 30d }, shown.Select(point => point.Number));
+        Assert.NotNull(partialShares);
+        Assert.Equal(0.995, partialShares[start], 9);
+        Assert.Single(partialShares);
     }
 
     [Fact]
@@ -531,7 +611,7 @@ public class PropertyHistoryChartModelTests
         ImmutableArray<HistoryCoverage> coverage = [new(start.AddSeconds(5), start.AddSeconds(20))];
 
         // Act
-        var shown = PropertyHistoryChartModel.HidePartialTotals(
+        var (shown, _) = PropertyHistoryChartModel.HidePartialTotals(
             points, HistoryAggregations.Maximum, TimeSpan.FromSeconds(10), start.AddSeconds(20), coverage);
 
         // Assert
@@ -817,7 +897,8 @@ public class PropertyHistoryChartModelTests
     {
         HistoryAggregations.Last, HistoryAggregations.First, HistoryAggregations.SampleAverage,
         HistoryAggregations.TimeWeightedAverage, HistoryAggregations.Minimum, HistoryAggregations.Maximum,
-        HistoryAggregations.Sum, HistoryAggregations.Count, HistoryAggregations.StandardDeviation, HistoryAggregations.Delta
+        HistoryAggregations.Sum, HistoryAggregations.Count, HistoryAggregations.StandardDeviation, HistoryAggregations.Delta,
+        HistoryAggregations.Integral
     };
 
     [Fact]

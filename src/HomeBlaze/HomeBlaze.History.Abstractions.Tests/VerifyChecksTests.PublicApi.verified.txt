@@ -22,6 +22,7 @@ namespace HomeBlaze.History.Abstractions
         public const string Count = "Count";
         public const string Delta = "Delta";
         public const string First = "First";
+        public const string Integral = "Integral";
         public const string Last = "Last";
         public const string Maximum = "Maximum";
         public const string Minimum = "Minimum";
@@ -31,6 +32,7 @@ namespace HomeBlaze.History.Abstractions
         public const string TimeWeightedAverage = "TimeWeightedAverage";
         public static readonly System.Collections.Immutable.ImmutableArray<string> All;
         public static readonly System.Collections.Generic.IReadOnlySet<string> AlwaysAvailable;
+        public static bool IsCarryDependent(string aggregation) { }
     }
     public readonly struct HistoryBucket : System.IEquatable<HomeBlaze.History.Abstractions.HistoryBucket>
     {
@@ -77,6 +79,11 @@ namespace HomeBlaze.History.Abstractions
     public static class HistoryDelta
     {
         public static double Step(double previous, double current) { }
+    }
+    public class HistoryIntegralPoint : HomeBlaze.History.Abstractions.HistoryPoint, System.IEquatable<HomeBlaze.History.Abstractions.HistoryIntegralPoint>
+    {
+        public HistoryIntegralPoint(System.DateTimeOffset Timestamp, double? Number, System.TimeSpan KnownDuration) { }
+        public System.TimeSpan KnownDuration { get; init; }
     }
     public readonly struct HistoryMove : System.IEquatable<HomeBlaze.History.Abstractions.HistoryMove>
     {

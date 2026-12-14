@@ -113,6 +113,62 @@ public class HistoryChartSeriesResolverTests
     }
 
     [Fact]
+    public void WhenTheIntegralOfAPowerSharesAChartWithAnEnergyCounter_ThenThereIsNoError()
+    {
+        // Arrange
+        HistoryChartSeriesInfo[] series =
+        [
+            Line("Import", StateUnit.Watt, aggregation: "integral"),
+            Line("Solar", StateUnit.WattHour, aggregation: HistoryAggregations.Delta)
+        ];
+
+        // Act
+        var error = FindArgumentError("30d", "day", null, series);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void WhenTheIntegralOfAPowerSharesAChartWithAPower_ThenTheErrorNamesWattHourAndWatt()
+    {
+        // Arrange
+        HistoryChartSeriesInfo[] series =
+        [
+            Line("Import", StateUnit.Watt, aggregation: HistoryAggregations.Integral),
+            Line("Solar", StateUnit.Watt)
+        ];
+
+        // Act
+        var error = FindArgumentError("30d", "day", null, series);
+
+        // Assert
+        Assert.Equal("Series 'Solar' (W) has another unit than 'Import' (Wh): show it in a second chart", error);
+    }
+
+    [Fact]
+    public void WhenIntegralIsAskedOfAPower_ThenItIsChosen()
+    {
+        // Act
+        var aggregation = HistoryChartSeriesResolver.ChooseAggregation(
+            typeof(double), isBand: false, isCumulative: false, isRaw: false, AllAggregations, "Integral", StateUnit.Watt);
+
+        // Assert
+        Assert.Equal(HistoryAggregations.Integral, aggregation);
+    }
+
+    [Fact]
+    public void WhenIntegralIsAskedOfATemperature_ThenTheAverageIsChosenInstead()
+    {
+        // Act
+        var aggregation = HistoryChartSeriesResolver.ChooseAggregation(
+            typeof(double), isBand: false, isCumulative: false, isRaw: false, AllAggregations, "Integral", StateUnit.DegreeCelsius);
+
+        // Assert
+        Assert.Equal(HistoryAggregations.TimeWeightedAverage, aggregation);
+    }
+
+    [Fact]
     public void WhenALineWithoutHistoryHasAnotherUnit_ThenThereIsNoError()
     {
         // Arrange
@@ -224,7 +280,7 @@ public class HistoryChartSeriesResolverTests
         // Assert
         Assert.Equal(
             "Unknown aggregation 'Median': use one of TimeWeightedAverage, Average, SampleAverage, Minimum, Maximum, Sum, " +
-            "StandardDeviation, Last, First, Count, Delta",
+            "StandardDeviation, Last, First, Count, Delta, Integral",
             error);
     }
 
