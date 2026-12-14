@@ -1,0 +1,190 @@
+@using Namotion.Interceptor
+
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(NutServer))]
+@implements ISubjectEditComponent
+
+<MudForm>
+    <MudTextField @bind-Value="_name"
+                  Label="Name"
+                  Immediate="true"
+                  OnKeyUp="OnFieldChanged" />
+
+    <MudTextField @bind-Value="_hostAddress"
+                  Label="Host Address"
+                  Required="true"
+                  RequiredError="Host Address is required"
+                  Immediate="true"
+                  OnKeyUp="OnFieldChanged"
+                  Class="mt-4" />
+
+    <MudNumericField @bind-Value="_port"
+                     @bind-Value:after="OnFieldChanged"
+                     Label="Port"
+                     Min="1"
+                     Max="65535"
+                     Class="mt-4" />
+
+    <MudTextField @bind-Value="_username"
+                  Label="Username (optional)"
+                  Immediate="true"
+                  OnKeyUp="OnFieldChanged"
+                  Class="mt-4" />
+
+    <MudTextField @bind-Value="_password"
+                  @bind-Value:after="OnFieldChanged"
+                  Label="Password (optional)"
+                  InputType="InputType.Password"
+                  UserAttributes="_passwordAttributes"
+                  HelperText="@PasswordHelperText"
+                  Immediate="true"
+                  Class="mt-4" />
+
+    <MudText Typo="Typo.caption" Class="d-block mt-2">
+        NUT sends the password unencrypted, so use it only on a trusted network. Reading the UPS usually needs no login,
+        so leave the username and password empty unless the server requires them.
+    </MudText>
+
+    <MudNumericField @bind-Value="_pollingIntervalSeconds"
+                     @bind-Value:after="OnFieldChanged"
+                     Label="Polling Interval (seconds)"
+                     Min="1"
+                     Max="3600"
+                     Class="mt-4" />
+
+    <MudNumericField @bind-Value="_retryIntervalSeconds"
+                     @bind-Value:after="OnFieldChanged"
+                     Label="Retry Interval (seconds)"
+                     Min="1"
+                     Max="3600"
+                     Class="mt-4" />
+</MudForm>
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    private NutServer? ServerSubject => Subject as NutServer;
+
+    private string _name = string.Empty;
+    private string? _hostAddress;
+    private int _port = NutServer.DefaultPort;
+    private string? _username;
+    private string? _password;
+    private int _pollingIntervalSeconds = NutServer.DefaultPollingIntervalSeconds;
+    private int _retryIntervalSeconds = NutServer.DefaultRetryIntervalSeconds;
+
+    private string _originalName = string.Empty;
+    private string? _originalHostAddress;
+    private int _originalPort = NutServer.DefaultPort;
+    private string? _originalUsername;
+    private int _originalPollingIntervalSeconds = NutServer.DefaultPollingIntervalSeconds;
+    private int _originalRetryIntervalSeconds = NutServer.DefaultRetryIntervalSeconds;
+
+    // Keeps the browser from autofilling a stored password into the password field.
+    private readonly Dictionary<string, object?> _passwordAttributes = new() { ["autocomplete"] = "new-password" };
+
+    private bool HasStoredPassword => !string.IsNullOrWhiteSpace(ServerSubject?.Password);
+
+    // The stored password is kept only for the server it was stored with, so that it is never sent to another one.
+    private bool IsPasswordKept => HasStoredPassword &&
+                                   _port == ServerSubject?.Port &&
+                                   string.Equals(_hostAddress?.Trim(), ServerSubject?.HostAddress?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private string PasswordHelperText => (IsPasswordKept, HasStoredPassword) switch
+    {
+        (true, _) => "Leave empty to keep the current password",
+        (false, true) => "Enter the password again: the host address or port has changed, so saving removes the current password",
+        _ => "Leave empty when the server needs no login"
+    };
+
+    public bool IsValid => !string.IsNullOrWhiteSpace(_hostAddress) &&
+                           _port is >= 1 and <= 65535 &&
+                           _pollingIntervalSeconds is >= NutServer.MinimumIntervalSeconds and <= NutServer.MaximumIntervalSeconds &&
+                           _retryIntervalSeconds is >= NutServer.MinimumIntervalSeconds and <= NutServer.MaximumIntervalSeconds;
+
+    public bool IsDirty => _name != _originalName ||
+                           _hostAddress != _originalHostAddress ||
+                           _port != _originalPort ||
+                           _username != _originalUsername ||
+                           !string.IsNullOrWhiteSpace(_password) ||
+                           (HasStoredPassword && !IsPasswordKept) ||
+                           _pollingIntervalSeconds != _originalPollingIntervalSeconds ||
+                           _retryIntervalSeconds != _originalRetryIntervalSeconds;
+
+    public event Action<bool>? IsValidChanged;
+    public event Action<bool>? IsDirtyChanged;
+
+    protected override void OnInitialized()
+    {
+        if (ServerSubject != null)
+        {
+            _name = ServerSubject.Name;
+            _hostAddress = ServerSubject.HostAddress;
+            _port = ServerSubject.Port;
+            _username = ServerSubject.Username;
+            _pollingIntervalSeconds = (int)ServerSubject.PollingInterval.TotalSeconds;
+            _retryIntervalSeconds = (int)ServerSubject.RetryInterval.TotalSeconds;
+
+            _originalName = _name;
+            _originalHostAddress = _hostAddress;
+            _originalPort = _port;
+            _originalUsername = _username;
+            _originalPollingIntervalSeconds = _pollingIntervalSeconds;
+            _originalRetryIntervalSeconds = _retryIntervalSeconds;
+        }
+    }
+
+    private void OnFieldChanged()
+    {
+        IsValidChanged?.Invoke(IsValid);
+        IsDirtyChanged?.Invoke(IsDirty);
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (ServerSubject != null && IsValid)
+        {
+            // Read before the password is cleared, which changes IsPasswordKept.
+            var password = string.IsNullOrWhiteSpace(_password) ? null : _password;
+            var isPasswordKept = IsPasswordKept;
+            _hostAddress = _hostAddress?.Trim();
+            _username = string.IsNullOrWhiteSpace(_username) ? null : _username.Trim();
+
+            ServerSubject.Name = _name;
+
+            // Cleared before the host changes: a poll in between must not send the password to the new server.
+            if (!isPasswordKept)
+            {
+                ServerSubject.Password = null;
+            }
+
+            ServerSubject.HostAddress = _hostAddress;
+            ServerSubject.Port = _port;
+            ServerSubject.Username = _username;
+            if (password != null)
+            {
+                ServerSubject.Password = password;
+            }
+
+            _password = null;
+
+            ServerSubject.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
+            ServerSubject.RetryInterval = TimeSpan.FromSeconds(_retryIntervalSeconds);
+
+            _originalName = _name;
+            _originalHostAddress = _hostAddress;
+            _originalPort = _port;
+            _originalUsername = _username;
+            _originalPollingIntervalSeconds = _pollingIntervalSeconds;
+            _originalRetryIntervalSeconds = _retryIntervalSeconds;
+
+            IsDirtyChanged?.Invoke(false);
+            IsValidChanged?.Invoke(IsValid);
+        }
+
+        return Task.CompletedTask;
+    }
+}
