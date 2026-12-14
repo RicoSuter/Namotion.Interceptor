@@ -1,0 +1,264 @@
+using System.ComponentModel;
+using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Abstractions.Devices;
+using HomeBlaze.Abstractions.Devices.Energy;
+using HomeBlaze.Abstractions.Networking;
+using HomeBlaze.Abstractions.Sensors;
+using Microsoft.Extensions.Logging;
+using Namotion.Devices.Nut.Mapping;
+using Namotion.Interceptor.Attributes;
+
+namespace Namotion.Devices.Nut;
+
+/// <summary>
+/// A UPS of a NUT server. Its live readings are null while the UPS is stale or reports no <c>ups.status</c>.
+/// </summary>
+[Category("Energy")]
+[Description("Uninterruptible power supply of a Network UPS Tools server")]
+[DisplayName("NUT UPS")]
+[SubjectIcon("BatteryChargingFull")]
+[InterceptorSubject]
+public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDeviceInfo, ISoftwareState, ITitleProvider, IIconProvider, IConnectionState, ILastUpdatedProvider
+{
+    public NutUps(string name)
+    {
+        Name = name;
+        Description = null;
+        BatteryLevel = null;
+        IsBatteryLow = null;
+        IsRunningOnBattery = null;
+        RemainingBatteryRuntime = null;
+        IsBatteryReplacementNeeded = null;
+        Power = null;
+        Load = null;
+        ApparentPower = null;
+        NominalPower = null;
+        NominalApparentPower = null;
+        InputVoltage = null;
+        OutputVoltage = null;
+        BatteryVoltage = null;
+        IsOnline = null;
+        IsOverloaded = null;
+        StatusFlags = null;
+        Alarm = null;
+        Manufacturer = null;
+        Model = null;
+        SerialNumber = null;
+        SoftwareVersion = null;
+        IsConnected = false;
+        LastUpdated = null;
+    }
+
+    /// <summary>The name of the UPS on the server.</summary>
+    public partial string Name { get; internal set; }
+
+    /// <summary>The description the server lists for the UPS.</summary>
+    public partial string? Description { get; internal set; }
+
+    /// <inheritdoc />
+    public partial decimal? BatteryLevel { get; internal set; }
+
+    /// <inheritdoc />
+    [State(IsDiscrete = true)]
+    public partial bool? IsBatteryLow { get; internal set; }
+
+    /// <inheritdoc />
+    public partial bool? IsRunningOnBattery { get; internal set; }
+
+    /// <inheritdoc />
+    public partial TimeSpan? RemainingBatteryRuntime { get; internal set; }
+
+    /// <inheritdoc />
+    public partial bool? IsBatteryReplacementNeeded { get; internal set; }
+
+    /// <inheritdoc />
+    public partial decimal? Power { get; internal set; }
+
+    /// <inheritdoc />
+    public decimal? TotalConsumedEnergy => null;
+
+    /// <summary>The load as a fraction of the nominal power (0..1).</summary>
+    [State(Unit = StateUnit.Percent, Position = 348)]
+    public partial decimal? Load { get; internal set; }
+
+    [State(Unit = StateUnit.VoltAmpere, Position = 349)]
+    public partial decimal? ApparentPower { get; internal set; }
+
+    [State(Unit = StateUnit.Watt, Position = 350)]
+    public partial decimal? NominalPower { get; internal set; }
+
+    [State(Unit = StateUnit.VoltAmpere, Position = 351)]
+    public partial decimal? NominalApparentPower { get; internal set; }
+
+    [State(Unit = StateUnit.Volt, Position = 352)]
+    public partial decimal? InputVoltage { get; internal set; }
+
+    [State(Unit = StateUnit.Volt, Position = 353)]
+    public partial decimal? OutputVoltage { get; internal set; }
+
+    [State(Unit = StateUnit.Volt, Position = 354)]
+    public partial decimal? BatteryVoltage { get; internal set; }
+
+    /// <summary>Whether the UPS reports the mains as present (<c>OL</c>).</summary>
+    [State(IsDiscrete = true, Position = 355)]
+    public partial bool? IsOnline { get; internal set; }
+
+    [State(IsDiscrete = true, Position = 356)]
+    public partial bool? IsOverloaded { get; internal set; }
+
+    /// <summary>The raw <c>ups.status</c> text, for tokens that have no property.</summary>
+    [State(Position = 357)]
+    public partial string? StatusFlags { get; internal set; }
+
+    [State(Position = 358)]
+    public partial string? Alarm { get; internal set; }
+
+    /// <inheritdoc />
+    public partial string? Manufacturer { get; internal set; }
+
+    /// <inheritdoc />
+    public partial string? Model { get; internal set; }
+
+    /// <inheritdoc />
+    public string? ProductCode => null;
+
+    /// <inheritdoc />
+    public partial string? SerialNumber { get; internal set; }
+
+    /// <inheritdoc />
+    public string? HardwareRevision => null;
+
+    /// <inheritdoc />
+    public partial string? SoftwareVersion { get; internal set; }
+
+    /// <inheritdoc />
+    public string? AvailableSoftwareUpdate => null;
+
+    /// <summary>Whether the readings are current, false while the UPS is stale on the server or the server is unreachable.</summary>
+    public partial bool IsConnected { get; internal set; }
+
+    /// <inheritdoc />
+    [State(Position = 950)]
+    public partial DateTimeOffset? LastUpdated { get; internal set; }
+
+    /// <inheritdoc />
+    [Derived]
+    public string? Title => string.IsNullOrWhiteSpace(Description) ? Name : Description;
+
+    /// <inheritdoc />
+    [Derived]
+    public string IconName => IsRunningOnBattery == true ? "BatteryAlert" : "BatteryChargingFull";
+
+    /// <inheritdoc />
+    [Derived]
+    public string? IconColor => (IsBatteryLow, IsRunningOnBattery, IsConnected) switch
+    {
+        (true, _, _) => "Error",
+        (_, true, _) => "Warning",
+        (_, _, true) => "Success",
+        _ => null
+    };
+
+    internal void Update(string description, IReadOnlyDictionary<string, string> variables, DateTimeOffset now, ILogger logger)
+    {
+        Description = description;
+        Manufacturer = GetText(variables, "device.mfr");
+        Model = GetText(variables, "device.model");
+        SerialNumber = GetText(variables, "device.serial");
+        SoftwareVersion = GetText(variables, "ups.firmware");
+
+        if (variables.TryGetValue("ups.status", out var status))
+        {
+            BatteryLevel = GetFraction(variables, "battery.charge", logger);
+            IsBatteryLow = NutVariableMapper.HasStatusToken(status, "LB");
+            IsRunningOnBattery = NutVariableMapper.HasStatusToken(status, "OB");
+            IsBatteryReplacementNeeded = NutVariableMapper.HasStatusToken(status, "RB");
+            RemainingBatteryRuntime = GetRuntime(variables, logger);
+            Power = GetDecimal(variables, "ups.realpower", logger);
+            Load = GetFraction(variables, "ups.load", logger);
+            ApparentPower = GetDecimal(variables, "ups.power", logger);
+            NominalPower = GetDecimal(variables, "ups.realpower.nominal", logger);
+            NominalApparentPower = GetDecimal(variables, "ups.power.nominal", logger);
+            InputVoltage = GetDecimal(variables, "input.voltage", logger);
+            OutputVoltage = GetDecimal(variables, "output.voltage", logger);
+            BatteryVoltage = GetDecimal(variables, "battery.voltage", logger);
+            IsOnline = NutVariableMapper.HasStatusToken(status, "OL");
+            IsOverloaded = NutVariableMapper.HasStatusToken(status, "OVER");
+            StatusFlags = status;
+            Alarm = GetText(variables, "ups.alarm");
+        }
+        else
+        {
+            ClearLiveReadings();
+        }
+
+        IsConnected = true;
+        LastUpdated = now;
+    }
+
+    internal void MarkStale()
+    {
+        ClearLiveReadings();
+        IsConnected = false;
+    }
+
+    private void ClearLiveReadings()
+    {
+        BatteryLevel = null;
+        IsBatteryLow = null;
+        IsRunningOnBattery = null;
+        RemainingBatteryRuntime = null;
+        IsBatteryReplacementNeeded = null;
+        Power = null;
+        Load = null;
+        ApparentPower = null;
+        NominalPower = null;
+        NominalApparentPower = null;
+        InputVoltage = null;
+        OutputVoltage = null;
+        BatteryVoltage = null;
+        IsOnline = null;
+        IsOverloaded = null;
+        StatusFlags = null;
+        Alarm = null;
+    }
+
+    private static string? GetText(IReadOnlyDictionary<string, string> variables, string key)
+    {
+        return variables.TryGetValue(key, out var value) ? value : null;
+    }
+
+    private decimal? GetDecimal(IReadOnlyDictionary<string, string> variables, string key, ILogger logger)
+    {
+        if (!variables.TryGetValue(key, out var text))
+        {
+            return null;
+        }
+
+        var value = NutVariableMapper.ParseDecimal(text);
+        if (value is null)
+        {
+            LogUnparseableValue(logger, Name, key, text);
+        }
+
+        return value;
+    }
+
+    private decimal? GetFraction(IReadOnlyDictionary<string, string> variables, string key, ILogger logger)
+    {
+        return GetDecimal(variables, key, logger) / 100m;
+    }
+
+    private TimeSpan? GetRuntime(IReadOnlyDictionary<string, string> variables, ILogger logger)
+    {
+        var seconds = GetDecimal(variables, "battery.runtime", logger);
+        return seconds is >= 0 && (double)seconds.Value <= TimeSpan.MaxValue.TotalSeconds
+            ? TimeSpan.FromSeconds((double)seconds.Value)
+            : null;
+    }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "NUT UPS {Name} variable {Variable} has the unparseable value '{Value}'")]
+    private static partial void LogUnparseableValue(ILogger logger, string name, string variable, string value);
+}
