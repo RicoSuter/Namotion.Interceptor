@@ -17,7 +17,7 @@ internal sealed class FakeUpsd : IAsyncDisposable
     private readonly CancellationTokenSource _cancellation = new();
     private readonly Task _acceptLoop;
     private readonly List<TcpClient> _clients = [];
-    private readonly List<(string Name, string Description, Dictionary<string, string> Variables)> _upses = [];
+    private readonly Dictionary<string, (string Description, Dictionary<string, string> Variables)> _upses = [];
     private readonly Dictionary<string, string> _errors = [];
     private readonly List<string> _receivedLines = [];
     private (string User, string Password)? _requiredLogin;
@@ -56,11 +56,28 @@ internal sealed class FakeUpsd : IAsyncDisposable
         }
     }
 
-    public void AddUps(string name, string description, Dictionary<string, string> variables)
+    /// <summary>Adds the UPS or replaces it, keeping its position in the list; the variables are copied.</summary>
+    public void SetUps(string name, string description, IReadOnlyDictionary<string, string> variables)
     {
         lock (_lock)
         {
-            _upses.Add((name, description, variables));
+            _upses[name] = (description, new Dictionary<string, string>(variables));
+        }
+    }
+
+    public void RemoveUps(string name)
+    {
+        lock (_lock)
+        {
+            _upses.Remove(name);
+        }
+    }
+
+    public void ClearError(string name)
+    {
+        lock (_lock)
+        {
+            _errors.Remove(name);
         }
     }
 
@@ -186,24 +203,24 @@ internal sealed class FakeUpsd : IAsyncDisposable
                     return CloseMidResponse
                         ? ("BEGIN LIST UPS\n", true)
                         : (string.Concat(
-                            ["BEGIN LIST UPS\n", .. _upses.Select(ups => $"UPS {ups.Name} {NutLineParser.Quote(ups.Description)}\n"), "END LIST UPS\n"]), false);
+                            ["BEGIN LIST UPS\n", .. _upses.Select(ups => $"UPS {ups.Key} {NutLineParser.Quote(ups.Value.Description)}\n"), "END LIST UPS\n"]), false);
 
                 case ["LIST", "VAR", var name]:
+                    var quotedName = NutLineParser.Quote(name);
                     if (_errors.TryGetValue(name, out var code))
                     {
                         return ($"ERR {code}\n", false);
                     }
 
-                    var entry = _upses.FirstOrDefault(ups => ups.Name == name);
-                    if (entry.Name is null)
+                    if (!_upses.TryGetValue(name, out var entry))
                     {
                         return ("ERR UNKNOWN-UPS\n", false);
                     }
 
                     return CloseMidResponse
-                        ? ($"BEGIN LIST VAR {name}\n", true)
+                        ? ($"BEGIN LIST VAR {quotedName}\n", true)
                         : (string.Concat(
-                            [$"BEGIN LIST VAR {name}\n", .. entry.Variables.Select(pair => $"VAR {name} {pair.Key} {NutLineParser.Quote(pair.Value)}\n"), $"END LIST VAR {name}\n"]), false);
+                            [$"BEGIN LIST VAR {quotedName}\n", .. entry.Variables.Select(pair => $"VAR {quotedName} {pair.Key} {NutLineParser.Quote(pair.Value)}\n"), $"END LIST VAR {quotedName}\n"]), false);
 
                 case ["USERNAME", var value]:
                     user = value;

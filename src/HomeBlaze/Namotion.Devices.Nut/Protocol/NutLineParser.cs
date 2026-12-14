@@ -46,12 +46,18 @@ internal static class NutLineParser
     /// <summary>
     /// Wraps a value in double quotes and escapes <c>"</c> and <c>\</c>.
     /// </summary>
+    /// <exception cref="ArgumentException">The value contains a control character, which would break the line framing.</exception>
     public static string Quote(string value)
     {
         var builder = new StringBuilder(value.Length + 2);
         builder.Append('"');
         foreach (var character in value)
         {
+            if (character < ' ' || character == '\u007f')
+            {
+                throw new ArgumentException("A NUT command argument must not contain control characters.", nameof(value));
+            }
+
             if (character is '"' or '\\')
             {
                 builder.Append('\\');

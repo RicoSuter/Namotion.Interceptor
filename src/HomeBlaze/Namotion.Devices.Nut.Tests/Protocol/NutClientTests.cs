@@ -22,8 +22,8 @@ public class NutClientTests
     {
         // Arrange
         await using var fake = new FakeUpsd();
-        fake.AddUps("rack", "CP1600 \"rack\" unit", new Dictionary<string, string>());
-        fake.AddUps("desk", "Desk UPS", new Dictionary<string, string>());
+        fake.SetUps("rack", "CP1600 \"rack\" unit", new Dictionary<string, string>());
+        fake.SetUps("desk", "Desk UPS", new Dictionary<string, string>());
         var (client, socket) = await ConnectAsync(fake);
         using var _ = socket;
         await using var __ = client;
@@ -42,7 +42,7 @@ public class NutClientTests
     {
         // Arrange
         await using var fake = new FakeUpsd();
-        fake.AddUps("ups", "Test", new Dictionary<string, string>
+        fake.SetUps("ups", "Test", new Dictionary<string, string>
         {
             ["battery.charge"] = "100",
             ["device.mfr"] = "CPS",
@@ -65,7 +65,7 @@ public class NutClientTests
     {
         // Arrange
         await using var fake = new FakeUpsd();
-        fake.AddUps("ups", "Test", new Dictionary<string, string>());
+        fake.SetUps("ups", "Test", new Dictionary<string, string>());
         fake.SetError("ups", "DATA-STALE");
         var (client, socket) = await ConnectAsync(fake);
         using var _ = socket;
@@ -118,7 +118,7 @@ public class NutClientTests
     {
         // Arrange
         await using var fake = new FakeUpsd();
-        fake.AddUps("ups", "Test", new Dictionary<string, string> { ["device.mfr"] = new string('x', 70_000) });
+        fake.SetUps("ups", "Test", new Dictionary<string, string> { ["device.mfr"] = new string('x', 70_000) });
         var (client, socket) = await ConnectAsync(fake);
         using var _ = socket;
         await using var __ = client;
@@ -151,13 +151,31 @@ public class NutClientTests
     {
         // Arrange
         await using var fake = new FakeUpsd { CloseMidResponse = true };
-        fake.AddUps("ups", "Test", new Dictionary<string, string> { ["device.mfr"] = "CPS" });
+        fake.SetUps("ups", "Test", new Dictionary<string, string> { ["device.mfr"] = "CPS" });
         var (client, socket) = await ConnectAsync(fake);
         using var _ = socket;
         await using var __ = client;
 
         // Act & Assert
         await Assert.ThrowsAsync<NutProtocolException>(() => client.ListVariablesAsync("ups", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task WhenListingVariablesOfUpsWithSpace_ThenNameIsQuoted()
+    {
+        // Arrange
+        await using var fake = new FakeUpsd();
+        fake.SetUps("my ups", "Test", new Dictionary<string, string> { ["device.mfr"] = "CPS" });
+        var (client, socket) = await ConnectAsync(fake);
+        using var _ = socket;
+        await using var __ = client;
+
+        // Act
+        var variables = await client.ListVariablesAsync("my ups", CancellationToken.None);
+
+        // Assert
+        Assert.Equal("CPS", variables["device.mfr"]);
+        Assert.Contains("LIST VAR \"my ups\"", fake.ReceivedLines);
     }
 
     [Fact]

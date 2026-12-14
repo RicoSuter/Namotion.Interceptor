@@ -41,7 +41,7 @@ internal sealed class NutClient(Stream stream, TimeProvider timeProvider, TimeSp
 
     public Task<IReadOnlyDictionary<string, string>> ListVariablesAsync(string upsName, CancellationToken cancellationToken)
     {
-        return RequestAsync($"LIST VAR {upsName}", async token =>
+        return RequestAsync($"LIST VAR {NutLineParser.Quote(upsName)}", async token =>
         {
             await ExpectAsync(["BEGIN", "LIST", "VAR", upsName], token);
 

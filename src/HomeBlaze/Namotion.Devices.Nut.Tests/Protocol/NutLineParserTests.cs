@@ -44,4 +44,15 @@ public class NutLineParserTests
         // Assert
         Assert.Equal([value], tokens);
     }
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r")]
+    [InlineData("\0")]
+    [InlineData("x\nINSTCMD ups beeper.off")]
+    public void WhenQuotingAValueWithControlCharacters_ThenArgumentExceptionIsThrown(string value)
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => NutLineParser.Quote(value));
+    }
 }
