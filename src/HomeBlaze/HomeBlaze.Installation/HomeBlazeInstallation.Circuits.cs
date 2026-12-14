@@ -41,8 +41,8 @@ public partial class HomeBlazeInstallation
                 {
                     Id = openCircuit.CircuitId,
                     ConnectedAt = openCircuit.ConnectedAt,
-                    IpAddress = openCircuit.IpAddress,
-                    UserAgent = openCircuit.UserAgent,
+                    IpAddress = openCircuit.RequestDetails.IpAddress,
+                    UserAgent = openCircuit.RequestDetails.UserAgent,
                     Installation = this
                 };
             }

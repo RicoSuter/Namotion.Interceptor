@@ -246,7 +246,7 @@ public class HomeBlazeInstallationCircuitTests : InstallationClientTestBase
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => Installation.NameCircuitAsync("unknown12345", "Hall", CancellationToken.None));
-        Assert.Equal("This browser is not known to the installation yet.", exception.Message);
+        Assert.Equal("This browser tab is not open.", exception.Message);
         Assert.Empty(Installation.Clients);
     }
 

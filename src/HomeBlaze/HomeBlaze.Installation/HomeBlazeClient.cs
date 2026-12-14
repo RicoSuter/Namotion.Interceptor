@@ -136,14 +136,14 @@ public partial class HomeBlazeClient :
             return;
         }
 
-        UpdateToken();
+        IssueTokenIfMissing();
         installation.ReconcileClients();
     }
 
     /// <summary>
     /// Issues the token of the client unless it has one.
     /// </summary>
-    internal void UpdateToken()
+    internal void IssueTokenIfMissing()
     {
         // Under the lock, so concurrent renames issue one token.
         lock (_tokenLock)

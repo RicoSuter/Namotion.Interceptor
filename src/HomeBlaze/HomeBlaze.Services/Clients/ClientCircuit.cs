@@ -14,8 +14,7 @@ public sealed class ClientCircuit
         CircuitId = circuitId;
         _cookieTokenHash = cookieTokenHash;
         ConnectedAt = connectedAt;
-        IpAddress = requestDetails.IpAddress;
-        UserAgent = requestDetails.UserAgent;
+        RequestDetails = requestDetails;
         Callbacks = callbacks;
     }
 
@@ -39,14 +38,9 @@ public sealed class ClientCircuit
     public DateTimeOffset ConnectedAt { get; }
 
     /// <summary>
-    /// The remote IP address of the request that opened the circuit, or null when unknown.
+    /// What the HTTP request that opened the circuit tells about its browser.
     /// </summary>
-    public string? IpAddress { get; }
-
-    /// <summary>
-    /// The user agent of the browser, cleaned and cut by <see cref="ClientRequestDetails"/>, or null when unknown.
-    /// </summary>
-    public string? UserAgent { get; }
+    public ClientRequestDetails RequestDetails { get; }
 
     /// <summary>
     /// What the installation can do in the browser tab of this circuit.

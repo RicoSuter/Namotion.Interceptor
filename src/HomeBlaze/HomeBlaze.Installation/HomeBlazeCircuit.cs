@@ -58,7 +58,7 @@ public partial class HomeBlazeCircuit :
     public partial string? IpAddress { get; internal set; }
 
     /// <summary>
-    /// The user agent as the browser sent it, without control characters and cut to 512 characters, or null when unknown.
+    /// The user agent of the browser as cleaned by <see cref="HomeBlaze.Services.Clients.ClientRequestDetails.Create"/>, or null when unknown.
     /// </summary>
     [State(Position = 5)]
     [Category("Network")]
@@ -94,11 +94,9 @@ public partial class HomeBlazeCircuit :
     [Operation(Title = "Name browser", Icon = "Edit", Position = 1, Description = "Names the browser of this tab, which keeps it when the browser closes.")]
     public Task RenameAsync(string name, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-
         var installation = RequiredInstallation;
         installation.ThrowIfNotPartOfInstallation(this);
-        return installation.NameCircuitAsync(Id, name.Trim(), cancellationToken);
+        return installation.NameCircuitAsync(Id, name, cancellationToken);
     }
 
     /// <summary>

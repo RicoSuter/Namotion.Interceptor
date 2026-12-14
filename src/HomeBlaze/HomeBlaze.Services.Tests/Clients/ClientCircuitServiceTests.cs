@@ -33,8 +33,8 @@ public class ClientCircuitServiceTests
         var circuit = CreateService().Connect(null, new ClientRequestDetails("192.168.1.10", "Mozilla/5.0"), new NoCallbacks());
 
         // Assert
-        Assert.Equal("192.168.1.10", circuit.IpAddress);
-        Assert.Equal("Mozilla/5.0", circuit.UserAgent);
+        Assert.Equal("192.168.1.10", circuit.RequestDetails.IpAddress);
+        Assert.Equal("Mozilla/5.0", circuit.RequestDetails.UserAgent);
     }
 
     [Fact]

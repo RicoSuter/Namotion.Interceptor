@@ -268,8 +268,7 @@ namespace HomeBlaze.Services.Clients
         public string? ClientName { get; }
         public System.DateTimeOffset ConnectedAt { get; }
         public string? CookieTokenHash { get; set; }
-        public string? IpAddress { get; }
-        public string? UserAgent { get; }
+        public HomeBlaze.Services.Clients.ClientRequestDetails RequestDetails { get; }
         public void Assign(string clientId, string clientName) { }
     }
     public sealed class ClientCircuitService

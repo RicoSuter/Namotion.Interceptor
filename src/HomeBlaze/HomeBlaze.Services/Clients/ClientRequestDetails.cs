@@ -6,7 +6,7 @@ namespace HomeBlaze.Services.Clients;
 /// What the HTTP request that opened a circuit tells about its browser.
 /// </summary>
 /// <param name="IpAddress">The remote IP address in text form, or null when unknown.</param>
-/// <param name="UserAgent">The user agent without control characters, cut to <see cref="MaximumUserAgentLength"/>, or null when empty.</param>
+/// <param name="UserAgent">The user agent as cleaned by <see cref="Create"/>, or null when empty.</param>
 public sealed record ClientRequestDetails(string? IpAddress, string? UserAgent)
 {
     /// <summary>

@@ -83,7 +83,7 @@ public partial class HomeBlazeInstallation
         var input = _pendingClients ?? Clients;
         _pendingClients = null;
         var nextClients = CreateNamedClients(input);
-        var clients = ResolveClients(openCircuits, nextClients);
+        var clientOfOpenCircuit = ResolveClients(openCircuits, nextClients);
         var nextCircuits = CreateCircuits(openCircuits);
 
         // Change observers of these writes run synchronously under the lock and must not block on another thread that reconciles.
@@ -99,7 +99,7 @@ public partial class HomeBlazeInstallation
             Clients = nextClients;
         }
 
-        UpdateClientCircuits(nextClients, openCircuits, clients, nextCircuits);
+        UpdateClientCircuits(nextClients, openCircuits, clientOfOpenCircuit, nextCircuits);
 
         if (!HasSameEntries(Circuits, nextCircuits))
         {
@@ -109,7 +109,7 @@ public partial class HomeBlazeInstallation
         for (var index = 0; index < openCircuits.Length; index++)
         {
             var openCircuit = openCircuits[index];
-            UpdateCircuit(openCircuit, nextCircuits[openCircuit.CircuitId], clients[index], ref _tokensToStore);
+            UpdateCircuit(openCircuit, nextCircuits[openCircuit.CircuitId], clientOfOpenCircuit[index], ref _tokensToStore);
         }
 
         ConnectedCircuitCount = openCircuits.Length;
@@ -157,7 +157,7 @@ public partial class HomeBlazeInstallation
             lock (_clientsLock)
             {
                 var openCircuit = FindOpenCircuit(circuitId)
-                    ?? throw new InvalidOperationException("This browser is not known to the installation yet.");
+                    ?? throw new InvalidOperationException("This browser tab is not open.");
 
                 var input = _pendingClients ?? Clients;
                 Dictionary<string, HomeBlazeClient>? clientsByTokenHash = null;
@@ -170,11 +170,11 @@ public partial class HomeBlazeInstallation
                 {
                     // The name is set before the installation, so the name hook issues no token; it is issued explicitly.
                     client = new HomeBlazeClient { Name = name };
-                    client.UpdateToken();
+                    client.IssueTokenIfMissing();
                     _pendingClients = new Dictionary<string, HomeBlazeClient>(input) { [circuitId] = client };
                 }
 
-                ReconcileClients();
+                ReconcileClientsUnderLock();
             }
         }
         finally
@@ -199,7 +199,7 @@ public partial class HomeBlazeInstallation
                 var clients = new Dictionary<string, HomeBlazeClient>(_pendingClients ?? Clients);
                 clients.Remove(client.Id);
                 _pendingClients = clients;
-                ReconcileClients();
+                ReconcileClientsUnderLock();
             }
         }
         finally
