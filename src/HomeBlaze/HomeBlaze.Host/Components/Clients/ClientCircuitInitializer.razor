@@ -22,7 +22,7 @@
             return;
         }
 
-        _circuit = ClientCircuits.Connect(Preferences.Get(BrowserPreferenceKeys.ClientToken), this);
+        _circuit = ClientCircuits.Connect(Preferences.Get(BrowserPreferenceKeys.ClientToken), ClientRequestDetails.None, this);
         CurrentCircuit.Circuit = _circuit;
     }
 

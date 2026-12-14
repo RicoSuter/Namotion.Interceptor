@@ -15,7 +15,7 @@ public class ClientCircuitServiceTests
         service.Changed += () => changes++;
 
         // Act
-        var circuit = service.Connect(null, new NoCallbacks());
+        var circuit = service.Connect(null, ClientRequestDetails.None, new NoCallbacks());
         var connected = service.Circuits;
         service.Disconnect(circuit);
 
@@ -24,6 +24,17 @@ public class ClientCircuitServiceTests
         Assert.Equal(12, circuit.CircuitId.Length);
         Assert.Empty(service.Circuits);
         Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public void WhenACircuitConnectsWithRequestDetails_ThenTheConnectionReportsThem()
+    {
+        // Act
+        var circuit = CreateService().Connect(null, new ClientRequestDetails("192.168.1.10", "Mozilla/5.0"), new NoCallbacks());
+
+        // Assert
+        Assert.Equal("192.168.1.10", circuit.IpAddress);
+        Assert.Equal("Mozilla/5.0", circuit.UserAgent);
     }
 
     [Fact]
@@ -46,7 +57,7 @@ public class ClientCircuitServiceTests
         var token = ClientCircuitService.CreateClientToken();
 
         // Act
-        var circuit = service.Connect(token, new NoCallbacks());
+        var circuit = service.Connect(token, ClientRequestDetails.None, new NoCallbacks());
 
         // Assert
         Assert.Equal(ClientCircuitService.HashClientToken(token), circuit.CookieTokenHash);
@@ -59,7 +70,7 @@ public class ClientCircuitServiceTests
     public void WhenACircuitConnectsWithoutAToken_ThenItHasNoTokenHash(string? token)
     {
         // Act
-        var circuit = CreateService().Connect(token, new NoCallbacks());
+        var circuit = CreateService().Connect(token, ClientRequestDetails.None, new NoCallbacks());
 
         // Assert
         Assert.Null(circuit.CookieTokenHash);
@@ -97,7 +108,7 @@ public class ClientCircuitServiceTests
     public void WhenACircuitIsAssigned_ThenItReportsTheClient()
     {
         // Arrange
-        var circuit = CreateService().Connect(null, new NoCallbacks());
+        var circuit = CreateService().Connect(null, ClientRequestDetails.None, new NoCallbacks());
 
         // Act
         circuit.Assign("abc", "Kitchen");
@@ -112,7 +123,7 @@ public class ClientCircuitServiceTests
     {
         // Arrange
         var service = CreateService();
-        var circuit = service.Connect(null, new NoCallbacks());
+        var circuit = service.Connect(null, ClientRequestDetails.None, new NoCallbacks());
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.RenameAsync(circuit, "Kitchen", CancellationToken.None));
@@ -123,7 +134,7 @@ public class ClientCircuitServiceTests
     {
         // Arrange
         var service = CreateService();
-        var circuit = service.Connect(null, new NoCallbacks());
+        var circuit = service.Connect(null, ClientRequestDetails.None, new NoCallbacks());
         string? renamed = null;
         var registration = service.SetRenameHandler((_, name, _) =>
         {
@@ -150,7 +161,7 @@ public class ClientCircuitServiceTests
         service.Changed += () => changes++;
 
         // Act
-        var circuit = service.Connect(null, new NoCallbacks());
+        var circuit = service.Connect(null, ClientRequestDetails.None, new NoCallbacks());
         var connected = service.Circuits;
         service.Disconnect(circuit);
 

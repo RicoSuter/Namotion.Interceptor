@@ -84,10 +84,10 @@ public sealed class ClientCircuitService
     /// Adds an open circuit with a new random circuit id and the hash of the client token its browser stores, if
     /// any, and raises <see cref="Changed"/>.
     /// </summary>
-    public ClientCircuit Connect(string? cookieToken, IClientCircuitCallbacks callbacks)
+    public ClientCircuit Connect(string? cookieToken, ClientRequestDetails requestDetails, IClientCircuitCallbacks callbacks)
     {
         var cookieTokenHash = string.IsNullOrEmpty(cookieToken) ? null : HashClientToken(cookieToken);
-        var circuit = new ClientCircuit(CreateClientId(), cookieTokenHash, _timeProvider.GetUtcNow(), callbacks);
+        var circuit = new ClientCircuit(CreateClientId(), cookieTokenHash, _timeProvider.GetUtcNow(), requestDetails, callbacks);
         lock (_lock)
         {
             _circuits = _circuits.Add(circuit);

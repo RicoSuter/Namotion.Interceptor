@@ -9,11 +9,13 @@ public sealed class ClientCircuit
     private volatile Assignment? _assignment;
     private volatile string? _cookieTokenHash;
 
-    internal ClientCircuit(string circuitId, string? cookieTokenHash, DateTimeOffset connectedAt, IClientCircuitCallbacks callbacks)
+    internal ClientCircuit(string circuitId, string? cookieTokenHash, DateTimeOffset connectedAt, ClientRequestDetails requestDetails, IClientCircuitCallbacks callbacks)
     {
         CircuitId = circuitId;
         _cookieTokenHash = cookieTokenHash;
         ConnectedAt = connectedAt;
+        IpAddress = requestDetails.IpAddress;
+        UserAgent = requestDetails.UserAgent;
         Callbacks = callbacks;
     }
 
@@ -35,6 +37,16 @@ public sealed class ClientCircuit
     /// When the circuit connected.
     /// </summary>
     public DateTimeOffset ConnectedAt { get; }
+
+    /// <summary>
+    /// The remote IP address of the request that opened the circuit, or null when unknown.
+    /// </summary>
+    public string? IpAddress { get; }
+
+    /// <summary>
+    /// The user agent of the browser, cleaned and cut by <see cref="ClientRequestDetails"/>, or null when unknown.
+    /// </summary>
+    public string? UserAgent { get; }
 
     /// <summary>
     /// What the installation can do in the browser tab of this circuit.
