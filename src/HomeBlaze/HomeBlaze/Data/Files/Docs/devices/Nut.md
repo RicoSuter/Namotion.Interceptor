@@ -49,7 +49,9 @@ services:
     # A NUT image with upsd and usbhid-ups, 2.8.3 or newer, pinned to a version tag or a digest.
     image: <nut image>@sha256:<digest>
     restart: unless-stopped
-    # Allows reading and writing USB character devices (major 189), but not creating device nodes.
+    # Allows using USB character devices (major 189); dropping MKNOD keeps the container from creating device nodes.
+    cap_drop:
+      - MKNOD
     device_cgroup_rules:
       - "c 189:* rw"
     volumes:
@@ -69,7 +71,7 @@ In HomeBlaze, set `HostAddress` to the service name (`nut`) and `Port` to 3493.
 Things to check:
 
 - Passing a USB device into a container works with Docker on Linux. Docker Desktop on macOS or Windows cannot pass the UPS through; run NUT directly on the host there instead.
-- Do not map the whole `/dev/bus/usb` with `devices:`, and do not run the container privileged. The cgroup rule above allows access to USB devices only and, without `m`, does not allow creating device nodes anywhere; the read only mount additionally keeps the container from changing `/dev/bus/usb`. Mapping a single symlink such as `/dev/ups` does not work with `usbhid-ups`, because the driver looks for the UPS under `/dev/bus/usb` by vendor and product ID. The rule still allows every USB device on the host, so on a host with other sensitive USB devices, run NUT directly on the host instead.
+- Do not map the whole `/dev/bus/usb` with `devices:`, and do not run the container privileged. The cgroup rule above allows access to USB devices only, and dropping the `MKNOD` capability keeps the container from creating device nodes; the rule still allows using any USB device that is already present under `/dev/bus/usb`, and the read only mount keeps the container from changing that folder. Mapping a single symlink such as `/dev/ups` does not work with `usbhid-ups`, because the driver looks for the UPS under `/dev/bus/usb` by vendor and product ID. The rule still allows every USB device on the host, so on a host with other sensitive USB devices, run NUT directly on the host instead.
 - The driver usually runs as the `nut` user and needs access to the USB device. Prefer a udev rule on the host that matches the vendor and product ID of the UPS (from `lsusb`) and grants the group of that user access, such as `SUBSYSTEM=="usb", ATTRS{idVendor}=="<vendor id>", ATTRS{idProduct}=="<product id>", GROUP="<gid of nut in the image>", MODE="0660"`, over `user = root` in `ups.conf`.
 - Many images are based on Debian and ship a NUT version older than 2.8.3, which reads no watts from some models, so `Power` is derived from the load (see [Power](#power) and [CyberPower](#cyberpower) below). Check with `docker compose exec nut upsc ups@localhost` which variables appear.
 - After the USB cable is unplugged and plugged in again, the driver does not always reconnect on its own. Restart the `nut` service then; HomeBlaze shows the UPS as not connected meanwhile and picks it up again on the next poll.
