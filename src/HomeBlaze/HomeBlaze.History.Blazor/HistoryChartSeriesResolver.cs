@@ -190,8 +190,10 @@ internal static partial class HistoryChartSeriesResolver
             }
 
             // Every line offers Count, so a line that asks for it draws a count of samples, except in a raw query. An
-            // Integral the property does not offer falls back to the automatic aggregation, which keeps the unit.
-            var requested = !period.IsRaw && PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var name)
+            // Integral the property does not offer falls back to the automatic aggregation, which keeps the unit; that
+            // stores without Integral fall back too is not known here, and the history stores of HomeBlaze offer it.
+            var requested = !period.IsRaw && PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var name) &&
+                (name != HistoryAggregations.Integral || PropertyHistoryChartModel.IsIntegralOffered(entry.IsCumulative, entry.Unit))
                 ? name
                 : HistoryAggregations.Last;
             var isCount = requested == HistoryAggregations.Count;
@@ -284,16 +286,16 @@ internal static partial class HistoryChartSeriesResolver
     /// Chooses the aggregation of a series: for a line the <paramref name="requested"/> one when the history dialog
     /// offers it for the property, otherwise the first that the dialog offers, which is the time-weighted average when
     /// a store supports it and the last value for a counter; the last value for a raw query, so those share one batch,
-    /// and for a band, which is always queried raw. <paramref name="unit"/> decides whether Integral is offered.
+    /// and for a band, which is always queried raw.
     /// </summary>
     public static string ChooseAggregation(
         Type propertyType,
         bool isBand,
         bool isCumulative,
+        StateUnit unit,
         bool isRaw,
         IReadOnlySet<string> storeAggregations,
-        string? requested = null,
-        StateUnit unit = StateUnit.Default)
+        string? requested = null)
     {
         if (isRaw || isBand)
         {
@@ -301,7 +303,7 @@ internal static partial class HistoryChartSeriesResolver
         }
 
         var offered = PropertyHistoryChartModel.GateAggregations(
-            HistoryColumns.GetValueColumnFor(propertyType), isCumulative, storeAggregations, unit: unit);
+            HistoryColumns.GetValueColumnFor(propertyType), isCumulative, unit, storeAggregations);
         return PropertyHistoryChartModel.SelectAggregation(offered, requested);
     }
 

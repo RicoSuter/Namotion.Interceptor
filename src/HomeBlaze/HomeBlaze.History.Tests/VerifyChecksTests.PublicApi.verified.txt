@@ -19,6 +19,7 @@ namespace HomeBlaze.History
     }
     public static class HistoryIntegralUnits
     {
+        public static string UnitNames { get; }
         public static bool TryGetIntegralUnit(HomeBlaze.Abstractions.Attributes.StateUnit unit, out HomeBlaze.Abstractions.Attributes.StateUnit integralUnit) { }
     }
     public static class HistoryPaths

@@ -211,8 +211,8 @@
     private string[] _barLabels = [];
     private string _barValueFormat = "0.##";
 
-    // The recorded share of each bar that was recorded only partly, by chart series and bar, or null when a series has none.
-    private double[]?[] _barPartialShares = [];
+    // The bucket start of each group of bars, which finds the recorded share of a partly recorded bar for its tooltip.
+    private IReadOnlyList<DateTimeOffset> _barStarts = [];
     private double _valueMinimum;
     private double _valueMaximum;
     private bool _isPercent;
@@ -349,11 +349,11 @@
         var barIndex = Array.IndexOf(_barLabels, segment.LabelXValue);
         var isRightHalf = 2 * barIndex >= _barLabels.Length;
         var subtitle = $"{name}, {segment.LabelXValue}";
-        if ((uint)segment.Index < (uint)_barPartialShares.Length && _barPartialShares[segment.Index] is { } shares &&
-            barIndex >= 0 && shares[barIndex] > 0)
+        if (barIndex >= 0 && (uint)segment.Index < (uint)_chartSeriesLines.Length && _builtData is { } data &&
+            data.Lines[_chartSeriesLines[segment.Index]].PartialShares?.TryGetValue(_barStarts[barIndex], out var share) == true)
         {
             // Floored, so a share just below 1 never reads as complete.
-            subtitle += $", {Math.Floor(shares[barIndex] * 10000) / 100:0.##}% recorded";
+            subtitle += $", {Math.Floor(share * 10000) / 100:0.##}% recorded";
         }
 
         builder.OpenComponent<ChartTooltip>(0);
@@ -656,7 +656,7 @@
         _builtData = Data;
         _chartSeries = null;
         _barLabels = [];
-        _barPartialShares = [];
+        _barStarts = [];
         BuildStateRows();
         if (Data is not { } data)
         {
@@ -789,12 +789,10 @@
         var chartSeries = new List<ChartSeries<double>>(data.Lines.Count);
         var palette = new string[data.Lines.Count];
         var chartSeriesLines = new int[data.Lines.Count];
-        var partialShares = new double[]?[data.Lines.Count];
         for (var lineIndex = 0; lineIndex < data.Lines.Count; lineIndex++)
         {
             var line = data.Lines[lineIndex];
             var values = new double[starts.Count];
-            var shares = line.PartialShares;
 
             // Both are ascending, and every point of a bucketed query is at the start of its bucket.
             var startIndex = 0;
@@ -810,10 +808,6 @@
                     if (startIndex < starts.Count && starts[startIndex] == point.Timestamp)
                     {
                         values[startIndex] = point.Number!.Value * line.Sign * factor;
-                        if (shares is not null && shares.TryGetValue(point.Timestamp, out var share))
-                        {
-                            (partialShares[lineIndex] ??= new double[starts.Count])[startIndex] = share;
-                        }
                     }
                 }
             }
@@ -855,7 +849,7 @@
         while (format is not null);
 
         _barLabels = labels;
-        _barPartialShares = partialShares;
+        _barStarts = starts;
 
         _palette = palette;
 

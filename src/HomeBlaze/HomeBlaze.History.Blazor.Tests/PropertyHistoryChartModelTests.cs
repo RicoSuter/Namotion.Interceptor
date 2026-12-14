@@ -361,7 +361,7 @@ public class PropertyHistoryChartModelTests
         var union = new HashSet<string>(HistoryEligibilityUnionAll(), StringComparer.Ordinal);
 
         // Act
-        var result = PropertyHistoryChartModel.GateAggregations(ValueColumn.Double, isCumulative: false, union);
+        var result = PropertyHistoryChartModel.GateAggregations(ValueColumn.Double, isCumulative: false, StateUnit.Default, union);
 
         // Assert
         Assert.Equal(HistoryAggregations.TimeWeightedAverage, result[0]);
@@ -374,7 +374,7 @@ public class PropertyHistoryChartModelTests
     {
         // Act
         var result = PropertyHistoryChartModel.GateAggregations(
-            ValueColumn.Double, isCumulative: true, HistoryEligibilityUnionAll());
+            ValueColumn.Double, isCumulative: true, StateUnit.Default, HistoryEligibilityUnionAll());
 
         // Assert
         Assert.Equal(HistoryAggregations.Last, result[0]);
@@ -382,30 +382,21 @@ public class PropertyHistoryChartModelTests
     }
 
     [Theory]
-    [InlineData(StateUnit.Watt, true)]
-    [InlineData(StateUnit.Kilowatt, true)]
-    [InlineData(StateUnit.Ampere, true)]
-    [InlineData(StateUnit.DegreeCelsius, false)]
-    [InlineData(StateUnit.Default, false)]
-    public void WhenANumberHasAUnit_ThenIntegralIsOfferedOnlyForAnHourBasedCounterpart(StateUnit unit, bool isOffered)
+    [InlineData(StateUnit.Watt, false, true)]
+    [InlineData(StateUnit.Kilowatt, false, true)]
+    [InlineData(StateUnit.Ampere, false, true)]
+    [InlineData(StateUnit.DegreeCelsius, false, false)]
+    [InlineData(StateUnit.Default, false, false)]
+    [InlineData(StateUnit.Watt, true, false)]
+    public void WhenANumberHasAUnit_ThenIntegralIsOfferedOnlyForANonCounterWithAnHourBasedCounterpart(
+        StateUnit unit, bool isCumulative, bool isOffered)
     {
         // Act
         var result = PropertyHistoryChartModel.GateAggregations(
-            ValueColumn.Double, isCumulative: false, HistoryEligibilityUnionAll(), unit: unit);
+            ValueColumn.Double, isCumulative, unit, HistoryEligibilityUnionAll());
 
         // Assert
         Assert.Equal(isOffered, result.Contains(HistoryAggregations.Integral));
-    }
-
-    [Fact]
-    public void WhenACounterIsInWatt_ThenIntegralIsNotOffered()
-    {
-        // Act
-        var result = PropertyHistoryChartModel.GateAggregations(
-            ValueColumn.Double, isCumulative: true, HistoryEligibilityUnionAll(), unit: StateUnit.Watt);
-
-        // Assert
-        Assert.DoesNotContain(HistoryAggregations.Integral, result);
     }
 
     [Fact]
@@ -413,7 +404,7 @@ public class PropertyHistoryChartModelTests
     {
         // Act
         var result = PropertyHistoryChartModel.GateAggregations(
-            ValueColumn.Double, isCumulative: false, HistoryEligibilityUnionAll());
+            ValueColumn.Double, isCumulative: false, StateUnit.Default, HistoryEligibilityUnionAll());
 
         // Assert
         Assert.DoesNotContain(HistoryAggregations.Delta, result);
@@ -426,7 +417,7 @@ public class PropertyHistoryChartModelTests
         var union = new HashSet<string>(StringComparer.Ordinal) { HistoryAggregations.Last, HistoryAggregations.Maximum };
 
         // Act
-        var result = PropertyHistoryChartModel.GateAggregations(ValueColumn.Double, isCumulative: true, union);
+        var result = PropertyHistoryChartModel.GateAggregations(ValueColumn.Double, isCumulative: true, StateUnit.Default, union);
 
         // Assert
         Assert.DoesNotContain(HistoryAggregations.Delta, result);
@@ -437,7 +428,7 @@ public class PropertyHistoryChartModelTests
     {
         // Act
         var result = PropertyHistoryChartModel.GateAggregations(
-            ValueColumn.Long, isCumulative: true, HistoryEligibilityUnionAll());
+            ValueColumn.Long, isCumulative: true, StateUnit.Default, HistoryEligibilityUnionAll());
 
         // Assert
         Assert.DoesNotContain(HistoryAggregations.TimeWeightedAverage, result);
@@ -452,7 +443,7 @@ public class PropertyHistoryChartModelTests
     {
         // Act
         var result = PropertyHistoryChartModel.GateAggregations(
-            ValueColumn.Json, isCumulative: false, HistoryEligibilityUnionAll());
+            ValueColumn.Json, isCumulative: false, StateUnit.Default, HistoryEligibilityUnionAll());
 
         // Assert
         Assert.Equal(
@@ -470,7 +461,7 @@ public class PropertyHistoryChartModelTests
         };
 
         // Act
-        var result = PropertyHistoryChartModel.GateAggregations(ValueColumn.Double, isCumulative: false, union);
+        var result = PropertyHistoryChartModel.GateAggregations(ValueColumn.Double, isCumulative: false, StateUnit.Default, union);
 
         // Assert
         Assert.Contains(HistoryAggregations.Minimum, result);
@@ -600,6 +591,24 @@ public class PropertyHistoryChartModelTests
         Assert.NotNull(partialShares);
         Assert.Equal(0.995, partialShares[start], 9);
         Assert.Single(partialShares);
+    }
+
+    [Theory]
+    [InlineData(990, true)]
+    [InlineData(989, false)]
+    public void WhenAnIntegralBucketIsKnownForAbout99Percent_ThenExactly99PercentIsStillShown(int knownSeconds, bool isShown)
+    {
+        // Arrange
+        var start = new DateTimeOffset(2026, 6, 22, 12, 0, 0, TimeSpan.Zero);
+        HistoryPoint[] points = [new HistoryIntegralPoint(start, 10d, TimeSpan.FromSeconds(knownSeconds))];
+        ImmutableArray<HistoryCoverage> coverage = [new(start, start.AddSeconds(1000))];
+
+        // Act
+        var (shown, _) = PropertyHistoryChartModel.HidePartialTotals(
+            points, HistoryAggregations.Integral, TimeSpan.FromSeconds(1000), start.AddSeconds(1000), coverage);
+
+        // Assert
+        Assert.Equal(isShown, shown[0].Number is not null);
     }
 
     [Fact]
@@ -1103,7 +1112,7 @@ public class PropertyHistoryChartModelTests
     {
         // Arrange
         var offered = PropertyHistoryChartModel.GateAggregations(
-            HistoryColumns.GetValueColumnFor(typeof(double)), isCumulative: true, new HashSet<string>(HistoryAggregations.All));
+            HistoryColumns.GetValueColumnFor(typeof(double)), isCumulative: true, StateUnit.Default, new HashSet<string>(HistoryAggregations.All));
         var settings = new PropertyHistoryDialogSettings(Aggregation: HistoryAggregations.Sum);
 
         // Act

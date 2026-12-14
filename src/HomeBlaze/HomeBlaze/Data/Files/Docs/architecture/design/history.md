@@ -244,8 +244,8 @@ Numeric aggregations on JSON properties throw `HistoryAggregationNotSupportedExc
 |---|---|
 | `Last` | newest sample in the bucket, else the carried value (the UI default for non-numeric properties) |
 | `First` | oldest sample in the bucket |
-| `TimeWeightedAverage` | each value weighted by how long it held (the UI default for numeric properties, labelled "Average") |
-| `SampleAverage` | count-weighted mean (labelled "Sample Average") |
+| `TimeWeightedAverage` | each value weighted by how long it held (the UI default for numeric properties, labeled "Average") |
+| `SampleAverage` | count-weighted mean (labeled "Sample Average") |
 | `Minimum`, `Maximum`, `Sum` | numeric reductions over the bucket's samples |
 | `Count` | number of samples in the bucket |
 | `StandardDeviation` | sample standard deviation, null for fewer than two values |
@@ -297,7 +297,7 @@ The parity test suite feeds identical cases to both engines. Any future Timescal
 sum(value * known duration in hours)
 ```
 
-It turns a power into energy per bucket where no energy counter exists, such as a computed grid import power: a series in W yields Wh. The result is in the value's unit times hours, so the MCP tool and the charts accept it only for a unit with an hour-based counterpart (`HistoryIntegralUnits`): W to Wh, kW to kWh, VA to VAh, var to varh and A to Ah. A unit without one, including no unit, is refused rather than labelled with a unit that does not exist. A text or JSON property throws `HistoryAggregationNotSupportedException`, like every numeric aggregation.
+It turns a power into energy per bucket where no energy counter exists, such as a computed grid import power: a series in W yields Wh. The result is in the value's unit times hours, so the MCP tool and the charts accept it only for a unit with an hour-based counterpart (`HistoryIntegralUnits`): W to Wh, kW to kWh, VA to VAh, var to varh and A to Ah. A unit without one, including no unit, is refused rather than labeled with a unit that does not exist. A text or JSON property throws `HistoryAggregationNotSupportedException`, like every numeric aggregation.
 
 Unknown time adds nothing: time no store recorded, time before the first sample of a coverage session, and time after an explicit null. A bucket with such time is a lower bound, and a bucket whose value was never known is null. Each `Integral` point is a `HistoryIntegralPoint` that carries this known duration, so a caller can tell a complete bucket from a lower bound, also when recording ran but the value was null, which coverage cannot show. A bucket with no covered part is a plain null `HistoryPoint`.
 

@@ -256,13 +256,12 @@ internal static class HistoryChartQuery
             }
             else
             {
-                // A raw query returns the samples whatever its aggregation, and a count of samples is no percent.
-                var isPercent = request.Unit == StateUnit.Percent &&
-                    (bucket is null || request.Aggregation != HistoryAggregations.Count);
+                // A raw query returns the samples whatever its aggregation.
+                var unit = bucket is null ? request.Unit : PropertyHistoryChartModel.GetPointUnit(request.Unit, request.Aggregation);
+                var isPercent = unit == StateUnit.Percent;
                 var (points, partialShares) = PropertyHistoryChartModel.HidePartialTotals(
                     result.Points, request.Aggregation, bucket, to, result.CoverageRanges);
                 var runs = isBars ? GetBars(points) : PropertyHistoryChartModel.SplitIntoGapRuns(points, bucket, to);
-                var unit = bucket is null ? request.Unit : PropertyHistoryChartModel.GetPointUnit(request.Unit, request.Aggregation);
                 lines.Add(new HistoryChartLine(
                     request.Label, request.Color ?? HistoryChartPalette.GetLineColor(lines.Count), runs, isPercent, unit,
                     request.IsNegated, partialShares));

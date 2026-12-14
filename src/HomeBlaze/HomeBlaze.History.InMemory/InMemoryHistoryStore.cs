@@ -485,7 +485,7 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
         var coverageRanges = CoverageRanges;
 
         if (buffer is not null && buffer.Column == ValueColumn.Json && !isUlong &&
-            InMemoryHistoryAggregation.IsNumeric(aggregation))
+            HistoryAggregations.IsNumeric(aggregation))
         {
             throw new HistoryAggregationNotSupportedException(
                 aggregation,

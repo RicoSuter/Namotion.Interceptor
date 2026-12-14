@@ -8,6 +8,7 @@ namespace HomeBlaze.History.Abstractions
         public static System.DateTimeOffset FirstBucketStart(System.DateTimeOffset from, System.DateTimeOffset to, HomeBlaze.History.Abstractions.HistoryBucket bucket, int maxBuckets) { }
         public static System.DateTimeOffset FirstBucketStart(System.DateTimeOffset from, System.DateTimeOffset to, System.TimeSpan bucket, int maxBuckets) { }
         public static System.DateTimeOffset LocalTimeToInstant(System.DateTime localTime, System.TimeZoneInfo timeZone) { }
+        public static HomeBlaze.History.Abstractions.HistoryCoverage MeasuredWindow(System.DateTimeOffset bucketStart, HomeBlaze.History.Abstractions.HistoryBucket bucket, System.DateTimeOffset to) { }
         public static System.DateTimeOffset Next(System.DateTimeOffset bucketStart, HomeBlaze.History.Abstractions.HistoryBucket bucket) { }
         public static System.DateTimeOffset Start(System.DateTimeOffset timestamp, HomeBlaze.History.Abstractions.HistoryBucket bucket) { }
     }
@@ -33,6 +34,7 @@ namespace HomeBlaze.History.Abstractions
         public static readonly System.Collections.Immutable.ImmutableArray<string> All;
         public static readonly System.Collections.Generic.IReadOnlySet<string> AlwaysAvailable;
         public static bool IsCarryDependent(string aggregation) { }
+        public static bool IsNumeric(string aggregation) { }
     }
     public readonly struct HistoryBucket : System.IEquatable<HomeBlaze.History.Abstractions.HistoryBucket>
     {

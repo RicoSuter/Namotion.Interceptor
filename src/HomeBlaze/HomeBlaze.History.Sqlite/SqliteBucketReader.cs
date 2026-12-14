@@ -51,7 +51,7 @@ internal static class SqliteBucketReader
         var meta = SqliteHistoryReader.ResolveColumnMeta(context, chain);
         var isUlong = meta?.IsUlong ?? false;
 
-        if (meta is { Column: ValueColumn.Json } && !isUlong && IsNumericAggregation(aggregation))
+        if (meta is { Column: ValueColumn.Json } && !isUlong && HistoryAggregations.IsNumeric(aggregation))
         {
             throw new HistoryAggregationNotSupportedException(
                 aggregation,
@@ -245,12 +245,6 @@ internal static class SqliteBucketReader
 
         return pathId;
     }
-
-    private static bool IsNumericAggregation(string aggregation) =>
-        aggregation is HistoryAggregations.SampleAverage or HistoryAggregations.TimeWeightedAverage
-            or HistoryAggregations.Minimum or HistoryAggregations.Maximum
-            or HistoryAggregations.Sum or HistoryAggregations.StandardDeviation or HistoryAggregations.Delta
-            or HistoryAggregations.Integral;
 
     private static void AddPartials(Dictionary<long, BucketPartial> partials, List<BucketPartial> read)
     {

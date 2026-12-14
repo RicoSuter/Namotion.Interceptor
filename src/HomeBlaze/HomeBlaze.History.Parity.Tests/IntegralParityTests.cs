@@ -127,6 +127,69 @@ public class IntegralParityTests
 
     [Theory]
     [MemberData(nameof(ParityStores.Stores), MemberType = typeof(ParityStores))]
+    public async Task WhenSamplesHaveIrregularSubSecondTimestamps_ThenAFullyKnownBucketIsKnownForItsWholeLength(ParityStoreFactory factory)
+    {
+        // Arrange - the seed holds from the bucket start, then a sample every few seconds at an uneven tick, as a live meter
+        // records them. Summing the durations as seconds lost a tick to rounding in about half of such buckets.
+        using var store = factory.Create();
+        var random = new Random(1);
+        var ticks = 0L;
+        while ((ticks += random.NextInt64(TimeSpan.TicksPerSecond, 10 * TimeSpan.TicksPerSecond)) < TimeSpan.TicksPerHour)
+        {
+            store.Record("/a/Power", Base.AddTicks(ticks), 100d + random.Next(1000), typeof(double));
+        }
+
+        await store.FlushAsync();
+        var seed = new HistoryPoint(Base.AddMinutes(-1), 50d, null);
+
+        // Act
+        var series = store.Query(Integral(0, 1, seed));
+
+        // Assert
+        Assert.Equal([Hour], KnownDurations(series));
+    }
+
+    [Theory]
+    [MemberData(nameof(ParityStores.Stores), MemberType = typeof(ParityStores))]
+    public async Task WhenTheValueIsNaN_ThenThatTimeAddsNothingAndIsNotKnown(ParityStoreFactory factory)
+    {
+        // Arrange - 1000 W for half an hour, then NaN.
+        using var store = factory.Create();
+        store.Record("/a/Power", Base, 1000d, typeof(double));
+        store.Record("/a/Power", Base.AddMinutes(30), double.NaN, typeof(double));
+        await store.FlushAsync();
+
+        // Act
+        var series = store.Query(Integral(0, 1));
+
+        // Assert
+        ParityAssert.NumbersEqual([500d], series);
+        Assert.Equal([TimeSpan.FromMinutes(30)], KnownDurations(series));
+    }
+
+    [Theory]
+    [MemberData(nameof(ParityStores.Stores), MemberType = typeof(ParityStores))]
+    public async Task WhenADayBucketHasTheClocksChange_ThenItIntegratesItsRealLength(ParityStoreFactory factory)
+    {
+        // Arrange - 1000 W held through the Zurich day the clocks spring forward, which is 23 hours long.
+        var zurich = TimeZoneInfo.FindSystemTimeZoneById("Europe/Zurich");
+        var day = BucketAlignment.LocalTimeToInstant(new DateTime(2026, 3, 29), zurich);
+        using var store = factory.Create();
+        store.Record("/a/Power", day.AddHours(-1), 1000d, typeof(double));
+        await store.FlushAsync();
+
+        // Act
+        var series = store.Query(new HistoryQuery(
+            "/a/Power", day, day.AddHours(23), HistoryBucket.Calendar(HistoryCalendarUnit.Day, zurich),
+            HistoryAggregations.Integral, MaxPoints: 1000));
+
+        // Assert
+        ParityAssert.NumbersEqual([23_000d], series);
+        Assert.Equal([TimeSpan.FromHours(23)], KnownDurations(series));
+    }
+
+    [Theory]
+    [MemberData(nameof(ParityStores.Stores), MemberType = typeof(ParityStores))]
     public async Task WhenIntegralOnATextProperty_ThenThrows(ParityStoreFactory factory)
     {
         // Arrange - a string property lives in value_json, which has no number to integrate.

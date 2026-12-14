@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.History.Abstractions;
 
@@ -8,6 +9,21 @@ namespace HomeBlaze.History;
 /// </summary>
 public static class HistoryIntegralUnits
 {
+    private static readonly ImmutableArray<(StateUnit Unit, StateUnit IntegralUnit)> Pairs =
+    [
+        (StateUnit.Watt, StateUnit.WattHour),
+        (StateUnit.Kilowatt, StateUnit.KilowattHour),
+        (StateUnit.VoltAmpere, StateUnit.VoltAmpereHour),
+        (StateUnit.VoltAmpereReactive, StateUnit.VoltAmpereReactiveHour),
+        (StateUnit.Ampere, StateUnit.AmpereHour)
+    ];
+
+    /// <summary>
+    /// Gets the units that have an integral, by name, for a message: "Watt, Kilowatt, ... or Ampere".
+    /// </summary>
+    public static string UnitNames { get; } =
+        string.Join(", ", Pairs[..^1].Select(pair => pair.Unit.ToString())) + " or " + Pairs[^1].Unit;
+
     /// <summary>
     /// Gets the unit of the integral of a value in <paramref name="unit"/>, such as <see cref="StateUnit.WattHour"/> for
     /// <see cref="StateUnit.Watt"/>. Returns false for a unit that has no hour-based counterpart, including
@@ -15,16 +31,16 @@ public static class HistoryIntegralUnits
     /// </summary>
     public static bool TryGetIntegralUnit(StateUnit unit, out StateUnit integralUnit)
     {
-        integralUnit = unit switch
+        foreach (var pair in Pairs)
         {
-            StateUnit.Watt => StateUnit.WattHour,
-            StateUnit.Kilowatt => StateUnit.KilowattHour,
-            StateUnit.VoltAmpere => StateUnit.VoltAmpereHour,
-            StateUnit.VoltAmpereReactive => StateUnit.VoltAmpereReactiveHour,
-            StateUnit.Ampere => StateUnit.AmpereHour,
-            _ => StateUnit.Default
-        };
+            if (pair.Unit == unit)
+            {
+                integralUnit = pair.IntegralUnit;
+                return true;
+            }
+        }
 
-        return integralUnit != StateUnit.Default;
+        integralUnit = StateUnit.Default;
+        return false;
     }
 }

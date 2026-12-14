@@ -816,19 +816,39 @@ public class GetPropertyHistoryToolTests
     }
 
     [Fact]
-    public async Task WhenIntegralIsAskedOfAPropertyWithoutAnHourBasedUnit_ThenThatPathCarriesAnError()
+    public async Task WhenIntegralIsAskedOfAPropertyWithoutAnHourBasedUnitOrOfACounter_ThenThatPathCarriesAnError()
     {
         // Act
         var json = await InvokeAsync(
-            new { paths = new[] { "/Power", "/GridPower" }, from = "2026-01-01T00:00:00Z", to = "2026-01-02T00:00:00Z", bucket = "1h", aggregation = "Integral" },
+            new { paths = new[] { "/Power", "/Energy", "/GridPower" }, from = "2026-01-01T00:00:00Z", to = "2026-01-02T00:00:00Z", bucket = "1h", aggregation = "Integral" },
             store => { });
 
         // Assert
         var series = json.GetProperty("series");
-        Assert.Equal(
-            "Integral requires a property in Watt, Kilowatt, VoltAmpere, VoltAmpereReactive or Ampere (the unit of its State attribute).",
-            series.GetProperty("/Power").GetProperty("error").GetString());
+        const string expected = "Integral requires a property in Watt, Kilowatt, VoltAmpere, VoltAmpereReactive or Ampere that is " +
+            "not cumulative (the unit and IsCumulative of its State attribute).";
+        Assert.Equal(expected, series.GetProperty("/Power").GetProperty("error").GetString());
+        Assert.Equal(expected, series.GetProperty("/Energy").GetProperty("error").GetString());
         Assert.False(series.GetProperty("/GridPower").TryGetProperty("error", out _));
+    }
+
+    [Fact]
+    public async Task WhenTheNewestIntegralBucketEndsAtTo_ThenItIsCompleteUpToTo()
+    {
+        // Arrange - the query ends 15 minutes into the newest hour, and the value was known for those 15 minutes.
+        void Configure(TestHistoryStore store) => store.Points =
+        [
+            new HistoryIntegralPoint(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), 1000, TimeSpan.FromHours(1)),
+            new HistoryIntegralPoint(new DateTimeOffset(2026, 1, 1, 1, 0, 0, TimeSpan.Zero), 250, TimeSpan.FromMinutes(15))
+        ];
+
+        // Act
+        var json = await InvokeAsync(
+            new { paths = new[] { "/GridPower" }, from = "2026-01-01T00:00:00Z", to = "2026-01-01T01:15:00Z", bucket = "1h", aggregation = "Integral" },
+            Configure);
+
+        // Assert
+        Assert.False(json.GetProperty("series").GetProperty("/GridPower").TryGetProperty("partial", out _));
     }
 
     [Fact]

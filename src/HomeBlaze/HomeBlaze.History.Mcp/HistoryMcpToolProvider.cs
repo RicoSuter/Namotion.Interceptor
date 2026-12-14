@@ -63,7 +63,7 @@ public class HistoryMcpToolProvider : IMcpToolProvider
                               "a restart from zero, a smaller one adds nothing, recording gaps are bridged; " +
                               "needs a bucket; only for properties marked cumulative), or Integral (the value times how long it held per " +
                               "bucket, in the unit times hours, so Watt yields WattHour; unknown and unrecorded time adds nothing; needs a " +
-                              "bucket; only for properties in Watt, Kilowatt, VoltAmpere, VoltAmpereReactive or Ampere). " +
+                              "bucket; only for properties in " + HistoryIntegralUnits.UnitNames + " that are not cumulative). " +
                               "Case-insensitive. Defaults to Last."
             },
             max_points = new
@@ -412,15 +412,14 @@ public class HistoryMcpToolProvider : IMcpToolProvider
         var bucketStart = BucketAlignment.FirstBucketStart(from, to, bucket, maxPoints);
         while (bucketStart < to)
         {
-            var bucketEnd = BucketAlignment.Next(bucketStart, bucket);
-            var window = new HistoryCoverage(bucketStart, bucketEnd < to ? bucketEnd : to);
+            var window = BucketAlignment.MeasuredWindow(bucketStart, bucket, to);
             var covered = HistoryCoverage.CoveredDuration(ranges, window);
             if (covered > TimeSpan.Zero && covered < window.To - window.From)
             {
                 (partial ??= []).Add(FormatPointTime(bucketStart, timeZone, bucket));
             }
 
-            bucketStart = bucketEnd;
+            bucketStart = window.To;
         }
 
         return partial;
@@ -451,7 +450,8 @@ public class HistoryMcpToolProvider : IMcpToolProvider
             payload["ranges"] = FormatRanges(ranges, timeZone);
         }
 
-        if (bucket is { } grid && FindPartiallyKnownBuckets(series, to, grid, timeZone) is { } partiallyKnown)
+        if (aggregation == HistoryAggregations.Integral && bucket is { } grid &&
+            FindPartiallyKnownBuckets(series, to, grid, timeZone) is { } partiallyKnown)
         {
             payload["partial"] = partiallyKnown;
         }
@@ -470,7 +470,7 @@ public class HistoryMcpToolProvider : IMcpToolProvider
     /// <summary>
     /// Lists the Integral buckets whose value was known for only part of the bucket, unrecorded or recorded as null, as
     /// pairs of the bucket label and the known share, floored to four decimals so it never reads as 1. Returns null when
-    /// there are none or the points are no Integral.
+    /// there are none.
     /// </summary>
     private static List<object[]>? FindPartiallyKnownBuckets(
         HistorySeries series, DateTimeOffset to, HistoryBucket bucket, TimeZoneInfo timeZone)
@@ -483,8 +483,8 @@ public class HistoryMcpToolProvider : IMcpToolProvider
                 continue;
             }
 
-            var bucketEnd = BucketAlignment.Next(point.Timestamp, bucket);
-            var length = (bucketEnd < to ? bucketEnd : to) - point.Timestamp;
+            var window = BucketAlignment.MeasuredWindow(point.Timestamp, bucket, to);
+            var length = window.To - window.From;
             if (integral.KnownDuration < length)
             {
                 var share = Math.Floor(integral.KnownDuration / length * 10_000) / 10_000;
@@ -588,13 +588,14 @@ public class HistoryMcpToolProvider : IMcpToolProvider
                     });
                 }
 
-                if (state is null || !HistoryIntegralUnits.TryGetIntegralUnit(state.Unit, out var integralUnit))
+                // A counter is already the integral, so its Delta is the energy.
+                if (state is null || state.IsCumulative || !HistoryIntegralUnits.TryGetIntegralUnit(state.Unit, out var integralUnit))
                 {
                     return new PathResult(path, valueType, null, null, new
                     {
                         value_type = valueType,
-                        error = "Integral requires a property in Watt, Kilowatt, VoltAmpere, VoltAmpereReactive or Ampere " +
-                                "(the unit of its State attribute)."
+                        error = $"Integral requires a property in {HistoryIntegralUnits.UnitNames} that is not cumulative " +
+                                "(the unit and IsCumulative of its State attribute)."
                     });
                 }
 

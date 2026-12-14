@@ -8,14 +8,6 @@ namespace HomeBlaze.History.InMemory;
 /// </summary>
 internal static class InMemoryHistoryAggregation
 {
-    private const double SecondsPerHour = 3600;
-
-    public static bool IsNumeric(string aggregation) =>
-        aggregation is HistoryAggregations.SampleAverage or HistoryAggregations.TimeWeightedAverage
-            or HistoryAggregations.Minimum or HistoryAggregations.Maximum
-            or HistoryAggregations.Sum or HistoryAggregations.StandardDeviation or HistoryAggregations.Delta
-            or HistoryAggregations.Integral;
-
     public static HistoryPoint AggregateBucket(
         string aggregation,
         DateTimeOffset bucketStart,
@@ -50,15 +42,15 @@ internal static class InMemoryHistoryAggregation
 
             case HistoryAggregations.TimeWeightedAverage:
             {
-                var (weightedSum, totalDuration) = Integrate(measured, samples, isUlong, ref carriedNumber);
-                return new HistoryPoint(bucketStart, totalDuration > 0 ? weightedSum / totalDuration : null, null);
+                var (weightedSum, knownTicks) = Integrate(measured, samples, isUlong, ref carriedNumber);
+                return new HistoryPoint(bucketStart, knownTicks > 0 ? weightedSum / knownTicks : null, null);
             }
 
             case HistoryAggregations.Integral:
             {
-                var (weightedSum, totalDuration) = Integrate(measured, samples, isUlong, ref carriedNumber);
+                var (weightedSum, knownTicks) = Integrate(measured, samples, isUlong, ref carriedNumber);
                 return new HistoryIntegralPoint(
-                    bucketStart, totalDuration > 0 ? weightedSum / SecondsPerHour : null, TimeSpan.FromSeconds(totalDuration));
+                    bucketStart, knownTicks > 0 ? weightedSum / TimeSpan.TicksPerHour : null, TimeSpan.FromTicks(knownTicks));
             }
 
             default:
@@ -89,41 +81,43 @@ internal static class InMemoryHistoryAggregation
         return new HistoryPoint(sample.Timestamp, null, null);
     }
 
-    // The held value times how long it held over the measured part, and the known duration, both in seconds.
-    private static (double WeightedSum, double TotalDuration) Integrate(
+    // The held value times how long it held over the measured part in value ticks, and the known ticks. Whole ticks, as in
+    // SQLite: summed seconds would round a fully known bucket a tick short of its length. NaN is unknown, as SQLite stores
+    // it as JSON, which its numeric scan reads as no value.
+    private static (double WeightedSum, long KnownTicks) Integrate(
         HistoryCoverage measured,
         ReadOnlySpan<Sample> samples,
         bool isUlong,
         ref double? carriedNumber)
     {
         double weightedSum = 0;
-        double totalDuration = 0;
+        long knownTicks = 0;
         var previousTimestamp = measured.From;
-        var previousValue = carriedNumber;
+        var previousValue = carriedNumber is { } carried && double.IsNaN(carried) ? null : carriedNumber;
 
         foreach (var sample in samples)
         {
-            var duration = (sample.Timestamp - previousTimestamp).TotalSeconds;
-            if (previousValue is { } held && duration > 0)
+            var ticks = (sample.Timestamp - previousTimestamp).Ticks;
+            if (previousValue is { } held && ticks > 0)
             {
-                weightedSum += held * duration;
-                totalDuration += duration;
+                weightedSum += held * ticks;
+                knownTicks += ticks;
             }
 
             // An explicit null terminates LOCF until a later numeric event establishes a value.
-            previousValue = Numeric(sample, isUlong);
+            previousValue = Numeric(sample, isUlong) is { } value && !double.IsNaN(value) ? value : null;
             previousTimestamp = sample.Timestamp;
         }
 
-        var tailDuration = (measured.To - previousTimestamp).TotalSeconds;
-        if (previousValue is { } tailHeld && tailDuration > 0)
+        var tailTicks = (measured.To - previousTimestamp).Ticks;
+        if (previousValue is { } tailHeld && tailTicks > 0)
         {
-            weightedSum += tailHeld * tailDuration;
-            totalDuration += tailDuration;
+            weightedSum += tailHeld * tailTicks;
+            knownTicks += tailTicks;
         }
 
         carriedNumber = previousValue;
-        return (weightedSum, totalDuration);
+        return (weightedSum, knownTicks);
     }
 
     private static HistoryPoint Delta(

@@ -572,8 +572,7 @@ public static class PropertyHistoryChartModel
     /// duty cycle, which is a different question from the one the history dialog asks.
     /// </summary>
     public static IReadOnlyList<string> GateAggregations(
-        ValueColumn column, bool isCumulative, IReadOnlySet<string> storeUnion, bool isDiscrete = false,
-        StateUnit unit = StateUnit.Default)
+        ValueColumn column, bool isCumulative, StateUnit unit, IReadOnlySet<string> storeUnion, bool isDiscrete = false)
     {
         IReadOnlyList<string> ordered = isCumulative
             ? CounterAggregations
@@ -583,13 +582,20 @@ public static class PropertyHistoryChartModel
 
         var allowed = new HashSet<string>(storeUnion, StringComparer.Ordinal);
         allowed.UnionWith(HistoryAggregations.AlwaysAvailable);
-        if (!HistoryIntegralUnits.TryGetIntegralUnit(unit, out _))
+        if (!IsIntegralOffered(isCumulative, unit))
         {
             allowed.Remove(HistoryAggregations.Integral);
         }
 
         return ordered.Where(allowed.Contains).ToArray();
     }
+
+    /// <summary>
+    /// Gets whether a chart offers <see cref="HistoryAggregations.Integral"/> for a property: a number that is no counter, in
+    /// a unit with an hour-based counterpart (see <see cref="HistoryIntegralUnits"/>).
+    /// </summary>
+    internal static bool IsIntegralOffered(bool isCumulative, StateUnit unit) =>
+        !isCumulative && HistoryIntegralUnits.TryGetIntegralUnit(unit, out _);
 
     /// <summary>
     /// Gets the unit of the points an aggregation returns for a property in <paramref name="unit"/>: none for a count of
@@ -765,13 +771,10 @@ public static class PropertyHistoryChartModel
     }
 
     /// <summary>
-    /// Returns <paramref name="points"/> with the <c>Count</c>, <c>Sum</c> or <c>Integral</c> of every bucket that was recorded
-    /// for less than <see cref="MinimumRecordedShare"/> of it replaced by a gap, so a total over part of a bucket does not draw
-    /// as a too-low value (partial buckets: history.md). For <c>Integral</c> the recorded time is how long the value was known
-    /// (<see cref="HistoryIntegralPoint.KnownDuration"/>), which also leaves out time recorded as null; for the others it is
-    /// what <paramref name="coverage"/> covers. Also returns the recorded share of each bucket that is drawn although it was
-    /// recorded only partly, or null when there is none. Returns <paramref name="points"/> itself for any other aggregation
-    /// or a raw query.
+    /// Replaces each <c>Count</c>, <c>Sum</c> or <c>Integral</c> recorded for less than <see cref="MinimumRecordedShare"/> of
+    /// its bucket with a gap, and returns the recorded share of each partly recorded bucket that stays, or null when there is
+    /// none. The recorded time is <see cref="HistoryIntegralPoint.KnownDuration"/> for <c>Integral</c>, else what
+    /// <paramref name="coverage"/> covers. Returns <paramref name="points"/> itself for any other aggregation or a raw query.
     /// </summary>
     /// <param name="points">The bucket points, ascending.</param>
     /// <param name="aggregation">The aggregation of the points.</param>
@@ -801,13 +804,13 @@ public static class PropertyHistoryChartModel
                 continue;
             }
 
-            var bucketEnd = BucketAlignment.Next(point.Timestamp, size);
-            var window = new HistoryCoverage(point.Timestamp, bucketEnd < to ? bucketEnd : to);
+            var window = BucketAlignment.MeasuredWindow(point.Timestamp, size, to);
             var length = window.To - window.From;
             var recorded = point is HistoryIntegralPoint integral
                 ? integral.KnownDuration
                 : HistoryCoverage.CoveredDuration(coverage, window);
-            if (recorded >= length)
+            // Nothing recorded means no owner covered the bucket, which a consistent merger answers with no value.
+            if (recorded >= length || recorded == TimeSpan.Zero)
             {
                 continue;
             }

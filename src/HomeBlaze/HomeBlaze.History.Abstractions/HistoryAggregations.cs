@@ -67,6 +67,14 @@ public static class HistoryAggregations
         aggregation is Last or TimeWeightedAverage or Integral;
 
     /// <summary>
+    /// Gets whether an aggregation needs numbers, so a store throws <see cref="HistoryAggregationNotSupportedException"/>
+    /// for it on a text or JSON property.
+    /// </summary>
+    public static bool IsNumeric(string aggregation) =>
+        aggregation is SampleAverage or TimeWeightedAverage or Minimum or Maximum or Sum or StandardDeviation or Delta
+            or Integral;
+
+    /// <summary>
     /// Aggregations every store supports regardless of column type. The global eligibility
     /// check skips these (see the cross-store merger).
     /// </summary>
