@@ -82,7 +82,7 @@ internal sealed class NutClient(Stream stream, TimeProvider timeProvider, TimeSp
                 return true;
             }, cancellationToken);
         }
-        catch (Exception exception) when (exception is IOException or ObjectDisposedException or TimeoutException or NutProtocolException)
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException or TimeoutException)
         {
             // The connection is going away anyway.
         }
