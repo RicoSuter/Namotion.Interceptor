@@ -548,16 +548,49 @@ public class HistoryChartSeriesResolverTests
     }
 
     [Fact]
-    public void WhenKindIsAutoAndThereIsNoRecordedLine_ThenItDrawsLines()
+    public void WhenKindIsAutoAndThereIsNoRecordedLine_ThenItDrawsBars()
+    {
+        // Arrange - a series that is not loaded yet leads nowhere until it is.
+        HistoryChartSeriesInfo[] series =
+        [
+            Band("Status"),
+            Line("Speed", hasHistory: false, aggregation: "Maximum"),
+            new("Gone", null, null, HistoryChartSeriesKind.Missing, StateUnit.Default, HasHistory: false, IsCumulative: false)
+        ];
+
+        // Act
+        var kind = HistoryChartSeriesResolver.ResolveKind(HistoryChartKind.Auto, "day", series);
+
+        // Assert
+        Assert.Equal(HistoryChartKind.Bar, kind);
+    }
+
+    [Fact]
+    public void WhenKindIsAutoAndIntegralIsAskedOfAUnitWithoutAnIntegral_ThenItDrawsLines()
     {
         // Arrange
-        HistoryChartSeriesInfo[] series = [Band("Status"), Line("Speed", hasHistory: false, aggregation: "Delta")];
+        HistoryChartSeriesInfo[] series = [Line("Temperature", StateUnit.DegreeCelsius, aggregation: "Integral")];
 
         // Act
         var kind = HistoryChartSeriesResolver.ResolveKind(HistoryChartKind.Auto, "day", series);
 
         // Assert
         Assert.Equal(HistoryChartKind.Line, kind);
+    }
+
+    [Fact]
+    public void WhenKindIsAutoAndTheChartAsksForDeltaOfACounter_ThenItDrawsBars()
+    {
+        // Arrange
+        var (resolver, root) = CreateGraph(new HistoryChartSeries { Path = "/Energy" });
+        root.Chart!.Aggregation = "Delta";
+        var series = Resolve(resolver, root.Chart);
+
+        // Act
+        var kind = HistoryChartSeriesResolver.ResolveKind(HistoryChartKind.Auto, "day", series);
+
+        // Assert
+        Assert.Equal(HistoryChartKind.Bar, kind);
     }
 
     [Theory]
@@ -582,6 +615,35 @@ public class HistoryChartSeriesResolverTests
 
         // Assert
         Assert.Null(error);
+    }
+
+    [Fact]
+    public void WhenShowValuesIsSetAndKindAutoHasOnlyMissingOrUnrecordedSeries_ThenThereIsNoError()
+    {
+        // Arrange
+        HistoryChartSeriesInfo[] series =
+        [
+            new("Gone", null, null, HistoryChartSeriesKind.Missing, StateUnit.Default, HasHistory: false, IsCumulative: false),
+            Line("Speed", hasHistory: false)
+        ];
+
+        // Act
+        var error = FindArgumentError("30d", "day", null, series, HistoryChartKind.Auto, showValues: true);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void WhenShowValuesIsSetAndKindAutoHasARawBucketAndNoRecordedLine_ThenTheErrorSaysAutoDrawsLines()
+    {
+        // Act
+        var error = FindArgumentError("24h", "Raw", null, [Line("Speed", hasHistory: false)], HistoryChartKind.Auto, showValues: true);
+
+        // Assert
+        Assert.Equal(
+            "ShowValues needs bars, and Kind=Auto draws lines: use Delta for a counter or Integral for a power on every line, and a bucket other than Raw",
+            error);
     }
 
     [Theory]

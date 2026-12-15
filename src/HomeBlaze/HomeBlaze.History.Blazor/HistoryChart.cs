@@ -45,7 +45,7 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
     /// <summary>
     /// How the values in a bucket become one point of a line, a name of <see cref="HomeBlaze.History.Abstractions.HistoryAggregations"/>
     /// such as Maximum, or Average for the time-weighted average. Null or empty for the automatic choice: the first aggregation the property and the stores offer.
-    /// Delta of a counter and Integral are totals per bucket, which <see cref="Kind"/> Auto draws as bars. A band and a raw bucket ignore it.
+    /// Delta of a counter and Integral are totals per bucket, which <see cref="Kind"/> Auto draws as bars when every recorded line shows one. A band and a raw bucket ignore it.
     /// </summary>
     [Configuration]
     public partial string? Aggregation { get; set; }
@@ -54,7 +54,8 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
     /// How the series are drawn: <see cref="HistoryChartKind.Auto"/> (the default), <see cref="HistoryChartKind.Line"/>,
     /// <see cref="HistoryChartKind.Area"/>, <see cref="HistoryChartKind.Bar"/> or <see cref="HistoryChartKind.StackedBar"/>.
     /// Auto draws bars when the bucket is not Raw and every recorded line shows a total per bucket, Delta of a counter or
-    /// Integral of a property that offers it, and lines otherwise. A bar kind needs the same, and fails otherwise.
+    /// Integral of a property that offers it, also while no line is recorded, and lines otherwise. A bar kind needs the
+    /// same, and fails otherwise.
     /// </summary>
     [Configuration]
     public partial HistoryChartKind Kind { get; set; }

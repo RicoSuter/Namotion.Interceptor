@@ -4,8 +4,8 @@ namespace HomeBlaze.History.Blazor;
 public enum HistoryChartKind
 {
     /// <summary>
-    /// <see cref="Bar"/> when every recorded line shows a total per bucket, otherwise <see cref="Line"/>, see
-    /// <see cref="HistoryChart.Kind"/>.
+    /// <see cref="Bar"/> when the bucket is not Raw and every recorded line shows a total per bucket, otherwise
+    /// <see cref="Line"/>, see <see cref="HistoryChart.Kind"/>.
     /// </summary>
     Auto,
 
