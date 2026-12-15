@@ -10,7 +10,7 @@ namespace HomeBlaze.Automation;
 /// <summary>
 /// Decides which operations an automation may call and which properties it may write: what an automation never does,
 /// and what its roles do not allow. A call needs <c>execute</c> on the operation and a write needs <c>write</c> on the
-/// property, of a subject visible to the automation, with the system rules of non-human principals on top; roles that
+/// property, of a subject readable to the automation, with the system rules of non-human principals on top; roles that
 /// cannot be used, an empty list included, allow nothing. The automation applies the same checks before each action,
 /// and the editor when it validates a configuration and when it offers targets.
 /// </summary>
@@ -61,7 +61,7 @@ public static class AutomationTargets
     /// Gets why an automation may not call the operation or write the property at the path when the action runs, starting
     /// with the path, or null: what an automation never does, as <see cref="CanCall"/> and <see cref="CanWrite"/> decide
     /// it, a disabled operation, and what the roles refuse. While the roles can be used, a target on a subject that is not
-    /// visible to the automation is refused as missing before anything else.
+    /// readable to the automation is refused as missing before anything else.
     /// </summary>
     internal static string? GetRefusal(string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool isWrite)
     {
@@ -78,7 +78,7 @@ public static class AutomationTargets
 
     /// <summary>
     /// Gets why the editor refuses an action on the operation or property at the path, starting with the path, or null:
-    /// what an automation never does, and while the roles can be used, a target on a subject that is not visible to the
+    /// what an automation never does, and while the roles can be used, a target on a subject that is not readable to the
     /// automation and what the roles refuse.
     /// </summary>
     internal static string? GetEditorRefusal(string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool isWrite)
@@ -95,7 +95,7 @@ public static class AutomationTargets
 
         return permissions.CanRead(member.Parent)
             ? GetRoleRefusal(path, member, permissions, isWrite)
-            : $"{path} is not visible to the roles of the automation";
+            : $"{path} is not readable to the roles of the automation";
     }
 
     // Checked before the roles, so that the refusal says the actual reason; the system rules deny most of these as well.
@@ -201,7 +201,7 @@ public static class AutomationTargets
         return decision.IsAllowed ? $"{path}: the automation may not act on it" : $"{path}: no role of the automation allows {verb} it";
     }
 
-    // Also the refusal of a target that is not visible, so that it tells nothing more than one that does not resolve.
+    // Also the refusal of a target that is not readable, so that it tells nothing more than one that does not resolve.
     internal static string DescribeMissing(string path, bool isWrite) => isWrite ? $"No property at {path}" : $"No operation at {path}";
 
     private static string DescribeRolesError(string error) => $"the roles of the automation cannot be used: {error}";
