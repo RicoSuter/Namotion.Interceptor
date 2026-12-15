@@ -227,9 +227,6 @@
     // name. Empty for grouped bars.
     private double[] _barTotals = [];
 
-    // The stack whose negative values reach lowest, down to _valueMinimum.
-    private int _lowestStack;
-
     // The bucket start of each group of bars, which finds the recorded share of a partly recorded bar for its tooltip.
     private IReadOnlyList<DateTimeOffset> _barStarts = [];
     private double _valueMinimum;
@@ -844,23 +841,9 @@
 
         var minimum = 0.0;
         var maximum = 0.0;
-        var lowestStack = 0;
         if (IsStacked)
         {
-            var (positiveTotals, negativeTotals) = HistoryChartAxis.GetStackTotals(seriesValues);
-            foreach (var total in positiveTotals)
-            {
-                maximum = Math.Max(maximum, total);
-            }
-
-            for (var index = 0; index < negativeTotals.Length; index++)
-            {
-                if (negativeTotals[index] < minimum)
-                {
-                    minimum = negativeTotals[index];
-                    lowestStack = index;
-                }
-            }
+            (minimum, maximum) = HistoryChartAxis.GetStackRange(seriesValues);
         }
         else
         {
@@ -943,7 +926,6 @@
         _barLabels = labels;
         _barStarts = starts;
         _barTotals = totals;
-        _lowestStack = lowestStack;
         _palette = palette;
         _chartSeriesLines = chartSeriesLines;
         _valueMinimum = minimum * factor;
@@ -1038,7 +1020,7 @@
         }
 
         // MudChart has no lowest value to suggest, but reaches down to the lowest stack of every series, also of an
-        // invisible one.
+        // invisible one, which lowers every stack by the headroom.
         if (_barSeries is not null)
         {
             _chartSeries = minimum < _valueMinimum ? [.. _barSeries, CreateLowestStackSeries(minimum)] : _barSeries;
@@ -1070,11 +1052,11 @@
         };
     }
 
-    // An invisible series that takes the lowest stack down to the minimum.
+    // An invisible series that lowers every stack by the headroom, so the lowest one reaches the minimum.
     private ChartSeries<double> CreateLowestStackSeries(double minimum)
     {
         var values = new double[_barTotals.Length];
-        values[_lowestStack] = minimum - _valueMinimum;
+        Array.Fill(values, minimum - _valueMinimum);
         return new ChartSeries<double> { Name = string.Empty, Visible = false, Data = values };
     }
 

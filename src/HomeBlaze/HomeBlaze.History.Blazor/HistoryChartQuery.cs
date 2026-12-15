@@ -469,30 +469,6 @@ internal static class HistoryChartQuery
         return queried with { Points = ImmutableCollectionsMarshal.AsImmutableArray(points), CoverageRanges = coverage };
     }
 
-    /// <summary>
-    /// Gets whether bucketed requests draw bars: every line asks for a total per bucket
-    /// (<see cref="PropertyHistoryChartModel.IsBarAggregation"/>), and there is
-    /// at least one line. A chart draws either bars or lines, so one line of another aggregation draws every line as a line.
-    /// </summary>
-    public static bool IsBars(IReadOnlyList<HistoryChartSeriesRequest> requests)
-    {
-        var hasLine = false;
-        foreach (var request in requests)
-        {
-            if (!request.IsBand)
-            {
-                if (!PropertyHistoryChartModel.IsBarAggregation(request.Aggregation))
-                {
-                    return false;
-                }
-
-                hasLine = true;
-            }
-        }
-
-        return hasLine;
-    }
-
     // The buckets with a value as one run, without the widening of a single point, which would draw another bar.
     private static IReadOnlyList<IReadOnlyList<HistoryPoint>> GetBars(IReadOnlyList<HistoryPoint> points)
     {

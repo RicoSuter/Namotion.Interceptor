@@ -192,12 +192,12 @@ internal static class HistoryChartAxis
     }
 
     /// <summary>
-    /// Gets the stack totals of stacked bars: per bucket, the sum of the positive values over all series, which stack up
-    /// from zero, and the sum of the negative values, which stack down from zero. A zero counts as neither. Every series
-    /// needs one value per bucket, and without series there are no buckets.
+    /// Gets the range stacked bars span: the highest sum of the positive values of a bucket over all series, which stack up
+    /// from zero, and the lowest sum of the negative values, which stack down from zero. A zero counts as neither, and the
+    /// range always includes zero. Every series needs one value per bucket, and without series there are no buckets.
     /// </summary>
     /// <param name="seriesValues">The values of each series from the bottom to the top, one value per bucket.</param>
-    public static (double[] Positive, double[] Negative) GetStackTotals(IReadOnlyList<double[]> seriesValues)
+    internal static (double Minimum, double Maximum) GetStackRange(IReadOnlyList<double[]> seriesValues)
     {
         var bucketCount = seriesValues.Count > 0 ? seriesValues[0].Length : 0;
         var positive = new double[bucketCount];
@@ -222,6 +222,14 @@ internal static class HistoryChartAxis
             }
         }
 
-        return (positive, negative);
+        var minimum = 0.0;
+        var maximum = 0.0;
+        for (var index = 0; index < bucketCount; index++)
+        {
+            minimum = Math.Min(minimum, negative[index]);
+            maximum = Math.Max(maximum, positive[index]);
+        }
+
+        return (minimum, maximum);
     }
 }
