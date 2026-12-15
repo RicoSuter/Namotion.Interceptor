@@ -17,7 +17,7 @@ public sealed class ActionExecutorTests : IDisposable
     private readonly FakeTimeProvider _time = new(Now);
     private readonly AuthorizationService _authorization;
 
-    // Over the graph of the test, so that the permissions an operation gets see its subjects as visible.
+    // Over the graph of the test, so that the permissions an operation gets may read its subjects.
     public ActionExecutorTests() => _authorization = TestAuthorization.CreateService(_graph.Graph);
 
     public void Dispose() => _authorization.Dispose();

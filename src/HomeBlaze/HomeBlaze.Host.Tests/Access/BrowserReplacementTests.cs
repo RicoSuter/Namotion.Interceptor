@@ -51,7 +51,7 @@ public sealed class BrowserReplacementTests : BrowserTestContext
         var browser = RenderBrowser();
         Assert.Equal(3, browser.FindAll("[data-testid='subject-pane']").Count);
         var replacement = new TagFilterHolder();
-        Permissions.NotVisible.Add(replacement);
+        Permissions.NotReadable.Add(replacement);
 
         // Act
         _holder.Content = replacement;

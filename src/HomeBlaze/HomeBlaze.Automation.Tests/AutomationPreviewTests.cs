@@ -181,7 +181,7 @@ public class AutomationPreviewTests
         // Arrange
         await using var host = await StartAsync();
         host.Weather.Gust = 12345;
-        var permissions = new TestUserPermissions { NotVisible = new(ReferenceEqualityComparer.Instance) { host.Weather } };
+        var permissions = new TestUserPermissions { NotReadable = new(ReferenceEqualityComparer.Instance) { host.Weather } };
 
         // Act
         var condition = Evaluate(host.Automation, "retract", "/Weather/Gust > 8", permissions);

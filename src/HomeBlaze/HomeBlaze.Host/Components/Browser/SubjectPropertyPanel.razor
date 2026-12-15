@@ -899,7 +899,7 @@
             {
                 <div class="@NameAndValueClass">@nameAndValue</div>
             }
-            @if (linkedSubject is not null && PathResolver.GetVisiblePath(linkedSubject, PathStyle.Route, Permissions) is { } routePath)
+            @if (linkedSubject is not null && PathResolver.GetReadablePath(linkedSubject, PathStyle.Route, Permissions) is { } routePath)
             {
                 <MudTooltip Text="Open">
                     <MudIconButton Href="@BrowserUrls.FromRoutePath(routePath)"
@@ -992,7 +992,7 @@
             _linkedSubjectTypes[property] = subjectType;
         }
 
-        return subjectType is not null && PathResolver.ResolveVisibleSubject(path, PathStyle.Canonical, relativeTo: null, Permissions) is { } subject &&
+        return subjectType is not null && PathResolver.ResolveReadableSubject(path, PathStyle.Canonical, relativeTo: null, Permissions) is { } subject &&
             subjectType.IsInstanceOfType(subject)
             ? subject
             : null;

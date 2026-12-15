@@ -141,21 +141,21 @@ public class ChildOrderingTests
     }
 
     [Fact]
-    public void WhenTheChildrenAreReadable_ThenTheVisibleNamesLeaveOutTheHiddenChildren()
+    public void WhenTheChildrenAreReadable_ThenTheReadableNamesLeaveOutTheUnreadableChildren()
     {
         // Arrange
         var (folder, hidden) = CreateFolderWithChildren("A", "Hidden", "B");
-        var permissions = new TestUserPermissions { NotVisible = { hidden! } };
+        var permissions = new TestUserPermissions { NotReadable = { hidden! } };
 
         // Act
-        var names = ChildOrdering.GetVisibleNames(folder.TryGetRegisteredSubject()!, permissions);
+        var names = ChildOrdering.GetReadableNames(folder.TryGetRegisteredSubject()!, permissions);
 
         // Assert
         Assert.Equal(["A", "B"], names.Order());
     }
 
     [Fact]
-    public void WhenTheChildrenPropertyIsNotReadable_ThenNoNameIsVisible()
+    public void WhenTheChildrenPropertyIsNotReadable_ThenItGetsNoName()
     {
         // Arrange
         var (folder, _) = CreateFolderWithChildren("A");
@@ -163,7 +163,7 @@ public class ChildOrderingTests
         var permissions = new TestUserPermissions { CannotRead = { children } };
 
         // Act
-        var names = ChildOrdering.GetVisibleNames(folder.TryGetRegisteredSubject()!, permissions);
+        var names = ChildOrdering.GetReadableNames(folder.TryGetRegisteredSubject()!, permissions);
 
         // Assert
         Assert.Empty(names);

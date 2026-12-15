@@ -261,7 +261,7 @@ public sealed class AutomationTargetsTests : IDisposable
     }
 
     [Fact]
-    public void WhenTheSubjectOfATargetIsNotVisibleToTheAutomation_ThenItRunsAsMissingAndTheEditorSaysItIsNotVisible()
+    public void WhenTheSubjectOfATargetIsNotReadableToTheAutomation_ThenItRunsAsMissingAndTheEditorSaysTheRolesMayNotReadItsSubject()
     {
         // Arrange
         TestAuthorization.AddRoles(_graph, new AuthorizationRole
@@ -284,7 +284,7 @@ public sealed class AutomationTargetsTests : IDisposable
         Assert.Equal("No property at /Blinds/Position", write);
         Assert.Equal("No property at /Blinds/Label", configuration);
         Assert.Equal("No operation at /Blinds/Calibrate", confirmation);
-        Assert.Equal("/Blinds/Close is not visible to the roles of the automation", callInEditor);
+        Assert.Equal("/Blinds/Close is on a subject that the roles of the automation may not read", callInEditor);
         Assert.Equal("/Blinds/Label is configuration, which an automation cannot change", configurationInEditor);
         Assert.False(AutomationTargets.CanCall(Member("Close"), permissions));
     }

@@ -63,7 +63,7 @@ public sealed class ActionEditorAccessTests : WidgetAccessTestBase
     {
         // Arrange
         var missing = RenderEditor("/Rules[missing]/TestNow");
-        Permissions.NotVisible.Add(_target);
+        Permissions.NotReadable.Add(_target);
 
         // Act
         var hidden = RenderEditor("/Rules[target]/TestNow");
@@ -80,7 +80,7 @@ public sealed class ActionEditorAccessTests : WidgetAccessTestBase
     {
         // Arrange
         var shown = RenderEditor("../Rules[target]/TestNow");
-        Permissions.NotVisible.Add(_target);
+        Permissions.NotReadable.Add(_target);
 
         // Act
         var hidden = RenderEditor("../Rules[target]/TestNow");

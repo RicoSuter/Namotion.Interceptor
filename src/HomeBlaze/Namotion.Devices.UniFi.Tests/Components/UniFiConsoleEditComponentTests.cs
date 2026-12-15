@@ -31,8 +31,8 @@ public sealed class UniFiConsoleEditComponentTests : HostSecretEditComponentTest
             ["unreadable"] = new("02:00:00:00:01:03") { IsPresent = true },
             ["hidden"] = new("02:00:00:00:01:04") { IsPresent = true }
         };
-        Permissions.NotVisible.Add(console.Devices["hidden"]);
-        Permissions.NotVisible.Add(console.Clients["hidden"]);
+        Permissions.NotReadable.Add(console.Devices["hidden"]);
+        Permissions.NotReadable.Add(console.Clients["hidden"]);
         Permissions.CannotRead.Add(Member(console.Clients["unreadable"], nameof(UniFiClient.IsPresent)));
 
         // Act

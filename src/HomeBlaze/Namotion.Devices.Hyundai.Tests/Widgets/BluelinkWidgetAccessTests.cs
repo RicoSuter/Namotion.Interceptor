@@ -40,8 +40,8 @@ public sealed class BluelinkWidgetAccessTests : WidgetAccessTestBase
         // Arrange
         var vehicle = Attach(CreateVehicle());
         var shownMarkup = Render<BluelinkVehicleWidget>(parameters => parameters.Add(widget => widget.Subject, vehicle)).Markup;
-        Permissions.NotVisible.Add(vehicle.Charge);
-        Permissions.NotVisible.Add(vehicle.Climate);
+        Permissions.NotReadable.Add(vehicle.Charge);
+        Permissions.NotReadable.Add(vehicle.Climate);
 
         // Act
         var rendered = Render<BluelinkVehicleWidget>(parameters => parameters.Add(widget => widget.Subject, vehicle));

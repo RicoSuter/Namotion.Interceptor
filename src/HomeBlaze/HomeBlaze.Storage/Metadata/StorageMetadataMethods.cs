@@ -32,7 +32,7 @@ internal static class StorageMetadataMethods
     public const string SearchMetadataDescription =
         "Finds the subjects and properties in this storage whose metadata matches every filter that is given, and returns them by path and then " +
         "property, at most the first 100, each with path, the path of the subject relative to this storage, and property, the name of the property or omitted for the " +
-        "subject, as SetMetadata takes them. Only metadata the caller may read is searched, as visible to the caller. tag: a tag in tags; key: a key that is set, such as notes; value: equals the whole value of a string, or of a " +
+        "subject, as SetMetadata takes them. Only metadata the caller may read is searched, as the caller reads it. tag: a tag in tags; key: a key that is set, such as notes; value: equals the whole value of a string, or of a " +
         "string in an array, of key when it is given, else of any key, and never a number or a boolean; path: the path of a subject relative to this " +
         "storage that the results are at or below. Keys match exactly, and tags and values without regard to case. To find text inside notes, use search_markdown. " +
         "Example: tag floor-2 finds everything tagged floor-2.";

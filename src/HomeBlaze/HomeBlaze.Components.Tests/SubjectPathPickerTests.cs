@@ -180,7 +180,7 @@ public sealed class SubjectPathPickerTests : WidgetAccessTestBase
         var root = (PathTargetSubject)_rootManager.Root!;
         root.Name = "Kitchen pump";
         var shown = Render<SubjectPathPicker>(parameters => parameters.Add(picker => picker.Value, "/Name")).Markup;
-        Permissions.NotVisible.Add(root);
+        Permissions.NotReadable.Add(root);
 
         // Act
         var component = Render<SubjectPathPicker>(parameters => parameters.Add(picker => picker.Value, "/Name"));
@@ -199,7 +199,7 @@ public sealed class SubjectPathPickerTests : WidgetAccessTestBase
             Devices = [new AccessTestRow { Name = "Pump" }, new AccessTestRow { Name = "Fan" }]
         };
         _rootManager.Root = device;
-        Permissions.NotVisible.Add(device.Devices[0]);
+        Permissions.NotReadable.Add(device.Devices[0]);
 
         // Act
         var component = Render<SubjectPathPicker>(parameters => parameters.Add(picker => picker.Value, "/Devices[1]/Name"));

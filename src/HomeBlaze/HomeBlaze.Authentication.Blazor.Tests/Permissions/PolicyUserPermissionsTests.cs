@@ -89,9 +89,9 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenASubjectIsNotVisible_ThenItsMembersAreNeitherReadNorWrittenNorInvoked()
+    public async Task WhenASubjectIsNotReadable_ThenItsMembersAreNeitherReadNorWrittenNorInvoked()
     {
-        // Arrange: no member of the device is readable, so it is not visible, while operator allows writing and running
+        // Arrange: the roles deny reading every member of the device, so the device itself is not readable, while operator allows writing and running
         var hidden = new AuthorizationRole
         {
             Name = "no-device",
@@ -224,7 +224,7 @@ public class PolicyUserPermissionsTests
     [Fact]
     public async Task WhenAPersonWithoutTheFlagIsAllowedEveryActionOnUsers_ThenTheyAdministerNothing()
     {
-        // Arrange: reader shows the authorization and the storage, whose operations run only where they are visible
+        // Arrange: reader shows the authorization and the storage, whose operations run only where they are readable
         await using var graph = await PermissionsTestGraph.CreateAsync(
             roles: [BuiltInRoles.ReaderName, UserManagerRole.Name], customRoles: [UserManagerRole]);
         var userRoles = (await graph.AddUserAsync("kid")).TryGetRegisteredSubject()!.TryGetProperty("Roles")!;

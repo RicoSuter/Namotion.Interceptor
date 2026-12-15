@@ -225,7 +225,7 @@ public class StorageMetadataApplyTests : StorageTestBase
     }
 
     [Fact]
-    public async Task WhenSetOrderNamesTheVisibleChildren_ThenHiddenChildrenKeepTheirSlots()
+    public async Task WhenSetOrderNamesTheReadableChildren_ThenUnreadableChildrenKeepTheirSlots()
     {
         // Arrange
         WriteFile("a.md");
@@ -235,7 +235,7 @@ public class StorageMetadataApplyTests : StorageTestBase
         WriteFile(".metadata.json", """{ "order": ["a.md", "hidden.md", "b.md", "c.md"] }""");
         var storage = await ConnectAsync();
         var hidden = storage.Children["hidden.md"];
-        var permissions = new TestUserPermissions { NotVisible = [hidden] };
+        var permissions = new TestUserPermissions { NotReadable = [hidden] };
 
         // Act
         await storage.SetOrderAsync(["c.md", "a.md"], permissions, CancellationToken.None);
@@ -245,7 +245,7 @@ public class StorageMetadataApplyTests : StorageTestBase
     }
 
     [Fact]
-    public async Task WhenSetMetadataGivesAnOrderOfTheVisibleChildren_ThenHiddenChildrenKeepTheirSlots()
+    public async Task WhenSetMetadataGivesAnOrderOfTheReadableChildren_ThenUnreadableChildrenKeepTheirSlots()
     {
         // Arrange
         WriteFile("a.md");
@@ -255,7 +255,7 @@ public class StorageMetadataApplyTests : StorageTestBase
         WriteFile(".metadata.json", """{ "order": ["a.md", "hidden.md", "b.md", "c.md"] }""");
         var storage = await ConnectAsync();
         var hidden = storage.Children["hidden.md"];
-        var permissions = new TestUserPermissions { NotVisible = [hidden] };
+        var permissions = new TestUserPermissions { NotReadable = [hidden] };
 
         // Act
         await storage.SetMetadataAsync("", null, Values("""{ "order": ["c.md", "a.md"], "title": "Home" }"""), permissions, CancellationToken.None);

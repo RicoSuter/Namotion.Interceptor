@@ -6,7 +6,7 @@ using Namotion.Interceptor;
 namespace HomeBlaze.Authorization.Abstractions;
 
 /// <summary>
-/// Reads a property of a subject for a user: the getter runs only when the user is shown the property, see
+/// Reads a property of a subject for a user: the getter runs only when the user may read the property, see
 /// <see cref="UserPermissionsExtensions.CanRead(IUserPermissions, IInterceptorSubject, string)"/>, and a subject that
 /// is the value is also checked with <see cref="UserPermissionsExtensions.CanRead(IUserPermissions, IInterceptorSubject)"/>.
 /// </summary>
@@ -21,7 +21,7 @@ public static class UserPermissionsReadExtensions
     private static readonly ConcurrentDictionary<string, string> PropertyNames = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Gets the value of a property of the subject when the user is shown it, otherwise <paramref name="fallback"/>, also
+    /// Gets the value of a property of the subject when the user may read it, otherwise <paramref name="fallback"/>, also
     /// without a subject.
     /// </summary>
     /// <remarks>
@@ -33,7 +33,7 @@ public static class UserPermissionsReadExtensions
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject, or null.</param>
     /// <param name="getter">A lambda that reads one property of the subject, such as <c>static device => device.Title</c>.</param>
-    /// <param name="fallback">The value when the user is not shown the property or the subject that is its value.</param>
+    /// <param name="fallback">The value when the user may not read the property or the subject that is its value.</param>
     /// <param name="getterText">The source text of <paramref name="getter"/>, which the compiler passes.</param>
     public static T Read<TSubject, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] T>(
         this IUserPermissions permissions,
@@ -45,8 +45,8 @@ public static class UserPermissionsReadExtensions
         permissions.TryRead(subject, getter, out var value, getterText) ? value : fallback;
 
     /// <summary>
-    /// Gets the value of a property of the subject when the user is shown it; false when not, also without a subject, so
-    /// that a hidden value differs from a null one.
+    /// Gets the value of a property of the subject when the user may read it; false when not, also without a subject, so
+    /// that an unreadable value differs from a null one.
     /// </summary>
     /// <remarks>
     /// The value is the one the getter returns, not the one <see cref="IUserPermissions.GetValue"/> shows. A collection of
@@ -89,7 +89,7 @@ public static class UserPermissionsReadExtensions
     }
 
     /// <summary>
-    /// Gets the subjects of a property of the subject that the user is shown, when the user is shown the property; empty
+    /// Gets the subjects of a property of the subject that the user may read, when the user may read the property; empty
     /// when not, also without a subject. An item that is not an <see cref="IInterceptorSubject"/> is left out.
     /// </summary>
     /// <remarks>
@@ -109,7 +109,7 @@ public static class UserPermissionsReadExtensions
         permissions.TryReadSubjects(subject, getter, out var children, getterText) ? children : [];
 
     /// <summary>
-    /// Gets the values of a dictionary property of the subject that the user is shown, when the user is shown the property;
+    /// Gets the values of a dictionary property of the subject that the user may read, when the user may read the property;
     /// empty when not, also without a subject. A value that is not an <see cref="IInterceptorSubject"/> is left out.
     /// </summary>
     /// <remarks>
@@ -129,8 +129,8 @@ public static class UserPermissionsReadExtensions
         permissions.TryReadSubjects(subject, getter, out var children, getterText) ? children : [];
 
     /// <summary>
-    /// Gets the subjects of a property of the subject that the user is shown; false when the user is not shown the
-    /// property, also without a subject, so that a hidden property differs from an empty one. An item that is not an
+    /// Gets the subjects of a property of the subject that the user may read; false when the user may not read the
+    /// property, also without a subject, so that an unreadable property differs from an empty one. An item that is not an
     /// <see cref="IInterceptorSubject"/> is left out.
     /// </summary>
     /// <remarks>
@@ -139,7 +139,7 @@ public static class UserPermissionsReadExtensions
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject, or null.</param>
     /// <param name="getter">A lambda that reads one property of the subject, such as <c>static device => device.Switches</c>.</param>
-    /// <param name="subjects">The subjects the user is shown, empty when false or when the property holds none.</param>
+    /// <param name="subjects">The subjects the user may read, empty when false or when the property holds none.</param>
     /// <param name="getterText">The source text of <paramref name="getter"/>, which the compiler passes.</param>
     public static bool TryReadSubjects<TSubject, TChild>(
         this IUserPermissions permissions,
@@ -156,13 +156,13 @@ public static class UserPermissionsReadExtensions
             return false;
         }
 
-        subjects = getter(subject) is { } children ? FilterVisible(permissions, children) : [];
+        subjects = getter(subject) is { } children ? FilterReadable(permissions, children) : [];
         return true;
     }
 
     /// <summary>
-    /// Gets the values of a dictionary property of the subject that the user is shown; false when the user is not shown the
-    /// property, also without a subject, so that a hidden property differs from an empty one. A value that is not an
+    /// Gets the values of a dictionary property of the subject that the user may read; false when the user may not read the
+    /// property, also without a subject, so that an unreadable property differs from an empty one. A value that is not an
     /// <see cref="IInterceptorSubject"/> is left out.
     /// </summary>
     /// <remarks>
@@ -171,7 +171,7 @@ public static class UserPermissionsReadExtensions
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject, or null.</param>
     /// <param name="getter">A lambda that reads one property of the subject, such as <c>static device => device.Switches</c>.</param>
-    /// <param name="subjects">The subjects the user is shown, empty when false or when the property holds none.</param>
+    /// <param name="subjects">The subjects the user may read, empty when false or when the property holds none.</param>
     /// <param name="getterText">The source text of <paramref name="getter"/>, which the compiler passes.</param>
     public static bool TryReadSubjects<TSubject, TKey, TChild>(
         this IUserPermissions permissions,
@@ -188,7 +188,7 @@ public static class UserPermissionsReadExtensions
             return false;
         }
 
-        subjects = getter(subject) is { } children ? FilterVisibleValues(permissions, children) : [];
+        subjects = getter(subject) is { } children ? FilterReadableValues(permissions, children) : [];
         return true;
     }
 
@@ -204,7 +204,7 @@ public static class UserPermissionsReadExtensions
         };
     }
 
-    private static IEnumerable<TChild> FilterVisible<TChild>(IUserPermissions permissions, IEnumerable<TChild> children)
+    private static IEnumerable<TChild> FilterReadable<TChild>(IUserPermissions permissions, IEnumerable<TChild> children)
         where TChild : class
     {
         foreach (var child in children)
@@ -216,7 +216,7 @@ public static class UserPermissionsReadExtensions
         }
     }
 
-    private static IEnumerable<TChild> FilterVisibleValues<TKey, TChild>(IUserPermissions permissions, IEnumerable<KeyValuePair<TKey, TChild>> children)
+    private static IEnumerable<TChild> FilterReadableValues<TKey, TChild>(IUserPermissions permissions, IEnumerable<KeyValuePair<TKey, TChild>> children)
         where TChild : class
     {
         foreach (var child in children)

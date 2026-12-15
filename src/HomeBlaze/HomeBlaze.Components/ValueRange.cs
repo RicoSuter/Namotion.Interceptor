@@ -12,11 +12,11 @@ namespace HomeBlaze.Components;
 /// </summary>
 /// <param name="Minimum">The lower end.</param>
 /// <param name="Maximum">The upper end.</param>
-/// <param name="HasHiddenLimit">
+/// <param name="HasUnreadableLimit">
 /// Whether an end is a default because the viewer may not read the limit that the property declares. The range can then be
 /// wider than that limit, and nothing else keeps a written value inside it, so a control must not write a value.
 /// </param>
-internal readonly record struct ValueRange(double Minimum, double Maximum, bool HasHiddenLimit = false);
+internal readonly record struct ValueRange(double Minimum, double Maximum, bool HasUnreadableLimit = false);
 
 /// <summary>
 /// Finds the range of a number that a widget shows or sets.
@@ -66,7 +66,7 @@ internal static class ValueRangeResolver
     /// Finds each end of the range from the widget argument, otherwise from the numeric
     /// <see cref="KnownAttributes.Minimum"/> or <see cref="KnownAttributes.Maximum"/> attribute of the property when the
     /// viewer may read it, otherwise from 0 to 1 for a property with the unit <see cref="StateUnit.Percent"/>. An attribute
-    /// the viewer may not read counts as missing, see <see cref="ValueRange.HasHiddenLimit"/>. Does not check the range.
+    /// the viewer may not read counts as missing, see <see cref="ValueRange.HasUnreadableLimit"/>. Does not check the range.
     /// </summary>
     /// <param name="property">The property of the number, or null when the path leads nowhere.</param>
     /// <param name="minimum">The <c>Minimum</c> argument of the widget.</param>
@@ -76,12 +76,12 @@ internal static class ValueRangeResolver
     public static bool TryFindEnds(RegisteredSubjectProperty? property, double? minimum, double? maximum,
         IUserPermissions permissions, out ValueRange ends)
     {
-        var hasHiddenLimit = false;
+        var hasUnreadableLimit = false;
         var resolvedMinimum = minimum ??
-            ReadNumberAttribute(property, KnownAttributes.Minimum, permissions, ref hasHiddenLimit) ??
+            ReadNumberAttribute(property, KnownAttributes.Minimum, permissions, ref hasUnreadableLimit) ??
             (IsPercent(property) ? 0 : null);
         var resolvedMaximum = maximum ??
-            ReadNumberAttribute(property, KnownAttributes.Maximum, permissions, ref hasHiddenLimit) ??
+            ReadNumberAttribute(property, KnownAttributes.Maximum, permissions, ref hasUnreadableLimit) ??
             (IsPercent(property) ? 1 : null);
         if (resolvedMinimum is null || resolvedMaximum is null)
         {
@@ -89,7 +89,7 @@ internal static class ValueRangeResolver
             return false;
         }
 
-        ends = new ValueRange(resolvedMinimum.Value, resolvedMaximum.Value, hasHiddenLimit);
+        ends = new ValueRange(resolvedMinimum.Value, resolvedMaximum.Value, hasUnreadableLimit);
         return true;
     }
 
@@ -132,7 +132,7 @@ internal static class ValueRangeResolver
     // An attribute that external sources provide can hold anything, and a value that is no finite number is ignored. One
     // the viewer may not read counts as hidden whatever it holds, as its value must not be read.
     private static double? ReadNumberAttribute(
-        RegisteredSubjectProperty? property, string attributeName, IUserPermissions permissions, ref bool hasHiddenLimit)
+        RegisteredSubjectProperty? property, string attributeName, IUserPermissions permissions, ref bool hasUnreadableLimit)
     {
         if (property?.TryGetAttribute(attributeName) is not { } attribute)
         {
@@ -141,7 +141,7 @@ internal static class ValueRangeResolver
 
         if (!permissions.CanRead(attribute))
         {
-            hasHiddenLimit = true;
+            hasUnreadableLimit = true;
             return null;
         }
 

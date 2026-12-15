@@ -164,7 +164,7 @@
 
         for (var index = 0; index < _panes.Count; index++)
         {
-            if (!IsVisible(_panes[index], index == 0 ? null : _panes[index - 1]))
+            if (!IsReadable(_panes[index], index == 0 ? null : _panes[index - 1]))
             {
                 RemovePanesFrom(index);
                 UpdateUrl();
@@ -177,7 +177,7 @@
 
     // A pane the viewer may see: its subject is shown and, below the root, the member of the parent that holds it is
     // readable, as a path through a member the viewer may not read leads nowhere.
-    private bool IsVisible(SubjectPane pane, SubjectPane? parent) =>
+    private bool IsReadable(SubjectPane pane, SubjectPane? parent) =>
         Permissions.CanRead(pane.Subject) &&
         (parent is null || pane.PropertyName is not { } propertyName ||
          parent.Subject.TryGetRegisteredSubject()?.TryGetProperty(propertyName) is { } property && Permissions.CanRead(property));
@@ -727,7 +727,7 @@
             }
 
             // A replacement the viewer may not see closes the panes from here, as if the subject were gone.
-            if (!IsVisible(pane, _panes[i - 1]))
+            if (!IsReadable(pane, _panes[i - 1]))
             {
                 RemovePanesFrom(i);
                 return true;

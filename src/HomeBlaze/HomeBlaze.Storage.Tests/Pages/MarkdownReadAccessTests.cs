@@ -205,7 +205,7 @@ public class MarkdownReadAccessTests
 
             Subject: [{{ widget/ResolvedSubject }}]
             """);
-        var permissions = new TestUserPermissions { NotVisible = [page.Children.Values.OfType<TestMeter>().Single()] };
+        var permissions = new TestUserPermissions { NotReadable = [page.Children.Values.OfType<TestMeter>().Single()] };
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions);
@@ -251,7 +251,7 @@ public class MarkdownReadAccessTests
         // Arrange
         var (_, page) = await AddPageAsync("State: {{ meter/Power | map:busy }}");
         var map = page.Children.Values.OfType<ValueMap>().Single();
-        var permissions = new TestUserPermissions { NotVisible = [map] };
+        var permissions = new TestUserPermissions { NotReadable = [map] };
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions);
@@ -286,7 +286,7 @@ public class MarkdownReadAccessTests
         var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
         var map = page.Children.Values.OfType<ValueMap>().Single();
         var holdingMember = map.TryGetRegisteredSubject()!.Parents[0].Property;
-        var notShown = new TestUserPermissions { NotVisible = [map] };
+        var notShown = new TestUserPermissions { NotReadable = [map] };
         var heldByHiddenMember = CannotRead(holdingMember);
         var noReadableMember = CannotRead([.. map.TryGetRegisteredSubject()!.Properties]);
 

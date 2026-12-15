@@ -78,7 +78,7 @@ public sealed class FritzBoxWidgetAccessTests : WidgetAccessTestBase
             ["present"] = _router.Clients["present"],
             ["hidden"] = _router.Clients["hidden"]
         };
-        Permissions.NotVisible.Add(_router.Clients["hidden"]);
+        Permissions.NotReadable.Add(_router.Clients["hidden"]);
         Permissions.CannotRead.Add(Member(_router.Clients["unreadable"], nameof(FritzBoxClient.IsPresent)));
 
         // Act
