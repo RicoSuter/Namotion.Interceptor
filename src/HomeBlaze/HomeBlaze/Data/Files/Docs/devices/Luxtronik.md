@@ -54,6 +54,7 @@ The controller shows the SHI as "Standby" after 10 minutes without requests and 
 | `HostAddress` | string | - | Controller (or proxy) IP address or host name |
 | `Port` | int | 502 | Modbus TCP port |
 | `PollingInterval` | TimeSpan | 30 seconds | Time between reads; values below 10 seconds are raised to 10 seconds, values above 1 hour lowered to 1 hour |
+| `ConnectRequestDelay` | TimeSpan | 100 ms | 0 to 1000 ms; pause between requests while connecting (discovery and initial load), 0 turns it off |
 
 A configuration change restarts the connection.
 
@@ -120,7 +121,8 @@ Power and energy values are marked as estimated. The controller calculates them 
   "name": "Heat Pump",
   "hostAddress": "192.0.2.50",
   "port": 502,
-  "pollingInterval": "00:00:30"
+  "pollingInterval": "00:00:30",
+  "connectRequestDelay": "00:00:00.100"
 }
 ```
 
