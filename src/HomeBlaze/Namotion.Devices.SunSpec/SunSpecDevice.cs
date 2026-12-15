@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
@@ -15,6 +14,7 @@ using Namotion.Devices.SunSpec.Models;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Hosting;
+using Namotion.Interceptor.Modbus;
 using Namotion.Interceptor.Modbus.Client;
 
 namespace Namotion.Devices.SunSpec;
@@ -98,12 +98,6 @@ public partial class SunSpecDevice :
     private DateTimeOffset? _pollTimeAtInitialLoad;
     private bool _hasPollTimeAtInitialLoad;
 
-    // Set by a discovery, cleared by a configuration change, read by the run loop when a source starts.
-    private bool _hasDiscoveredSinceConfigurationChange;
-
-    // The source's last error when its first discovery started, boxed because that error may be null; null until then.
-    // Set by the run loop when a source starts, by that source's first discovery while still null, read by the status loop.
-    private StrongBox<Exception?>? _errorAtFirstDiscovery;
     private bool _hasSource;
 
     private int _discoveryCount;
@@ -128,7 +122,7 @@ public partial class SunSpecDevice :
         ChainChanged,
         Rediscovery,
 
-        // A connection failure after a discovery: reconnect after a growing delay.
+        // A failure the source reported, other than an invalid mapping: reconnect after a growing delay.
         Unreachable,
 
         // No data for the value expiry since the later of the source's start and the last data: reconnect after a
@@ -156,15 +150,13 @@ public partial class SunSpecDevice :
     internal TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Gets or sets the shortest first reconnect back-off delay, the retry time of the Modbus source
-    /// (<see cref="ModbusClientConfiguration.RetryTime"/>, 10 seconds). Only tests lower it.
+    /// Gets or sets the first reconnect back-off delay, 10 seconds. Only tests lower it.
     /// </summary>
     internal TimeSpan MinimumReconnectBackOffDelay { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    /// Gets the last reconnect back-off delay, after a connection failure that followed a discovery or a source that
-    /// delivered no data; zero until then, and again once a source read data after its initial load or the configuration
-    /// changed.
+    /// Gets the last reconnect back-off delay, after a failure the source reported or a source that delivered no data;
+    /// zero until then, and again once a source read data after its initial load or the configuration changed.
     /// </summary>
     internal TimeSpan ReconnectBackOffDelay => TimeSpan.FromTicks(Volatile.Read(ref _reconnectBackOffDelayTicks));
 
@@ -311,8 +303,6 @@ public partial class SunSpecDevice :
     /// </summary>
     public async Task DiscoverAsync(ModbusDiscoveryContext context, CancellationToken cancellationToken)
     {
-        RecordErrorAtFirstDiscovery(context);
-        Volatile.Write(ref _hasDiscoveredSinceConfigurationChange, true);
         Interlocked.Increment(ref _discoveryCount);
         Volatile.Write(ref _isChainGuardArmed, false);
 
@@ -551,10 +541,6 @@ public partial class SunSpecDevice :
                 StatusMessage = "Connecting...";
             }
 
-            // See HasFailedAfterDiscovery; a source after a planned rediscovery starts with the grace instead.
-            Volatile.Write(
-                ref _errorAtFirstDiscovery,
-                Volatile.Read(ref _hasDiscoveredSinceConfigurationChange) && !isPlannedRediscovery ? new StrongBox<Exception?>(null) : null);
             Volatile.Write(ref _hasSource, true);
             _hasPollTimeAtInitialLoad = false;
             var sourceStartTimestamp = Clock.GetTimestamp();
@@ -582,7 +568,7 @@ public partial class SunSpecDevice :
         ObservePolledData(source.Diagnostics.Polling.LastPollTime);
 
         var reconnectDelay = restart is SourceRestart.Unreachable or SourceRestart.NoData
-            ? BackOff(SunSpecConnectionFailure.GetBackOffCause(restart, source.Diagnostics.LastError, valueExpiry), pollingInterval)
+            ? BackOff(SunSpecConnectionFailure.GetBackOffCause(restart, source.Diagnostics.LastError, valueExpiry))
             : GetReconnectDelay(restart, pollingInterval, RediscoveryReconnectDelay);
 
         // A planned rediscovery reconnects within a moment and keeps the values, so it never clears them.
@@ -616,8 +602,7 @@ public partial class SunSpecDevice :
 
             ObservePolledData(diagnostics.Polling.LastPollTime);
             ResetReconnectBackOffOncePolled(diagnostics);
-            ArmFailureCountingAfterRediscoveryGrace(isPlannedRediscovery, sourceStartTimestamp, diagnostics);
-            if (HasFailedAfterDiscovery(diagnostics))
+            if (HasSourceFailed(diagnostics))
             {
                 return SourceRestart.Unreachable;
             }
@@ -650,10 +635,10 @@ public partial class SunSpecDevice :
     }
 
     /// <summary>
-    /// Gets how long to wait before the next connect: one polling interval after a failure or a chain change, which
-    /// may come from a device still rebuilding its chain, a short moment after a planned rediscovery, and none after a
-    /// configuration change. <see cref="SourceRestart.Unreachable"/> and <see cref="SourceRestart.NoData"/> wait
-    /// <see cref="GetNextReconnectBackOffDelay"/> instead.
+    /// Gets how long to wait before the next connect: one polling interval after an exception of the run loop or a chain
+    /// change, which may come from a device still rebuilding its chain, a short moment after a planned rediscovery, and
+    /// none after a configuration change. <see cref="SourceRestart.Unreachable"/> and <see cref="SourceRestart.NoData"/>
+    /// wait <see cref="GetNextReconnectBackOffDelay"/> instead.
     /// </summary>
     internal static TimeSpan GetReconnectDelay(SourceRestart restart, TimeSpan pollingInterval, TimeSpan rediscoveryReconnectDelay) => restart switch
     {
@@ -684,13 +669,12 @@ public partial class SunSpecDevice :
     }
 
     /// <summary>
-    /// Gets the next reconnect back-off delay: the longer of <paramref name="pollingInterval"/> and
-    /// <paramref name="minimumDelay"/> first, then twice the previous delay, at most <see cref="MaximumReconnectBackOffDelay"/>.
+    /// Gets the next reconnect back-off delay: <paramref name="minimumDelay"/> first, then twice the previous delay, at
+    /// most <see cref="MaximumReconnectBackOffDelay"/>.
     /// </summary>
-    internal static TimeSpan GetNextReconnectBackOffDelay(TimeSpan previous, TimeSpan pollingInterval, TimeSpan minimumDelay)
+    internal static TimeSpan GetNextReconnectBackOffDelay(TimeSpan previous, TimeSpan minimumDelay)
     {
-        var first = pollingInterval > minimumDelay ? pollingInterval : minimumDelay;
-        var next = previous > TimeSpan.Zero ? previous * 2 : first;
+        var next = previous > TimeSpan.Zero ? previous * 2 : minimumDelay;
         return next < MaximumReconnectBackOffDelay ? next : MaximumReconnectBackOffDelay;
     }
 
@@ -728,7 +712,6 @@ public partial class SunSpecDevice :
         _initialRediscoveryInterval = pollingInterval > MinimumRediscoveryInterval ? pollingInterval : MinimumRediscoveryInterval;
         Volatile.Write(ref _rediscoveryIntervalTicks, _initialRediscoveryInterval.Ticks);
         Volatile.Write(ref _reconnectBackOffDelayTicks, 0);
-        Volatile.Write(ref _hasDiscoveredSinceConfigurationChange, false);
         _missingUnitIds = [];
         foreach (var unit in Units.Values)
         {
@@ -874,39 +857,10 @@ public partial class SunSpecDevice :
         }
     }
 
-    private void RecordErrorAtFirstDiscovery(ModbusDiscoveryContext context)
-    {
-        if (Volatile.Read(ref _errorAtFirstDiscovery) is null)
-        {
-            var lastError = (context.Source as ModbusSubjectClientSource)?.Diagnostics.LastError;
-            Volatile.Write(ref _errorAtFirstDiscovery, new StrongBox<Exception?>(lastError));
-        }
-    }
-
-    // A source after a planned rediscovery is exempt from the backoff until its own discovery, because a single-client
-    // device may still hold the previous connection for a moment, but only for one retry time of the source: a device
-    // that is gone by then escalates like after any other discovery.
-    private void ArmFailureCountingAfterRediscoveryGrace(bool isPlannedRediscovery, long sourceStartTimestamp, ModbusClientDiagnostics diagnostics)
-    {
-        if (isPlannedRediscovery &&
-            Volatile.Read(ref _errorAtFirstDiscovery) is null &&
-            Volatile.Read(ref _hasDiscoveredSinceConfigurationChange) &&
-            Clock.GetElapsedTime(sourceStartTimestamp) >= MinimumReconnectBackOffDelay)
-        {
-            Interlocked.CompareExchange(ref _errorAtFirstDiscovery, new StrongBox<Exception?>(diagnostics.LastError), null);
-        }
-    }
-
-    // Before the device's first discovery since a configuration change, a failed connect keeps the normal retry: another
-    // client may hold a single-client device's only connection. Afterwards every connection failure backs off, also a
-    // refused connect of a later source before its own discovery and one of the source's own reconnects, so a device
-    // that drops off after a backoff keeps escalating. The source keeps its last error until it stops, so an error that
-    // was already there when its first discovery started is no new failure.
-    private bool HasFailedAfterDiscovery(ModbusClientDiagnostics diagnostics)
-        => Volatile.Read(ref _errorAtFirstDiscovery) is { } errorAtFirstDiscovery &&
-           diagnostics.LastError is { } lastError &&
-           !ReferenceEquals(lastError, errorAtFirstDiscovery.Value) &&
-           SunSpecConnectionFailure.IsConnectionFailure(lastError);
+    // A new source starts without an error, so every error it reports is a new failure. An invalid mapping keeps the
+    // source's own retry, because no connect fixes it. A rejected poll request is a per-cycle failure and no error.
+    private static bool HasSourceFailed(ModbusClientDiagnostics diagnostics)
+        => diagnostics.LastError is { } error && error is not ModbusConfigurationException;
 
     private async Task ReleaseSourceAsync(ModbusSubjectClientSource source, string hostAddress, bool isConnectionStateKept, CancellationToken stoppingToken)
     {
@@ -1010,9 +964,9 @@ public partial class SunSpecDevice :
     /// <summary>
     /// Sets the next growing reconnect delay and an error status naming <paramref name="cause"/> and the next attempt.
     /// </summary>
-    private TimeSpan BackOff(string cause, TimeSpan pollingInterval)
+    private TimeSpan BackOff(string cause)
     {
-        var delay = GetNextReconnectBackOffDelay(ReconnectBackOffDelay, pollingInterval, MinimumReconnectBackOffDelay);
+        var delay = GetNextReconnectBackOffDelay(ReconnectBackOffDelay, MinimumReconnectBackOffDelay);
         Volatile.Write(ref _reconnectBackOffDelayTicks, delay.Ticks);
         Status = ServiceStatus.Error;
         StatusMessage = JoinMessages($"{cause}; next attempt in {delay.TotalSeconds:0} seconds", Volatile.Read(ref _discoveryStatusMessage));

@@ -208,21 +208,18 @@ public class SunSpecDeviceTests
     }
 
     [Theory]
-    [InlineData(0, 1, 10)]
-    [InlineData(0, 30, 30)]
-    [InlineData(0, 3600, 600)]
-    [InlineData(10, 1, 20)]
-    [InlineData(30, 30, 60)]
-    [InlineData(320, 1, 600)]
-    [InlineData(600, 1, 600)]
-    public void WhenReconnectBackOffDelayIsComputed_ThenItStartsAtTheLongerOfPollingIntervalAndMinimumAndDoublesUpToTenMinutes(
-        int previousSeconds, int pollingSeconds, int expectedSeconds)
+    [InlineData(0, 10)]
+    [InlineData(10, 20)]
+    [InlineData(30, 60)]
+    [InlineData(320, 600)]
+    [InlineData(600, 600)]
+    public void WhenReconnectBackOffDelayIsComputed_ThenItStartsAtTheMinimumAndDoublesUpToTenMinutes(int previousSeconds, int expectedSeconds)
     {
         // Arrange
         var minimumDelay = TimeSpan.FromSeconds(10);
 
         // Act
-        var delay = SunSpecDevice.GetNextReconnectBackOffDelay(TimeSpan.FromSeconds(previousSeconds), TimeSpan.FromSeconds(pollingSeconds), minimumDelay);
+        var delay = SunSpecDevice.GetNextReconnectBackOffDelay(TimeSpan.FromSeconds(previousSeconds), minimumDelay);
 
         // Assert
         Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), delay);
