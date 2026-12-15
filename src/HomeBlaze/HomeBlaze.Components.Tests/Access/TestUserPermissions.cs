@@ -33,7 +33,7 @@ public sealed class TestUserPermissions : IUserPermissions
     /// <summary>The members whose recorded history the viewer may not read.</summary>
     public HashSet<RegisteredSubjectProperty> CannotReadHistory { get; init; } = [];
 
-    /// <summary>The subjects the viewer may not see.</summary>
+    /// <summary>The subjects the viewer may not read.</summary>
     public HashSet<IInterceptorSubject> NotReadable { get; init; } = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Whether the viewer is a full administrator; true by default.</summary>

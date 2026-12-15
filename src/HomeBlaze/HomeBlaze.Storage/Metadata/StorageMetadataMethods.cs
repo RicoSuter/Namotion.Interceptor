@@ -38,19 +38,19 @@ internal static class StorageMetadataMethods
         "Example: tag floor-2 finds everything tagged floor-2.";
 
     public const string GetOrderDescription =
-        "Gets the names of the children of this folder or storage that the caller may see, in the order in which they are shown in navigation and in the browser.";
+        "Gets the names of the children of this folder or storage that the caller may read, in the order in which they are shown in navigation and in the browser.";
 
     public const string SetOrderDescription =
         "Sets the order in which the children of this folder or storage are shown: the named children come first, in the given order, then the other " +
-        "children you can see, in the order in which they are shown now; children you cannot see keep their places. Each name must be a name that GetOrder " +
+        "children the caller may read, in the order in which they are shown now; children the caller may not read keep their places. Each name must be a name that GetOrder " +
         "returns, given once.";
 
     /// <summary>
     /// Gets the first <see cref="MaxSearchMetadataMatches"/> subjects and properties at or below <paramref name="start"/>
-    /// whose metadata member <paramref name="permissions"/> allow to read on a shown subject, see
-    /// <see cref="IUserPermissions.CanRead(RegisteredSubjectProperty)"/>, and whose metadata, as <paramref name="permissions"/> show it,
+    /// whose metadata member <paramref name="permissions"/> allow to read on a readable subject, see
+    /// <see cref="IUserPermissions.CanRead(RegisteredSubjectProperty)"/>, and whose metadata, as <paramref name="permissions"/> read it,
     /// matches every filter that is given, each with a path through members that <paramref name="permissions"/> allow to
-    /// read on shown subjects, and none without such a path; see <see cref="MetadataSearch.Search"/>.
+    /// read on readable subjects, and none without such a path; see <see cref="MetadataSearch.Search"/>.
     /// </summary>
     public static MetadataSearchMatch[] Search(
         IInterceptorSubject storage, IInterceptorSubject start, string? tag, string? key, string? value, IUserPermissions permissions)
@@ -72,9 +72,9 @@ internal static class StorageMetadataMethods
     }
 
     /// <summary>
-    /// Gets the names of the children of <paramref name="container"/> that <paramref name="permissions"/> show, in the
+    /// Gets the names of the children of <paramref name="container"/> that <paramref name="permissions"/> may read, in the
     /// order in which they are shown: none when they do not allow to read the member that holds the children, else each
-    /// child they show, see <see cref="IUserPermissions.CanRead(RegisteredSubject)"/>.
+    /// child they may read, see <see cref="IUserPermissions.CanRead(RegisteredSubject)"/>.
     /// </summary>
     public static string[] GetOrder(IInterceptorSubject container, IUserPermissions permissions) =>
         [.. StorageOrder.GetChildren(container, permissions)];
@@ -82,7 +82,7 @@ internal static class StorageMetadataMethods
     /// <summary>
     /// Throws a <see cref="StorageRefusedException"/> when <paramref name="permissions"/> may not set metadata of
     /// <paramref name="subject"/>, found at <paramref name="path"/>, or of its property <paramref name="propertyName"/>:
-    /// a subject they do not show, and a property they may not read, is refused as a missing one; metadata that no store
+    /// a subject or a property they may not read is refused as a missing one; metadata that no store
     /// keeps is refused as the write refuses it; and metadata they may not write, see
     /// <see cref="IUserPermissions.CanWriteMetadata"/>, is refused.
     /// </summary>
@@ -127,7 +127,7 @@ internal static class StorageMetadataMethods
     /// <summary>
     /// Sets the order of the children of <paramref name="folder"/>, a folder or the root of a storage, when
     /// <paramref name="permissions"/> allow to write its metadata; each of <paramref name="names"/> must be a child they
-    /// show, see <see cref="MetadataStoreExtensions.SetOrderAsync"/>.
+    /// may read, see <see cref="MetadataStoreExtensions.SetOrderAsync"/>.
     /// </summary>
     /// <exception cref="StorageRefusedException">The write is refused; the message says why.</exception>
     public static Task SetOrderAsync(IInterceptorSubject folder, string[] names, IUserPermissions permissions, CancellationToken cancellationToken)

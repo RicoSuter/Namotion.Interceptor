@@ -65,7 +65,7 @@
                     Roles: @(roles.Length == 0 ? "none" : string.Join(", ", roles))
                 </MudText>
                 @* The error names the roles and depends on the rules, so it needs both. *@
-                @if (Permissions.CanRead(automation, nameof(Automation.Rules)) && GetRolesError(automation) is { } rolesError)
+                @if (Permissions.CanRead(automation, nameof(Automation.Rules)) && GetRolesError(automation, roles) is { } rolesError)
                 {
                     <MudText Typo="Typo.body2" Color="Color.Error" data-testid="automation-roles-error">@rolesError</MudText>
                 }
@@ -269,8 +269,8 @@
         automation.StateEnteredAt is { } since ? $"Current, since {AutomationTime.Format(TimeZone, since, TimeProvider.GetUtcNow())}" : "Current";
 
     // From the roles rather than the status, which names a refused action only after it ran.
-    private static string? GetRolesError(Automation automation) =>
-        AutomationTargets.GetRolesError(AutomationTargets.GetPermissions(automation, automation.Roles), automation.Rules.Values);
+    private static string? GetRolesError(Automation automation, string[] roles) =>
+        AutomationTargets.GetRolesError(AutomationTargets.GetPermissions(automation, roles), automation.Rules.Values);
 
     protected override void Dispose(bool disposing)
     {

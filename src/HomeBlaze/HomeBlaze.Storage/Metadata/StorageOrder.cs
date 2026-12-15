@@ -37,10 +37,10 @@ internal static class StorageOrder
 
     /// <summary>
     /// Replaces a non-empty order in the values with the one that <see cref="Create"/> builds from its names and the
-    /// children that <paramref name="permissions"/> show, so that the hidden children keep their slots as with Set Order.
+    /// children that <paramref name="permissions"/> may read, so that the unreadable children keep their slots as with Set Order.
     /// </summary>
     /// <returns>The values with the order replaced, or null when they have no order or an empty one, which removes it.</returns>
-    /// <exception cref="StorageRefusedException">The order names a child that is not shown, see <see cref="GetChildren"/>,
+    /// <exception cref="StorageRefusedException">The order names a child that is not readable, see <see cref="GetChildren"/>,
     /// or a name twice.</exception>
     /// <remarks>Reads the names as strings, so the values must have been accepted by <see cref="StorageMetadataWriter"/>.</remarks>
     public static JsonElement? RebuildOrder(IInterceptorSubject folder, JsonElement values, IUserPermissions permissions)
@@ -82,16 +82,16 @@ internal static class StorageOrder
     }
 
     /// <summary>
-    /// Gets the names of the children of the folder that <paramref name="permissions"/> show, so that an order naming a
-    /// hidden child is refused, and named, as one naming no child.
+    /// Gets the names of the children of the folder that <paramref name="permissions"/> may read, so that an order naming an
+    /// unreadable child is refused, and named, as one naming no child.
     /// </summary>
     public static IEnumerable<string> GetChildren(IInterceptorSubject folder, IUserPermissions permissions)
     {
         var names = ChildOrdering.GetOrderedNames(folder);
-        var shownNames = folder.TryGetRegisteredSubject() is { } registered
+        var readableNames = folder.TryGetRegisteredSubject() is { } registered
             ? ChildOrdering.GetReadableNames(registered, permissions)
             : [];
-        return names.Where(shownNames.Contains);
+        return names.Where(readableNames.Contains);
     }
 
     /// <summary>

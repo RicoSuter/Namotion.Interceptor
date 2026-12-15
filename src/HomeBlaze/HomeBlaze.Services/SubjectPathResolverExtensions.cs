@@ -14,7 +14,7 @@ public static class SubjectPathResolverExtensions
     /// <summary>
     /// Resolves the subject a path leads to for showing it to a viewer: the subject that
     /// <see cref="SubjectPathResolver.ResolveSubject"/> finds
-    /// when the viewer may read every member the path reads through, and that the viewer is shown, see
+    /// when the viewer may read every member the path reads through and the subject itself, see
     /// <see cref="IUserPermissions.CanRead(RegisteredSubject)"/>; otherwise null, as for a path that leads nowhere. The one place where a path
     /// that shows a subject to a viewer is checked, as the subject browser checks its path.
     /// </summary>

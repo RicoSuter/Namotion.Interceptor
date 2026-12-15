@@ -16,7 +16,7 @@ internal static class ReadableSubjects
         {
             if (!permissions.CanRead(item))
             {
-                return items.Where(shown => permissions.CanRead(shown)).ToArray();
+                return items.Where(subject => permissions.CanRead(subject)).ToArray();
             }
         }
 

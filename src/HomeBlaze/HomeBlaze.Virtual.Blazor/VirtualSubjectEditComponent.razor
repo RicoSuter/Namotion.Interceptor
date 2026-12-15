@@ -126,7 +126,7 @@
                                 <ExpressionField @key="selected" Kind="ExpressionFieldKind.Value" Label="Expression" Value="@selected.Expression"
                                                  ValueChanged="@((string? text) => Edit(() => selected.Expression = text))"
                                                  Validate="@ValidateExpression" Preview="@PrepareValuePreview"
-                                                 Variables="@(ImmutableArray<string>.Empty)" TestId="virtual-expression" />
+                                                 Variables="@(ImmutableArray<string>.Empty)" CanSelectProperty="@CanSelectExpressionSource" TestId="virtual-expression" />
                             }
                             <MudSelect T="VirtualDataType?" Label="Data type" Variant="Variant.Outlined" Value="@selected.DataType" Clearable="true"
                                        ValueChanged="@((VirtualDataType? dataType) => Edit(() => selected.DataType = dataType))" data-testid="virtual-data-type">
@@ -199,6 +199,9 @@
 }
 
 @code {
+    private bool CanSelectExpressionSource(RegisteredSubjectProperty property) =>
+        property.IsDisplayable() && UnattendedReadPermissions.For(AuthorizationService).CanRead(property);
+
     private bool CanSelectBinding(RegisteredSubjectProperty property) =>
         VirtualExpression.CanBind(property) && UnattendedReadPermissions.For(AuthorizationService).CanRead(property);
 

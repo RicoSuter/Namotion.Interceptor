@@ -65,7 +65,7 @@ public static class AutomationTargets
     /// </summary>
     internal static string? GetRefusal(string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool isWrite)
     {
-        // First, so that the refusal of a hidden target tells nothing about it, such as that it is configuration.
+        // First, so that the refusal of a target on a subject that is not readable tells nothing about it, such as that it is configuration.
         if (permissions.Principal.Error is null && !permissions.CanRead(member.Parent))
         {
             return DescribeMissing(path, isWrite);

@@ -45,9 +45,10 @@ public static class VirtualExpression
     }
 
     /// <summary>
-    /// Gets whether a binding can target the property: it is readable, has a public setter, holds no subjects and is no
-    /// configuration property, which only the configuration of its subject sets, and does not belong to a
-    /// subject that <see cref="IHiddenFromConnectors"/> marks as access control.
+    /// Gets whether a binding can target the property: it is displayable (no secret and not excluded from expressions), has a
+    /// public setter, holds no subjects and is no configuration property, which only the configuration of its subject sets, and
+    /// does not belong to a subject that <see cref="IHiddenFromConnectors"/> marks as access control. It checks no permission:
+    /// <see cref="ResolveProperty"/> does.
     /// </summary>
     public static bool CanBind(RegisteredSubjectProperty property)
     {

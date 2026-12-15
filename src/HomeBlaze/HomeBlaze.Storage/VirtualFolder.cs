@@ -131,7 +131,7 @@ public partial class VirtualFolder : ITitleProvider, IIconProvider, IStorageCont
         => subjectSetupService.CreateSubjectsAndAddToStorageAsync(this, cancellationToken);
 
     /// <summary>
-    /// Gets the names of the children of this folder that the reader is shown, in the order in which they are shown, for
+    /// Gets the names of the children of this folder that the reader may read, in the order in which they are shown, for
     /// agents.
     /// </summary>
     /// <param name="permissions">The permissions of the reader.</param>
@@ -142,7 +142,7 @@ public partial class VirtualFolder : ITitleProvider, IIconProvider, IStorageCont
 
     /// <summary>
     /// Sets the order of the children of this folder, for agents: see <see cref="MetadataStoreExtensions.SetOrderAsync"/>.
-    /// The caller must be allowed to write the metadata of this folder, and each name must be a child the caller is shown.
+    /// The caller must be allowed to write the metadata of this folder, and each name must be a child the caller may read.
     /// </summary>
     /// <param name="names">The names of the children to show first.</param>
     /// <param name="permissions">The permissions of the caller.</param>

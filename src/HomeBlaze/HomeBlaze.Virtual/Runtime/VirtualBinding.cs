@@ -20,7 +20,9 @@ internal sealed class VirtualBinding(string path, VirtualDataType dataType, IInt
     {
         try
         {
-            var value = VirtualExpression.ResolveProperty(runtime.Resolver, path, scope, runtime.Permissions)?.GetValue();
+            // Through the permissions, as an expression reads, so that an order of a container names only the children they read.
+            var property = VirtualExpression.ResolveProperty(runtime.Resolver, path, scope, runtime.Permissions);
+            var value = property is null ? null : runtime.Permissions.GetValue(property);
             // As in an expression, a value that holds a secret member is no value.
             return value is null || SecretValueTypes.HoldsSecret(value) ? null : VirtualValueConverter.ToDataType(value, dataType);
         }

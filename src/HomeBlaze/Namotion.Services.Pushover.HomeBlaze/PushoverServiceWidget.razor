@@ -32,7 +32,7 @@
 
             @foreach (var target in targets ?? [])
             {
-                ServiceStatus? targetStatus = Permissions.TryRead(target, static target => target.Status, out var readableStatus) ? readableStatus : null;
+                ServiceStatus? targetStatus = Permissions.TryRead(target, static target => target.Status, out var shownStatus) ? shownStatus : null;
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                     <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="@GetStatusColor(targetStatus)" />
                     <MudText>@(Permissions.Read(target, static target => target.Title, "Target"))</MudText>

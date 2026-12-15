@@ -33,6 +33,33 @@ public class SecretTagTests
     }
 
     [Fact]
+    public void WhenAnAllowRuleNamesOnlyConfigurationAndAsksAboutASecretConfiguration_ThenItDoesNotCoverItAndExplainNamesSecret()
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var configurationWriter = new AuthorizationRole
+        {
+            Name = "configuration-writer",
+            Allow = [new PermissionRule { Tags = [MemberTags.Configuration], Actions = [PermissionAction.Read, PermissionAction.Write] }]
+        };
+        var policy = Compile(subject, configurationWriter.Name, configurationWriter);
+        var secret = subject.TryGetProperty(nameof(TagTestSubject.Password))!;
+
+        // Act
+        var decisions = new[] { PermissionAction.Read, PermissionAction.Write }
+            .Select(action => policy.Explain(secret, action))
+            .ToList();
+
+        // Assert
+        Assert.All(decisions, decision =>
+        {
+            Assert.False(decision.IsAllowed);
+            Assert.Null(decision.AllowedByRule);
+            Assert.Equal(MemberTags.Secret, decision.UncoveredOptInTag);
+        });
+    }
+
+    [Fact]
     public void WhenARuleNamesSecret_ThenItsAllowRuleCoversTheSecretAndTheSystemRulesStillDeny()
     {
         // Arrange
