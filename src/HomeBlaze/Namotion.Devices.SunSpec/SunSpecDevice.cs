@@ -637,7 +637,7 @@ public partial class SunSpecDevice :
             }
 
             // Values are only cleared while no source exists, so a source that cannot deliver ends: one that keeps
-            // retrying its connect, or a connected one whose requests all fail, such as a gateway whose device is offline.
+            // retrying an invalid mapping, or a connected one whose requests all fail, such as a gateway whose device is offline.
             if (HasSourceDeliveredNoData(sourceStartTimestamp, valueExpiry))
             {
                 _logger.LogDebug("SunSpec device {HostAddress} delivered no data for {Seconds} seconds; ending the connection to clear its values.", hostAddress, valueExpiry.TotalSeconds);
@@ -887,8 +887,9 @@ public partial class SunSpecDevice :
         }
     }
 
-    // A new source starts without an error, so every error it reports is a new failure. An invalid mapping keeps the
-    // source's own retry, because no connect fixes it. A rejected poll request is a per-cycle failure and no error.
+    // A new source starts without an error, so every error it reports is a new failure. An invalid mapping is a
+    // configuration error, shown as such and fixed only by a configuration change, so it does not count as a connection
+    // failure. A rejected poll request is a per-cycle failure and no error.
     private static bool HasSourceFailed(ModbusClientDiagnostics diagnostics)
         => diagnostics.LastError is { } error && error is not ModbusConfigurationException;
 
