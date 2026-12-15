@@ -7,7 +7,7 @@ title: History Chart Bars
 :: HomeBlaze.Samples.Motor#barmotor Name=BarMotor TargetSpeed=900 SimulationInterval=00:00:01
 ::
 
-:: HomeBlaze.Samples.Motor#fastmotor Name=FastMotor TargetSpeed=1800 SimulationInterval=00:00:01
+:: HomeBlaze.Samples.Motor#fastmotor Name=FastMotor TargetSpeed=1800 SimulationInterval=00:00:00.1
 ::
 
 :: HomeBlaze.Samples.Motor#idlemotor Name=IdleMotor TargetSpeed=0 SimulationInterval=00:00:01
@@ -38,7 +38,7 @@ title: History Chart Bars
 ::: Series Path=idlemotor/Energy Label="Idle"
 ::
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=1h Kind=Area Height=200
+:: HomeBlaze.History.Blazor.HistoryChart Range=1h Bucket=10s Kind=Area Height=200
 ::: Series Path=barmotor/Power Label="Motor power"
 ::: Series Path=fastmotor/Power Label="Fast power"
 ::

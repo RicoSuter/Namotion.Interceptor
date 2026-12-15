@@ -1099,7 +1099,10 @@ public class HistoryChartWidgetTests
             }
             """);
         Assert.All(distances, label => Assert.True(label.Min() >= 0, $"A value label is outside the plot: {string.Join(", ", label)}"));
-        await Assertions.Expect(labels.Last).Not.ToHaveTextAsync("0");
+
+        // A day without a value is labeled 0 in the unit of the bars. Today has a value, so its label is the one above the
+        // highest stack, which the distances above hold too.
+        await Assertions.Expect(labels.Last).Not.ToHaveTextAsync(new System.Text.RegularExpressions.Regex("^0( |$)"));
     }
 
     [Fact]
@@ -1127,13 +1130,15 @@ public class HistoryChartWidgetTests
     }
 
     // The area chart queries once after its first render and then at most once a minute, so the page is opened only when
-    // the fast motor draws twice the power the other motor ever does, which puts the line of the other inside its area.
-    // It speeds up by 50 per second, so it reaches that power 36 seconds after the host started.
+    // its first line has two 10 s buckets of different power, whose newest point is then away from the point of the
+    // invisible series that spans the time axis at the first value. The other motor draws 300 W (speed 600 at 0.5 W per
+    // speed) about 12 seconds after the host started, so that is what the first area test waits for. The fast motor steps
+    // ten times as often and draws 900 W by then, which puts the line of the other inside its area.
     private async Task<IPage> OpenAreaPageAsync()
     {
-        var motor = (Motor)((MarkdownFile)_fixture.GetDemoFolder().Children[BarsPageName]).Children["fastmotor"];
+        var motor = (Motor)((MarkdownFile)_fixture.GetDemoFolder().Children[BarsPageName]).Children[BarMotorName];
         await WaitUntilRecordedAsync(
-            motor.TryGetRegisteredProperty(nameof(Motor.Power))!, point => point.Number >= 900, DateTime.UtcNow.AddMinutes(1));
+            motor.TryGetRegisteredProperty(nameof(Motor.Power))!, point => point.Number >= 300, DateTime.UtcNow + TestTimeouts.Default);
         return await OpenAsync(BarsPageName, DesktopWidth);
     }
 
@@ -1163,16 +1168,21 @@ public class HistoryChartWidgetTests
         await GetReadyViewAsync(page, "Motor power");
         var color = await GetSeriesColorAsync(chart, "Motor power");
         await chart.ScrollIntoViewIfNeededAsync();
+        // The newest point of the first line with a point of the second line above it, and no point of another series
+        // near it that would take the hover.
         var ring = await (await page.WaitForFunctionAsync(
             """
             ([chart, color]) => {
-                const points = [...chart.querySelectorAll('circle.mud-chart-hover-point')];
-                const newest = points.filter(point => getComputedStyle(point).stroke === color).at(-1);
-                const above = newest && points.find(point =>
-                    point !== newest && point.getAttribute('cx') === newest.getAttribute('cx') &&
-                    Number(point.getAttribute('cy')) < Number(newest.getAttribute('cy')) - 10);
-                if (!above) return false;
-                const box = newest.getBoundingClientRect();
+                const points = [...chart.querySelectorAll('circle.mud-chart-hover-point')].map(point => ({
+                    point, x: Number(point.getAttribute('cx')), y: Number(point.getAttribute('cy')),
+                    isFirst: getComputedStyle(point).stroke === color
+                }));
+                const others = points.filter(other => !other.isFirst);
+                const inside = points.filter(point => point.isFirst).reverse().find(point =>
+                    others.some(other => other.x === point.x && other.y < point.y - 10) &&
+                    !others.some(other => Math.hypot(other.x - point.x, other.y - point.y) < 12));
+                if (!inside) return false;
+                const box = inside.point.getBoundingClientRect();
                 return [box.right - 0.5, box.y + box.height / 2];
             }
             """,
@@ -1198,8 +1208,6 @@ public class HistoryChartWidgetTests
         await Assertions.Expect(error).ToHaveTextAsync(
             "Series 'Peak power' shows Maximum, which Kind 'Bar' cannot draw: use Delta for a counter or Integral for a power, or Kind=Line");
     }
-
-
 
     [Fact]
     public async Task WhenTheGraphChangesWithoutChangingTheSeries_ThenTheBandKeepsItsCurrentValueInItsHeader()
