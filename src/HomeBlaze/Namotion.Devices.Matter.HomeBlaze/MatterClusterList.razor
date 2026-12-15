@@ -1,0 +1,26 @@
+<MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mt-1">
+    @foreach (var cluster in Clusters.Values.OrderBy(static cluster => cluster.ClusterId))
+    {
+        var clusterId = cluster.ClusterId;
+        var isSelected = clusterId == _selectedClusterId;
+        <MudChip T="string" @key="clusterId" Size="Size.Small" Class="ma-0"
+                 Variant="@(isSelected ? Variant.Filled : Variant.Outlined)" Color="@(isSelected ? Color.Primary : Color.Default)"
+                 OnClick="@(() => Toggle(clusterId))" aria-pressed="@(isSelected ? "true" : "false")" data-testid="matter-cluster">
+            @cluster.Title
+        </MudChip>
+    }
+</MudStack>
+@* Only a selected cluster reads its values, so the values of the other clusters render nothing when they change. *@
+@if (_selectedClusterId is { } selectedClusterId && Clusters.GetValueOrDefault(selectedClusterId) is { } selectedCluster)
+{
+    <MatterClusterValues @key="selectedCluster" Cluster="selectedCluster" />
+}
+
+@code {
+    private uint? _selectedClusterId;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyDictionary<uint, MatterCluster> Clusters { get; set; } = default!;
+
+    private void Toggle(uint clusterId) => _selectedClusterId = clusterId == _selectedClusterId ? null : clusterId;
+}

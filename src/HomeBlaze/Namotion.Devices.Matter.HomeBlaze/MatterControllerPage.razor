@@ -1,0 +1,63 @@
+@attribute [SubjectComponent(SubjectComponentType.Page, typeof(MatterController))]
+@implements ISubjectComponent
+
+@if (Subject is MatterController controller)
+{
+    @* The right padding keeps the header clear of the page's edit mode menu, which floats over the top right corner. *@
+    <div class="d-flex flex-column gap-4 pt-2 pt-sm-4 pb-4" data-testid="matter-page">
+        <MudStack Spacing="2" Class="pr-12">
+            <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
+                <MudIcon Icon="@Icons.Material.Filled.Hub" />
+                <MudText Typo="Typo.h5">Matter</MudText>
+                <MatterConnectionChip Controller="controller" />
+                @if (!controller.IsConnected && controller.StatusMessage is { Length: > 0 } statusMessage)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="overflow-wrap: anywhere;" data-testid="matter-status-message">@statusMessage</MudText>
+                }
+            </MudStack>
+            <MatterServerSummary Controller="controller" />
+        </MudStack>
+
+        <MudPaper Class="pa-4" data-testid="matter-nodes">
+            <MudText Typo="Typo.h6" Class="mb-2">Nodes</MudText>
+            <MatterNodeTable Controller="controller" @bind-SelectedNodeId="_selectedNodeId" NewNodeId="_newNodeId" />
+            @if (_selectedNodeId is { } selectedNodeId && controller.Nodes.GetValueOrDefault(selectedNodeId) is { } selectedNode)
+            {
+                <MatterNodeDetail @key="selectedNode" Node="selectedNode" />
+            }
+        </MudPaper>
+
+        <MudGrid Spacing="4">
+            <MudItem xs="12" md="6">
+                <MatterAddDevicePanel Controller="controller" NodeAdded="OnNodeAdded" CredentialsRequested="OnCredentialsRequestedAsync" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MatterCredentialsSection @ref="_credentials" Controller="controller" />
+            </MudItem>
+        </MudGrid>
+    </div>
+}
+
+@code {
+    private MatterCredentialsSection? _credentials;
+    private ulong? _selectedNodeId;
+    private ulong? _newNodeId;
+
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    // A commissioned node is selected and marked as new; it opens as soon as its node_added event arrives.
+    private void OnNodeAdded(ulong nodeId)
+    {
+        _newNodeId = nodeId;
+        _selectedNodeId = nodeId;
+    }
+
+    private async Task OnCredentialsRequestedAsync()
+    {
+        if (_credentials is not null)
+        {
+            await _credentials.FocusAsync();
+        }
+    }
+}

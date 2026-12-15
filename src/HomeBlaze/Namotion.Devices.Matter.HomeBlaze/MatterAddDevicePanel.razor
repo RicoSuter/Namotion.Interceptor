@@ -1,0 +1,144 @@
+@using Namotion.Matter
+@implements IDisposable
+
+<MudPaper Class="pa-4" Style="height: 100%;" data-testid="matter-add-device">
+    <MudText Typo="Typo.h6">Add device</MudText>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+        Enter the text of the device's QR code (MT:...) or its 11- or 21-digit pairing code. For a device that is already in Apple Home, Google Home, Alexa or a bridge app, turn on pairing mode there and use the code it shows.
+    </MudText>
+
+    <MudTextField T="string" @bind-Value="_code" Label="Pairing code" Immediate="true" Disabled="@IsRunning" Class="mt-2"
+                  OnKeyDown="OnCodeKeyDownAsync" data-testid="matter-add-code" />
+
+    <MudStack Row="true" Spacing="2" Class="mt-3">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanStart)" OnClick="AddAsync" data-testid="matter-add-start">Add device</MudButton>
+        @if (IsRunning)
+        {
+            <MudButton Variant="Variant.Outlined" OnClick="Cancel" data-testid="matter-add-cancel">Cancel</MudButton>
+        }
+    </MudStack>
+
+    @if (_summary is { } summary)
+    {
+        <MudStack Spacing="0" Class="mt-3" data-testid="matter-add-summary">
+            @if (summary.Identity is { } identity)
+            {
+                <MudText Typo="Typo.body2">@identity</MudText>
+            }
+            <MudText Typo="Typo.body2">@summary.Method</MudText>
+        </MudStack>
+    }
+
+    @if (IsRunning)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-3" data-testid="matter-add-progress" />
+        <MudText Typo="Typo.body2" Class="mt-1 mud-text-secondary">
+            @(_phase == Phase.Checking ? "Reading the code." : "Adding the device. This can take a few minutes; the Matter server gives up after about 3 minutes when it finds no device.")
+        </MudText>
+    }
+
+    @if (_result is { } result)
+    {
+        <MudAlert Severity="@result.Severity" Dense="true" Class="mt-3" data-testid="matter-add-result">
+            @result.Message
+            @if (result.OffersCredentials)
+            {
+                <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary" OnClick="CredentialsRequested" data-testid="matter-add-set-credentials">Set Wi-Fi or Thread credentials</MudButton>
+            }
+        </MudAlert>
+    }
+</MudPaper>
+
+@code {
+    private enum Phase
+    {
+        Idle,
+        Checking,
+        Adding
+    }
+
+    private string? _code;
+    private Phase _phase;
+    private MatterCodeSummary? _summary;
+    private Result? _result;
+    private CancellationTokenSource? _cancellation;
+
+    [Parameter, EditorRequired]
+    public MatterController Controller { get; set; } = default!;
+
+    /// <summary>Raised with the node ID once a device is commissioned; the node appears when its event arrives.</summary>
+    [Parameter]
+    public EventCallback<ulong> NodeAdded { get; set; }
+
+    /// <summary>Raised when the user follows the hint to set Wi-Fi credentials or a Thread dataset.</summary>
+    [Parameter]
+    public EventCallback CredentialsRequested { get; set; }
+
+    private bool IsRunning => _phase != Phase.Idle;
+
+    private bool CanStart => !IsRunning && Controller.IsConnected && !string.IsNullOrWhiteSpace(_code);
+
+    private Task OnCodeKeyDownAsync(KeyboardEventArgs args) => args.Key == "Enter" && CanStart ? AddAsync() : Task.CompletedTask;
+
+    private async Task AddAsync()
+    {
+        var code = _code!.Trim();
+        using var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
+        _phase = Phase.Checking;
+        _summary = null;
+        _result = null;
+        try
+        {
+            var plan = await Controller.PlanCommissioningAsync(code, cancellation.Token);
+            _summary = MatterCodeSummary.Create(plan);
+            if (plan.Problem is { } problem)
+            {
+                // With Bluetooth on the server, a code that names Bluetooth fails only for missing Wi-Fi credentials and Thread
+                // dataset; a code that names neither Bluetooth nor the network fails whatever is set.
+                var needsCredentials = Controller.IsBluetoothEnabled == true &&
+                    plan.Capabilities is { } capabilities && (capabilities & MatterDiscoveryCapabilities.Bluetooth) != 0;
+                _result = new Result(Severity.Warning, problem, OffersCredentials: needsCredentials);
+                return;
+            }
+
+            _phase = Phase.Adding;
+            StateHasChanged();
+            var nodeId = await Controller.CommissionAsync(code, plan.NetworkOnly, cancellation.Token);
+            _code = null;
+            _result = new Result(Severity.Success, "The device was added.");
+            await NodeAdded.InvokeAsync(nodeId);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            _result = new Result(Severity.Info, _phase == Phase.Adding
+                ? "Stopped waiting. The Matter server keeps trying until it succeeds or gives up, so the device can still appear in the list."
+                : "Stopped.");
+        }
+        catch (InvalidOperationException exception)
+        {
+            // The controller explains a failed plan or commissioning in plain words.
+            _result = new Result(Severity.Error, exception.Message);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Caught, because an exception of an event handler ends the user's connection to HomeBlaze.
+            _result = new Result(Severity.Error, "The Matter server did not answer: " + exception.Message);
+        }
+        finally
+        {
+            _phase = Phase.Idle;
+            _cancellation = null;
+        }
+    }
+
+    private void Cancel() => _cancellation?.Cancel();
+
+    public void Dispose()
+    {
+        // Leaving the page stops waiting; the server keeps commissioning.
+        _cancellation?.Cancel();
+    }
+
+    private sealed record Result(Severity Severity, string Message, bool OffersCredentials = false);
+}

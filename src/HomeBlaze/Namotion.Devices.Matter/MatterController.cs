@@ -135,12 +135,13 @@ public partial class MatterController : BackgroundService,
     }
 
     /// <summary>Commissions a device; the node then appears in <see cref="Nodes"/>. Canceling only stops waiting.</summary>
+    /// <returns>The node ID of the commissioned device.</returns>
     /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, or commissioning failed; the message says why in plain words.</exception>
-    public async Task CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
+    public async Task<ulong> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
     {
         try
         {
-            await RequestAsync(connection => connection.CommissionAsync(code, networkOnly, cancellationToken), " The device can still appear in the list.");
+            return (await RequestAsync(connection => connection.CommissionAsync(code, networkOnly, cancellationToken), " The device can still appear in the list.")).NodeId;
         }
         catch (MatterException exception)
         {
@@ -388,11 +389,23 @@ public partial class MatterController : BackgroundService,
             ? "The connection to the Matter server was closed."
             : "The connection to the Matter server was lost.") + consequence, exception);
 
-    /// <summary>Logs the server's technical error and returns the exception that explains it in plain words.</summary>
+    /// <summary>
+    /// Logs the server's technical error, a user error without the stack trace, and returns the exception that explains
+    /// it in plain words.
+    /// </summary>
     private InvalidOperationException CreateCommissioningException(MatterException exception)
     {
-        _logger.LogWarning(exception, "Commissioning a Matter device failed.");
-        return new InvalidOperationException(MatterCommissioning.GetFailureMessage(exception), exception);
+        var message = MatterCommissioning.GetFailureMessage(exception, out var isUserError);
+        if (isUserError)
+        {
+            _logger.LogInformation("Commissioning a Matter device failed: {Reason} The Matter server reported: {Details}", message, exception.Message);
+        }
+        else
+        {
+            _logger.LogWarning(exception, "Commissioning a Matter device failed.");
+        }
+
+        return new InvalidOperationException(message, exception);
     }
 
     private TimeSpan GetEffectiveRetryInterval()

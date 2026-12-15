@@ -192,7 +192,7 @@ Generated cluster operations follow the deny and confirm lists in `operations.js
 | `MatterControllerEditComponent` | Edit | `ServerUrl`, `RetryInterval` (and `ThreadBorderRouterUrl` from pull request 4), with local state and dirty tracking initialized in `OnInitialized` |
 | `MatterControllerPage` | Page | Node list (name, vendor, product, availability, device count) with a node detail listing its devices, parts and the raw values of each cluster, Add device panel, credentials section |
 
-There is no Setup component and no discovery: the single controller is created with the default URL, and commissionable devices cannot be added without their pairing code anyway. Nodes and devices use the generic interface-driven display, and their operations appear through `[Operation]`.
+There is no Setup component and no discovery, see [the design decision](../devices/Matter.md#no-discovery-and-no-setup-component). Nodes and devices use the generic interface-driven display, and their operations appear through `[Operation]`.
 
 **Add device.**
 
