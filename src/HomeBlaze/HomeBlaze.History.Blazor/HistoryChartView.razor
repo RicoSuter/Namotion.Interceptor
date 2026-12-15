@@ -802,7 +802,7 @@
             // range would otherwise stretch across the full width and read as six hours of recording.
             // An invisible series pinned to the window ends holds the axis to the range that was asked
             // for. Its value is taken from the data so it cannot widen the value axis, unless the axis is
-            // to reach further down, which MudChart has no option for, see BuildOptions.
+            // requested to reach further down, see BuildOptions.
             chartSeries.Add(CreateAnchorSeries(data, value));
             _anchorValue = value;
             _firstValue = value;
@@ -1034,7 +1034,7 @@
             minimum = minimum < 0 ? minimum - headroom : minimum;
         }
 
-        var valueAxis = HistoryChartAxis.GetBarValueAxis(minimum, maximum, height, _axisMinimum, _axisMaximum);
+        var valueAxis = HistoryChartAxis.GetValueAxis(minimum, maximum, height, _axisMinimum, _axisMaximum);
         var suggestedMaximum = valueAxis.SuggestedMaximum ?? (maximum > _valueMaximum ? maximum : null);
         if (!IsStacked)
         {
@@ -1049,8 +1049,7 @@
         }
 
         // MudChart has no lowest value to suggest, but reaches down to the lowest stack of every series, also of an
-        // invisible one. Side-by-side bars cannot, as an invisible series takes the room of a bar, so a requested minimum
-        // below zero is an error of their configuration, see HistoryChartSeriesResolver.FindArgumentError.
+        // invisible one.
         if (_barSeries is not null)
         {
             var lowest = valueAxis.SuggestedMinimum ?? minimum;

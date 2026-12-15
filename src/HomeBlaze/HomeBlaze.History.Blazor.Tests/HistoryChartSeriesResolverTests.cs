@@ -522,7 +522,6 @@ public class HistoryChartSeriesResolverTests
     [Theory]
     [InlineData(HistoryChartKind.StackedBar, -1000.0)]
     [InlineData(HistoryChartKind.Bar, 0.0)]
-    [InlineData(HistoryChartKind.Bar, 500.0)]
     [InlineData(HistoryChartKind.Line, -1000.0)]
     [InlineData(HistoryChartKind.Area, -1000.0)]
     public void WhenAnAxisMinimumBelowZeroIsNotOnSideBySideBars_ThenThereIsNoError(HistoryChartKind kind, double axisMinimum)

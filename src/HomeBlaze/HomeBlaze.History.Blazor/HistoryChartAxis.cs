@@ -127,15 +127,10 @@ internal static class HistoryChartAxis
     /// <param name="axisMinimum">The percent the axis reaches down to at least, or null for 0.</param>
     /// <param name="axisMaximum">The percent the axis reaches up to at least, or null for <see cref="FullPercent"/>.</param>
     public static HistoryChartValueAxis GetPercentValueAxis(
-        double minimum, double maximum, double height, double? axisMinimum = null, double? axisMaximum = null)
-    {
-        if (axisMinimum is not null)
-        {
-            return GetValueAxis(minimum, maximum, height, axisMinimum, axisMaximum ?? FullPercent);
-        }
-
-        return GetValueAxis(Math.Min(minimum, 0), maximum, height, null, axisMaximum ?? FullPercent) with { IncludesZero = true };
-    }
+        double minimum, double maximum, double height, double? axisMinimum = null, double? axisMaximum = null) =>
+        axisMinimum is null
+            ? GetValueAxis(Math.Min(minimum, 0), maximum, height, null, axisMaximum ?? FullPercent) with { IncludesZero = true }
+            : GetValueAxis(minimum, maximum, height, axisMinimum, axisMaximum ?? FullPercent);
 
     /// <summary>
     /// Gets the value axis of lines, see <see cref="GetValueAxis"/>, or of lines in percent, see
@@ -161,19 +156,6 @@ internal static class HistoryChartAxis
             ? GetPercentValueAxis(minimum, maximum, height, axisMinimum, axisMaximum)
             : GetValueAxis(minimum, maximum, height, axisMinimum, axisMaximum);
     }
-
-    /// <summary>
-    /// Gets the value axis of bars or stacks, see <see cref="GetValueAxis"/>, which always includes zero, as the bars
-    /// reach up or down from it.
-    /// </summary>
-    /// <param name="minimum">The lowest bar or stack, or the lowest end the axis needs below it.</param>
-    /// <param name="maximum">The highest bar or stack, or the highest end the axis needs above it.</param>
-    /// <param name="height">The height of the bars in pixels.</param>
-    /// <param name="axisMinimum">The value the axis reaches down to at least, in the unit of the bars, or null.</param>
-    /// <param name="axisMaximum">The value the axis reaches up to at least, in the unit of the bars, or null.</param>
-    public static HistoryChartValueAxis GetBarValueAxis(
-        double minimum, double maximum, double height, double? axisMinimum, double? axisMaximum) =>
-        GetValueAxis(Math.Min(minimum, 0), Math.Max(maximum, 0), height, axisMinimum, axisMaximum);
 
     /// <summary>
     /// Gets how many time labels fit into lines of the width: one per <see cref="PixelsPerTimeLabel"/>, at least two

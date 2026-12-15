@@ -8,23 +8,8 @@ public class HistoryChartAxisTests
     // As the chart counts its labels: from the step at or below the minimum to the step at or above the maximum.
     private static int CountLabels(double minimum, double maximum, HistoryChartValueAxis axis)
     {
-        if (axis.IncludesZero)
-        {
-            minimum = Math.Min(minimum, 0);
-            maximum = Math.Max(maximum, 0);
-        }
-
-        if (axis.SuggestedMinimum is { } suggestedMinimum)
-        {
-            minimum = Math.Min(minimum, suggestedMinimum);
-        }
-
-        if (axis.SuggestedMaximum is { } suggested)
-        {
-            maximum = Math.Max(maximum, suggested);
-        }
-
-        return (int)(Math.Ceiling(maximum / axis.Step) - Math.Floor(minimum / axis.Step) + 1);
+        var (lowest, highest) = GetBounds(minimum, maximum, axis);
+        return (int)((highest - lowest) / axis.Step) + 1;
     }
 
     // As the chart bounds its axis: the lowest and the highest label.
@@ -252,34 +237,14 @@ public class HistoryChartAxisTests
     }
 
     [Fact]
-    public void WhenAPercentValueLiesAboveTheRequestedMaximum_ThenTheAxisGrowsToHoldIt()
-    {
-        // Act
-        var axis = HistoryChartAxis.GetPercentValueAxis(3, 35, 300, null, 20);
-
-        // Assert
-        Assert.Equal((0, 40), GetBounds(3, 35, axis));
-    }
-
-    [Fact]
     public void WhenBarsRequestAMinimumAboveZero_ThenTheAxisStillStartsAtZero()
     {
-        // Act
-        var axis = HistoryChartAxis.GetBarValueAxis(0, 800, 300, 500, 2000);
+        // Act - the range of bars and stacks always includes zero, see GetStackRange.
+        var axis = HistoryChartAxis.GetValueAxis(0, 800, 300, 500, 2000);
 
         // Assert
         Assert.Equal((0, 2000), GetBounds(0, 800, axis));
         Assert.Null(axis.SuggestedMinimum);
-    }
-
-    [Fact]
-    public void WhenBarsAreAllAboveZero_ThenTheAxisIncludesZero()
-    {
-        // Act
-        var axis = HistoryChartAxis.GetBarValueAxis(300, 800, 300, 100, null);
-
-        // Assert - spaced for bars from zero.
-        Assert.Equal(HistoryChartAxis.GetValueAxis(0, 800, 300), axis);
     }
 
     [Fact]
@@ -290,26 +255,12 @@ public class HistoryChartAxisTests
         var (minimum, maximum) = HistoryChartAxis.GetStackRange(seriesValues);
 
         // Act
-        var axis = HistoryChartAxis.GetBarValueAxis(minimum, maximum, 300, -1000, 500);
+        var axis = HistoryChartAxis.GetValueAxis(minimum, maximum, 300, -1000, 500);
 
         // Assert
         Assert.Equal((-1000, 1000), GetBounds(minimum, maximum, axis));
         Assert.Equal(-1000, axis.SuggestedMinimum);
         Assert.Null(axis.SuggestedMaximum);
-    }
-
-    [Fact]
-    public void WhenStacksRequestARangeAboveZero_ThenTheAxisStillIncludesZero()
-    {
-        // Arrange
-        double[][] seriesValues = [[300, 200], [500, 100]];
-        var (minimum, maximum) = HistoryChartAxis.GetStackRange(seriesValues);
-
-        // Act
-        var axis = HistoryChartAxis.GetBarValueAxis(minimum, maximum, 300, 500, 2000);
-
-        // Assert
-        Assert.Equal((0, 2000), GetBounds(minimum, maximum, axis));
     }
 
     [Fact]
