@@ -10,4 +10,12 @@ public partial class TestMeter
 
     [Configuration]
     public partial string? Host { get; set; }
+
+    public partial TestAgent? Agent { get; set; }
+
+    [Operation]
+    public void Restart()
+    {
+        // An operation to be listed; it does nothing.
+    }
 }

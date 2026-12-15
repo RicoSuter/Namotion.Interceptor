@@ -199,7 +199,9 @@
 }
 
 @code {
+    // A value property only: a non-null predicate also makes the picker list operations, queries and attributes.
     private bool CanSelectExpressionSource(RegisteredSubjectProperty property) =>
+        !property.IsAttribute && property.Type != typeof(MethodMetadata) &&
         property.IsDisplayable() && UnattendedReadPermissions.For(AuthorizationService).CanRead(property);
 
     private bool CanSelectBinding(RegisteredSubjectProperty property) =>

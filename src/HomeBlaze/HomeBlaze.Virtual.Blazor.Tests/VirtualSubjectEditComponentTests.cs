@@ -24,7 +24,6 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
 {
     private readonly BunitContext _context = new();
     private readonly VirtualSubject _subject;
-    private readonly IInterceptorSubjectContext _graphContext;
     private readonly TestMeter _meter;
 
     public VirtualSubjectEditComponentTests()
@@ -39,8 +38,8 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
             .WithRegistry()
             .WithParents()
             .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer(), handler => handler is PropertyAttributeInitializer);
-        _graphContext = graphContext;
+            .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer(), handler => handler is PropertyAttributeInitializer)
+            .WithService<ILifecycleHandler>(() => new MethodPropertyInitializer(), handler => handler is MethodPropertyInitializer);
         var resolver = new SubjectPathResolver(graphContext, () => null);
         // The root gives the reader a policy; without one it denies every member.
         _meter = new TestMeter(graphContext);
@@ -119,12 +118,37 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         var canSelect = editor.FindComponent<SubjectPathField>().Instance.CanSelectProperty!;
         var power = _meter.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestMeter.Power))!;
         var host = _meter.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestMeter.Host))!;
-        var note = new TestAgent(_graphContext).TryGetRegisteredSubject()!.TryGetProperty(nameof(TestAgent.Note))!;
+        _meter.Agent = new TestAgent();
+        var note = _meter.Agent.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestAgent.Note))!;
         Assert.True(canSelect(power));
         Assert.False(VirtualExpression.CanBind(host));
         Assert.False(canSelect(host));
         Assert.True(VirtualExpression.CanBind(note));
         Assert.False(canSelect(note));
+    }
+
+    [Fact]
+    public async Task WhenAnExpressionIsSelected_ThenItsPathPickerOffersOnlyTheValuePropertiesTheReaderCanRead()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Value"] = new() { Expression = "/Power", DataType = VirtualDataType.Number }
+        };
+        var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+
+        // Act
+        await editor.Find("[data-testid=virtual-entry-Value] > .mud-treeview-item-content").ClickAsync();
+
+        // Assert
+        var canSelect = editor.FindComponent<ExpressionField>().Instance.CanSelectProperty!;
+        var registered = _meter.TryGetRegisteredSubject()!;
+        var power = registered.TryGetProperty(nameof(TestMeter.Power))!;
+        var restart = registered.TryGetProperty(nameof(TestMeter.Restart))!;
+        var attribute = power.AddAttribute("Unit", typeof(string), _ => "W", null);
+        Assert.True(canSelect(power));
+        Assert.False(canSelect(restart));
+        Assert.False(canSelect(attribute));
     }
 
     [Fact]
