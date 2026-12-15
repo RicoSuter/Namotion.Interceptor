@@ -22,7 +22,7 @@ internal sealed class ModbusSession : IDisposable
     public Task ReadAsync(CancellationToken cancellationToken) => Poller.ReadAsync(_connection, cancellationToken);
 
     /// <summary>
-    /// Ends the paced start-up: later requests are no longer delayed. Called when no read is in flight.
+    /// Ends the paced start-up: later requests are no longer delayed.
     /// </summary>
     public void EndStartup() => _connection.RequestDelay = TimeSpan.Zero;
 
