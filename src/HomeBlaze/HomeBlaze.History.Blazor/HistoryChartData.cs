@@ -12,7 +12,7 @@ namespace HomeBlaze.History.Blazor;
 /// <param name="Bucket">The bucket of the query, or null for raw samples.</param>
 /// <param name="Lines">The number series in legend order.</param>
 /// <param name="Bands">The state series in legend order.</param>
-/// <param name="IsBars">Whether the lines are drawn as bars, one group per bucket from <paramref name="From"/> to <paramref name="To"/>, because every line shows a total per bucket: the increase of a counter (<see cref="HistoryAggregations.Delta"/>) or a time integral (<see cref="HistoryAggregations.Integral"/>). Each line then has one run of the buckets that have a value, and needs a <paramref name="Bucket"/>.</param>
+/// <param name="IsBars">Whether the lines are drawn as bars, one group per bucket from <paramref name="From"/> to <paramref name="To"/>, because the chart's kind is bars, which needs a total per bucket of every line: the increase of a counter (<see cref="HistoryAggregations.Delta"/>) or a time integral (<see cref="HistoryAggregations.Integral"/>). Each line then has one run of the buckets that have a value, and needs a <paramref name="Bucket"/>.</param>
 public sealed record HistoryChartData(
     DateTimeOffset From,
     DateTimeOffset To,

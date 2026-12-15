@@ -253,7 +253,7 @@
                 ? "Only Count applies to states."
                 : PropertyHistoryChartModel.DescribeAggregation(_aggregation);
 
-            var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, cancellationToken);
+            var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, HistoryChartQuery.IsBars(requests), cancellationToken);
 
             // Superseded by a newer load while this query ran; leave the newer result in place.
             if (cancellationToken.IsCancellationRequested)

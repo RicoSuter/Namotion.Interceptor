@@ -115,22 +115,22 @@ internal static class HistoryChartQuery
         return earliest is { } start && start < to ? to - start : null;
     }
 
-    /// <inheritdoc cref="QueryAsync(IReadOnlyList{IHistoryStore}, IReadOnlyList{HistoryChartSeriesRequest}, DateTimeOffset, DateTimeOffset, HistoryBucket?, HistoryChartReuseState?, CancellationToken)"/>
+    /// <inheritdoc cref="QueryAsync(IReadOnlyList{IHistoryStore}, IReadOnlyList{HistoryChartSeriesRequest}, DateTimeOffset, DateTimeOffset, HistoryBucket?, bool, HistoryChartReuseState?, CancellationToken)"/>
     public static Task<HistoryChartResult> QueryAsync(
         IReadOnlyList<IHistoryStore> stores,
         IReadOnlyList<HistoryChartSeriesRequest> requests,
         DateTimeOffset from,
         DateTimeOffset to,
         HistoryBucket? bucket,
+        bool isBars,
         CancellationToken cancellationToken) =>
-        QueryAsync(stores, requests, from, to, bucket, previous: null, cancellationToken);
+        QueryAsync(stores, requests, from, to, bucket, isBars, previous: null, cancellationToken);
 
     /// <summary>
     /// Queries every requested series over [<paramref name="from"/>, <paramref name="to"/>) and builds lines
     /// and bands from the results. Lines are queried in <paramref name="bucket"/>, one batch per aggregation;
     /// bands are always queried as raw samples with the value held entering the window. The lines are bars when
-    /// each of them is bucketed with <see cref="HistoryAggregations.Delta"/> or <see cref="HistoryAggregations.Integral"/>,
-    /// see <see cref="HistoryChartData.IsBars"/>.
+    /// <paramref name="isBars"/> and a <paramref name="bucket"/> is given, see <see cref="HistoryChartData.IsBars"/>.
     /// A bar chart in a calendar bucket keeps the bars of <paramref name="previous"/> that ended before every store had
     /// committed what it then covered, less <see cref="SettleTime"/>, and queries its lines only from the bucket holding
     /// that instant. It queries everything when the newest bucket, the requests, the stores, the bucket or the coverage of
@@ -143,10 +143,12 @@ internal static class HistoryChartQuery
     /// <param name="from">The start of the window.</param>
     /// <param name="to">The end of the window.</param>
     /// <param name="bucket">The bucket of the line queries, or null for raw samples.</param>
+    /// <param name="isBars">Whether the lines are charted as bars. Every line then needs a total per bucket (<see cref="PropertyHistoryChartModel.IsBarAggregation"/>).</param>
     /// <param name="previous">The <see cref="HistoryChartResult.ReuseState"/> of the last query of the same chart, or null.</param>
     /// <param name="cancellationToken">Cancels the queries.</param>
     /// <returns>What the chart draws and the query result of each request.</returns>
     /// <exception cref="HistoryAggregationNotSupportedException">No store supports an aggregation.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="isBars"/> and a line has an aggregation that is no total per bucket.</exception>
     /// <exception cref="OperationCanceledException">The token was canceled.</exception>
     public static async Task<HistoryChartResult> QueryAsync(
         IReadOnlyList<IHistoryStore> stores,
@@ -154,10 +156,23 @@ internal static class HistoryChartQuery
         DateTimeOffset from,
         DateTimeOffset to,
         HistoryBucket? bucket,
+        bool isBars,
         HistoryChartReuseState? previous,
         CancellationToken cancellationToken)
     {
-        var isBars = bucket is not null && IsBars(requests);
+        if (isBars)
+        {
+            foreach (var request in requests)
+            {
+                if (!request.IsBand && !PropertyHistoryChartModel.IsBarAggregation(request.Aggregation))
+                {
+                    throw new InvalidOperationException(
+                        $"{request.Aggregation} of '{request.Label}' is no total per bucket, which bars need: use Kind=Line");
+                }
+            }
+        }
+
+        isBars &= bucket is not null;
 
         // Taken before the queries, so everything it vouches for was committed when they ran.
         var committed = isBars && bucket!.Value.CalendarUnit is not null ? GetCommittedCoverage(stores) : null;
