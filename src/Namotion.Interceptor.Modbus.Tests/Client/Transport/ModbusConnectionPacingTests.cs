@@ -56,7 +56,9 @@ public class ModbusConnectionPacingTests
         // Arrange
         using var server = new ModbusTestServer();
         server.Start();
-        using var connection = await ConnectAsync(server, new FakeTimeProvider());
+
+        // Timestamp 0 is "now" on this clock, so a missing first-request guard would see no time elapsed.
+        using var connection = await ConnectAsync(server, new FakeTimeProvider(DateTimeOffset.MinValue));
         connection.RequestDelay = TimeSpan.FromHours(1);
 
         // Act
