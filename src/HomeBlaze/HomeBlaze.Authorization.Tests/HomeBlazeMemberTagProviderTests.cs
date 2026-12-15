@@ -218,14 +218,15 @@ public class HomeBlazeMemberTagProviderTests
     }
 
     [Fact]
-    public void WhenTheTagsAreDeclared_ThenAccessControlAgentChatAndUnfilteredAreTheOptInTags()
+    public void WhenTheTagsAreDeclared_ThenSecretAccessControlAgentChatAndUnfilteredAreTheOptInTags()
     {
         // Act
         var optOutTags = _provider.OptOutTags;
         var optInTags = _provider.OptInTags;
 
         // Assert
-        Assert.Equal<string>([MemberTags.AccessControl, MemberTags.AgentChat, MemberTags.Unfiltered], optInTags);
+        Assert.Equal<string>([MemberTags.Secret, MemberTags.AccessControl, MemberTags.AgentChat, MemberTags.Unfiltered], optInTags);
+        Assert.DoesNotContain(MemberTags.Secret, optOutTags);
         Assert.DoesNotContain(MemberTags.AccessControl, optOutTags);
         Assert.DoesNotContain(MemberTags.AgentChat, optOutTags);
         Assert.DoesNotContain(MemberTags.Unfiltered, optOutTags);

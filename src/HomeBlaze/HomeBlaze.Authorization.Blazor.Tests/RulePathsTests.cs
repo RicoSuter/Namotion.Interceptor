@@ -67,7 +67,10 @@ public sealed class RulePathsTests : IDisposable
             };
             var policy = _graph.Service.PreviewPolicy(role, PrincipalKind.NonHuman).Policy;
             var decision = policy.Explain(members[index], PermissionAction.Read);
-            Assert.True(decision.AllowedByRule is not null, $"'{paths[index]}' does not match {members[index].Name}.");
+            // A path matches a secret too, but does not cover it, as secret is an opt-in tag.
+            Assert.True(
+                decision.AllowedByRule is not null || decision.UncoveredOptInTag is not null,
+                $"'{paths[index]}' does not match {members[index].Name}.");
         }
 
         Assert.Contains("Devices/Child/Temperature", paths);

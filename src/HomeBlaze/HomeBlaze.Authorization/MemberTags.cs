@@ -13,7 +13,7 @@ public static class MemberTags
     /// <summary>A property marked with <c>[Configuration]</c>.</summary>
     public const string Configuration = "configuration";
 
-    /// <summary>A configuration property marked as secret.</summary>
+    /// <summary>A configuration property marked as secret. An opt-in tag, see <see cref="OptIn"/>.</summary>
     public const string Secret = "secret";
 
     /// <summary>A method marked with <c>[Query]</c>.</summary>
@@ -60,13 +60,13 @@ public static class MemberTags
 
     /// <summary>The tags that an allow rule covers without naming them, in the order above.</summary>
     public static readonly ImmutableArray<string> OptOut =
-        [State, Configuration, Secret, Query, Operation, RequiresConfirmation, Subjects, Attribute, Metadata, RequiresUserInterface, Administration];
+        [State, Configuration, Query, Operation, RequiresConfirmation, Subjects, Attribute, Metadata, RequiresUserInterface, Administration];
 
     /// <summary>
     /// The tags that an allow rule covers only when its tags name them, so that a built-in role or a rule without tags
     /// never covers their members. A member carries at most one of them.
     /// </summary>
-    public static readonly ImmutableArray<string> OptIn = [AccessControl, AgentChat, Unfiltered];
+    public static readonly ImmutableArray<string> OptIn = [Secret, AccessControl, AgentChat, Unfiltered];
 
     /// <summary>Every tag: <see cref="OptOut"/> followed by <see cref="OptIn"/>.</summary>
     public static readonly ImmutableArray<string> All = [.. OptOut, .. OptIn];
