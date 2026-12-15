@@ -131,8 +131,26 @@ public sealed class RolePreviewTests : RoleEditorTestContext
 
         // Assert
         Assert.Equal(
+            "Password, read: Denied by a system rule: deny read, write, history · tags: secret.",
+            component.Find("[data-testid='role-preview-explanation']").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task WhenARuleNamesSecret_ThenTheExplanationSaysTheSystemRuleOverridesIt()
+    {
+        // Arrange
+        var role = Graph.GetRole("kitchen");
+        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }, new PermissionRule { Tags = [MemberTags.Secret], Actions = [PermissionAction.Read] }];
+        var component = RenderEditor(role);
+        await ChoosePathAsync(component, "/Devices");
+
+        // Act
+        await component.Find("[data-testid='role-preview-cell-Password-read'] button").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        Assert.Equal(
             "Password, read: Denied by a system rule: deny read, write, history · tags: secret. " +
-            "It overrides kitchen: allow read.",
+            "It overrides kitchen: allow read · tags: secret.",
             component.Find("[data-testid='role-preview-explanation']").TextContent.Trim());
     }
 

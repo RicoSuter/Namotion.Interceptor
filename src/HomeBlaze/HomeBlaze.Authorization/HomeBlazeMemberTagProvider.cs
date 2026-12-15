@@ -31,14 +31,14 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         None = 0,
         State = 1 << 0,
         Configuration = 1 << 1,
-        Secret = 1 << 2,
-        Query = 1 << 3,
-        Operation = 1 << 4,
-        RequiresConfirmation = 1 << 5,
-        Subjects = 1 << 6,
-        Attribute = 1 << 7,
-        Metadata = 1 << 8,
-        RequiresUserInterface = 1 << 9,
+        Query = 1 << 2,
+        Operation = 1 << 3,
+        RequiresConfirmation = 1 << 4,
+        Subjects = 1 << 5,
+        Attribute = 1 << 6,
+        Metadata = 1 << 7,
+        RequiresUserInterface = 1 << 8,
+        Secret = 1 << 9,
         AccessControl = 1 << 10
     }
 
