@@ -191,7 +191,7 @@ public class HistoryChartCalendarBucketTests
     public void WhenACalendarBucketIsUsed_ThenEveryRangeFitsThePointLimit(string range, string bucket)
     {
         // Act
-        var error = HistoryChartSeriesResolver.FindArgumentError(range, bucket, null, 300, HistoryRefreshThrottle.MinimumInterval, HistoryChartKind.Line, false, false, []);
+        var error = HistoryChartSeriesResolver.FindArgumentError(range, bucket, null, 300, HistoryRefreshThrottle.MinimumInterval, HistoryChartKind.Line, false, false, null, null, []);
 
         // Assert
         Assert.Null(error);
@@ -201,7 +201,7 @@ public class HistoryChartCalendarBucketTests
     public void WhenAFixedBucketIsTooSmallForAYear_ThenTheErrorNamesTheSmallestThatFits()
     {
         // Act
-        var error = HistoryChartSeriesResolver.FindArgumentError("1y", "1h", null, 300, HistoryRefreshThrottle.MinimumInterval, HistoryChartKind.Line, false, false, []);
+        var error = HistoryChartSeriesResolver.FindArgumentError("1y", "1h", null, 300, HistoryRefreshThrottle.MinimumInterval, HistoryChartKind.Line, false, false, null, null, []);
 
         // Assert
         Assert.Equal("Bucket '1h' is too small for range '1y': use 12h or more, or Auto", error);

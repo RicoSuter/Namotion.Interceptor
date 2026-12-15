@@ -68,6 +68,22 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
     public partial bool ShowValues { get; set; }
 
     /// <summary>
+    /// The value the value axis reaches down to at least, or null: the axis grows where a value, or the zero of bars and
+    /// areas, lies below it, and never clips. In the unit the property is recorded in, such as W, Wh or °C, also when the
+    /// bars are labeled in kW or kWh, and a percent from 0 to 100. Lines in percent reach down to 0 without it. Must be
+    /// finite and below <see cref="AxisMaximum"/>, and not below 0 with side-by-side bars.
+    /// </summary>
+    [Configuration]
+    public partial double? AxisMinimum { get; set; }
+
+    /// <summary>
+    /// The value the value axis reaches up to at least, or null: the axis grows where a value lies above it, and never
+    /// clips. In the unit of <see cref="AxisMinimum"/>. Lines in percent reach up to 100 without it. Must be finite.
+    /// </summary>
+    [Configuration]
+    public partial double? AxisMaximum { get; set; }
+
+    /// <summary>
     /// The height of the lines in pixels, above 0. On a narrow screen the lines get lower to keep their proportions.
     /// </summary>
     [Configuration]

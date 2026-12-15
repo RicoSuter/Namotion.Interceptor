@@ -149,7 +149,8 @@ internal static partial class HistoryChartSeriesResolver
     /// line has the hour-based unit, such as Wh for W, see <see cref="PropertyHistoryChartModel.GetPointUnit"/>. An aggregation
     /// that the property or the stores do not offer is no error, see <see cref="GetAggregationNote"/>. A bar kind needs a
     /// bucket other than Raw and every recorded line on a total, see <see cref="PropertyHistoryChartModel.IsTotalOffered"/>,
-    /// and ShowValues needs a kind that draws bars, see <see cref="ResolveKind"/>, and no Compact chart.
+    /// and ShowValues needs a kind that draws bars, see <see cref="ResolveKind"/>, and no Compact chart. An axis minimum or
+    /// maximum must be finite, the minimum below the maximum, and the minimum not below 0 when the chart draws side-by-side bars.
     /// </summary>
     public static string? FindArgumentError(
         string? range,
@@ -160,6 +161,8 @@ internal static partial class HistoryChartSeriesResolver
         HistoryChartKind kind,
         bool showValues,
         bool isCompact,
+        double? axisMinimum,
+        double? axisMaximum,
         IReadOnlyList<HistoryChartSeriesInfo> series)
     {
         if (!PropertyHistoryChartModel.TryGetRange(range, out var rangeSpan))
@@ -193,6 +196,21 @@ internal static partial class HistoryChartSeriesResolver
                 $"use at most {HistoryRefreshThrottle.MaximumInterval.ToString("c", CultureInfo.InvariantCulture)}";
         }
 
+        if (axisMinimum is { } minimum && !double.IsFinite(minimum))
+        {
+            return $"AxisMinimum must be a finite number: {FormatNumber(minimum)}";
+        }
+
+        if (axisMaximum is { } maximum && !double.IsFinite(maximum))
+        {
+            return $"AxisMaximum must be a finite number: {FormatNumber(maximum)}";
+        }
+
+        if (axisMinimum >= axisMaximum)
+        {
+            return $"AxisMinimum {FormatNumber(axisMinimum!.Value)} must be below AxisMaximum {FormatNumber(axisMaximum!.Value)}";
+        }
+
         if (!string.IsNullOrEmpty(aggregation) && !PropertyHistoryChartModel.TryGetAggregation(aggregation, out _))
         {
             return $"Unknown aggregation '{aggregation}': use one of {AggregationChoices}";
@@ -222,6 +240,14 @@ internal static partial class HistoryChartSeriesResolver
         if (showValues && isCompact)
         {
             return "ShowValues does not apply to a Compact chart, which leaves out all numbers";
+        }
+
+        // MudChart reaches down only to the lowest bar, and an invisible series that would reach further takes the room of a bar.
+        if (axisMinimum < 0 && ResolveKind(kind, bucket, series) == HistoryChartKind.Bar)
+        {
+            return kind == HistoryChartKind.Auto
+                ? "AxisMinimum below 0 does not apply to side-by-side bars, which Kind=Auto draws here: use Kind=StackedBar or an AxisMinimum of 0 or more"
+                : "AxisMinimum below 0 does not apply to Kind=Bar, whose axis reaches down only to its lowest bar: use Kind=StackedBar or an AxisMinimum of 0 or more";
         }
 
         if (kind.IsBars())
@@ -465,6 +491,8 @@ internal static partial class HistoryChartSeriesResolver
 
     [GeneratedRegex(@"^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|[a-zA-Z]+|(?:rgba?|hsla?)\([0-9., %/]*\))\z", RegexOptions.CultureInvariant)]
     private static partial Regex PlainColorRegex();
+
+    private static string FormatNumber(double value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static string DescribeUnit(StateUnit unit, bool isCount) =>
         isCount ? "count" : StateUnitExtensions.GetUnitSuffix(unit) ?? "no unit";

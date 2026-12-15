@@ -50,6 +50,18 @@ The subject `HistoryValues` next to this page is the file `HistoryValues.json`, 
 ::: Series Path=../HistoryValues/Percent Label="Percent"
 ::
 
+:: HomeBlaze.History.Blazor.HistoryChart#lowpercent Range=1h Bucket=Raw AxisMaximum=20
+::: Series Path=../HistoryValues/LowPercent Label="Low percent"
+::
+
+:: HomeBlaze.History.Blazor.HistoryChart#requestedrange Range=1h Bucket=Raw AxisMinimum=0 AxisMaximum=100
+::: Series Path=../HistoryValues/Decimal Label="Requested range"
+::
+
+:: HomeBlaze.History.Blazor.HistoryChart#requestedminimum Range=1h Bucket=Raw AxisMinimum=-100
+::: Series Path=../HistoryValues/Negative Label="Requested minimum"
+::
+
 :: HomeBlaze.History.Blazor.HistoryChart#scales Range=1h Bucket=Raw
 ::: Series Path=../HistoryValues/Fraction Label="Two scales"
 ::: Series Path=../HistoryValues/Large Label="Large scale"

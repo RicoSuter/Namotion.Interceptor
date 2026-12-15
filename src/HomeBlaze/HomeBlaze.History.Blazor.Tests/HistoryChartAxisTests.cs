@@ -14,6 +14,11 @@ public class HistoryChartAxisTests
             maximum = Math.Max(maximum, 0);
         }
 
+        if (axis.SuggestedMinimum is { } suggestedMinimum)
+        {
+            minimum = Math.Min(minimum, suggestedMinimum);
+        }
+
         if (axis.SuggestedMaximum is { } suggested)
         {
             maximum = Math.Max(maximum, suggested);
@@ -29,6 +34,11 @@ public class HistoryChartAxisTests
         {
             minimum = Math.Min(minimum, 0);
             maximum = Math.Max(maximum, 0);
+        }
+
+        if (axis.SuggestedMinimum is { } suggestedMinimum)
+        {
+            minimum = Math.Min(minimum, suggestedMinimum);
         }
 
         if (axis.SuggestedMaximum is { } suggested)
@@ -117,7 +127,7 @@ public class HistoryChartAxisTests
         var axis = HistoryChartAxis.GetValueAxis(0, 0, 300);
 
         // Assert
-        Assert.Equal(new HistoryChartValueAxis(1, true, 1), axis);
+        Assert.Equal(new HistoryChartValueAxis(1, true, null, 1), axis);
         Assert.Equal(2, CountLabels(0, 0, axis));
     }
 
@@ -158,6 +168,172 @@ public class HistoryChartAxisTests
     }
 
     [Fact]
+    public void WhenTheValuesLieInsideTheRequestedRange_ThenTheAxisSpansTheRequestedRange()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetValueAxis(12, 18, 300, 0, 40);
+
+        // Assert
+        Assert.Equal((0, 40), GetBounds(12, 18, axis));
+        Assert.Equal(0, axis.SuggestedMinimum);
+        Assert.Equal(40, axis.SuggestedMaximum);
+        Assert.False(axis.IncludesZero);
+        Assert.InRange(CountLabels(12, 18, axis), 2, HistoryChartAxis.GetValueLabelCount(300));
+    }
+
+    [Fact]
+    public void WhenAValueLiesAboveTheRequestedMaximum_ThenTheAxisGrowsToHoldIt()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetValueAxis(5, 55, 300, 0, 40);
+
+        // Assert
+        Assert.Equal((0, 60), GetBounds(5, 55, axis));
+        Assert.Null(axis.SuggestedMaximum);
+    }
+
+    [Fact]
+    public void WhenAValueLiesBelowTheRequestedMinimum_ThenTheAxisGrowsToHoldIt()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetValueAxis(-25, 30, 300, -10, 40);
+
+        // Assert
+        Assert.Equal((-40, 40), GetBounds(-25, 30, axis));
+        Assert.Null(axis.SuggestedMinimum);
+    }
+
+    [Theory]
+    [InlineData(null, 40.0, 10, 40)]
+    [InlineData(0.0, null, 0, 20)]
+    public void WhenOnlyOneEndIsRequested_ThenTheOtherEndFollowsTheValues(
+        double? axisMinimum, double? axisMaximum, double expectedLowest, double expectedHighest)
+    {
+        // Act
+        var axis = HistoryChartAxis.GetValueAxis(12, 18, 300, axisMinimum, axisMaximum);
+
+        // Assert
+        Assert.Equal((expectedLowest, expectedHighest), GetBounds(12, 18, axis));
+    }
+
+    [Theory]
+    [InlineData(double.NaN, double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity, double.NaN)]
+    public void WhenARequestedEndIsNotFinite_ThenItCountsAsNone(double axisMinimum, double axisMaximum)
+    {
+        // Act
+        var axis = HistoryChartAxis.GetValueAxis(12, 18, 300, axisMinimum, axisMaximum);
+
+        // Assert
+        Assert.Equal(HistoryChartAxis.GetValueAxis(12, 18, 300), axis);
+    }
+
+    [Fact]
+    public void WhenAPercentChartRequestsAMaximumOfTwenty_ThenValuesOfThreeAndElevenPercentAreDrawnFromZeroToTwenty()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetPercentValueAxis(3, 11, 300, null, 20);
+
+        // Assert
+        Assert.Equal((0, 20), GetBounds(3, 11, axis));
+        Assert.True(axis.IncludesZero);
+    }
+
+    [Fact]
+    public void WhenAPercentChartRequestsOnlyAMinimum_ThenItReachesUpToHundred()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetPercentValueAxis(53, 61, 300, 50, null);
+
+        // Assert
+        Assert.Equal((40, 100), GetBounds(53, 61, axis));
+        Assert.False(axis.IncludesZero);
+        Assert.Equal(50, axis.SuggestedMinimum);
+    }
+
+    [Fact]
+    public void WhenAPercentValueLiesAboveTheRequestedMaximum_ThenTheAxisGrowsToHoldIt()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetPercentValueAxis(3, 35, 300, null, 20);
+
+        // Assert
+        Assert.Equal((0, 40), GetBounds(3, 35, axis));
+    }
+
+    [Fact]
+    public void WhenBarsRequestAMinimumAboveZero_ThenTheAxisStillStartsAtZero()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetBarValueAxis(0, 800, 300, 500, 2000);
+
+        // Assert
+        Assert.Equal((0, 2000), GetBounds(0, 800, axis));
+        Assert.Null(axis.SuggestedMinimum);
+    }
+
+    [Fact]
+    public void WhenBarsAreAllAboveZero_ThenTheAxisIncludesZero()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetBarValueAxis(300, 800, 300, 100, null);
+
+        // Assert - spaced for bars from zero.
+        Assert.Equal(HistoryChartAxis.GetValueAxis(0, 800, 300), axis);
+    }
+
+    [Fact]
+    public void WhenStacksRequestAMinimumBelowTheirLowestStack_ThenTheAxisGrowsDownToIt()
+    {
+        // Arrange
+        double[][] seriesValues = [[300, -200], [500, -100]];
+        var (minimum, maximum) = HistoryChartAxis.GetStackRange(seriesValues);
+
+        // Act
+        var axis = HistoryChartAxis.GetBarValueAxis(minimum, maximum, 300, -1000, 500);
+
+        // Assert
+        Assert.Equal((-1000, 1000), GetBounds(minimum, maximum, axis));
+        Assert.Equal(-1000, axis.SuggestedMinimum);
+        Assert.Null(axis.SuggestedMaximum);
+    }
+
+    [Fact]
+    public void WhenStacksRequestARangeAboveZero_ThenTheAxisStillIncludesZero()
+    {
+        // Arrange
+        double[][] seriesValues = [[300, 200], [500, 100]];
+        var (minimum, maximum) = HistoryChartAxis.GetStackRange(seriesValues);
+
+        // Act
+        var axis = HistoryChartAxis.GetBarValueAxis(minimum, maximum, 300, 500, 2000);
+
+        // Assert
+        Assert.Equal((0, 2000), GetBounds(minimum, maximum, axis));
+    }
+
+    [Fact]
+    public void WhenAreasRequestARangeAboveZero_ThenTheAxisStillIncludesZero()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetLineValueAxis(12, 18, 300, isPercent: false, isArea: true, axisMinimum: 15, axisMaximum: 40);
+
+        // Assert
+        Assert.Equal((0, 40), GetBounds(0, 18, axis));
+        Assert.Null(axis.SuggestedMinimum);
+    }
+
+    [Fact]
+    public void WhenLinesRequestARangeAboveZero_ThenTheAxisStartsNearTheRange()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetLineValueAxis(32, 38, 300, isPercent: false, isArea: false, axisMinimum: 30, axisMaximum: 40);
+
+        // Assert
+        Assert.Equal((30, 40), GetBounds(32, 38, axis));
+    }
+
+    [Fact]
     public void WhenTheRangeIsBeyondTheLargestStep_ThenTheStepIsTheLargestWholeStep()
     {
         // Act
@@ -176,7 +352,7 @@ public class HistoryChartAxisTests
         var axis = HistoryChartAxis.GetValueAxis(minimum, maximum, 300);
 
         // Assert
-        Assert.Equal(new HistoryChartValueAxis(1, false, null), axis);
+        Assert.Equal(new HistoryChartValueAxis(1, false, null, null), axis);
     }
 
     [Fact]

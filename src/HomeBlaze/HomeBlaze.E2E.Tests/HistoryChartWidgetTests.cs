@@ -1267,11 +1267,15 @@ public class HistoryChartWidgetTests
         (nameof(HistoryValuesSubject.Gapped), [10, null, 20, 30]),
         (nameof(HistoryValuesSubject.Fraction), [0.2, 0.9, 0.4]),
         (nameof(HistoryValuesSubject.Percent), [0.2, 0.9, 0.4]),
+        (nameof(HistoryValuesSubject.LowPercent), [0.03, 0.11]),
         (nameof(HistoryValuesSubject.IsOn), [1, 0, 1]),
     ];
 
     private static readonly string[] LineChartLabels =
-        ["Constant", "Single", "Crossing zero", "Negative", "Large", "Huge", "Small", "Decimal", "Gapped", "Fraction", "Percent", "Two scales", "Bucketed"];
+        [
+            "Constant", "Single", "Crossing zero", "Negative", "Large", "Huge", "Small", "Decimal", "Gapped", "Fraction", "Percent",
+            "Low percent", "Requested range", "Requested minimum", "Two scales", "Bucketed"
+        ];
 
     // Values below one need a step of one, the smallest the chart takes; its default of 20 pinned them to the floor.
     private static readonly string[] ChartsBelowOne = ["Single", "Small", "Fraction"];
@@ -1350,6 +1354,23 @@ public class HistoryChartWidgetTests
             if (label == "Percent")
             {
                 Assert.Equal(["0", "100"], [layout.ValueLabels[0], layout.ValueLabels[^1]]);
+            }
+
+            // AxisMaximum=20 takes the place of 100 for 3 % and 11 %, AxisMinimum=0 and AxisMaximum=100 hold 40.25 to
+            // 46.75, and AxisMinimum=-100 reaches below -80, which MudChart reaches only through the invisible series.
+            if (label == "Low percent")
+            {
+                Assert.Equal(["0", "20"], [layout.ValueLabels[0], layout.ValueLabels[^1]]);
+            }
+
+            if (label == "Requested range")
+            {
+                Assert.Equal(["0", "100"], [layout.ValueLabels[0], layout.ValueLabels[^1]]);
+            }
+
+            if (label == "Requested minimum")
+            {
+                Assert.Equal("-100", layout.ValueLabels[0]);
             }
 
             if (label == "Fraction")

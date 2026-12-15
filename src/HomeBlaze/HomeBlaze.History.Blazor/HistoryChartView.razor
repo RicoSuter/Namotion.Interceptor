@@ -197,6 +197,8 @@
     private bool _renderedIsStacked;
     private bool _renderedIsArea;
     private bool _renderedShowValues;
+    private double? _renderedAxisMinimum;
+    private double? _renderedAxisMaximum;
     private bool _renderedIsClickable;
     private string? _renderedLinesTitle;
     private EventCallback _renderedLinesClicked;
@@ -232,6 +234,15 @@
     private double _valueMinimum;
     private double _valueMaximum;
     private bool _isPercent;
+
+    // The requested range of the value axis in the unit the axis shows: AxisMinimum and AxisMaximum, scaled like the bars.
+    private double? _axisMinimum;
+    private double? _axisMaximum;
+
+    // The value of the invisible series of the lines that holds the time axis to the window, and the first value of the
+    // lines, which it takes unless the value axis has to reach further down, see BuildOptions.
+    private double _anchorValue;
+    private double _firstValue;
 
     // The measured size of the lines, zero until the box of the lines is measured, and the label counts the axes are spaced for.
     private double _linesWidth;
@@ -352,6 +363,22 @@
     public bool ShowValues { get; set; }
 
     /// <summary>
+    /// The value the value axis reaches down to at least, or null: in the unit of the recorded values, percent from 0 to
+    /// 100. The axis grows where a value or the zero of bars and areas lies below it, and a value that is not finite
+    /// counts as none. Lines in percent reach down to 0 without it. Side-by-side bars, which are not
+    /// <see cref="IsStacked"/>, throw an <see cref="InvalidOperationException"/> for a minimum below 0.
+    /// </summary>
+    [Parameter]
+    public double? AxisMinimum { get; set; }
+
+    /// <summary>
+    /// The value the value axis reaches up to at least, or null, in the unit of <see cref="AxisMinimum"/>. The axis grows
+    /// where a value lies above it. Lines in percent reach up to 100 without it.
+    /// </summary>
+    [Parameter]
+    public double? AxisMaximum { get; set; }
+
+    /// <summary>
     /// Called when the lines are clicked beside a line or a bar, and on a line or a bar without <see cref="SeriesClicked"/>.
     /// With it the lines show a pointer, and only with it <see cref="SeriesClicked"/> is called.
     /// </summary>
@@ -448,15 +475,17 @@
         var dataChanged = !ReferenceEquals(Data, _builtData);
         var stateTableChanged = ShowStateTable != _renderedShowStateTable;
 
-        // Stacking changes the value range and the series, not only the options.
-        var stackingChanged = IsStacked != _renderedIsStacked;
+        // Stacking changes the value range and the series, not only the options, and the requested range the unit of bars.
+        var chartChanged = IsStacked != _renderedIsStacked ||
+            !AxisMinimum.Equals(_renderedAxisMinimum) ||
+            !AxisMaximum.Equals(_renderedAxisMaximum);
         if (dataChanged)
         {
             Build();
         }
         else
         {
-            if (stackingChanged)
+            if (chartChanged)
             {
                 BuildChart();
             }
@@ -473,7 +502,7 @@
 
         var axesChanged = ShowAxes != _renderedShowAxes;
         var optionsChanged = axesChanged || IsArea != _renderedIsArea || ShowValues != _renderedShowValues;
-        if (optionsChanged && !dataChanged && !stackingChanged)
+        if (optionsChanged && !dataChanged && !chartChanged)
         {
             BuildOptions();
         }
@@ -493,7 +522,7 @@
         }
 
         _shouldRender = stylesChanged ||
-            stackingChanged ||
+            chartChanged ||
             optionsChanged ||
             LinesTitle != _renderedLinesTitle ||
             LineLegend is not null ||
@@ -515,6 +544,8 @@
         _renderedIsStacked = IsStacked;
         _renderedIsArea = IsArea;
         _renderedShowValues = ShowValues;
+        _renderedAxisMinimum = AxisMinimum;
+        _renderedAxisMaximum = AxisMaximum;
         _renderedIsClickable = isClickable;
         _renderedLinesTitle = LinesTitle;
         _renderedLinesClicked = LinesClicked;
@@ -770,17 +801,11 @@
             // The time axis is derived from the series extent, so fifteen minutes of data in a six hour
             // range would otherwise stretch across the full width and read as six hours of recording.
             // An invisible series pinned to the window ends holds the axis to the range that was asked
-            // for. Its value is taken from the data so it cannot widen the value axis.
-            chartSeries.Add(new ChartSeries<double>
-            {
-                Name = string.Empty,
-                Visible = true,
-                Data = new ChartData<double>(
-                [
-                    (TimeZone.ToZoned(data.From), value),
-                    (TimeZone.ToZoned(data.To), value)
-                ])
-            });
+            // for. Its value is taken from the data so it cannot widen the value axis, unless the axis is
+            // to reach further down, which MudChart has no option for, see BuildOptions.
+            chartSeries.Add(CreateAnchorSeries(data, value));
+            _anchorValue = value;
+            _firstValue = value;
             palette.Add("transparent");
             chartSeriesLines.Add(-1);
 
@@ -790,6 +815,8 @@
             _valueMinimum = minimum;
             _valueMaximum = maximum;
             _isPercent = isPercent;
+            _axisMinimum = AxisMinimum;
+            _axisMaximum = AxisMaximum;
             _chartSeries = chartSeries;
             BuildOptions();
         }
@@ -850,9 +877,11 @@
         }
 
         // All lines have one unit, see HistoryChartSeriesResolver.FindArgumentError, which is scaled to the largest bar,
-        // or to the largest stack of either side.
+        // to the largest stack of either side, or to the requested range of the axis where it reaches further.
         var unit = data.Lines[0].Unit;
-        var magnitude = Math.Max(-minimum, maximum);
+        double? axisMinimum = AxisMinimum is { } lowest && double.IsFinite(lowest) ? lowest : null;
+        double? axisMaximum = AxisMaximum is { } highest && double.IsFinite(highest) ? highest : null;
+        var magnitude = Math.Max(-Math.Min(minimum, axisMinimum ?? 0), Math.Max(maximum, axisMaximum ?? 0));
         var factor = 1.0;
         var suffix = StateUnitExtensions.GetUnitSuffix(unit);
         if (magnitude < (double)decimal.MaxValue &&
@@ -924,6 +953,8 @@
         _chartSeriesLines = chartSeriesLines;
         _valueMinimum = minimum * factor;
         _valueMaximum = maximum * factor;
+        _axisMinimum = axisMinimum * factor;
+        _axisMaximum = axisMaximum * factor;
         _isPercent = false;
         _barSeries = chartSeries;
         _chartSeries = chartSeries;
@@ -950,12 +981,18 @@
             return;
         }
 
-        // MudChart fills an area down or up to zero, so the axis is spaced for a range that holds it.
-        var minimum = IsArea ? Math.Min(_valueMinimum, 0) : _valueMinimum;
-        var maximum = IsArea ? Math.Max(_valueMaximum, 0) : _valueMaximum;
-        var valueAxis = _isPercent
-            ? HistoryChartAxis.GetPercentValueAxis(minimum, maximum, height)
-            : HistoryChartAxis.GetValueAxis(minimum, maximum, height);
+        var valueAxis = HistoryChartAxis.GetLineValueAxis(
+            _valueMinimum, _valueMaximum, height, _isPercent, IsArea, _axisMinimum, _axisMaximum);
+
+        // MudChart reaches down to the lowest point of a visible series only, so the invisible series that holds the time
+        // axis reaches down to the requested minimum.
+        var anchorValue = valueAxis.SuggestedMinimum ?? _firstValue;
+        if (anchorValue != _anchorValue && _chartSeries is { Count: > 0 } series)
+        {
+            _chartSeries = [.. series.Take(series.Count - 1), CreateAnchorSeries(data, anchorValue)];
+            _anchorValue = anchorValue;
+        }
+
         var range = data.To - data.From;
         var timeLabelSpacing = HistoryChartAxis.GetTimeLabelSpacing(
             range, data.Bucket is { } bucket ? PropertyHistoryChartModel.GetNominalLength(bucket) : null, width);
@@ -997,19 +1034,27 @@
             minimum = minimum < 0 ? minimum - headroom : minimum;
         }
 
-        var valueAxis = HistoryChartAxis.GetValueAxis(minimum, maximum, height);
-        var suggestedMaximum = maximum > _valueMaximum ? maximum : valueAxis.SuggestedMaximum;
+        var valueAxis = HistoryChartAxis.GetBarValueAxis(minimum, maximum, height, _axisMinimum, _axisMaximum);
+        var suggestedMaximum = valueAxis.SuggestedMaximum ?? (maximum > _valueMaximum ? maximum : null);
         if (!IsStacked)
         {
+            if (_axisMinimum < 0)
+            {
+                throw new InvalidOperationException(
+                    "Side-by-side bars cannot reach below their lowest bar: use stacked bars, or an AxisMinimum of 0 or more.");
+            }
+
             _chartOptions = CreateBarOptions<BarChartOptions>(valueAxis, suggestedMaximum, showValues);
             return;
         }
 
         // MudChart has no lowest value to suggest, but reaches down to the lowest stack of every series, also of an
-        // invisible one.
+        // invisible one. Side-by-side bars cannot, as an invisible series takes the room of a bar, so a requested minimum
+        // below zero is an error of their configuration, see HistoryChartSeriesResolver.FindArgumentError.
         if (_barSeries is not null)
         {
-            _chartSeries = minimum < _valueMinimum ? [.. _barSeries, CreateHeadroomSeries(minimum)] : _barSeries;
+            var lowest = valueAxis.SuggestedMinimum ?? minimum;
+            _chartSeries = lowest < _valueMinimum ? [.. _barSeries, CreateHeadroomSeries(lowest)] : _barSeries;
         }
 
         var options = CreateBarOptions<StackedBarChartOptions>(valueAxis, suggestedMaximum, showValues);
@@ -1037,6 +1082,18 @@
             ShowValues = showValues
         };
     }
+
+    // The invisible series of the lines that spans the window at the value.
+    private ChartSeries<double> CreateAnchorSeries(HistoryChartData data, double value) => new()
+    {
+        Name = string.Empty,
+        Visible = true,
+        Data = new ChartData<double>(
+        [
+            (TimeZone.ToZoned(data.From), value),
+            (TimeZone.ToZoned(data.To), value)
+        ])
+    };
 
     // An invisible series of `minimum - _valueMinimum` in every bucket.
     private ChartSeries<double> CreateHeadroomSeries(double minimum)
