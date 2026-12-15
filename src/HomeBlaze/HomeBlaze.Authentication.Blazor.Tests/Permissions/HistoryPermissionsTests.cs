@@ -20,7 +20,7 @@ public class HistoryPermissionsTests
             Name = "history",
             Allow =
             [
-                // The root shows its children, so that the device is readable.
+                // Reading the members of the root makes the device, one of its children, readable.
                 new PermissionRule { Types = [typeof(PermissionsTestRoot).FullName!], Actions = [PermissionAction.Read] },
                 new PermissionRule { Paths = ["Device/**"], Actions = [PermissionAction.Read, AuthorizationActions.History] }
             ],

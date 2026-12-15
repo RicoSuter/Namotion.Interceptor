@@ -155,7 +155,7 @@ public class ChildOrderingTests
     }
 
     [Fact]
-    public void WhenTheChildrenPropertyIsNotReadable_ThenNoNameIsReadable()
+    public void WhenTheChildrenPropertyIsNotReadable_ThenItGetsNoName()
     {
         // Arrange
         var (folder, _) = CreateFolderWithChildren("A");

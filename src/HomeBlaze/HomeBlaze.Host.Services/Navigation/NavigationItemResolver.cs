@@ -149,7 +149,7 @@ public class NavigationItemResolver
 
         var timestamp = _timeProvider.GetTimestamp();
         var items = GetAppBarItemsFor(root, FixedPermissions.Unrestricted).ToImmutableArray();
-        if (recent is not null && ReferenceEquals(recent.Root, root) && items.SequenceEqual(recent.Items, IsSameItem))
+        if (recent is not null && ReferenceEquals(recent.Root, root) && items.SequenceEqual(recent.Items, IsShownAlike))
         {
             items = recent.Items;
         }
@@ -201,7 +201,7 @@ public class NavigationItemResolver
         return isPrevious && shownCount == previous.Length ? previous : builder.DrainToImmutable();
     }
 
-    private static bool IsSameItem(NavigationItem item, NavigationItem other)
+    private static bool IsShownAlike(NavigationItem item, NavigationItem other)
         => ReferenceEquals(item.Subject, other.Subject) && item.Title == other.Title && item.Icon == other.Icon &&
            item.Path == other.Path && item.Alignment == other.Alignment;
 
