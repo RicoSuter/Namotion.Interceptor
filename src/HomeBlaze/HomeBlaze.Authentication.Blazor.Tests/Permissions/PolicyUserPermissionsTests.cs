@@ -91,7 +91,7 @@ public class PolicyUserPermissionsTests
     [Fact]
     public async Task WhenASubjectIsNotReadable_ThenItsMembersAreNeitherReadNorWrittenNorInvoked()
     {
-        // Arrange: no member of the device is readable, so it is not readable, while operator allows writing and running
+        // Arrange: the roles deny reading every member of the device, so the device itself is not readable, while operator allows writing and running
         var hidden = new AuthorizationRole
         {
             Name = "no-device",

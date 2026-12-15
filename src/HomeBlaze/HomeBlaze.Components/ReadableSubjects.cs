@@ -6,7 +6,7 @@ namespace HomeBlaze.Components;
 internal static class ReadableSubjects
 {
     /// <summary>
-    /// Gets the items the viewer may see, see <see cref="IUserPermissions.CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject)"/>, in their order. Returns
+    /// Gets the items the viewer may read, see <see cref="IUserPermissions.CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject)"/>, in their order. Returns
     /// <paramref name="items"/> itself, not a copy, when every item is readable.
     /// </summary>
     public static T[] GetReadable<T>(this IUserPermissions permissions, T[] items)
