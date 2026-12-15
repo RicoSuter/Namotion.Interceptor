@@ -1,5 +1,6 @@
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
+using Namotion.Matter.Clusters;
 using Namotion.Matter.Server;
 
 namespace Namotion.Matter.Tests.Server;
@@ -65,11 +66,8 @@ public class MatterServerControllerEventTests
         Assert.Equal(TestNodeId, node.NodeId);
         Assert.True(node.Available);
         Assert.Equal("Test Vendor", node.Attributes[new AttributePath(0, 40, 1)].GetString());
-        foreach (var deviceType in node.Attributes[new AttributePath(1, 29, 0)].EnumerateList())
-        {
-            Assert.True(deviceType.TryGetField(0, "deviceType", out var id));
-            Assert.Equal(14, id.GetInt64());
-        }
+        var deviceType = Assert.Single(node.Attributes[new AttributePath(1, 29, 0)].GetList(Descriptor.DeviceTypeStruct.Read));
+        Assert.Equal(14u, deviceType.DeviceType);
 
         Assert.Equal(0, node.EndpointParents[1]);
         Assert.Equal(1, node.EndpointParents[2]);

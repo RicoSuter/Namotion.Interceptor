@@ -1,0 +1,20 @@
+{
+  // Clusters not generated, by class name. Camera and WebRTC clusters are out of scope for now.
+  "excludedClusters": [
+    "CameraAvSettingsUserLevelManagement",
+    "CameraAvStreamManagement",
+    "PushAvStreamTransport",
+    "WebRtcTransportDefinitions",
+    "WebRtcTransportProvider",
+    "WebRtcTransportRequestor",
+    "ZoneManagement"
+  ],
+  // C# identifiers for names the naming rule cannot turn into a usable identifier. matter.js names four global structs
+  // by their specification base type name; "currency" would collide with its field Currency.
+  "identifiers": {
+    "Globals.currency": "CurrencyStruct",
+    "Globals.locationdesc": "LocationDescriptorStruct",
+    "Globals.price": "PriceStruct",
+    "Globals.semtag": "SemanticTagStruct"
+  }
+}
