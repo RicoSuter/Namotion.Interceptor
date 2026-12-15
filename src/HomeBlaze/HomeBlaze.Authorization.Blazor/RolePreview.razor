@@ -218,16 +218,16 @@
 
         if (!decision.HasReadableMember)
         {
-            return "Hidden: no member is readable.";
+            return "Not readable: no member may be read.";
         }
 
         if (decision.DeniedProperty is { } property)
         {
             var path = PathResolver.GetPath(property.Parent.Subject, PathStyle.Canonical);
-            return $"Hidden: the property {property.Name} of {path ?? "a subject without a path"} is not readable.";
+            return $"Not readable: the property {property.Name} of {path ?? "a subject without a path"} may not be read.";
         }
 
-        return "Hidden: no chain of parents leads to the root.";
+        return "Not readable: no chain of parents leads to the root.";
     }
 
     // The properties, then the methods, then the attributes of each, as the policy names them.
