@@ -46,7 +46,8 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
     private int _isReading;
     private bool _hasCompletedRequest;
     private long _lastRequestEndTimestamp;
-    private TimeSpan _requestDelay;
+    // Ticks, read and written with Volatile so a TimeSpan is never torn and a change is seen by the next read.
+    private long _requestDelayTicks;
 
     private ModbusConnection(TcpClient tcpClient, TimeSpan requestTimeout, TimeProvider timeProvider)
     {
@@ -58,15 +59,15 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
 
     /// <summary>
     /// Gets or sets the minimum time from the end of one request to the start of the next; the first request of the
-    /// connection is never delayed. Set it only while no read is in flight.
+    /// connection is never delayed. A change applies from the next read on.
     /// </summary>
     public TimeSpan RequestDelay
     {
-        get => _requestDelay;
+        get => TimeSpan.FromTicks(Volatile.Read(ref _requestDelayTicks));
         set
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(value, TimeSpan.Zero);
-            _requestDelay = value;
+            Volatile.Write(ref _requestDelayTicks, value.Ticks);
         }
     }
 
@@ -166,9 +167,10 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
 
     private async Task WaitForRequestDelayAsync(CancellationToken cancellationToken)
     {
-        if (_requestDelay > TimeSpan.Zero && _hasCompletedRequest)
+        var requestDelay = RequestDelay;
+        if (requestDelay > TimeSpan.Zero && _hasCompletedRequest)
         {
-            var remaining = _requestDelay - _timeProvider.GetElapsedTime(_lastRequestEndTimestamp);
+            var remaining = requestDelay - _timeProvider.GetElapsedTime(_lastRequestEndTimestamp);
             if (remaining > TimeSpan.Zero)
             {
                 // Linked only when a pause is due, so reads that need none allocate nothing for it.
