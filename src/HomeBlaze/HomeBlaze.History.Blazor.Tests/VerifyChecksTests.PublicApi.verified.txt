@@ -72,10 +72,6 @@ namespace HomeBlaze.History.Blazor
         Bar = 2,
         StackedBar = 3,
     }
-    public static class HistoryChartKindExtensions
-    {
-        public static bool IsBars(this HomeBlaze.History.Blazor.HistoryChartKind kind) { }
-    }
     public readonly struct HistoryChartLegendEntry : System.IEquatable<HomeBlaze.History.Blazor.HistoryChartLegendEntry>
     {
         public HistoryChartLegendEntry(string Label, string Fill) { }

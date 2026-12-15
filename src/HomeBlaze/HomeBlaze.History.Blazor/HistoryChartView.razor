@@ -223,10 +223,12 @@
     // The series of the bars, one per line, which BuildOptions completes into the series the chart draws.
     private List<ChartSeries<double>>? _barSeries;
 
-    // Of each stack, scaled to the unit of the bars: the sum of all its values, which its tooltip and its value label
-    // name, and the sum of its negative values, which the axis reaches down to. Empty for grouped bars.
+    // Of each stack, scaled to the unit of the bars, the sum of all its values, which its tooltip and its value label
+    // name. Empty for grouped bars.
     private double[] _barTotals = [];
-    private double[] _barNegativeTotals = [];
+
+    // The stack whose negative values reach lowest, down to _valueMinimum.
+    private int _lowestStack;
 
     // The bucket start of each group of bars, which finds the recorded share of a partly recorded bar for its tooltip.
     private IReadOnlyList<DateTimeOffset> _barStarts = [];
@@ -449,15 +451,15 @@
         var dataChanged = !ReferenceEquals(Data, _builtData);
         var stateTableChanged = ShowStateTable != _renderedShowStateTable;
 
-        // These change the value range and the series, not only the options.
-        var drawingChanged = IsStacked != _renderedIsStacked || IsArea != _renderedIsArea || ShowValues != _renderedShowValues;
+        // Stacking changes the value range and the series, not only the options.
+        var stackingChanged = IsStacked != _renderedIsStacked;
         if (dataChanged)
         {
             Build();
         }
         else
         {
-            if (drawingChanged)
+            if (stackingChanged)
             {
                 BuildChart();
             }
@@ -473,7 +475,8 @@
         }
 
         var axesChanged = ShowAxes != _renderedShowAxes;
-        if (axesChanged && !dataChanged && !drawingChanged)
+        var optionsChanged = axesChanged || IsArea != _renderedIsArea || ShowValues != _renderedShowValues;
+        if (optionsChanged && !dataChanged && !stackingChanged)
         {
             BuildOptions();
         }
@@ -493,7 +496,8 @@
         }
 
         _shouldRender = stylesChanged ||
-            drawingChanged ||
+            stackingChanged ||
+            optionsChanged ||
             LinesTitle != _renderedLinesTitle ||
             LineLegend is not null ||
             BandHeader is not null ||
@@ -710,7 +714,6 @@
         _barStarts = [];
         _barSeries = null;
         _barTotals = [];
-        _barNegativeTotals = [];
         BuildStateRows();
         if (Data is not { } data)
         {
@@ -787,9 +790,8 @@
             _palette = palette.ToArray();
             _chartSeriesLines = chartSeriesLines.ToArray();
 
-            // MudChart fills an area down or up to zero, so the axis is spaced for a range that holds it.
-            _valueMinimum = IsArea ? Math.Min(minimum, 0) : minimum;
-            _valueMaximum = IsArea ? Math.Max(maximum, 0) : maximum;
+            _valueMinimum = minimum;
+            _valueMaximum = maximum;
             _isPercent = isPercent;
             _chartSeries = chartSeries;
             BuildOptions();
@@ -842,18 +844,22 @@
 
         var minimum = 0.0;
         var maximum = 0.0;
-        double[] negativeTotals = [];
+        var lowestStack = 0;
         if (IsStacked)
         {
-            (var positiveTotals, negativeTotals) = HistoryChartAxis.GetStackTotals(seriesValues);
+            var (positiveTotals, negativeTotals) = HistoryChartAxis.GetStackTotals(seriesValues);
             foreach (var total in positiveTotals)
             {
                 maximum = Math.Max(maximum, total);
             }
 
-            foreach (var total in negativeTotals)
+            for (var index = 0; index < negativeTotals.Length; index++)
             {
-                minimum = Math.Min(minimum, total);
+                if (negativeTotals[index] < minimum)
+                {
+                    minimum = negativeTotals[index];
+                    lowestStack = index;
+                }
             }
         }
         else
@@ -881,7 +887,6 @@
             factor = (double)scaledFactor;
         }
 
-        Scale(negativeTotals, factor);
         var totals = IsStacked ? new double[starts.Count] : [];
         _barValueFormat = string.IsNullOrEmpty(suffix) ? "0.##" : $"0.## '{suffix}'";
         var chartSeries = new List<ChartSeries<double>>(data.Lines.Count);
@@ -938,7 +943,7 @@
         _barLabels = labels;
         _barStarts = starts;
         _barTotals = totals;
-        _barNegativeTotals = negativeTotals;
+        _lowestStack = lowestStack;
         _palette = palette;
         _chartSeriesLines = chartSeriesLines;
         _valueMinimum = minimum * factor;
@@ -977,9 +982,12 @@
             return;
         }
 
+        // MudChart fills an area down or up to zero, so the axis is spaced for a range that holds it.
+        var minimum = IsArea ? Math.Min(_valueMinimum, 0) : _valueMinimum;
+        var maximum = IsArea ? Math.Max(_valueMaximum, 0) : _valueMaximum;
         var valueAxis = _isPercent
-            ? HistoryChartAxis.GetPercentValueAxis(_valueMinimum, _valueMaximum, height)
-            : HistoryChartAxis.GetValueAxis(_valueMinimum, _valueMaximum, height);
+            ? HistoryChartAxis.GetPercentValueAxis(minimum, maximum, height)
+            : HistoryChartAxis.GetValueAxis(minimum, maximum, height);
         var range = data.To - data.From;
         var timeLabelSpacing = HistoryChartAxis.GetTimeLabelSpacing(
             range, data.Bucket is { } bucket ? PropertyHistoryChartModel.GetNominalLength(bucket) : null, width);
@@ -1022,9 +1030,7 @@
         }
 
         var valueAxis = HistoryChartAxis.GetValueAxis(minimum, maximum, height);
-        var suggestedMaximum = maximum > _valueMaximum
-            ? Math.Max(maximum, valueAxis.SuggestedMaximum ?? maximum)
-            : valueAxis.SuggestedMaximum;
+        var suggestedMaximum = maximum > _valueMaximum ? maximum : valueAxis.SuggestedMaximum;
         if (!IsStacked)
         {
             _chartOptions = CreateBarOptions<BarChartOptions>(valueAxis, suggestedMaximum, showValues);
@@ -1067,17 +1073,8 @@
     // An invisible series that takes the lowest stack down to the minimum.
     private ChartSeries<double> CreateLowestStackSeries(double minimum)
     {
-        var lowest = 0;
-        for (var index = 1; index < _barNegativeTotals.Length; index++)
-        {
-            if (_barNegativeTotals[index] < _barNegativeTotals[lowest])
-            {
-                lowest = index;
-            }
-        }
-
-        var values = new double[_barNegativeTotals.Length];
-        values[lowest] = minimum - _barNegativeTotals[lowest];
+        var values = new double[_barTotals.Length];
+        values[_lowestStack] = minimum - _valueMinimum;
         return new ChartSeries<double> { Name = string.Empty, Visible = false, Data = values };
     }
 

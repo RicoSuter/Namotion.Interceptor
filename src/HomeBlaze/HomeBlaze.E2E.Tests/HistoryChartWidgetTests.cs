@@ -936,7 +936,7 @@ public class HistoryChartWidgetTests
         // Arrange
         var page = await OpenBarsPageAsync();
         var chart = GetChart(page, "Mean speed");
-        await Assertions.Expect(chart.GetByTestId("history-chart-view")).ToHaveAttributeAsync("data-plot-ready", "", new() { Timeout = Timeout });
+        await GetReadyViewAsync(page, "Mean speed");
         var color = await GetSeriesColorAsync(chart, "Mean speed");
         var lines = chart.Locator("path.mud-chart-line");
         var index = await lines.EvaluateAllAsync<int>(
@@ -1010,14 +1010,21 @@ public class HistoryChartWidgetTests
     // The stacked chart of the page draws two series up and a negated one down, and the bars of the other days are empty.
     private const string StackedLabel = "Imported";
 
-    [Fact]
-    public async Task WhenAChartIsStacked_ThenTheSegmentsOfADayShareOneXAndTheNegatedOneReachesDown()
+    // Opens the page once the stacked chart is drawn with the three segments of today.
+    private async Task<(IPage Page, ILocator View, ILocator Segments)> OpenStackedAsync()
     {
-        // Arrange & Act
         var page = await OpenBarsPageAsync();
         var view = await GetReadyViewAsync(page, StackedLabel);
         var segments = GetBars(view);
         await Assertions.Expect(segments.Nth(2)).ToBeAttachedAsync(new() { Timeout = Timeout });
+        return (page, view, segments);
+    }
+
+    [Fact]
+    public async Task WhenAChartIsStacked_ThenTheSegmentsOfADayShareOneXAndTheNegatedOneReachesDown()
+    {
+        // Arrange & Act
+        var (_, _, segments) = await OpenStackedAsync();
         var bars = await segments.EvaluateAllAsync<double[][]>(ReadBarsScript);
 
         // Assert - a day without a value has no segment of height 0, and one with a value has one per series, bottom to top.
@@ -1035,10 +1042,8 @@ public class HistoryChartWidgetTests
     public async Task WhenAChartIsStacked_ThenAStackIsAboutAsWideAsAGroupOfBars()
     {
         // Arrange - the grouped and the stacked chart are as wide as the page and show the same seven days.
-        var page = await OpenBarsPageAsync();
-        var stackedSegments = GetBars(await GetReadyViewAsync(page, StackedLabel));
+        var (page, _, stackedSegments) = await OpenStackedAsync();
         var groupedBars = GetBars(await GetReadyViewAsync(page, "Fed in"));
-        await Assertions.Expect(stackedSegments.Nth(2)).ToBeAttachedAsync(new() { Timeout = Timeout });
         await Assertions.Expect(groupedBars).ToHaveCountAsync(14, new() { Timeout = Timeout });
 
         // Act
@@ -1056,10 +1061,7 @@ public class HistoryChartWidgetTests
     public async Task WhenAStackedSegmentIsHovered_ThenItsTooltipNamesTheTotalOfItsBar()
     {
         // Arrange
-        var page = await OpenBarsPageAsync();
-        var view = await GetReadyViewAsync(page, StackedLabel);
-        var segments = GetBars(view);
-        await Assertions.Expect(segments.Nth(2)).ToBeAttachedAsync(new() { Timeout = Timeout });
+        var (page, view, segments) = await OpenStackedAsync();
         var labels = view.Locator(".mud-chart-value-label");
         await Assertions.Expect(labels).ToHaveCountAsync(7, new() { Timeout = Timeout });
         await view.ScrollIntoViewIfNeededAsync();
@@ -1133,23 +1135,24 @@ public class HistoryChartWidgetTests
     // its first line has two 10 s buckets of different power, whose newest point is then away from the point of the
     // invisible series that spans the time axis at the first value. The other motor draws 300 W (speed 600 at 0.5 W per
     // speed) about 12 seconds after the host started, so that is what the first area test waits for. The fast motor steps
-    // ten times as often and draws 900 W by then, which puts the line of the other inside its area.
-    private async Task<IPage> OpenAreaPageAsync()
+    // ten times as often and draws 900 W by then, which puts the line of the other inside its area. Returns the page once
+    // the area chart is drawn, the chart and the color of its first line.
+    private async Task<(IPage Page, ILocator Chart, string Color)> OpenAreaPageAsync()
     {
         var motor = (Motor)((MarkdownFile)_fixture.GetDemoFolder().Children[BarsPageName]).Children[BarMotorName];
         await WaitUntilRecordedAsync(
             motor.TryGetRegisteredProperty(nameof(Motor.Power))!, point => point.Number >= 300, DateTime.UtcNow + TestTimeouts.Default);
-        return await OpenAsync(BarsPageName, DesktopWidth);
+        var page = await OpenAsync(BarsPageName, DesktopWidth);
+        var chart = GetChart(page, "Motor power");
+        await GetReadyViewAsync(page, "Motor power");
+        return (page, chart, await GetSeriesColorAsync(chart, "Motor power"));
     }
 
     [Fact]
     public async Task WhenAChartIsAnArea_ThenItsLineHasAFilledArea()
     {
         // Arrange & Act
-        var page = await OpenAreaPageAsync();
-        var chart = GetChart(page, "Motor power");
-        await GetReadyViewAsync(page, "Motor power");
-        var color = await GetSeriesColorAsync(chart, "Motor power");
+        var (_, chart, color) = await OpenAreaPageAsync();
 
         // Assert - an area is a path filled at 0.4 opacity in the color of its line, which has no fill.
         var areas = chart.Locator("path.mud-chart-line[fill-opacity]");
@@ -1163,10 +1166,7 @@ public class HistoryChartWidgetTests
     public async Task WhenAPointOfTheFirstLineIsInsideTheAreaOfTheSecond_ThenHoveringItShowsTheTooltipOfTheFirstLine()
     {
         // Arrange - the area of the second line is drawn over the first line and its points.
-        var page = await OpenAreaPageAsync();
-        var chart = GetChart(page, "Motor power");
-        await GetReadyViewAsync(page, "Motor power");
-        var color = await GetSeriesColorAsync(chart, "Motor power");
+        var (page, chart, color) = await OpenAreaPageAsync();
         await chart.ScrollIntoViewIfNeededAsync();
         // The newest point of the first line with a point of the second line above it, and no point of another series
         // near it that would take the hover.
