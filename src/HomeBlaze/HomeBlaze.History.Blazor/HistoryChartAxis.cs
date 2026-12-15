@@ -190,4 +190,38 @@ internal static class HistoryChartAxis
 
         return halving ?? TimeLabelSteps[^1];
     }
+
+    /// <summary>
+    /// Gets the stack totals of stacked bars: per bucket, the sum of the positive values over all series, which stack up
+    /// from zero, and the sum of the negative values, which stack down from zero. A zero counts as neither. Every series
+    /// needs one value per bucket, and without series there are no buckets.
+    /// </summary>
+    /// <param name="seriesValues">The values of each series from the bottom to the top, one value per bucket.</param>
+    public static (double[] Positive, double[] Negative) GetStackTotals(IReadOnlyList<double[]> seriesValues)
+    {
+        var bucketCount = seriesValues.Count > 0 ? seriesValues[0].Length : 0;
+        var positive = new double[bucketCount];
+        var negative = new double[bucketCount];
+        foreach (var values in seriesValues)
+        {
+            if (values.Length != bucketCount)
+            {
+                throw new ArgumentException("Every series needs one value per bucket.", nameof(seriesValues));
+            }
+
+            for (var index = 0; index < bucketCount; index++)
+            {
+                if (values[index] > 0)
+                {
+                    positive[index] += values[index];
+                }
+                else if (values[index] < 0)
+                {
+                    negative[index] += values[index];
+                }
+            }
+        }
+
+        return (positive, negative);
+    }
 }
