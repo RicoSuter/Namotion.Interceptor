@@ -357,7 +357,7 @@
         }
 
         var series = HistoryChartSeriesResolver.Resolve(PathResolver, entries, configurations, aggregation);
-        var error = HistoryChartSeriesResolver.FindArgumentError(range, bucket, aggregation, height, refreshInterval, series);
+        var error = HistoryChartSeriesResolver.FindArgumentError(range, bucket, aggregation, height, refreshInterval, chart.Kind, chart.ShowValues, chart.Compact, series);
 
         // A change of the graph that leaves the series as they were, which is the common case, does not query again.
         var seriesChanged = !series.SequenceEqual(_series);
@@ -450,8 +450,7 @@
             {
                 hasLines = true;
                 isBars &= PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var aggregation) &&
-                    (aggregation == HistoryAggregations.Delta && entry.IsCumulative ||
-                     aggregation == HistoryAggregations.Integral && PropertyHistoryChartModel.IsIntegralOffered(entry.IsCumulative, entry.Unit));
+                    PropertyHistoryChartModel.IsTotalOffered(aggregation, entry.IsCumulative, entry.Unit);
             }
         }
 

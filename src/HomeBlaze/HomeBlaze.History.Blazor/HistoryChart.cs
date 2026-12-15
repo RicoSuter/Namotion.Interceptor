@@ -50,6 +50,21 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
     public partial string? Aggregation { get; set; }
 
     /// <summary>
+    /// How the series are drawn: <see cref="HistoryChartKind.Line"/> (the default), <see cref="HistoryChartKind.Area"/>,
+    /// <see cref="HistoryChartKind.Bar"/> or <see cref="HistoryChartKind.StackedBar"/>. A bar kind needs a bucket other
+    /// than Raw and every recorded line on Delta of a counter or Integral of a property that offers it.
+    /// </summary>
+    [Configuration]
+    public partial HistoryChartKind Kind { get; set; }
+
+    /// <summary>
+    /// Whether the bars show their values. Only with <see cref="HistoryChartKind.Bar"/> or <see cref="HistoryChartKind.StackedBar"/>,
+    /// and not with <see cref="Compact"/>.
+    /// </summary>
+    [Configuration]
+    public partial bool ShowValues { get; set; }
+
+    /// <summary>
     /// The height of the lines in pixels, above 0. On a narrow screen the lines get lower to keep their proportions.
     /// </summary>
     [Configuration]

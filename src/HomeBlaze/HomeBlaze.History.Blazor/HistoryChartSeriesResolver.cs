@@ -124,7 +124,9 @@ internal static partial class HistoryChartSeriesResolver
     /// not positive, a refresh interval above <see cref="HistoryRefreshThrottle.MaximumInterval"/>, or a recorded line
     /// whose unit differs from that of the first recorded line. A line that counts samples has no unit, and the integral of a
     /// line has the hour-based unit, such as Wh for W, see <see cref="PropertyHistoryChartModel.GetPointUnit"/>. An aggregation
-    /// that the property or the stores do not offer is no error, see <see cref="GetAggregationNote"/>.
+    /// that the property or the stores do not offer is no error, see <see cref="GetAggregationNote"/>. A bar kind needs a
+    /// bucket other than Raw and every recorded line on a total, see <see cref="PropertyHistoryChartModel.IsTotalOffered"/>,
+    /// and ShowValues needs a bar kind and no Compact chart.
     /// </summary>
     public static string? FindArgumentError(
         string? range,
@@ -132,6 +134,9 @@ internal static partial class HistoryChartSeriesResolver
         string? aggregation,
         int height,
         TimeSpan refreshInterval,
+        HistoryChartKind kind,
+        bool showValues,
+        bool isCompact,
         IReadOnlyList<HistoryChartSeriesInfo> series)
     {
         if (!PropertyHistoryChartModel.TryGetRange(range, out var rangeSpan))
@@ -176,6 +181,40 @@ internal static partial class HistoryChartSeriesResolver
             if (!string.IsNullOrEmpty(entry.Aggregation) && !PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out _))
             {
                 return $"Unknown aggregation '{entry.Aggregation}' of series '{entry.Label}': use one of {AggregationChoices}";
+            }
+        }
+
+        if (showValues && !kind.IsBars())
+        {
+            return $"ShowValues needs Kind=Bar or Kind=StackedBar, not Kind={kind}";
+        }
+
+        if (showValues && isCompact)
+        {
+            return "ShowValues does not apply to a Compact chart, which leaves out all numbers";
+        }
+
+        if (kind.IsBars())
+        {
+            if (period.IsRaw)
+            {
+                return $"Kind '{kind}' needs a bucket other than Raw: use Auto, a size or a calendar period, or Kind=Line";
+            }
+
+            foreach (var entry in series)
+            {
+                if (entry.Kind != HistoryChartSeriesKind.Line || !entry.HasHistory)
+                {
+                    continue;
+                }
+
+                var isKnown = PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var name);
+                if (!isKnown || !PropertyHistoryChartModel.IsTotalOffered(name, entry.IsCumulative, entry.Unit))
+                {
+                    var shown = isKnown ? PropertyHistoryChartModel.GetAggregationLabel(name) : "the automatic aggregation";
+                    return $"Series '{entry.Label}' shows {shown}, which Kind '{kind}' cannot draw: " +
+                        "use Delta for a counter or Integral for a power, or Kind=Line";
+                }
             }
         }
 
