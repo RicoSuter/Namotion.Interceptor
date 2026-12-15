@@ -160,9 +160,12 @@ public class SunSpecDeviceIntegrationTests
         server.WriteRegisters(40069 + 14, [16000, unchecked((ushort)-1)]);
 
         // Assert
-        // Waits for the published change rather than the property, which is set first.
+        // Waits for the published change rather than the property, which is set before its change is published.
         await AsyncTestHelpers.WaitUntilAsync(() => observedPowers.Contains(1600m), WaitTimeout, message: "The new power should be published.");
-        Assert.Equal(new decimal?[] { 1600m }, observedPowers);
+
+        // A subscription installed while the initial 1500 was being written still receives it; 1500 is the old
+        // consistent value, while a torn one would be 16000 or 150.
+        Assert.Equal(new decimal?[] { 1600m }, observedPowers.SkipWhile(power => power == 1500m));
     }
 
     [Fact]
