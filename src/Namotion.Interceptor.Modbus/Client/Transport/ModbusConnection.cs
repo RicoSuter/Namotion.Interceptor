@@ -10,6 +10,10 @@ namespace Namotion.Interceptor.Modbus.Client.Transport;
 /// in-flight read.
 /// </summary>
 /// <remarks>
+/// While <see cref="RequestDelay"/> is positive, a read waits until that long has passed since the previous request
+/// ended before it sends its own, so a device that cannot take requests back to back is not flooded. The first
+/// request of a connection is never delayed.
+/// <para/>
 /// A reply is matched to its request by transaction ID; replies with another transaction ID, such as late replies to
 /// an earlier request, are skipped until the matching one arrives or the request times out.
 /// </remarks>
@@ -26,6 +30,7 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
     private readonly TcpClient _tcpClient;
     private readonly NetworkStream _stream;
     private readonly TimeSpan _requestTimeout;
+    private readonly TimeProvider _timeProvider;
     private readonly byte[] _request = new byte[RequestLength];
     private readonly byte[] _header = new byte[HeaderLength];
 
@@ -39,16 +44,33 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
     private ushort _transactionId = (ushort)Random.Shared.Next(ushort.MaxValue + 1);
     private int _disposed;
     private int _isReading;
+    private bool _hasCompletedRequest;
+    private long _lastRequestEndTimestamp;
+    private TimeSpan _requestDelay;
 
-    private ModbusConnection(TcpClient tcpClient, TimeSpan requestTimeout)
+    private ModbusConnection(TcpClient tcpClient, TimeSpan requestTimeout, TimeProvider timeProvider)
     {
         _tcpClient = tcpClient;
         _stream = tcpClient.GetStream();
         _requestTimeout = requestTimeout;
+        _timeProvider = timeProvider;
+    }
+
+    /// <summary>
+    /// The minimum time between the end of one request and the start of the next. Set it only while no read is in flight.
+    /// </summary>
+    public TimeSpan RequestDelay
+    {
+        get => _requestDelay;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, TimeSpan.Zero);
+            _requestDelay = value;
+        }
     }
 
     public static async Task<ModbusConnection> ConnectAsync(
-        string host, int port, TimeSpan requestTimeout, CancellationToken cancellationToken)
+        string host, int port, TimeSpan requestTimeout, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         var tcpClient = new TcpClient { NoDelay = true };
         using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -56,7 +78,7 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
         try
         {
             await tcpClient.ConnectAsync(host, port, timeoutSource.Token).ConfigureAwait(false);
-            return new ModbusConnection(tcpClient, requestTimeout);
+            return new ModbusConnection(tcpClient, requestTimeout, timeProvider);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -89,14 +111,19 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
 
         var timeoutSource = _timeoutSource;
         var registration = default(CancellationTokenRegistration);
+        var isRequestSent = false;
         try
         {
+            // Nothing is sent yet, so a cancellation here leaves the stream in step and the connection usable.
+            await WaitForRequestDelayAsync(cancellationToken).ConfigureAwait(false);
+
             timeoutSource.CancelAfter(_requestTimeout);
             registration = cancellationToken.UnsafeRegister(
                 static state => ((CancellationTokenSource)state!).Cancel(), timeoutSource);
 
             var transactionId = unchecked(++_transactionId);
             WriteRequest(transactionId, unitId, functionCode, address, count);
+            isRequestSent = true;
             await _stream.WriteAsync(_request, timeoutSource.Token).ConfigureAwait(false);
 
             // Bits are packed eight to a byte, the last byte padded with zeros; registers take two bytes each.
@@ -118,6 +145,12 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
         }
         finally
         {
+            if (isRequestSent)
+            {
+                _lastRequestEndTimestamp = _timeProvider.GetTimestamp();
+                _hasCompletedRequest = true;
+            }
+
             await registration.DisposeAsync().ConfigureAwait(false);
             if (!timeoutSource.TryReset())
             {
@@ -127,6 +160,18 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
 
             // Released last so the next read sees the replaced timeout source.
             Volatile.Write(ref _isReading, 0);
+        }
+    }
+
+    private async Task WaitForRequestDelayAsync(CancellationToken cancellationToken)
+    {
+        if (_requestDelay > TimeSpan.Zero && _hasCompletedRequest)
+        {
+            var remaining = _requestDelay - _timeProvider.GetElapsedTime(_lastRequestEndTimestamp);
+            if (remaining > TimeSpan.Zero)
+            {
+                await Task.Delay(remaining, _timeProvider, cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 
