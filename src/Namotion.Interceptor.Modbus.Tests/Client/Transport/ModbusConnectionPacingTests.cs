@@ -133,4 +133,25 @@ public class ModbusConnectionPacingTests
         Assert.Equal(new byte[] { 0x00, 0x07 }, afterwards);
         Assert.Equal(2, server.Requests.Count);
     }
+
+    [Fact]
+    public async Task WhenTheConnectionIsDisposedDuringThePause_ThenTheReadEndsWithoutWaitingForTheDelay()
+    {
+        // Arrange
+        using var server = new ModbusTestServer();
+        server.Start();
+        var clock = new FakeTimeProvider();
+        using var connection = await ConnectAsync(server, clock);
+        connection.RequestDelay = TimeSpan.FromHours(1);
+        await ReadAsync(connection);
+        var paused = ReadAsync(connection);
+        await AssertRequestCountStaysAsync(server, paused, 1);
+
+        // Act
+        connection.Dispose();
+
+        // Assert
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => paused.WaitAsync(TestTimeouts.Default));
+        Assert.Single(server.Requests);
+    }
 }
