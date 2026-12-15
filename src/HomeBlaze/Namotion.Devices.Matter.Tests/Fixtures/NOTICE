@@ -1,0 +1,4 @@
+bridge_node.json, nested_aggregator_node.json and zigbee_dali_bridge_node.json are node dumps from the test fixtures of
+matterjs-server (https://github.com/matter-js/matterjs-server, python_client/tests/fixtures, commit
+75a39cb27de186e3b8dfe12b370903b1fbe4de4c), Copyright the matterjs-server authors, licensed under the Apache License,
+Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0). They are used unchanged.

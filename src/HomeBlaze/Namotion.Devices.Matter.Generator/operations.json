@@ -1,0 +1,61 @@
+{
+  // Clusters (Cluster) and commands (Cluster.Command) that administer the device, the fabric or access: their methods get
+  // no [Operation], so neither the generic operation dialog nor agents offer them. The methods still exist for code.
+  "denied": [
+    "AccessControl",
+    "AdministratorCommissioning",
+    "BasicInformation",
+    "BridgedDeviceBasicInformation",
+    "DiagnosticLogs",
+    "DoorLock.ClearCredential",
+    "DoorLock.ClearHolidaySchedule",
+    "DoorLock.ClearUser",
+    "DoorLock.ClearWeekDaySchedule",
+    "DoorLock.ClearYearDaySchedule",
+    "DoorLock.SetHolidaySchedule",
+    "DoorLock.SetWeekDaySchedule",
+    "DoorLock.SetUser",
+    "DoorLock.SetYearDaySchedule",
+    "DoorLock.ClearAliroReaderConfig",
+    "EthernetNetworkDiagnostics",
+    "GeneralCommissioning",
+    "GeneralDiagnostics",
+    "GroupKeyManagement",
+    "Groups",
+    "IcdManagement",
+    "JointFabricAdministrator",
+    "JointFabricDatastore",
+    "NetworkCommissioning",
+    "OperationalCredentials",
+    "OtaSoftwareUpdateProvider",
+    "OtaSoftwareUpdateRequestor",
+    "SoftwareDiagnostics",
+    "ThreadBorderRouterManagement",
+    "ThreadNetworkDiagnostics",
+    "ThreadNetworkDirectory",
+    "TimeSynchronization",
+    "WiFiNetworkDiagnostics",
+    "WiFiNetworkManagement"
+  ],
+  // Commands, as Cluster.Command, that unlock or open access: their [Operation] requires confirmation, so a person
+  // confirms them and agents cannot call them. A closure is a door, gate, garage door or window; moving or calibrating
+  // it can open it. Window coverings stay unconfirmed, like the roller shutters of HomeBlaze.
+  "confirmedCommands": [
+    "ClosureControl.Calibrate",
+    "ClosureControl.MoveTo",
+    "ClosureDimension.SetTarget",
+    "ClosureDimension.Step",
+    "DoorLock.UnlockDoor",
+    "DoorLock.UnlockWithTimeout",
+    "DoorLock.UnboltDoor"
+  ],
+  // Bitmap fields whose operation parameter may be left empty, which sends no flags: the operation dialog offers one flag
+  // at a time, and for these fields no flag is the usual value. A bare field name matches that field in every command,
+  // Cluster.Command.Field one field. Every other bitmap stays required, because an empty mask such as the alarms to
+  // enable can disable everything.
+  "optionalBitmaps": [
+    "OptionsMask",
+    "OptionsOverride",
+    "OnOff.OnWithTimedOff.OnOffControl"
+  ]
+}

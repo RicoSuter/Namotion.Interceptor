@@ -45,14 +45,18 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
 
         // Act: commission
         var payloads = await controller.ParseOnboardingPayloadAsync(fixture.LightManualCode);
-        // Commissioning has no request timeout, so the test bounds it.
+        var qrPayloads = await controller.ParseOnboardingPayloadAsync(fixture.LightQrCode);
+        // Commissioning has no request timeout, so the test bounds it. The QR code carries the full discriminator.
         using var commissioningTimeout = new CancellationTokenSource(TestTimeouts.Default);
-        var node = await controller.CommissionAsync(fixture.LightManualCode, networkOnly: true, commissioningTimeout.Token);
+        var node = await controller.CommissionAsync(fixture.LightQrCode, networkOnly: true, commissioningTimeout.Token);
 
         // Assert: structure
         var payload = Assert.Single(payloads);
         Assert.Equal(fixture.LightPasscode, payload.SetupPinCode);
         Assert.Equal((byte)(fixture.LightDiscriminator >> 8), payload.ShortDiscriminator);
+        var qrPayload = Assert.Single(qrPayloads);
+        Assert.Equal(fixture.LightPasscode, qrPayload.SetupPinCode);
+        Assert.Equal(fixture.LightDiscriminator, qrPayload.Discriminator);
         Assert.Equal("Namotion", node.Attributes[new AttributePath(0, 40, 1)].GetString());
         var deviceTypes = node.Attributes[new AttributePath(1, Descriptor.Id, Descriptor.Attributes.DeviceTypeList)];
         Assert.True(

@@ -105,11 +105,15 @@ public static class MatterTypes
     /// <summary>Gets the primitive of a base data type name, or <see cref="PrimitiveType.None"/> for any other name.</summary>
     public static PrimitiveType GetPrimitive(string typeName) => Primitives.GetValueOrDefault(typeName);
 
-    /// <summary>Gets the C# type of a reference, qualified with its owner when it is declared outside <paramref name="currentClass"/>.</summary>
-    public static string GetTypeName(TypeReference type, string currentClass) => type.Kind switch
+    /// <summary>
+    /// Gets the C# type of a reference, qualified with its owner when it is declared outside <paramref name="currentClass"/>.
+    /// <paramref name="qualifyOwner"/>, when given, names the owner of every declared type instead, also of the current class.
+    /// </summary>
+    public static string GetTypeName(TypeReference type, string currentClass, Func<string, string>? qualifyOwner = null) => type.Kind switch
     {
         TypeKind.Primitive => Mappings[type.Primitive].TypeName,
-        TypeKind.List => $"IReadOnlyList<{GetTypeName(type.EntryType!, currentClass)}>",
+        TypeKind.List => $"IReadOnlyList<{GetTypeName(type.EntryType!, currentClass, qualifyOwner)}>",
+        _ when qualifyOwner is not null => $"{qualifyOwner(type.Owner!)}.{type.Name}",
         _ => type.Owner == currentClass ? type.Name : $"{type.Owner}.{type.Name}"
     };
 
@@ -117,15 +121,18 @@ public static class MatterTypes
     public static string GetValueTypeName(TypeReference type, bool isNullable, string currentClass)
         => isNullable ? GetTypeName(type, currentClass) + "?" : GetTypeName(type, currentClass);
 
-    /// <summary>Gets an expression that reads a non-null value of <paramref name="type"/> from the <c>MatterValue</c> expression <paramref name="value"/>.</summary>
-    public static string GetReadExpression(TypeReference type, string value, string currentClass) => type.Kind switch
+    /// <summary>
+    /// Gets an expression that reads a non-null value of <paramref name="type"/> from the <c>MatterValue</c> expression
+    /// <paramref name="value"/>, with type names as <see cref="GetTypeName"/> writes them.
+    /// </summary>
+    public static string GetReadExpression(TypeReference type, string value, string currentClass, Func<string, string>? qualifyOwner = null) => type.Kind switch
     {
         TypeKind.Primitive => string.Format(CultureInfo.InvariantCulture, Mappings[type.Primitive].Read, value),
-        TypeKind.Enum => $"({GetTypeName(type, currentClass)}){value}.GetInt32()",
-        TypeKind.Bitmap => $"({GetTypeName(type, currentClass)}){value}.GetUInt64()",
-        TypeKind.Struct => $"{GetTypeName(type, currentClass)}.Read({value})",
-        _ when type.EntryType!.Kind == TypeKind.Struct => $"{value}.GetList({GetTypeName(type.EntryType, currentClass)}.Read)",
-        _ => $"{value}.GetList(static item => {GetReadExpression(type.EntryType, "item", currentClass)})"
+        TypeKind.Enum => $"({GetTypeName(type, currentClass, qualifyOwner)}){value}.GetInt32()",
+        TypeKind.Bitmap => $"({GetTypeName(type, currentClass, qualifyOwner)}){value}.GetUInt64()",
+        TypeKind.Struct => $"{GetTypeName(type, currentClass, qualifyOwner)}.Read({value})",
+        _ when type.EntryType!.Kind == TypeKind.Struct => $"{value}.GetList({GetTypeName(type.EntryType, currentClass, qualifyOwner)}.Read)",
+        _ => $"{value}.GetList(static item => {GetReadExpression(type.EntryType, "item", currentClass, qualifyOwner)})"
     };
 
     /// <summary>Gets the statements that write the non-null value expression <paramref name="value"/> to <c>writer</c>.</summary>

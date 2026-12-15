@@ -74,6 +74,17 @@ public sealed class MatterServerController : IMatterController
     }
 
     /// <inheritdoc />
+    public Task RefreshNodeAsync(ulong nodeId, CancellationToken cancellationToken = default)
+    {
+        ThrowIfGroupNodeId(nodeId);
+        return _connection.SendRequestAsync(
+            "get_node",
+            writer => writer.WriteNumber("node_id", nodeId),
+            cancellationToken,
+            handleResult: result => HandleEvent(MatterServerResults.ReadRefreshedNode(result)));
+    }
+
+    /// <inheritdoc />
     public async Task WriteAttributeAsync(ulong nodeId, AttributePath path, IMatterPayload value, CancellationToken cancellationToken = default)
     {
         ThrowIfGroupNodeId(nodeId);
