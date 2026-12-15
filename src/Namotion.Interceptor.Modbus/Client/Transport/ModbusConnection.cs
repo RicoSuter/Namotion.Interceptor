@@ -40,11 +40,8 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
     // Reused by every request of this connection and replaced only after it fired.
     private CancellationTokenSource _timeoutSource = new();
 
-    // Canceled by Dispose to end a pause. Never disposed: it has no timer or wait handle to release, and disposing it
-    // would make a late read's Token access throw. Not a handle leak, so S2930 is suppressed.
-#pragma warning disable S2930
+    // Canceled by Dispose to end a pause. A read that reaches it after Dispose throws ObjectDisposedException.
     private readonly CancellationTokenSource _disposeSource = new();
-#pragma warning restore S2930
 
     // Starts at a random value, so a late reply meant for an earlier connection to the same device is unlikely to match.
     private ushort _transactionId = (ushort)Random.Shared.Next(ushort.MaxValue + 1);
@@ -200,6 +197,7 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
         // Canceling ends a read waiting in its pause; closing the socket aborts a read in flight. The timeout source is left to the in-flight read, which still
         // resets or replaces it; it never creates a wait handle, so it holds nothing that needs disposing.
         _disposeSource.Cancel();
+        _disposeSource.Dispose();
         _tcpClient.Dispose();
     }
 
