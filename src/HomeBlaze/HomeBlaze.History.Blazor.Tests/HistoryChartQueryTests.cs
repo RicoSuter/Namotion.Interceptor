@@ -32,7 +32,7 @@ public class HistoryChartQueryTests
 
         // Act
         var result = await HistoryChartQuery.QueryAsync(
-            [store], [request], At(0), At(30), TimeSpan.FromMinutes(10), CancellationToken.None);
+            [store], [request], At(0), At(30), TimeSpan.FromMinutes(10), isBars: false, CancellationToken.None);
 
         // Assert - the partial bucket would draw a too-low count, so it is a gap like a bucket without coverage.
         var drawn = Assert.Single(result.Data.Lines).Runs.SelectMany(run => run).Select(point => point.Timestamp);
@@ -51,7 +51,7 @@ public class HistoryChartQueryTests
 
         // Act
         var result = await HistoryChartQuery.QueryAsync(
-            [store], [request], At(623), At(743), TimeSpan.FromHours(1), CancellationToken.None);
+            [store], [request], At(623), At(743), TimeSpan.FromHours(1), isBars: false, CancellationToken.None);
 
         // Assert
         var drawn = Assert.Single(result.Data.Lines).Runs.SelectMany(run => run).Select(point => point.Timestamp);
@@ -71,7 +71,7 @@ public class HistoryChartQueryTests
         ];
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], requests, At(0), At(60), bucket: null, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], requests, At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
 
         // Assert
         var received = store.ReceivedQueries
@@ -100,7 +100,7 @@ public class HistoryChartQueryTests
         var request = new HistoryChartSeriesRequest("/pump/IsOn", "On", typeof(bool), IsBand: true, HistoryAggregations.Last);
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
 
         // Assert
         var band = Assert.Single(result.Data.Bands);
@@ -127,7 +127,7 @@ public class HistoryChartQueryTests
         ];
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], requests, At(0), At(60), bucket: null, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], requests, At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
 
         // Assert
         Assert.Equal(2, result.ValuesAtStart.Count);
@@ -150,7 +150,7 @@ public class HistoryChartQueryTests
         ];
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], requests, At(0), At(60), bucket: null, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], requests, At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
 
         // Assert
         Assert.Equal(2, result.Data.Lines.Count);
@@ -182,7 +182,7 @@ public class HistoryChartQueryTests
         ];
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], requests, day, day.AddDays(3), bucket, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], requests, day, day.AddDays(3), bucket, isBars: true, CancellationToken.None);
 
         // Assert
         Assert.True(result.Data.IsBars);
@@ -211,7 +211,7 @@ public class HistoryChartQueryTests
         ];
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], requests, day, day.AddDays(1), bucket, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], requests, day, day.AddDays(1), bucket, isBars: true, CancellationToken.None);
 
         // Assert
         Assert.True(result.Data.IsBars);
@@ -233,7 +233,7 @@ public class HistoryChartQueryTests
             "/grid/ImportPower", "Import", typeof(double), IsBand: false, HistoryAggregations.Integral, Unit: StateUnit.Watt);
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], [request], day, day.AddDays(3), bucket, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], [request], day, day.AddDays(3), bucket, isBars: true, CancellationToken.None);
 
         // Assert
         var line = Assert.Single(result.Data.Lines);
@@ -255,7 +255,7 @@ public class HistoryChartQueryTests
         ];
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], requests, At(0), At(60), TimeSpan.FromHours(1), CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], requests, At(0), At(60), TimeSpan.FromHours(1), isBars: true, CancellationToken.None);
 
         // Assert
         var negated = result.Data.Lines[0];
@@ -263,6 +263,39 @@ public class HistoryChartQueryTests
         Assert.Equal(-1, negated.Sign);
         Assert.Equal(4_000, Assert.Single(Assert.Single(negated.Runs)).Number);
         Assert.Equal(1, result.Data.Lines[1].Sign);
+    }
+
+    [Fact]
+    public async Task WhenEveryLineIsDeltaButTheChartIsNoBars_ThenTheLinesAreSplitIntoGapRuns()
+    {
+        // Arrange
+        var (bucket, day) = ZurichDays();
+        var store = new TestHistoryStore(new HistoryCoverage(day, day.AddDays(3)))
+            .Add("/meter/Imported", day, 12_000)
+            .Add("/meter/Imported", day.AddDays(1), null)
+            .Add("/meter/Imported", day.AddDays(2), 9_500);
+        var request = new HistoryChartSeriesRequest(
+            "/meter/Imported", "Imported", typeof(double), IsBand: false, HistoryAggregations.Delta, Unit: StateUnit.WattHour);
+
+        // Act
+        var result = await HistoryChartQuery.QueryAsync([store], [request], day, day.AddDays(3), bucket, isBars: false, CancellationToken.None);
+
+        // Assert
+        Assert.False(result.Data.IsBars);
+        Assert.Equal(2, Assert.Single(result.Data.Lines).Runs.Count);
+    }
+
+    [Fact]
+    public async Task WhenABarKindGetsAnAggregationThatIsNoTotal_ThenItIsALoadError()
+    {
+        // Arrange
+        var store = CreateStore().Add("/pump/CurrentSpeed", At(10), 100);
+        var request = new HistoryChartSeriesRequest("/pump/CurrentSpeed", "Pump", typeof(int), IsBand: false, HistoryAggregations.Last);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), TimeSpan.FromMinutes(10), isBars: true, CancellationToken.None));
+        Assert.Equal("Last of 'Pump' is no total per bucket, which bars need: use Kind=Line", exception.Message);
     }
 
     [Fact]
@@ -277,7 +310,7 @@ public class HistoryChartQueryTests
         ];
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], requests, At(0), At(120), TimeSpan.FromHours(1), CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], requests, At(0), At(120), TimeSpan.FromHours(1), isBars: false, CancellationToken.None);
 
         // Assert
         Assert.False(result.Data.IsBars);
@@ -291,7 +324,7 @@ public class HistoryChartQueryTests
         var request = new HistoryChartSeriesRequest("/meter/Imported", "Imported", typeof(double), IsBand: false, HistoryAggregations.Delta);
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
 
         // Assert
         Assert.False(result.Data.IsBars);
@@ -305,7 +338,7 @@ public class HistoryChartQueryTests
         var request = new HistoryChartSeriesRequest("/pump/IsOn", "On", typeof(bool), IsBand: true, HistoryAggregations.Delta);
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), TimeSpan.FromHours(1), CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), TimeSpan.FromHours(1), isBars: false, CancellationToken.None);
 
         // Assert
         Assert.False(result.Data.IsBars);
@@ -330,7 +363,7 @@ public class HistoryChartQueryTests
             "/host/CpuUsage", "CPU", typeof(double), IsBand: false, aggregation, Unit: StateUnit.Percent);
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), TimeSpan.FromMinutes(10), CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), TimeSpan.FromMinutes(10), isBars: false, CancellationToken.None);
 
         // Assert
         var line = Assert.Single(result.Data.Lines);
@@ -349,7 +382,7 @@ public class HistoryChartQueryTests
             "/host/CpuUsage", "CPU", typeof(double), IsBand: false, HistoryAggregations.Count, Unit: StateUnit.Percent);
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), TimeSpan.FromMinutes(10), CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), TimeSpan.FromMinutes(10), isBars: false, CancellationToken.None);
 
         // Assert
         var line = Assert.Single(result.Data.Lines);
@@ -368,7 +401,7 @@ public class HistoryChartQueryTests
             "/host/CpuUsage", "CPU", typeof(double), IsBand: false, HistoryAggregations.Count, Unit: StateUnit.Percent);
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
 
         // Assert
         var line = Assert.Single(result.Data.Lines);
@@ -387,7 +420,7 @@ public class HistoryChartQueryTests
             "/pump/Power", "Power", typeof(double), IsBand: false, HistoryAggregations.Last, Unit: StateUnit.Kilowatt);
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
 
         // Assert
         var line = Assert.Single(result.Data.Lines);
@@ -403,7 +436,7 @@ public class HistoryChartQueryTests
         var request = new HistoryChartSeriesRequest("/pump/CurrentSpeed", "Pump", typeof(int), IsBand: false, HistoryAggregations.Last);
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
 
         // Assert
         Assert.Empty(Assert.Single(result.Data.Lines).Runs);
@@ -419,7 +452,7 @@ public class HistoryChartQueryTests
         var request = new HistoryChartSeriesRequest("/pump/CurrentSpeed", "Pump", typeof(int), IsBand: false, HistoryAggregations.Last);
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
 
         // Assert
         Assert.True(result.IsTruncated);
@@ -438,7 +471,7 @@ public class HistoryChartQueryTests
         var request = new HistoryChartSeriesRequest("/pump/CurrentSpeed", "Pump", typeof(int), IsBand: false, HistoryAggregations.Last);
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
 
         // Assert
         var runs = Assert.Single(result.Data.Lines).Runs;
@@ -464,7 +497,7 @@ public class HistoryChartQueryTests
         ];
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([recent, old], requests, At(0), At(60), bucket: null, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([recent, old], requests, At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
 
         // Assert
         var points = Assert.Single(result.Data.Lines).Runs.SelectMany(run => run).Select(point => point.Number!.Value).ToArray();
@@ -493,7 +526,7 @@ public class HistoryChartQueryTests
         ];
 
         // Act
-        var result = await HistoryChartQuery.QueryAsync([store], requests, At(0), At(60), bucket, CancellationToken.None);
+        var result = await HistoryChartQuery.QueryAsync([store], requests, At(0), At(60), bucket, isBars: false, CancellationToken.None);
 
         // Assert
         var queries = store.ReceivedQueries;
@@ -515,7 +548,7 @@ public class HistoryChartQueryTests
         var request = new HistoryChartSeriesRequest("/pump/IsOn", "On", typeof(bool), IsBand: true, HistoryAggregations.First);
 
         // Act
-        await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), TimeSpan.FromMinutes(10), CancellationToken.None);
+        await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), TimeSpan.FromMinutes(10), isBars: false, CancellationToken.None);
 
         // Assert
         var query = Assert.Single(store.ReceivedQueries);
@@ -534,7 +567,7 @@ public class HistoryChartQueryTests
 
         // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, cancellation.Token));
+            () => HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, isBars: false, cancellation.Token));
     }
 
     [Fact]
@@ -546,7 +579,7 @@ public class HistoryChartQueryTests
 
         // Act & Assert
         await Assert.ThrowsAsync<HistoryAggregationNotSupportedException>(
-            () => HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), TimeSpan.FromMinutes(10), CancellationToken.None));
+            () => HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), TimeSpan.FromMinutes(10), isBars: false, CancellationToken.None));
     }
 
     [Fact]

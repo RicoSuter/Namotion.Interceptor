@@ -24,6 +24,8 @@ namespace HomeBlaze.History.Blazor
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public int Height { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.History.Blazor.HistoryChartKind Kind { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
         public int? MinHeight { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string Range { get; set; }
@@ -32,6 +34,8 @@ namespace HomeBlaze.History.Blazor
         [HomeBlaze.Abstractions.Attributes.Configuration]
         [HomeBlaze.Abstractions.Attributes.Slot("Series")]
         public HomeBlaze.History.Blazor.HistoryChartSeries[] Series { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public bool ShowValues { get; set; }
         public string? Title { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
@@ -60,6 +64,13 @@ namespace HomeBlaze.History.Blazor
         public bool IsEmpty { get; }
         public System.Collections.Generic.IReadOnlyList<HomeBlaze.History.Blazor.HistoryChartLine> Lines { get; init; }
         public System.DateTimeOffset To { get; init; }
+    }
+    public enum HistoryChartKind
+    {
+        Line = 0,
+        Area = 1,
+        Bar = 2,
+        StackedBar = 3,
     }
     public readonly struct HistoryChartLegendEntry : System.IEquatable<HomeBlaze.History.Blazor.HistoryChartLegendEntry>
     {
@@ -126,6 +137,10 @@ namespace HomeBlaze.History.Blazor
         [Microsoft.AspNetCore.Components.Parameter]
         public HomeBlaze.History.Blazor.HistoryChartData? Data { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsArea { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsStacked { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
         public Microsoft.AspNetCore.Components.RenderFragment? LineLegend { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]
         public Microsoft.AspNetCore.Components.EventCallback LinesClicked { get; set; }
@@ -145,6 +160,8 @@ namespace HomeBlaze.History.Blazor
         public bool ShowRange { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]
         public bool ShowStateTable { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool ShowValues { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]
         public string? Style { get; set; }
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }

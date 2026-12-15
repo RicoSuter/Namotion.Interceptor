@@ -331,4 +331,42 @@ public class HistoryChartAxisTests
         // Assert
         Assert.Equal(expected, format);
     }
+
+    [Fact]
+    public void WhenStacksHaveOnlyPositiveValues_ThenTheRangeReachesTheHighestSumFromZero()
+    {
+        // Arrange
+        double[][] seriesValues = [[1, 2, 0], [3, 0, 5]];
+
+        // Act
+        var (minimum, maximum) = HistoryChartAxis.GetStackRange(seriesValues);
+
+        // Assert
+        Assert.Equal(0, minimum);
+        Assert.Equal(5, maximum);
+    }
+
+    [Fact]
+    public void WhenStacksHavePositiveAndNegativeValues_ThenTheRangeSpansBothSums()
+    {
+        // Arrange
+        double[][] seriesValues = [[4, 1], [-2, -3], [1, -1]];
+
+        // Act
+        var (minimum, maximum) = HistoryChartAxis.GetStackRange(seriesValues);
+
+        // Assert
+        Assert.Equal(-4, minimum);
+        Assert.Equal(5, maximum);
+    }
+
+    [Fact]
+    public void WhenSeriesDoNotHaveOneValuePerBucket_ThenItIsAnArgumentError()
+    {
+        // Arrange
+        double[][] seriesValues = [[1, 2], [3]];
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => HistoryChartAxis.GetStackRange(seriesValues));
+    }
 }

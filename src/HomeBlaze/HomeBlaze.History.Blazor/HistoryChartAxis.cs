@@ -190,4 +190,47 @@ internal static class HistoryChartAxis
 
         return halving ?? TimeLabelSteps[^1];
     }
+
+    /// <summary>
+    /// Gets the range stacked bars span: the highest sum of the positive values of a bucket over all series, which stack up
+    /// from zero, and the lowest sum of the negative values, which stack down from zero. A zero counts as neither, and the
+    /// range always includes zero. Every series needs one value per bucket, and without series there are no buckets.
+    /// </summary>
+    /// <param name="seriesValues">The values of each series from the bottom to the top, one value per bucket.</param>
+    internal static (double Minimum, double Maximum) GetStackRange(IReadOnlyList<double[]> seriesValues)
+    {
+        var bucketCount = seriesValues.Count > 0 ? seriesValues[0].Length : 0;
+        foreach (var values in seriesValues)
+        {
+            if (values.Length != bucketCount)
+            {
+                throw new ArgumentException("Every series needs one value per bucket.", nameof(seriesValues));
+            }
+        }
+
+        var minimum = 0.0;
+        var maximum = 0.0;
+        for (var index = 0; index < bucketCount; index++)
+        {
+            var positive = 0.0;
+            var negative = 0.0;
+            foreach (var values in seriesValues)
+            {
+                var value = values[index];
+                if (value > 0)
+                {
+                    positive += value;
+                }
+                else if (value < 0)
+                {
+                    negative += value;
+                }
+            }
+
+            minimum = Math.Min(minimum, negative);
+            maximum = Math.Max(maximum, positive);
+        }
+
+        return (minimum, maximum);
+    }
 }

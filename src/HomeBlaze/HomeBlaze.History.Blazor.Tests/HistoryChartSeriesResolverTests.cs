@@ -31,8 +31,13 @@ public class HistoryChartSeriesResolverTests
 
     // The default height and refresh interval of a chart, which are no error.
     private static string? FindArgumentError(
-        string? range, string? bucket, string? aggregation, IReadOnlyList<HistoryChartSeriesInfo> series) =>
-        HistoryChartSeriesResolver.FindArgumentError(range, bucket, aggregation, 300, TimeSpan.FromMinutes(1), series);
+        string? range, string? bucket, string? aggregation, IReadOnlyList<HistoryChartSeriesInfo> series,
+        HistoryChartKind kind = HistoryChartKind.Line, bool showValues = false, bool isCompact = false) =>
+        HistoryChartSeriesResolver.FindArgumentError(
+            range, bucket, aggregation, 300, TimeSpan.FromMinutes(1), kind, showValues, isCompact, series);
+
+    private static HistoryChartSeriesInfo Counter(string label, string? aggregation = null) =>
+        new(label, null, null, HistoryChartSeriesKind.Line, StateUnit.WattHour, HasHistory: true, IsCumulative: true, aggregation);
 
     private static IReadOnlyList<HistoryChartSeriesInfo> Resolve(SubjectPathResolver resolver, HistoryChart chart) =>
         HistoryChartSeriesResolver.Resolve(
@@ -50,6 +55,8 @@ public class HistoryChartSeriesResolverTests
         Assert.Equal(300, chart.Height);
         Assert.Equal(TimeSpan.FromSeconds(60), chart.RefreshInterval);
         Assert.False(chart.Compact);
+        Assert.Equal(HistoryChartKind.Line, chart.Kind);
+        Assert.False(chart.ShowValues);
         Assert.Null(chart.Aggregation);
         Assert.Empty(chart.Series);
     }
@@ -239,7 +246,7 @@ public class HistoryChartSeriesResolverTests
     public void WhenTheHeightIsNotPositive_ThenTheErrorNamesIt(int height)
     {
         // Act
-        var error = HistoryChartSeriesResolver.FindArgumentError("24h", "Auto", null, height, TimeSpan.FromMinutes(1), []);
+        var error = HistoryChartSeriesResolver.FindArgumentError("24h", "Auto", null, height, TimeSpan.FromMinutes(1), HistoryChartKind.Line, false, false, []);
 
         // Assert
         Assert.Equal($"Height must be above 0: {height}", error);
@@ -249,7 +256,7 @@ public class HistoryChartSeriesResolverTests
     public void WhenTheRefreshIntervalIsLongerThanADay_ThenTheErrorNamesItAndTheLongestInterval()
     {
         // Act
-        var error = HistoryChartSeriesResolver.FindArgumentError("24h", "Auto", null, 300, TimeSpan.FromDays(60), []);
+        var error = HistoryChartSeriesResolver.FindArgumentError("24h", "Auto", null, 300, TimeSpan.FromDays(60), HistoryChartKind.Line, false, false, []);
 
         // Assert
         Assert.Equal("RefreshInterval '60.00:00:00' is too long: use at most 1.00:00:00", error);
@@ -263,7 +270,7 @@ public class HistoryChartSeriesResolverTests
     {
         // Act
         var error = HistoryChartSeriesResolver.FindArgumentError(
-            "24h", "Auto", null, 1, TimeSpan.FromSeconds(refreshIntervalSeconds), []);
+            "24h", "Auto", null, 1, TimeSpan.FromSeconds(refreshIntervalSeconds), HistoryChartKind.Line, false, false, []);
 
         // Assert
         Assert.Null(error);
@@ -363,6 +370,119 @@ public class HistoryChartSeriesResolverTests
 
         // Act
         var error = FindArgumentError("24h", bucket, null, series);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    [Theory]
+    [InlineData(HistoryChartKind.Bar)]
+    [InlineData(HistoryChartKind.StackedBar)]
+    public void WhenABarKindHasARawBucket_ThenTheErrorSaysItNeedsABucket(HistoryChartKind kind)
+    {
+        // Act
+        var error = FindArgumentError("24h", "Raw", "Delta", [Counter("Energy", "Delta")], kind);
+
+        // Assert
+        Assert.Equal($"Kind '{kind}' needs a bucket other than Raw: use Auto, a size or a calendar period, or Kind=Line", error);
+    }
+
+    [Fact]
+    public void WhenABarKindHasALineThatShowsNoTotal_ThenTheErrorNamesTheSeriesAndItsAggregation()
+    {
+        // Arrange
+        HistoryChartSeriesInfo[] series = [Counter("Energy", "Delta"), Line("Speed", aggregation: "Maximum")];
+
+        // Act
+        var error = FindArgumentError("30d", "day", null, series, HistoryChartKind.StackedBar);
+
+        // Assert
+        Assert.Equal("Series 'Speed' shows Maximum, which Kind 'StackedBar' cannot draw: use Delta for a counter or Integral for a power, or Kind=Line", error);
+    }
+
+    [Fact]
+    public void WhenABarKindHasDeltaOfANumberThatIsNoCounter_ThenTheErrorNamesTheSeries()
+    {
+        // Act
+        var error = FindArgumentError("30d", "day", null, [Line("Speed", aggregation: "Delta")], HistoryChartKind.Bar);
+
+        // Assert
+        Assert.NotNull(error);
+        Assert.StartsWith("Series 'Speed' shows ", error);
+        Assert.Contains("Kind 'Bar' cannot draw", error);
+    }
+
+    [Fact]
+    public void WhenABarKindHasAutomaticAggregation_ThenTheErrorSaysTheAutomaticOne()
+    {
+        // Act
+        var error = FindArgumentError("30d", "day", null, [Line("Speed")], HistoryChartKind.Bar);
+
+        // Assert
+        Assert.Equal("Series 'Speed' shows the automatic aggregation, which Kind 'Bar' cannot draw: use Delta for a counter or Integral for a power, or Kind=Line", error);
+    }
+
+    [Theory]
+    [InlineData(HistoryChartKind.Bar)]
+    [InlineData(HistoryChartKind.StackedBar)]
+    public void WhenABarKindHasOnlyTotals_ThenThereIsNoError(HistoryChartKind kind)
+    {
+        // Arrange
+        HistoryChartSeriesInfo[] series =
+        [
+            Counter("Taken", "Delta"),
+            Line("Power", StateUnit.Watt, aggregation: "Integral"),
+            Band("Status")
+        ];
+
+        // Act
+        var error = FindArgumentError("30d", "day", null, series, kind);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void WhenTheKindIsUndefined_ThenTheErrorListsTheKinds()
+    {
+        // Act
+        var error = FindArgumentError("24h", "Auto", null, [], (HistoryChartKind)42, showValues: true);
+
+        // Assert
+        Assert.Equal("Unknown kind '42': use one of Line, Area, Bar, StackedBar", error);
+    }
+
+    [Theory]
+    [InlineData(HistoryChartKind.Line)]
+    [InlineData(HistoryChartKind.Area)]
+    public void WhenShowValuesIsSetForLines_ThenTheErrorSaysItNeedsBars(HistoryChartKind kind)
+    {
+        // Act
+        var error = FindArgumentError("24h", "Auto", null, [], kind, showValues: true);
+
+        // Assert
+        Assert.Equal($"ShowValues needs Kind=Bar or Kind=StackedBar, not Kind={kind}", error);
+    }
+
+    [Fact]
+    public void WhenShowValuesIsSetOnACompactChart_ThenTheErrorSaysCompactLeavesOutNumbers()
+    {
+        // Act
+        var error = FindArgumentError(
+            "30d", "day", null, [Counter("Energy", "Delta")], HistoryChartKind.Bar, showValues: true, isCompact: true);
+
+        // Assert
+        Assert.Equal("ShowValues does not apply to a Compact chart, which leaves out all numbers", error);
+    }
+
+    [Fact]
+    public void WhenALineKindHasDeltaAndAnotherAggregation_ThenThereIsNoError()
+    {
+        // Arrange
+        HistoryChartSeriesInfo[] series = [Counter("Energy", "Delta"), Counter("Meter", "Last")];
+
+        // Act
+        var error = FindArgumentError("30d", "day", null, series, HistoryChartKind.Line);
 
         // Assert
         Assert.Null(error);

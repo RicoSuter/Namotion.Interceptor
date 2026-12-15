@@ -40,7 +40,8 @@
                 @* The view shows the legend of the lines below them and each band series in the header of its band. Until
                    the data arrives it reserves the room of the lines and bands the query will return, also while prerendering. *@
                 var linesTarget = CanShowHistory(_firstLine) ? _firstLine : -1;
-                <HistoryChartView Data="_data" Placeholder="_placeholder" MaxHeight="_resolvedHeight" MinHeight="chart.MinHeight" ShowAxes="!chart.Compact"
+                <HistoryChartView Data="_data" Placeholder="_placeholder" MaxHeight="_resolvedHeight" MinHeight="chart.MinHeight" ShowAxes="!_resolvedCompact"
+                                  IsStacked="_resolvedKind == HistoryChartKind.StackedBar" IsArea="_resolvedKind == HistoryChartKind.Area" ShowValues="_resolvedShowValues"
                                   LineLegend="_lineLegend" BandHeader="_bandHeader"
                                   LinesClicked="@(linesTarget >= 0 ? _showHistory[linesTarget] : default)"
                                   SeriesClicked="@(linesTarget >= 0 ? _seriesClicked : default)"
@@ -99,6 +100,9 @@
     private string? _resolvedRange;
     private string? _resolvedBucket;
     private string? _resolvedAggregation;
+    private HistoryChartKind _resolvedKind;
+    private bool _resolvedShowValues;
+    private bool _resolvedCompact;
     private int _resolvedHeight;
     private TimeSpan _resolvedRefreshInterval;
     private long _resolvedPathsVersion = -1;
@@ -320,6 +324,9 @@
         var range = chart.Range;
         var bucket = chart.Bucket;
         var aggregation = chart.Aggregation;
+        var kind = chart.Kind;
+        var showValues = chart.ShowValues;
+        var isCompact = chart.Compact;
         var height = chart.Height;
         var refreshInterval = chart.RefreshInterval;
         var pathsVersion = PathResolver.PathsVersion;
@@ -329,6 +336,9 @@
             range == _resolvedRange &&
             bucket == _resolvedBucket &&
             aggregation == _resolvedAggregation &&
+            kind == _resolvedKind &&
+            showValues == _resolvedShowValues &&
+            isCompact == _resolvedCompact &&
             height == _resolvedHeight &&
             refreshInterval == _resolvedRefreshInterval &&
             entries.Length == _resolvedConfiguration.Length;
@@ -357,13 +367,16 @@
         }
 
         var series = HistoryChartSeriesResolver.Resolve(PathResolver, entries, configurations, aggregation);
-        var error = HistoryChartSeriesResolver.FindArgumentError(range, bucket, aggregation, height, refreshInterval, series);
+        var error = HistoryChartSeriesResolver.FindArgumentError(
+            range, bucket, aggregation, height, refreshInterval, kind, showValues, isCompact, series);
 
-        // A change of the graph that leaves the series as they were, which is the common case, does not query again.
+        // A change of the graph that leaves the series as they were, which is the common case, does not query again, nor
+        // does a change of the kind that keeps lines or bars: the view draws the same data filled or stacked.
         var seriesChanged = !series.SequenceEqual(_series);
         _isQueryOutdated |= error != _error ||
             range != _resolvedRange ||
             bucket != _resolvedBucket ||
+            kind.IsBars() != _resolvedKind.IsBars() ||
             seriesChanged;
 
         _resolvedEntries = entries;
@@ -371,6 +384,9 @@
         _resolvedRange = range;
         _resolvedBucket = bucket;
         _resolvedAggregation = aggregation;
+        _resolvedKind = kind;
+        _resolvedShowValues = showValues;
+        _resolvedCompact = isCompact;
         _resolvedHeight = height;
         _resolvedRefreshInterval = refreshInterval;
         _resolvedPathsVersion = pathsVersion;
@@ -427,9 +443,7 @@
     // height it gets with its data from its first render on.
     private void PlanLayout()
     {
-        // Bars when every line asks for Delta of a counter or Integral of a power in buckets, which the history stores of
-        // HomeBlaze offer. With a store that does not, the chart draws lines, and their legend moves once they are drawn.
-        var isBars = PropertyHistoryChartModel.TryGetPeriod(_resolvedBucket, out var period) && !period.IsRaw;
+        var isBars = _resolvedKind.IsBars();
         var hasLines = false;
         var bandSeries = new List<int>();
         var hasBand = new bool[_series.Count];
@@ -449,9 +463,6 @@
             else
             {
                 hasLines = true;
-                isBars &= PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var aggregation) &&
-                    (aggregation == HistoryAggregations.Delta && entry.IsCumulative ||
-                     aggregation == HistoryAggregations.Integral && PropertyHistoryChartModel.IsIntegralOffered(entry.IsCumulative, entry.Unit));
             }
         }
 
@@ -576,10 +587,10 @@
             var to = TimeProvider.GetUtcNow();
             var bucket = PropertyHistoryChartModel.ResolveBucket(
                 period, range, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to),
-                HistoryChartQuery.IsBars(requests));
+                _resolvedKind.IsBars());
             var from = PropertyHistoryChartModel.GetWindowStart(to, range, bucket);
             _isCalendarQuery = bucket is { CalendarUnit: not null };
-            var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, _reuseState, cancellationToken);
+            var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, _resolvedKind.IsBars(), _reuseState, cancellationToken);
             if (cancellationToken.IsCancellationRequested || _isDisposed)
             {
                 return;

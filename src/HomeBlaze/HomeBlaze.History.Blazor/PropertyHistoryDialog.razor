@@ -227,9 +227,9 @@
                 new(PropertyPath, DisplayName, PropertyType, UseStateTimeline, _aggregation, Unit: Unit,
                     IncludeValueAtStart: period.IsRaw && _isJsonColumn)
             ];
+            var isBars = !UseStateTimeline && PropertyHistoryChartModel.IsBarAggregation(_aggregation);
             var bucket = PropertyHistoryChartModel.ResolveBucket(
-                period, to - from, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to),
-                HistoryChartQuery.IsBars(requests));
+                period, to - from, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to), isBars);
 
             // A calendar bucket starts a range at the start of a period, so that its first bar is a whole one.
             if (bucket is { CalendarUnit: not null } calendar)
@@ -253,7 +253,7 @@
                 ? "Only Count applies to states."
                 : PropertyHistoryChartModel.DescribeAggregation(_aggregation);
 
-            var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, cancellationToken);
+            var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, isBars, cancellationToken);
 
             // Superseded by a newer load while this query ran; leave the newer result in place.
             if (cancellationToken.IsCancellationRequested)

@@ -158,6 +158,12 @@
     private const int PlotBottomSpace = 30;
     private const int StrokeMargin = 4;
 
+    // The room a value label takes beside its bar: MudChart draws it 5 px from the bar in a 12 px font.
+    private const double ValueLabelRoom = 20;
+
+    // The share of the width of its bucket that a group of bars, or a stack, takes.
+    private const double BarWidthRatio = 0.7;
+
     // MudChart keeps the same space right of bars as of lines, where only lines need it for their last time label, so the
     // bars are drawn that much wider than their box and end where it does. The box clips the space, which would otherwise
     // widen the page, so the tooltip of a bar opens towards the middle, see RenderBarTooltip.
@@ -188,6 +194,9 @@
     private bool _renderedShowRange;
     private bool _renderedShowStateTable;
     private bool _renderedShowAxes = true;
+    private bool _renderedIsStacked;
+    private bool _renderedIsArea;
+    private bool _renderedShowValues;
     private bool _renderedIsClickable;
     private string? _renderedLinesTitle;
     private EventCallback _renderedLinesClicked;
@@ -210,6 +219,13 @@
     // The label of each group of bars, and the format of their values with their unit.
     private string[] _barLabels = [];
     private string _barValueFormat = "0.##";
+
+    // The series of the bars, one per line, which BuildOptions completes into the series the chart draws.
+    private List<ChartSeries<double>>? _barSeries;
+
+    // Of each stack, scaled to the unit of the bars, the sum of all its values, which its tooltip and its value label
+    // name. Empty for grouped bars.
+    private double[] _barTotals = [];
 
     // The bucket start of each group of bars, which finds the recorded share of a partly recorded bar for its tooltip.
     private IReadOnlyList<DateTimeOffset> _barStarts = [];
@@ -318,6 +334,24 @@
     public bool ShowAxes { get; set; } = true;
 
     /// <summary>
+    /// Whether the bars of a bucket are stacked rather than side by side: the first line at the bottom, positive values
+    /// up from zero and negative values down from it, each side on its own. Lines are not stacked.
+    /// </summary>
+    [Parameter]
+    public bool IsStacked { get; set; }
+
+    /// <summary>Whether the area between each line and zero is filled, with zero on the value axis. Bars are not filled.</summary>
+    [Parameter]
+    public bool IsArea { get; set; }
+
+    /// <summary>
+    /// Whether each bar is labeled with its value, or each stack with its total. Only bars with <see cref="ShowAxes"/>
+    /// are labeled.
+    /// </summary>
+    [Parameter]
+    public bool ShowValues { get; set; }
+
+    /// <summary>
     /// Called when the lines are clicked beside a line or a bar, and on a line or a bar without <see cref="SeriesClicked"/>.
     /// With it the lines show a pointer, and only with it <see cref="SeriesClicked"/> is called.
     /// </summary>
@@ -349,6 +383,11 @@
         var barIndex = Array.IndexOf(_barLabels, segment.LabelXValue);
         var isRightHalf = 2 * barIndex >= _barLabels.Length;
         var subtitle = $"{name}, {segment.LabelXValue}";
+        if (IsStacked && (uint)barIndex < (uint)_barTotals.Length)
+        {
+            subtitle += $", total {_barTotals[barIndex].ToString(_barValueFormat, CultureInfo.CurrentCulture)}";
+        }
+
         if (barIndex >= 0 && (uint)segment.Index < (uint)_chartSeriesLines.Length && _builtData is { } data &&
             data.Lines[_chartSeriesLines[segment.Index]].PartialShares?.TryGetValue(_barStarts[barIndex], out var share) == true)
         {
@@ -408,13 +447,20 @@
     {
         var dataChanged = !ReferenceEquals(Data, _builtData);
         var stateTableChanged = ShowStateTable != _renderedShowStateTable;
+
+        // Stacking changes the value range and the series, not only the options.
+        var stackingChanged = IsStacked != _renderedIsStacked;
         if (dataChanged)
         {
             Build();
         }
         else
         {
-            if (stateTableChanged)
+            if (stackingChanged)
+            {
+                BuildChart();
+            }
+            else if (stateTableChanged)
             {
                 BuildStateRows();
             }
@@ -426,7 +472,8 @@
         }
 
         var axesChanged = ShowAxes != _renderedShowAxes;
-        if (axesChanged && !dataChanged)
+        var optionsChanged = axesChanged || IsArea != _renderedIsArea || ShowValues != _renderedShowValues;
+        if (optionsChanged && !dataChanged && !stackingChanged)
         {
             BuildOptions();
         }
@@ -446,6 +493,8 @@
         }
 
         _shouldRender = stylesChanged ||
+            stackingChanged ||
+            optionsChanged ||
             LinesTitle != _renderedLinesTitle ||
             LineLegend is not null ||
             BandHeader is not null ||
@@ -463,6 +512,9 @@
         _renderedShowRange = ShowRange;
         _renderedShowStateTable = ShowStateTable;
         _renderedShowAxes = ShowAxes;
+        _renderedIsStacked = IsStacked;
+        _renderedIsArea = IsArea;
+        _renderedShowValues = ShowValues;
         _renderedIsClickable = isClickable;
         _renderedLinesTitle = LinesTitle;
         _renderedLinesClicked = LinesClicked;
@@ -657,6 +709,8 @@
         _chartSeries = null;
         _barLabels = [];
         _barStarts = [];
+        _barSeries = null;
+        _barTotals = [];
         BuildStateRows();
         if (Data is not { } data)
         {
@@ -732,6 +786,7 @@
 
             _palette = palette.ToArray();
             _chartSeriesLines = chartSeriesLines.ToArray();
+
             _valueMinimum = minimum;
             _valueMaximum = maximum;
             _isPercent = isPercent;
@@ -749,46 +804,11 @@
             return;
         }
 
+        var starts = PropertyHistoryChartModel.GetBucketStarts(data.From, data.To, bucket);
         var hasPoint = false;
+        var seriesValues = new double[data.Lines.Count][];
         var minimum = 0.0;
         var maximum = 0.0;
-        foreach (var line in data.Lines)
-        {
-            foreach (var run in line.Runs)
-            {
-                foreach (var point in run)
-                {
-                    var number = point.Number!.Value * line.Sign;
-                    minimum = Math.Min(minimum, number);
-                    maximum = Math.Max(maximum, number);
-                    hasPoint = true;
-                }
-            }
-        }
-
-        if (!hasPoint)
-        {
-            return;
-        }
-
-        var starts = PropertyHistoryChartModel.GetBucketStarts(data.From, data.To, bucket);
-
-        // All lines have one unit, see HistoryChartSeriesResolver.FindArgumentError, which is scaled to the largest bar.
-        var unit = data.Lines[0].Unit;
-        var magnitude = Math.Max(-minimum, maximum);
-        var factor = 1.0;
-        var suffix = StateUnitExtensions.GetUnitSuffix(unit);
-        if (magnitude < (double)decimal.MaxValue &&
-            StateUnitExtensions.TryGetScaledUnit(unit, (decimal)magnitude, out var scaledSuffix, out var scaledFactor))
-        {
-            suffix = scaledSuffix;
-            factor = (double)scaledFactor;
-        }
-
-        _barValueFormat = string.IsNullOrEmpty(suffix) ? "0.##" : $"0.## '{suffix}'";
-        var chartSeries = new List<ChartSeries<double>>(data.Lines.Count);
-        var palette = new string[data.Lines.Count];
-        var chartSeriesLines = new int[data.Lines.Count];
         for (var lineIndex = 0; lineIndex < data.Lines.Count; lineIndex++)
         {
             var line = data.Lines[lineIndex];
@@ -800,6 +820,7 @@
             {
                 foreach (var point in run)
                 {
+                    hasPoint = true;
                     while (startIndex < starts.Count && starts[startIndex] < point.Timestamp)
                     {
                         startIndex++;
@@ -807,8 +828,56 @@
 
                     if (startIndex < starts.Count && starts[startIndex] == point.Timestamp)
                     {
-                        values[startIndex] = point.Number!.Value * line.Sign * factor;
+                        var value = point.Number!.Value * line.Sign;
+                        values[startIndex] = value;
+                        minimum = Math.Min(minimum, value);
+                        maximum = Math.Max(maximum, value);
                     }
+                }
+            }
+
+            seriesValues[lineIndex] = values;
+        }
+
+        if (!hasPoint)
+        {
+            return;
+        }
+
+        if (IsStacked)
+        {
+            (minimum, maximum) = HistoryChartAxis.GetStackRange(seriesValues);
+        }
+
+        // All lines have one unit, see HistoryChartSeriesResolver.FindArgumentError, which is scaled to the largest bar,
+        // or to the largest stack of either side.
+        var unit = data.Lines[0].Unit;
+        var magnitude = Math.Max(-minimum, maximum);
+        var factor = 1.0;
+        var suffix = StateUnitExtensions.GetUnitSuffix(unit);
+        if (magnitude < (double)decimal.MaxValue &&
+            StateUnitExtensions.TryGetScaledUnit(unit, (decimal)magnitude, out var scaledSuffix, out var scaledFactor))
+        {
+            suffix = scaledSuffix;
+            factor = (double)scaledFactor;
+        }
+
+        var totals = IsStacked ? new double[starts.Count] : [];
+        _barValueFormat = string.IsNullOrEmpty(suffix) ? "0.##" : $"0.## '{suffix}'";
+        var chartSeries = new List<ChartSeries<double>>(data.Lines.Count);
+        var palette = new string[data.Lines.Count];
+        var chartSeriesLines = new int[data.Lines.Count];
+        for (var lineIndex = 0; lineIndex < data.Lines.Count; lineIndex++)
+        {
+            var line = data.Lines[lineIndex];
+            var values = seriesValues[lineIndex];
+            for (var index = 0; index < values.Length; index++)
+            {
+                values[index] *= factor;
+                if (IsStacked)
+                {
+                    // Added in the order of the series, as MudChart adds the value label of a stack, so both read the same.
+                    totals[index] += values[index];
                 }
             }
 
@@ -850,14 +919,13 @@
 
         _barLabels = labels;
         _barStarts = starts;
-
+        _barTotals = totals;
         _palette = palette;
-
         _chartSeriesLines = chartSeriesLines;
-
         _valueMinimum = minimum * factor;
         _valueMaximum = maximum * factor;
         _isPercent = false;
+        _barSeries = chartSeries;
         _chartSeries = chartSeries;
         BuildOptions();
     }
@@ -876,34 +944,25 @@
         _valueLabelCount = HistoryChartAxis.GetValueLabelCount(height);
         _timeLabelCount = HistoryChartAxis.GetTimeLabelCount(width);
         _axesLabels = $"{_valueLabelCount}x{_timeLabelCount}";
-        var valueAxis = _isPercent
-            ? HistoryChartAxis.GetPercentValueAxis(_valueMinimum, _valueMaximum, height)
-            : HistoryChartAxis.GetValueAxis(_valueMinimum, _valueMaximum, height);
         if (data.IsBars)
         {
-            var format = _barValueFormat;
-            _chartOptions = new BarChartOptions
-            {
-                ChartPalette = _palette,
-                ShowLegend = false,
-                YAxisToStringFunc = ShowAxes ? value => value.ToString(format, CultureInfo.CurrentCulture) : EmptyAxisLabel,
-                YAxisLines = ShowAxes,
-                ShowToolTips = ShowAxes,
-                BarWidthRatio = 0.7,
-                YAxisTicks = valueAxis.Step,
-                MaxNumYAxisTicks = _valueLabelCount,
-                YAxisSuggestedMax = valueAxis.SuggestedMaximum
-            };
+            BuildBarOptions(height);
             return;
         }
 
+        // MudChart fills an area down or up to zero, so the axis is spaced for a range that holds it.
+        var minimum = IsArea ? Math.Min(_valueMinimum, 0) : _valueMinimum;
+        var maximum = IsArea ? Math.Max(_valueMaximum, 0) : _valueMaximum;
+        var valueAxis = _isPercent
+            ? HistoryChartAxis.GetPercentValueAxis(minimum, maximum, height)
+            : HistoryChartAxis.GetValueAxis(minimum, maximum, height);
         var range = data.To - data.From;
         var timeLabelSpacing = HistoryChartAxis.GetTimeLabelSpacing(
             range, data.Bucket is { } bucket ? PropertyHistoryChartModel.GetNominalLength(bucket) : null, width);
         _chartOptions = new TimeSeriesChartOptions
         {
             ChartPalette = _palette,
-            LineDisplayType = LineDisplayType.Line,
+            LineDisplayType = IsArea ? LineDisplayType.Area : LineDisplayType.Line,
             // The series are named outside the chart: the dialog by its title, the widget by its own legend.
             ShowLegend = false,
             // Empty labels, which MudChart measures as no space, so the space around the plot stays the same.
@@ -922,6 +981,77 @@
             YAxisRequireZeroPoint = valueAxis.IncludesZero,
             YAxisSuggestedMax = valueAxis.SuggestedMaximum
         };
+    }
+
+    private void BuildBarOptions(double height)
+    {
+        var minimum = _valueMinimum;
+        var maximum = _valueMaximum;
+        var showValues = ShowValues && ShowAxes;
+        if (showValues)
+        {
+            // MudChart draws a label outside its bar, above a positive and below a negative one, so the axis reaches that
+            // much further.
+            var headroom = GetValueLabelHeadroom(maximum - minimum, height);
+            maximum = maximum > 0 ? maximum + headroom : maximum;
+            minimum = minimum < 0 ? minimum - headroom : minimum;
+        }
+
+        var valueAxis = HistoryChartAxis.GetValueAxis(minimum, maximum, height);
+        var suggestedMaximum = maximum > _valueMaximum ? maximum : valueAxis.SuggestedMaximum;
+        if (!IsStacked)
+        {
+            _chartOptions = CreateBarOptions<BarChartOptions>(valueAxis, suggestedMaximum, showValues);
+            return;
+        }
+
+        // MudChart has no lowest value to suggest, but reaches down to the lowest stack of every series, also of an
+        // invisible one.
+        if (_barSeries is not null)
+        {
+            _chartSeries = minimum < _valueMinimum ? [.. _barSeries, CreateHeadroomSeries(minimum)] : _barSeries;
+        }
+
+        var options = CreateBarOptions<StackedBarChartOptions>(valueAxis, suggestedMaximum, showValues);
+
+        // Otherwise a line without a value in a bucket draws a segment of height 0, a sliver with a tooltip of its own.
+        options.ShowZeroValues = false;
+        _chartOptions = options;
+    }
+
+    private TOptions CreateBarOptions<TOptions>(HistoryChartValueAxis valueAxis, double? suggestedMaximum, bool showValues)
+        where TOptions : DefaultBarChartOptions, IHasValueLabelOptions, new()
+    {
+        var format = _barValueFormat;
+        return new TOptions
+        {
+            ChartPalette = _palette,
+            ShowLegend = false,
+            YAxisToStringFunc = ShowAxes ? value => value.ToString(format, CultureInfo.CurrentCulture) : EmptyAxisLabel,
+            YAxisLines = ShowAxes,
+            ShowToolTips = ShowAxes,
+            BarWidthRatio = BarWidthRatio,
+            YAxisTicks = valueAxis.Step,
+            MaxNumYAxisTicks = _valueLabelCount,
+            YAxisSuggestedMax = suggestedMaximum,
+            ShowValues = showValues
+        };
+    }
+
+    // An invisible series of `minimum - _valueMinimum` in every bucket.
+    private ChartSeries<double> CreateHeadroomSeries(double minimum)
+    {
+        var values = new double[_barTotals.Length];
+        Array.Fill(values, minimum - _valueMinimum);
+        return new ChartSeries<double> { Name = string.Empty, Visible = false, Data = values };
+    }
+
+    // How far the axis reaches beyond the values of the span so that a label at either end keeps its room in a plot of
+    // the height.
+    private static double GetValueLabelHeadroom(double span, double height)
+    {
+        var plotHeight = height - PlotTopSpace - PlotBottomSpace;
+        return span * ValueLabelRoom / Math.Max(plotHeight - 2 * ValueLabelRoom, ValueLabelRoom);
     }
 
     private void BuildStateRows()

@@ -598,6 +598,14 @@ public static class PropertyHistoryChartModel
         !isCumulative && HistoryIntegralUnits.TryGetIntegralUnit(unit, out _);
 
     /// <summary>
+    /// Gets whether an aggregation of a property is a total that bars can show: <see cref="HistoryAggregations.Delta"/> of a
+    /// counter, or <see cref="HistoryAggregations.Integral"/> of a property that offers it, see <see cref="IsIntegralOffered"/>.
+    /// </summary>
+    internal static bool IsTotalOffered(string aggregation, bool isCumulative, StateUnit unit) =>
+        aggregation == HistoryAggregations.Delta && isCumulative ||
+        aggregation == HistoryAggregations.Integral && IsIntegralOffered(isCumulative, unit);
+
+    /// <summary>
     /// Gets the unit of the points an aggregation returns for a property in <paramref name="unit"/>: none for a count of
     /// samples, the hour-based unit for <see cref="HistoryAggregations.Integral"/>, such as Wh for W, and else the unit itself.
     /// </summary>
