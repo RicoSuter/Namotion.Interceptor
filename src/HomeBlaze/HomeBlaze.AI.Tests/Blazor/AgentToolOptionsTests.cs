@@ -86,6 +86,24 @@ public class AgentToolOptionsTests
     }
 
     [Fact]
+    public void WhenAWebToolIsOnAndTheRolesReadOnlyTheSecretOptInTag_ThenTheReadingWarningIsShown()
+    {
+        // Arrange
+        var secretReader = new AuthorizationRole
+        {
+            Name = "secret-reader",
+            Includes = [BuiltInRoles.ReaderName],
+            Allow = [new PermissionRule { Tags = [MemberTags.Secret], Actions = [PermissionAction.Read] }]
+        };
+
+        // Act
+        var warning = AgentToolOptions.GetWebWarning(GetPolicy(secretReader.Name, secretReader), ["web_search"]);
+
+        // Assert
+        Assert.Equal(AgentToolOptions.ReadingWarning, warning);
+    }
+
+    [Fact]
     public void WhenNoWebToolIsOn_ThenThereIsNoWarning()
     {
         // Act

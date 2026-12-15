@@ -79,6 +79,21 @@ public sealed class AdministratorPrincipalTests : IDisposable
     }
 
     [Fact]
+    public void WhenAnAdministratorWritesASecret_ThenTheAllowRuleNamingSecretCoversIt()
+    {
+        // Arrange
+        var permissions = TestPrincipals.Administrator(_service);
+        var secret = GetDeviceMember(nameof(TagTestSubject.Password));
+
+        // Act
+        var decision = permissions.Principal.Policy.Explain(secret, PermissionAction.Write);
+
+        // Assert
+        Assert.True(decision.IsAllowed);
+        Assert.Equal([MemberTags.Secret], decision.AllowedByRule!.Tags.ToArray());
+    }
+
+    [Fact]
     public void WhenAnAdministratorWritesUserRolesDirectly_ThenItIsDenied()
     {
         // Arrange
