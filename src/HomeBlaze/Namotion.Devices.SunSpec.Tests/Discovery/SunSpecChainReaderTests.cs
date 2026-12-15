@@ -222,6 +222,59 @@ public class SunSpecChainReaderTests
     }
 
     [Fact]
+    public async Task WhenACombinedReadIsRejected_ThenTheRestOfTheChainIsReadWithoutCombining()
+    {
+        // Arrange: three models starting at 40002, 40006 and 40011, the end model at 40014.
+        ushort[] first = [1, 2, 10, 11];
+        ushort[] second = [2, 3, 20, 21, 22];
+        ushort[] third = [3, 1, 30];
+        var chain = new SunSpecTestChain().AddRawModel(first).AddRawModel(second).AddRawModel(third);
+        int[] boundaries = [40006, 40011, 40014];
+        var rejectedReads = new List<(int Address, int Count)>();
+        var reads = new List<(int Address, int Count)>();
+        var inner = InMemoryRegisters.CreateReader(chain, reads);
+        SunSpecRegisterReader reader = (address, count, cancellationToken) =>
+        {
+            if (boundaries.Any(boundary => address < boundary && boundary < address + count))
+            {
+                rejectedReads.Add((address, count));
+                return Task.FromResult<ushort[]?>(null);
+            }
+
+            return inner(address, count, cancellationToken);
+        };
+
+        // Act
+        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
+
+        // Assert
+        Assert.Equal([(40004, 4)], rejectedReads);
+        Assert.Equal(
+            [(40000, 2), (40002, 2), (40004, 2), (40006, 2), (40008, 3), (40011, 2), (40013, 1), (40014, 2)],
+            reads);
+        Assert.Equal(new[] { 1, 2, 3 }, result.Chain!.Models.Select(model => model.ModelId));
+        Assert.Equal(first, result.Chain.Models[0].Registers);
+        Assert.Equal(second, result.Chain.Models[1].Registers);
+        Assert.Equal(third, result.Chain.Models[2].Registers);
+    }
+
+    [Fact]
+    public async Task WhenModelsAreReadWithCombinedReads_ThenTheirRegistersHoldTheBodyAndNoNextHeader()
+    {
+        // Arrange
+        ushort[] first = [1, 4, 100, 101, 102, 103];
+        ushort[] second = [103, 3, 200, 201, 202];
+        var chain = new SunSpecTestChain().AddRawModel(first).AddRawModel(second);
+
+        // Act
+        var result = await InMemoryRegisters.ReadAsync(chain);
+
+        // Assert
+        Assert.Equal(first, result!.Models[0].Registers);
+        Assert.Equal(second, result.Models[1].Registers);
+    }
+
+    [Fact]
     public async Task WhenTheChainIsWalked_ThenTheAddressesReadAreExactlyThoseOfTheModelWalk()
     {
         // Arrange

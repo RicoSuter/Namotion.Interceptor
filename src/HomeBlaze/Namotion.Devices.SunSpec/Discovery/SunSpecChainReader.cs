@@ -118,6 +118,7 @@ internal static class SunSpecChainReader
     private static async Task<IReadOnlyList<SunSpecChainEntry>> ReadModelsAsync(SunSpecRegisterReader read, int markerAddress, CancellationToken cancellationToken)
     {
         var models = new List<SunSpecChainEntry>();
+        var canCombine = true;
         var address = markerAddress + 2;
         var header = await ReadHeaderAsync(read, address, cancellationToken).ConfigureAwait(false);
         while (true)
@@ -151,7 +152,10 @@ internal static class SunSpecChainReader
             var registers = new ushort[length + 2];
             registers[0] = header[0];
             registers[1] = header[1];
-            var nextHeader = await ReadBodyAsync(read, address, registers, cancellationToken).ConfigureAwait(false);
+            var (nextHeader, isCombinedReadRejected) = await ReadBodyAsync(read, address, registers, canCombine, cancellationToken).ConfigureAwait(false);
+
+            // A device that rejects a read across a model boundary does so for every model, so it is asked only once.
+            canCombine &= !isCombinedReadRejected;
 
             models.Add(new SunSpecChainEntry(header[0], address, length, registers));
             address = end;
@@ -160,32 +164,36 @@ internal static class SunSpecChainReader
     }
 
     // Fills the registers behind the ID and length registers in chunks. Returns the header after the model when the last
-    // chunk had room to carry it and the device answered that read, otherwise null.
-    private static async Task<ushort[]?> ReadBodyAsync(SunSpecRegisterReader read, int address, ushort[] registers, CancellationToken cancellationToken)
+    // chunk had room to carry it and the device answered that read, otherwise null, and whether the device rejected it.
+    private static async Task<(ushort[]? NextHeader, bool IsCombinedReadRejected)> ReadBodyAsync(
+        SunSpecRegisterReader read, int address, ushort[] registers, bool canCombine, CancellationToken cancellationToken)
     {
         for (var offset = 2; offset < registers.Length; offset += MaximumRegistersPerRead)
         {
             var count = Math.Min(MaximumRegistersPerRead, registers.Length - offset);
             var isLast = offset + count == registers.Length;
-            if (isLast && count + 2 <= MaximumRegistersPerRead)
+            if (canCombine && isLast && count + 2 <= MaximumRegistersPerRead)
             {
                 var combined = await read(address + offset, count + 2, cancellationToken).ConfigureAwait(false);
                 if (combined is not null)
                 {
                     EnsureCount(combined, address + offset, count + 2);
                     combined.AsSpan(0, count).CopyTo(registers.AsSpan(offset));
-                    return combined[count..];
+                    return (combined[count..], false);
                 }
 
                 // A device that rejects a read past the body, such as one with only the end register, gets the body
                 // and the header separately.
+                var rejectedBody = await ReadRequiredAsync(read, address + offset, count, cancellationToken).ConfigureAwait(false);
+                rejectedBody.CopyTo(registers, offset);
+                return (null, true);
             }
 
             var body = await ReadRequiredAsync(read, address + offset, count, cancellationToken).ConfigureAwait(false);
             body.CopyTo(registers, offset);
         }
 
-        return null;
+        return (null, false);
     }
 
     // Returns the ID and length registers, or null for an end model without a length register.
