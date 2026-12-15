@@ -23,9 +23,9 @@ The tag provider declares every tag a rule may name, in two lists that `Authoriz
 ```csharp
 public sealed class MyTagProvider : IMemberTagProvider
 {
-    public ImmutableArray<string> OptOutTags { get; } = ["state", "secret"];
+    public ImmutableArray<string> OptOutTags { get; } = ["state"];
 
-    public ImmutableArray<string> OptInTags { get; } = ["unfiltered"];
+    public ImmutableArray<string> OptInTags { get; } = ["secret", "unfiltered"];
 
     public ImmutableArray<string> GetTags(RegisteredSubjectProperty member) => ...; // a shared array per combination of tags
 }
@@ -59,7 +59,7 @@ A **subject** is readable (`IsReadable(RegisteredSubject)`) when at least one of
 
 ## Opt-in tags
 
-Some members must stay closed to roles that allow broadly, such as an operation that returns entries no role filters, or members whose use is a capability of its own. The tag provider's `OptInTags` mark them: an allow rule covers a member carrying an opt-in tag only when its `Tags` selector names every opt-in tag of the member. A rule without selectors, or one that selects the member only by its path or type, does not cover it. Deny rules are unaffected, so a deny matches a member with an opt-in tag as any other. `PermissionRule` and its JSON form are the same as for any other tag.
+Some members must stay closed to roles that allow broadly, such as secrets, an operation that returns entries no role filters, or members whose use is a capability of its own. The tag provider's `OptInTags` mark them: an allow rule covers a member carrying an opt-in tag only when its `Tags` selector names every opt-in tag of the member. A rule without selectors, or one that selects the member only by its path or type, does not cover it. Deny rules are unaffected, so a deny matches a member with an opt-in tag as any other. `PermissionRule` and its JSON form are the same as for any other tag.
 
 For a member `Logs.GetRecent` tagged `unfiltered`, with `unfiltered` an opt-in tag:
 

@@ -41,7 +41,7 @@ The built-in roles are defined in code, always available and cannot be changed. 
 | `reader` | `read` and `history` on every member; `execute` on `query` |
 | `operator` | Everything `reader` allows, and `write` on every member and `execute` on `operation`, including editing page text and layout |
 
-The [system rules](#system-rules) apply to both, so none of them reads a secret, writes configuration, runs an operation that requires confirmation or reaches an agent. They never cover a member with an [opt-in tag](#tags), such as the members of the `Authorization` subject and its roles.
+The [system rules](#system-rules) apply to both, so none of them reads a secret, writes configuration, runs an operation that requires confirmation or reaches an agent. They never cover a member with an [opt-in tag](#tags), such as a secret or the members of the `Authorization` subject and its roles.
 
 - **`reader`** reads every member, also one without a marker, such as a derived title, a property without `[State]` or `[Configuration]` and non-secret configuration. The tools list only state. Read on operations lets `list_methods` list them without allowing them to run.
 - **`reader`** is the role of a new agent and of an agent file without `roles`.
@@ -57,7 +57,7 @@ Rules select members by tag. HomeBlaze tags each member from its markers:
 |-----|--------|
 | `state` | A property marked `[State]` |
 | `configuration` | A property marked `[Configuration]` |
-| `secret` | A configuration property marked as secret, which also has `configuration` |
+| `secret` | A configuration property marked as secret, which also has `configuration`. An opt-in tag |
 | `query` | A method marked `[Query]` |
 | `operation` | A method marked `[Operation]` |
 | `requires-confirmation` | An operation that requires confirmation, which also has `operation` |
@@ -67,7 +67,7 @@ Rules select members by tag. HomeBlaze tags each member from its markers:
 | `metadata` | The metadata of a subject, `HomeBlaze:Metadata`, or of a property, `Temperature@HomeBlaze:Metadata`, which is also an `attribute` |
 | `access-control` | Every member of the `Authorization` subject and of its roles. An opt-in tag |
 
-An allow rule covers a member with an opt-in tag only when its `tags` name that tag; a rule without tags, a path, a type and the built-in roles never cover it. Deny rules are not affected. The system rules still deny every action on the `Authorization` subject and its roles, so for now a role that names `access-control` changes nothing.
+An allow rule covers a member with an opt-in tag only when its `tags` name that tag; a rule without tags, a path, a type and the built-in roles never cover it. Deny rules are not affected. The system rules still deny reading, writing and the history of secrets, and every action on the `Authorization` subject and its roles, so for now a role that names `secret` or `access-control` changes nothing.
 
 A member can have several tags, such as a property that is both `[State]` and `[Configuration]`. A tag that is not in this table makes the role fail to compile, so a misspelled tag in a `deny` cannot silently match nothing.
 

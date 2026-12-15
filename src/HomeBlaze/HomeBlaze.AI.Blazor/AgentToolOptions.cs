@@ -18,7 +18,7 @@ internal static class AgentToolOptions
 
     /// <summary>
     /// The warning for an agent with a web tool whose roles may also write, run operations or read members with an
-    /// opt-in tag.
+    /// opt-in tag other than <see cref="MemberTags.Secret"/>.
     /// </summary>
     public const string ActingWarning =
         "This agent reads the web and may change things or read sensitive data. Text from the web can make it act or send " +
@@ -74,8 +74,8 @@ internal static class AgentToolOptions
 
     /// <summary>
     /// Gets the warning for an agent whose <paramref name="webTools"/> include a web tool: <see cref="ActingWarning"/>
-    /// when <paramref name="policy"/> may allow writing, running an operation or reading a member with an opt-in tag,
-    /// else <see cref="ReadingWarning"/>; null without a web tool.
+    /// when <paramref name="policy"/> may allow writing, running an operation or reading a member with an opt-in tag
+    /// other than <see cref="MemberTags.Secret"/>, else <see cref="ReadingWarning"/>; null without a web tool.
     /// </summary>
     public static string? GetWebWarning(AuthorizationPolicy policy, IEnumerable<string> webTools)
     {
@@ -87,7 +87,8 @@ internal static class AgentToolOptions
         var mayAct =
             policy.MayAllow(PermissionAction.Write) ||
             policy.MayAllow(AuthorizationActions.Execute, MemberTags.Operation) ||
-            MemberTags.OptIn.Any(tag => policy.MayAllow(PermissionAction.Read, tag));
+            // A rule naming secret reads nothing, as the system rules deny reading secrets to everyone.
+            MemberTags.OptIn.Any(tag => tag != MemberTags.Secret && policy.MayAllow(PermissionAction.Read, tag));
         return mayAct ? ActingWarning : ReadingWarning;
     }
 
