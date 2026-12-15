@@ -42,10 +42,23 @@ public partial class ModbusConnectPacingTests
         Assert.IsType<TimeoutException>(exception);
     }
 
+    // The client records the end of a request after it processed the reply, so one advance can come too early and is
+    // repeated. The condition is checked before each advance, so no advance follows the progress it waits for.
+    private static Task AdvanceUntilAsync(FakeTimeProvider clock, Func<bool> condition)
+        => AsyncTestHelpers.WaitUntilAsync(() =>
+        {
+            if (condition())
+            {
+                return true;
+            }
+
+            clock.Advance(Delay);
+            return false;
+        });
+
     private static async Task AdvanceUntilRequestCountAsync(ModbusTestServer server, FakeTimeProvider clock, int count)
     {
-        clock.Advance(Delay);
-        await AsyncTestHelpers.WaitUntilAsync(() => server.Requests.Count == count);
+        await AdvanceUntilAsync(clock, () => server.Requests.Count == count);
         await AssertRequestCountStaysAsync(server, count);
     }
 
@@ -67,6 +80,7 @@ public partial class ModbusConnectPacingTests
                 Port = server.Port,
                 PollingInterval = pollingInterval,
                 RetryTime = TimeSpan.FromMilliseconds(200),
+                // Longer than the fake-clock pauses are waited on, so a slow runner never times out a request.
                 RequestTimeout = TimeSpan.FromSeconds(30),
                 ConnectRequestDelay = Delay,
                 TimeProvider = clock
@@ -77,7 +91,7 @@ public partial class ModbusConnectPacingTests
         return (server, clock, device, source);
     }
 
-    private static async Task LoadInitialStateAsync(ModbusTestServer server, FakeTimeProvider clock, bool isPollingPaused)
+    private static async Task LoadInitialStateAsync(ModbusTestServer server, FakeTimeProvider clock, bool isPollingIdle)
     {
         await AsyncTestHelpers.WaitUntilAsync(() => server.Requests.Count == 1);
         await AssertRequestCountStaysAsync(server, 1);
@@ -85,14 +99,13 @@ public partial class ModbusConnectPacingTests
         await AdvanceUntilRequestCountAsync(server, clock, 3);
 
         // The last request of the initial load ends the pacing, so a polling source sends further requests unpaced.
-        if (isPollingPaused)
+        if (isPollingIdle)
         {
             await AdvanceUntilRequestCountAsync(server, clock, 4);
         }
         else
         {
-            clock.Advance(Delay);
-            await AsyncTestHelpers.WaitUntilAsync(() => server.Requests.Count >= 4);
+            await AdvanceUntilAsync(clock, () => server.Requests.Count >= 4);
         }
     }
 
@@ -109,7 +122,7 @@ public partial class ModbusConnectPacingTests
             try
             {
                 // Act
-                await LoadInitialStateAsync(server, clock, isPollingPaused: true);
+                await LoadInitialStateAsync(server, clock, isPollingIdle: true);
 
                 // Assert
                 await AsyncTestHelpers.WaitUntilAsync(() => device.First == 11 && device.Second == 22);
@@ -130,7 +143,7 @@ public partial class ModbusConnectPacingTests
         {
             try
             {
-                await LoadInitialStateAsync(server, clock, isPollingPaused: false);
+                await LoadInitialStateAsync(server, clock, isPollingIdle: false);
                 await AsyncTestHelpers.WaitUntilAsync(() => device.First == 11 && device.Second == 22);
 
                 // Act & Assert
@@ -152,7 +165,7 @@ public partial class ModbusConnectPacingTests
         {
             try
             {
-                await LoadInitialStateAsync(server, clock, isPollingPaused: false);
+                await LoadInitialStateAsync(server, clock, isPollingIdle: false);
                 await AsyncTestHelpers.WaitUntilAsync(() => device.First == 11 && device.Second == 22);
 
                 // Act
@@ -164,8 +177,7 @@ public partial class ModbusConnectPacingTests
                 var exception = await Record.ExceptionAsync(() =>
                     AsyncTestHelpers.WaitUntilAsync(() => CountDiscoveryRequests(server, 1) == 2, ShortBound));
                 Assert.IsType<TimeoutException>(exception);
-                clock.Advance(Delay);
-                await AsyncTestHelpers.WaitUntilAsync(() => CountDiscoveryRequests(server, 1) == 2);
+                await AdvanceUntilAsync(clock, () => CountDiscoveryRequests(server, 1) == 2);
             }
             finally
             {
