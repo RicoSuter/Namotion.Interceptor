@@ -195,9 +195,9 @@ The preview also follows the roles saved meanwhile, such as an included role sav
 The line below the field reads:
 
 - "Readable: the subject has a readable member and a chain of readable links from the root."
-- "Hidden: no member is readable."
-- "Hidden: the property Children of /Devices/Cameras is not readable.", naming a property on the way from the root that holds the subject and is not readable, such as for a role that denies `read` on `Devices/Cameras/**`.
-- "Hidden: no chain of parents leads to the root."
+- "Not readable: no member may be read."
+- "Not readable: the property Children of /Devices/Cameras may not be read.", naming a property on the way from the root that holds the subject and is not readable, such as for a role that denies `read` on `Devices/Cameras/**`.
+- "Not readable: no chain of parents leads to the root."
 
 A path that names no subject shows "No subject has this path.". A role that does not compile shows no table, as the dialog shows its error above the tabs, such as "Role 'light-operator' includes 'readers', which is not defined.".
 

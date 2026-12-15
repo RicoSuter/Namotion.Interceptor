@@ -301,7 +301,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
         // Assert
         var readability = component.Find("[data-testid='role-preview-readable']");
         Assert.Equal("false", readability.GetAttribute("data-readable"));
-        Assert.Equal("Hidden: the property Child of /Devices is not readable.", readability.TextContent.Trim());
+        Assert.Equal("Not readable: the property Child of /Devices may not be read.", readability.TextContent.Trim());
     }
 
     [Fact]
@@ -318,7 +318,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
         // Assert
         var readability = component.Find("[data-testid='role-preview-readable']");
         Assert.Equal("false", readability.GetAttribute("data-readable"));
-        Assert.Equal("Hidden: no member is readable.", readability.TextContent.Trim());
+        Assert.Equal("Not readable: no member may be read.", readability.TextContent.Trim());
     }
 
     [Fact]
