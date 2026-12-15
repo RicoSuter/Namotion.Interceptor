@@ -11,21 +11,12 @@ namespace Namotion.Interceptor.Modbus.Tests.Client.Transport;
 public class ModbusConnectionPacingTests
 {
     private static readonly TimeSpan Delay = TimeSpan.FromMilliseconds(100);
-    private static readonly TimeSpan ShortBound = TimeSpan.FromMilliseconds(300);
 
     private static Task<ModbusConnection> ConnectAsync(ModbusTestServer server, FakeTimeProvider clock)
         => ModbusConnection.ConnectAsync("127.0.0.1", server.Port, TimeSpan.FromSeconds(30), clock, CancellationToken.None);
 
     private static Task ReadAsync(ModbusConnection connection, int address = 0, CancellationToken cancellationToken = default)
         => connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, address, 1, cancellationToken);
-
-    private static async Task AssertRequestCountStaysAsync(ModbusTestServer server, Task read, int count)
-    {
-        var exception = await Record.ExceptionAsync(() =>
-            AsyncTestHelpers.WaitUntilAsync(() => server.Requests.Count != count, ShortBound));
-        Assert.IsType<TimeoutException>(exception);
-        Assert.False(read.IsCompleted);
-    }
 
     [Fact]
     public async Task WhenRequestDelayIsSet_ThenTheNextRequestWaitsUntilTheDelayPassedSinceTheLastReply()
@@ -40,9 +31,9 @@ public class ModbusConnectionPacingTests
 
         // Act
         var second = ReadAsync(connection);
-        await AssertRequestCountStaysAsync(server, second, 1);
+        await ModbusRequestAssertions.AssertRequestCountStaysAsync(server, 1, second);
         clock.Advance(Delay - TimeSpan.FromMilliseconds(1));
-        await AssertRequestCountStaysAsync(server, second, 1);
+        await ModbusRequestAssertions.AssertRequestCountStaysAsync(server, 1, second);
         clock.Advance(TimeSpan.FromMilliseconds(1));
         await second.WaitAsync(TestTimeouts.Default);
 
@@ -98,7 +89,7 @@ public class ModbusConnectionPacingTests
 
         // Act
         var next = ReadAsync(connection);
-        await AssertRequestCountStaysAsync(server, next, 1);
+        await ModbusRequestAssertions.AssertRequestCountStaysAsync(server, 1, next);
         clock.Advance(Delay);
         await next.WaitAsync(TestTimeouts.Default);
 
@@ -121,7 +112,7 @@ public class ModbusConnectionPacingTests
 
         // Act
         var canceled = ReadAsync(connection, cancellationToken: cancellation.Token);
-        await AssertRequestCountStaysAsync(server, canceled, 1);
+        await ModbusRequestAssertions.AssertRequestCountStaysAsync(server, 1, canceled);
         await cancellation.CancelAsync();
         var exception = await Record.ExceptionAsync(() => canceled);
         connection.RequestDelay = TimeSpan.Zero;
@@ -145,7 +136,7 @@ public class ModbusConnectionPacingTests
         connection.RequestDelay = TimeSpan.FromHours(1);
         await ReadAsync(connection);
         var paused = ReadAsync(connection);
-        await AssertRequestCountStaysAsync(server, paused, 1);
+        await ModbusRequestAssertions.AssertRequestCountStaysAsync(server, 1, paused);
 
         // Act
         connection.Dispose();

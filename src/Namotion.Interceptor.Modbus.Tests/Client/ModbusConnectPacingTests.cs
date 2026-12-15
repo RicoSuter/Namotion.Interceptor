@@ -35,13 +35,6 @@ public partial class ModbusConnectPacingTests
         }
     }
 
-    private static async Task AssertRequestCountStaysAsync(ModbusTestServer server, int count)
-    {
-        var exception = await Record.ExceptionAsync(() =>
-            AsyncTestHelpers.WaitUntilAsync(() => server.Requests.Count != count, ShortBound));
-        Assert.IsType<TimeoutException>(exception);
-    }
-
     // The client records the end of a request after it processed the reply, so one advance can come too early and is
     // repeated. The condition is checked before each advance, so no advance follows the progress it waits for.
     private static Task AdvanceUntilAsync(FakeTimeProvider clock, Func<bool> condition)
@@ -59,7 +52,7 @@ public partial class ModbusConnectPacingTests
     private static async Task AdvanceUntilRequestCountAsync(ModbusTestServer server, FakeTimeProvider clock, int count)
     {
         await AdvanceUntilAsync(clock, () => server.Requests.Count == count);
-        await AssertRequestCountStaysAsync(server, count);
+        await ModbusRequestAssertions.AssertRequestCountStaysAsync(server, count);
     }
 
     private static async Task<(FakeTimeProvider Clock, PacedDevice Device, ModbusSubjectClientSource Source)> StartAsync(
@@ -93,7 +86,7 @@ public partial class ModbusConnectPacingTests
     private static async Task LoadInitialStateAsync(ModbusTestServer server, FakeTimeProvider clock, bool isPollingIdle)
     {
         await AsyncTestHelpers.WaitUntilAsync(() => server.Requests.Count == 1);
-        await AssertRequestCountStaysAsync(server, 1);
+        await ModbusRequestAssertions.AssertRequestCountStaysAsync(server, 1);
         await AdvanceUntilRequestCountAsync(server, clock, 2);
         await AdvanceUntilRequestCountAsync(server, clock, 3);
 
@@ -142,7 +135,10 @@ public partial class ModbusConnectPacingTests
             await LoadInitialStateAsync(server, clock, isPollingIdle: false);
             await AsyncTestHelpers.WaitUntilAsync(() => device.First == 11 && device.Second == 22);
 
-            // Act & Assert
+            // Act
+            // The polls run on their own.
+
+            // Assert
             await AsyncTestHelpers.WaitUntilAsync(() => server.Requests.Count >= 8);
         }
         finally
