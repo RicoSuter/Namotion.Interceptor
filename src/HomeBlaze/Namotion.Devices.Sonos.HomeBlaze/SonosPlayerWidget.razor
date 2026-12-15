@@ -71,9 +71,9 @@
                                title="@(canNext ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-next"
                                OnClick="@(() => RunAsync(player, nameof(SonosPlayer.NextAsync)))" />
                 @* Whether the button mutes or unmutes depends on the value, and the slider would show a hidden volume as zero. *@
-                @if (Permissions.CanRead(player, nameof(SonosPlayer.IsMuted)))
+                @if (Permissions.TryRead(player, static player => player.IsMuted, out var muted))
                 {
-                    var isMuted = Permissions.Read(player, static player => player.IsMuted, null) == true;
+                    var isMuted = muted == true;
                     var muteMethod = isMuted ? nameof(SonosPlayer.UnmuteAsync) : nameof(SonosPlayer.MuteAsync);
                     var isMuteEnabled = isMuted
                         ? Permissions.Read(player, static player => player.Unmute_IsEnabled, true)
@@ -84,13 +84,13 @@
                                    title="@(canMute ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-mute"
                                    OnClick="@(() => RunAsync(player, muteMethod))" />
                 }
-                @if (Permissions.CanRead(player, nameof(SonosPlayer.Volume)))
+                @if (Permissions.TryRead(player, static player => player.Volume, out var volume))
                 {
                     var canSetVolume = Permissions.CanInvoke(player, nameof(SonosPlayer.SetVolumeAsync));
                     <MudSlider T="int" Min="0" Max="100" Immediate="false" Class="flex-grow-1"
                                Disabled="@(!Permissions.Read(player, static player => player.SetVolume_IsEnabled, true) || !canSetVolume)"
                                title="@(canSetVolume ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-volume"
-                               Value="@((int)((Permissions.Read(player, static player => player.Volume, null) ?? 0m) * 100m))"
+                               Value="@((int)((volume ?? 0m) * 100m))"
                                ValueChanged="@(value => RunAsync(player, nameof(SonosPlayer.SetVolumeAsync), value / 100m))" />
                 }
             </MudStack>
@@ -99,22 +99,22 @@
             {
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
                     @* A switch would show a hidden value as off. *@
-                    @if (Permissions.CanRead(homeTheater, nameof(SonosHomeTheater.NightMode)))
+                    @if (Permissions.TryRead(homeTheater, static homeTheater => homeTheater.NightMode, out var nightMode))
                     {
                         var canSetNightMode = Permissions.CanInvoke(homeTheater, nameof(SonosHomeTheater.SetNightModeAsync));
                         <MudSwitch T="bool" Label="Night mode" Color="Color.Primary" Size="Size.Small"
                                    Disabled="@(!Permissions.Read(homeTheater, static homeTheater => homeTheater.SetNightMode_IsEnabled, true) || !canSetNightMode)"
                                    title="@(canSetNightMode ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-night-mode"
-                                   Value="@(Permissions.Read(homeTheater, static homeTheater => homeTheater.NightMode, null) == true)"
+                                   Value="@(nightMode == true)"
                                    ValueChanged="@(value => RunAsync(homeTheater, nameof(SonosHomeTheater.SetNightModeAsync), value))" />
                     }
-                    @if (Permissions.CanRead(homeTheater, nameof(SonosHomeTheater.SpeechEnhancement)))
+                    @if (Permissions.TryRead(homeTheater, static homeTheater => homeTheater.SpeechEnhancement, out var speechEnhancement))
                     {
                         var canSetSpeechEnhancement = Permissions.CanInvoke(homeTheater, nameof(SonosHomeTheater.SetSpeechEnhancementAsync));
                         <MudSwitch T="bool" Label="Speech enhancement" Color="Color.Primary" Size="Size.Small"
                                    Disabled="@(!Permissions.Read(homeTheater, static homeTheater => homeTheater.SetSpeechEnhancement_IsEnabled, true) || !canSetSpeechEnhancement)"
                                    title="@(canSetSpeechEnhancement ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-speech-enhancement"
-                                   Value="@(Permissions.Read(homeTheater, static homeTheater => homeTheater.SpeechEnhancement, null) == true)"
+                                   Value="@(speechEnhancement == true)"
                                    ValueChanged="@(value => RunAsync(homeTheater, nameof(SonosHomeTheater.SetSpeechEnhancementAsync), value))" />
                     }
                 </MudStack>
