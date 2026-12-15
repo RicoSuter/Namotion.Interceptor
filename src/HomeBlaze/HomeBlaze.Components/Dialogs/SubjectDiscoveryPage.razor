@@ -322,7 +322,7 @@
         item.Detail is { } detail ? $"{item.DisplayName}, {detail}" : item.DisplayName;
 
     private string? GetBrowserUrl(IInterceptorSubject subject) =>
-        PathResolver.GetVisiblePath(subject, PathStyle.Route, Permissions) is { } routePath ? BrowserUrls.FromRoutePath(routePath) : null;
+        PathResolver.GetReadablePath(subject, PathStyle.Route, Permissions) is { } routePath ? BrowserUrls.FromRoutePath(routePath) : null;
 
     public void Dispose()
     {

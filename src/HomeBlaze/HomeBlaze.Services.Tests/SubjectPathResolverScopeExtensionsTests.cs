@@ -82,7 +82,7 @@ public class SubjectPathResolverScopeExtensionsTests : SubjectPathResolverTestBa
     {
         // Arrange
         var host = CreateGraph();
-        var permissions = new TestUserPermissions { NotVisible = { host } };
+        var permissions = new TestUserPermissions { NotReadable = { host } };
 
         // Act
         var parent = Resolver.ResolveScopedSubject("..", PathStyle.Canonical, host.Scope!.Block!, permissions);

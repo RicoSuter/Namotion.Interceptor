@@ -148,7 +148,7 @@ internal sealed class McpPageReadAccess
                 member,
                 value,
                 (Access: access, RootSubjectProvider: rootSubjectProvider),
-                static (state, container) => ChildOrdering.GetVisibleNames(
+                static (state, container) => ChildOrdering.GetReadableNames(
                     container, state.Access.CreatePermissions(state.RootSubjectProvider(), forOperation: false)));
     }
 

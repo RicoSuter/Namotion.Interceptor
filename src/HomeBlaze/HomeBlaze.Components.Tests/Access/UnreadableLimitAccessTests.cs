@@ -8,13 +8,13 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Components.Tests.Access;
 
 /// <summary>The limits a property declares, which the viewer may not read while they may read and write the property.</summary>
-public sealed class HiddenLimitAccessTests : WidgetAccessTestBase
+public sealed class UnreadableLimitAccessTests : WidgetAccessTestBase
 {
 
     private readonly WidgetTestGraph _graph;
     private int _limitReads;
 
-    public HiddenLimitAccessTests()
+    public UnreadableLimitAccessTests()
     {
         _graph = WidgetTestGraph.Create(this, "Text");
         _graph.Device.Speed = 500;

@@ -37,7 +37,7 @@ public sealed class TeslaWidgetAccessTests : WidgetAccessTestBase
         // Arrange
         var vehicle = Attach(CreateVehicle());
         var shownMarkup = Render<TeslaVehicleWidget>(parameters => parameters.Add(widget => widget.Subject, vehicle)).Markup;
-        Permissions.NotVisible.Add(vehicle.Charge);
+        Permissions.NotReadable.Add(vehicle.Charge);
 
         // Act
         var rendered = Render<TeslaVehicleWidget>(parameters => parameters.Add(widget => widget.Subject, vehicle));

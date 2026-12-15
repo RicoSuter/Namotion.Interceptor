@@ -134,7 +134,7 @@ public class NavigationItemResolver
         IInterceptorSubject root, TimeSpan maximumAge, IUserPermissions permissions, ImmutableArray<NavigationItem> previous = default)
     {
         ArgumentNullException.ThrowIfNull(permissions);
-        return FilterVisible(GetSharedAppBarItems(root, maximumAge), permissions, previous);
+        return FilterReadable(GetSharedAppBarItems(root, maximumAge), permissions, previous);
     }
 
     // The items of every page of the top bar, whoever may see it, walked at most once per maximum age for all callers.
@@ -149,7 +149,7 @@ public class NavigationItemResolver
 
         var timestamp = _timeProvider.GetTimestamp();
         var items = GetAppBarItemsFor(root, FixedPermissions.Unrestricted).ToImmutableArray();
-        if (recent is not null && ReferenceEquals(recent.Root, root) && items.SequenceEqual(recent.Items, IsVisibleAlike))
+        if (recent is not null && ReferenceEquals(recent.Root, root) && items.SequenceEqual(recent.Items, IsSameItem))
         {
             items = recent.Items;
         }
@@ -168,7 +168,7 @@ public class NavigationItemResolver
 
     // One pass that asks CanRead once per item. The builder is only created at the first item the viewer may not see, so
     // a viewer who sees all of them gets the shared array itself, and one who sees the items of previous gets previous.
-    private static ImmutableArray<NavigationItem> FilterVisible(
+    private static ImmutableArray<NavigationItem> FilterReadable(
         ImmutableArray<NavigationItem> items, IUserPermissions permissions, ImmutableArray<NavigationItem> previous)
     {
         ImmutableArray<NavigationItem>.Builder? builder = null;
@@ -201,7 +201,7 @@ public class NavigationItemResolver
         return isPrevious && shownCount == previous.Length ? previous : builder.DrainToImmutable();
     }
 
-    private static bool IsVisibleAlike(NavigationItem item, NavigationItem other)
+    private static bool IsSameItem(NavigationItem item, NavigationItem other)
         => ReferenceEquals(item.Subject, other.Subject) && item.Title == other.Title && item.Icon == other.Icon &&
            item.Path == other.Path && item.Alignment == other.Alignment;
 

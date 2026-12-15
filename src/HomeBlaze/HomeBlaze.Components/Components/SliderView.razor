@@ -20,7 +20,7 @@ else
 {
     var value = property is null ? null : Permissions.GetValue(property);
     var canWrite = isNumber && PropertyWriter.IsWritable(property!, value);
-    var isDenied = canWrite && (range.HasHiddenLimit || !Permissions.CanWrite(property!));
+    var isDenied = canWrite && (range.HasUnreadableLimit || !Permissions.CanWrite(property!));
     var label = ValueReader.GetLabel(property, Label, Path);
 
     @* The input events of the range input bubble here, so the text follows the thumb while the slider writes only on release.
@@ -82,11 +82,11 @@ else
     public double? Maximum { get; set; }
 
     /// <summary>
-    /// Whether the given range has a hidden limit, see <see cref="ValueRange.HasHiddenLimit"/>; set with a range that the
+    /// Whether the given range has a hidden limit, see <see cref="ValueRange.HasUnreadableLimit"/>; set with a range that the
     /// caller resolved. The slider finds it out itself for an end that is not given.
     /// </summary>
     [Parameter]
-    public bool HasHiddenLimit { get; set; }
+    public bool HasUnreadableLimit { get; set; }
 
     /// <summary>
     /// The distance between two positions, in the unit of the property, or null for the default step.
@@ -118,7 +118,7 @@ else
             return false;
         }
 
-        range = range with { HasHiddenLimit = range.HasHiddenLimit || HasHiddenLimit };
+        range = range with { HasUnreadableLimit = range.HasUnreadableLimit || HasUnreadableLimit };
         error = SliderMath.ValidateStep(property?.Type, Step);
         if (error is not null)
         {
@@ -162,7 +162,7 @@ else
         }
 
         // Checked here as well, as the limit can have been hidden since the slider was rendered.
-        if (range.HasHiddenLimit)
+        if (range.HasUnreadableLimit)
         {
             _resetKey = new object();
             return;

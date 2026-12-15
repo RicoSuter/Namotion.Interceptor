@@ -14,7 +14,7 @@
 @implements IDisposable
 @implements IHandleEvent
 
-@if (Subject != null && IsVisible(Subject))
+@if (Subject != null && IsReadable(Subject))
 {
     var registration = ComponentRegistry.GetComponent(Subject.GetType(), Type);
     if (registration?.ComponentType != null)
@@ -329,7 +329,7 @@
 
     // A widget renders only for a subject the viewer may see, and otherwise as for no subject. A block of text is exempt: it
     // is markup of its page, whose expressions are checked where they are evaluated, and its subject has no members.
-    private bool IsVisible(IInterceptorSubject subject)
+    private bool IsReadable(IInterceptorSubject subject)
     {
         if (Type != SubjectComponentType.Widget || _isTextBlock)
         {

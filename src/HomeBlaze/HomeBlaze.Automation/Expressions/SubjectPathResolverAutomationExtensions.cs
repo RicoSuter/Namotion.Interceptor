@@ -112,7 +112,7 @@ internal static class SubjectPathResolverAutomationExtensions
     /// null unless the viewer may read every member the path reads through, is shown the subject of the target and, for a
     /// property, may read it, so that a hidden target looks like a missing one.
     /// </summary>
-    public static RegisteredSubjectProperty? ResolveVisibleTarget(this SubjectPathResolver resolver, string path, AutomationRule rule, IUserPermissions permissions)
+    public static RegisteredSubjectProperty? ResolveReadableTarget(this SubjectPathResolver resolver, string path, AutomationRule rule, IUserPermissions permissions)
     {
         if (ResolveTargetCore(resolver, path, rule, permissions, recorder: null) is not { } target || !permissions.CanRead(target.Parent))
         {

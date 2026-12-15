@@ -29,7 +29,7 @@ internal static class SubjectTableRows
     // Keyed weakly, so that a type of a plugin that is unloaded is not kept alive.
     private static readonly ConditionalWeakTable<Type, HashSet<string>> TypeNames = new();
 
-    // Keyed weakly by the subject of a row; an entry is used while the visible canonical path of the subject is the one it
+    // Keyed weakly by the subject of a row; an entry is used while the readable canonical path of the subject is the one it
     // was built for, so a viewer never gets a link built for another viewer's path. The entries are immutable, because the
     // rows of tables of several circuits render in parallel.
     private static readonly ConditionalWeakTable<IInterceptorSubject, LinkEntry> Links = new();
@@ -133,12 +133,12 @@ internal static class SubjectTableRows
 
     /// <summary>
     /// Gets the address of the subject in the subject browser along the first path that leads to it for the viewer, see
-    /// <see cref="SubjectPathResolverExtensions.GetVisiblePath"/>, or null when there is none. The address is kept per
+    /// <see cref="SubjectPathResolverExtensions.GetReadablePath"/>, or null when there is none. The address is kept per
     /// subject until that path changes, because it is read on every render of every row.
     /// </summary>
     public static string? GetLink(SubjectPathResolver resolver, IInterceptorSubject subject, IUserPermissions permissions)
     {
-        var canonicalPath = resolver.GetVisiblePath(subject, PathStyle.Canonical, permissions);
+        var canonicalPath = resolver.GetReadablePath(subject, PathStyle.Canonical, permissions);
         if (canonicalPath is null)
         {
             return null;
@@ -154,7 +154,7 @@ internal static class SubjectTableRows
         var index = IndexOf(resolver.GetPaths(subject, PathStyle.Canonical), canonicalPath);
         var routePaths = resolver.GetPaths(subject, PathStyle.Route);
         if (index < 0 || index >= routePaths.Count ||
-            !ReferenceEquals(resolver.ResolveVisibleSubject(routePaths[index], PathStyle.Route, relativeTo: null, permissions), subject))
+            !ReferenceEquals(resolver.ResolveReadableSubject(routePaths[index], PathStyle.Route, relativeTo: null, permissions), subject))
         {
             return null;
         }

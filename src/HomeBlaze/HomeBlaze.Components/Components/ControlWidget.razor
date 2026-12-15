@@ -36,7 +36,7 @@
     else if (kind == ControlKind.Slider)
     {
         @* The ends of the range that the kind was chosen by, so that the slider does not look them up again. *@
-        <SliderView Property="@property" Path="@path" Label="@label" Minimum="@sliderRange.Minimum" Maximum="@sliderRange.Maximum" HasHiddenLimit="@sliderRange.HasHiddenLimit" Step="@control.Step" />
+        <SliderView Property="@property" Path="@path" Label="@label" Minimum="@sliderRange.Minimum" Maximum="@sliderRange.Maximum" HasUnreadableLimit="@sliderRange.HasUnreadableLimit" Step="@control.Step" />
     }
     else
     {

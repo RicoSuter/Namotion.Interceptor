@@ -7,8 +7,8 @@ namespace HomeBlaze.Components.Tests.Access;
 
 /// <summary>
 /// A viewer that may do everything except what the sets name. As in production, every action needs read: a member it may
-/// not read, which includes every member of a subject in <see cref="NotVisible"/>, is neither written, run nor its history
-/// read, and the metadata of a subject in <see cref="NotVisible"/> is not written. A member is administered only while
+/// not read, which includes every member of a subject in <see cref="NotReadable"/>, is neither written, run nor its history
+/// read, and the metadata of a subject in <see cref="NotReadable"/> is not written. A member is administered only while
 /// <see cref="IsFullAdministrator"/> is set. A configuration member is written, and a method that requires administration
 /// runs, only when the viewer may administer its member. Linked into the test projects that need a viewer with fixed
 /// permissions. The sets may change during a test; <see cref="RaiseChanged"/> then tells the components.
@@ -34,7 +34,7 @@ public sealed class TestUserPermissions : IUserPermissions
     public HashSet<RegisteredSubjectProperty> CannotReadHistory { get; init; } = [];
 
     /// <summary>The subjects the viewer may not see.</summary>
-    public HashSet<IInterceptorSubject> NotVisible { get; init; } = new(ReferenceEqualityComparer.Instance);
+    public HashSet<IInterceptorSubject> NotReadable { get; init; } = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Whether the viewer is a full administrator; true by default.</summary>
     public bool IsFullAdministrator { get; set; } = true;
@@ -46,7 +46,7 @@ public sealed class TestUserPermissions : IUserPermissions
 
     public bool CanRead(RegisteredSubjectProperty member) => !CannotRead.Contains(member) && CanRead(member.Parent);
 
-    public bool CanRead(RegisteredSubject subject) => !NotVisible.Contains(subject.Subject);
+    public bool CanRead(RegisteredSubject subject) => !NotReadable.Contains(subject.Subject);
 
     public object? GetValue(RegisteredSubjectProperty member) => ShownValues.TryGetValue(member, out var value) ? value : member.GetValue();
 

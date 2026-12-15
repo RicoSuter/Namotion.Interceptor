@@ -16,19 +16,19 @@ namespace HomeBlaze.Storage.Metadata;
 internal static class StorageOrder
 {
     /// <summary>
-    /// Creates metadata whose order fills the slots of <paramref name="visibleNames"/> with the given names first, then
-    /// the other visible children in the order in which they are shown, and keeps every other child in its slot.
+    /// Creates metadata whose order fills the slots of <paramref name="readableNames"/> with the given names first, then
+    /// the other readable children in the order in which they are shown, and keeps every other child in its slot.
     /// </summary>
     /// <param name="folder">The folder.</param>
-    /// <param name="names">Names of <paramref name="visibleNames"/>, each once.</param>
-    /// <param name="visibleNames">The names of the children the caller may see, in the order in which they are shown.</param>
-    public static JsonElement Create(IInterceptorSubject folder, string[] names, IReadOnlyCollection<string> visibleNames)
+    /// <param name="names">Names of <paramref name="readableNames"/>, each once.</param>
+    /// <param name="readableNames">The names of the children the caller may read, in the order in which they are shown.</param>
+    public static JsonElement Create(IInterceptorSubject folder, string[] names, IReadOnlyCollection<string> readableNames)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
-            WriteOrder(writer, folder, names, visibleNames);
+            WriteOrder(writer, folder, names, readableNames);
             writer.WriteEndObject();
         }
 
@@ -53,8 +53,8 @@ internal static class StorageOrder
         }
 
         string[] names = [.. order.EnumerateArray().Select(static item => item.GetString()!)];
-        string[] visibleNames = [.. GetChildren(folder, permissions)];
-        if (GetNamesError(names, visibleNames) is { } error)
+        string[] readableNames = [.. GetChildren(folder, permissions)];
+        if (GetNamesError(names, readableNames) is { } error)
         {
             throw new StorageRefusedException(error);
         }
@@ -67,7 +67,7 @@ internal static class StorageOrder
             {
                 if (property.NameEquals(MetadataKeys.Order))
                 {
-                    WriteOrder(writer, folder, names, visibleNames);
+                    WriteOrder(writer, folder, names, readableNames);
                 }
                 else
                 {
@@ -89,7 +89,7 @@ internal static class StorageOrder
     {
         var names = ChildOrdering.GetOrderedNames(folder);
         var shownNames = folder.TryGetRegisteredSubject() is { } registered
-            ? ChildOrdering.GetVisibleNames(registered, permissions)
+            ? ChildOrdering.GetReadableNames(registered, permissions)
             : [];
         return names.Where(shownNames.Contains);
     }
@@ -126,10 +126,10 @@ internal static class StorageOrder
             : null;
     }
 
-    private static void WriteOrder(Utf8JsonWriter writer, IInterceptorSubject folder, string[] names, IReadOnlyCollection<string> visibleNames)
+    private static void WriteOrder(Utf8JsonWriter writer, IInterceptorSubject folder, string[] names, IReadOnlyCollection<string> readableNames)
     {
         var namedNames = new HashSet<string>(names, StringComparer.Ordinal);
-        string[] listedNames = [.. names, .. visibleNames.Where(name => !namedNames.Contains(name))];
+        string[] listedNames = [.. names, .. readableNames.Where(name => !namedNames.Contains(name))];
         writer.WriteStartArray(MetadataKeys.Order);
         foreach (var name in ChildOrdering.KeepHiddenPositions(ChildOrdering.GetOrderedNames(folder), listedNames))
         {

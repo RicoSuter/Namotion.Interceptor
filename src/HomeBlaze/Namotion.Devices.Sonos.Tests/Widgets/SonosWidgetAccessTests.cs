@@ -235,7 +235,7 @@ public sealed class SonosWidgetAccessTests : OperationWidgetAccessTestBase
     {
         // Arrange
         var system = _connected!.System;
-        Permissions.NotVisible.Add(Player);
+        Permissions.NotReadable.Add(Player);
         Services.AddSingleton(((IInterceptorSubject)system).Context);
 
         // Act

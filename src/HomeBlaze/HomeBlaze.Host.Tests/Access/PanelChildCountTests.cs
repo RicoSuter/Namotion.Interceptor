@@ -79,7 +79,7 @@ public sealed class PanelChildCountTests : BrowserTestContext
         Assert.Equal("2", GetBoxCount(panel));
 
         // Act
-        Permissions.NotVisible.Add(_first);
+        Permissions.NotReadable.Add(_first);
         Permissions.RaiseChanged();
 
         // Assert

@@ -48,7 +48,7 @@ public sealed class EcowittGatewayWidgetAccessTests : WidgetAccessTestBase
         // Arrange
         var gateway = Attach(new EcowittGateway(new TestHttpClientFactory(), NullLogger<EcowittGateway>.Instance));
         gateway.ChannelSensors = [new EcowittChannelSensor(1), new EcowittChannelSensor(2)];
-        Permissions.NotVisible.Add(gateway.ChannelSensors[1]);
+        Permissions.NotReadable.Add(gateway.ChannelSensors[1]);
 
         // Act
         var rendered = Render<EcowittGatewayEditComponent>(parameters => parameters.Add(component => component.Subject, gateway));

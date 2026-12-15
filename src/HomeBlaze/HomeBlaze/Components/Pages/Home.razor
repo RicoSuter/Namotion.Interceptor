@@ -46,7 +46,7 @@
         if (Root == null)
             return;
 
-        _showsNothing = !IsRootVisible(Root);
+        _showsNothing = !IsRootReadable(Root);
         if (_showsNothing)
             return;
 
@@ -54,7 +54,7 @@
         Navigation.NavigateTo(GetDefaultPageUrl(Root), replace: true);
     }
 
-    private bool IsRootVisible(IInterceptorSubject root)
+    private bool IsRootReadable(IInterceptorSubject root)
     {
         try
         {

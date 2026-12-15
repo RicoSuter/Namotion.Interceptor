@@ -101,7 +101,7 @@
     // its inputs and errors. Only a changed target checks the inputs again.
     private async Task CheckTargetAsync()
     {
-        if (ActionInputs.GetTargetPath(_value) is not { } path || ReferenceEquals(AutomationPreview.ResolveVisibleTarget(Automation, RuleKey, path, Permissions), _target))
+        if (ActionInputs.GetTargetPath(_value) is not { } path || ReferenceEquals(AutomationPreview.ResolveReadableTarget(Automation, RuleKey, path, Permissions), _target))
         {
             return;
         }
@@ -125,7 +125,7 @@
 
         _checkedValue = _value;
         _checkedExpressions = Expressions;
-        _target = AutomationPreview.ResolveVisibleTarget(Automation, RuleKey, ActionInputs.GetTargetPath(_value), Permissions);
+        _target = AutomationPreview.ResolveReadableTarget(Automation, RuleKey, ActionInputs.GetTargetPath(_value), Permissions);
         _fields = _value is InvokeOperationAction ? ActionInputs.GetFields(_target) : null;
         _targetType = _value is SetPropertyAction ? _target?.Type : null;
         _errors = ActionInputs.Check(_value, _fields, _targetType, Expressions).ToDictionary(error => error.Key, error => error.Error);

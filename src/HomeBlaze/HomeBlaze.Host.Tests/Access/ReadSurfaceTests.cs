@@ -88,7 +88,7 @@ public sealed partial class ReadSurfaceTests : BrowserTestContext
     public void WhenTheViewerMayNotSeeAPage_ThenTheNavigationMenuDoesNotListIt()
     {
         // Arrange
-        Permissions.NotVisible.Add(Page);
+        Permissions.NotReadable.Add(Page);
 
         // Act
         var menu = RenderNavigationMenu();
@@ -120,7 +120,7 @@ public sealed partial class ReadSurfaceTests : BrowserTestContext
         Assert.Contains(GetLinks(menu), link => link.Contains("page.md", StringComparison.Ordinal));
 
         // Act
-        Permissions.NotVisible.Add(Page);
+        Permissions.NotReadable.Add(Page);
         Permissions.RaiseChanged();
 
         // Assert
@@ -178,7 +178,7 @@ public sealed partial class ReadSurfaceTests : BrowserTestContext
     public void WhenTheViewerMayNotSeeAChild_ThenThePropertyPanelDoesNotListIt()
     {
         // Arrange
-        Permissions.NotVisible.Add(Page);
+        Permissions.NotReadable.Add(Page);
 
         // Act
         var panel = RenderPanel(_graph.Storage);
@@ -193,7 +193,7 @@ public sealed partial class ReadSurfaceTests : BrowserTestContext
     public void WhenTheViewerMayNotSeeASubject_ThenItsPaneInTheBrowserRendersAsForAPathThatLeadsNowhere()
     {
         // Arrange
-        Permissions.NotVisible.Add(Page);
+        Permissions.NotReadable.Add(Page);
 
         // Act
         var hidden = Normalize(RenderBrowser("page.md").Markup);
@@ -210,7 +210,7 @@ public sealed partial class ReadSurfaceTests : BrowserTestContext
     {
         // Arrange
         var shown = RenderBrowser("other.md").FindAll("[data-testid='subject-pane']").Count;
-        Permissions.NotVisible.Add(_graph.Storage);
+        Permissions.NotReadable.Add(_graph.Storage);
 
         // Act
         var browser = RenderBrowser("other.md");
@@ -228,7 +228,7 @@ public sealed partial class ReadSurfaceTests : BrowserTestContext
         Assert.Equal(2, browser.FindAll("[data-testid='subject-pane']").Count);
 
         // Act
-        Permissions.NotVisible.Add(Page);
+        Permissions.NotReadable.Add(Page);
         Permissions.RaiseChanged();
 
         // Assert
@@ -241,7 +241,7 @@ public sealed partial class ReadSurfaceTests : BrowserTestContext
         // Arrange
         SetTag(Page);
         SetTag(_data);
-        Permissions.NotVisible.Add(Page);
+        Permissions.NotReadable.Add(Page);
         var provider = Render<MudDialogProvider>();
 
         // Act
@@ -257,7 +257,7 @@ public sealed partial class ReadSurfaceTests : BrowserTestContext
     public async Task WhenAChildTheViewerMayNotSeeIsBetweenTheReorderedChildren_ThenItKeepsItsPlace()
     {
         // Arrange
-        Permissions.NotVisible.Add(_otherPage);
+        Permissions.NotReadable.Add(_otherPage);
         var panel = RenderPanel(_graph.Storage);
         await panel.Find("[data-testid='reorder-children-button']").ClickAsync(new MouseEventArgs());
         Assert.Equal(["data.json", "other.md", "page.md"], ChildOrdering.GetOrderedNames(_graph.Storage));
@@ -275,7 +275,7 @@ public sealed partial class ReadSurfaceTests : BrowserTestContext
     {
         // Arrange
         var shown = RenderSummary("/other.md");
-        Permissions.NotVisible.Add(_otherPage);
+        Permissions.NotReadable.Add(_otherPage);
 
         // Act
         var hidden = RenderSummary("/other.md");
@@ -307,7 +307,7 @@ public sealed partial class ReadSurfaceTests : BrowserTestContext
     public async Task WhenAMetadataLinkInTheSummaryDialogLeadsToASubjectTheViewerMayNotSee_ThenItRendersLikeALinkThatLeadsNowhere()
     {
         // Arrange
-        Permissions.NotVisible.Add(_otherPage);
+        Permissions.NotReadable.Add(_otherPage);
         var provider = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
 
@@ -417,7 +417,7 @@ public sealed partial class ReadSurfaceTests : BrowserTestContext
         // Arrange
         SetMetadata(_otherPage, ImmutableDictionary<string, JsonElement>.Empty.Add(MetadataKeys.Tags, JsonSerializer.SerializeToElement(new[] { "hidden-tag" })));
         SetTag(_data);
-        Permissions.NotVisible.Add(_otherPage);
+        Permissions.NotReadable.Add(_otherPage);
         var provider = Render<MudDialogProvider>();
 
         // Act

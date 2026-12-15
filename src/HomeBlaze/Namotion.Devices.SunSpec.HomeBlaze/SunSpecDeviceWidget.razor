@@ -36,7 +36,7 @@
 
             @if (Permissions.Read(device, static device => device.StatusMessage, null) is { } statusMessage)
             {
-                ServiceStatus? status = Permissions.TryRead(device, static device => device.Status, out var shownStatus) ? shownStatus : null;
+                ServiceStatus? status = Permissions.TryRead(device, static device => device.Status, out var readableStatus) ? readableStatus : null;
                 <MudAlert Severity="@GetSeverity(status)" Dense="true">@statusMessage</MudAlert>
             }
         </MudStack>

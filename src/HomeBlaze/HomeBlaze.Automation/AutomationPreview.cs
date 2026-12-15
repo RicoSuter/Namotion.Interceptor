@@ -70,8 +70,8 @@ public static class AutomationPreview
     /// for a property, may read it, so that a hidden target looks like a path that leads nowhere. For display only, as
     /// <see cref="ResolveTarget"/>; what is saved and validated never depends on the viewer.
     /// </summary>
-    public static RegisteredSubjectProperty? ResolveVisibleTarget(Automation automation, string? ruleKey, string? path, IUserPermissions permissions) =>
-        string.IsNullOrWhiteSpace(path) ? null : automation.PathResolver.ResolveVisibleTarget(path, GetAnchor(automation, ruleKey), permissions);
+    public static RegisteredSubjectProperty? ResolveReadableTarget(Automation automation, string? ruleKey, string? path, IUserPermissions permissions) =>
+        string.IsNullOrWhiteSpace(path) ? null : automation.PathResolver.ResolveReadableTarget(path, GetAnchor(automation, ruleKey), permissions);
 
     /// <summary>The saved rule with the key, or a rule outside the graph, from which relative paths lead nowhere.</summary>
     internal static AutomationRule GetAnchor(Automation automation, string? ruleKey) =>

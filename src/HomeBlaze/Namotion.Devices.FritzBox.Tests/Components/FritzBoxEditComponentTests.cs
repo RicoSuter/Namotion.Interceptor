@@ -26,7 +26,7 @@ public sealed class FritzBoxEditComponentTests : HostSecretEditComponentTestBase
             ["unreadable"] = new(router, "02:00:00:00:01:03") { IsPresent = true },
             ["hidden"] = new(router, "02:00:00:00:01:04") { IsPresent = true }
         };
-        Permissions.NotVisible.Add(router.Clients["hidden"]);
+        Permissions.NotReadable.Add(router.Clients["hidden"]);
         Permissions.CannotRead.Add(Member(router.Clients["unreadable"], nameof(FritzBoxClient.IsPresent)));
 
         // Act

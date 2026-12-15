@@ -103,9 +103,9 @@ public static class ChildOrdering
 
     /// <summary>
     /// Gets the names of the children of a container that <paramref name="permissions"/> may see: none when the
-    /// <see cref="IMetadataContainer.ChildrenPropertyName"/> property is not readable, otherwise the keys of the visible children.
+    /// <see cref="IMetadataContainer.ChildrenPropertyName"/> property is not readable, otherwise the keys of the readable children.
     /// </summary>
-    public static HashSet<string> GetVisibleNames(RegisteredSubject container, IUserPermissions permissions)
+    public static HashSet<string> GetReadableNames(RegisteredSubject container, IUserPermissions permissions)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
         if (container.TryGetProperty(IMetadataContainer.ChildrenPropertyName) is not { } children || !permissions.CanRead(children))
@@ -173,10 +173,10 @@ public static class ChildOrdering
 
     /// <summary>
     /// Gets the value of <paramref name="member"/> with the order of a container naming only the children that
-    /// <paramref name="permissions"/> may see, see <see cref="FilterOrder{TState}"/> and <see cref="GetVisibleNames"/>.
+    /// <paramref name="permissions"/> may see, see <see cref="FilterOrder{TState}"/> and <see cref="GetReadableNames"/>.
     /// </summary>
     public static object? FilterOrder(RegisteredSubjectProperty member, object? value, IUserPermissions permissions) =>
-        FilterOrder(member, value, permissions, static (visiblePermissions, folder) => GetVisibleNames(folder, visiblePermissions));
+        FilterOrder(member, value, permissions, static (readablePermissions, folder) => GetReadableNames(folder, readablePermissions));
 
     private static bool AreAllListed(JsonElement order, IReadOnlySet<string> listedNames)
     {

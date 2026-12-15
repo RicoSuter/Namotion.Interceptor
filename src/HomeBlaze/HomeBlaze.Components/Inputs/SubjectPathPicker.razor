@@ -493,7 +493,7 @@
             // Use the shortest canonical path that the viewer can see when a subject is selected
             if (_selectedItem.Subject != null)
             {
-                Value = PathResolver.GetVisiblePath(_selectedItem.Subject, PathStyle.Canonical, Permissions) ?? _selectedItem.Path;
+                Value = PathResolver.GetReadablePath(_selectedItem.Subject, PathStyle.Canonical, Permissions) ?? _selectedItem.Path;
             }
             else
             {
@@ -650,7 +650,7 @@
                         var key = Value[..slashIndex];
                         if (LocalSubjects.TryGetValue(key, out var local))
                         {
-                            subject = PathResolver.ResolveVisibleSubject(Value[(slashIndex + 1)..], PathStyle.Canonical, local, Permissions);
+                            subject = PathResolver.ResolveReadableSubject(Value[(slashIndex + 1)..], PathStyle.Canonical, local, Permissions);
                         }
                     }
                     else if (LocalSubjects.ContainsKey(Value))
@@ -660,7 +660,7 @@
                     }
                 }
 
-                subject ??= PathResolver.ResolveVisibleSubject(Value, PathStyle.Canonical, relativeTo: null, Permissions);
+                subject ??= PathResolver.ResolveReadableSubject(Value, PathStyle.Canonical, relativeTo: null, Permissions);
 
                 if (subject != null)
                 {
