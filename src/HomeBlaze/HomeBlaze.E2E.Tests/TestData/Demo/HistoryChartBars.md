@@ -13,7 +13,7 @@ title: History Chart Bars
 :: HomeBlaze.Samples.Motor#idlemotor Name=IdleMotor TargetSpeed=0 SimulationInterval=00:00:01
 ::
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=7d Bucket=day Aggregation=Delta Kind=Bar Height=200
+:: HomeBlaze.History.Blazor.HistoryChart Range=7d Bucket=day Aggregation=Delta Height=200
 ::: Series Path=barmotor/Energy Label="Daily energy"
 ::
 
@@ -22,7 +22,7 @@ title: History Chart Bars
 ::: Series Path=barmotor/Energy Label="Fed in" Negate=true
 ::
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=1h Bucket=10s Kind=Bar Height=200
+:: HomeBlaze.History.Blazor.HistoryChart Range=1h Bucket=10s Height=200
 ::: Series Path=barmotor/Power Label="Integrated power" Aggregation=Integral
 ::: Series Path=barmotor/Energy Label="Counted energy" Aggregation=Delta
 ::

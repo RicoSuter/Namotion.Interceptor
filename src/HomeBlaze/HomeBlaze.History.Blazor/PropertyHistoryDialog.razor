@@ -227,7 +227,8 @@
                 new(PropertyPath, DisplayName, PropertyType, UseStateTimeline, _aggregation, Unit: Unit,
                     IncludeValueAtStart: period.IsRaw && _isJsonColumn)
             ];
-            var isBars = !UseStateTimeline && PropertyHistoryChartModel.IsBarAggregation(_aggregation);
+            // The same totals as a chart of Kind=Auto draws as bars, see HistoryChartSeriesResolver.ResolveKind.
+            var isBars = !UseStateTimeline && PropertyHistoryChartModel.IsTotalOffered(_aggregation, IsCumulative, Unit);
             var bucket = PropertyHistoryChartModel.ResolveBucket(
                 period, to - from, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to), isBars);
 

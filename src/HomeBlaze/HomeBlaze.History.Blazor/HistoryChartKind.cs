@@ -3,6 +3,12 @@ namespace HomeBlaze.History.Blazor;
 /// <summary>How a <see cref="HistoryChart"/> draws its lines.</summary>
 public enum HistoryChartKind
 {
+    /// <summary>
+    /// <see cref="Bar"/> when every recorded line shows a total per bucket, otherwise <see cref="Line"/>, see
+    /// <see cref="HistoryChart.Kind"/>.
+    /// </summary>
+    Auto,
+
     /// <summary>A line for each series.</summary>
     Line,
 

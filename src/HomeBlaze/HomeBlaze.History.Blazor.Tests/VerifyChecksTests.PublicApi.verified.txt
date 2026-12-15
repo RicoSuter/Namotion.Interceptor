@@ -8,8 +8,8 @@ namespace HomeBlaze.History.Blazor
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("ShowChart")]
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Category("Dashboard")]
-    [System.ComponentModel.Description("Shows the recorded history of numbers as lines, of counters as bars and of states" +
-        " as bands")]
+    [System.ComponentModel.Description("Shows the recorded history of numbers as lines, areas or bars (side by side or st" +
+        "acked) and of states as bands")]
     [System.ComponentModel.DisplayName("History chart")]
     public class HistoryChart : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
@@ -67,10 +67,11 @@ namespace HomeBlaze.History.Blazor
     }
     public enum HistoryChartKind
     {
-        Line = 0,
-        Area = 1,
-        Bar = 2,
-        StackedBar = 3,
+        Auto = 0,
+        Line = 1,
+        Area = 2,
+        Bar = 3,
+        StackedBar = 4,
     }
     public readonly struct HistoryChartLegendEntry : System.IEquatable<HomeBlaze.History.Blazor.HistoryChartLegendEntry>
     {
