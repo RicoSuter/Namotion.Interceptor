@@ -223,9 +223,9 @@
     // The series of the bars, one per line, which BuildOptions completes into the series the chart draws.
     private List<ChartSeries<double>>? _barSeries;
 
-    // The sum of the positive and of the negative values of each stack, scaled to the unit of the bars, for the tooltip of
-    // a stacked bar. Empty for grouped bars.
-    private double[] _barPositiveTotals = [];
+    // Of each stack, scaled to the unit of the bars: the sum of all its values, which its tooltip and its value label
+    // name, and the sum of its negative values, which the axis reaches down to. Empty for grouped bars.
+    private double[] _barTotals = [];
     private double[] _barNegativeTotals = [];
 
     // The bucket start of each group of bars, which finds the recorded share of a partly recorded bar for its tooltip.
@@ -384,12 +384,9 @@
         var barIndex = Array.IndexOf(_barLabels, segment.LabelXValue);
         var isRightHalf = 2 * barIndex >= _barLabels.Length;
         var subtitle = $"{name}, {segment.LabelXValue}";
-        if (IsStacked && (uint)barIndex < (uint)_barPositiveTotals.Length && (uint)segment.Index < (uint)_chartSeriesLines.Length)
+        if (IsStacked && (uint)barIndex < (uint)_barTotals.Length)
         {
-            // The total of the side of the axis the segment is on, which is the height that is seen. MudChart keeps the
-            // value of the segment internal, so it is read from the series.
-            var total = _chartSeries![segment.Index].Data[barIndex].Y >= 0 ? _barPositiveTotals[barIndex] : _barNegativeTotals[barIndex];
-            subtitle += $", total {total.ToString(_barValueFormat, CultureInfo.CurrentCulture)}";
+            subtitle += $", total {_barTotals[barIndex].ToString(_barValueFormat, CultureInfo.CurrentCulture)}";
         }
 
         if (barIndex >= 0 && (uint)segment.Index < (uint)_chartSeriesLines.Length && _builtData is { } data &&
@@ -712,7 +709,7 @@
         _barLabels = [];
         _barStarts = [];
         _barSeries = null;
-        _barPositiveTotals = [];
+        _barTotals = [];
         _barNegativeTotals = [];
         BuildStateRows();
         if (Data is not { } data)
@@ -845,11 +842,10 @@
 
         var minimum = 0.0;
         var maximum = 0.0;
-        double[] positiveTotals = [];
         double[] negativeTotals = [];
         if (IsStacked)
         {
-            (positiveTotals, negativeTotals) = HistoryChartAxis.GetStackTotals(seriesValues);
+            (var positiveTotals, negativeTotals) = HistoryChartAxis.GetStackTotals(seriesValues);
             foreach (var total in positiveTotals)
             {
                 maximum = Math.Max(maximum, total);
@@ -885,8 +881,8 @@
             factor = (double)scaledFactor;
         }
 
-        Scale(positiveTotals, factor);
         Scale(negativeTotals, factor);
+        var totals = IsStacked ? new double[starts.Count] : [];
         _barValueFormat = string.IsNullOrEmpty(suffix) ? "0.##" : $"0.## '{suffix}'";
         var chartSeries = new List<ChartSeries<double>>(data.Lines.Count);
         var palette = new string[data.Lines.Count];
@@ -896,6 +892,13 @@
             var line = data.Lines[lineIndex];
             var values = seriesValues[lineIndex];
             Scale(values, factor);
+
+            // Added in the order of the series, as MudChart adds the value label of a stack, so both read the same.
+            for (var index = 0; index < totals.Length; index++)
+            {
+                totals[index] += values[index];
+            }
+
             chartSeries.Add(new ChartSeries<double>
             {
                 Name = line.Label,
@@ -934,7 +937,7 @@
 
         _barLabels = labels;
         _barStarts = starts;
-        _barPositiveTotals = positiveTotals;
+        _barTotals = totals;
         _barNegativeTotals = negativeTotals;
         _palette = palette;
         _chartSeriesLines = chartSeriesLines;
@@ -980,7 +983,7 @@
         var range = data.To - data.From;
         var timeLabelSpacing = HistoryChartAxis.GetTimeLabelSpacing(
             range, data.Bucket is { } bucket ? PropertyHistoryChartModel.GetNominalLength(bucket) : null, width);
-        var options = new TimeSeriesChartOptions
+        _chartOptions = new TimeSeriesChartOptions
         {
             ChartPalette = _palette,
             LineDisplayType = IsArea ? LineDisplayType.Area : LineDisplayType.Line,
@@ -1002,15 +1005,6 @@
             YAxisRequireZeroPoint = valueAxis.IncludesZero,
             YAxisSuggestedMax = valueAxis.SuggestedMaximum
         };
-
-        if (IsArea && _chartSeries is [.., var timeAxisSeries])
-        {
-            // The last series holds the time axis, see BuildChart. Its area is transparent but would still catch the
-            // pointer over the lines below it.
-            options.SeriesDisplayOverrides[timeAxisSeries] = new SeriesDisplayOverride { LineDisplayType = LineDisplayType.Line };
-        }
-
-        _chartOptions = options;
     }
 
     private void BuildBarOptions(double height)
