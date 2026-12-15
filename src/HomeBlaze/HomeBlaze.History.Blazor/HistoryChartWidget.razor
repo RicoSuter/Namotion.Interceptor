@@ -41,7 +41,7 @@
                    the data arrives it reserves the room of the lines and bands the query will return, also while prerendering. *@
                 var linesTarget = CanShowHistory(_firstLine) ? _firstLine : -1;
                 <HistoryChartView Data="_data" Placeholder="_placeholder" MaxHeight="_resolvedHeight" MinHeight="chart.MinHeight" ShowAxes="!chart.Compact"
-                                  IsStacked="chart.Kind == HistoryChartKind.StackedBar" IsArea="chart.Kind == HistoryChartKind.Area" ShowValues="chart.ShowValues"
+                                  IsStacked="_resolvedKind == HistoryChartKind.StackedBar" IsArea="_resolvedKind == HistoryChartKind.Area" ShowValues="_resolvedShowValues"
                                   LineLegend="_lineLegend" BandHeader="_bandHeader"
                                   LinesClicked="@(linesTarget >= 0 ? _showHistory[linesTarget] : default)"
                                   SeriesClicked="@(linesTarget >= 0 ? _seriesClicked : default)"
@@ -102,6 +102,7 @@
     private string? _resolvedAggregation;
     private HistoryChartKind _resolvedKind;
     private bool _resolvedShowValues;
+    private bool _resolvedCompact;
     private int _resolvedHeight;
     private TimeSpan _resolvedRefreshInterval;
     private long _resolvedPathsVersion = -1;
@@ -325,6 +326,7 @@
         var aggregation = chart.Aggregation;
         var kind = chart.Kind;
         var showValues = chart.ShowValues;
+        var isCompact = chart.Compact;
         var height = chart.Height;
         var refreshInterval = chart.RefreshInterval;
         var pathsVersion = PathResolver.PathsVersion;
@@ -336,6 +338,7 @@
             aggregation == _resolvedAggregation &&
             kind == _resolvedKind &&
             showValues == _resolvedShowValues &&
+            isCompact == _resolvedCompact &&
             height == _resolvedHeight &&
             refreshInterval == _resolvedRefreshInterval &&
             entries.Length == _resolvedConfiguration.Length;
@@ -364,14 +367,16 @@
         }
 
         var series = HistoryChartSeriesResolver.Resolve(PathResolver, entries, configurations, aggregation);
-        var error = HistoryChartSeriesResolver.FindArgumentError(range, bucket, aggregation, height, refreshInterval, chart.Kind, chart.ShowValues, chart.Compact, series);
+        var error = HistoryChartSeriesResolver.FindArgumentError(
+            range, bucket, aggregation, height, refreshInterval, kind, showValues, isCompact, series);
 
-        // A change of the graph that leaves the series as they were, which is the common case, does not query again.
+        // A change of the graph that leaves the series as they were, which is the common case, does not query again, nor
+        // does a change of the kind that keeps lines or bars: the view draws the same data filled or stacked.
         var seriesChanged = !series.SequenceEqual(_series);
         _isQueryOutdated |= error != _error ||
             range != _resolvedRange ||
             bucket != _resolvedBucket ||
-            kind != _resolvedKind ||
+            kind.IsBars() != _resolvedKind.IsBars() ||
             seriesChanged;
 
         _resolvedEntries = entries;
@@ -381,6 +386,7 @@
         _resolvedAggregation = aggregation;
         _resolvedKind = kind;
         _resolvedShowValues = showValues;
+        _resolvedCompact = isCompact;
         _resolvedHeight = height;
         _resolvedRefreshInterval = refreshInterval;
         _resolvedPathsVersion = pathsVersion;
@@ -437,7 +443,7 @@
     // height it gets with its data from its first render on.
     private void PlanLayout()
     {
-        var isBars = _resolvedKind.IsBars() && PropertyHistoryChartModel.TryGetPeriod(_resolvedBucket, out var period) && !period.IsRaw;
+        var isBars = _resolvedKind.IsBars();
         var hasLines = false;
         var bandSeries = new List<int>();
         var hasBand = new bool[_series.Count];

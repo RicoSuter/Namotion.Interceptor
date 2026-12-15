@@ -119,7 +119,7 @@ internal static partial class HistoryChartSeriesResolver
     }
 
     /// <summary>
-    /// Gets the widget argument error of a chart, or null: an unknown range, bucket or aggregation, a fixed bucket that
+    /// Gets the widget argument error of a chart, or null: an unknown range, bucket, aggregation or kind, a fixed bucket that
     /// divides the range into more than <see cref="PropertyHistoryChartModel.MaxPoints"/> intervals, a height that is
     /// not positive, a refresh interval above <see cref="HistoryRefreshThrottle.MaximumInterval"/>, or a recorded line
     /// whose unit differs from that of the first recorded line. A line that counts samples has no unit, and the integral of a
@@ -182,6 +182,11 @@ internal static partial class HistoryChartSeriesResolver
             {
                 return $"Unknown aggregation '{entry.Aggregation}' of series '{entry.Label}': use one of {AggregationChoices}";
             }
+        }
+
+        if (!Enum.IsDefined(kind))
+        {
+            return $"Unknown kind '{kind}': use one of {string.Join(", ", Enum.GetNames<HistoryChartKind>())}";
         }
 
         if (showValues && !kind.IsBars())

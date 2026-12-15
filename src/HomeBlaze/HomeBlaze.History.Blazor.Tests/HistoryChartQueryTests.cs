@@ -293,7 +293,7 @@ public class HistoryChartQueryTests
         var request = new HistoryChartSeriesRequest("/pump/CurrentSpeed", "Pump", typeof(int), IsBand: false, HistoryAggregations.Last);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAnyAsync<Exception>(
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), TimeSpan.FromMinutes(10), isBars: true, CancellationToken.None));
         Assert.Equal("Last of 'Pump' is no total per bucket, which bars need: use Kind=Line", exception.Message);
     }

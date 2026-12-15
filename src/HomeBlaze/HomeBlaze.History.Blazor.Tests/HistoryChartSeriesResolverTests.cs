@@ -442,6 +442,16 @@ public class HistoryChartSeriesResolverTests
         Assert.Null(error);
     }
 
+    [Fact]
+    public void WhenTheKindIsUndefined_ThenTheErrorListsTheKinds()
+    {
+        // Act
+        var error = FindArgumentError("24h", "Auto", null, [], (HistoryChartKind)42, showValues: true);
+
+        // Assert
+        Assert.Equal("Unknown kind '42': use one of Line, Area, Bar, StackedBar", error);
+    }
+
     [Theory]
     [InlineData(HistoryChartKind.Line)]
     [InlineData(HistoryChartKind.Area)]
