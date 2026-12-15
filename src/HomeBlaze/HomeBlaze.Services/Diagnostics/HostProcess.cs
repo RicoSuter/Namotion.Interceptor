@@ -22,6 +22,8 @@ public partial class HostProcess : ITitleProvider, IIconProvider, IUptimeState
     private readonly Action _collectGarbage;
     private readonly Action _collected;
 
+    private readonly AllocatedBytesTracker _allocatedBytesTracker = new();
+
     private DateTime? _startTime;
     private RateWindow _rateWindow;
     private TimeSpan _baselineCpuTime;
@@ -64,6 +66,10 @@ public partial class HostProcess : ITitleProvider, IIconProvider, IUptimeState
     [State(Unit = StateUnit.Byte, Position = 412)]
     public partial long? GcHeapSize { get; internal set; }
 
+    /// <summary>
+    /// Kilobytes the process allocates per second. Keeps its previous value over a poll in which the server garbage
+    /// collector changed its heap count.
+    /// </summary>
     [State(Unit = StateUnit.KilobytePerSecond, Position = 413)]
     public partial decimal? AllocationRate { get; internal set; }
 
@@ -283,7 +289,9 @@ public partial class HostProcess : ITitleProvider, IIconProvider, IUptimeState
         JitCompiledMethodCount = JitInfo.GetCompiledMethodCount();
 
         var cpuTime = Environment.CpuUsage.TotalTime;
-        var allocatedBytes = GC.GetTotalAllocatedBytes(precise: false);
+        // The approximate count never reports less than it did before, so after the server garbage collector took
+        // heaps out of service it stays flat until the remaining heaps make up their totals.
+        var allocatedBytes = GC.GetTotalAllocatedBytes(precise: true);
         var pauseDuration = GC.GetTotalPauseDuration();
         var lockContentionCount = Monitor.LockContentionCount;
         var exceptionCount = FirstChanceExceptionCounter.Count;
@@ -293,7 +301,9 @@ public partial class HostProcess : ITitleProvider, IIconProvider, IUptimeState
         if (isAdvanced)
         {
             CpuUsage = RateCalculator.ComputeTimeFraction(_baselineCpuTime, cpuTime, elapsed, processorCount) ?? CpuUsage;
-            AllocationRate = RateCalculator.ComputeKilobytesPerSecond(_baselineAllocatedBytes, allocatedBytes, elapsed) ?? AllocationRate;
+            AllocationRate = _allocatedBytesTracker.ComputeAllocatedBytes(_baselineAllocatedBytes, allocatedBytes) is { } bytes
+                ? RateCalculator.ComputeKilobytesPerSecond(bytes, elapsed) ?? AllocationRate
+                : AllocationRate;
             GcPauseTime = RateCalculator.ComputeTimeFraction(_baselinePauseDuration, pauseDuration, elapsed) ?? GcPauseTime;
             LockContentionRate = RateCalculator.ComputePerSecond(_baselineLockContentionCount, lockContentionCount, elapsed) ?? LockContentionRate;
             ExceptionRate = RateCalculator.ComputePerSecond(_baselineExceptionCount, exceptionCount, elapsed) ?? ExceptionRate;

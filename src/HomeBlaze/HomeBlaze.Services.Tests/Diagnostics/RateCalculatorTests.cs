@@ -86,10 +86,10 @@ public class RateCalculatorTests
     }
 
     [Fact]
-    public void WhenBytesAdvance_ThenReturnsWholeKilobytesPerSecond()
+    public void WhenBytesAreAllocated_ThenReturnsWholeKilobytesPerSecond()
     {
         // Act
-        var rate = RateCalculator.ComputeKilobytesPerSecond(1_000, 3_501_000, TimeSpan.FromSeconds(2));
+        var rate = RateCalculator.ComputeKilobytesPerSecond(3_500_000, TimeSpan.FromSeconds(2));
 
         // Assert
         Assert.Equal(1750m, rate);
@@ -99,17 +99,17 @@ public class RateCalculatorTests
     public void WhenElapsedTimeIsZero_ThenKilobytesPerSecondIsNull()
     {
         // Act
-        var rate = RateCalculator.ComputeKilobytesPerSecond(0, 1_000, TimeSpan.Zero);
+        var rate = RateCalculator.ComputeKilobytesPerSecond(1_000, TimeSpan.Zero);
 
         // Assert
         Assert.Null(rate);
     }
 
     [Fact]
-    public void WhenBytesGoBackwards_ThenKilobytesPerSecondIsNull()
+    public void WhenBytesAreNegative_ThenKilobytesPerSecondIsNull()
     {
         // Act
-        var rate = RateCalculator.ComputeKilobytesPerSecond(2_000, 1_000, TimeSpan.FromSeconds(5));
+        var rate = RateCalculator.ComputeKilobytesPerSecond(-1_000, TimeSpan.FromSeconds(5));
 
         // Assert
         Assert.Null(rate);

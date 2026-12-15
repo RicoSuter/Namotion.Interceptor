@@ -45,16 +45,17 @@ internal static class RateCalculator
     }
 
     /// <summary>
-    /// Returns how many kilobytes (1000 bytes) per second a cumulative byte count grew by, rounded to whole kB/s.
+    /// Returns how many kilobytes (1000 bytes) per second <paramref name="bytes"/> over the elapsed time are, rounded
+    /// to whole kB/s.
     /// </summary>
-    public static decimal? ComputeKilobytesPerSecond(long previousBytes, long currentBytes, TimeSpan elapsed)
+    public static decimal? ComputeKilobytesPerSecond(long bytes, TimeSpan elapsed)
     {
-        if (elapsed <= TimeSpan.Zero || currentBytes < previousBytes)
+        if (elapsed <= TimeSpan.Zero || bytes < 0)
         {
             return null;
         }
 
-        return Math.Round((currentBytes - previousBytes) / 1000m / (decimal)elapsed.TotalSeconds, 0);
+        return Math.Round(bytes / 1000m / (decimal)elapsed.TotalSeconds, 0);
     }
 
     /// <summary>
