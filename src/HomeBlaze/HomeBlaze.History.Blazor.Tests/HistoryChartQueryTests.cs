@@ -610,4 +610,55 @@ public class HistoryChartQueryTests
         Assert.Null(withLaterStore);
         Assert.Null(withoutStore);
     }
+
+    [Theory]
+    [InlineData(HistoryChartKind.Auto)]
+    [InlineData(HistoryChartKind.Bar)]
+    public void WhenAChartHasOnlyBands_ThenItQueriesLinesInTheBucketAndWindowOfALineChart(HistoryChartKind written)
+    {
+        // Arrange - Kind=Auto draws bars while no line is recorded, so only the missing line keeps the query on lines.
+        HistoryChartSeriesInfo[] series =
+            [new("On", null, null, HistoryChartSeriesKind.Band, StateUnit.Default, HasHistory: true, IsCumulative: false)];
+        var kind = HistoryChartSeriesResolver.ResolveKind(written, "Auto", series);
+        var request = new HistoryChartSeriesRequest("/pump/IsOn", "On", typeof(bool), IsBand: true, HistoryAggregations.Last);
+        var range = TimeSpan.FromDays(30);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Zurich");
+
+        // Act
+        var isBars = HistoryChartQuery.QueriesBars(kind, [request]);
+        var bucket = PropertyHistoryChartModel.ResolveBucket(PropertyHistoryChartModel.Periods[0], range, zone, isBars: isBars);
+
+        // Assert
+        Assert.Equal(HistoryChartKind.Bar, kind);
+        Assert.False(isBars);
+        Assert.Equal(HistoryBucket.Fixed(PropertyHistoryChartModel.AutoBucket(range)), bucket);
+        Assert.Equal(At(0) - range, PropertyHistoryChartModel.GetWindowStart(At(0), range, bucket));
+    }
+
+    [Fact]
+    public void WhenAChartOfKindAutoHasALineThatShowsATotal_ThenItQueriesBarsInACalendarBucket()
+    {
+        // Arrange
+        HistoryChartSeriesInfo[] series =
+        [
+            new("Energy", null, null, HistoryChartSeriesKind.Line, StateUnit.WattHour, HasHistory: true, IsCumulative: true, HistoryAggregations.Delta),
+            new("On", null, null, HistoryChartSeriesKind.Band, StateUnit.Default, HasHistory: true, IsCumulative: false)
+        ];
+        var kind = HistoryChartSeriesResolver.ResolveKind(HistoryChartKind.Auto, "Auto", series);
+        HistoryChartSeriesRequest[] requests =
+        [
+            new("/meter/Energy", "Energy", typeof(double), IsBand: false, HistoryAggregations.Delta, Unit: StateUnit.WattHour),
+            new("/pump/IsOn", "On", typeof(bool), IsBand: true, HistoryAggregations.Last)
+        ];
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Zurich");
+
+        // Act
+        var isBars = HistoryChartQuery.QueriesBars(kind, requests);
+        var bucket = PropertyHistoryChartModel.ResolveBucket(
+            PropertyHistoryChartModel.Periods[0], TimeSpan.FromDays(30), zone, isBars: isBars);
+
+        // Assert
+        Assert.True(isBars);
+        Assert.Equal(HistoryBucket.Calendar(HistoryCalendarUnit.Day, zone), bucket);
+    }
 }

@@ -41,7 +41,7 @@
                    the data arrives it reserves the room of the lines and bands the query will return, also while prerendering. *@
                 var linesTarget = CanShowHistory(_firstLine) ? _firstLine : -1;
                 <HistoryChartView Data="_data" Placeholder="_placeholder" MaxHeight="_resolvedHeight" MinHeight="chart.MinHeight" ShowAxes="!_resolvedCompact"
-                                  IsStacked="_resolvedKind == HistoryChartKind.StackedBar" IsArea="_resolvedKind == HistoryChartKind.Area" ShowValues="_resolvedShowValues"
+                                  IsStacked="_drawnKind == HistoryChartKind.StackedBar" IsArea="_drawnKind == HistoryChartKind.Area" ShowValues="_resolvedShowValues"
                                   LineLegend="_lineLegend" BandHeader="_bandHeader"
                                   LinesClicked="@(linesTarget >= 0 ? _showHistory[linesTarget] : default)"
                                   SeriesClicked="@(linesTarget >= 0 ? _seriesClicked : default)"
@@ -110,6 +110,9 @@
     private string?[] _colors = [];
     private string?[] _swatchStyles = [];
     private string? _error;
+
+    // The kind the chart draws, the configured one with Auto resolved, which the query, the bucket and the layout follow.
+    private HistoryChartKind _drawnKind = HistoryChartKind.Line;
 
     // Built with the series, so a render allocates none: the first recorded line, which a click beside the lines and
     // bars shows, the tooltip of the lines, and for every series what opens its history and the tooltip that says so.
@@ -369,6 +372,7 @@
         var series = HistoryChartSeriesResolver.Resolve(PathResolver, entries, configurations, aggregation);
         var error = HistoryChartSeriesResolver.FindArgumentError(
             range, bucket, aggregation, height, refreshInterval, kind, showValues, isCompact, series);
+        var drawnKind = HistoryChartSeriesResolver.ResolveKind(kind, bucket, series);
 
         // A change of the graph that leaves the series as they were, which is the common case, does not query again, nor
         // does a change of the kind that keeps lines or bars: the view draws the same data filled or stacked.
@@ -376,7 +380,7 @@
         _isQueryOutdated |= error != _error ||
             range != _resolvedRange ||
             bucket != _resolvedBucket ||
-            kind.IsBars() != _resolvedKind.IsBars() ||
+            drawnKind.IsBars() != _drawnKind.IsBars() ||
             seriesChanged;
 
         _resolvedEntries = entries;
@@ -385,6 +389,7 @@
         _resolvedBucket = bucket;
         _resolvedAggregation = aggregation;
         _resolvedKind = kind;
+        _drawnKind = drawnKind;
         _resolvedShowValues = showValues;
         _resolvedCompact = isCompact;
         _resolvedHeight = height;
@@ -443,7 +448,7 @@
     // height it gets with its data from its first render on.
     private void PlanLayout()
     {
-        var isBars = _resolvedKind.IsBars();
+        var isBars = _drawnKind.IsBars();
         var hasLines = false;
         var bandSeries = new List<int>();
         var hasBand = new bool[_series.Count];
@@ -584,13 +589,14 @@
                     path, entry.Label, property.Type, isBand, aggregation, _colors[index], entry.Unit, entry.IsNegated));
             }
 
+            // Without a line there is no bar, as in PlanLayout.
+            var isBars = HistoryChartQuery.QueriesBars(_drawnKind, requests);
             var to = TimeProvider.GetUtcNow();
             var bucket = PropertyHistoryChartModel.ResolveBucket(
-                period, range, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to),
-                _resolvedKind.IsBars());
+                period, range, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to), isBars);
             var from = PropertyHistoryChartModel.GetWindowStart(to, range, bucket);
             _isCalendarQuery = bucket is { CalendarUnit: not null };
-            var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, _resolvedKind.IsBars(), _reuseState, cancellationToken);
+            var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, isBars, _reuseState, cancellationToken);
             if (cancellationToken.IsCancellationRequested || _isDisposed)
             {
                 return;

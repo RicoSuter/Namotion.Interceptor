@@ -766,9 +766,9 @@ public class HistoryChartWidgetTests
     }
 
     [Fact]
-    public async Task WhenAChartShowsTheDeltaOfACounterPerDay_ThenItDrawsOneBarPerDayEndingToday()
+    public async Task WhenAChartShowsTheDeltaOfACounterPerDayWithoutAKind_ThenItDrawsOneBarPerDayEndingToday()
     {
-        // Arrange & Act
+        // Arrange & Act - the chart has no Kind, and Auto draws bars because its only line shows Delta of a counter.
         var page = await OpenBarsPageAsync();
         var view = GetChart(page, BarsLabel).GetByTestId("history-chart-view");
         await Assertions.Expect(view).ToHaveAttributeAsync("data-plot-ready", "", new() { Timeout = Timeout });
@@ -823,7 +823,7 @@ public class HistoryChartWidgetTests
     [Fact]
     public async Task WhenAChartShowsTheIntegralOfAPower_ThenItDrawsEnergyBarsNextToTheIncreaseOfTheCounter()
     {
-        // Arrange & Act
+        // Arrange & Act - the chart has no Kind, and Auto draws bars because every line shows a total.
         var page = await OpenIntegralPageAsync();
         var view = GetChart(page, "Integrated power").GetByTestId("history-chart-view");
         await Assertions.Expect(view).ToHaveAttributeAsync("data-plot-ready", "", new() { Timeout = Timeout });

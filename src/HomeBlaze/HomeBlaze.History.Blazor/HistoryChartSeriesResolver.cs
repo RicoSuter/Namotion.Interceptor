@@ -119,6 +119,29 @@ internal static partial class HistoryChartSeriesResolver
     }
 
     /// <summary>
+    /// Gets the kind a chart draws: <paramref name="kind"/> itself, except that <see cref="HistoryChartKind.Auto"/> becomes
+    /// <see cref="HistoryChartKind.Bar"/> when <paramref name="bucket"/> is known and not Raw and every recorded line shows a
+    /// total per bucket (<see cref="PropertyHistoryChartModel.IsTotalOffered"/>), also when there is no recorded line, and
+    /// <see cref="HistoryChartKind.Line"/> otherwise. Bands do not count.
+    /// </summary>
+    /// <param name="kind">The kind of the chart as written.</param>
+    /// <param name="bucket">The bucket of the chart as written.</param>
+    /// <param name="series">The resolved series of the chart.</param>
+    public static HistoryChartKind ResolveKind(HistoryChartKind kind, string? bucket, IReadOnlyList<HistoryChartSeriesInfo> series)
+    {
+        if (kind != HistoryChartKind.Auto)
+        {
+            return kind;
+        }
+
+        // Bars also without a recorded line, so a series that is not loaded yet or not recorded does not switch the kind.
+        return PropertyHistoryChartModel.TryGetPeriod(bucket, out var period) && !period.IsRaw &&
+            FindLineWithoutTotal(series) is null
+            ? HistoryChartKind.Bar
+            : HistoryChartKind.Line;
+    }
+
+    /// <summary>
     /// Gets the widget argument error of a chart, or null: an unknown range, bucket, aggregation or kind, a fixed bucket that
     /// divides the range into more than <see cref="PropertyHistoryChartModel.MaxPoints"/> intervals, a height that is
     /// not positive, a refresh interval above <see cref="HistoryRefreshThrottle.MaximumInterval"/>, or a recorded line
@@ -126,7 +149,7 @@ internal static partial class HistoryChartSeriesResolver
     /// line has the hour-based unit, such as Wh for W, see <see cref="PropertyHistoryChartModel.GetPointUnit"/>. An aggregation
     /// that the property or the stores do not offer is no error, see <see cref="GetAggregationNote"/>. A bar kind needs a
     /// bucket other than Raw and every recorded line on a total, see <see cref="PropertyHistoryChartModel.IsTotalOffered"/>,
-    /// and ShowValues needs a bar kind and no Compact chart.
+    /// and ShowValues needs a kind that draws bars, see <see cref="ResolveKind"/>, and no Compact chart.
     /// </summary>
     public static string? FindArgumentError(
         string? range,
@@ -189,9 +212,11 @@ internal static partial class HistoryChartSeriesResolver
             return $"Unknown kind '{kind}': use one of {string.Join(", ", Enum.GetNames<HistoryChartKind>())}";
         }
 
-        if (showValues && !kind.IsBars())
+        if (showValues && !ResolveKind(kind, bucket, series).IsBars())
         {
-            return $"ShowValues needs Kind=Bar or Kind=StackedBar, not Kind={kind}";
+            return kind == HistoryChartKind.Auto
+                ? "ShowValues needs bars, and Kind=Auto draws lines: use Delta for a counter or Integral for a power on every line, and a bucket other than Raw"
+                : $"ShowValues needs Kind=Bar or Kind=StackedBar, not Kind={kind}";
         }
 
         if (showValues && isCompact)
@@ -206,20 +231,13 @@ internal static partial class HistoryChartSeriesResolver
                 return $"Kind '{kind}' needs a bucket other than Raw: use Auto, a size or a calendar period, or Kind=Line";
             }
 
-            foreach (var entry in series)
+            if (FindLineWithoutTotal(series) is { } entry)
             {
-                if (entry.Kind != HistoryChartSeriesKind.Line || !entry.HasHistory)
-                {
-                    continue;
-                }
-
-                var isKnown = PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var name);
-                if (!isKnown || !PropertyHistoryChartModel.IsTotalOffered(name, entry.IsCumulative, entry.Unit))
-                {
-                    var shown = isKnown ? PropertyHistoryChartModel.GetAggregationLabel(name) : "the automatic aggregation";
-                    return $"Series '{entry.Label}' shows {shown}, which Kind '{kind}' cannot draw: " +
-                        "use Delta for a counter or Integral for a power, or Kind=Line";
-                }
+                var shown = PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var name)
+                    ? PropertyHistoryChartModel.GetAggregationLabel(name)
+                    : "the automatic aggregation";
+                return $"Series '{entry.Label}' shows {shown}, which Kind '{kind}' cannot draw: " +
+                    "use Delta for a counter or Integral for a power, or Kind=Line";
             }
         }
 
@@ -407,6 +425,26 @@ internal static partial class HistoryChartSeriesResolver
 
         PropertyHistoryChartModel.ChartPeriod? period = PropertyHistoryChartModel.TryGetPeriod(bucket, out var chartPeriod) ? chartPeriod : null;
         return new PropertyHistoryDialogSettings(span, period, string.IsNullOrEmpty(series.Aggregation) ? null : series.Aggregation);
+    }
+
+    // The first recorded line that shows no total per bucket, or null.
+    private static HistoryChartSeriesInfo? FindLineWithoutTotal(IReadOnlyList<HistoryChartSeriesInfo> series)
+    {
+        foreach (var entry in series)
+        {
+            if (entry.Kind != HistoryChartSeriesKind.Line || !entry.HasHistory)
+            {
+                continue;
+            }
+
+            if (!PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var name) ||
+                !PropertyHistoryChartModel.IsTotalOffered(name, entry.IsCumulative, entry.Unit))
+            {
+                return entry;
+            }
+        }
+
+        return null;
     }
 
     // Same order as GetDisplayName, reusing the metadata that Resolve already looked up.
