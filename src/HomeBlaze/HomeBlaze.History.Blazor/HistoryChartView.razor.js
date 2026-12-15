@@ -88,7 +88,7 @@ export function followPlot(lines, alignBands) {
 function isPlaced(lines) {
     const chart = lines.querySelector('svg');
     const viewBox = chart?.viewBox.baseVal;
-    if (!viewBox || !chart.querySelector('.mud-charts-timeseries-series path, .mud-charts-bar-series path')) {
+    if (!viewBox || !chart.querySelector('.mud-charts-timeseries-series path, .mud-charts-bar-series path, .mud-charts-stackedbar-series path')) {
         return false;
     }
 
@@ -107,7 +107,7 @@ function isPlaced(lines) {
 // newest one. A label that is hidden keeps its text, which the tooltip of its bars shows.
 function thinBarLabels(lines) {
     const chart = lines.querySelector('svg');
-    if (!chart?.querySelector('.mud-charts-bar-series')) {
+    if (!chart?.querySelector('.mud-charts-bar-series, .mud-charts-stackedbar-series')) {
         return;
     }
 
