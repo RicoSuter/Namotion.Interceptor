@@ -182,14 +182,15 @@ public class HomeBlazeMemberTagProviderTests
     }
 
     [Fact]
-    public void WhenTheTagsAreDeclared_ThenAccessControlIsTheOnlyOptInTag()
+    public void WhenTheTagsAreDeclared_ThenSecretAndAccessControlAreTheOptInTags()
     {
         // Act
         var optOutTags = _provider.OptOutTags;
         var optInTags = _provider.OptInTags;
 
         // Assert
-        Assert.Equal<string>([MemberTags.AccessControl], optInTags);
+        Assert.Equal<string>([MemberTags.Secret, MemberTags.AccessControl], optInTags);
+        Assert.DoesNotContain(MemberTags.Secret, optOutTags);
         Assert.DoesNotContain(MemberTags.AccessControl, optOutTags);
         Assert.Equal<string>(MemberTags.All, [.. optOutTags, .. optInTags]);
     }
