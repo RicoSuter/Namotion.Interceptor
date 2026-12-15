@@ -375,7 +375,7 @@ public class SunSpecDeviceIntegrationTests
         await AsyncTestHelpers.WaitUntilAsync(() => !host.Device.IsConnected, WaitTimeout, message: "The device should notice the lost connection.");
         server.Start((1, CreateSolarEdgeChain()));
 
-        // Assert: the connector retries every RetryTime (10 s by default).
+        // Assert: the device reconnects after the first reconnect delay (10 s by default).
         await AsyncTestHelpers.WaitUntilAsync(() => host.Device.IsConnected, TimeSpan.FromSeconds(60), message: "The device should reconnect.");
         Assert.Same(inverter, GetInverter(host.Device));
     }

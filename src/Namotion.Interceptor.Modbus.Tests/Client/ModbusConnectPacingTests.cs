@@ -17,7 +17,6 @@ namespace Namotion.Interceptor.Modbus.Tests.Client;
 public partial class ModbusConnectPacingTests
 {
     private static readonly TimeSpan Delay = TimeSpan.FromHours(1);
-    private static readonly TimeSpan ShortBound = TimeSpan.FromMilliseconds(300);
 
     [InterceptorSubject]
     public partial class PacedDevice : IModbusDiscovery
@@ -164,7 +163,7 @@ public partial class ModbusConnectPacingTests
             // Assert: polls read other addresses, so the discovery reads at addresses 0 and 1 tell the connects apart.
             await AsyncTestHelpers.WaitUntilAsync(() => CountDiscoveryRequests(server, 0) == 2);
             var exception = await Record.ExceptionAsync(() =>
-                AsyncTestHelpers.WaitUntilAsync(() => CountDiscoveryRequests(server, 1) == 2, ShortBound));
+                AsyncTestHelpers.WaitUntilAsync(() => CountDiscoveryRequests(server, 1) == 2, ModbusRequestAssertions.ShortBound));
             Assert.IsType<TimeoutException>(exception);
             await AdvanceUntilAsync(clock, () => CountDiscoveryRequests(server, 1) == 2);
         }

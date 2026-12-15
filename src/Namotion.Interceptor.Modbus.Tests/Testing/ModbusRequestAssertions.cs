@@ -4,7 +4,10 @@ namespace Namotion.Interceptor.Modbus.Tests.Testing;
 
 internal static class ModbusRequestAssertions
 {
-    private static readonly TimeSpan ShortBound = TimeSpan.FromMilliseconds(300);
+    /// <summary>
+    /// The time a check that something does not happen waits.
+    /// </summary>
+    public static readonly TimeSpan ShortBound = TimeSpan.FromMilliseconds(300);
 
     /// <summary>
     /// Asserts that the request count of the server stays at <paramref name="count"/> for a short time and, when given,
