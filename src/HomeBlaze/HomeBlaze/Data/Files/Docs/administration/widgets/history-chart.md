@@ -16,8 +16,8 @@ Shows the recorded history of properties in one chart: numbers as lines, areas o
 | `Aggregation` | `TimeWeightedAverage` (or `Average`), `SampleAverage`, `Minimum`, `Maximum`, `Sum`, `StandardDeviation`, `Last`, `First`, `Count`, `Delta` or `Integral` | Automatic | How the values in a bucket become one point of a line or one bar, see [Aggregations](#aggregations) |
 | `Kind` | `Auto`, `Line`, `Area`, `Bar` or `StackedBar` | `Auto` | How the lines are drawn, see [Kinds](#kinds). A band ignores it |
 | `ShowValues` | Yes or no | `false` | Labels each bar with its value, or each stack with its total. Only when the chart draws bars, also with `Kind=Auto`, and not with `Compact` |
-| `AxisMinimum` | Number | None | The value the value axis reaches down to at least. The axis grows where a value, or the 0 of bars and areas, lies below it, so nothing is cut off. In the unit the property is recorded in, see [Axis range](#axis-range). Below `AxisMaximum`, and not below 0 with side-by-side bars |
-| `AxisMaximum` | Number | None | The value the value axis reaches up to at least. The axis grows where a value lies above it. In the unit of `AxisMinimum` |
+| `AxisMinimum` | Number | None | The value the value axis reaches down to at least, in the unit the property is recorded in. Below `AxisMaximum`, and not below 0 with side-by-side bars, see [Axis range](#axis-range) |
+| `AxisMaximum` | Number | None | The value the value axis reaches up to at least, in the unit of `AxisMinimum`, see [Axis range](#axis-range) |
 | `Height` | Whole number above 0 | `300` | The height of the lines in pixels. The lines fill the width of the chart, and on a narrow screen they get lower to stay at least twice as wide as high |
 | `MinHeight` | Whole number above 0 | None | The lowest the lines get in pixels, up to `Height`. In a narrow place, such as a cell of a [GridLayout](grid-layout.md), the lines then stay this high instead of getting as low as half their width |
 | `RefreshInterval` | Time span up to a day, for example `00:05:00` | `00:01:00` | How often the chart queries again at most while its values change, see [Refresh](#behavior-and-limits) |
@@ -241,7 +241,7 @@ A line shows a **total per bucket** when its aggregation is `Delta` of a counter
 
 `AxisMinimum` and `AxisMaximum` set the range the value axis shows at least, also on a compact chart; the history dialog keeps its own axis. Either one alone is fine, the other end then follows the values.
 
-- **Grows, never clips**: A value outside the range grows the axis to hold it. Bars, stacks and areas still reach to 0, so `AxisMinimum=10` on bars starts at 0, and a negated bar below 0 still reaches down. With `Kind=Bar`, also when `Kind=Auto` draws bars, the axis reaches down only to the lowest bar, so an `AxisMinimum` below 0 is an error there; `Kind=StackedBar` takes it.
+- **Grows, never clips**: A value outside the range grows the axis to hold it. Bars, stacks and areas still reach to 0, so `AxisMinimum=10` on bars starts at 0, and a negated bar below 0 still reaches down. Side-by-side bars, with `Kind=Bar` or drawn by `Kind=Auto`, reach down only to their lowest bar, so an `AxisMinimum` below 0 is an error there; `Kind=StackedBar` takes it.
 - **Unit**: The unit the property is recorded in, such as W, Wh or °C, and a percent from 0 to 100. Bars in Wh labeled in kWh still take Wh: `AxisMaximum=20000` reaches to 20 kWh, and the labels are in kWh even while every bar is below 1000 Wh.
 
 ## Buckets
