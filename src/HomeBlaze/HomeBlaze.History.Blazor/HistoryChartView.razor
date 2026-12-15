@@ -807,6 +807,8 @@
         var starts = PropertyHistoryChartModel.GetBucketStarts(data.From, data.To, bucket);
         var hasPoint = false;
         var seriesValues = new double[data.Lines.Count][];
+        var minimum = 0.0;
+        var maximum = 0.0;
         for (var lineIndex = 0; lineIndex < data.Lines.Count; lineIndex++)
         {
             var line = data.Lines[lineIndex];
@@ -826,7 +828,10 @@
 
                     if (startIndex < starts.Count && starts[startIndex] == point.Timestamp)
                     {
-                        values[startIndex] = point.Number!.Value * line.Sign;
+                        var value = point.Number!.Value * line.Sign;
+                        values[startIndex] = value;
+                        minimum = Math.Min(minimum, value);
+                        maximum = Math.Max(maximum, value);
                     }
                 }
             }
@@ -839,22 +844,9 @@
             return;
         }
 
-        var minimum = 0.0;
-        var maximum = 0.0;
         if (IsStacked)
         {
             (minimum, maximum) = HistoryChartAxis.GetStackRange(seriesValues);
-        }
-        else
-        {
-            foreach (var values in seriesValues)
-            {
-                foreach (var value in values)
-                {
-                    minimum = Math.Min(minimum, value);
-                    maximum = Math.Max(maximum, value);
-                }
-            }
         }
 
         // All lines have one unit, see HistoryChartSeriesResolver.FindArgumentError, which is scaled to the largest bar,
@@ -879,12 +871,14 @@
         {
             var line = data.Lines[lineIndex];
             var values = seriesValues[lineIndex];
-            Scale(values, factor);
-
-            // Added in the order of the series, as MudChart adds the value label of a stack, so both read the same.
-            for (var index = 0; index < totals.Length; index++)
+            for (var index = 0; index < values.Length; index++)
             {
-                totals[index] += values[index];
+                values[index] *= factor;
+                if (IsStacked)
+                {
+                    // Added in the order of the series, as MudChart adds the value label of a stack, so both read the same.
+                    totals[index] += values[index];
+                }
             }
 
             chartSeries.Add(new ChartSeries<double>
@@ -934,14 +928,6 @@
         _barSeries = chartSeries;
         _chartSeries = chartSeries;
         BuildOptions();
-    }
-
-    private static void Scale(double[] values, double factor)
-    {
-        for (var index = 0; index < values.Length; index++)
-        {
-            values[index] *= factor;
-        }
     }
 
     // A new instance, because the chart draws again only for other options.
@@ -1020,10 +1006,10 @@
         }
 
         // MudChart has no lowest value to suggest, but reaches down to the lowest stack of every series, also of an
-        // invisible one, which lowers every stack by the headroom.
+        // invisible one.
         if (_barSeries is not null)
         {
-            _chartSeries = minimum < _valueMinimum ? [.. _barSeries, CreateLowestStackSeries(minimum)] : _barSeries;
+            _chartSeries = minimum < _valueMinimum ? [.. _barSeries, CreateHeadroomSeries(minimum)] : _barSeries;
         }
 
         var options = CreateBarOptions<StackedBarChartOptions>(valueAxis, suggestedMaximum, showValues);
@@ -1052,8 +1038,8 @@
         };
     }
 
-    // An invisible series that lowers every stack by the headroom, so the lowest one reaches the minimum.
-    private ChartSeries<double> CreateLowestStackSeries(double minimum)
+    // An invisible series of `minimum - _valueMinimum` in every bucket.
+    private ChartSeries<double> CreateHeadroomSeries(double minimum)
     {
         var values = new double[_barTotals.Length];
         Array.Fill(values, minimum - _valueMinimum);

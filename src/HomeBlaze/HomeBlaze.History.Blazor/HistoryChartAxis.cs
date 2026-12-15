@@ -200,25 +200,11 @@ internal static class HistoryChartAxis
     internal static (double Minimum, double Maximum) GetStackRange(IReadOnlyList<double[]> seriesValues)
     {
         var bucketCount = seriesValues.Count > 0 ? seriesValues[0].Length : 0;
-        var positive = new double[bucketCount];
-        var negative = new double[bucketCount];
         foreach (var values in seriesValues)
         {
             if (values.Length != bucketCount)
             {
                 throw new ArgumentException("Every series needs one value per bucket.", nameof(seriesValues));
-            }
-
-            for (var index = 0; index < bucketCount; index++)
-            {
-                if (values[index] > 0)
-                {
-                    positive[index] += values[index];
-                }
-                else if (values[index] < 0)
-                {
-                    negative[index] += values[index];
-                }
             }
         }
 
@@ -226,8 +212,23 @@ internal static class HistoryChartAxis
         var maximum = 0.0;
         for (var index = 0; index < bucketCount; index++)
         {
-            minimum = Math.Min(minimum, negative[index]);
-            maximum = Math.Max(maximum, positive[index]);
+            var positive = 0.0;
+            var negative = 0.0;
+            foreach (var values in seriesValues)
+            {
+                var value = values[index];
+                if (value > 0)
+                {
+                    positive += value;
+                }
+                else if (value < 0)
+                {
+                    negative += value;
+                }
+            }
+
+            minimum = Math.Min(minimum, negative);
+            maximum = Math.Max(maximum, positive);
         }
 
         return (minimum, maximum);
