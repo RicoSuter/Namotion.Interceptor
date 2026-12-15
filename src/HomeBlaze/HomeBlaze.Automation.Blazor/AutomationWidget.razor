@@ -57,9 +57,14 @@
             };
         }
 
-        if (Permissions.Read(automation, static automation => automation.CurrentState, null) is not { } state)
+        if (!Permissions.TryRead(automation, static automation => automation.CurrentState, out var currentState))
         {
-            return Permissions.CanRead(automation, nameof(Automation.CurrentState)) ? "No current state" : null;
+            return null;
+        }
+
+        if (currentState is not { } state)
+        {
+            return "No current state";
         }
 
         return Permissions.Read(automation, static automation => automation.StateEnteredAt, null) is { } since

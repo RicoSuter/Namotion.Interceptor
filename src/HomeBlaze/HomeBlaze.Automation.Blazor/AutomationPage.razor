@@ -58,11 +58,11 @@
                            data-testid="automation-edit">Edit</MudButton>
             </div>
         </MudStack>
-        @if (Permissions.CanRead(automation, nameof(Automation.Roles)))
+        @if (Permissions.TryRead(automation, static automation => automation.Roles, out var roles))
         {
             <div class="flex-shrink-0">
                 <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="automation-roles">
-                    Roles: @(automation.Roles.Length == 0 ? "none" : string.Join(", ", automation.Roles))
+                    Roles: @(roles.Length == 0 ? "none" : string.Join(", ", roles))
                 </MudText>
                 @* The error names the roles and depends on the rules, so it needs both. *@
                 @if (Permissions.CanRead(automation, nameof(Automation.Rules)) && GetRolesError(automation) is { } rolesError)
