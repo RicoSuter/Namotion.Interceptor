@@ -7,7 +7,8 @@ namespace Namotion.Interceptor.Modbus.Client.Transport;
 /// <summary>
 /// One Modbus TCP connection serving one read at a time: a <see cref="ReadAsync"/> started while another is in flight
 /// throws <see cref="InvalidOperationException"/>. <see cref="Dispose"/> may be called concurrently to abort an
-/// in-flight read or to end the pause of a read waiting to send, which then throws <see cref="ObjectDisposedException"/>.
+/// in-flight read or to end the pause of a read waiting to send; a read whose pause is ended this way throws
+/// <see cref="ObjectDisposedException"/>.
 /// </summary>
 /// <remarks>
 /// A reply is matched to its request by transaction ID; replies with another transaction ID, such as late replies to
