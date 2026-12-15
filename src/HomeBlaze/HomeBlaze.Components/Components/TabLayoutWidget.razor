@@ -8,7 +8,7 @@
 
 @{
     // Read once per render and never kept: a reload assigns a new array.
-    var tabs = GetShownTabs();
+    var tabs = GetReadableTabs();
     var position = GetPosition();
 }
 
@@ -126,7 +126,7 @@
     };
 
     // A tab the roles hide is neither named nor rendered.
-    private Tab[] GetShownTabs() => Permissions.GetVisible(Layout?.Tabs ?? []);
+    private Tab[] GetReadableTabs() => Permissions.GetReadable(Layout?.Tabs ?? []);
 
     protected override void OnParametersSet()
     {
@@ -146,7 +146,7 @@
     // The reload that adds a tab can render the layout before the selection learns the new tab, or after.
     private void OnSelectionChanged()
     {
-        if (ShowPendingTab(GetShownTabs()))
+        if (ShowPendingTab(GetReadableTabs()))
         {
             _ = InvokeAsync(StateHasChanged);
         }

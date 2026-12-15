@@ -5,7 +5,7 @@
 @if (Subject is BluelinkAccount account)
 {
     // A value the roles hide is left out, and a vehicle they hide is not counted.
-    global::HomeBlaze.Abstractions.ServiceStatus? status = Permissions.TryRead(account, static account => account.Status, out var shownStatus) ? shownStatus : null;
+    global::HomeBlaze.Abstractions.ServiceStatus? status = Permissions.TryRead(account, static account => account.Status, out var readableStatus) ? readableStatus : null;
     var vehicles = Permissions.TryReadSubjects(account, static account => account.Vehicles, out var shownVehicles) ? $"{shownVehicles.Count()} vehicle(s)" : null;
     var requests = Permissions.TryRead(account, static account => account.RequestsToday, out var requestCount) &&
         Permissions.TryRead(account, static account => account.DailyRequestLimit, out var limit)

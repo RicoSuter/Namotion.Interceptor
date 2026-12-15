@@ -42,7 +42,7 @@ public class StorageMetadataQueryTests : StorageTestBase
     {
         // Arrange
         var storage = await ConnectWithTaggedDeviceAndChannelAsync();
-        var permissions = new TestUserPermissions { NotVisible = [.. GetSubjects<MetadataTestChannel>()] };
+        var permissions = new TestUserPermissions { NotReadable = [.. GetSubjects<MetadataTestChannel>()] };
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -114,7 +114,7 @@ public class StorageMetadataQueryTests : StorageTestBase
     {
         // Arrange
         var storage = await ConnectWithTaggedDeviceAndChannelAsync();
-        var permissions = new TestUserPermissions { NotVisible = [.. GetSubjects<MetadataTestDevice>()] };
+        var permissions = new TestUserPermissions { NotReadable = [.. GetSubjects<MetadataTestDevice>()] };
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -147,7 +147,7 @@ public class StorageMetadataQueryTests : StorageTestBase
         WriteFile("Docs/Readme.md", "# Readme");
         var storage = await ConnectAsync();
         var hidden = storage.Children["Shelly"];
-        var permissions = new TestUserPermissions { NotVisible = [hidden] };
+        var permissions = new TestUserPermissions { NotReadable = [hidden] };
 
         // Act
         var order = storage.GetOrder(permissions);
@@ -165,7 +165,7 @@ public class StorageMetadataQueryTests : StorageTestBase
         var storage = await ConnectAsync();
         var folder = Assert.IsType<VirtualFolder>(storage.Children["Docs"]);
         var hidden = folder.Children["Shelly"];
-        var permissions = new TestUserPermissions { NotVisible = [hidden] };
+        var permissions = new TestUserPermissions { NotReadable = [hidden] };
 
         // Act
         var order = folder.GetOrder(permissions);

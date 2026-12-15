@@ -56,7 +56,7 @@ public sealed class ShellyDeviceEditComponentTests : WidgetAccessTestBase
         var device = Attach(new ShellyDevice(new TestHttpClientFactory(), NullLogger<ShellyDevice>.Instance) { HostAddress = "192.168.1.20" });
         device.PhaseNettedEnergyScript = new ShellyScript("Phase netted energy") { StatusMessage = "phase-status" };
         device.BluetoothRelayScript = new ShellyScript("Bluetooth relay") { StatusMessage = "relay-status" };
-        Permissions.NotVisible.Add(device.PhaseNettedEnergyScript);
+        Permissions.NotReadable.Add(device.PhaseNettedEnergyScript);
 
         // Act
         var rendered = Render<ShellyDeviceEditComponent>(parameters => parameters.Add(component => component.Subject, device));

@@ -23,7 +23,7 @@ public static class SubjectPathResolverExtensions
     /// <param name="style">Path style (Canonical or Route).</param>
     /// <param name="relativeTo">Base subject for relative paths.</param>
     /// <param name="permissions">The permissions of the viewer.</param>
-    public static IInterceptorSubject? ResolveVisibleSubject(
+    public static IInterceptorSubject? ResolveReadableSubject(
         this SubjectPathResolver resolver,
         string path,
         PathStyle style,
@@ -32,14 +32,14 @@ public static class SubjectPathResolverExtensions
         resolver.ResolveSubject(path, style, relativeTo, permissions) is { } subject && permissions.CanRead(subject) ? subject : null;
 
     /// <summary>
-    /// Gets the first path to the subject that leads to it for the viewer, see <see cref="ResolveVisibleSubject"/>, so that an
+    /// Gets the first path to the subject that leads to it for the viewer, see <see cref="ResolveReadableSubject"/>, so that an
     /// address shown to the viewer never names a branch the roles hide; null when there is none.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>
     /// <param name="subject">The subject.</param>
     /// <param name="style">Path style (Canonical or Route).</param>
     /// <param name="permissions">The permissions of the viewer.</param>
-    public static string? GetVisiblePath(
+    public static string? GetReadablePath(
         this SubjectPathResolver resolver,
         IInterceptorSubject subject,
         PathStyle style,
@@ -47,7 +47,7 @@ public static class SubjectPathResolverExtensions
     {
         foreach (var path in resolver.GetPaths(subject, style))
         {
-            if (ReferenceEquals(resolver.ResolveVisibleSubject(path, style, relativeTo: null, permissions), subject))
+            if (ReferenceEquals(resolver.ResolveReadableSubject(path, style, relativeTo: null, permissions), subject))
             {
                 return path;
             }

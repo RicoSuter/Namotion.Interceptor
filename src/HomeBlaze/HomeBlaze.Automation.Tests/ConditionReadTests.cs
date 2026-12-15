@@ -109,8 +109,8 @@ public class ConditionReadTests
         var emailPreview = AutomationPreview.Evaluate(host.Automation, "notify", email, FixedPermissions.Unrestricted);
         var namePreview = AutomationPreview.Evaluate(host.Automation, "notify", name, FixedPermissions.Unrestricted);
         var rendered = AutomationPreview.Render(host.Automation, "notify", template, FixedPermissions.Unrestricted);
-        var emailTarget = AutomationPreview.ResolveVisibleTarget(host.Automation, "notify", EmailPath, FixedPermissions.Unrestricted);
-        var nameTarget = AutomationPreview.ResolveVisibleTarget(host.Automation, "notify", DisplayNamePath, FixedPermissions.Unrestricted);
+        var emailTarget = AutomationPreview.ResolveReadableTarget(host.Automation, "notify", EmailPath, FixedPermissions.Unrestricted);
+        var nameTarget = AutomationPreview.ResolveReadableTarget(host.Automation, "notify", DisplayNamePath, FixedPermissions.Unrestricted);
         var test = host.Rule("notify").TestNow(FixedPermissions.Unrestricted);
 
         // Assert

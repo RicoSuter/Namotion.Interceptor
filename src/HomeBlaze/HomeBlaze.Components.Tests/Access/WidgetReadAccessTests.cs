@@ -16,7 +16,7 @@ namespace HomeBlaze.Components.Tests.Access;
 /// </summary>
 public sealed partial class WidgetReadAccessTests : WidgetAccessTestBase
 {
-    private const string Text = "VISIBLE-VALUE-4410";
+    private const string Text = "READABLE-VALUE-4410";
     private const string PathPlaceholder = "{path}";
 
     private const string LayoutReason = "Pure layout: it shows the widgets inside it and binds no path.";
@@ -140,7 +140,7 @@ public sealed partial class WidgetReadAccessTests : WidgetAccessTestBase
     {
         // Arrange
         var widget = _graph.CreateWidget(widgetType, WidgetTestGraph.PathOf(nameof(AccessTestDevice.Text)));
-        Permissions.NotVisible.Add(widget);
+        Permissions.NotReadable.Add(widget);
 
         // Act
         var hidden = _graph.RenderWidget(widget).Markup;
@@ -327,7 +327,7 @@ public sealed partial class WidgetReadAccessTests : WidgetAccessTestBase
         Assert.Contains(Text, rendered.Markup);
 
         // Act
-        Permissions.NotVisible.Add(widget);
+        Permissions.NotReadable.Add(widget);
         Permissions.RaiseChanged();
 
         // Assert
@@ -340,7 +340,7 @@ public sealed partial class WidgetReadAccessTests : WidgetAccessTestBase
         // Arrange
         var path = WidgetTestGraph.PathOf(nameof(AccessTestDevice.Lock));
         var shown = RenderReference(path);
-        Permissions.NotVisible.Add(_graph.Device.Lock!);
+        Permissions.NotReadable.Add(_graph.Device.Lock!);
 
         // Act
         var hidden = RenderReference(path);
@@ -355,7 +355,7 @@ public sealed partial class WidgetReadAccessTests : WidgetAccessTestBase
     public void WhenATableListsASubjectTheViewerMayNotSee_ThenItHasNoRowForIt()
     {
         // Arrange
-        Permissions.NotVisible.Add(_graph.Device.Devices[0]);
+        Permissions.NotReadable.Add(_graph.Device.Devices[0]);
         var table = _graph.CreateWidget(typeof(SubjectTable), WidgetTestGraph.PathOf(nameof(AccessTestDevice.Devices)));
 
         // Act
@@ -374,7 +374,7 @@ public sealed partial class WidgetReadAccessTests : WidgetAccessTestBase
         var tile = (ValueTile)_graph.CreateWidget(typeof(ValueTile), WidgetTestGraph.PathOf(nameof(AccessTestDevice.Text)));
         tile.Label = "Owner {{ subject }}";
         var shown = _graph.RenderWidget(tile).Markup;
-        Permissions.NotVisible.Add(_graph.Device);
+        Permissions.NotReadable.Add(_graph.Device);
 
         // Act
         var hidden = _graph.RenderWidget(tile).Markup;
@@ -396,7 +396,7 @@ public sealed partial class WidgetReadAccessTests : WidgetAccessTestBase
         hiddenTab.Title = "Secret tab";
         layout.Tabs = [shownTab, hiddenTab];
         _graph.Device.Widget = layout;
-        Permissions.NotVisible.Add(hiddenTab);
+        Permissions.NotReadable.Add(hiddenTab);
 
         // Act
         var rendered = _graph.RenderWidget(layout);
@@ -421,7 +421,7 @@ public sealed partial class WidgetReadAccessTests : WidgetAccessTestBase
         Assert.Contains("Secret tab", rendered.Markup);
 
         // Act
-        Permissions.NotVisible.Add(hiddenTab);
+        Permissions.NotReadable.Add(hiddenTab);
         Permissions.RaiseChanged();
 
         // Assert
@@ -440,7 +440,7 @@ public sealed partial class WidgetReadAccessTests : WidgetAccessTestBase
         hiddenPanel.Title = "Secret panel";
         layout.Panels = [shownPanel, hiddenPanel];
         _graph.Device.Widget = layout;
-        Permissions.NotVisible.Add(hiddenPanel);
+        Permissions.NotReadable.Add(hiddenPanel);
 
         // Act
         var rendered = _graph.RenderWidget(layout);
@@ -457,7 +457,7 @@ public sealed partial class WidgetReadAccessTests : WidgetAccessTestBase
         var host = _graph.CreateSubject<HostSystem>();
         _graph.Device.Widget = host;
         var shown = _graph.RenderWidget(host).Markup;
-        Permissions.NotVisible.Add(host.Process);
+        Permissions.NotReadable.Add(host.Process);
 
         // Act
         var hidden = _graph.RenderWidget(host).Markup;

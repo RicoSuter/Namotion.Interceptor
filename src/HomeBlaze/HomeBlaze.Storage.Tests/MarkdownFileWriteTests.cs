@@ -1144,7 +1144,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         WriteFile("Plant.md", PageWithLayout);
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
-        var permissions = new TestUserPermissions { NotVisible = [.. markdown.Children.Values.OfType<Samples.Motor>()] };
+        var permissions = new TestUserPermissions { NotReadable = [.. markdown.Children.Values.OfType<Samples.Motor>()] };
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync(oldText, newText, permissions, CancellationToken.None));
