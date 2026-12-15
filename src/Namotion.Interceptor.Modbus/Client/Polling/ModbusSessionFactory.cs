@@ -42,9 +42,10 @@ internal sealed class ModbusSessionFactory
         _logger.LogInformation("Connecting to Modbus server at {Host}:{Port}.", _configuration.Host, _configuration.Port);
 
         var connection = await ModbusConnection.ConnectAsync(
-            _configuration.Host, _configuration.Port, _configuration.RequestTimeout, TimeProvider.System, cancellationToken).ConfigureAwait(false);
+            _configuration.Host, _configuration.Port, _configuration.RequestTimeout, _configuration.TimeProvider, cancellationToken).ConfigureAwait(false);
         try
         {
+            connection.RequestDelay = _configuration.ConnectRequestDelay;
             var excludedProperties = await DiscoverAsync(connection, cancellationToken).ConfigureAwait(false);
             var bindings = ModbusRegisterResolver.Resolve(_subject, _configuration.UnitId, excludedProperties);
 
