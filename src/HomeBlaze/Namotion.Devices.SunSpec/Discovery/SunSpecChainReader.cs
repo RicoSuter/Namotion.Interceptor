@@ -27,6 +27,8 @@ internal sealed record SunSpecChain(int MarkerAddress, IReadOnlyList<SunSpecChai
 
 /// <summary>
 /// Searches the "SunS" marker at the addresses the SunSpec specification allows and walks the model chain behind it.
+/// The walk reads the registers of each model and the header after it, and appends that header to the last body read
+/// when the read stays within <see cref="MaximumRegistersPerRead"/>, so it takes about one request per model.
 /// </summary>
 internal static class SunSpecChainReader
 {
@@ -111,14 +113,15 @@ internal static class SunSpecChainReader
     }
 
     // Every model advances the address by at least its two header registers and the next header read must end within
-    // the maximum span, so the walk terminates and the total allocation is bounded by the span.
+    // the maximum span, so the walk terminates and the total allocation is bounded by the span. The last body chunk
+    // carries the next header when it has room for it, so the registers read are the same as with separate header reads.
     private static async Task<IReadOnlyList<SunSpecChainEntry>> ReadModelsAsync(SunSpecRegisterReader read, int markerAddress, CancellationToken cancellationToken)
     {
         var models = new List<SunSpecChainEntry>();
         var address = markerAddress + 2;
+        var header = await ReadHeaderAsync(read, address, cancellationToken).ConfigureAwait(false);
         while (true)
         {
-            var header = await ReadHeaderAsync(read, address, cancellationToken).ConfigureAwait(false);
             if (header is null || header[0] == EndModelId)
             {
                 return models;
@@ -148,16 +151,41 @@ internal static class SunSpecChainReader
             var registers = new ushort[length + 2];
             registers[0] = header[0];
             registers[1] = header[1];
-            for (var offset = 2; offset < registers.Length; offset += MaximumRegistersPerRead)
-            {
-                var count = Math.Min(MaximumRegistersPerRead, registers.Length - offset);
-                var block = await ReadRequiredAsync(read, address + offset, count, cancellationToken).ConfigureAwait(false);
-                block.CopyTo(registers, offset);
-            }
+            var nextHeader = await ReadBodyAsync(read, address, registers, cancellationToken).ConfigureAwait(false);
 
             models.Add(new SunSpecChainEntry(header[0], address, length, registers));
             address = end;
+            header = nextHeader ?? await ReadHeaderAsync(read, address, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    // Fills the registers behind the ID and length registers in chunks. Returns the header after the model when the last
+    // chunk had room to carry it and the device answered that read, otherwise null.
+    private static async Task<ushort[]?> ReadBodyAsync(SunSpecRegisterReader read, int address, ushort[] registers, CancellationToken cancellationToken)
+    {
+        for (var offset = 2; offset < registers.Length; offset += MaximumRegistersPerRead)
+        {
+            var count = Math.Min(MaximumRegistersPerRead, registers.Length - offset);
+            var isLast = offset + count == registers.Length;
+            if (isLast && count + 2 <= MaximumRegistersPerRead)
+            {
+                var combined = await read(address + offset, count + 2, cancellationToken).ConfigureAwait(false);
+                if (combined is not null)
+                {
+                    EnsureCount(combined, address + offset, count + 2);
+                    combined.AsSpan(0, count).CopyTo(registers.AsSpan(offset));
+                    return combined[count..];
+                }
+
+                // A device that rejects a read past the body, such as one with only the end register, gets the body
+                // and the header separately.
+            }
+
+            var body = await ReadRequiredAsync(read, address + offset, count, cancellationToken).ConfigureAwait(false);
+            body.CopyTo(registers, offset);
+        }
+
+        return null;
     }
 
     // Returns the ID and length registers, or null for an end model without a length register.

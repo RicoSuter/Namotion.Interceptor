@@ -130,6 +130,119 @@ public class SunSpecChainReaderTests
         Assert.Equal((50000, 2), reads[0]);
     }
 
+    [Fact]
+    public async Task WhenModelsAreRead_ThenEachBodyIsReadTogetherWithTheNextHeader()
+    {
+        // Arrange
+        var chain = new SunSpecTestChain().AddModel(1).AddModel(103);
+        var reads = new List<(int Address, int Count)>();
+
+        // Act
+        var result = await SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), CancellationToken.None);
+
+        // Assert
+        Assert.Equal([(40000, 2), (40002, 2), (40004, 68), (40072, 52)], reads);
+        Assert.Equal(new[] { 1, 103 }, result.Chain!.Models.Select(model => model.ModelId));
+        Assert.Equal(40002, result.Chain.Models[0].Address);
+        Assert.Equal(66, result.Chain.Models[0].Length);
+        Assert.Equal(40002 + 68, result.Chain.Models[1].Address);
+        Assert.Equal(52, result.Chain.Models[1].Registers.Length);
+    }
+
+    [Fact]
+    public async Task WhenABodyIsLongerThan125Registers_ThenTheNextHeaderIsAppendedToItsLastChunk()
+    {
+        // Arrange
+        var chain = new SunSpecTestChain().AddModel(1, length: 200);
+        var reads = new List<(int Address, int Count)>();
+
+        // Act
+        var result = await SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), CancellationToken.None);
+
+        // Assert
+        Assert.Equal([(40000, 2), (40002, 2), (40004, 125), (40129, 77)], reads);
+        Assert.Equal(202, Assert.Single(result.Chain!.Models).Registers.Length);
+    }
+
+    [Theory]
+    [InlineData(124)]
+    [InlineData(125)]
+    public async Task WhenTheLastBodyChunkHasMoreThan123Registers_ThenTheNextHeaderIsReadAlone(int length)
+    {
+        // Arrange
+        var chain = new SunSpecTestChain().AddModel(1, length: length);
+        var reads = new List<(int Address, int Count)>();
+
+        // Act
+        var result = await SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), CancellationToken.None);
+
+        // Assert
+        Assert.Equal([(40000, 2), (40002, 2), (40004, length), (40004 + length, 2)], reads);
+        Assert.Equal(length + 2, Assert.Single(result.Chain!.Models).Registers.Length);
+    }
+
+    [Fact]
+    public async Task WhenAModelHasLengthZero_ThenTheNextHeaderIsReadAlone()
+    {
+        // Arrange
+        var chain = new SunSpecTestChain().AddModel(1, length: 0).AddModel(103);
+        var reads = new List<(int Address, int Count)>();
+
+        // Act
+        var result = await SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), CancellationToken.None);
+
+        // Assert
+        Assert.DoesNotContain(reads, read => read.Count == 0);
+        Assert.Equal([(40000, 2), (40002, 2), (40004, 2), (40006, 52)], reads);
+        Assert.Equal(new[] { 1, 103 }, result.Chain!.Models.Select(model => model.ModelId));
+    }
+
+    [Fact]
+    public async Task WhenTheDeviceImplementsOnlyTheEndRegister_ThenTheCombinedReadFallsBackAndTheChainEnds()
+    {
+        // Arrange
+        var chain = new SunSpecTestChain().AddModel(1).AddModel(103);
+        var endAddress = chain.NextAddress;
+        var reads = new List<(int Address, int Count)>();
+        var inner = InMemoryRegisters.CreateReader(chain);
+        SunSpecRegisterReader reader = (address, count, cancellationToken) =>
+        {
+            reads.Add((address, count));
+            return address + count > endAddress + 1 ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
+        };
+
+        // Act
+        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(new[] { 1, 103 }, result.Chain!.Models.Select(model => model.ModelId));
+        Assert.Equal(
+            [(40000, 2), (40002, 2), (40004, 68), (40072, 52), (40072, 50), (endAddress, 2), (endAddress, 1)],
+            reads);
+    }
+
+    [Fact]
+    public async Task WhenTheChainIsWalked_ThenTheAddressesReadAreExactlyThoseOfTheModelWalk()
+    {
+        // Arrange
+        var chain = new SunSpecTestChain().AddModel(1).AddModel(103, length: 0).AddModel(103, length: 124).AddModel(103, length: 200);
+        var reads = new List<(int Address, int Count)>();
+
+        // Act
+        var result = await SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), CancellationToken.None);
+
+        // Assert
+        var expected = new HashSet<int> { 40000, 40001 };
+        foreach (var model in result.Chain!.Models)
+        {
+            expected.UnionWith(Enumerable.Range(model.Address, model.Length + 2));
+        }
+
+        expected.UnionWith([chain.NextAddress, chain.NextAddress + 1]);
+        var actual = reads.SelectMany(read => Enumerable.Range(read.Address, read.Count)).ToList();
+        Assert.Equal(expected.Order(), actual.Order());
+    }
+
     [Theory]
     [InlineData(new[] { 40000, 50000, 0 })]
     [InlineData(new[] { 50000 })]
@@ -262,7 +375,7 @@ public class SunSpecChainReaderTests
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), CancellationToken.None));
-        Assert.Equal(40070, reads.Max(read => read.Address));
+        Assert.Equal(40071, reads.Max(read => read.Address + read.Count - 1));
     }
 
     [Fact]
@@ -282,7 +395,7 @@ public class SunSpecChainReaderTests
         Assert.Equal(302, Assert.Single(result.Chain!.Models).Registers.Length);
         Assert.All(reads, read => Assert.InRange(read.Count, 1, 125));
 
-        var chunks = reads.Where(read => read.Address is >= 40004 and < 40304).ToList();
+        var chunks = reads.Where(read => read.Address is >= 40004 and < 40306).ToList();
         Assert.True(chunks.Count > 1);
         var nextAddress = 40004;
         foreach (var chunk in chunks)
@@ -291,7 +404,8 @@ public class SunSpecChainReaderTests
             nextAddress += chunk.Count;
         }
 
-        Assert.Equal(40304, nextAddress);
+        // The last chunk carries the header of the next model.
+        Assert.Equal(40306, nextAddress);
     }
 
     [Fact]
@@ -343,7 +457,7 @@ public class SunSpecChainReaderTests
         var endAddress = chain.NextAddress;
         var inner = InMemoryRegisters.CreateReader(chain);
         SunSpecRegisterReader reader = (address, count, cancellationToken)
-            => address == endAddress && count == 2 ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
+            => address + count > endAddress + 1 ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
 
         // Act
         var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
@@ -360,7 +474,7 @@ public class SunSpecChainReaderTests
         var endAddress = chain.NextAddress;
         var inner = InMemoryRegisters.CreateReader(chain);
         SunSpecRegisterReader reader = (address, count, cancellationToken)
-            => address == endAddress ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
+            => address + count > endAddress ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, CancellationToken.None));
@@ -373,7 +487,7 @@ public class SunSpecChainReaderTests
         var chain = new SunSpecTestChain().AddModel(1).AddModel(103);
         var inner = InMemoryRegisters.CreateReader(chain);
         SunSpecRegisterReader reader = (address, count, cancellationToken)
-            => address == 40070 && count == 2 ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
+            => address <= 40070 && address + count > 40070 && count > 1 ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, CancellationToken.None));
@@ -400,7 +514,7 @@ public class SunSpecChainReaderTests
         var chain = new SunSpecTestChain().AddModel(1).AddModel(103);
         var inner = InMemoryRegisters.CreateReader(chain);
         SunSpecRegisterReader reader = (address, count, cancellationToken)
-            => address == 40070 ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
+            => address <= 40070 && address + count > 40070 ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, CancellationToken.None));
