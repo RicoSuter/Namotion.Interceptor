@@ -14,7 +14,7 @@ The whole model on one page:
 - **[Built-in roles](#built-in-roles)**: `reader` and `operator`.
 - **[Administrator](#administrator)**: a setting of a user, which counts only for signed-in people and is never conferred by a role.
 - **[Custom roles](#custom-roles)**: allow and deny rules that select members by path, type and tag, and include other roles.
-- **[Opt-in tags](#opt-in-tags)**: `unfiltered`, `agent-chat` and `access-control` keep a few members closed until a role names the tag.
+- **[Opt-in tags](#opt-in-tags)**: `secret`, `unfiltered`, `agent-chat` and `access-control` keep a few members closed until a role names the tag.
 - **[Five rules](#five-rules)** say how these combine, and the **[system rules](#system-rules)** apply on top of every role.
 - **[Narrowing checklist](#narrowing-checklist)**: what a role with deny rules also needs.
 
@@ -339,10 +339,11 @@ A role has these settings, each optional. Roles are added, renamed and deleted w
 
 ## Opt-in Tags
 
-Most members are open to the built-in roles and to every allow rule that selects them, and deny rules narrow them. A few members show data that deny rules cannot narrow, such as log entries of every subject, or let whoever uses them act as someone else, such as the chat of an agent. They carry an opt-in tag and stay closed until a role names that tag: an allow rule covers a member with an opt-in tag only when the rule names the tag in its tags. Naming the path or the type of the member is not enough, and neither is a rule without selectors, so no built-in role covers such a member. Deny rules are not affected: a deny rule matches such a member as any other. A full administrator is allowed these members as every other. A member carries at most one opt-in tag.
+Most members are open to the built-in roles and to every allow rule that selects them, and deny rules narrow them. A few members show data that deny rules cannot narrow, such as log entries of every subject, let whoever uses them act as someone else, such as the chat of an agent, or hold a secret. They carry an opt-in tag and stay closed until a role names that tag: an allow rule covers a member with an opt-in tag only when the rule names the tag in its tags. Naming the path or the type of the member is not enough, and neither is a rule without selectors, so no built-in role covers such a member. Deny rules are not affected: a deny rule matches such a member as any other. A full administrator is allowed these members as every other. A member carries at most one opt-in tag.
 
 | Opt-in tag | Members | Grant |
 |------------|---------|-------|
+| `secret` | Every configuration property marked as secret, such as a password or an API key | None: the [system rules](#system-rules) deny reading a secret and its history to everyone and writing it without the setting "Administrator", so an allow rule that names `secret` changes nothing. A full administrator writes a secret through a masked input |
 | `unfiltered` | `Get Recent Logs` and `Get Recent Events` of the host system, whose entries are not filtered by roles, see [Unfiltered Queries](#unfiltered-queries) | The starter role `log-reader`: allow `read` and `execute` on the tag `unfiltered`, see [Log Reader](#log-reader) |
 | `agent-chat` | Every member of an agent that is not configuration: the chat operation, `New Conversation`, `Run Now`, `Last Analysis`, the status and activity values and the metadata of the agent, see [Who May Chat With an Agent](#who-may-chat-with-an-agent) | The starter role `agent-chat`: allow `read` and `execute` on the tag `agent-chat`, optionally only with the path `Agents/House Assistant/**`, see [Agent Chat](#agent-chat) |
 | `access-control` | Every member of the `Authorization` subject, of its roles and of its users: the roles, their rules, the users, their roles, settings and states, for reading | The starter role `security-auditor`: allow `read` on the tag `access-control`, see [Security Auditor](#security-auditor) |
