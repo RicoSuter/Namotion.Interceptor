@@ -27,6 +27,7 @@ Values the device does not implement are shown as empty, and so are registers be
 | Port | 502 | Modbus TCP port; SolarEdge uses 1502 |
 | Unit IDs | 1 | Comma-separated Modbus unit IDs, 1 to 247 |
 | Polling Interval | 10 s | 1 s to 1 h |
+| Connect Request Delay | 100 ms | 0 to 1000 ms; pause between requests while connecting (discovery and initial load), 0 turns it off |
 | Model Definitions Folder | data directory `SunSpec/Models` | SunSpec JSON files for models without a built-in class |
 | Blocks | none | Vendor blocks to read, see [Vendor Blocks](#vendor-blocks) |
 | Log register dump | off | Logs all registers of the chain when it is discovered |
@@ -94,6 +95,7 @@ Enable "Log register dump" to log the raw registers of every model in the chain.
 - Modbus TCP must be enabled by the installer in SetApp (Site Communication, Modbus TCP). The port is 1502.
 - After enabling it, connect within about 2 minutes the first time.
 - SolarEdge accepts only one Modbus TCP client at a time. A refused connection usually means another client (another home automation system, an energy manager, the installer app) is connected. A refused connection backs off (see [Reconnect Delay](#reconnect-delay)), so another client that briefly holds the only connection can keep HomeBlaze away for up to 10 minutes after the connection is free again. Keep other clients off the inverter.
+- Connecting at full speed made a Nexis inverter stop discharging its battery for about 17 seconds. That is why the connect is paced by default: see Connect Request Delay in [Configuration](#configuration).
 - Meters connected to the inverter appear as their own logical devices.
 - Battery data outside the SunSpec models (the SolarEdge battery registers at 0xE100 and 0xE200) is read with a [vendor block](#vendor-blocks), which you enable yourself.
 

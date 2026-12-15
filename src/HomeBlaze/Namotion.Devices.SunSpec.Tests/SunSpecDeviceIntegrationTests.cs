@@ -144,6 +144,20 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
+    public async Task WhenConnectRequestDelayIsSet_ThenTheInverterIsStillRead()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.ConnectRequestDelay = TimeSpan.FromMilliseconds(20));
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, message: "The inverter should be read.");
+    }
+
+    [Fact]
     public async Task WhenValueAndScaleFactorChangeTogether_ThenNoTornValueIsPublished()
     {
         // Arrange

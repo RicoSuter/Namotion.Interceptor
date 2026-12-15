@@ -23,6 +23,33 @@ public class SunSpecDeviceTests
     }
 
     [Fact]
+    public void WhenTheDeviceIsCreated_ThenConnectRequestDelayIs100Milliseconds()
+    {
+        // Act
+        var device = new SunSpecDevice(NullLogger<SunSpecDevice>.Instance);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromMilliseconds(100), device.ConnectRequestDelay);
+    }
+
+    [Theory]
+    [InlineData(-5, 0)]
+    [InlineData(0, 0)]
+    [InlineData(50, 50)]
+    [InlineData(5000, 1000)]
+    public void WhenConnectRequestDelayIsOutOfRange_ThenItIsClamped(int configuredMilliseconds, int expectedMilliseconds)
+    {
+        // Arrange
+        var device = TestHost.CreateAttachedDevice();
+
+        // Act
+        device.ConnectRequestDelay = TimeSpan.FromMilliseconds(configuredMilliseconds);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromMilliseconds(expectedMilliseconds), device.GetEffectiveConnectRequestDelay());
+    }
+
+    [Fact]
     public void WhenNameIsSet_ThenNameIsTheTitle()
     {
         // Arrange

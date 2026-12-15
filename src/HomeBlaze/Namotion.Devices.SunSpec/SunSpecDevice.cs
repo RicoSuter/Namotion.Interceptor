@@ -50,6 +50,16 @@ public partial class SunSpecDevice :
     /// </summary>
     public const int MaximumPollingIntervalSeconds = 3600;
 
+    /// <summary>
+    /// The minimum <see cref="ConnectRequestDelay"/> in milliseconds; 0 turns the pause off.
+    /// </summary>
+    public const int MinimumConnectRequestDelayMilliseconds = 0;
+
+    /// <summary>
+    /// The maximum <see cref="ConnectRequestDelay"/> in milliseconds; longer delays are lowered to it.
+    /// </summary>
+    public const int MaximumConnectRequestDelayMilliseconds = 1000;
+
     // Bridges the ID and length registers between models and pad registers; a SunSpec map is contiguous.
     internal const int MaximumRegisterGap = 2;
 
@@ -227,6 +237,14 @@ public partial class SunSpecDevice :
     public partial TimeSpan PollingInterval { get; set; }
 
     /// <summary>
+    /// Gets or sets the pause between requests while connecting (discovery and the initial load), limited to
+    /// <see cref="MinimumConnectRequestDelayMilliseconds"/> and <see cref="MaximumConnectRequestDelayMilliseconds"/>
+    /// milliseconds; polls are never paced.
+    /// </summary>
+    [Configuration]
+    public partial TimeSpan ConnectRequestDelay { get; set; }
+
+    /// <summary>
     /// Gets or sets the folder with additional SunSpec model definitions (SunSpec JSON) for models without a built-in
     /// class. A relative path starts at the data directory; <c>null</c> means "SunSpec/Models" in the data directory.
     /// </summary>
@@ -285,6 +303,7 @@ public partial class SunSpecDevice :
         Port = 502;
         UnitIds = [1];
         PollingInterval = TimeSpan.FromSeconds(10);
+        ConnectRequestDelay = TimeSpan.FromMilliseconds(100);
         ModelDefinitionsPath = null;
         IsRegisterDumpEnabled = false;
         Blocks = [];
@@ -462,6 +481,16 @@ public partial class SunSpecDevice :
     {
         var maximum = TimeSpan.FromSeconds(MaximumPollingIntervalSeconds);
         return TimeSpan.FromTicks(Math.Clamp(PollingInterval.Ticks, MinimumPollingInterval.Ticks, maximum.Ticks));
+    }
+
+    /// <summary>
+    /// Gets the configured <see cref="ConnectRequestDelay"/>, limited to its minimum and maximum.
+    /// </summary>
+    internal TimeSpan GetEffectiveConnectRequestDelay()
+    {
+        var minimum = TimeSpan.FromMilliseconds(MinimumConnectRequestDelayMilliseconds);
+        var maximum = TimeSpan.FromMilliseconds(MaximumConnectRequestDelayMilliseconds);
+        return TimeSpan.FromTicks(Math.Clamp(ConnectRequestDelay.Ticks, minimum.Ticks, maximum.Ticks));
     }
 
     /// <summary>
@@ -784,6 +813,7 @@ public partial class SunSpecDevice :
                         Port = Port,
                         UnitId = unitIds[0],
                         PollingInterval = pollingInterval,
+                        ConnectRequestDelay = GetEffectiveConnectRequestDelay(),
                         RequestTimeout = RequestTimeout,
                         MaximumRegisterGap = MaximumRegisterGap,
                         MaximumUnreadCycles = GetMaximumUnreadCycles(pollingInterval, valueExpiry)
