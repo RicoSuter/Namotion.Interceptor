@@ -102,6 +102,20 @@ internal static class MatterServerJson
         return payloads;
     }
 
+    public static IReadOnlyList<MatterThreadCredentialSummary> ReadThreadCredentials(JsonElement result)
+    {
+        var thread = new List<MatterThreadCredentialSummary>();
+        foreach (var entry in result.GetProperty("thread").EnumerateArray())
+        {
+            thread.Add(new MatterThreadCredentialSummary(
+                entry.GetProperty("id").GetString() ?? "",
+                entry.TryGetProperty("networkName", out var networkName) ? networkName.GetString() : null,
+                entry.TryGetProperty("extPanId", out var extendedPanId) ? extendedPanId.GetString() : null));
+        }
+
+        return thread;
+    }
+
     private static MatterOnboardingPayload ReadOnboardingPayload(JsonElement payload) => new(
         payload.GetProperty("setup_pin_code").GetUInt32(),
         payload.TryGetProperty("discriminator", out var discriminator) ? discriminator.GetUInt16() : null,
