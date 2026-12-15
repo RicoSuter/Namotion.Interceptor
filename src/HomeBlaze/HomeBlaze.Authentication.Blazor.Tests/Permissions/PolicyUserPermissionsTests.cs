@@ -224,7 +224,7 @@ public class PolicyUserPermissionsTests
     [Fact]
     public async Task WhenAPersonWithoutTheFlagIsAllowedEveryActionOnUsers_ThenTheyAdministerNothing()
     {
-        // Arrange: reader shows the authorization and the storage, whose operations run only where they are readable
+        // Arrange: reader lets the person read the authorization and the storage, whose operations run only where they are readable
         await using var graph = await PermissionsTestGraph.CreateAsync(
             roles: [BuiltInRoles.ReaderName, UserManagerRole.Name], customRoles: [UserManagerRole]);
         var userRoles = (await graph.AddUserAsync("kid")).TryGetRegisteredSubject()!.TryGetProperty("Roles")!;

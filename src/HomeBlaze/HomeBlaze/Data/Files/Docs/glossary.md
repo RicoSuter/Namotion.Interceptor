@@ -279,7 +279,7 @@ A named set of allow and deny rules that select members by path, type and tag. T
 A setting of a user that lets a signed-in person do everything except what a deny rule or a system rule takes away. No role makes anybody an administrator. See [Administrator](administration/authorization.md#administrator).
 
 ### Opt-in Tag
-A tag that keeps its members closed until an allow rule names it: `unfiltered`, `agent-chat` and `access-control`. See [Opt-in Tags](administration/authorization.md#opt-in-tags).
+A tag that keeps its members closed until an allow rule names it: `secret`, `unfiltered`, `agent-chat` and `access-control`. See [Opt-in Tags](administration/authorization.md#opt-in-tags).
 
 ### System Rule
 A deny rule that applies on top of every role, selected by the kind of principal. See [System Rules](administration/authorization.md#system-rules).

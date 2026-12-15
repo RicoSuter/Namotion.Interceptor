@@ -30,7 +30,7 @@ public sealed class UnreadableLimitAccessTests : WidgetAccessTestBase
     [InlineData(typeof(Gauge), false, "40")]
     [InlineData(typeof(Progress), true, "50")]
     [InlineData(typeof(Progress), false, "40")]
-    public void WhenTheLimitOfAPercentIsHidden_ThenTheWidgetShowsItInTheRangeOfAPercent(Type widgetType, bool isReadable, string expectedPercent)
+    public void WhenTheLimitOfAPercentIsNotReadable_ThenTheWidgetShowsItInTheRangeOfAPercent(Type widgetType, bool isReadable, string expectedPercent)
     {
         // Arrange
         AddLimit(nameof(AccessTestDevice.Level), KnownAttributes.Maximum, 0.8, isReadable);
@@ -47,7 +47,7 @@ public sealed class UnreadableLimitAccessTests : WidgetAccessTestBase
     [InlineData(typeof(Gauge))]
     [InlineData(typeof(Progress))]
     [InlineData(typeof(Slider))]
-    public void WhenALimitOfANumberIsHidden_ThenTheWidgetNeedsARangeAsWithoutTheLimit(Type widgetType)
+    public void WhenALimitOfANumberIsNotReadable_ThenTheWidgetNeedsARangeAsWithoutTheLimit(Type widgetType)
     {
         // Arrange
         AddLimit(nameof(AccessTestDevice.Speed), KnownAttributes.Minimum, 0, isReadable: true);
@@ -62,7 +62,7 @@ public sealed class UnreadableLimitAccessTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public void WhenALimitOfANumberIsHidden_ThenAControlShowsTheValueWithoutASlider()
+    public void WhenALimitOfANumberIsNotReadable_ThenAControlShowsTheValueWithoutASlider()
     {
         // Arrange
         AddLimit(nameof(AccessTestDevice.Speed), KnownAttributes.Minimum, 0, isReadable: true);
@@ -79,7 +79,7 @@ public sealed class UnreadableLimitAccessTests : WidgetAccessTestBase
     [Theory]
     [InlineData(typeof(Gauge))]
     [InlineData(typeof(Progress))]
-    public void WhenTheWidgetHasItsOwnLimit_ThenTheHiddenOneChangesNothing(Type widgetType)
+    public void WhenTheWidgetHasItsOwnLimit_ThenTheUnreadableOneChangesNothing(Type widgetType)
     {
         // Arrange
         AddLimit(nameof(AccessTestDevice.Speed), KnownAttributes.Minimum, 0, isReadable: true);
@@ -97,21 +97,21 @@ public sealed class UnreadableLimitAccessTests : WidgetAccessTestBase
     [InlineData(typeof(Slider), KnownAttributes.Maximum)]
     [InlineData(typeof(Control), KnownAttributes.Minimum)]
     [InlineData(typeof(Control), KnownAttributes.Maximum)]
-    public async Task WhenTheLimitOfAPercentIsHidden_ThenTheSliderIsDisabledAndWritesNothing(Type widgetType, string hiddenLimit)
+    public async Task WhenTheLimitOfAPercentIsNotReadable_ThenTheSliderIsDisabledAndWritesNothing(Type widgetType, string unreadableLimit)
     {
         // Arrange
-        AddLimit(nameof(AccessTestDevice.Level), KnownAttributes.Minimum, 0.2, isReadable: hiddenLimit != KnownAttributes.Minimum);
-        AddLimit(nameof(AccessTestDevice.Level), KnownAttributes.Maximum, 0.8, isReadable: hiddenLimit != KnownAttributes.Maximum);
+        AddLimit(nameof(AccessTestDevice.Level), KnownAttributes.Minimum, 0.2, isReadable: unreadableLimit != KnownAttributes.Minimum);
+        AddLimit(nameof(AccessTestDevice.Level), KnownAttributes.Maximum, 0.8, isReadable: unreadableLimit != KnownAttributes.Maximum);
 
         // Act
         var rendered = Render(widgetType, nameof(AccessTestDevice.Level));
-        await ReleaseAsync(rendered, hiddenLimit == KnownAttributes.Minimum ? 0 : 100);
+        await ReleaseAsync(rendered, unreadableLimit == KnownAttributes.Minimum ? 0 : 100);
 
         // Assert
         var slider = rendered.FindComponent<MudSlider<double>>();
         Assert.True(slider.Instance.Disabled);
         Assert.Single(rendered.FindAll($"[title='{AccessDeniedTexts.Tooltip}']"));
-        Assert.Equal(hiddenLimit == KnownAttributes.Minimum ? (0, 80) : (20, 100), (slider.Instance.Min, slider.Instance.Max));
+        Assert.Equal(unreadableLimit == KnownAttributes.Minimum ? (0, 80) : (20, 100), (slider.Instance.Min, slider.Instance.Max));
         Assert.Equal(0.4, _graph.Device.Level);
     }
 
@@ -136,7 +136,7 @@ public sealed class UnreadableLimitAccessTests : WidgetAccessTestBase
     [Theory]
     [InlineData(typeof(Slider), 0.4)]
     [InlineData(typeof(Control), 0.8)]
-    public async Task WhenALimitIsHiddenAfterTheSliderWasRendered_ThenNoValueOutsideItIsWritten(Type widgetType, double expectedLevel)
+    public async Task WhenALimitBecomesUnreadableAfterTheSliderWasRendered_ThenNoValueOutsideItIsWritten(Type widgetType, double expectedLevel)
     {
         // Arrange: a slider finds out that the limit is hidden, a control still writes inside the limit it was rendered with.
         var limit = AddLimit(nameof(AccessTestDevice.Level), KnownAttributes.Maximum, 0.8, isReadable: true);

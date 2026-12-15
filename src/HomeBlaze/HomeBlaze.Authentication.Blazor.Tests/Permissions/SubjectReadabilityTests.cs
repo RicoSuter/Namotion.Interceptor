@@ -9,10 +9,10 @@ using Xunit;
 namespace HomeBlaze.Authentication.Blazor.Tests.Permissions;
 
 /// <summary>
-/// Whether a subject is shown and whether a member may be read follow changes of the roles and of the graph, although the
+/// Whether a subject and a member may be read follows changes of the roles and of the graph, although the
 /// answers are remembered.
 /// </summary>
-public class ShownSubjectsTests
+public class SubjectReadabilityTests
 {
     // Reads everything but what is below /Hidden.
     private static readonly AuthorizationRole NoHiddenRole = new()
@@ -31,12 +31,12 @@ public class ShownSubjectsTests
     };
 
     [Fact]
-    public async Task WhenTheRolesOfThePersonAreReduced_ThenASubjectShownBeforeIsHidden()
+    public async Task WhenTheRolesOfThePersonAreReduced_ThenASubjectReadableBeforeIsNotReadable()
     {
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.ReaderName], customRoles: [NoDeviceRole]);
         var device = graph.Device.TryGetRegisteredSubject()!;
-        var shownBefore = graph.Permissions.CanRead(device);
+        var readableBefore = graph.Permissions.CanRead(device);
         var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         graph.Permissions.Changed += () => changed.TrySetResult();
 
@@ -44,13 +44,13 @@ public class ShownSubjectsTests
         await graph.SetRolesAsync([NoDeviceRole.Name]);
 
         // Assert
-        Assert.True(shownBefore);
+        Assert.True(readableBefore);
         await changed.Task.WaitAsync(TestTimeouts.Default);
         Assert.False(graph.Permissions.CanRead(device));
     }
 
     [Fact]
-    public async Task WhenAShownSubjectMovesBelowADeniedPath_ThenItIsHidden()
+    public async Task WhenAReadableSubjectMovesBelowADeniedPath_ThenItIsNotReadable()
     {
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [NoHiddenRole.Name], customRoles: [NoHiddenRole]);
@@ -58,7 +58,7 @@ public class ShownSubjectsTests
         graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Hidden"] = hidden };
         var device = graph.Device;
         var registeredDevice = device.TryGetRegisteredSubject()!;
-        var shownBefore = graph.Permissions.CanRead(registeredDevice);
+        var readableBefore = graph.Permissions.CanRead(registeredDevice);
 
         // Act
         hidden.Children = new Dictionary<string, IInterceptorSubject> { ["Device"] = device };
@@ -67,18 +67,18 @@ public class ShownSubjectsTests
         graph.Root.Children = children;
 
         // Assert
-        Assert.True(shownBefore);
+        Assert.True(readableBefore);
         Assert.False(graph.Permissions.CanRead(registeredDevice));
     }
 
     [Fact]
-    public async Task WhenAShownSubjectIsKeptUnderTheKeyOfADeniedPath_ThenItIsHidden()
+    public async Task WhenAReadableSubjectIsKeptUnderTheKeyOfADeniedPath_ThenItIsNotReadable()
     {
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [NoHiddenRole.Name], customRoles: [NoHiddenRole]);
         var device = graph.Device;
         var registeredDevice = device.TryGetRegisteredSubject()!;
-        var shownBefore = graph.Permissions.CanRead(registeredDevice);
+        var readableBefore = graph.Permissions.CanRead(registeredDevice);
 
         // Act
         var children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children);
@@ -87,13 +87,13 @@ public class ShownSubjectsTests
         graph.Root.Children = children;
 
         // Assert
-        Assert.True(shownBefore);
+        Assert.True(readableBefore);
         Assert.Same(registeredDevice, device.TryGetRegisteredSubject());
         Assert.False(graph.Permissions.CanRead(registeredDevice));
     }
 
     [Fact]
-    public async Task WhenAHiddenSubjectMovesOutOfTheDeniedPath_ThenItIsShown()
+    public async Task WhenAnUnreadableSubjectMovesOutOfTheDeniedPath_ThenItIsReadable()
     {
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [NoHiddenRole.Name], customRoles: [NoHiddenRole]);
@@ -103,14 +103,14 @@ public class ShownSubjectsTests
         children.Remove("Device");
         graph.Root.Children = children;
         var registeredDevice = device.TryGetRegisteredSubject()!;
-        var shownBefore = graph.Permissions.CanRead(registeredDevice);
+        var readableBefore = graph.Permissions.CanRead(registeredDevice);
 
         // Act
         graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Device"] = device };
         hidden.Children = new Dictionary<string, IInterceptorSubject>();
 
         // Assert
-        Assert.False(shownBefore);
+        Assert.False(readableBefore);
         Assert.True(graph.Permissions.CanRead(registeredDevice));
     }
 
