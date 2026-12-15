@@ -95,7 +95,7 @@ public static class AutomationTargets
 
         return permissions.CanRead(member.Parent)
             ? GetRoleRefusal(path, member, permissions, isWrite)
-            : $"{path} is not readable to the roles of the automation";
+            : $"{path} is on a subject that the roles of the automation may not read";
     }
 
     // Checked before the roles, so that the refusal says the actual reason; the system rules deny most of these as well.
@@ -201,7 +201,7 @@ public static class AutomationTargets
         return decision.IsAllowed ? $"{path}: the automation may not act on it" : $"{path}: no role of the automation allows {verb} it";
     }
 
-    // Also the refusal of a target that is not readable, so that it tells nothing more than one that does not resolve.
+    // Also the refusal of a target on a subject that is not readable, so that it tells nothing more than one that does not resolve.
     internal static string DescribeMissing(string path, bool isWrite) => isWrite ? $"No property at {path}" : $"No operation at {path}";
 
     private static string DescribeRolesError(string error) => $"the roles of the automation cannot be used: {error}";
