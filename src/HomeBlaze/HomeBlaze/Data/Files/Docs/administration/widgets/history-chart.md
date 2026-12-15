@@ -14,7 +14,7 @@ Shows the recorded history of properties in one chart: numbers as lines, areas o
 | `Range` | `1h`, `6h`, `24h`, `7d`, `30d`, `90d` or `1y` (365 days) | `24h` | The time span that ends now. With a calendar bucket, also one that `Auto` picks for bars, it starts at the start of a period, see [Buckets](#buckets) |
 | `Bucket` | `Auto`, `Raw`, `1s`, `10s`, `60s`, `5m`, `10m`, `15m`, `1h`, `4h`, `6h`, `12h`, `24h`, `day`, `week` or `month` | `Auto` | The interval that one point of a line or one bar stands for, see [Buckets](#buckets) |
 | `Aggregation` | `TimeWeightedAverage` (or `Average`), `SampleAverage`, `Minimum`, `Maximum`, `Sum`, `StandardDeviation`, `Last`, `First`, `Count`, `Delta` or `Integral` | Automatic | How the values in a bucket become one point of a line or one bar, see [Aggregations](#aggregations) |
-| `Kind` | `Auto`, `Line`, `Area`, `Bar` or `StackedBar` | `Auto` | How the lines are drawn, see [Kinds](#kinds). `Auto` draws bars when every line shows a total, and lines otherwise. A band ignores it |
+| `Kind` | `Auto`, `Line`, `Area`, `Bar` or `StackedBar` | `Auto` | How the lines are drawn, see [Kinds](#kinds). A band ignores it |
 | `ShowValues` | Yes or no | `false` | Labels each bar with its value, or each stack with its total. Only when the chart draws bars, also with `Kind=Auto`, and not with `Compact` |
 | `Height` | Whole number above 0 | `300` | The height of the lines in pixels. The lines fill the width of the chart, and on a narrow screen they get lower to stay at least twice as wide as high |
 | `MinHeight` | Whole number above 0 | None | The lowest the lines get in pixels, up to `Height`. In a narrow place, such as a cell of a [GridLayout](grid-layout.md), the lines then stay this high instead of getting as low as half their width |
@@ -209,13 +209,11 @@ A line shows a **total per bucket** when its aggregation is `Delta` of a counter
 
 | Kind | Draws | Needs |
 |------|-------|-------|
-| `Auto` | `Bar` when the bucket is not `Raw` and every recorded line shows a total, otherwise `Line`. Bands and series without history do not count | Nothing |
+| `Auto` | `Bar` when the bucket is not `Raw` and every recorded line, at least one, shows a total, otherwise `Line`. Bands and series without history do not count | Nothing |
 | `Line` | One line per series, one point per bucket, also for totals | Nothing |
 | `Area` | Lines like `Line`, each filled down to 0 | Nothing |
 | `Bar` | One group per bucket with one bar per series | A bucket other than `Raw` and a total on every recorded line, otherwise an error |
 | `StackedBar` | One stack per bucket, the first series at the bottom and each next one on top | Like `Bar` |
-
-`Auto` picks from the series like `Bucket=Auto` picks from the range, and draws bars for the same totals as the history dialog.
 
 - **Bars**: The newest bar holds the current period so far and grows with every refresh. The value axis reaches from 0, down as well for a bar below 0, and names the unit scaled to the largest bar or stack, for example kWh for bars in Wh. The tooltip of a bar names its value, its series and its period.
 - **Stacks**: Values above 0 reach up from 0 and values below 0, such as those of a negated series, down from it, each side on its own. A segment whose value is 0 or missing is left out. The value axis spans the lowest to the highest stack. The tooltip of a segment also names the total of its stack: all its segments added with their sign.
