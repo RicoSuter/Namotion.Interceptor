@@ -161,7 +161,7 @@ else
             return;
         }
 
-        // Checked here as well, as the limit can have been hidden since the slider was rendered.
+        // Checked here as well, as the limit can have become unreadable since the slider was rendered.
         if (range.HasUnreadableLimit)
         {
             _resetKey = new object();

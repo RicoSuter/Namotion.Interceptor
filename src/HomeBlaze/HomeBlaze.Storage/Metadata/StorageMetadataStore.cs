@@ -77,7 +77,7 @@ internal sealed class StorageMetadataStore
 
     /// <summary>
     /// Sets the order of a folder of the storage or of its root, whose names must be children that
-    /// <paramref name="permissions"/> show: see <see cref="MetadataStoreExtensions.SetOrderAsync"/>.
+    /// <paramref name="permissions"/> may read: see <see cref="MetadataStoreExtensions.SetOrderAsync"/>.
     /// </summary>
     public Task WriteOrderAsync(IInterceptorSubject folder, string[] names, IUserPermissions permissions, CancellationToken cancellationToken)
         => WriteMetadataAsync(folder, null, () =>
@@ -94,7 +94,7 @@ internal sealed class StorageMetadataStore
         }, orderPermissions: null, cancellationToken);
 
     // The values are made on the worker, so that values that depend on the tree are those of the tree they are written for.
-    // An order in them may name only the children that orderPermissions show, and the hidden children keep their slots;
+    // An order in them may name only the children that orderPermissions may read, and the unreadable children keep their slots;
     // without orderPermissions, the order was built for the folder already and is written as given.
     private async Task WriteMetadataAsync(
         IInterceptorSubject subject, string? propertyName, Func<JsonElement> getValues, IUserPermissions? orderPermissions, CancellationToken cancellationToken)

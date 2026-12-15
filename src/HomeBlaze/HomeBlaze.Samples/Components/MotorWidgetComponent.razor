@@ -14,7 +14,7 @@
 @if (Subject is Motor motor)
 {
     // A value the roles hide is left out, with the bar, the colors and the alerts that follow it, or renders as missing.
-    MotorStatus? status = Permissions.TryRead(motor, static motor => motor.Status, out var readableStatus) ? readableStatus : null;
+    MotorStatus? status = Permissions.TryRead(motor, static motor => motor.Status, out var shownStatus) ? shownStatus : null;
     int? currentSpeed = Permissions.TryRead(motor, static motor => motor.CurrentSpeed, out var shownCurrentSpeed) ? shownCurrentSpeed : null;
     int? targetSpeed = Permissions.TryRead(motor, static motor => motor.TargetSpeed, out var shownTargetSpeed) ? shownTargetSpeed : null;
     var temperature = Permissions.Read(motor, static motor => motor.Temperature, null);

@@ -130,7 +130,7 @@ internal static class ValueRangeResolver
         property?.GetStateMetadata()?.Unit == StateUnit.Percent;
 
     // An attribute that external sources provide can hold anything, and a value that is no finite number is ignored. One
-    // the viewer may not read counts as hidden whatever it holds, as its value must not be read.
+    // the viewer may not read counts as unreadable whatever it holds, as its value must not be read.
     private static double? ReadNumberAttribute(
         RegisteredSubjectProperty? property, string attributeName, IUserPermissions permissions, ref bool hasUnreadableLimit)
     {

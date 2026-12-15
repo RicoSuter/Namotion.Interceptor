@@ -11,7 +11,7 @@
     // A value the roles hide is left out, and a rule they hide is neither counted nor part of the headline.
     var path = PathResolver.GetPath(automation, PathStyle.Canonical);
     var title = Permissions.Read(automation, static automation => automation.Title, null) ?? "Automation";
-    ServiceStatus? status = Permissions.TryRead(automation, static automation => automation.Status, out var readableStatus) ? readableStatus : null;
+    ServiceStatus? status = Permissions.TryRead(automation, static automation => automation.Status, out var shownStatus) ? shownStatus : null;
     var statusMessage = Permissions.Read(automation, static automation => automation.StatusMessage, null);
     var headline = AutomationSummary.GetHeadline(status, statusMessage, GetRuleStatuses(automation));
     <MudPaper Class="pa-3" data-testid="automation-widget">

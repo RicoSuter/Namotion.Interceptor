@@ -11,7 +11,7 @@ namespace HomeBlaze.AI.Blazor;
 /// </summary>
 internal static class AgentToolOptions
 {
-    /// <summary>The warning for an agent with a web tool whose roles only read members without an opt-in tag.</summary>
+    /// <summary>The warning for an agent with a web tool whose roles only read, leaving out the opt-in tag <c>secret</c>, which nobody reads.</summary>
     public const string ReadingWarning =
         "This agent reads the web. Text from the web can make it send what it reads out, for example in a fetched address; " +
         "give it only the roles it needs to read.";

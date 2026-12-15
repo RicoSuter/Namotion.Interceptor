@@ -919,9 +919,9 @@ public partial class FluentStorageContainer :
     /// <summary>
     /// Sets metadata of a subject in this storage, or of one of its properties, for agents: see
     /// <see cref="SetMetadataAsync(IInterceptorSubject, string?, JsonElement, CancellationToken)"/>. A subject that a
-    /// storage inside this one holds is written by that storage. The caller must be shown the subject, may read the
-    /// property it names, and may write the metadata, see <see cref="IUserPermissions.CanWriteMetadata"/>; an order in the
-    /// metadata of a folder may name only the children the caller is shown.
+    /// storage inside this one holds is written by that storage. The caller must be allowed to read the subject and the
+    /// property it names and to write the metadata, see <see cref="IUserPermissions.CanWriteMetadata"/>; an order in the
+    /// metadata of a folder may name only the children the caller may read.
     /// </summary>
     /// <param name="path">The path of the subject relative to this storage, empty for the storage itself.</param>
     /// <param name="property">The name of a property of the subject, or null for the subject.</param>
@@ -929,7 +929,7 @@ public partial class FluentStorageContainer :
     /// <param name="permissions">The permissions of the caller.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="ArgumentException">
-    /// The path is null or leads to no subject the caller is shown, the values are no JSON object, or the write is
+    /// The path is null or leads to no subject the caller may read, the values are no JSON object, or the write is
     /// refused; the message says why.
     /// </exception>
     [Operation(Title = "Set Metadata", Description = StorageMetadataMethods.SetMetadataDescription, Position = 3)]
@@ -939,7 +939,7 @@ public partial class FluentStorageContainer :
         => StorageMetadataMethods.RunAsync(() => MetadataStore.SetMetadataAsync(path, property, values, permissions, cancellationToken));
 
     /// <summary>
-    /// Finds the subjects and properties in this storage whose metadata the reader may read and, as the reader is shown
+    /// Finds the subjects and properties in this storage whose metadata the reader may read and, as the reader reads
     /// it, matches every filter that is given, for agents: see <see cref="MetadataSearch.Search"/>.
     /// </summary>
     /// <param name="tag">A tag in the tags of the metadata, or null.</param>
@@ -960,7 +960,7 @@ public partial class FluentStorageContainer :
     }
 
     /// <summary>
-    /// Gets the names of the children of this storage that the reader is shown, in the order in which they are shown,
+    /// Gets the names of the children of this storage that the reader may read, in the order in which they are shown,
     /// for agents.
     /// </summary>
     /// <param name="permissions">The permissions of the reader.</param>
@@ -972,7 +972,7 @@ public partial class FluentStorageContainer :
     /// <summary>
     /// Sets the order of the children of this storage, for agents: see
     /// <see cref="MetadataStoreExtensions.SetOrderAsync"/>. The caller must be allowed to write the metadata of this
-    /// storage, and each name must be a child the caller is shown.
+    /// storage, and each name must be a child the caller may read.
     /// </summary>
     /// <param name="names">The names of the children to show first.</param>
     /// <param name="permissions">The permissions of the caller.</param>

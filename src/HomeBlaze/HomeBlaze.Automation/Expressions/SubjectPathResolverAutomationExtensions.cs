@@ -109,8 +109,8 @@ internal static class SubjectPathResolverAutomationExtensions
 
     /// <summary>
     /// Resolves the property or operation a path ends at, as <see cref="ResolveTarget"/> does, for showing it to a viewer:
-    /// null unless the viewer may read every member the path reads through, is shown the subject of the target and, for a
-    /// property, may read it, so that a hidden target looks like a missing one.
+    /// null unless the viewer may read every member the path reads through, the subject of the target and, for a
+    /// property, the property, so that a target the viewer may not read looks like a missing one.
     /// </summary>
     public static RegisteredSubjectProperty? ResolveReadableTarget(this SubjectPathResolver resolver, string path, AutomationRule rule, IUserPermissions permissions)
     {
