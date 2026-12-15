@@ -385,11 +385,19 @@
         // A change of the graph that leaves the series as they were, which is the common case, does not query again, nor
         // does a change of the kind that keeps lines or bars: the view draws the same data filled or stacked.
         var seriesChanged = !series.SequenceEqual(_series);
+        var barsChanged = drawnKind.IsBars() != _drawnKind.IsBars();
         _isQueryOutdated |= error != _error ||
             range != _resolvedRange ||
             bucket != _resolvedBucket ||
-            drawnKind.IsBars() != _drawnKind.IsBars() ||
+            barsChanged ||
             seriesChanged;
+
+        // The data of bars is not drawn as lines, nor the other way round, also not with the stacking or the axis range of
+        // the other kind, so the view reserves the room of the new kind until its query returns.
+        if (barsChanged)
+        {
+            _data = null;
+        }
 
         _resolvedEntries = entries;
         _resolvedConfiguration = configurations;
@@ -600,14 +608,17 @@
             }
 
             // Without a line there is no bar, as in PlanLayout.
-            var isBars = HistoryChartQuery.QueriesBars(_drawnKind, requests);
+            var drawnKind = _drawnKind;
+            var isBars = HistoryChartQuery.QueriesBars(drawnKind, requests);
             var to = TimeProvider.GetUtcNow();
             var bucket = PropertyHistoryChartModel.ResolveBucket(
                 period, range, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to), isBars);
             var from = PropertyHistoryChartModel.GetWindowStart(to, range, bucket);
             _isCalendarQuery = bucket is { CalendarUnit: not null };
             var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, isBars, _reuseState, cancellationToken);
-            if (cancellationToken.IsCancellationRequested || _isDisposed)
+
+            // A change between bars and lines while the query ran cleared the data, see Resolve, and queued a newer query.
+            if (cancellationToken.IsCancellationRequested || _isDisposed || drawnKind.IsBars() != _drawnKind.IsBars())
             {
                 return;
             }

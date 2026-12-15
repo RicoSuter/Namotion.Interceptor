@@ -1209,6 +1209,86 @@ public class HistoryChartWidgetTests
             "Series 'Peak power' shows Maximum, which Kind 'Bar' cannot draw: use Delta for a counter or Integral for a power, or Kind=Line");
     }
 
+    // The lowest label of the value axis of the chart, once the chart draws lines.
+    private static async Task ExpectLowestLineValueLabelAsync(ILocator chart, string expected)
+    {
+        var plot = chart.GetByTestId("history-chart-lines").Locator("svg").First;
+        await Assertions.Expect(plot.Locator(".mud-charts-timeseries-series").First).ToBeAttachedAsync(new() { Timeout = Timeout });
+        await Assertions.Expect(plot.Locator(".mud-charts-yaxis text").First).ToHaveTextAsync(expected, new() { Timeout = Timeout });
+    }
+
+    [Fact]
+    public async Task WhenTheKindOfAChartWithAnAxisMinimumChangesFromBarsToLines_ThenItDrawsTheLinesDownToTheMinimum()
+    {
+        // Arrange - the stacks reach down to the minimum of -1000 Wh through an invisible series, labeled in kWh.
+        var chartSubject = (HistoryChart)((MarkdownFile)_fixture.GetDemoFolder().Children[BarsPageName]).Children["axisedit"];
+        var page = await OpenBarsPageAsync();
+        var chart = GetChart(page, "Axis edit");
+        var view = await GetReadyViewAsync(page, "Axis edit");
+        await Assertions.Expect(GetBars(view).First).ToBeAttachedAsync(new() { Timeout = Timeout });
+        await Assertions.Expect(view.Locator(".mud-charts-yaxis text").First).ToHaveTextAsync("-1 kWh", new() { Timeout = Timeout });
+
+        try
+        {
+            // Act - the view gets the new kind and its axis range before the query of the lines returns.
+            chartSubject.Kind = HistoryChartKind.Line;
+
+            // Assert
+            await ExpectLowestLineValueLabelAsync(chart, "-1000");
+
+            // Arrange - side-by-side bars from 5 Wh.
+            chartSubject.AxisMinimum = 5;
+            chartSubject.Kind = HistoryChartKind.Bar;
+            await Assertions.Expect(GetBars(view)).ToHaveCountAsync(7, new() { Timeout = Timeout });
+
+            // Act - a minimum below 0 is an error for side-by-side bars, which shows in place of the chart and its legend,
+            // and lines take it.
+            var error = page.GetByTestId("widget-argument-error").Filter(new() { HasText = "AxisMinimum below 0 does not apply to Kind=Bar" });
+            chartSubject.AxisMinimum = -1000;
+            await Assertions.Expect(error).ToHaveCountAsync(1, new() { Timeout = Timeout });
+            chartSubject.Kind = HistoryChartKind.Line;
+
+            // Assert
+            await ExpectLowestLineValueLabelAsync(chart, "-1000");
+            await Assertions.Expect(error).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+        }
+        finally
+        {
+            chartSubject.AxisMinimum = -1000;
+            chartSubject.Kind = HistoryChartKind.StackedBar;
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheRequestedRangeScalesBarsOfAFewWattHoursToKilowattHours_ThenTheTooltipOfABarDoesNotReadZero()
+    {
+        // Arrange - a 10 s bucket of the motor at 450 W holds 1.25 Wh, and AxisMaximum=1000 labels the axis in kWh.
+        var page = await OpenIntegralPageAsync();
+        var view = await GetReadyViewAsync(page, "Tiny energy");
+        var bars = GetBars(view);
+        await Assertions.Expect(bars.First).ToBeAttachedAsync(new() { Timeout = Timeout });
+
+        // The newest bar with a height, which a bucket without a known power does not have.
+        var index = await (await page.WaitForFunctionAsync(
+            """
+            view => {
+                const bars = [...view.querySelector('[data-testid=history-chart-lines] svg').querySelectorAll('path.mud-chart-bar')];
+                const heights = bars.map(bar => { const [, start, , end] = bar.getAttribute('d').match(/-?[\d.]+/g).map(Number); return start - end; });
+                const index = heights.findLastIndex(height => height > 0);
+                return index >= 0 ? index : null;
+            }
+            """,
+            await view.ElementHandleAsync(),
+            new() { Timeout = Timeout })).JsonValueAsync<int>();
+
+        // Act - the bar is a fraction of a pixel high, which the mouse cannot hit.
+        await bars.Nth(index).DispatchEventAsync("mouseover");
+
+        // Assert
+        await Assertions.Expect(view.Locator(".mud-chart-tooltip"))
+            .ToContainTextAsync(new System.Text.RegularExpressions.Regex(@"\b0\.0*[1-9][0-9]* kWh"), new() { Timeout = Timeout });
+    }
+
     [Fact]
     public async Task WhenTheGraphChangesWithoutChangingTheSeries_ThenTheBandKeepsItsCurrentValueInItsHeader()
     {
@@ -1386,6 +1466,63 @@ public class HistoryChartWidgetTests
         await Assertions.Expect(bands.GetByTestId("history-chart-range")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByTestId("widget-argument-error")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
         await Assertions.Expect(page.GetByTestId("history-chart-query-error")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+    }
+
+    [Fact]
+    public async Task WhenALineChartWithAnAxisMinimumBecomesAnAreaAndALineAgain_ThenItsAxisReachesToZeroAndThenToTheMinimum()
+    {
+        // Arrange - 40.25 to 46.75 with AxisMinimum=20, which only the invisible series that holds the time axis reaches.
+        var deadline = DateTime.UtcNow + ValuesTestBudget;
+        var subject = (HistoryValuesSubject)_fixture.GetDemoFolder().Children[ValuesSubjectName];
+        var chartSubject = (HistoryChart)((MarkdownFile)_fixture.GetDemoFolder().Children[ValuesPageName]).Children["areatoggle"];
+        await RecordValuesAsync(subject, deadline);
+        var page = await OpenAsync(ValuesPageName, DesktopWidth);
+        var chart = GetChart(page, "Area toggle");
+        await ExpectLowestLineValueLabelAsync(chart, "20");
+
+        try
+        {
+            // Act & Assert - an area fills down to 0, so the axis reaches there without the minimum.
+            chartSubject.Kind = HistoryChartKind.Area;
+            await Assertions.Expect(chart.Locator("path.mud-chart-line[fill-opacity]").First).ToBeAttachedAsync(new() { Timeout = Timeout });
+            await ExpectLowestLineValueLabelAsync(chart, "0");
+
+            // Act & Assert - the line reaches down to the minimum again.
+            chartSubject.Kind = HistoryChartKind.Line;
+            await Assertions.Expect(chart.Locator("path.mud-chart-line[fill-opacity]")).ToHaveCountAsync(0, new() { Timeout = Timeout });
+            await ExpectLowestLineValueLabelAsync(chart, "20");
+        }
+        finally
+        {
+            chartSubject.Kind = HistoryChartKind.Auto;
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheInvisibleSeriesOfALineChartIsHovered_ThenNoTooltipNamesItsValue()
+    {
+        // Arrange - the series that holds the time axis to the window lies at AxisMinimum=-100 at both of its ends, a value
+        // that was never recorded.
+        var deadline = DateTime.UtcNow + ValuesTestBudget;
+        var subject = (HistoryValuesSubject)_fixture.GetDemoFolder().Children[ValuesSubjectName];
+        await RecordValuesAsync(subject, deadline);
+        var page = await OpenAsync(ValuesPageName, DesktopWidth);
+        var chart = GetChart(page, "Requested minimum");
+        await ExpectLowestLineValueLabelAsync(chart, "-100");
+        var corner = chart.Locator("circle.mud-chart-hover-point[stroke=transparent]").First;
+        var recorded = chart.Locator("circle.mud-chart-hover-point:not([stroke=transparent])").Last;
+        var tooltip = chart.Locator(".svg-tooltip");
+
+        // Act
+        await corner.DispatchEventAsync("mouseover");
+
+        // Assert - the chart took the hover, which shows the point.
+        await Assertions.Expect(corner).ToHaveAttributeAsync("opacity", "1", new() { Timeout = Timeout });
+        await Assertions.Expect(tooltip).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+
+        // A recorded point still has its tooltip.
+        await recorded.DispatchEventAsync("mouseover");
+        await Assertions.Expect(tooltip).ToHaveCountAsync(1, new() { Timeout = Timeout });
     }
 
     // Before a chart is measured: every chart on the page that shows lines has drawn them, and the page no longer grows,

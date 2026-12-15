@@ -1,7 +1,6 @@
 @using System.Globalization
 @using HomeBlaze.History.Abstractions
 @using HomeBlaze.Components.Abstractions.TimeZones
-@using HomeBlaze.Services.Display
 @using MudBlazor.Charts
 @using MudBlazor.Services
 @using Microsoft.JSInterop
@@ -239,9 +238,9 @@
     private double? _axisMinimum;
     private double? _axisMaximum;
 
-    // The value of the invisible series of the lines that holds the time axis to the window, and the first value of the
-    // lines, which it takes unless the value axis has to reach further down, see BuildOptions.
-    private double _anchorValue;
+    // The value of the invisible series of the lines that holds the time axis to the window, null until BuildOptions adds
+    // it, and the first value of the lines, which it takes unless the value axis has to reach further down.
+    private double? _anchorValue;
     private double _firstValue;
 
     // The measured size of the lines, zero until the box of the lines is measured, and the label counts the axes are spaced for.
@@ -363,10 +362,11 @@
     public bool ShowValues { get; set; }
 
     /// <summary>
-    /// The value the value axis reaches down to at least, or null: in the unit of the recorded values, percent from 0 to
-    /// 100. The axis grows where a value or the zero of bars and areas lies below it, and a value that is not finite
-    /// counts as none. Lines in percent reach down to 0 without it. Side-by-side bars, which are not
-    /// <see cref="IsStacked"/>, throw an <see cref="InvalidOperationException"/> for a minimum below 0.
+    /// The value the value axis reaches down to at least, or null: in the unit of the values of
+    /// <see cref="HistoryChartData.Lines"/> before bars are scaled to a unit such as kW or kWh, and in percent from 0 to 100
+    /// for lines in percent. The axis grows where a value or the zero of bars and areas lies below it, and a value that is
+    /// not finite counts as none. Lines in percent reach down to 0 without it. Side-by-side bars, which are not
+    /// <see cref="IsStacked"/>, reach down only to their lowest bar and take a minimum below 0 as 0.
     /// </summary>
     [Parameter]
     public double? AxisMinimum { get; set; }
@@ -757,7 +757,7 @@
         var chartSeries = new List<ChartSeries<double>>();
         var chartSeriesLines = new List<int>();
         var palette = new List<string>();
-        double? anchorValue = null;
+        double? firstValue = null;
         var minimum = double.PositiveInfinity;
         var maximum = double.NegativeInfinity;
         var isPercent = true;
@@ -778,7 +778,7 @@
 
                     number *= line.Sign;
 
-                    anchorValue ??= number;
+                    firstValue ??= number;
                     minimum = Math.Min(minimum, number);
                     maximum = Math.Max(maximum, number);
                     points.Add((TimeZone.ToZoned(run[index].Timestamp), number));
@@ -796,15 +796,13 @@
             }
         }
 
-        if (anchorValue is { } value)
+        if (firstValue is { } value)
         {
             // The time axis is derived from the series extent, so fifteen minutes of data in a six hour
             // range would otherwise stretch across the full width and read as six hours of recording.
-            // An invisible series pinned to the window ends holds the axis to the range that was asked
-            // for. Its value is taken from the data so it cannot widen the value axis, unless the axis is
-            // requested to reach further down, see BuildOptions.
-            chartSeries.Add(CreateAnchorSeries(data, value));
-            _anchorValue = value;
+            // An invisible series pinned to the window ends, the last series, holds the axis to the range
+            // that was asked for. BuildOptions adds it, as its value follows the value axis.
+            _anchorValue = null;
             _firstValue = value;
             palette.Add("transparent");
             chartSeriesLines.Add(-1);
@@ -876,23 +874,10 @@
             (minimum, maximum) = HistoryChartAxis.GetStackRange(seriesValues);
         }
 
-        // All lines have one unit, see HistoryChartSeriesResolver.FindArgumentError, which is scaled to the largest bar,
-        // to the largest stack of either side, or to the requested range of the axis where it reaches further.
-        var unit = data.Lines[0].Unit;
-        double? axisMinimum = AxisMinimum is { } lowest && double.IsFinite(lowest) ? lowest : null;
-        double? axisMaximum = AxisMaximum is { } highest && double.IsFinite(highest) ? highest : null;
-        var magnitude = Math.Max(-Math.Min(minimum, axisMinimum ?? 0), Math.Max(maximum, axisMaximum ?? 0));
-        var factor = 1.0;
-        var suffix = StateUnitExtensions.GetUnitSuffix(unit);
-        if (magnitude < (double)decimal.MaxValue &&
-            StateUnitExtensions.TryGetScaledUnit(unit, (decimal)magnitude, out var scaledSuffix, out var scaledFactor))
-        {
-            suffix = scaledSuffix;
-            factor = (double)scaledFactor;
-        }
-
+        // All lines have one unit, see HistoryChartSeriesResolver.FindArgumentError.
+        var (factor, format) = HistoryChartAxis.GetBarUnit(data.Lines[0].Unit, minimum, maximum, AxisMinimum, AxisMaximum);
         var totals = IsStacked ? new double[starts.Count] : [];
-        _barValueFormat = string.IsNullOrEmpty(suffix) ? "0.##" : $"0.## '{suffix}'";
+        _barValueFormat = format;
         var chartSeries = new List<ChartSeries<double>>(data.Lines.Count);
         var palette = new string[data.Lines.Count];
         var chartSeriesLines = new int[data.Lines.Count];
@@ -930,7 +915,7 @@
 
         // Every bar gets a label of its own, which its tooltip names and finds it by, see RenderBarTooltip, so a format whose
         // labels repeat, such as the weekday over more than a week, gives way to a longer one.
-        string? format = HistoryChartAxis.GetTimeLabelFormat(data.To - data.From, PropertyHistoryChartModel.GetNominalLength(bucket));
+        string? timeFormat = HistoryChartAxis.GetTimeLabelFormat(data.To - data.From, PropertyHistoryChartModel.GetNominalLength(bucket));
         var labels = new string[starts.Count];
         var distinct = new HashSet<string>(StringComparer.Ordinal);
         do
@@ -938,13 +923,13 @@
             distinct.Clear();
             for (var index = 0; index < labels.Length; index++)
             {
-                labels[index] = localStarts[index].ToString(format, CultureInfo.CurrentCulture);
+                labels[index] = localStarts[index].ToString(timeFormat, CultureInfo.CurrentCulture);
                 distinct.Add(labels[index]);
             }
 
-            format = distinct.Count < labels.Length ? HistoryChartAxis.GetLongerTimeLabelFormat(format) : null;
+            timeFormat = distinct.Count < labels.Length ? HistoryChartAxis.GetLongerTimeLabelFormat(timeFormat) : null;
         }
-        while (format is not null);
+        while (timeFormat is not null);
 
         _barLabels = labels;
         _barStarts = starts;
@@ -953,8 +938,9 @@
         _chartSeriesLines = chartSeriesLines;
         _valueMinimum = minimum * factor;
         _valueMaximum = maximum * factor;
-        _axisMinimum = axisMinimum * factor;
-        _axisMaximum = axisMaximum * factor;
+        // An end that is not finite stays so, which the value axis takes as none.
+        _axisMinimum = AxisMinimum * factor;
+        _axisMaximum = AxisMaximum * factor;
         _isPercent = false;
         _barSeries = chartSeries;
         _chartSeries = chartSeries;
@@ -984,12 +970,22 @@
         var valueAxis = HistoryChartAxis.GetLineValueAxis(
             _valueMinimum, _valueMaximum, height, _isPercent, IsArea, _axisMinimum, _axisMaximum);
 
-        // MudChart reaches down to the lowest point of a visible series only, so the invisible series that holds the time
-        // axis reaches down to the requested minimum.
+        // The invisible series that holds the time axis to the window takes the first value, so it cannot widen the value
+        // axis, or the requested minimum where the axis reaches further down, since MudChart reaches down to the lowest point
+        // of a visible series only. The options below are new, so the chart draws the series again.
         var anchorValue = valueAxis.SuggestedMinimum ?? _firstValue;
-        if (anchorValue != _anchorValue && _chartSeries is { Count: > 0 } series)
+        if (anchorValue != _anchorValue && _chartSeries is { } series)
         {
-            _chartSeries = [.. series.Take(series.Count - 1), CreateAnchorSeries(data, anchorValue)];
+            var anchor = CreateAnchorSeries(data, anchorValue);
+            if (_anchorValue is null)
+            {
+                series.Add(anchor);
+            }
+            else
+            {
+                series[^1] = anchor;
+            }
+
             _anchorValue = anchorValue;
         }
 
@@ -1034,16 +1030,13 @@
             minimum = minimum < 0 ? minimum - headroom : minimum;
         }
 
-        var valueAxis = HistoryChartAxis.GetValueAxis(minimum, maximum, height, _axisMinimum, _axisMaximum);
+        // Side-by-side bars reach down only to their lowest bar, so a requested minimum below 0, which
+        // HistoryChartSeriesResolver.FindArgumentError reports, counts as 0 rather than failing the render.
+        var axisMinimum = !IsStacked && _axisMinimum < 0 ? 0 : _axisMinimum;
+        var valueAxis = HistoryChartAxis.GetValueAxis(minimum, maximum, height, axisMinimum, _axisMaximum);
         var suggestedMaximum = valueAxis.SuggestedMaximum ?? (maximum > _valueMaximum ? maximum : null);
         if (!IsStacked)
         {
-            if (_axisMinimum < 0)
-            {
-                throw new InvalidOperationException(
-                    "Side-by-side bars cannot reach below their lowest bar: use stacked bars, or an AxisMinimum of 0 or more.");
-            }
-
             _chartOptions = CreateBarOptions<BarChartOptions>(valueAxis, suggestedMaximum, showValues);
             return;
         }
@@ -1082,11 +1075,13 @@
         };
     }
 
-    // The invisible series of the lines that spans the window at the value.
+    // The invisible series of the lines that spans the window at the value. Its points have no tooltip, which would name a
+    // value at a time that was never recorded: MudChart shows none for an empty title.
     private ChartSeries<double> CreateAnchorSeries(HistoryChartData data, double value) => new()
     {
         Name = string.Empty,
         Visible = true,
+        TooltipTitleFormat = string.Empty,
         Data = new ChartData<double>(
         [
             (TimeZone.ToZoned(data.From), value),

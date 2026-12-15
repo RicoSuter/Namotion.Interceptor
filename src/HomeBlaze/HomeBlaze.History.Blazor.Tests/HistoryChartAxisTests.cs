@@ -1,3 +1,5 @@
+using System.Globalization;
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.History.Blazor;
 using Xunit;
 
@@ -495,5 +497,66 @@ public class HistoryChartAxisTests
 
         // Act & Assert
         Assert.Throws<ArgumentException>(() => HistoryChartAxis.GetStackRange(seriesValues));
+    }
+
+    [Fact]
+    public void WhenBarsInWattHoursHaveNoRequestedRange_ThenTheyKeepTheirUnitAndTwoDecimals()
+    {
+        // Act
+        var (factor, format) = HistoryChartAxis.GetBarUnit(StateUnit.WattHour, 0, 4, null, null);
+
+        // Assert
+        Assert.Equal(1, factor);
+        Assert.Equal("3.5 Wh", (3.5 * factor).ToString(format, CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void WhenTheLargestBarIsInKilowattHours_ThenTheBarsAreLabeledInKilowattHours()
+    {
+        // Act
+        var (factor, format) = HistoryChartAxis.GetBarUnit(StateUnit.WattHour, 0, 1500, null, null);
+
+        // Assert
+        Assert.Equal(0.001, factor);
+        Assert.Equal("1.5 kWh", (1500 * factor).ToString(format, CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData(null, 20000.0)]
+    [InlineData(-20000.0, null)]
+    public void WhenTheRequestedRangeReachesKilowattHours_ThenBarsOfAFewWattHoursAreLabeledInKilowattHoursWithoutReadingZero(
+        double? axisMinimum, double? axisMaximum)
+    {
+        // Act
+        var (factor, format) = HistoryChartAxis.GetBarUnit(StateUnit.WattHour, 0, 4, axisMinimum, axisMaximum);
+
+        // Assert - a bar keeps three significant digits, and a label of the axis is as short as its value.
+        Assert.Equal(0.001, factor);
+        Assert.Equal("0.0035 kWh", (3.5 * factor).ToString(format, CultureInfo.InvariantCulture));
+        Assert.Equal("0.00234 kWh", (2.34 * factor).ToString(format, CultureInfo.InvariantCulture));
+        Assert.Equal("5 kWh", (5000 * factor).ToString(format, CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void WhenBarsHaveNoUnitAndAreBelowOne_ThenTheyKeepThreeSignificantDigits()
+    {
+        // Act
+        var (factor, format) = HistoryChartAxis.GetBarUnit(StateUnit.Default, -0.004, 0, null, null);
+
+        // Assert
+        Assert.Equal(1, factor);
+        Assert.Equal("-0.00412", (-0.00412).ToString(format, CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData(double.NaN, double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity, null)]
+    public void WhenARequestedEndOfBarsIsNotFinite_ThenItCountsAsNone(double? axisMinimum, double? axisMaximum)
+    {
+        // Act
+        var unit = HistoryChartAxis.GetBarUnit(StateUnit.WattHour, 0, 4, axisMinimum, axisMaximum);
+
+        // Assert
+        Assert.Equal(HistoryChartAxis.GetBarUnit(StateUnit.WattHour, 0, 4, null, null), unit);
     }
 }

@@ -534,6 +534,26 @@ public class HistoryChartSeriesResolverTests
     }
 
     [Fact]
+    public void WhenSideBySideBarsHaveARawBucketAndAnAxisMinimumBelowZero_ThenTheErrorNamesTheBucket()
+    {
+        // Act - StackedBar, which the axis error suggests, needs a bucket other than Raw too.
+        var error = FindArgumentError("24h", "Raw", null, [Counter("Energy", "Delta")], HistoryChartKind.Bar, axisMinimum: -1);
+
+        // Assert
+        Assert.Equal("Kind 'Bar' needs a bucket other than Raw: use Auto, a size or a calendar period, or Kind=Line", error);
+    }
+
+    [Fact]
+    public void WhenSideBySideBarsHaveALineWithoutATotalAndAnAxisMinimumBelowZero_ThenTheErrorNamesTheLine()
+    {
+        // Act
+        var error = FindArgumentError("30d", "day", null, [Line("Power", StateUnit.Watt)], HistoryChartKind.Bar, axisMinimum: -1);
+
+        // Assert
+        Assert.StartsWith("Series 'Power' shows ", error);
+    }
+
+    [Fact]
     public void WhenACompactChartHasAnAxisRange_ThenThereIsNoError()
     {
         // Act

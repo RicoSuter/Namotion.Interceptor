@@ -1,3 +1,6 @@
+using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Services.Display;
+
 namespace HomeBlaze.History.Blazor;
 
 /// <summary>
@@ -22,6 +25,9 @@ internal static class HistoryChartAxis
 
     /// <summary>The most time labels a chart shows, however wide it is.</summary>
     public const int MaximumTimeLabelCount = 9;
+
+    // The most decimals of a bar value, which keeps the format short for a bar that is a vanishing fraction of its unit.
+    private const int MaximumBarDecimals = 12;
 
     /// <summary>The value a line in percent reaches at full scale.</summary>
     public const double FullPercent = 100;
@@ -270,5 +276,43 @@ internal static class HistoryChartAxis
         }
 
         return (minimum, maximum);
+    }
+
+    /// <summary>
+    /// Gets the unit that bars whose values reach from <paramref name="minimum"/> to <paramref name="maximum"/> are labeled
+    /// in, and the format of their values: the unit of the family of <paramref name="unit"/> in which the largest bar or
+    /// stack, or the requested range of the axis where it reaches further, is at least 1, such as kWh for 1500 Wh, see
+    /// <see cref="StateUnitExtensions.TryGetScaledUnit"/>. The format has two decimals, and more for bars below 1 in that
+    /// unit, so the largest bar keeps three significant digits. A requested end that is not finite counts as none.
+    /// </summary>
+    /// <param name="unit">The unit of the values.</param>
+    /// <param name="minimum">The lowest bar or stack, 0 or below.</param>
+    /// <param name="maximum">The highest bar or stack, 0 or above.</param>
+    /// <param name="axisMinimum">The value the axis reaches down to at least, in <paramref name="unit"/>, or null.</param>
+    /// <param name="axisMaximum">The value the axis reaches up to at least, in <paramref name="unit"/>, or null.</param>
+    /// <returns>The factor that converts a value in <paramref name="unit"/> to the unit of the labels, and the format of a value in that unit with its suffix.</returns>
+    public static (double Factor, string Format) GetBarUnit(
+        StateUnit unit, double minimum, double maximum, double? axisMinimum, double? axisMaximum)
+    {
+        var lowest = axisMinimum is { } requestedMinimum && double.IsFinite(requestedMinimum) ? Math.Min(minimum, requestedMinimum) : minimum;
+        var highest = axisMaximum is { } requestedMaximum && double.IsFinite(requestedMaximum) ? Math.Max(maximum, requestedMaximum) : maximum;
+        var magnitude = Math.Max(-lowest, highest);
+        var factor = 1.0;
+        var suffix = StateUnitExtensions.GetUnitSuffix(unit);
+        if (magnitude < (double)decimal.MaxValue &&
+            StateUnitExtensions.TryGetScaledUnit(unit, (decimal)magnitude, out var scaledSuffix, out var scaledFactor))
+        {
+            suffix = scaledSuffix;
+            factor = (double)scaledFactor;
+        }
+
+        // A requested range can scale the unit beyond the bars, such as to kWh for bars of a few Wh, which two decimals
+        // would all label 0.
+        var barMagnitude = Math.Max(-minimum, maximum) * factor;
+        var decimals = barMagnitude > 0 && double.IsFinite(barMagnitude)
+            ? Math.Clamp(2 - (int)Math.Floor(Math.Log10(barMagnitude)), 2, MaximumBarDecimals)
+            : 2;
+        var number = decimals == 2 ? "0.##" : "0." + new string('#', decimals);
+        return (factor, string.IsNullOrEmpty(suffix) ? number : $"{number} '{suffix}'");
     }
 }

@@ -62,6 +62,10 @@ The subject `HistoryValues` next to this page is the file `HistoryValues.json`, 
 ::: Series Path=../HistoryValues/Negative Label="Requested minimum"
 ::
 
+:: HomeBlaze.History.Blazor.HistoryChart#areatoggle Range=1h Bucket=Raw AxisMinimum=20
+::: Series Path=../HistoryValues/Decimal Label="Area toggle"
+::
+
 :: HomeBlaze.History.Blazor.HistoryChart#scales Range=1h Bucket=Raw
 ::: Series Path=../HistoryValues/Fraction Label="Two scales"
 ::: Series Path=../HistoryValues/Large Label="Large scale"

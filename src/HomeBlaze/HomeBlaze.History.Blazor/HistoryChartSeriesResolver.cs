@@ -242,14 +242,6 @@ internal static partial class HistoryChartSeriesResolver
             return "ShowValues does not apply to a Compact chart, which leaves out all numbers";
         }
 
-        // MudChart reaches down only to the lowest bar, and an invisible series that would reach further takes the room of a bar.
-        if (axisMinimum < 0 && ResolveKind(kind, bucket, series) == HistoryChartKind.Bar)
-        {
-            return kind == HistoryChartKind.Auto
-                ? "AxisMinimum below 0 does not apply to side-by-side bars, which Kind=Auto draws here: use Kind=StackedBar or an AxisMinimum of 0 or more"
-                : "AxisMinimum below 0 does not apply to Kind=Bar, whose axis reaches down only to its lowest bar: use Kind=StackedBar or an AxisMinimum of 0 or more";
-        }
-
         if (kind.IsBars())
         {
             if (period.IsRaw)
@@ -265,6 +257,14 @@ internal static partial class HistoryChartSeriesResolver
                 return $"Series '{entry.Label}' shows {shown}, which Kind '{kind}' cannot draw: " +
                     "use Delta for a counter or Integral for a power, or Kind=Line";
             }
+        }
+
+        // MudChart reaches down only to the lowest bar, and an invisible series that would reach further takes the room of a bar.
+        if (axisMinimum < 0 && ResolveKind(kind, bucket, series) == HistoryChartKind.Bar)
+        {
+            return kind == HistoryChartKind.Auto
+                ? "AxisMinimum below 0 does not apply to side-by-side bars, which Kind=Auto draws here: use Kind=StackedBar or an AxisMinimum of 0 or more"
+                : "AxisMinimum below 0 does not apply to Kind=Bar, whose axis reaches down only to its lowest bar: use Kind=StackedBar or an AxisMinimum of 0 or more";
         }
 
         HistoryChartSeriesInfo? first = null;
