@@ -183,7 +183,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         var includingResult = _service.GetPolicy(["including"]);
 
         // Assert
-        var expected = $"Tag '{tag}' of role 'custom' is unknown; the tags are state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata, requires-user-interface, access-control.";
+        var expected = $"Tag '{tag}' of role 'custom' is unknown; the tags are state, configuration, query, operation, requires-confirmation, subjects, attribute, metadata, requires-user-interface, secret, access-control.";
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
         Assert.Equal(expected, result.Error);
         Assert.Same(AuthorizationPolicy.DenyAll, includingResult.Policy);
