@@ -44,7 +44,7 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
     /// <summary>
     /// How the values in a bucket become one point of a line, a name of <see cref="HomeBlaze.History.Abstractions.HistoryAggregations"/>
     /// such as Maximum, or Average for the time-weighted average. Null or empty for the automatic choice: the first aggregation the property and the stores offer.
-    /// Delta, the increase of a counter, draws bars when every line uses it. A band and a raw bucket ignore it.
+    /// Delta, the increase of a counter, or Integral are drawn as bars with <see cref="Kind"/> Bar or StackedBar. A band and a raw bucket ignore it.
     /// </summary>
     [Configuration]
     public partial string? Aggregation { get; set; }
