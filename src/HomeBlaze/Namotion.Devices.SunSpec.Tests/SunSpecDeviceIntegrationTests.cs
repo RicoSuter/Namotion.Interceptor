@@ -168,7 +168,7 @@ public class SunSpecDeviceIntegrationTests
         var inverter = GetInverter(host.Device)!;
 
         var observedPowers = new ConcurrentQueue<decimal?>();
-        using var subscription = host.Context.GetPropertyChangeObservable()
+        using var subscription = host.Context.GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Where(change => ReferenceEquals(change.Property.Subject, inverter) && change.Property.Name == nameof(SunSpecInverter.W))
             .Subscribe(change => observedPowers.Enqueue(change.GetNewValue<decimal?>()));
 
@@ -176,7 +176,8 @@ public class SunSpecDeviceIntegrationTests
         server.WriteRegisters(40069 + 14, [16000, unchecked((ushort)-1)]);
 
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => inverter.W == 1600m, WaitTimeout, message: "The new power should be read.");
+        // Waits for the published change rather than the property, which is set before its change is published.
+        await AsyncTestHelpers.WaitUntilAsync(() => observedPowers.Contains(1600m), WaitTimeout, message: "The new power should be published.");
         Assert.Equal(new decimal?[] { 1600m }, observedPowers);
     }
 
