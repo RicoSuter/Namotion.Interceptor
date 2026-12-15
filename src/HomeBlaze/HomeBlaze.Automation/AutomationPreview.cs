@@ -71,7 +71,7 @@ public static class AutomationPreview
     /// <summary>
     /// Resolves the property or operation an action targets for showing it to a viewer: as <see cref="ResolveTarget"/>,
     /// but null unless both the viewer and the running automation may read every member the path reads through and the
-    /// subject of the target and, for a property, the property, so that a hidden target looks like a path that leads
+    /// subject of the target and, for a property, the property, so that a target the viewer or the run may not read looks like a path that leads
     /// nowhere. For display only, as
     /// <see cref="ResolveTarget"/>; what is saved and validated never depends on the viewer.
     /// </summary>

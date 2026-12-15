@@ -20,7 +20,8 @@ internal readonly struct VirtualExpressionContext(SubjectPathResolver resolver, 
         }
 
         // As on every path that shows a value: the text of a value that holds a secret member could show the secret.
-        var value = property.GetValue();
+        // Through the permissions, as automations read, so that an order of a container names only the children they read.
+        var value = permissions.GetValue(property);
         return value is not null && SecretValueTypes.HoldsSecret(value) ? ExpressionValue.Missing : ExpressionValue.FromProperty(property, value);
     }
 

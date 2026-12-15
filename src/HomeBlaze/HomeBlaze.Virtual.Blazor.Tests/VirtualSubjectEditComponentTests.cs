@@ -3,6 +3,7 @@ using HomeBlaze.Authorization;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Inputs;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Lifecycle;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,7 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Virtual.Blazor.Tests;
 
@@ -23,6 +25,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
     private readonly BunitContext _context = new();
     private readonly VirtualSubject _subject;
     private readonly IInterceptorSubjectContext _graphContext;
+    private readonly TestMeter _meter;
 
     public VirtualSubjectEditComponentTests()
     {
@@ -31,10 +34,17 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         _context.Services.AddSingleton(TimeProvider.System);
         _context.Services.AddScoped<PreviewTicker>();
         _context.Services.AddScoped<ITimeZoneDisplay, TimeZoneDisplayService>();
-        var graphContext = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
+        var graphContext = InterceptorSubjectContext.Create()
+            .WithFullPropertyTracking()
+            .WithRegistry()
+            .WithParents()
+            .WithLifecycle()
+            .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer(), handler => handler is PropertyAttributeInitializer);
         _graphContext = graphContext;
         var resolver = new SubjectPathResolver(graphContext, () => null);
-        var authorizationService = new AuthorizationService(graphContext, () => null);
+        // The root gives the reader a policy; without one it denies every member.
+        _meter = new TestMeter(graphContext);
+        var authorizationService = new AuthorizationService(graphContext, () => _meter);
         _context.Services.AddSingleton(resolver);
         _context.Services.AddSingleton(authorizationService);
         _subject = new VirtualSubject(resolver, authorizationService, NullLogger<VirtualSubject>.Instance);
@@ -106,9 +116,15 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         await editor.Find("[data-testid=virtual-entry-Target] > .mud-treeview-item-content").ClickAsync();
 
         // Assert
-        var power = new TestMeter(_graphContext).TryGetRegisteredSubject()!.TryGetProperty(nameof(TestMeter.Power))!;
-        Assert.True(VirtualExpression.CanBind(power));
-        Assert.False(editor.FindComponent<SubjectPathField>().Instance.CanSelectProperty!(power));
+        var canSelect = editor.FindComponent<SubjectPathField>().Instance.CanSelectProperty!;
+        var power = _meter.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestMeter.Power))!;
+        var host = _meter.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestMeter.Host))!;
+        var note = new TestAgent(_graphContext).TryGetRegisteredSubject()!.TryGetProperty(nameof(TestAgent.Note))!;
+        Assert.True(canSelect(power));
+        Assert.False(VirtualExpression.CanBind(host));
+        Assert.False(canSelect(host));
+        Assert.True(VirtualExpression.CanBind(note));
+        Assert.False(canSelect(note));
     }
 
     [Fact]
