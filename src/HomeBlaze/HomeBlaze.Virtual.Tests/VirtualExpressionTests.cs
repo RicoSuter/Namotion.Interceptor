@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using Namotion.Interceptor;
 using HomeBlaze.Virtual.Runtime;
 using HomeBlaze.Virtual.Tests.Testing;
 using Namotion.Interceptor.Registry;
@@ -106,6 +108,28 @@ public class VirtualExpressionTests
 
         // Assert
         Assert.Equal(42m, value.Value);
+    }
+
+    [Fact]
+    public void WhenAnExpressionReadsTheChildOrderOfAFolder_ThenItLeavesOutTheChildrenTheReaderCannotRead()
+    {
+        // Arrange
+        var graph = new VirtualTestGraph();
+        var folder = new TestOrderedFolder();
+        graph.Add("Folder", folder);
+        folder.Children = new Dictionary<string, IInterceptorSubject>
+        {
+            ["Meter"] = new TestMeter(),
+            ["Agent"] = new TestAgent()
+        };
+        folder.ChildOrder = ["Agent", "Meter"];
+        Assert.True(VirtualExpression.TryParse("/Folder/ChildOrder", out var expression, out _));
+
+        // Act
+        var value = VirtualExpression.Evaluate(expression, graph.Resolver, graph.Root, graph.Permissions);
+
+        // Assert
+        Assert.Equal(new[] { "Meter" }, Assert.IsType<ImmutableArray<string>>(value.Value).ToArray());
     }
 
     [Theory]

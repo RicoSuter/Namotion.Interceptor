@@ -4,7 +4,7 @@ using Namotion.Interceptor.Attributes;
 
 namespace HomeBlaze.Virtual.Blazor.Tests;
 
-/// <summary>An agent: the system rules of non-human principals deny every action on its members, and it has a public setter.</summary>
+/// <summary>An agent below the root, where the system rules of non-human principals deny every action on its members, and it has a public setter.</summary>
 [InterceptorSubject]
 public partial class TestAgent : IAgentPrincipal
 {
