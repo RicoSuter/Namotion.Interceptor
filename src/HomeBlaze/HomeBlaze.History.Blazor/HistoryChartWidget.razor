@@ -589,8 +589,8 @@
                     path, entry.Label, property.Type, isBand, aggregation, _colors[index], entry.Unit, entry.IsNegated));
             }
 
-            // Without a line there is no bar, so the bands keep the bucket and window of a line chart, as in PlanLayout.
-            var isBars = _drawnKind.IsBars() && lineSeries.Count > 0;
+            // Without a line there is no bar, as in PlanLayout.
+            var isBars = HistoryChartQuery.QueriesBars(_drawnKind, requests);
             var to = TimeProvider.GetUtcNow();
             var bucket = PropertyHistoryChartModel.ResolveBucket(
                 period, range, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to), isBars);

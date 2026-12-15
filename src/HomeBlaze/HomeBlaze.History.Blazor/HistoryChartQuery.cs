@@ -91,6 +91,30 @@ internal static class HistoryChartQuery
     public static string GetLoadError(Exception exception) => "Could not load history: " + exception.Message;
 
     /// <summary>
+    /// Gets whether a chart queries its lines as bars: when <paramref name="kind"/> draws bars and at least one of
+    /// <paramref name="requests"/> is a line. A chart of only bands keeps the bucket and window of a line chart.
+    /// </summary>
+    /// <param name="kind">The kind the chart draws, see <see cref="HistoryChartSeriesResolver.ResolveKind"/>.</param>
+    /// <param name="requests">The series the chart queries.</param>
+    public static bool QueriesBars(HistoryChartKind kind, IReadOnlyList<HistoryChartSeriesRequest> requests)
+    {
+        if (!kind.IsBars())
+        {
+            return false;
+        }
+
+        foreach (var request in requests)
+        {
+            if (!request.IsBand)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Gets how much recorded history lies before <paramref name="to"/>: from the earliest instant a store
     /// covers, or null when no store covers anything before it. An auto bucket is clamped to it, so a range
     /// far wider than the recorded data still renders.
