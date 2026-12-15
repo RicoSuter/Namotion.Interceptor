@@ -168,6 +168,7 @@ internal static class SunSpecChainReader
     private static async Task<(ushort[]? NextHeader, bool IsCombinedReadRejected)> ReadBodyAsync(
         SunSpecRegisterReader read, int address, ushort[] registers, bool canCombine, CancellationToken cancellationToken)
     {
+        var isCombinedReadRejected = false;
         for (var offset = 2; offset < registers.Length; offset += MaximumRegistersPerRead)
         {
             var count = Math.Min(MaximumRegistersPerRead, registers.Length - offset);
@@ -184,16 +185,14 @@ internal static class SunSpecChainReader
 
                 // A device that rejects a read past the body, such as one with only the end register, gets the body
                 // and the header separately.
-                var rejectedBody = await ReadRequiredAsync(read, address + offset, count, cancellationToken).ConfigureAwait(false);
-                rejectedBody.CopyTo(registers, offset);
-                return (null, true);
+                isCombinedReadRejected = true;
             }
 
             var body = await ReadRequiredAsync(read, address + offset, count, cancellationToken).ConfigureAwait(false);
             body.CopyTo(registers, offset);
         }
 
-        return (null, false);
+        return (null, isCombinedReadRejected);
     }
 
     // Returns the ID and length registers, or null for an end model without a length register.

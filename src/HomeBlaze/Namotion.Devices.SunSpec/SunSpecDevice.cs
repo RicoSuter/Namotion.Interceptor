@@ -891,7 +891,7 @@ public partial class SunSpecDevice :
     // configuration error, shown as such and fixed only by a configuration change, so it does not count as a connection
     // failure. A rejected poll request is a per-cycle failure and no error.
     private static bool HasSourceFailed(ModbusClientDiagnostics diagnostics)
-        => diagnostics.LastError is { } error && error is not ModbusConfigurationException;
+        => diagnostics.LastError is not (null or ModbusConfigurationException);
 
     private async Task ReleaseSourceAsync(ModbusSubjectClientSource source, string hostAddress, bool isConnectionStateKept, CancellationToken stoppingToken)
     {

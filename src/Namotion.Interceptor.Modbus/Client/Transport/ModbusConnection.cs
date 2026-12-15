@@ -10,10 +10,6 @@ namespace Namotion.Interceptor.Modbus.Client.Transport;
 /// in-flight read or to end the pause of a read waiting to send, which then throws <see cref="ObjectDisposedException"/>.
 /// </summary>
 /// <remarks>
-/// While <see cref="RequestDelay"/> is positive, a read waits until that long has passed since the previous request
-/// ended before it sends its own, so a device that cannot take requests back to back is not flooded. The first
-/// request of a connection is never delayed.
-/// <para/>
 /// A reply is matched to its request by transaction ID; replies with another transaction ID, such as late replies to
 /// an earlier request, are skipped until the matching one arrives or the request times out.
 /// </remarks>
@@ -60,7 +56,8 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
     }
 
     /// <summary>
-    /// The minimum time between the end of one request and the start of the next. Set it only while no read is in flight.
+    /// Gets or sets the minimum time from the end of one request to the start of the next; the first request of the
+    /// connection is never delayed. Set it only while no read is in flight.
     /// </summary>
     public TimeSpan RequestDelay
     {
@@ -194,8 +191,9 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
             return;
         }
 
-        // Canceling ends a read waiting in its pause; closing the socket aborts a read in flight. The timeout source is left to the in-flight read, which still
-        // resets or replaces it; it never creates a wait handle, so it holds nothing that needs disposing.
+        // Canceling ends a read waiting in its pause; closing the socket aborts a read in flight. The timeout source is
+        // left to the in-flight read, which still resets or replaces it; it never creates a wait handle, so it holds
+        // nothing that needs disposing.
         _disposeSource.Cancel();
         _disposeSource.Dispose();
         _tcpClient.Dispose();

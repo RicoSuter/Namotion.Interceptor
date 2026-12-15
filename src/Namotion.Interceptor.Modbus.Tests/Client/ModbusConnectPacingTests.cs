@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor.Attributes;
@@ -5,9 +6,8 @@ using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.Modbus.Attributes;
 using Namotion.Interceptor.Modbus.Client;
 using Namotion.Interceptor.Modbus.Tests.Testing;
-using Namotion.Interceptor.Testing;
-using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 
 namespace Namotion.Interceptor.Modbus.Tests.Client;
@@ -62,10 +62,9 @@ public partial class ModbusConnectPacingTests
         await AssertRequestCountStaysAsync(server, count);
     }
 
-    private static async Task<(ModbusTestServer Server, FakeTimeProvider Clock, PacedDevice Device, ModbusSubjectClientSource Source)> StartAsync(
-        TimeSpan pollingInterval)
+    private static async Task<(FakeTimeProvider Clock, PacedDevice Device, ModbusSubjectClientSource Source)> StartAsync(
+        ModbusTestServer server, TimeSpan pollingInterval)
     {
-        var server = new ModbusTestServer();
         server.Start();
         server.SetHoldingRegister<ushort>(10, 11);
         server.SetHoldingRegister<ushort>(20, 22);
@@ -88,7 +87,7 @@ public partial class ModbusConnectPacingTests
             NullLogger.Instance);
 
         await source.StartAsync(CancellationToken.None);
-        return (server, clock, device, source);
+        return (clock, device, source);
     }
 
     private static async Task LoadInitialStateAsync(ModbusTestServer server, FakeTimeProvider clock, bool isPollingIdle)
@@ -116,21 +115,19 @@ public partial class ModbusConnectPacingTests
     public async Task WhenTheSourceConnects_ThenDiscoveryReadsAndTheInitialLoadArePaced()
     {
         // Arrange
-        var (server, clock, device, source) = await StartAsync(TimeSpan.FromHours(1));
-        using (server)
+        using var server = new ModbusTestServer();
+        var (clock, device, source) = await StartAsync(server, TimeSpan.FromHours(1));
+        try
         {
-            try
-            {
-                // Act
-                await LoadInitialStateAsync(server, clock, isPollingIdle: true);
+            // Act
+            await LoadInitialStateAsync(server, clock, isPollingIdle: true);
 
-                // Assert
-                await AsyncTestHelpers.WaitUntilAsync(() => device.First == 11 && device.Second == 22);
-            }
-            finally
-            {
-                await source.DisposeAsync();
-            }
+            // Assert
+            await AsyncTestHelpers.WaitUntilAsync(() => device.First == 11 && device.Second == 22);
+        }
+        finally
+        {
+            await source.DisposeAsync();
         }
     }
 
@@ -138,21 +135,19 @@ public partial class ModbusConnectPacingTests
     public async Task WhenTheInitialLoadCompleted_ThenPollsAreNotPaced()
     {
         // Arrange
-        var (server, clock, device, source) = await StartAsync(TimeSpan.FromMilliseconds(50));
-        using (server)
+        using var server = new ModbusTestServer();
+        var (clock, device, source) = await StartAsync(server, TimeSpan.FromMilliseconds(50));
+        try
         {
-            try
-            {
-                await LoadInitialStateAsync(server, clock, isPollingIdle: false);
-                await AsyncTestHelpers.WaitUntilAsync(() => device.First == 11 && device.Second == 22);
+            await LoadInitialStateAsync(server, clock, isPollingIdle: false);
+            await AsyncTestHelpers.WaitUntilAsync(() => device.First == 11 && device.Second == 22);
 
-                // Act & Assert
-                await AsyncTestHelpers.WaitUntilAsync(() => server.Requests.Count >= 8);
-            }
-            finally
-            {
-                await source.DisposeAsync();
-            }
+            // Act & Assert
+            await AsyncTestHelpers.WaitUntilAsync(() => server.Requests.Count >= 8);
+        }
+        finally
+        {
+            await source.DisposeAsync();
         }
     }
 
@@ -160,29 +155,26 @@ public partial class ModbusConnectPacingTests
     public async Task WhenTheSourceReconnects_ThenTheConnectIsPacedAgain()
     {
         // Arrange
-        var (server, clock, device, source) = await StartAsync(TimeSpan.FromMilliseconds(100));
-        using (server)
+        using var server = new ModbusTestServer();
+        var (clock, device, source) = await StartAsync(server, TimeSpan.FromMilliseconds(100));
+        try
         {
-            try
-            {
-                await LoadInitialStateAsync(server, clock, isPollingIdle: false);
-                await AsyncTestHelpers.WaitUntilAsync(() => device.First == 11 && device.Second == 22);
+            await LoadInitialStateAsync(server, clock, isPollingIdle: false);
+            await AsyncTestHelpers.WaitUntilAsync(() => device.First == 11 && device.Second == 22);
 
-                // Act
-                await ((IFaultInjectable)source).InjectFaultAsync(FaultType.Disconnect, CancellationToken.None);
+            // Act
+            await ((IFaultInjectable)source).InjectFaultAsync(FaultType.Disconnect, CancellationToken.None);
 
-                // Assert
-                // Polls read other addresses, so the discovery reads at addresses 0 and 1 tell the connects apart.
-                await AsyncTestHelpers.WaitUntilAsync(() => CountDiscoveryRequests(server, 0) == 2);
-                var exception = await Record.ExceptionAsync(() =>
-                    AsyncTestHelpers.WaitUntilAsync(() => CountDiscoveryRequests(server, 1) == 2, ShortBound));
-                Assert.IsType<TimeoutException>(exception);
-                await AdvanceUntilAsync(clock, () => CountDiscoveryRequests(server, 1) == 2);
-            }
-            finally
-            {
-                await source.DisposeAsync();
-            }
+            // Assert: polls read other addresses, so the discovery reads at addresses 0 and 1 tell the connects apart.
+            await AsyncTestHelpers.WaitUntilAsync(() => CountDiscoveryRequests(server, 0) == 2);
+            var exception = await Record.ExceptionAsync(() =>
+                AsyncTestHelpers.WaitUntilAsync(() => CountDiscoveryRequests(server, 1) == 2, ShortBound));
+            Assert.IsType<TimeoutException>(exception);
+            await AdvanceUntilAsync(clock, () => CountDiscoveryRequests(server, 1) == 2);
+        }
+        finally
+        {
+            await source.DisposeAsync();
         }
     }
 }
