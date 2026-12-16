@@ -1,4 +1,5 @@
 @using HomeBlaze.Components.Abstractions.TimeZones
+@using HomeBlaze.Authorization.Abstractions
 @using HomeBlaze.Services.Clients
 @using HomeBlaze.Host.Components.Clients
 @using HomeBlaze.Host.Components.TimeZones
@@ -7,6 +8,8 @@
 @inject NavigationManager NavigationManager
 @inject ITimeZoneDisplay TimeZone
 @inject CurrentClientCircuit CurrentCircuit
+@inject ClientCircuitService ClientCircuits
+@inject IUserPermissions Permissions
 @inject IDialogService DialogService
 
 @implements IDisposable
@@ -33,7 +36,8 @@
         @ToggleContent("Developer mode", DeveloperMode.IsEnabled)
     </MudMenuItem>
     <TimeZoneSelector/>
-    @if (CurrentCircuit.Circuit is not null)
+    @* Naming a browser requires administration, so the entry is left out for everyone else, as are the tabs not yet known to the installation. *@
+    @if (CurrentCircuit.Circuit is { } circuit && ClientCircuits.TryGetRenameMember(circuit) is { } renameMember && Permissions.CanInvoke(renameMember))
     {
         <MudMenuItem Icon="@Icons.Material.Filled.Devices" OnClick="@NameBrowserAsync" data-testid="app-bar-menu-name-browser">
             Name this browser
