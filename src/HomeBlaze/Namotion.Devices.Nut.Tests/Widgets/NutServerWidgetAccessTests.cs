@@ -16,10 +16,13 @@ public sealed class NutServerWidgetAccessTests : WidgetAccessTestBase
     {
         // Arrange
         var server = CreateServer(CreateUps("cyberpower", "Office UPS"));
+        server.Name = "Basement server";
         var ups = server.Devices["cyberpower"];
         var shownMarkup = Render<NutServerWidget>(parameters => parameters.Add(widget => widget.Subject, server)).Markup;
         Permissions.CannotRead.Add(Member(server, nameof(NutServer.IsConnected)));
+        Permissions.CannotRead.Add(Member(server, nameof(NutServer.Title)));
         Permissions.CannotRead.Add(Member(ups, nameof(NutUps.Title)));
+        Permissions.CannotRead.Add(Member(ups, nameof(NutUps.BatteryLevel)));
         Permissions.CannotRead.Add(Member(ups, nameof(NutUps.RemainingBatteryRuntime)));
         Permissions.CannotRead.Add(Member(ups, nameof(NutUps.Power)));
 
@@ -29,10 +32,15 @@ public sealed class NutServerWidgetAccessTests : WidgetAccessTestBase
         // Assert
         Assert.Contains("Connected", shownMarkup, StringComparison.Ordinal);
         Assert.Contains("Office UPS", shownMarkup, StringComparison.Ordinal);
+        Assert.Contains("Basement server", shownMarkup, StringComparison.Ordinal);
+        Assert.Contains("85", shownMarkup, StringComparison.Ordinal);
         Assert.Contains("1:05:00", shownMarkup, StringComparison.Ordinal);
         Assert.Contains("123 W", shownMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("onnected", rendered.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Office UPS", rendered.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Basement server", rendered.Markup, StringComparison.Ordinal);
+        Assert.Contains(NutServer.DefaultName, rendered.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("85", rendered.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("1:05:00", rendered.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("123 W", rendered.Markup, StringComparison.Ordinal);
         Assert.Contains("Online", rendered.Markup, StringComparison.Ordinal);
