@@ -1,64 +1,67 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(HueBridge))]
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.Hub" Class="mr-2" />
-            <MudText Typo="Typo.h6">Hue Bridge</MudText>
-            <MudSpacer />
-            <MudChip T="string"
-                     Size="Size.Small"
-                     Color="@(BridgeSubject?.IsConnected == true ? Color.Success : Color.Error)"
-                     Variant="Variant.Filled">
-                @(BridgeSubject?.IsConnected == true ? "Connected" : "Disconnected")
-            </MudChip>
-        </MudStack>
-
-        <MudDivider />
-
-        <MudStack Row="true" Spacing="4">
-            <MudStack>
-                <MudText Typo="Typo.caption">Lights</MudText>
-                <MudText Typo="Typo.h5">@(BridgeSubject?.Lights?.Count ?? 0)</MudText>
+@if (Subject is HueBridge bridge)
+{
+    // A value the roles hide is left out, and a device they hide is not counted.
+    int? lightCount = Permissions.TryReadSubjects(bridge, static bridge => bridge.Lights, out var lights) ? lights.Count() : null;
+    int? motionSensorCount = Permissions.TryReadSubjects(bridge, static bridge => bridge.MotionSensors, out var shownMotionSensors) ? shownMotionSensors.Count() : null;
+    int? buttonDeviceCount = Permissions.TryReadSubjects(bridge, static bridge => bridge.ButtonDevices, out var buttonDevices) ? buttonDevices.Count() : null;
+    int? roomCount = Permissions.TryReadSubjects(bridge, static bridge => bridge.Rooms, out var rooms) ? rooms.Count() : null;
+    int? zoneCount = Permissions.TryReadSubjects(bridge, static bridge => bridge.Zones, out var zones) ? zones.Count() : null;
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.Hub" Class="mr-2" />
+                <MudText Typo="Typo.h6">Hue Bridge</MudText>
+                <MudSpacer />
+                @if (Permissions.TryRead(bridge, static bridge => bridge.IsConnected, out var isConnected))
+                {
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Color="@(isConnected ? Color.Success : Color.Error)"
+                             Variant="Variant.Filled">
+                        @(isConnected ? "Connected" : "Disconnected")
+                    </MudChip>
+                }
             </MudStack>
 
-            <MudStack>
-                <MudText Typo="Typo.caption">Sensors</MudText>
-                <MudText Typo="Typo.h5">@SensorCount</MudText>
-            </MudStack>
-
-            <MudStack>
-                <MudText Typo="Typo.caption">Rooms</MudText>
-                <MudText Typo="Typo.h5">@(BridgeSubject?.Rooms?.Count ?? 0)</MudText>
-            </MudStack>
-
-            <MudStack>
-                <MudText Typo="Typo.caption">Zones</MudText>
-                <MudText Typo="Typo.h5">@(BridgeSubject?.Zones?.Count ?? 0)</MudText>
-            </MudStack>
-        </MudStack>
-
-        @if (BridgeSubject?.Power != null)
-        {
             <MudDivider />
+
             <MudStack Row="true" Spacing="4">
-                <MudStack>
-                    <MudText Typo="Typo.caption">Power</MudText>
-                    <MudText Typo="Typo.h5">@(BridgeSubject.Power)W</MudText>
-                </MudStack>
+                @Count("Lights", lightCount)
+                @Count("Sensors", motionSensorCount is { } motionSensors ? motionSensors + (buttonDeviceCount ?? 0) : buttonDeviceCount)
+                @Count("Rooms", roomCount)
+                @Count("Zones", zoneCount)
             </MudStack>
-        }
-    </MudStack>
-</MudPaper>
+
+            @if (Permissions.Read(bridge, static bridge => bridge.Power, null) is { } power)
+            {
+                <MudDivider />
+                <MudStack Row="true" Spacing="4">
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Power</MudText>
+                        <MudText Typo="Typo.h5">@(power)W</MudText>
+                    </MudStack>
+                </MudStack>
+            }
+        </MudStack>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
-    private HueBridge? BridgeSubject => Subject as HueBridge;
-
-    private int SensorCount =>
-        (BridgeSubject?.MotionSensors?.Count ?? 0) +
-        (BridgeSubject?.ButtonDevices?.Count ?? 0);
+    private static RenderFragment Count(string caption, int? count) =>
+        @<text>
+            @if (count is { } value)
+            {
+                <MudStack>
+                    <MudText Typo="Typo.caption">@caption</MudText>
+                    <MudText Typo="Typo.h5">@value</MudText>
+                </MudStack>
+            }
+        </text>;
 }

@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
 using Namotion.Interceptor.Authorization;
-using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Blazor.Tests;
@@ -18,9 +17,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public void WhenChipsAreShown_ThenEachHasARemoveButtonTheKeyboardReachesNamedAfterItsValue()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Includes = [BuiltInRoles.ReaderName];
-        role.Allow = [new PermissionRule { Paths = ["**/TurnOn"], Actions = [PermissionAction.Read, new PermissionAction("run")] }];
+        var role = Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName], allow: [new PermissionRule { Paths = ["**/TurnOn"], Tags = ["operations"], Actions = [PermissionAction.Read] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -28,7 +25,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         // Assert
         var removeButtons = component.FindAll(".mud-chip .mud-chip-close-button");
         Assert.Equal(
-            ["Remove reader", "Remove **/TurnOn", "Remove run"],
+            ["Remove reader", "Remove **/TurnOn", "Remove operations"],
             removeButtons.Select(button => button.GetAttribute("aria-label")));
         Assert.All(removeButtons, button => Assert.Null(button.GetAttribute("tabindex")));
     }
@@ -37,8 +34,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenTheRemoveButtonOfAChipIsPressed_ThenItsValueIsRemoved()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -54,8 +50,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenBackspaceIsPressedInTheEmptyField_ThenTheLastChipIsRemoved(string input)
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Types = [typeof(TestRoot).FullName!, typeof(Role).FullName!], Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = [typeof(TestRoot).FullName!, typeof(Role).FullName!], Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -72,8 +67,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenBackspaceIsPressedInAFieldWithText_ThenNoChipIsRemoved(string input)
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Types = [typeof(TestRoot).FullName!], Paths = ["**/TurnOn"], Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = [typeof(TestRoot).FullName!], Paths = ["**/TurnOn"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         await FindInput(component, input).InputAsync(new ChangeEventArgs { Value = "Te" });
 
@@ -92,8 +86,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenBackspaceIsHeldDownInTheEmptyField_ThenOnlyTheLastChipIsRemoved(string input)
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Types = [typeof(TestRoot).FullName!, typeof(Role).FullName!, typeof(TestDevice).FullName!], Paths = ["**/TurnOn", "**/TurnOff", "**/Toggle"], Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = [typeof(TestRoot).FullName!, typeof(Role).FullName!, typeof(TestDevice).FullName!], Paths = ["**/TurnOn", "**/TurnOff", "**/Toggle"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -112,8 +105,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenTheRemoveButtonOfTheLastChipIsPressed_ThenTheFieldGetsTheFocus(string input)
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Types = [typeof(TestRoot).FullName!, typeof(Role).FullName!], Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = [typeof(TestRoot).FullName!, typeof(Role).FullName!], Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -128,8 +120,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenTheRemoveButtonOfAChipBeforeTheLastIsPressed_ThenTheFocusIsNotMoved()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -144,8 +135,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public void WhenAPathCanBePicked_ThenItsBrowseButtonIsNextToTheFieldWhereTheKeyboardReachesIt()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -161,8 +151,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenKeysChangeNothingShown_ThenTheFieldDoesNotRenderAndATypedKeyRendersItAtMostOnce()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         // The Add button renders again exactly when its field does.
         var field = component.FindComponents<ChipListInput>().Single(input => input.Instance.TestId == "rule-types");
@@ -178,7 +167,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         var rendersOfFirstKey = addButton.RenderCount - renders;
         // The search the typed text starts after a delay renders the field on a timer thread with a new handler of input,
         // which an input dispatched meanwhile would no longer find; opening the suggestions renders no Add button.
-        await component.WaitForAssertionAsync(() => Assert.True(autocomplete.Instance.Open), TestTimeouts.Default);
+        await component.WaitForAssertionAsync(() => Assert.True(autocomplete.Instance.Open));
         await input.FocusInAsync(new FocusEventArgs());
         await input.KeyDownAsync(new KeyboardEventArgs { Key = "e" });
         await input.InputAsync(new ChangeEventArgs { Value = "HomeBlaze.Te" });
@@ -193,8 +182,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenEnterIsPressedOnTypedText_ThenTheTypedTextIsAddedRatherThanAMatchingSuggestion()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         await TypeUntilSuggestionsOpenAsync(component, "HomeBlaze.Authorization.Rol");
 
@@ -210,8 +198,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenASuggestionIsChosenWithTheArrowKeysAndEnterIsPressed_ThenTheSuggestionIsAdded()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         await TypeUntilSuggestionsOpenAsync(component, "HomeBlaze.Authorization.Rol");
 
@@ -227,8 +214,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenAChosenSuggestionIsDismissedWithEscape_ThenEnterAddsTheTypedText()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         await TypeUntilSuggestionsOpenAsync(component, "HomeBlaze.Authorization.Rol");
 
@@ -245,8 +231,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenTheFieldIsLeftWithItsSuggestionsOpen_ThenTheTypedTextIsAddedOnceTheyClose()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         var autocomplete = await TypeUntilSuggestionsOpenAsync(component, "HomeBlaze.Authorization.Rol");
         await FindInput(component, "rule-types").BlurAsync(new FocusEventArgs());
@@ -264,8 +249,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenSavedAfterTheFieldIsLeftWithItsSuggestionsOpen_ThenTheTypedTextIsSavedAndNotAddedAgainOnceTheyClose()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         var autocomplete = await TypeUntilSuggestionsOpenAsync(component, "HomeBlaze.Authorization.Rol");
         await FindInput(component, "rule-types").BlurAsync(new FocusEventArgs());
@@ -275,7 +259,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         await component.InvokeAsync(autocomplete.Instance.CloseMenuAsync);
 
         // Assert
-        Assert.Equal(["HomeBlaze.Authorization.Rol"], Graph.GetRole("kitchen").Allow[0].Types.ToArray());
+        Assert.Equal(["HomeBlaze.Authorization.Rol"], Assert.Single(Graph.RoleStore.Saves).Role.Allow[0].Types.ToArray());
         Assert.Equal(["HomeBlaze.Authorization.Rol"], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
     }
 
@@ -289,7 +273,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
             .Single(input => input.Instance.TestId == "rule-types")
             .FindComponent<MudAutocomplete<string>>();
         await FindInput(component, "rule-types").InputAsync(new ChangeEventArgs { Value = text });
-        await component.WaitForAssertionAsync(() => Assert.True(autocomplete.Instance.Open), TestTimeouts.Default);
+        await component.WaitForAssertionAsync(() => Assert.True(autocomplete.Instance.Open));
         return autocomplete;
     }
 

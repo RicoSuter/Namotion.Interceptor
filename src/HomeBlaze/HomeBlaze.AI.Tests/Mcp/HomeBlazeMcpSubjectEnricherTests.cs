@@ -60,11 +60,11 @@ public class HomeBlazeMcpSubjectEnricherTests
         var device = new TitledTestDevice(CreateContext()) { Name = "Pump" };
         var role = new AuthorizationRole
         {
-            Name = "NoTitle",
+            Name = "notitle",
             Includes = [BuiltInRoles.OperatorName],
             Deny = deniesTitle ? [new PermissionRule { Paths = ["**/" + nameof(TitledTestDevice.Title)], Actions = [PermissionAction.Read] }] : []
         };
-        var enricher = new HomeBlazeMcpSubjectEnricher([], CreateConfiguration(TestAccessPolicies.Create(role.Name, device, role)), isReadOnly: false);
+        var enricher = new HomeBlazeMcpSubjectEnricher([], CreateConfiguration(TestAccessPolicies.Create(role.Name, device, role)));
 
         // Act
         var enrichments = enricher.GetSubjectEnrichments(device.TryGetRegisteredSubject()!);
@@ -83,7 +83,7 @@ public class HomeBlazeMcpSubjectEnricherTests
 
         var typeProvider = new TestTypeProvider(
             new McpTypeInfo(typeof(TestThing).FullName!, "Test", IsInterface: false, Type: typeof(TestThing)));
-        var enricher = new HomeBlazeMcpSubjectEnricher([typeProvider], CreateConfiguration(), isReadOnly: false);
+        var enricher = new HomeBlazeMcpSubjectEnricher([typeProvider], CreateConfiguration());
 
         // Act
         var enrichments = enricher.GetSubjectEnrichments(registered);
@@ -101,7 +101,7 @@ public class HomeBlazeMcpSubjectEnricherTests
         var registered = thing.TryGetRegisteredSubject()!;
 
         // No type providers — nothing is "known"
-        var enricher = new HomeBlazeMcpSubjectEnricher([], CreateConfiguration(), isReadOnly: false);
+        var enricher = new HomeBlazeMcpSubjectEnricher([], CreateConfiguration());
 
         // Act
         var enrichments = enricher.GetSubjectEnrichments(registered);
@@ -117,7 +117,7 @@ public class HomeBlazeMcpSubjectEnricherTests
         var context = CreateContext();
         var thing = new TestThing(context) { Name = "My Thing", Temperature = 20m };
         var other = new TestThing(context) { Name = "Other", Temperature = 20m };
-        var enricher = new HomeBlazeMcpSubjectEnricher([], CreateConfiguration(), isReadOnly: false,
+        var enricher = new HomeBlazeMcpSubjectEnricher([], CreateConfiguration(),
             subject => ReferenceEquals(subject, thing) ? "/pages/House/Thing.md" : null);
 
         // Act
@@ -201,7 +201,7 @@ public class HomeBlazeMcpSubjectEnricherTests
         var typeProvider = new TestTypeProvider(
             new McpTypeInfo(typeof(HomeBlaze.Abstractions.ITitleProvider).FullName!, "Title", IsInterface: true,
                 Type: typeof(HomeBlaze.Abstractions.ITitleProvider)));
-        var enricher = new HomeBlazeMcpSubjectEnricher([typeProvider], CreateConfiguration(), isReadOnly: false);
+        var enricher = new HomeBlazeMcpSubjectEnricher([typeProvider], CreateConfiguration());
 
         // Act
         var enrichments = enricher.GetSubjectEnrichments(registered);
@@ -224,7 +224,7 @@ public class HomeBlazeMcpSubjectEnricherTests
         var typeProvider = new TestTypeProvider(
             new McpTypeInfo("IUnrelatedInterface", "Unrelated", IsInterface: true,
                 Type: typeof(ITestSensorInterface)));
-        var enricher = new HomeBlazeMcpSubjectEnricher([typeProvider], CreateConfiguration(), isReadOnly: false);
+        var enricher = new HomeBlazeMcpSubjectEnricher([typeProvider], CreateConfiguration());
 
         // Act
         var enrichments = enricher.GetSubjectEnrichments(registered);
@@ -261,42 +261,6 @@ public class HomeBlazeMcpSubjectEnricherTests
     }
 
     [Fact]
-    public void WhenReadOnly_ThenOperationMethodsAreExcluded()
-    {
-        // Arrange
-        var context = CreateContext();
-        var thing = new TestThing(context) { Name = "My Thing", Temperature = 20m };
-        var registered = thing.TryGetRegisteredSubject()!;
-
-        registered.AddProperty<MethodMetadata>("Refresh", _ => new MethodMetadata(_ => null)
-        {
-            Kind = MethodKind.Query,
-            Title = "Refresh",
-            PropertyName = "Refresh",
-            Parameters = []
-        });
-
-        registered.AddProperty<MethodMetadata>("Reset", _ => new MethodMetadata(_ => null)
-        {
-            Kind = MethodKind.Operation,
-            Title = "Reset",
-            PropertyName = "Reset",
-            Parameters = []
-        });
-
-        var enricher = CreateEnricher(isReadOnly: true);
-
-        // Act
-        var enrichments = enricher.GetSubjectEnrichments(registered);
-
-        // Assert — only Query methods should appear
-        Assert.True(enrichments.ContainsKey("$methods"));
-        var methods = (string[])enrichments["$methods"]!;
-        Assert.Contains("Refresh", methods);
-        Assert.DoesNotContain("Reset", methods);
-    }
-
-    [Fact]
     public void WhenMethodsAreEnriched_ThenOnlyThoseThatRequireAUserInterfaceAreLeftOut()
     {
         // Arrange
@@ -312,11 +276,11 @@ public class HomeBlazeMcpSubjectEnricherTests
             RequiresUserInterface = true
         });
 
-        registered.AddProperty<MethodMetadata>("GetCount", _ => new MethodMetadata(_ => null)
+        registered.AddProperty<MethodMetadata>("GetOrder", _ => new MethodMetadata(_ => null)
         {
             Kind = MethodKind.Query,
-            Title = "Get Count",
-            PropertyName = "GetCount",
+            Title = "Get Order",
+            PropertyName = "GetOrder",
             IsBrowsable = false
         });
 
@@ -326,43 +290,7 @@ public class HomeBlazeMcpSubjectEnricherTests
         var enrichments = enricher.GetSubjectEnrichments(registered);
 
         // Assert
-        Assert.Equal(["GetCount"], (string[])enrichments["$methods"]!);
-    }
-
-    [Theory]
-    [InlineData("SetMetadata")]
-    [InlineData("SearchMetadata")]
-    [InlineData("GetOrder")]
-    [InlineData("SetOrder")]
-    [InlineData("ReadEvaluatedContent")]
-    [InlineData("GetRecentEvents")]
-    [InlineData("GetRecentLogs")]
-    [InlineData("TestNow")]
-    public void WhenAMethodIsRefusedToEveryClient_ThenMethodsLeaveItOut(string methodName)
-    {
-        // Arrange
-        var context = CreateContext();
-        var thing = new TestThing(context) { Name = "My Thing", Temperature = 20m };
-        var registered = thing.TryGetRegisteredSubject()!;
-        registered.AddProperty<MethodMetadata>(methodName, _ => new MethodMetadata(_ => null)
-        {
-            Kind = MethodKind.Query,
-            Title = methodName,
-            PropertyName = methodName
-        });
-        registered.AddProperty<MethodMetadata>("GetCount", _ => new MethodMetadata(_ => null)
-        {
-            Kind = MethodKind.Query,
-            Title = "Get Count",
-            PropertyName = "GetCount"
-        });
-        var enricher = CreateEnricher();
-
-        // Act
-        var enrichments = enricher.GetSubjectEnrichments(registered);
-
-        // Assert
-        Assert.Equal(["GetCount"], (string[])enrichments["$methods"]!);
+        Assert.Equal(["GetOrder"], (string[])enrichments["$methods"]!);
     }
 
     [Fact]
@@ -410,7 +338,7 @@ public class HomeBlazeMcpSubjectEnricherTests
     {
         var role = new AuthorizationRole
         {
-            Name = "NoSecret",
+            Name = "no-secret",
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = ["**/" + nameof(TestHolder.Secret)], Actions = [PermissionAction.Read] }]
         };
@@ -422,14 +350,14 @@ public class HomeBlazeMcpSubjectEnricherTests
         var configuration = CreateConfiguration(accessPolicy);
         var getPageUrl = HomeBlazeMcpSubjectEnricher.CreatePageUrlGetter(
             _ => true, new SubjectPathResolver(((IInterceptorSubject)graph.Root).Context, () => graph.Root), configuration, () => graph.Root);
-        return new HomeBlazeMcpSubjectEnricher([], configuration, isReadOnly: false, getPageUrl);
+        return new HomeBlazeMcpSubjectEnricher([], configuration, getPageUrl);
     }
 
     private sealed record HolderGraph(TestHolder Root, TestHolder Folder, TestHolder Device);
 
-    private static HomeBlazeMcpSubjectEnricher CreateEnricher(bool isReadOnly = false)
+    private static HomeBlazeMcpSubjectEnricher CreateEnricher()
     {
-        return new HomeBlazeMcpSubjectEnricher([], CreateConfiguration(), isReadOnly);
+        return new HomeBlazeMcpSubjectEnricher([], CreateConfiguration());
     }
 
     private static McpServerConfiguration CreateConfiguration(IMcpAccessPolicy? accessPolicy = null) =>

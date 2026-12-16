@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
@@ -65,7 +66,7 @@ public class WidgetPagesTests : IClassFixture<AdministrationFolderFixture>
         // Assert
         Assert.NotEmpty(widgets);
         Assert.All(widgets, widget => Assert.Equal(MapPath, widget.Map));
-        Assert.All(widgets, widget => Assert.Same(map, resolver.ResolveScopedSubject(widget.Map!, PathStyle.Canonical, widget.Subject)));
+        Assert.All(widgets, widget => Assert.Same(map, resolver.ResolveScopedSubject(widget.Map!, PathStyle.Canonical, widget.Subject, FixedPermissions.Unrestricted)));
     }
 
     [Fact]
@@ -114,7 +115,7 @@ public class WidgetPagesTests : IClassFixture<AdministrationFolderFixture>
         Assert.All(widgetPaths, widget => Assert.True(
             widget.Path!.StartsWith(PumpPath + "/", StringComparison.Ordinal) || widget.Path.StartsWith(FanPath + "/", StringComparison.Ordinal),
             widget.Path));
-        Assert.All(widgetPaths, widget => Assert.NotNull(resolver.ResolveScopedProperty(widget.Path!, PathStyle.Canonical, widget.Subject)));
+        Assert.All(widgetPaths, widget => Assert.NotNull(resolver.ResolveScopedProperty(widget.Path!, PathStyle.Canonical, widget.Subject, FixedPermissions.Unrestricted)));
     }
 
     [Fact]
@@ -126,7 +127,7 @@ public class WidgetPagesTests : IClassFixture<AdministrationFolderFixture>
         // Assert
         var subjects = DocumentationFolderFixture.FindSubjects(page);
         Assert.Equal([(320, 3), (120, 6), (600, 2)], subjects.OfType<FlowLayout>().Select(flow => (flow.MinWidth, flow.Items.Length)));
-        Assert.Equal(["Pump", "Fan"], subjects.OfType<Widget>().Select(widget => Assert.IsType<Motor>(widget.ResolvedSubject).Name));
+        Assert.Equal(["Pump", "Fan"], subjects.OfType<Widget>().Select(widget => Assert.IsType<Motor>(widget.ResolveSubject(widget.Path, FixedPermissions.Unrestricted)).Name));
     }
 
     [Fact]
@@ -286,7 +287,7 @@ public class WidgetPagesTests : IClassFixture<AdministrationFolderFixture>
         // Assert
         var widgets = DocumentationFolderFixture.FindSubjects(page).OfType<Widget>().ToList();
         Assert.Equal([PumpPath, PathToNothing], widgets.Select(widget => widget.Path));
-        Assert.Equal("Pump", Assert.IsType<Motor>(widgets[0].ResolvedSubject).Name);
-        Assert.Null(widgets[1].ResolvedSubject);
+        Assert.Equal("Pump", Assert.IsType<Motor>(widgets[0].ResolveSubject(widgets[0].Path, FixedPermissions.Unrestricted)).Name);
+        Assert.Null(widgets[1].ResolveSubject(widgets[1].Path, FixedPermissions.Unrestricted));
     }
 }

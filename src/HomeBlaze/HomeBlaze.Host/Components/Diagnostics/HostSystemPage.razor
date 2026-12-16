@@ -65,7 +65,7 @@
             // Disposing the timer ends the loop.
             while (await _refreshTimer.WaitForNextTickAsync())
             {
-                await InvokeAsync(RefreshVisibleTab);
+                await InvokeAsync(RefreshVisibleTabAsync);
             }
         }
         catch (Exception exception) when ((exception is ObjectDisposedException or OperationCanceledException) && _isDisposed)
@@ -79,28 +79,25 @@
         }
     }
 
-    private void RefreshVisibleTab()
+    private Task RefreshVisibleTabAsync()
     {
         if (_isDisposed)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        switch (_activeTabIndex)
+        return _activeTabIndex switch
         {
-            case LogsTabIndex:
-                _logsTab?.Refresh();
-                break;
-            case EventsTabIndex:
-                _eventsTab?.Refresh();
-                break;
-        }
+            LogsTabIndex => _logsTab?.RefreshEntriesAsync() ?? Task.CompletedTask,
+            EventsTabIndex => _eventsTab?.RefreshEntriesAsync() ?? Task.CompletedTask,
+            _ => Task.CompletedTask
+        };
     }
 
-    private void OnActiveTabChanged(int index)
+    private Task OnActiveTabChanged(int index)
     {
         _activeTabIndex = index;
-        RefreshVisibleTab();
+        return RefreshVisibleTabAsync();
     }
 
     /// <summary>The time of a recent entry with milliseconds, in the zone of the user.</summary>

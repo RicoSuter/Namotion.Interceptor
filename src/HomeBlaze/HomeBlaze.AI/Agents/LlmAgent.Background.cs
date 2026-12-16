@@ -14,7 +14,7 @@ public partial class LlmAgent
     private const int RecentResultCount = 5;
 
     /// <summary>Starts a background run now, also while automatic runs are paused.</summary>
-    [Operation(Title = "Run Now", Icon = "PlayArrow", Position = 1)]
+    [Operation(Title = "Run Now", Icon = "PlayArrow", Position = 1, RequiresAdministration = true)]
     public void RunNow()
     {
         lock (_stateLock)

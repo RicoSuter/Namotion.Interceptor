@@ -1,6 +1,7 @@
 using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.Wallbox.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
@@ -59,10 +60,5 @@ public class WallboxChargerOperationEnabledTests
         var charger = new WallboxCharger(new TestHttpClientFactory(), NullLogger<WallboxCharger>.Instance);
         ((IInterceptorSubject)charger).Context.AddFallbackContext(context);
         return charger;
-    }
-
-    private sealed class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
     }
 }

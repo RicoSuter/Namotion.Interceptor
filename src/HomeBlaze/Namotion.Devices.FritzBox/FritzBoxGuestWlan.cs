@@ -10,7 +10,7 @@ namespace Namotion.Devices.FritzBox;
 /// The guest WLAN, the only WLAN that can be switched on and off: switching a main band off can cut off the
 /// connection this host itself uses. Switching it on opens the network to guests, so turning it on and toggling it
 /// require confirmation in the operations panel and cannot be called by agents or over MCP; turning it off does not.
-/// The switch of the dashboard widget calls them directly, as an action of the operator.
+/// The switch of the dashboard widget runs them through the operation invoker without the confirmation prompt, as an action of the operator.
 /// </summary>
 [InterceptorSubject]
 public partial class FritzBoxGuestWlan : FritzBoxWlan, ISwitchController

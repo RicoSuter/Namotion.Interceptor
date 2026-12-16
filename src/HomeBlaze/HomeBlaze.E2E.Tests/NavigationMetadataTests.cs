@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Metadata;
@@ -34,7 +35,7 @@ public class NavigationMetadataTests
     }
 
     // The names of the children of the folder in the order in which the pane shows them.
-    private static string[] GetShownChildNames(VirtualFolder folder) => ChildOrdering.GetShownNames(folder);
+    private static string[] GetShownChildNames(VirtualFolder folder) => ChildOrdering.GetOrderedNames(folder);
 
     private async Task<(IPage Page, ILocator Pane)> OpenPaneAsync(
         string subjectPath, BrowserNewContextOptions? contextOptions = null)
@@ -407,7 +408,7 @@ public class NavigationMetadataTests
             await Assertions.Expect(pane.Locator("h1")).ToContainTextAsync("Agents", new() { Timeout = PageLoadTimeout });
 
             // Act - the method that agents call.
-            await root.SetMetadataAsync("Agents", null, JsonElement.Parse("""{ "title": "Assistants" }"""), CancellationToken.None);
+            await root.SetMetadataAsync("Agents", null, JsonElement.Parse("""{ "title": "Assistants" }"""), FixedPermissions.Unrestricted, CancellationToken.None);
 
             // Assert - without a reload.
             await Assertions.Expect(pane.Locator("h1")).ToContainTextAsync("Assistants", new() { Timeout = PageLoadTimeout });
@@ -436,13 +437,13 @@ public class NavigationMetadataTests
             await Assertions.Expect(button).Not.ToHaveClassAsync(new Regex(@"\bmud-primary-text\b"), new() { Timeout = AssertionTimeouts.Absence });
 
             // Act - the method that agents call, while the pane is open.
-            await root.SetMetadataAsync("Agents/TestAgent", null, JsonElement.Parse("""{ "tags": ["e2e-button-color"] }"""), CancellationToken.None);
+            await root.SetMetadataAsync("Agents/TestAgent", null, JsonElement.Parse("""{ "tags": ["e2e-button-color"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
 
             // Assert - without a reload.
             await Assertions.Expect(button).ToHaveClassAsync(new Regex(@"\bmud-primary-text\b"), new() { Timeout = PageLoadTimeout });
 
             // Act - the metadata is removed again.
-            await root.SetMetadataAsync("Agents/TestAgent", null, JsonElement.Parse("""{ "tags": null }"""), CancellationToken.None);
+            await root.SetMetadataAsync("Agents/TestAgent", null, JsonElement.Parse("""{ "tags": null }"""), FixedPermissions.Unrestricted, CancellationToken.None);
 
             // Assert
             await Assertions.Expect(button).Not.ToHaveClassAsync(new Regex(@"\bmud-primary-text\b"), new() { Timeout = PageLoadTimeout });

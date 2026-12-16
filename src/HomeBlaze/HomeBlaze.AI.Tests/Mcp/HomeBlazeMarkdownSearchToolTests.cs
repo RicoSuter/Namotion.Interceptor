@@ -468,7 +468,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoNotesPage",
+            Name = "no-notes-page",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["Storage/Notes.md/ReadRawContent"], Actions = [AuthorizationActions.Execute] }]
         };
@@ -492,7 +492,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoDocs",
+            Name = "no-docs",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["Storage/Docs/**"], Actions = [PermissionAction.Read] }]
         };
@@ -512,7 +512,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoMetadata",
+            Name = "no-metadata",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }]
         };
@@ -536,7 +536,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoFolderMetadata",
+            Name = "no-folder-metadata",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["Storage/Docs/*"], Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }]
         };
@@ -569,7 +569,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         // Hiding the property leaves the hidden device without a readable path and the key it shadowed without a collision.
         var role = new AuthorizationRole
         {
-            Name = "NoKitchenProperty",
+            Name = "no-kitchen-property",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["House/Kitchen"], Actions = [PermissionAction.Read] }]
         };
@@ -612,7 +612,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoNotesTitle",
+            Name = "no-notes-title",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["Storage/Notes.md/Title"], Actions = [PermissionAction.Read] }]
         };
@@ -651,7 +651,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenTheConfigurationIsReadOnly_ThenSearchMarkdownIsOfferedAsAReadOnlyTool()
+    public async Task WhenCreatingTheTools_ThenSearchMarkdownIsOfferedAsAReadOnlyTool()
     {
         // Act
         var tool = await CreateToolAsync();
@@ -693,7 +693,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         root.Children = new Dictionary<string, IInterceptorSubject>(root.Children) { ["Page"] = page };
         var role = new AuthorizationRole
         {
-            Name = "NoStorageChildren",
+            Name = "no-storage-children",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Types = [typeof(FluentStorageContainer).FullName!], Paths = ["**/" + nameof(FluentStorageContainer.Children)], Actions = [PermissionAction.Read] }]
         };
@@ -721,7 +721,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
 
     private static Dictionary<string, McpToolInfo> CreateTools(IServiceProvider services, AgentTestRoot root, IMcpAccessPolicy accessPolicy)
     {
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => root, isReadOnly: true, accessPolicy);
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => root, accessPolicy);
         return new McpToolFactory(root, configuration).CreateTools().ToDictionary(tool => tool.Name);
     }
 

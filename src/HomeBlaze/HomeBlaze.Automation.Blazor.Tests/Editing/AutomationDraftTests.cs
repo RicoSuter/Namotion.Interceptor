@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Blazor.Editing;
 using HomeBlaze.Automation.Blazor.Tests.Testing;
 using HomeBlaze.Services;
@@ -54,7 +55,7 @@ public class AutomationDraftTests
         // Act
         var draft = AutomationDraft.From(automation);
         var errors = draft.Validate();
-        var expressions = new RuleExpressions(automation, "k1", draft.Rules[0].AllowsEvent);
+        var expressions = new RuleExpressions(automation, "k1", draft.Rules[0].AllowsEvent, FixedPermissions.DenyAll);
         var inputErrors = draft.Rules[0].Actions.SelectMany(action => ActionInputs.Check(action.Value, automation, "k1", expressions)).ToList();
         draft.ApplyTo(automation);
 

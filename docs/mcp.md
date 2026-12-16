@@ -478,3 +478,39 @@ Then add to `~/Library/Application Support/Claude/claude_desktop_config.json` (m
 `NODE_EXTRA_CA_CERTS` adds the exported certificate to the ones Node.js trusts, so certificate checking stays on. The path must be absolute, because Claude Desktop does not expand `~` or environment variables in this file. Avoid `NODE_TLS_REJECT_UNAUTHORIZED=0`: it turns off certificate verification for the `npx` process and every process it starts.
 
 Restart Claude Desktop after editing the config. The MCP tools should appear in the tools menu.
+
+## Sending a Bearer Token
+
+`MapMcp` adds no authentication. When the application requires a bearer token on the endpoint, each client sends it in the `Authorization` header.
+
+Claude Code sends headers itself. In a shared `.mcp.json`, the header can take the token from an environment variable:
+
+```bash
+claude mcp add --transport http my-app https://example.com/mcp --header "Authorization: Bearer <token>"
+```
+
+```json
+{
+  "mcpServers": {
+    "my-app": {
+      "type": "http",
+      "url": "https://example.com/mcp",
+      "headers": { "Authorization": "Bearer ${MY_APP_MCP_TOKEN}" }
+    }
+  }
+}
+```
+
+For Claude Desktop, `mcp-remote` adds the header and takes its value from an environment variable. The variable includes `Bearer`, because Claude Desktop on Windows does not pass arguments with spaces correctly:
+
+```json
+{
+  "mcpServers": {
+    "my-app": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://example.com/mcp", "--header", "Authorization:${MY_APP_AUTHORIZATION}"],
+      "env": { "MY_APP_AUTHORIZATION": "Bearer <token>" }
+    }
+  }
+}
+```

@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using Namotion.Interceptor.Registry.Abstractions;
 
@@ -20,11 +21,13 @@ internal static class ControlKindResolver
     /// The <c>Maximum</c> argument of the control. Without it the upper end comes from the <c>Maximum</c> attribute of the
     /// property, then 1 for a percent, see <see cref="ValueRangeResolver.TryFindEnds"/>.
     /// </param>
+    /// <param name="permissions">The permissions of the viewer.</param>
     /// <param name="sliderRange">
     /// For <see cref="ControlKind.Slider"/> the ends of its range, also of an empty range, which the slider reports;
     /// otherwise default.
     /// </param>
-    public static ControlKind Resolve(RegisteredSubjectProperty? property, double? minimum, double? maximum, out ValueRange sliderRange)
+    public static ControlKind Resolve(RegisteredSubjectProperty? property, double? minimum, double? maximum,
+        IUserPermissions permissions, out ValueRange sliderRange)
     {
         sliderRange = default;
         if (property is null)
@@ -56,7 +59,7 @@ internal static class ControlKindResolver
         }
 
         if (NumberValues.IsNumberType(property.Type) &&
-            ValueRangeResolver.TryFindEnds(property, minimum, maximum, out sliderRange))
+            ValueRangeResolver.TryFindEnds(property, minimum, maximum, permissions, out sliderRange))
         {
             return ControlKind.Slider;
         }

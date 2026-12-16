@@ -41,7 +41,7 @@ public class GetPropertyHistoryAccessTests
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoHistory",
+            Name = "no-history",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Tags = [MemberTags.State], Actions = [AuthorizationActions.History] }]
         };
@@ -91,7 +91,7 @@ public class GetPropertyHistoryAccessTests
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoChild",
+            Name = "no-child",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["**/" + nameof(HistoryToolTestSubject.Child)], Actions = [PermissionAction.Read] }]
         };

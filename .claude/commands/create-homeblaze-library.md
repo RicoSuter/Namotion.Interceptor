@@ -114,8 +114,16 @@ These are critical conventions the implementation MUST follow:
 2. **Service extension** — `{Name}ServiceCollectionExtensions.cs` using `AddHostedSubject` pattern
 3. **UI project** — `src/HomeBlaze/Namotion.Devices.{Name}.HomeBlaze/` with Blazor components:
    - `.csproj` (Razor SDK, references subject project + `HomeBlaze.Components.Abstractions`, MudBlazor)
-   - `_Imports.razor` (standard usings: `Microsoft.AspNetCore.Components`, `MudBlazor`, subject namespace, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Components.Abstractions.Attributes`)
-   - Widget component (`{SubjectName}Widget.razor`) — implements `ISubjectComponent`, compact display
+   - `_Imports.razor` (standard usings: `Microsoft.AspNetCore.Components`, `MudBlazor`, subject namespace, `HomeBlaze.Authorization.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Components.Abstractions.Attributes`)
+   - Widget component (`{SubjectName}Widget.razor`): implements `ISubjectComponent` with a compact display. It needs no base class and follows the access rules of building-subjects.md, each explained there:
+     - Operations: `RequiresConfirmation` and `RequiresAdministration`, and no confirmation for a safety action, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#operations`
+     - Widgets run operations by name through `OperationInvoker` and disable the control with `CanInvoke` and `AccessDeniedTexts.Tooltip`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#permissions`
+     - Property writes check `CanWrite` and go through `PropertyWriter`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#permissions`
+     - Widgets check every value they show with `CanRead`, `Read`, `TryRead`, `ReadSubjects` or `TryReadSubjects`, and a hidden value never looks like another value, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#permissions`
+     - Queries that show other members take `[FromServices] IUserPermissions`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#permissions`
+     - `[Browsable(false)]` is no access control, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#operations`
+     - The Edit operation and edit components: save only through the operation and never load a stored secret, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#edit-components` and `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#secret-configuration`
+     - Widget access tests use `WidgetAccessTestBase` and `WidgetReadGuardTests`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#permissions`
    - Edit component (`{SubjectName}EditComponent.razor`) — implements `ISubjectEditComponent`, configuration form with local state, dirty tracking, `OnInitialized` (NOT `OnParametersSet`)
    - Setup component (`{SubjectName}SetupComponent.razor`) — only if initial discovery/registration is needed (e.g., API key pairing). Not needed for simple IP-based subjects.
    - Subject discovery (`{SubjectName}Discovery.cs` in the device library): only if the device announces itself (mDNS, SSDP, UDP) or a vendor service lists it. Follow `development/subject-discovery.md` in the HomeBlaze docs: a `SubjectDiscovery<TSubject, TResult>` that takes the services it uses, such as `IMulticastDnsBrowser`, `ISsdpSearch` or `IUdpDiscovery`, through its constructor, a result record implementing `IDiscoveryResult<TSubject>` with the type's own `Matches` rule, and `ISubjectDiscoveryComponent` on the Setup component (or the Edit component when there is none).

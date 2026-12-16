@@ -1,0 +1,33 @@
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using MudBlazor;
+
+namespace HomeBlaze.Components.Tests.Access;
+
+/// <summary>
+/// The bUnit context of a test of the controls of a widget that run an operation: JavaScript calls are answered loosely, and the message boxes
+/// of the operation are recorded in <see cref="ShownMessages"/>. Linked into the test projects of the libraries with such widgets.
+/// </summary>
+public abstract class OperationWidgetAccessTestBase : WidgetAccessTestBase
+{
+    protected OperationWidgetAccessTestBase()
+    {
+        JSInterop.Mode = Bunit.JSRuntimeMode.Loose;
+
+        var dialogs = new Mock<IDialogService>();
+        dialogs
+            .Setup(service => service.ShowMessageBoxAsync(It.IsAny<MessageBoxOptions>(), It.IsAny<DialogOptions?>()))
+            .ReturnsAsync((MessageBoxOptions options, DialogOptions? _) =>
+            {
+                ShownMessages.Add(options);
+                return IsDialogFailing ? throw new ObjectDisposedException("circuit") : true;
+            });
+        Services.AddSingleton(dialogs.Object);
+    }
+
+    /// <summary>Gets the message boxes the widgets showed.</summary>
+    protected List<MessageBoxOptions> ShownMessages { get; } = [];
+
+    /// <summary>Gets or sets whether showing a message box fails the way it does when the circuit of the viewer is gone.</summary>
+    protected bool IsDialogFailing { get; set; }
+}

@@ -96,18 +96,22 @@ public class AgentPromptBuilderTests
             prompt[..prompt.IndexOf("# Mode", StringComparison.Ordinal)]);
     }
 
-    [Fact]
-    public void WhenBuildingAPrompt_ThenThePreambleSaysThatMetadataIsNeitherSearchedNorChanged()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task WhenInvokeOperationIsAvailable_ThenThePreambleNamesTheMethodsThatChangeMetadata(bool canInvokeOperations)
     {
         // Act
-        var prompt = AgentPromptBuilder.BuildSystemPrompt(AgentTurnKind.Chat, null, AgentMemorySnapshot.Empty);
+        var prompt = AgentPromptBuilder.BuildSystemPrompt(
+            AgentTurnKind.Chat, null, AgentMemorySnapshot.Empty, canInvokeOperations: canInvokeOperations);
 
         // Assert
         var preamble = prompt[..prompt.IndexOf("# Mode", StringComparison.Ordinal)];
         Assert.Contains(HomeBlazeMcpInstructions.Metadata, preamble);
-        Assert.Contains("cannot be searched or changed", preamble);
-        Assert.DoesNotContain("SetMetadata", preamble);
-        Assert.DoesNotContain("ReadEvaluatedContent", preamble);
+        Assert.Equal(canInvokeOperations, preamble.Contains(HomeBlazeMcpInstructions.MetadataChanging, StringComparison.Ordinal));
+        Assert.Equal(!canInvokeOperations, preamble.Contains(HomeBlazeMcpInstructions.MetadataSearching, StringComparison.Ordinal));
+        Assert.Equal(canInvokeOperations, preamble.Contains("SetMetadata", StringComparison.Ordinal));
+        return Verifier.Verify(preamble).UseParameters(canInvokeOperations);
     }
 
     [Fact]

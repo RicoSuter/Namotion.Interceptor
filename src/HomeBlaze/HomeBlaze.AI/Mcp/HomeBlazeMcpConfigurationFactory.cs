@@ -30,19 +30,16 @@ internal static class HomeBlazeMcpConfigurationFactory
     /// Creates a configuration with the HomeBlaze path provider, enrichers, type providers, method tools, Markdown tools, the Markdown
     /// search tool, the Markdown page hints of browse and search, the Percent hint of search and every registered
     /// <see cref="McpToolProviderRegistration"/>. The method tools and the Markdown tools find only the subjects and methods
-    /// <paramref name="accessPolicy"/> allows to read and invoke only the methods it allows to execute, except those that
-    /// <see cref="McpMethodInvoker"/> refuses to every client. search_markdown leaves out the notes of the subjects and
-    /// properties that the tools do not list and those that the policy does not allow to read. The tools show no order of
-    /// the children of a folder, see <see cref="OrderRemovingTransformation"/>.
+    /// <paramref name="accessPolicy"/> allows to read and invoke only the methods it allows to execute. What an operation and
+    /// a query may read and change is decided by <see cref="McpPageReadAccess"/> and <see cref="McpMethodInvoker"/>, and what
+    /// search_markdown searches by <see cref="MarkdownSearchSourceFinder"/>.
     /// </summary>
     /// <param name="serviceProvider">Services; must contain <see cref="SubjectTypeRegistry"/> and <see cref="ILoggerFactory"/>.</param>
     /// <param name="rootSubjectProvider">Resolves the root subject when a tool runs.</param>
-    /// <param name="isReadOnly">Whether set_property and operations are blocked, also where <paramref name="accessPolicy"/> allows them.</param>
     /// <param name="accessPolicy">Decides per member and action what is readable for the tools and what they may change, <see cref="McpServerConfiguration.AccessPolicy"/>.</param>
     public static McpServerConfiguration Create(
         IServiceProvider serviceProvider,
         Func<IInterceptorSubject> rootSubjectProvider,
-        bool isReadOnly,
         IMcpAccessPolicy accessPolicy)
     {
         ArgumentNullException.ThrowIfNull(accessPolicy);
@@ -70,21 +67,20 @@ internal static class HomeBlazeMcpConfigurationFactory
                 ["search"] = HomeBlazeMcpInstructions.MarkdownSubjectsToolHint + " " + HomeBlazeMcpInstructions.PercentFractionsSearchHint,
                 ["set_property"] = HomeBlazeMcpInstructions.ChangeCaution + " " + HomeBlazeMcpInstructions.ConfigurationWriteHint
             },
-            AccessPolicy = isReadOnly ? new ReadOnlyModeAccessPolicy(accessPolicy) : accessPolicy
+            AccessPolicy = accessPolicy
         };
 
-        configuration.ValueTransformations.Add(OrderRemovingTransformation.Instance);
+        configuration.ValueTransformations.Add(McpPageReadAccess.Create(configuration).CreateOrderTransformation(rootSubjectProvider));
         configuration.SubjectEnrichers.Add(new HomeBlazeMcpSubjectEnricher(
-            typeProviders, configuration, isReadOnly, HomeBlazeMcpSubjectEnricher.CreatePageUrlGetter(serviceProvider, configuration, rootSubjectProvider)));
+            typeProviders, configuration, HomeBlazeMcpSubjectEnricher.CreatePageUrlGetter(serviceProvider, configuration, rootSubjectProvider)));
 
         var invoker = new McpMethodInvoker(
             rootSubjectProvider,
             configuration,
             serviceProvider,
-            serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger<McpMethodInvoker>(),
-            isReadOnly);
-        configuration.ToolProviders.Add(new HomeBlazeMcpToolProvider(invoker, isReadOnly));
-        configuration.ToolProviders.Add(new HomeBlazeMarkdownToolProvider(invoker, isReadOnly));
+            serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger<McpMethodInvoker>());
+        configuration.ToolProviders.Add(new HomeBlazeMcpToolProvider(invoker));
+        configuration.ToolProviders.Add(new HomeBlazeMarkdownToolProvider(invoker));
         configuration.ToolProviders.Add(new HomeBlazeMarkdownSearchToolProvider(rootSubjectProvider, configuration));
 
         var context = new McpToolProviderContext(serviceProvider, rootSubjectProvider, configuration);

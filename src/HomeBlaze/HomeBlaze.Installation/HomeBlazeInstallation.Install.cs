@@ -70,7 +70,7 @@ public partial class HomeBlazeInstallation
     /// <summary>
     /// Asks the updater sidecar to pull the image of the configured tag and recreate this installation's container.
     /// </summary>
-    [Operation(Title = "Install update", Icon = "SystemUpdateAlt", RequiresConfirmation = true,
+    [Operation(Title = "Install update", Icon = "SystemUpdateAlt", RequiresConfirmation = true, RequiresAdministration = true,
         Description = "Pulls the image of the configured tag and restarts HomeBlaze on it.")]
     public void InstallUpdate()
     {

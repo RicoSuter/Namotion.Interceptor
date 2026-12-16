@@ -115,7 +115,7 @@ public class LlmAgentConcurrencyTests
         };
 
         // Act
-        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        await test.Agent.ChatAsync("Hello", CancellationToken.None);
 
         // Assert
         Assert.Equal(1, isReconfigured);
@@ -128,7 +128,7 @@ public class LlmAgentConcurrencyTests
     {
         // Arrange
         await using var test = await StartAsync((agent, provider) => provider.Handler = WaitForCancellationAsync);
-        var chat = test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        var chat = test.Agent.ChatAsync("Hello", CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.IsBusy);
         var statusMessages = new ConcurrentQueue<string?>();
         using var subscription = ((IInterceptorSubject)test.Agent).Context.GetPropertyChangeObservable(ImmediateScheduler.Instance)
@@ -155,7 +155,7 @@ public class LlmAgentConcurrencyTests
         await test.Agent.ApplyConfigurationAsync(CancellationToken.None);
 
         // Act
-        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        await test.Agent.ChatAsync("Hello", CancellationToken.None);
 
         // Assert
         Assert.Equal(ServiceStatus.Error, test.Agent.Status);
@@ -222,7 +222,7 @@ public class LlmAgentConcurrencyTests
         };
 
         // Act
-        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        await test.Agent.ChatAsync("Hello", CancellationToken.None);
 
         // Assert
         Assert.True(hasLoopHandledThePause);
@@ -263,7 +263,7 @@ public class LlmAgentConcurrencyTests
         ((IInterceptorSubject)test.Agent).Context.AddService(interceptor);
 
         // Act
-        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        await test.Agent.ChatAsync("Hello", CancellationToken.None);
 
         // Assert
         Assert.True(hasLoopHandledThePause);
@@ -288,10 +288,10 @@ public class LlmAgentConcurrencyTests
             provider.ChatTurnCompletedHandler = _ => releaseUpkeep.Task;
         });
         test.ReleaseOnDispose(releaseTurn, releaseUpkeep);
-        var first = test.Agent.SendMessageAsync("First", CancellationToken.None);
+        var first = test.Agent.ChatAsync("First", CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 1);
         using var cancellation = new CancellationTokenSource();
-        var second = test.Agent.SendMessageAsync("Second", cancellation.Token);
+        var second = test.Agent.ChatAsync("Second", cancellation.Token);
 
         // Act: the first turn ends and its upkeep keeps holding the gate, so the second message still waits.
         releaseTurn.SetResult();
@@ -328,9 +328,9 @@ public class LlmAgentConcurrencyTests
         test.ReleaseOnDispose(releaseBackground, releaseChat);
         test.Agent.RunNow();
         await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 1);
-        var first = test.Agent.SendMessageAsync("First", CancellationToken.None);
+        var first = test.Agent.ChatAsync("First", CancellationToken.None);
         using var cancellation = new CancellationTokenSource();
-        var second = test.Agent.SendMessageAsync("Second", cancellation.Token);
+        var second = test.Agent.ChatAsync("Second", cancellation.Token);
         Assert.Equal(LlmAgent.WaitingStatusMessage, test.Agent.StatusMessage);
 
         // Act: the first message enters the gate after the background run while the second one still waits.
@@ -354,7 +354,7 @@ public class LlmAgentConcurrencyTests
     {
         // Arrange
         await using var test = await AgentTestContext.StartAsync(options: new() { HasDataDirectory = false });
-        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        await test.Agent.ChatAsync("Hello", CancellationToken.None);
         var timeline = test.Agent.Timeline;
         var memory = test.Agent.Memory;
 
@@ -374,7 +374,7 @@ public class LlmAgentConcurrencyTests
     {
         // Arrange
         await using var test = await StartAsync();
-        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        await test.Agent.ChatAsync("Hello", CancellationToken.None);
         var timeline = test.Agent.Timeline;
 
         // Act
@@ -394,7 +394,7 @@ public class LlmAgentConcurrencyTests
         var time = new ManualTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
         var toolSource = new BlockingToolSource();
         await using var test = await StartWithRunningToolCallAsync(toolSource, time, logger: null);
-        var chat = test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        var chat = test.Agent.ChatAsync("Hello", CancellationToken.None);
 
         // The turn waits for the running call on the timer of its bounded wait.
         await AsyncTestHelpers.WaitUntilAsync(() => time.PendingTimerCount == 1);
@@ -415,7 +415,7 @@ public class LlmAgentConcurrencyTests
         var toolSource = new BlockingToolSource();
         var logger = new RecordingLogger<LlmAgent>();
         await using var test = await StartWithRunningToolCallAsync(toolSource, time, logger);
-        var chat = test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        var chat = test.Agent.ChatAsync("Hello", CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => time.PendingTimerCount == 1);
 
         // Act
@@ -495,7 +495,7 @@ internal sealed class BlockingToolSource : IAgentToolSource
 
     public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public IReadOnlyList<McpToolInfo> CreateTools(bool isReadOnly, IMcpAccessPolicy accessPolicy) =>
+    public IReadOnlyList<McpToolInfo> CreateTools(IMcpAccessPolicy accessPolicy) =>
     [
         new McpToolInfo
         {

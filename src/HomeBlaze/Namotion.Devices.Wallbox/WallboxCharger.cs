@@ -315,7 +315,7 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
-    [Operation(Title = "Set ICP Max Current", RequiresConfirmation = true)]
+    [Operation(Title = "Set ICP Max Current", RequiresConfirmation = true, RequiresAdministration = true)]
     [Category("Charging")]
     public async Task SetIcpMaxCurrentAsync(int amperes, CancellationToken cancellationToken)
     {
@@ -337,7 +337,7 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
-    [Operation(Title = "Reboot", RequiresConfirmation = true)]
+    [Operation(Title = "Reboot", RequiresConfirmation = true, RequiresAdministration = true)]
     [Category("Device")]
     public async Task RebootAsync(CancellationToken cancellationToken)
     {
@@ -347,7 +347,7 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
-    [Operation(Title = "Update Firmware", RequiresConfirmation = true)]
+    [Operation(Title = "Update Firmware", RequiresConfirmation = true, RequiresAdministration = true)]
     [Category("Device")]
     public async Task UpdateFirmwareAsync(CancellationToken cancellationToken)
     {

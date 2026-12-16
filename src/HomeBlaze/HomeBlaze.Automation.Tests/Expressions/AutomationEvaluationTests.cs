@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Devices;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Tests.Testing;
 using Namotion.Interceptor.Expressions;
@@ -19,7 +20,7 @@ public class AutomationEvaluationTests
     }
 
     private AutomationEvaluation CreateEvaluation(TimeZoneInfo? timeZone = null, CapturedEvent? capturedEvent = null) =>
-        new(_graph.Resolver, _graph.Rule, Now, timeZone ?? TimeZoneInfo.Utc, capturedEvent);
+        new(_graph.Resolver, _graph.Rule, Now, timeZone ?? TimeZoneInfo.Utc, FixedPermissions.Unrestricted, capturedEvent);
 
     [Theory]
     [InlineData("/Weather/Gust > 8")]

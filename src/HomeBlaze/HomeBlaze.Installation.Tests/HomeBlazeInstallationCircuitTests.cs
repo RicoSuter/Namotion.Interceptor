@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Messaging;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Installation.Tests.Testing;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Clients;
@@ -55,11 +56,13 @@ public class HomeBlazeInstallationCircuitTests : InstallationClientTestBase
         try
         {
             var openCircuit = CircuitService.Connect(null, KitchenRequest, callbacks);
+            var nameMember = CircuitService.TryGetRenameMember(openCircuit);
 
             // Act
-            await CircuitService.RenameAsync(openCircuit, "  Kitchen tablet ", CancellationToken.None);
+            await Installation.Circuits[openCircuit.CircuitId].RenameAsync("  Kitchen tablet ", CancellationToken.None);
 
             // Assert
+            Assert.Same(Installation.Circuits[openCircuit.CircuitId].TryGetMethodMember(nameof(HomeBlazeCircuit.RenameAsync)), nameMember);
             var client = Assert.Single(Installation.Clients).Value;
             Assert.Same(client, Installation.Clients[openCircuit.CircuitId]);
             Assert.Equal("Kitchen tablet", client.Name);

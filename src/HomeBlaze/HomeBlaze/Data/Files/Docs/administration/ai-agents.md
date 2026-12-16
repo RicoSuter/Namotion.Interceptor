@@ -103,7 +103,7 @@ The CLI always runs on the subscription login:
 
 ## Providers
 
-Create a provider in the subject browser (category AI), see [Subjects](subjects.md), usually in the `Services` folder. The provider is the only place that holds a key or CLI path. Configuration changes, of a provider or an agent, apply to the next turn of every agent concerned; a running turn keeps the settings it started with. The API key is a secret: hidden in the property panel and masked in the edit form, where an empty field keeps the stored key. As JSON files:
+Create a provider in the subject browser (category AI), see [Subjects](subjects.md), usually in the `Services` folder. The provider is the only place that holds a key or CLI path. Creating a provider and changing its settings require a full administrator, see [Administration](authorization.md#administration). Configuration changes, of a provider or an agent, apply to the next turn of every agent concerned; a running turn keeps the settings it started with. The API key is a secret: hidden in the property panel and masked in the edit form, where an empty field keeps the stored key. As JSON files:
 
 ```json
 {
@@ -168,7 +168,7 @@ Create a provider in the subject browser (category AI), see [Subjects](subjects.
 
 ### The provider page
 
-The page of a provider, and the read tools of agents, show its state:
+The page of a provider, and the read tools of agents, show its state to everyone whose roles allow to read it. It holds no finding of an agent, so unlike `Last Analysis` it is not limited to the people who may chat with the agents:
 
 - **Settings**: the default model, the API (OpenAI provider), the output token limit and the history token budget (Anthropic and OpenAI providers), and the fallback model (Claude CLI provider). The API key, the endpoint and the CLI path are not shown.
 - **Agents with a session**: the number of agents that ran a turn on the provider since they started and still use it. An agent leaves the count when it stops, runs a turn on another provider, or starts a turn that cannot resolve its provider; an agent whose provider path changed stays counted until its next turn.
@@ -178,7 +178,7 @@ The page of a provider, and the read tools of agents, show its state:
 
 ## Creating an agent
 
-Create an agent (category AI) in the subject browser and choose its provider. A running turn keeps the agent's settings it started with, except `Roles`, which apply from the next tool call, see [Authorization](authorization.md#agents). As JSON files:
+Create an agent (category AI) in the subject browser and choose its provider. Creating an agent and changing its settings, including its `Roles`, require a full administrator, see [Administration](authorization.md#administration). A running turn keeps the agent's settings it started with, except `Roles`, which apply from the next tool call, see [Authorization](authorization.md#agents). As JSON files:
 
 ```json
 {
@@ -285,7 +285,7 @@ All settings of the agent are `[Configuration]` properties in the agent's JSON f
 | `PollInterval` | none | Starts a background run at this interval; at most 365 days |
 | `MinRunInterval` | `00:01:00` | Minimum time between the starts of two automatic runs; at most 365 days |
 | `AllowedTools` | `[]` | The [web tools](#web-tools) of the agent, `web_search` and `web_fetch`; other names are ignored. The graph tools follow from `Roles`, see [Tools and permissions](#tools-and-permissions) |
-| `Roles` | `["reader"]` | The roles that decide which graph tools the agent gets and what they may read, change, run and read the history of, see [Authorization](authorization.md#agents). Also the default when the file has no `Roles` |
+| `Roles` | `["reader"]` | The roles that decide which graph tools the agent gets and what they may read, change, run and read the history of, see [Authorization](authorization.md#agents). Also the default when the file has no `Roles`. A chat turn runs with these roles, whoever chats; who may chat is decided by the opt-in tag `agent-chat`, see [Who May Chat With an Agent](authorization.md#who-may-chat-with-an-agent) |
 | `TurnTimeout` | `00:05:00` | Time one turn may take; `00:00:00` for no limit, at most about 24 days |
 | `MaxToolCallsPerTurn` | `25` | Tool calls of one turn, see below |
 
@@ -294,7 +294,7 @@ All settings of the agent are `[Configuration]` properties in the agent's JSON f
 - **Tool calls** beyond `MaxToolCallsPerTurn` return an error and the model answers with what it has. `update_memory` does not count.
 - **Model rounds** are capped at `MaxToolCallsPerTurn` plus 10. The last round of an API provider offers no tools, so the model answers; a Claude CLI turn that runs out of rounds fails.
 
-State properties, in the property panel: `Status`, `StatusMessage`, `IsBusy`, `Last Analysis` (newest background result that was not quiet), `Last Activity` (start of the newest turn), `Last Background Run`, `Background Runs` and, on the Claude CLI provider, the subscription usage of the last five hours and seven days. Agents and `/mcp` clients cannot read them, see [System Rules](authorization.md#system-rules).
+State properties, in the property panel: `Status`, `StatusMessage`, `IsBusy`, `Last Analysis` (newest background result that was not quiet), `Last Activity` (start of the newest turn), `Last Background Run`, `Background Runs` and, on the Claude CLI provider, the subscription usage of the last five hours and seven days. Agents, `/mcp` clients and visitors who are not signed in cannot read them, see [System Rules](authorization.md#system-rules). They, `Last Analysis` included, and the operations `New Conversation` and `Run Now` carry the opt-in tag `agent-chat`, as every member of an agent that is not configuration does, so they are shown, in the property panel, widgets, page expressions and history alike, only to people whose role names the tag and to full administrators, see [Who May Chat With an Agent](authorization.md#who-may-chat-with-an-agent).
 
 ---
 
@@ -306,7 +306,7 @@ A background run starts when the **poll interval** elapses, when a **watched val
 - Changes are collected for 100 milliseconds before they request a run. Properties of agents and LLM providers never trigger one, so agents cannot keep starting each other, and an agent whose watch path covers its provider is not started again by the token counters of its own turns.
 - Runs never overlap, also not with chat turns. Requests during a run combine into one follow-up run.
 - Automatic runs wait until `MinRunInterval` has passed since the previous run started, so a value that keeps changing starts at most one run per interval.
-- **Run now** ignores the interval, the backoff and the pauses.
+- **Run now** ignores the interval, the backoff and the pauses. These settings bound how often the agent runs and so what it costs, and only a full administrator changes them, so **Run now** requires a full administrator as well, see [Administration](authorization.md#administration). A chat message, which anyone who may chat with the agent sends, starts a chat turn, not a background run.
 
 ### Failures and pauses
 
@@ -324,7 +324,7 @@ A background run starts when the **poll interval** elapses, when a **watched val
 
 Both share the instructions, memory and timeline, but not the conversation.
 
-- **Background runs** start without chat history. They get the trigger with the server time zone, the five newest results that were not quiet, the time of the last quiet run, and the current state of each watch path.
+- **Background runs** start without chat history. They get the trigger with the server time zone, the five newest results that were not quiet, the time of the last quiet run, and the current state of each watch path. Watch paths are read with the agent's `Roles`, so a watched value the roles may not read is left out.
 - **Quiet runs**: when nothing is noteworthy, the agent answers with one line starting with `[quiet]`, which is recorded but not reported. Only the text after the last tool call counts.
 - **Chat** is one ongoing conversation per agent. Each message carries the findings that are not quiet since the agent's last reply.
 - **New conversation** asks for confirmation, then discards the conversation and adds a divider. Memory and timeline stay.
@@ -360,7 +360,7 @@ The header has a status chip, **Run now** and **New conversation** (disabled whi
 | Chat | The timeline: messages, replies and errors with the tools their turn called, background findings (**Show full answer** for the whole reply) and dividers. Quiet runs collapse into one line. The newest 50 rows; **Show earlier** adds 50 more |
 | Activity | Run count, last run, CLI subscription usage, and the background runs still in the timeline (newest 500 entries), 25 per page, with trigger, duration, tokens, tool calls and result. Failed and cancelled runs are included, chat turns are not |
 | Memory | The entries with update times and a size bar, see [Memory](#memory) |
-| Settings | A summary of the settings with a link to the provider; change them with the subject's Edit action |
+| Settings | A summary of the settings with a link to the provider; change them with the subject's Edit action. The roles, the instructions, the watch paths and the provider show only to a person who may read them |
 
 - Replies render as Markdown while they stream in. A link to an http, https or mailto address opens in a new tab, a link to a HomeBlaze path such as `/browser/Devices` or `/pages/Dashboard.md` opens in the same tab, and any other target, such as a relative path or a script, is shown as text. A `mermaid` code block is shown as a [diagram](pages.md#diagrams) once its closing fence has arrived. A diagram whose text contains `url(`, `image(`, `image-set(`, `img`, `src`, `href`, `@{`, `%%{`, a backslash or an entity such as `#117;` is shown as code instead, because drawing it could load an address.
 - **On another page**: an agent has a page of its own and no widget, so its chat cannot be placed on another page. Link to its page instead, which opens at `/pages` and the path of the agent, such as `[Ask Claude](/pages/Agents/Claude)` for the agent stored as `Agents/Claude.json`; [Routes](paths.md#routes) has the scheme.
@@ -368,6 +368,7 @@ The header has a status chip, **Run now** and **New conversation** (disabled whi
 - Enter sends and Shift+Enter adds a line; on touch devices Enter adds a line and the button sends.
 - While a background run or the summary after a chat turn holds the agent, the status shows "Waiting for the previous turn to finish" and your message is answered after it. An agent that is answering keeps the status Answering.
 - A message to an agent that is stopped or still starting is rejected and stays in the input.
+- **Who may open it**: the chat, the timeline, the activity and the memory are shown only to people who may run the chat operation of the agent, which needs a role that names the opt-in tag `agent-chat`, or the setting "Administrator", because everyone who chats shares one conversation and one memory. The page checks again on every message and every save of the memory. Others see "You can chat with this agent only with a role that names the opt-in tag agent-chat; ask an administrator.". A chat turn acts with the agent's roles, whoever chats, see [Who May Chat With an Agent](authorization.md#who-may-chat-with-an-agent).
 
 ---
 
@@ -392,30 +393,32 @@ The agent's `Roles` decide everything a turn may do, see [Authorization](authori
 | `update_memory` | always | Changes the agent's memory |
 | `web_search`, `web_fetch` | switched on per agent | Search the web and load pages, see [Web tools](#web-tools) |
 
-The role `reader` gives the tools down to `get_property_history`, and `operator` all of them. "Somewhere" is generous: a role that allows `execute` only on `SendNotification` gets `invoke_operation`, which then runs only that operation. The tools follow the allow rules of the roles only, so a deny role narrows what the calls may do, not which tools are offered: an agent with `operator` and a role that denies every operation is still offered `invoke_operation` and the page tools, and each of their calls is refused. Agents never get `create_markdown`, the third page tool of the external MCP server; an agent whose roles run operations can still create a page by running `CreateMarkdownFile` of a folder with `invoke_operation`.
+The role `reader` gives the tools down to `get_property_history`, and `operator` all of them. "Somewhere" is generous: a role that allows `execute` only on `SendNotification` gets `invoke_operation`, which then runs only that operation. The tools follow the allow rules of the roles only, so a deny role narrows what the calls may do, not which tools are offered: an agent with `operator` and a role that denies every operation is still offered `invoke_operation` and the page tools, and each of their calls is refused. Agents never create pages: `CreateMarkdownFile` of a folder is administration, which the system rules keep from agents.
 
-Only methods marked `[Query]` or `[Operation]` are visible to the tools, including those that are not [browsable](../development/building-subjects.md#operations) in the UI. A string result longer than 64K characters is cut and ends with a `[truncated: N characters]` line. How agents read metadata, such as [notes, links and tags](metadata.md#notes-links-and-tags), is in [Metadata: Agents](metadata.md#agents). Some methods are refused through MCP whatever the roles allow, see [Refused Methods](authorization.md#refused-methods).
+Only methods marked `[Query]` or `[Operation]` are visible to the tools, including those that are not [browsable](../development/building-subjects.md#operations) in the UI. A string result longer than 64K characters is cut and ends with a `[truncated: N characters]` line. How agents read, find and change metadata, such as [notes, links and tags](metadata.md#notes-links-and-tags), and the order of folders is in [Metadata: Agents](metadata.md#agents).
 
 ### Reading pages and documents
 
 Pages and documents, such as these docs under `/Docs`, are the main context about an installation. The preamble, the tool descriptions and the external MCP server's instructions point to them.
 
-- `ReadRawContent` of a page, through `invoke_query`, returns the source with the `{{ path }}` expressions unevaluated, and `get_property` reads the values they name. `search_markdown` searches this view.
-- `ReadEvaluatedContent`, which replaces every expression by its value, is refused through MCP, as its expressions could read what the roles hide, see [Refused Methods](authorization.md#refused-methods).
-- **Secrets stay hidden**: secret configuration values in blocks show as `***`, and a block that creates no subject, such as an error, hides all its values. `search_markdown` never matches a secret. [AI Integration](../architecture/design/ai.md#hidden-values) lists the rules.
-- **Roles apply**: `search_markdown` searches only the pages the agent may read and run `ReadRawContent` of, see [Authorization](authorization.md#actions).
+- `ReadEvaluatedContent` of a page, through `invoke_query`, returns the text with every `{{ path }}` replaced by its value. With `includeSourcePaths` true, each value is followed by its property path, such as `21.5 (/Devices/Kitchen/Temperature)`.
+- `ReadRawContent` returns the source with the expressions unevaluated. `search_markdown` searches this view.
+- **Secrets stay hidden**: secret configuration values in blocks show as `***`, and a block that creates no subject, such as an error, hides all its values. Page expressions never show a secret or a page's raw `Content`, and `search_markdown` never matches one. [AI Integration](../architecture/design/ai.md#hidden-values) lists the rules.
+- **Roles apply**: a page expression over a property the agent's roles do not allow to read, or below a branch they hide, renders empty, and `search_markdown` searches only the pages the agent may read and run `ReadRawContent` of, see [Page Expressions](authorization.md#page-expressions).
 
 ### Changing devices
 
 With `invoke_operation` or `set_property`, the edit form marks the agent as able to change devices and send notifications. The preamble tells it to change something only when asked or when its instructions call for it, and to say what it changed. The [system rules](authorization.md#system-rules) apply whatever the roles allow, to agents and external MCP clients alike:
 
 - **`set_property` never writes configuration**. It writes only `[State]` properties and refuses one that is also `[Configuration]`, such as `IsEnabled` of an OPC UA server or the mode of a GPIO pin: "Property is not writable: path. The access policy does not allow it." The `set_property` description tells the client that an operation of the subject may change configuration.
-- **Agents are not reachable at all**, including the agent itself: their settings and state are hidden from every tool, and no tool runs their operations, such as Run now. A call that names an agent gets the answer for a missing subject, such as "Subject not found." from `invoke_operation`, and `search_markdown` leaves out their notes.
-- **Roles are not reachable**: the `Authorization` subject and its roles cannot be read or changed, so no agent can grant itself more.
+- **Agents are not reachable at all**, including the agent itself: their settings and state are hidden from every tool, and no tool runs their operations, such as Run now, or changes their metadata. A call that names an agent gets the answer for a missing subject, such as "Subject not found." from `invoke_operation` or "No subject at '...' in this storage." from `SetMetadata`, and [`SearchMetadata`](metadata.md#agents) and `search_markdown` leave out their metadata and notes.
+- **Roles cannot be changed**: no agent changes the `Authorization` subject, its roles or users, so no agent can grant itself more. An agent reads them only with a role that names the opt-in tag `access-control`, see [Security Auditor](authorization.md#security-auditor), and never reads the private details or the account state of a user.
 - **Operations that require a user interface**, such as **Create** of a storage folder, which opens a dialog, are not listed and cannot be called through MCP, see [Building Subjects](../development/building-subjects.md#operations).
-- **Operations that require confirmation** cannot be called through MCP by anyone: "'Name' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI." Run them from the UI. `list_methods` marks them with `requiresConfirmation`. Examples: Wallbox reboot, firmware update, Unlock, Set ICP Max Current and charge port unlock and toggle; door lock unlock, toggle and unlatch; Nuki smart lock Lock 'n' Go and Lock 'n' Go with unlatch; Nuki Opener Open door, Activate ring to open and Activate continuous mode; FRITZ!Box guest WLAN on and toggle; adding and removing plugins; starting and stopping the OPC UA server and client; New conversation of an agent.
+- **Operations that require confirmation** cannot be called through MCP by anyone: "'Name' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI." Run them from the UI. `list_methods` marks them with `requiresConfirmation`. Examples: Wallbox reboot, firmware update, Unlock, Set ICP Max Current and charge port unlock and toggle; door lock unlock, toggle and unlatch; Nuki smart lock Lock 'n' Go and Lock 'n' Go with unlatch; Nuki Opener Open door, Activate ring to open and Activate continuous mode; FRITZ!Box guest WLAN on and toggle; FRITZ!Box client Block Internet Access and Allow Internet Access; Bluelink Refresh; Tesla Wake Up; Install update; adding and removing plugins; starting and stopping the OPC UA server and client; New conversation of an agent.
+- **Vehicle commands** ask for no confirmation: an agent or MCP client with `invoke_operation` and `execute` on them, such as with the role `operator`, starts and stops the charging and the climate of a vehicle. [Deny the climate commands](authorization.md#deny-the-climate-commands) to agents that must not run them.
+- **Operations that require administration** cannot be called through MCP either, as agents and external MCP clients never administer, whatever their roles say, see [Administration](authorization.md#administration). Examples: Install update; FRITZ!Box client Block Internet Access and Allow Internet Access; Apply Raspberry Pi Defaults of a GPIO subject.
 
-`invoke_operation` reaches further than `set_property`: an operation can change anything it touches, including configuration, such as **Set Speed** of the sample motor setting `TargetSpeed`. Grant it as carefully. It can also release a Wallbox's charge port through **Pause Charging**, see [Wallbox](../devices/Wallbox.md#operations). And it can send any number of notifications, which can use up a channel's message quota, see [Pushover](../devices/Pushover.md#limitations).
+`invoke_operation` reaches further than `set_property`: an operation can change anything it touches, including configuration, such as **Run Test** of the sample motor setting `TargetSpeed` for the duration of the test. Grant it as carefully. It can also release a Wallbox's charge port through **Pause Charging**, see [Wallbox](../devices/Wallbox.md#operations). And it can send any number of notifications, which can use up a channel's message quota, see [Pushover](../devices/Pushover.md#limitations).
 
 ### Notifications
 
@@ -427,9 +430,8 @@ An agent with `invoke_operation` finds `INotificationPublisher` with `list_types
 |---|---|---|
 | `edit_markdown` | `ReplaceText` | Replaces one exact passage that occurs once in the source |
 | `write_markdown` | `ReplaceContent` | Replaces the whole source |
-| `create_markdown` | `CreateMarkdownFile` of a storage or folder | Creates a file with a plain name ending in `.md` |
 
-`ReplaceText` and `ReplaceContent` are ordinary operations of a page: running one needs `execute` on it, which `operator` allows, so an agent with `operator` changes pages. `edit_markdown` and `write_markdown` are a convenience for them with the same check, and `invoke_operation` runs them as well. To let an agent change pages but nothing else, give it `reader` and a custom role that runs only these two operations, and to take page changes from an agent with `operator`, add a role that denies them, see the recipes [page editor](authorization.md#let-an-agent-edit-pages-but-nothing-else) and [no page editing](authorization.md#take-page-editing-away). The tool `create_markdown` is not offered to agents. The operations write like the page editor, and an open page updates as after a save. JSON and other files cannot be changed.
+`ReplaceText` and `ReplaceContent` are ordinary operations of a page: running one needs `execute` on it and `read` on the page's `Content`, which `operator` allows, so an agent with `operator` changes pages. `edit_markdown` and `write_markdown` are a convenience for them with the same check, and `invoke_operation` runs them as well; the edit form marks the two tools "Changes pages and documents". Agents edit existing pages only, because creating a subject or a file is administration, which agents never do, see [System Rules](authorization.md#system-rules): a person creates the page and the agent edits it. To let an agent change pages but nothing else, give it `reader` and the starter role `page-editor`, which runs only these two operations, and to take page changes from an agent with `operator`, add the starter role `no-page-editing`, which denies them, see [Page Editor](authorization.md#page-editor) and [No Page Editing](authorization.md#no-page-editing). Everyone who may chat with an agent can have it change pages, as a chat turn acts with its roles, see [Who May Chat With an Agent](authorization.md#who-may-chat-with-an-agent). People normally change a page in the page editor: the text and layout blocks with `execute` on **Replace Content**, everything else as a full administrator, see [Administration](authorization.md#administration). The browser does not list these operations. They write like the page editor, and an open page updates as after a save. JSON and other files cannot be changed.
 
 The operations change the text and the layout blocks and refuse:
 
@@ -447,13 +449,13 @@ Before you allow page changes:
 
 #### Editing page layout
 
-Where its roles let it run `ReplaceText` or `ReplaceContent` of a page, an agent may add, change, remove and move the page's layout blocks. A new page from `create_markdown` takes text only.
+Where its roles let it run `ReplaceText` or `ReplaceContent` of a page, an agent may add, change, remove and move the page's layout blocks through the Markdown tools and `invoke_operation`.
 
-- **Layout blocks**: cards, tabs, flow, grid and canvas layouts, `Responsive`, expansion panels, alerts, style blocks, the value widgets `ValueTile`, `Indicator`, `Progress`, `Gauge`, `ValueList`, `SubjectTable` and `ValueMap`, `HistoryChart`, and `Widget` blocks. Their types are marked `[PageLayout]`, see [Page Layout Types](../development/building-subjects.md#page-layout-types).
+- **Layout blocks**: cards, tabs, flow, grid and canvas layouts, `Responsive`, expansion panels, alerts, style blocks, the value widgets `ValueTile`, `Indicator`, `Progress`, `Gauge`, `ValueList`, `SubjectTable` and `ValueMap`, `HistoryChart`, and `Widget` blocks that show an existing subject. Their types are marked `[PageLayout]`, see [Page Layout Types](../development/building-subjects.md#page-layout-types).
 - **Not layout**: the controls `Switch`, `Slider`, `Select`, `Control` and `OperationButton`, and a card with an `Image`.
-- **Plain values only**: a layout block holds non-secret configuration values and never a device. A card's `Href` must be relative or http, https or mailto. A new or changed block refers to a subject, such as with the `Path` of a `Widget`, the `Source` of a `SubjectTable` or a `Map`, only by a name that a layout block of the page declares, such as a `ValueMap`, because whether the roles let the agent read a subject is not decided for such a reference yet. A reference the page already has may stay. Add other references in the page editor.
+- **Plain values only**: a layout block holds non-secret configuration values and never a device. A card's `Href` must be relative or http, https or mailto, and a subject path in a new or changed block must lead to an existing subject that the roles let the agent read.
 - **Everything else stays**: every other block and its subject stay as they are and in the same order, and a change that would show an error box is refused.
-- **Review**: a value widget can show any property, under any title, so a page can present a device misleadingly.
+- **Review**: a `Widget` can show any existing subject, with its operation controls, under any title, so a page can present a device misleadingly. A refused `Widget` path tells whether a subject exists, as browsing does: a subject the roles hide counts as missing.
 
 [AI Integration](../architecture/design/ai.md#page-write-rules) lists every rule.
 
@@ -476,10 +478,11 @@ Where its roles let it run `ReplaceText` or `ReplaceContent` of a page, an agent
 ## Security
 
 - **Prompt injection**: names and values from the graph, pages and documents reach the model and can try to steer it. The prompt calls them data, but the real defense is the roles: give `operator`, or any role that writes or runs operations, only to agents whose inputs you trust, and narrow what they reach with a [custom role](authorization.md#custom-roles), such as [operator without operations](authorization.md#operator-without-operations).
-- **Pages**: pages are the main context of people and other agents, and a `{{ path }}` expression is evaluated whenever a page is shown or read. An agent with `operator` changes page text that other agents and people read, so a steered agent can plant instructions that persist. Give agents that read untrusted text a role that denies page editing, see [no page editing](authorization.md#take-page-editing-away). No agent can add HTML, scripts or other active content; where it may edit a page, it can rearrange the page and show any subject on it, but not create, change or remove a device.
+- **Pages**: pages are the main context of people and other agents, and a `{{ path }}` expression is evaluated whenever a page is shown or read. An agent with `operator` changes page text that other agents and people read, so a steered agent can plant instructions that persist. Give agents that read untrusted text the starter role `no-page-editing`, see [No Page Editing](authorization.md#no-page-editing). It closes pages only; metadata notes, writable text state and operations that send text stay open, see [Narrowing Checklist](authorization.md#narrowing-checklist). No agent can add HTML, scripts or other active content; where it may edit a page, it can rearrange the page and show any subject on it, but not create, change or remove a device.
 - **Memory**: `update_memory` is always offered, so text the agent read, from the web or the graph, can persist in its memory and steer later runs. Review the memory of agents with web tools on the Memory tab.
 - **Web content**: with web tools, anyone who controls a page or search result the agent reads can try to steer it, a far larger group than those who can change your graph. Even an agent that only reads can be steered to send what it reads out: in the address of a fetched page or a search query, or through an operation that sends data, such as a notification or Play URI or a stream of a Sonos player. Give an agent with web tools only the roles it needs to read, and do not combine them with roles that write, run operations or edit pages unless you accept that risk.
 - **Privacy and local network**: a web request tells the site or search provider what the agent looked up. An agent on the Claude CLI provider with `web_fetch` can be steered into loading pages from your local network; allow it only for agents whose instructions and inputs you trust.
+- **Recent logs and events**: `Get Recent Logs` and `Get Recent Events` of the host system return entries of every subject that are not filtered by roles, so they can show values the roles otherwise hide. No built-in role runs them; allow them to an agent or external MCP client that analyzes the system with the starter role `log-reader`, see [Log Reader](authorization.md#log-reader).
 - **Secrets**: tools expose only state, which a secret cannot be, and pages and page tools never show a secret value (see [Properties Shown on Pages](../development/building-subjects.md#properties-shown-on-pages)). The API key of a provider is stored in `Data/Secrets.json`, like other secrets, and its JSON file holds a reference; protect the data folder.
 - **Audit**: every tool call is recorded in the timeline with previews of its arguments and result.
 - **CLI isolation**: see [How a turn runs the CLI](#how-a-turn-runs-the-cli).
@@ -542,8 +545,9 @@ Each agent keeps its data in the `Agents` folder of the [data folder](configurat
 | The request is too long for the model | Start a new conversation, or lower `HistoryTokenBudget` of the provider |
 | The agent is not running. | The agent is stopped or still starting. Check the status and the log |
 | Invalid configuration: ... | An interval is out of range, such as a poll interval above 365 days. Correct it in the edit form |
-| Invalid roles: ... | A role of the agent cannot be used, such as "Role 'X' is not defined." for a removed or renamed custom role. The agent gets no graph tools and every tool call is denied until the roles are fixed in the edit form, with the operations of the `Authorization` subject and its roles or in `Authorization.json`; the status clears as soon as they are, see [Invalid Roles](authorization.md#invalid-roles) |
-| ... is not permitted. The access policy does not allow it. | The agent's roles do not allow the call. Give it a role that does, see [Authorization](authorization.md) |
+| Invalid roles: ... | A role of the agent cannot be used, such as "Role 'X' is not defined." for a name in the agent's file that is no role. The agent gets no graph tools and every tool call is denied until the roles are fixed in the edit form or with the operations of the `Authorization` subject and its roles; the status clears as soon as they are, see [Invalid Roles](authorization.md#invalid-roles) |
+| ... is not permitted. The access policy does not allow it. | The agent's roles do not allow the call. Give it a role that does, see [Authorization](authorization.md). `CreateMarkdownFile` is never allowed to an agent |
+| You can chat with this agent only with a role that names the opt-in tag agent-chat; ask an administrator. | No role of the person allows `execute` on the chat of the agent. Give them a role with the tag `agent-chat`, such as the starter role `agent-chat`, see [Agent Chat](authorization.md#agent-chat) |
 | Set the endpoint of the provider to an http or https URL without credentials, query or fragment, or leave it empty for OpenAI. | Fix `Endpoint` of the provider, see [OpenAI-compatible endpoints](#openai-compatible-endpoints) |
 | The endpoint ... could not be reached | The server is not running or not reachable from HomeBlaze; from the container, use the host's address instead of `localhost` |
 | The endpoint requires an API key. | Enter the key of the endpoint in the edit form |

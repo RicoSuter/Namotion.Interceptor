@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Models;
 using HomeBlaze.Services.Lifecycle;
 using MudBlazor;
@@ -24,7 +25,7 @@ public class ProgressTests
     private ValueRangeState GetState(Progress progress, MeasuredSubject subject, string propertyName)
     {
         var property = subject.TryGetRegisteredProperty(propertyName);
-        return ValueRangeResolver.GetState(property, property?.GetValue(), progress.Minimum, progress.Maximum);
+        return ValueRangeResolver.GetState(property, property?.GetValue(), progress.Minimum, progress.Maximum, FixedPermissions.Unrestricted);
     }
 
     [Fact]

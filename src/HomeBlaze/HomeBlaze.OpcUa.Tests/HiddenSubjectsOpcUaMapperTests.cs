@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization;
 using HomeBlaze.OpcUa.Tests.Subjects;
 using Namotion.Interceptor;
 using Namotion.Interceptor.OpcUa.Mapping;
@@ -88,6 +89,20 @@ public class HiddenSubjectsOpcUaMapperTests
         // Assert
         Assert.True(isMappedByAttributes);
         Assert.False(isMappedByServer);
+    }
+
+    [Fact]
+    public void WhenPropertyBelongsToUser_ThenServerMapperDoesNotMapIt()
+    {
+        // Arrange
+        var root = CreateRoot();
+        var user = new User();
+        root.Children = new Dictionary<string, IInterceptorSubject>(root.Children) { ["user"] = user };
+        var registeredUser = user.TryGetRegisteredSubject()!;
+
+        // Act & Assert
+        Assert.NotEmpty(registeredUser.Properties);
+        Assert.All(registeredUser.Properties, property => Assert.False(_mapper.TryGetMapping(property, root, out _)));
     }
 
     private static TestRoot CreateRoot()

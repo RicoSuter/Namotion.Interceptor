@@ -51,13 +51,13 @@
                   InputType="InputType.Password"
                   UserAttributes="_secretAttributes"
                   HelperText="@EncryptionKeyHelperText"
-                  Error="@(!_removeEncryptionKey && !string.IsNullOrWhiteSpace(_encryptionKey) && !IsEncryptionKey(_encryptionKey))"
+                  Error="@(!IsEncryptionKeyRemoved && !string.IsNullOrWhiteSpace(_encryptionKey) && !IsEncryptionKey(_encryptionKey))"
                   ErrorText="The key has 32 hex characters"
-                  Disabled="@_removeEncryptionKey"
+                  Disabled="@IsEncryptionKeyRemoved"
                   Immediate="true"
                   Class="mt-4" />
 
-    @if (HasStoredEncryptionKey)
+    @if (IsEncryptionKeyKept)
     {
         <MudSwitch T="bool"
                    @bind-Value="_removeEncryptionKey"
@@ -139,18 +139,26 @@
 
     private bool HasStoredEncryptionKey => !string.IsNullOrEmpty(Button?.EncryptionKey);
 
-    private string EncryptionKeyHelperText =>
-        _removeEncryptionKey ? "Saving removes the current key" :
-        HasStoredEncryptionKey ? "Leave empty to keep the current key" :
-        "Only needed when encryption is turned on in the Shelly app";
+    // The stored key is kept only for the button it was stored with, so that it is never used for another button.
+    private bool IsEncryptionKeyKept => HasStoredEncryptionKey && MacAddressComparison.AreEqual(_macAddress?.Trim(), Button?.MacAddress);
+
+    private bool IsEncryptionKeyRemoved => IsEncryptionKeyKept && _removeEncryptionKey;
+
+    private string EncryptionKeyHelperText => (IsEncryptionKeyKept, HasStoredEncryptionKey) switch
+    {
+        _ when IsEncryptionKeyRemoved => "Saving removes the current key",
+        (true, _) => "Leave empty to keep the current key",
+        (false, true) => "Enter the key again: the MAC address has changed, so saving removes the current key",
+        _ => "Only needed when encryption is turned on in the Shelly app"
+    };
 
     public bool IsValid => IsMacAddress(_macAddress) &&
-                           (_removeEncryptionKey || string.IsNullOrWhiteSpace(_encryptionKey) || IsEncryptionKey(_encryptionKey));
+                           (IsEncryptionKeyRemoved || string.IsNullOrWhiteSpace(_encryptionKey) || IsEncryptionKey(_encryptionKey));
 
     public bool IsDirty => _name != _originalName ||
                            _macAddress != _originalMacAddress ||
                            !string.IsNullOrWhiteSpace(_encryptionKey) ||
-                           _removeEncryptionKey;
+                           IsEncryptionKeyRemoved;
 
     public event Action<bool>? IsValidChanged;
     public event Action<bool>? IsDirtyChanged;
@@ -254,16 +262,20 @@
     {
         if (Button != null && IsValid)
         {
-            Button.Name = _name;
-            Button.MacAddress = _macAddress?.Trim();
+            // Read before the key is removed, which changes IsEncryptionKeyRemoved.
+            var encryptionKey = IsEncryptionKeyRemoved ? null : _encryptionKey?.Trim();
 
-            if (_removeEncryptionKey)
+            Button.Name = _name;
+
+            if (!IsEncryptionKeyKept || _removeEncryptionKey)
             {
                 Button.EncryptionKey = null;
             }
-            else if (!string.IsNullOrWhiteSpace(_encryptionKey))
+
+            Button.MacAddress = _macAddress?.Trim();
+            if (!string.IsNullOrEmpty(encryptionKey))
             {
-                Button.EncryptionKey = _encryptionKey.Trim();
+                Button.EncryptionKey = encryptionKey;
             }
 
             _encryptionKey = null;

@@ -417,7 +417,7 @@
     private IInterceptorSubject? ResolveScope(VirtualEntryDraft? entry)
     {
         var owner = VirtualSubjectDraft.FindSubject(entry?.Parent);
-        return owner is null || Subject is null ? Subject : PathResolver.ResolveSubject(owner.GetPath(), PathStyle.Canonical, Subject);
+        return owner is null || Subject is null ? Subject : PathResolver.ResolveSubject(owner.GetPath(), PathStyle.Canonical, Subject, FixedPermissions.Unrestricted);
     }
 
     private RegisteredSubjectProperty? ResolveTarget(VirtualEntryDraft entry)

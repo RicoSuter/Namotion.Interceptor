@@ -1,5 +1,3 @@
-using Namotion.Interceptor;
-
 namespace HomeBlaze.Components.Abstractions;
 
 /// <summary>
@@ -34,16 +32,14 @@ public interface ISubjectEditComponent : ISubjectComponent
     event Action<bool>? IsDirtyChanged;
 
     /// <summary>
-    /// Saves the changes to the subject.
+    /// Saves the changes to the subject. For a subject with an operation whose purpose is
+    /// <see cref="HomeBlaze.Abstractions.Attributes.OperationPurpose.Edit"/>, it saves only by invoking that operation,
+    /// and the host does not persist the configuration that contains the subject afterwards.
     /// </summary>
+    /// <exception cref="ReportedSaveFailureException">
+    /// The save failed and the component has told the user why; the host reports any other exception itself.
+    /// </exception>
     Task SaveAsync(CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Gets the subject whose configuration the host writes after <see cref="SaveAsync"/>, or null for the edited
-    /// subject. A component that replaces the edited subject returns the subject that holds it, as the replaced one is
-    /// part of no configuration any more.
-    /// </summary>
-    IInterceptorSubject? SavedSubject => null;
 
     /// <summary>
     /// Gets the preferred dialog size for this edit component.

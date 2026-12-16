@@ -65,7 +65,7 @@ public sealed class RulePathsTests : IDisposable
                 Name = "kitchen",
                 Allow = [new PermissionRule { Paths = [paths[index]!], Actions = [PermissionAction.Read] }]
             };
-            var policy = _graph.Service.PreviewPolicy(role).Policy;
+            var policy = _graph.Service.PreviewPolicy(role, PrincipalKind.NonHuman).Policy;
             var decision = policy.Explain(members[index], PermissionAction.Read);
             // A path matches a secret too, but does not cover it, as secret is an opt-in tag.
             Assert.True(

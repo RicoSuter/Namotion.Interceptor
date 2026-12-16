@@ -102,7 +102,7 @@ public partial class ZWaveHub : IPairingController
     /// </exception>
     /// <exception cref="ZWaveException">The stick did not start; the hub makes sure that it stops.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection while it started, as it stopped.</exception>
-    [Operation(Title = "Start Pairing", Icon = "Add", Position = 2, Description = "Makes the stick wait for a device to add without encryption (no S0/S2): start the inclusion on the device, as its manual describes. An empty duration waits 60 seconds, which is also the longest. While the stick waits, this stops it and starts again with the new duration.")]
+    [Operation(Title = "Start Pairing", Icon = "Add", Position = 2, RequiresAdministration = true, Description = "Makes the stick wait for a device to add without encryption (no S0/S2): start the inclusion on the device, as its manual describes. An empty duration waits 60 seconds, which is also the longest. While the stick waits, this stops it and starts again with the new duration.")]
     [Category("Pairing")]
     public Task StartPairingAsync(TimeSpan? duration, CancellationToken cancellationToken) => Operations.StartPairingAsync(duration, cancellationToken);
 
@@ -122,7 +122,7 @@ public partial class ZWaveHub : IPairingController
     /// <exception cref="InvalidOperationException">It can't start, see <see cref="OperationBlockedReason"/>, or it was stopped before the stick was ready.</exception>
     /// <exception cref="ZWaveException">The stick did not start; the hub makes sure that it stops.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection while it started, as it stopped.</exception>
-    [Operation(Title = "Start Removing Device", Icon = "Remove", Position = 4, RequiresConfirmation = true, Description = ZWaveHubOperationText.RemoveDescription)]
+    [Operation(Title = "Start Removing Device", Icon = "Remove", Position = 4, RequiresConfirmation = true, RequiresAdministration = true, Description = ZWaveHubOperationText.RemoveDescription)]
     [Category("Pairing")]
     public Task StartRemovingDeviceAsync(CancellationToken cancellationToken) => Operations.StartRemovingAsync(cancellationToken);
 
