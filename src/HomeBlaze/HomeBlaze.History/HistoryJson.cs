@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using HomeBlaze.History.Abstractions;
 
 namespace HomeBlaze.History;
 
@@ -28,7 +27,7 @@ internal static class HistoryJson
 
     internal static JsonSerializerOptions GetOptions(Type declaredType)
     {
-        var assembly = HistoryColumns.UnwrapNullable(declaredType).Assembly;
+        var assembly = (Nullable.GetUnderlyingType(declaredType) ?? declaredType).Assembly;
         return assembly.IsCollectible
             ? OptionsByCollectibleAssembly.GetValue(assembly, static _ => CreateOptions(new DefaultJsonTypeInfoResolver()))
             : SharedOptions;

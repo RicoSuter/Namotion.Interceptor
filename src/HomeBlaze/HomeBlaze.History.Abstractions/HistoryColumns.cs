@@ -31,16 +31,7 @@ public static class HistoryColumns
 {
     // Nullable.GetUnderlyingType allocates the generic argument array of every Nullable<T> it is given, and history
     // unwraps the property type on every recorded change. Weak, so that the types of an unloaded plugin are not kept alive.
-    private static readonly ConditionalWeakTable<Type, Type> UnwrappedGenericTypes = new();
-
-    /// <summary>
-    /// Returns the underlying type of a <see cref="Nullable{T}"/>, otherwise <paramref name="propertyType"/> itself.
-    /// Does not allocate after the first call for a type.
-    /// </summary>
-    public static Type UnwrapNullable(Type propertyType) =>
-        propertyType.IsGenericType
-            ? UnwrappedGenericTypes.GetValue(propertyType, static type => Nullable.GetUnderlyingType(type) ?? type)
-            : propertyType;
+    private static readonly ConditionalWeakTable<Type, Type> UnderlyingTypeByNullableType = new();
 
     /// <summary>
     /// Returns the column a value of <paramref name="propertyType"/> is stored in.
@@ -75,6 +66,11 @@ public static class HistoryColumns
     /// </summary>
     public static bool IsUlongProperty(Type propertyType) =>
         UnwrapNullable(propertyType) == typeof(ulong);
+
+    private static Type UnwrapNullable(Type type) =>
+        type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Nullable<>)
+            ? UnderlyingTypeByNullableType.GetValue(type, static nullableType => Nullable.GetUnderlyingType(nullableType) ?? nullableType)
+            : type;
 
     /// <summary>
     /// Returns true for integer types and bool, which all store losslessly in value_long.

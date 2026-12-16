@@ -65,7 +65,6 @@ namespace HomeBlaze.History.Abstractions
         public static HomeBlaze.History.Abstractions.ValueColumn GetValueColumnFor(System.Type propertyType) { }
         public static bool IsRecordable(System.Type propertyType) { }
         public static bool IsUlongProperty(System.Type propertyType) { }
-        public static System.Type UnwrapNullable(System.Type propertyType) { }
     }
     public readonly struct HistoryCoverage : System.IEquatable<HomeBlaze.History.Abstractions.HistoryCoverage>
     {

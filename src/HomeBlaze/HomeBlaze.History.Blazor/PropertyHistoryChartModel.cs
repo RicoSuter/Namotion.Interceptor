@@ -491,7 +491,7 @@ public static class PropertyHistoryChartModel
     /// </summary>
     public static bool IsDiscrete(Type propertyType, bool isDiscreteState)
     {
-        var type = HistoryColumns.UnwrapNullable(propertyType);
+        var type = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
         return type == typeof(bool) || type == typeof(string) || type.IsEnum ||
             (isDiscreteState && !HistoryEligibility.IsRecordedAsJson(propertyType));
     }
@@ -749,7 +749,7 @@ public static class PropertyHistoryChartModel
     /// </summary>
     public static string? FormatDiscreteValue(HistoryPoint point, Type propertyType)
     {
-        var type = HistoryColumns.UnwrapNullable(propertyType);
+        var type = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
         if (point.Json is { } json)
         {
             // An oversize string is recorded as a placeholder object rather than the value itself;
