@@ -3,7 +3,7 @@
 @using HomeBlaze.Services.Clients
 @using HomeBlaze.Components.Operations
 
-@inject ClientConnectionService ClientConnections
+@inject ClientCircuitService ClientCircuits
 @inject IUserPermissions Permissions
 @inject IServiceProvider ServiceProvider
 @inject IDialogService DialogService
@@ -19,7 +19,7 @@
     </DialogContent>
     <DialogActions>
         @{
-            var canRename = ClientConnections.TryGetRenameMember(Connection) is { } member && Permissions.CanInvoke(member);
+            var canRename = ClientCircuits.TryGetRenameMember(Circuit) is { } member && Permissions.CanInvoke(member);
         }
         <MudButton OnClick="Cancel">Cancel</MudButton>
         <MudButton Color="Color.Primary" Disabled="@(string.IsNullOrWhiteSpace(_name) || _isSaving || !canRename)" OnClick="SaveAsync"
@@ -30,21 +30,21 @@
 @code {
     [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
 
-    /// <summary>The connection of this tab.</summary>
-    [Parameter, EditorRequired] public ClientConnection Connection { get; set; } = null!;
+    /// <summary>The circuit of this tab.</summary>
+    [Parameter, EditorRequired] public ClientCircuit Circuit { get; set; } = null!;
 
     private string? _name;
     private string? _error;
     private bool _isSaving;
 
-    protected override void OnInitialized() => _name = Connection.ClientName;
+    protected override void OnInitialized() => _name = Circuit.ClientName;
 
     private void Cancel() => MudDialog?.Cancel();
 
-    // Runs the Rename operation of the client for the viewer, which requires administration.
+    // Runs the Name browser operation of the circuit for the viewer, which requires administration.
     private async Task SaveAsync()
     {
-        if (ClientConnections.TryGetRenameMember(Connection) is not { } member)
+        if (ClientCircuits.TryGetRenameMember(Circuit) is not { } member)
         {
             _error = "This browser is not known to the installation yet.";
             return;
@@ -68,10 +68,10 @@
         }
     }
 
-    /// <summary>Asks for the name of the browser of the connection and names its client.</summary>
-    public static Task<IDialogReference> ShowAsync(IDialogService dialogService, ClientConnection connection)
+    /// <summary>Asks for the name of the browser of the circuit and names its client.</summary>
+    public static Task<IDialogReference> ShowAsync(IDialogService dialogService, ClientCircuit circuit)
     {
-        var parameters = new DialogParameters<ClientNameDialog> { { x => x.Connection, connection } };
+        var parameters = new DialogParameters<ClientNameDialog> { { x => x.Circuit, circuit } };
         var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseButton = true };
         return dialogService.ShowAsync<ClientNameDialog>("Name this browser", parameters, options);
     }

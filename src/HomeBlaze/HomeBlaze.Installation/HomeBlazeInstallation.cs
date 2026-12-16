@@ -28,7 +28,7 @@ public partial class HomeBlazeInstallation : BackgroundService,
     ILastUpdatedProvider
 {
     private readonly DeveloperModeService _developerModeService;
-    private readonly ClientConnectionService _clientConnectionService;
+    private readonly ClientCircuitService _clientCircuitService;
     private readonly GitHubRepositoryClient? _gitHubClient;
     private readonly string? _updateCheckUnavailableReason;
 
@@ -235,7 +235,7 @@ public partial class HomeBlazeInstallation : BackgroundService,
         IHostEnvironment hostEnvironment,
         IHttpClientFactory httpClientFactory,
         DeveloperModeService developerModeService,
-        ClientConnectionService clientConnectionService,
+        ClientCircuitService clientCircuitService,
         ILogger<HomeBlazeInstallation> logger)
         : this(
             // Never packed on its own: it is built with the application and carries the same version and metadata.
@@ -243,7 +243,7 @@ public partial class HomeBlazeInstallation : BackgroundService,
             hostEnvironment.EnvironmentName,
             () => httpClientFactory.CreateClient(),
             developerModeService,
-            clientConnectionService,
+            clientCircuitService,
             TimeProvider.System,
             logger)
     {
@@ -255,13 +255,13 @@ public partial class HomeBlazeInstallation : BackgroundService,
         string environmentName,
         Func<HttpClient> createHttpClient,
         DeveloperModeService developerModeService,
-        ClientConnectionService clientConnectionService,
+        ClientCircuitService clientCircuitService,
         TimeProvider timeProvider,
         ILogger logger,
         TimeSpan? requestTimeout = null)
     {
         _developerModeService = developerModeService;
-        _clientConnectionService = clientConnectionService;
+        _clientCircuitService = clientCircuitService;
         _timeProvider = timeProvider;
         _logger = logger;
         _gitHubClient = GitHubRepositoryClient.TryCreate(build.RepositoryUrl, createHttpClient, $"HomeBlaze/{build.Version}", timeProvider, requestTimeout);
@@ -271,6 +271,7 @@ public partial class HomeBlazeInstallation : BackgroundService,
         UpdateCheckEnabled = true;
         UpdateCheckInterval = UpdateSchedule.MinimumInterval;
         Clients = new Dictionary<string, HomeBlazeClient>();
+        Circuits = [];
 
         Version = build.Version;
         _runningVersion = NuGetVersion.TryParse(build.Version, out var runningVersion) ? runningVersion : null;
@@ -338,8 +339,8 @@ public partial class HomeBlazeInstallation : BackgroundService,
         try
         {
             _developerModeService.OnChange += RefreshDeveloperMode;
-            _clientConnectionService.Changed += OnClientConnectionsChanged;
-            renameRegistration = _clientConnectionService.SetRenameMemberResolver(GetRenameMember);
+            _clientCircuitService.Changed += OnClientCircuitsChanged;
+            renameRegistration = _clientCircuitService.SetRenameMemberResolver(GetRenameMember);
 
             // Read after subscribing, so a change in between is not missed.
             RefreshDeveloperMode();
@@ -352,7 +353,7 @@ public partial class HomeBlazeInstallation : BackgroundService,
         finally
         {
             _developerModeService.OnChange -= RefreshDeveloperMode;
-            _clientConnectionService.Changed -= OnClientConnectionsChanged;
+            _clientCircuitService.Changed -= OnClientCircuitsChanged;
             renameRegistration?.Dispose();
             Status = ServiceStatus.Stopped;
         }

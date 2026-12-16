@@ -32,6 +32,16 @@
                      Max="LuxtronikHeatPump.MaximumPollingIntervalSeconds"
                      Class="mt-4" />
 
+    <MudNumericField Value="_connectRequestDelayMilliseconds"
+                     ValueChanged="@((double value) => { _connectRequestDelayMilliseconds = value; OnFieldChanged(); })"
+                     Label="Connect Request Delay (ms)"
+                     HelperText="@($"Pause between requests while connecting, {LuxtronikHeatPump.MinimumConnectRequestDelayMilliseconds} to {LuxtronikHeatPump.MaximumConnectRequestDelayMilliseconds} ms; 0 turns it off")"
+                     Error="@(!IsConnectRequestDelayValid)"
+                     ErrorText="@($"The connect request delay must be between {LuxtronikHeatPump.MinimumConnectRequestDelayMilliseconds} and {LuxtronikHeatPump.MaximumConnectRequestDelayMilliseconds} ms")"
+                     Min="LuxtronikHeatPump.MinimumConnectRequestDelayMilliseconds"
+                     Max="LuxtronikHeatPump.MaximumConnectRequestDelayMilliseconds"
+                     Class="mt-4" />
+
     <MudAlert Severity="Severity.Info" Dense="true" Class="mt-4">
         Read only. Enable the Smart Home Interface (ModBus TCP) on the controller and keep port 502 inside your network.
     </MudAlert>
@@ -61,22 +71,28 @@
     private string? _hostAddress;
     private int _port = 502;
     private double _pollingIntervalSeconds = 30;
+    private double _connectRequestDelayMilliseconds = 100;
 
     private string _originalName = string.Empty;
     private string? _originalHostAddress;
     private int _originalPort = 502;
     private double _originalPollingIntervalSeconds = 30;
+    private double _originalConnectRequestDelayMilliseconds = 100;
 
     private bool IsPollingIntervalValid => _pollingIntervalSeconds is >= LuxtronikHeatPump.MinimumPollingIntervalSeconds and <= LuxtronikHeatPump.MaximumPollingIntervalSeconds;
 
+    private bool IsConnectRequestDelayValid => _connectRequestDelayMilliseconds is >= LuxtronikHeatPump.MinimumConnectRequestDelayMilliseconds and <= LuxtronikHeatPump.MaximumConnectRequestDelayMilliseconds;
+
     public bool IsValid => !string.IsNullOrWhiteSpace(_hostAddress) &&
                            _port is >= 1 and <= 65535 &&
-                           IsPollingIntervalValid;
+                           IsPollingIntervalValid &&
+                           IsConnectRequestDelayValid;
 
     public bool IsDirty => _name != _originalName ||
                            _hostAddress != _originalHostAddress ||
                            _port != _originalPort ||
-                           _pollingIntervalSeconds != _originalPollingIntervalSeconds;
+                           _pollingIntervalSeconds != _originalPollingIntervalSeconds ||
+                           _connectRequestDelayMilliseconds != _originalConnectRequestDelayMilliseconds;
 
     public event Action<bool>? IsValidChanged;
 
@@ -90,6 +106,7 @@
             _hostAddress = HeatPump.HostAddress;
             _port = HeatPump.Port;
             _pollingIntervalSeconds = HeatPump.PollingInterval.TotalSeconds;
+            _connectRequestDelayMilliseconds = HeatPump.ConnectRequestDelay.TotalMilliseconds;
             StoreOriginalValues();
         }
     }
@@ -100,6 +117,7 @@
         _originalHostAddress = _hostAddress;
         _originalPort = _port;
         _originalPollingIntervalSeconds = _pollingIntervalSeconds;
+        _originalConnectRequestDelayMilliseconds = _connectRequestDelayMilliseconds;
     }
 
     private void OnFieldChanged()
@@ -116,6 +134,7 @@
             HeatPump.HostAddress = _hostAddress;
             HeatPump.Port = _port;
             HeatPump.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
+            HeatPump.ConnectRequestDelay = TimeSpan.FromMilliseconds(_connectRequestDelayMilliseconds);
             StoreOriginalValues();
             IsDirtyChanged?.Invoke(false);
         }

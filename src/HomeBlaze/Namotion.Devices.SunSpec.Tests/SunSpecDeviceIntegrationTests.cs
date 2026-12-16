@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
 using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions;
@@ -142,6 +144,20 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
+    public async Task WhenConnectRequestDelayIsSet_ThenTheInverterIsStillRead()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.ConnectRequestDelay = TimeSpan.FromMilliseconds(20));
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, message: "The inverter should be read.");
+    }
+
+    [Fact]
     public async Task WhenValueAndScaleFactorChangeTogether_ThenNoTornValueIsPublished()
     {
         // Arrange
@@ -152,7 +168,7 @@ public class SunSpecDeviceIntegrationTests
         var inverter = GetInverter(host.Device)!;
 
         var observedPowers = new ConcurrentQueue<decimal?>();
-        using var subscription = host.Context.GetPropertyChangeObservable()
+        using var subscription = host.Context.GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Where(change => ReferenceEquals(change.Property.Subject, inverter) && change.Property.Name == nameof(SunSpecInverter.W))
             .Subscribe(change => observedPowers.Enqueue(change.GetNewValue<decimal?>()));
 
@@ -160,8 +176,12 @@ public class SunSpecDeviceIntegrationTests
         server.WriteRegisters(40069 + 14, [16000, unchecked((ushort)-1)]);
 
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => inverter.W == 1600m, WaitTimeout, message: "The new power should be read.");
-        Assert.Equal(new decimal?[] { 1600m }, observedPowers);
+        // Waits for the published change rather than the property, which is set before its change is published.
+        await AsyncTestHelpers.WaitUntilAsync(() => observedPowers.Contains(1600m), WaitTimeout, message: "The new power should be published.");
+
+        // A subscription installed while the initial 1500 was being written still receives it; 1500 is the old
+        // consistent value, while a torn one would be 16000 or 150.
+        Assert.Equal(new decimal?[] { 1600m }, observedPowers.SkipWhile(power => power == 1500m));
     }
 
     [Fact]
@@ -359,7 +379,7 @@ public class SunSpecDeviceIntegrationTests
         await AsyncTestHelpers.WaitUntilAsync(() => !host.Device.IsConnected, WaitTimeout, message: "The device should notice the lost connection.");
         server.Start((1, CreateSolarEdgeChain()));
 
-        // Assert: the connector retries every RetryTime (10 s by default).
+        // Assert: the device reconnects after the first reconnect delay (10 s by default).
         await AsyncTestHelpers.WaitUntilAsync(() => host.Device.IsConnected, TimeSpan.FromSeconds(60), message: "The device should reconnect.");
         Assert.Same(inverter, GetInverter(host.Device));
     }
@@ -456,26 +476,24 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
-    public async Task WhenTheFirstConnectTimesOutAndTheNextSucceeds_ThenTheDiscoveryIsNotCountedAsATimeout()
+    public async Task WhenTheFirstConnectTimesOutAndTheNextSucceeds_ThenTheReconnectDelayIsResetOncePolled()
     {
         // Arrange
         using var server = new SunSpecTestServer();
         var stall = await server.StallConnectsAsync();
         await using var host = await StartWithShortTimeoutsAsync(server.Port);
-        await AsyncTestHelpers.WaitUntilAsync(
-            () => host.Device.Status == ServiceStatus.Error && host.Device.StatusMessage?.StartsWith("Connecting to ", StringComparison.Ordinal) == true,
-            WaitTimeout,
-            message: "The first connect should time out.");
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, WaitTimeout, message: "The first connect should time out and back off.");
 
         // Act
         stall.Dispose();
         server.Start((1, CreateSolarEdgeChain()));
 
-        // Assert: the source connects again after its retry time (10 s by default).
+        // Assert
         await AsyncTestHelpers.WaitUntilAsync(
-            () => host.Device.Status == ServiceStatus.Running && GetInverter(host.Device)?.W == 1500m, TimeSpan.FromSeconds(60), message: "The device should connect and read.");
+            () => host.Device.Status == ServiceStatus.Running && GetInverter(host.Device)?.W == 1500m && host.Device.ReconnectBackOffDelay == TimeSpan.Zero,
+            WaitTimeout,
+            message: "The device should connect, read and reset the delay.");
         Assert.Equal(1, host.Device.DiscoveryCount);
-        Assert.Equal(TimeSpan.Zero, host.Device.ReconnectBackOffDelay);
     }
 
     [Fact]
@@ -522,23 +540,135 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
-    public async Task WhenTheConnectionIsRefusedBeforeAnyDiscovery_ThenTheDelayDoesNotGrow()
+    public async Task WhenTheConnectionIsRefusedBeforeAnyDiscovery_ThenTheReconnectDelayGrows()
     {
         // Arrange: the server is never started, so nothing listens on its port.
+        var clock = new FakeTimeProvider();
         using var server = new SunSpecTestServer();
 
-        // Act
-        await using var host = await StartWithShortTimeoutsAsync(server.Port);
+        // Act: each delay holds until the clock passes it.
+        await using var host = await StartWithShortTimeoutsAsync(server.Port, device => device.Clock = clock);
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, message: "The refused connection should back off.");
+        var firstDelay = host.Device.ReconnectBackOffDelay;
         await AsyncTestHelpers.WaitUntilAsync(
-            () => host.Device.Status == ServiceStatus.Error && host.Device.StatusMessage == "Connection refused: the device may accept only one Modbus TCP client",
-            WaitTimeout,
-            message: "The refused connection should be reported.");
+            () => AdvanceWhileWithoutSource(host.Device, clock, firstDelay) && host.Device.ReconnectBackOffDelay > firstDelay,
+            message: "The next refused connection should back off longer.");
+
+        // Assert
+        Assert.Equal(host.Device.MinimumReconnectBackOffDelay, firstDelay);
+        Assert.Equal(firstDelay * 2, host.Device.ReconnectBackOffDelay);
+        Assert.Equal(0, host.Device.DiscoveryCount);
+    }
+
+    [Fact]
+    public async Task WhenEveryConnectFails_ThenEachBackOffWaitHasOneAttempt()
+    {
+        // Arrange: a listener that accepts every connection and closes it at once, so each connect fails its discovery.
+        var clock = new FakeTimeProvider();
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var connectionCount = 0;
+        var acceptLoop = Task.Run(async () =>
+        {
+            try
+            {
+                while (true)
+                {
+                    using var client = await listener.AcceptTcpClientAsync();
+                    Interlocked.Increment(ref connectionCount);
+                }
+            }
+            catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
+            {
+                // The listener stopped.
+            }
+        });
+
+        try
+        {
+            await using var host = await StartWithShortTimeoutsAsync(((IPEndPoint)listener.LocalEndpoint).Port, device => device.Clock = clock);
+            await AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, message: "The failed connect should back off.");
+            var firstDelay = host.Device.ReconnectBackOffDelay;
+
+            // Act: the fourth failure follows the third wait.
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => AdvanceWhileWithoutSource(host.Device, clock, firstDelay) && host.Device.ReconnectBackOffDelay == firstDelay * 8,
+                message: "The device should wait three times and fail a fourth time.");
+
+            // Assert
+            Assert.Equal(4, Volatile.Read(ref connectionCount));
+        }
+        finally
+        {
+            listener.Dispose();
+            await acceptLoop;
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheDeviceAnswersBusyDuringDiscovery_ThenTheReconnectDelayGrows()
+    {
+        // Arrange: the marker read is answered with exception 6 (server busy).
+        var clock = new FakeTimeProvider();
+        using var server = new SunSpecTestServer();
+        server.SetBusyRange(40000, 40002);
+        server.Start((1, CreateSolarEdgeChain()));
+
+        // Act: each delay holds until the clock passes it.
+        await using var host = await StartWithShortTimeoutsAsync(server.Port, device => device.Clock = clock);
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, message: "The busy answer should back off.");
+        var firstDelay = host.Device.ReconnectBackOffDelay;
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => AdvanceWhileWithoutSource(host.Device, clock, firstDelay) && host.Device.ReconnectBackOffDelay > firstDelay,
+            message: "The next busy answer should back off longer.");
+
+        // Assert
+        Assert.Equal(host.Device.MinimumReconnectBackOffDelay, firstDelay);
+        Assert.Equal(firstDelay * 2, host.Device.ReconnectBackOffDelay);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.StatusMessage?.StartsWith("The device answered with Modbus exception 6; next attempt in ", StringComparison.Ordinal) == true,
+            message: "The status should name the exception code.");
+    }
+
+    [Fact]
+    public async Task WhenAPollIsAnsweredBusy_ThenTheSourceIsNotEnded()
+    {
+        // Arrange
+        var (chain, inverterBodyStart, inverterBodyEnd) = CreatePollStallingChain();
+        using var server = new SunSpecTestServer();
+        server.Start((1, chain));
+        await using var host = await StartWithShortTimeoutsAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, message: "The inverter should be read.");
+        var chainReadCount = CountChainReads(server);
+
+        // Act: only the polls read more registers than any discovery read.
+        server.SetBusyRange(inverterBodyStart, inverterBodyEnd, minimumQuantity: LongestDiscoveryRead + 1);
+        await AsyncTestHelpers.WaitUntilAsync(() => CountChainReads(server) >= chainReadCount + 3, message: "The polls should be answered busy.");
 
         // Assert: the status loop checks the source every second.
-        var backoff = await Record.ExceptionAsync(() =>
-            AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, TimeSpan.FromSeconds(3)));
-        Assert.IsType<TimeoutException>(backoff);
-        Assert.Equal(0, host.Device.DiscoveryCount);
+        var sourceEnd = await Record.ExceptionAsync(() =>
+            AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero || !host.Device.HasSource, TimeSpan.FromSeconds(3)));
+        Assert.IsType<TimeoutException>(sourceEnd);
+    }
+
+    [Fact]
+    public async Task WhenTheConfigurationChangesDuringABackOffWait_ThenTheDeviceConnectsAtOnceWithTheDelayReset()
+    {
+        // Arrange: the clock never moves, so only the configuration change can end the wait.
+        var clock = new FakeTimeProvider();
+        using var server = new SunSpecTestServer();
+        await using var host = await StartWithShortTimeoutsAsync(server.Port, device => device.Clock = clock);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.ReconnectBackOffDelay > TimeSpan.Zero && !host.Device.HasSource, message: "The refused connection should back off.");
+        server.Start((1, CreateSolarEdgeChain()));
+
+        // Act
+        await host.Device.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetInverter(host.Device)?.W == 1500m && host.Device.ReconnectBackOffDelay == TimeSpan.Zero,
+            message: "The device should connect at once with the delay reset.");
     }
 
     [Fact]
@@ -727,7 +857,7 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
-    public async Task WhenTheDeviceIsGoneAfterAPlannedRediscovery_ThenItsFailuresBackOffOnlyAfterTheGrace()
+    public async Task WhenTheDeviceIsGoneAfterAPlannedRediscovery_ThenTheFirstRefusalBacksOff()
     {
         // Arrange: unit 2 is missing, so a rediscovery is due once the clock passes the first rediscovery interval.
         var clock = new FakeTimeProvider();
@@ -744,19 +874,14 @@ public class SunSpecDeviceIntegrationTests
         clock.Advance(TimeSpan.FromSeconds(1));
         await AsyncTestHelpers.WaitUntilAsync(() => !host.Device.HasSource, message: "The planned rediscovery should release the source.");
 
-        // Act: the device is gone, so the source after the rediscovery is refused. Steps stay below the grace.
+        // Act: the device is gone, so the source after the rediscovery is refused.
         server.Stop();
         await AsyncTestHelpers.WaitUntilAsync(
-            () => AdvanceWhileWithoutSource(host.Device, clock, TimeSpan.FromSeconds(5)) &&
-                  host.Device.HasSource && host.Device.Status == ServiceStatus.Error,
-            message: "The source after the rediscovery should be refused.");
-        var backoffDuringGrace = await Record.ExceptionAsync(() =>
-            AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, TimeSpan.FromSeconds(2)));
-        clock.Advance(host.Device.MinimumReconnectBackOffDelay);
+            () => AdvanceWhileWithoutSource(host.Device, clock, TimeSpan.FromSeconds(5)) && host.Device.ReconnectBackOffDelay > TimeSpan.Zero,
+            message: "The refused source after the rediscovery should back off.");
 
-        // Assert: the next refused retry of the source escalates.
-        Assert.IsType<TimeoutException>(backoffDuringGrace);
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, message: "A refusal after the grace should back off.");
+        // Assert
+        Assert.Equal(host.Device.MinimumReconnectBackOffDelay, host.Device.ReconnectBackOffDelay);
     }
 
     [Fact]
@@ -850,14 +975,14 @@ public class SunSpecDeviceIntegrationTests
             .Where(change => ReferenceEquals(change.Property.Subject, host.Device) && change.Property.Name == nameof(SunSpecDevice.StatusMessage))
             .Subscribe(change => statusMessages.Enqueue(change.GetNewValue<string?>()));
 
-        // Act: the change starts a source that retries its refused connect on its own, before any discovery.
+        // Act: the change starts a source whose connect is refused, so the values expire while it backs off.
         server.Stop();
         await host.Device.ApplyConfigurationAsync(CancellationToken.None);
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(
             () => GetInverter(host.Device)?.W is null && host.Device.AreValuesCleared, WaitTimeout, message: "The values should be cleared.");
-        Assert.Contains(statusMessages, message => message?.StartsWith("The device delivered no data for 1 seconds; next attempt in ", StringComparison.Ordinal) == true);
+        Assert.Contains(statusMessages, message => message?.StartsWith("Connection refused: the device may accept only one Modbus TCP client; next attempt in ", StringComparison.Ordinal) == true);
     }
 
     [Fact]
@@ -886,9 +1011,10 @@ public class SunSpecDeviceIntegrationTests
         // Act
         await using var host = await HostedSunSpecDevice.StartAsync(server.Port);
 
-        // Assert
+        // Assert: the status names the next attempt once the device backs off.
         await AsyncTestHelpers.WaitUntilAsync(
-            () => host.Device.Status == ServiceStatus.Error && host.Device.StatusMessage == "Connection refused: the device may accept only one Modbus TCP client",
+            () => host.Device.Status == ServiceStatus.Error &&
+                  host.Device.StatusMessage?.StartsWith("Connection refused: the device may accept only one Modbus TCP client", StringComparison.Ordinal) == true,
             WaitTimeout,
             message: "The refused connection should be reported.");
     }
