@@ -91,7 +91,7 @@ public partial class HomeBlazeCircuit :
     public Task<NotificationResult> SendNotificationAsync(Notification notification, CancellationToken cancellationToken) =>
         RequiredInstallation.SendNotificationAsync(this, notification, cancellationToken);
 
-    [Operation(Title = "Name browser", Icon = "Edit", Position = 1, Description = "Names the browser of this tab, which keeps it when the browser closes.")]
+    [Operation(Title = "Name browser", Icon = "Edit", Position = 1, RequiresAdministration = true, Description = "Names the browser of this tab, which keeps it when the browser closes.")]
     public Task RenameAsync(string name, CancellationToken cancellationToken)
     {
         var installation = RequiredInstallation;

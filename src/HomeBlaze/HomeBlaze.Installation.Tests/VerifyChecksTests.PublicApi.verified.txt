@@ -40,7 +40,7 @@ namespace HomeBlaze.Installation
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Description="Names the browser of this tab, which keeps it when the browser closes.", Icon="Edit", Position=1, Title="Name browser")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Names the browser of this tab, which keeps it when the browser closes.", Icon="Edit", Position=1, RequiresAdministration=true, Title="Name browser")]
         public System.Threading.Tasks.Task RenameAsync(string name, System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task<HomeBlaze.Abstractions.Messaging.NotificationResult> SendNotificationAsync(HomeBlaze.Abstractions.Messaging.Notification notification, System.Threading.CancellationToken cancellationToken) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
