@@ -89,10 +89,21 @@ public static class AuthenticationWebExtensions
     /// is configured. Call it first, before the
     /// exception handler, HSTS and HTTPS redirection, which read the scheme and host it sets.
     /// </summary>
-    /// <exception cref="InvalidOperationException">A trusted network or proxy is not a valid network or address; the message names the setting.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// <c>ASPNETCORE_FORWARDEDHEADERS_ENABLED</c> is <c>true</c>, or a trusted network or proxy is not a valid network or address; the message names the setting.
+    /// </exception>
     public static WebApplication UseHomeBlazeForwardedHeaders(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
+
+        // ASP.NET Core would add a second forwarded headers pass at the start of the pipeline, which lets a client in a listed network choose its address.
+        // The framework reads the host setting FORWARDEDHEADERS_ENABLED (environment variable ASPNETCORE_FORWARDEDHEADERS_ENABLED) and enables it for "true" in any casing only.
+        if (string.Equals("true", app.Configuration["FORWARDEDHEADERS_ENABLED"], StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "ASPNETCORE_FORWARDEDHEADERS_ENABLED is not supported: HomeBlaze applies forwarded headers itself. " +
+                "Remove it and list the proxy in Authentication:ForwardedHeadersKnownNetworks or Authentication:ForwardedHeadersKnownProxies.");
+        }
 
         // Read now, so that an invalid setting stops the start instead of failing the first request.
         if (app.Services.GetRequiredService<IOptions<ForwardedHeadersOptions>>().Value.ForwardedHeaders != ForwardedHeaders.None)
