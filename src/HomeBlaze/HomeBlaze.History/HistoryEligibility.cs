@@ -46,6 +46,8 @@ public static class HistoryEligibility
 
     private static bool IsMarkedHistorizable(Type propertyType) =>
         IsHistorizableByType.GetValue(
-            Nullable.GetUnderlyingType(propertyType) ?? propertyType,
-            static type => type.IsDefined(typeof(HistorizableAttribute), inherit: false) ? Historizable : NotHistorizable).Value;
+            propertyType,
+            static type => (Nullable.GetUnderlyingType(type) ?? type).IsDefined(typeof(HistorizableAttribute), inherit: false)
+                ? Historizable
+                : NotHistorizable).Value;
 }
