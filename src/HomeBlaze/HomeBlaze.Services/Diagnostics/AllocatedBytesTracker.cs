@@ -2,12 +2,12 @@ namespace HomeBlaze.Services.Diagnostics;
 
 /// <summary>
 /// Computes the bytes allocated between two readings of <see cref="GC.GetTotalAllocatedBytes(bool)"/> with
-/// <c>precise</c> set, and detects the windows in which the server garbage collector changed its heap count.
+/// <c>precise</c> set. Not thread-safe.
 /// </summary>
 /// <remarks>
 /// .NET 10 sums the count over the active heaps only (dotnet/runtime#118826, fixed in .NET 11). When the dynamic
 /// heap count (DATAS, the default of the server garbage collector) takes heaps out of service, the count drops by
-/// their totals, and it grows by the same totals when they return. Not thread-safe.
+/// their totals, and it grows by the same totals when they return.
 /// </remarks>
 internal sealed class AllocatedBytesTracker
 {
@@ -21,7 +21,7 @@ internal sealed class AllocatedBytesTracker
 
     /// <summary>
     /// Returns the bytes allocated from <paramref name="previousTotal"/> to <paramref name="currentTotal"/>, or null
-    /// when the heap count changed in between, so the difference does not tell the allocated bytes.
+    /// when the heap count changed in between.
     /// </summary>
     public long? ComputeAllocatedBytes(long previousTotal, long currentTotal)
     {
@@ -34,16 +34,17 @@ internal sealed class AllocatedBytesTracker
 
         // A drop is the totals of the heaps that left minus the bytes allocated in that window, so their return
         // grows the count by at least the drop.
-        var difference = currentTotal - previousTotal;
+        var allocatedBytes = currentTotal - previousTotal;
+        var unmatchedBytes = allocatedBytes;
         var hasHeapsReturned = false;
-        while (_dropCount > 0 && difference >= _drops[_dropCount - 1])
+        while (_dropCount > 0 && unmatchedBytes >= _drops[_dropCount - 1])
         {
             _dropCount--;
-            difference -= _drops[_dropCount];
+            unmatchedBytes -= _drops[_dropCount];
             hasHeapsReturned = true;
         }
 
-        return hasHeapsReturned ? null : currentTotal - previousTotal;
+        return hasHeapsReturned ? null : allocatedBytes;
     }
 
     private void PushDrop(long drop)

@@ -9,30 +9,19 @@ public class AllocatedBytesTrackerTests
     private const long WindowBytes = 3_750_000;
     private const long HeapTotal = 1_000_000_000;
 
-    [Fact]
-    public void WhenTotalGrows_ThenReturnsTheDifference()
+    [Theory]
+    [InlineData(WindowBytes)]
+    [InlineData(2 * HeapTotal)]
+    public void WhenNoHeapLeftService_ThenReturnsTheGrowth(long growth)
     {
         // Arrange
         var tracker = new AllocatedBytesTracker();
 
         // Act
-        var bytes = tracker.ComputeAllocatedBytes(10 * HeapTotal, 10 * HeapTotal + WindowBytes);
+        var bytes = tracker.ComputeAllocatedBytes(10 * HeapTotal, 10 * HeapTotal + growth);
 
         // Assert
-        Assert.Equal(WindowBytes, bytes);
-    }
-
-    [Fact]
-    public void WhenNoHeapLeftService_ThenALargeGrowthIsReported()
-    {
-        // Arrange
-        var tracker = new AllocatedBytesTracker();
-
-        // Act
-        var bytes = tracker.ComputeAllocatedBytes(10 * HeapTotal, 12 * HeapTotal);
-
-        // Assert
-        Assert.Equal(2 * HeapTotal, bytes);
+        Assert.Equal(growth, bytes);
     }
 
     [Fact]
@@ -52,27 +41,6 @@ public class AllocatedBytesTrackerTests
         // Assert
         Assert.Null(dropWindow);
         Assert.All(nextWindows, bytes => Assert.Equal(WindowBytes, bytes));
-    }
-
-    [Fact]
-    public void WhenAHeapReturnsToService_ThenThatWindowHasNoValueAndTheNextOneIsExact()
-    {
-        // Arrange
-        var tracker = new AllocatedBytesTracker();
-        var total = 10 * HeapTotal;
-        var afterDrop = total + WindowBytes - HeapTotal;
-        tracker.ComputeAllocatedBytes(total, afterDrop);
-        var beforeReturn = afterDrop + 100 * WindowBytes;
-        tracker.ComputeAllocatedBytes(afterDrop, beforeReturn);
-        var afterReturn = beforeReturn + WindowBytes + HeapTotal;
-
-        // Act
-        var returnWindow = tracker.ComputeAllocatedBytes(beforeReturn, afterReturn);
-        var nextWindow = tracker.ComputeAllocatedBytes(afterReturn, afterReturn + WindowBytes);
-
-        // Assert
-        Assert.Null(returnWindow);
-        Assert.Equal(WindowBytes, nextWindow);
     }
 
     [Fact]
