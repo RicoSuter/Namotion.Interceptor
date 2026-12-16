@@ -633,6 +633,19 @@ public class HistoryChartWidgetTests
     }
 
     [Fact]
+    public async Task WhenAChartDoesNotShowItsLegendValues_ThenItsEntriesHaveLabelsButNoValues()
+    {
+        // Arrange & Act
+        var page = await OpenPageAsync(DesktopWidth);
+        var chart = GetChart(page, "Pair speed");
+
+        // Assert - the click on an entry still opens the history, see the next test.
+        await Assertions.Expect(chart.GetByTestId("history-chart-legend-entry")).ToHaveCountAsync(2, new() { Timeout = Timeout });
+        await Assertions.Expect(chart.GetByTestId("history-chart-legend-entry").Last).ToHaveTextAsync("Pair target");
+        await Assertions.Expect(chart.GetByTestId("history-chart-legend-value")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+    }
+
+    [Fact]
     public async Task WhenTheLegendEntryOfALineAfterTheFirstIsClicked_ThenTheHistoryDialogOfThatLineOpens()
     {
         // Arrange
@@ -815,9 +828,10 @@ public class HistoryChartWidgetTests
         var ends = await bars.Last.EvaluateAsync<double[]>(
             "path => path.getAttribute('d').match(/-?[\\d.]+/g).map(Number)");
         Assert.True(ends[3] > ends[1], $"The bar of today does not reach down from the axis: {string.Join(", ", ends)}");
+        // The legend shows the increase of today as recorded, without the sign of the bar.
         var legendValue = view.GetByTestId("history-chart-legend-entry").Filter(new() { HasText = "Fed in" })
             .GetByTestId("history-chart-legend-value");
-        await Assertions.Expect(legendValue).Not.ToHaveTextAsync(new System.Text.RegularExpressions.Regex("^-"), new() { Timeout = AssertionTimeouts.Absence });
+        await Assertions.Expect(legendValue).ToHaveTextAsync(new System.Text.RegularExpressions.Regex(@"^\d[\d.]* k?Wh$"), new() { Timeout = Timeout });
     }
 
     [Fact]
@@ -851,6 +865,11 @@ public class HistoryChartWidgetTests
 
         // Integral is offered for a power in W, so the chart shows it rather than falling back to the average.
         await Assertions.Expect(view.GetByTestId("history-chart-legend-note")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+
+        // The legend shows the energy of the newest bucket in Wh, where the property is a power in W.
+        var legendValue = view.GetByTestId("history-chart-legend-entry").Filter(new() { HasText = "Integrated power" })
+            .GetByTestId("history-chart-legend-value");
+        await Assertions.Expect(legendValue).ToHaveTextAsync(new System.Text.RegularExpressions.Regex(@"^\d[\d.]* k?Wh$"), new() { Timeout = Timeout });
     }
 
     [Theory]
