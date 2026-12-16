@@ -44,6 +44,13 @@ internal sealed record HistoryChartResult(
 {
     /// <summary>Gets what a later query of the same chart needs to keep the bars of this one, or null when it cannot.</summary>
     public HistoryChartReuseState? ReuseState { get; init; }
+
+    /// <summary>
+    /// Gets the number of the newest bucket of each request, the one that holds the end of the window, in request order: as
+    /// recorded, without the sign of <see cref="HistoryChartSeriesRequest.IsNegated"/> or the percent of the chart, and null
+    /// for a band, a raw query, and a bucket without a drawn value, such as an empty one or a total that is not drawn.
+    /// </summary>
+    public IReadOnlyList<double?> NewestBucketValues { get; init; } = [];
 }
 
 /// <summary>What a calendar bar chart query recorded so that a later query of the same chart can keep its ended bars.</summary>
@@ -267,6 +274,9 @@ internal static class HistoryChartQuery
             }
         }
 
+        // The window ends at its newest bucket, so a window that ends on a bucket start has the bucket before as its newest.
+        DateTimeOffset? newestStart = bucket is { } newestBucket ? BucketAlignment.Start(to.AddTicks(-1), newestBucket) : null;
+        var newestValues = new double?[requests.Count];
         var palette = new HistoryStatePalette();
         var lines = new List<HistoryChartLine>();
         var bands = new List<HistoryChartBand>();
@@ -300,6 +310,7 @@ internal static class HistoryChartQuery
                 var isPercent = unit == StateUnit.Percent;
                 var (points, partialShares) = PropertyHistoryChartModel.HidePartialTotals(
                     result.Points, request.Aggregation, bucket, to, result.CoverageRanges);
+                newestValues[index] = GetNewestValue(points, newestStart);
                 var runs = isBars ? GetBars(points) : PropertyHistoryChartModel.SplitIntoGapRuns(points, bucket, to);
                 lines.Add(new HistoryChartLine(
                     request.Label, request.Color ?? HistoryChartPalette.GetLineColor(lines.Count), runs, isPercent, unit,
@@ -310,10 +321,35 @@ internal static class HistoryChartQuery
         var data = new HistoryChartData(from, to, bucket, lines, bands, isBars);
         return new HistoryChartResult(data, series, isTruncated, heldAtStart)
         {
+            NewestBucketValues = newestValues,
             ReuseState = committed is { } state
                 ? new HistoryChartReuseState(requests, stores, from, to, bucket!.Value, series, state.Coverage, state.CommittedTo)
                 : null
         };
+    }
+
+    private static double? GetNewestValue(IReadOnlyList<HistoryPoint> points, DateTimeOffset? newestStart)
+    {
+        if (newestStart is not { } start)
+        {
+            return null;
+        }
+
+        for (var index = points.Count - 1; index >= 0; index--)
+        {
+            var timestamp = points[index].Timestamp;
+            if (timestamp == start)
+            {
+                return points[index].Number;
+            }
+
+            if (timestamp < start)
+            {
+                break;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
