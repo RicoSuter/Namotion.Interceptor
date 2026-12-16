@@ -130,6 +130,13 @@ public partial class Motor : BackgroundService, IConfigurable, ITemperatureSenso
     [State(Unit = StateUnit.WattHour, IsCumulative = true, Position = 10)]
     public partial double Energy { get; set; }
 
+    /// <summary>
+    /// The power the motor draws at its current speed, which <see cref="Energy"/> adds up.
+    /// </summary>
+    [Derived]
+    [State(Unit = StateUnit.Watt, Position = 11)]
+    public double Power => CurrentSpeed * PowerPerSpeed;
+
     [Derived]
     [PropertyAttribute(nameof(PowerOn), KnownAttributes.IsEnabled)]
     public bool PowerOn_IsEnabled => !IsPowered;

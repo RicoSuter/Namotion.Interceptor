@@ -9,7 +9,7 @@ namespace Namotion.Interceptor.Modbus.Tests.Client.Transport;
 public class ModbusConnectionFramingTests
 {
     private static Task<ModbusConnection> ConnectAsync(ScriptedModbusServer server, TimeSpan? requestTimeout = null)
-        => ModbusConnection.ConnectAsync("127.0.0.1", server.Port, requestTimeout ?? TimeSpan.FromSeconds(5), CancellationToken.None);
+        => ModbusConnection.ConnectAsync("127.0.0.1", server.Port, requestTimeout ?? TimeSpan.FromSeconds(5), TimeProvider.System, CancellationToken.None);
 
     private static Task<ReadOnlyMemory<byte>> ReadOneRegisterAsync(ModbusConnection connection)
         => connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, 0, 1, CancellationToken.None);

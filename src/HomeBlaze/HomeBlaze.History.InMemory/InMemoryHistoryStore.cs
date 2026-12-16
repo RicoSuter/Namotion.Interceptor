@@ -31,7 +31,8 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
         HistoryAggregations.Sum,
         HistoryAggregations.Count,
         HistoryAggregations.StandardDeviation,
-        HistoryAggregations.Delta
+        HistoryAggregations.Delta,
+        HistoryAggregations.Integral
     };
 
     private readonly int _maxPointsPerProperty;
@@ -484,7 +485,7 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
         var coverageRanges = CoverageRanges;
 
         if (buffer is not null && buffer.Column == ValueColumn.Json && !isUlong &&
-            InMemoryHistoryAggregation.IsNumeric(aggregation))
+            HistoryAggregations.IsNumeric(aggregation))
         {
             throw new HistoryAggregationNotSupportedException(
                 aggregation,
@@ -494,7 +495,7 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
                 });
         }
 
-        var isCarryDependent = InMemoryHistoryAggregation.IsCarryDependent(aggregation);
+        var isCarryDependent = HistoryAggregations.IsCarryDependent(aggregation);
         var isDelta = aggregation == HistoryAggregations.Delta;
         var carriedNumber = isCarryDependent || isDelta ? query.CarrySeed?.Number : null;
         var carriedJson = isCarryDependent ? query.CarrySeed?.Json : null;
