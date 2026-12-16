@@ -18,7 +18,7 @@ public sealed class NutServerWidgetAccessTests : WidgetAccessTestBase
         var server = CreateServer(CreateUps("cyberpower", "Office UPS"));
         server.Name = "Basement server";
         var ups = server.Devices["cyberpower"];
-        var shownMarkup = Render<NutServerWidget>(parameters => parameters.Add(widget => widget.Subject, server)).Markup;
+        var shownText = ShownText(Render<NutServerWidget>(parameters => parameters.Add(widget => widget.Subject, server)));
         Permissions.CannotRead.Add(Member(server, nameof(NutServer.IsConnected)));
         Permissions.CannotRead.Add(Member(server, nameof(NutServer.Title)));
         Permissions.CannotRead.Add(Member(ups, nameof(NutUps.Title)));
@@ -27,23 +27,23 @@ public sealed class NutServerWidgetAccessTests : WidgetAccessTestBase
         Permissions.CannotRead.Add(Member(ups, nameof(NutUps.Power)));
 
         // Act
-        var rendered = Render<NutServerWidget>(parameters => parameters.Add(widget => widget.Subject, server));
+        var renderedText = ShownText(Render<NutServerWidget>(parameters => parameters.Add(widget => widget.Subject, server)));
 
         // Assert
-        Assert.Contains("Connected", shownMarkup, StringComparison.Ordinal);
-        Assert.Contains("Office UPS", shownMarkup, StringComparison.Ordinal);
-        Assert.Contains("Basement server", shownMarkup, StringComparison.Ordinal);
-        Assert.Contains("85", shownMarkup, StringComparison.Ordinal);
-        Assert.Contains("1:05:00", shownMarkup, StringComparison.Ordinal);
-        Assert.Contains("123 W", shownMarkup, StringComparison.Ordinal);
-        Assert.DoesNotContain("onnected", rendered.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("Office UPS", rendered.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("Basement server", rendered.Markup, StringComparison.Ordinal);
-        Assert.Contains(NutServer.DefaultName, rendered.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("85", rendered.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("1:05:00", rendered.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("123 W", rendered.Markup, StringComparison.Ordinal);
-        Assert.Contains("Online", rendered.Markup, StringComparison.Ordinal);
+        Assert.Contains("Connected", shownText, StringComparison.Ordinal);
+        Assert.Contains("Office UPS", shownText, StringComparison.Ordinal);
+        Assert.Contains("Basement server", shownText, StringComparison.Ordinal);
+        Assert.Contains("85", shownText, StringComparison.Ordinal);
+        Assert.Contains("1:05:00", shownText, StringComparison.Ordinal);
+        Assert.Contains("123 W", shownText, StringComparison.Ordinal);
+        Assert.DoesNotContain("onnected", renderedText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Office UPS", renderedText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Basement server", renderedText, StringComparison.Ordinal);
+        Assert.Contains(NutServer.DefaultName, renderedText, StringComparison.Ordinal);
+        Assert.DoesNotContain("85", renderedText, StringComparison.Ordinal);
+        Assert.DoesNotContain("1:05:00", renderedText, StringComparison.Ordinal);
+        Assert.DoesNotContain("123 W", renderedText, StringComparison.Ordinal);
+        Assert.Contains("Online", renderedText, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -95,6 +95,10 @@ public sealed class NutServerWidgetAccessTests : WidgetAccessTestBase
         Assert.DoesNotContain("Office UPS", rendered.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Battery", rendered.Markup, StringComparison.Ordinal);
     }
+
+    // MudBlazor writes random GUIDs into element ids, so a digit pair can appear in the markup by chance.
+    private static string ShownText(IRenderedComponent<NutServerWidget> rendered) =>
+        string.Concat(rendered.Nodes.Select(node => node.TextContent));
 
     private static NutServer CreateServer(params NutUps[] upsList)
     {
