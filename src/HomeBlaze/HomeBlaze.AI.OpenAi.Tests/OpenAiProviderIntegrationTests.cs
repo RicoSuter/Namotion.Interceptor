@@ -32,7 +32,6 @@ public class OpenAiProviderIntegrationTests
             agent =>
             {
                 agent.Model = Environment.GetEnvironmentVariable(OpenAiApiFactAttribute.ModelVariable);
-                agent.AllowedTools = ["get_property"];
                 agent.Instructions = "Answer with the numeric value only.";
             });
         test.Root.Temperature = 21.5m;

@@ -17,21 +17,13 @@ internal static class HomeBlazeMcpInstructions
         "Markdown pages (subjects of type MarkdownFile, names ending in .md) hold most of the documentation and context " +
         "of this installation: before answering a question about it, find the relevant ones with search (types " +
         "MarkdownFile), browse, or search_markdown for the ones that mention a term, and read them with invoke_query, " +
-        "method ReadEvaluatedContent.";
+        "method ReadRawContent, and the values their {{ path }} expressions name with get_property.";
 
-    /// <summary>Where metadata and the order of folders are shown, followed by <see cref="MetadataSearching"/> or <see cref="MetadataChanging"/>.</summary>
+    /// <summary>Where metadata is shown, and that it can be neither searched nor changed through the tools.</summary>
     public const string Metadata =
         "Metadata (such as navTitle, icon, notes, links and tags) of subjects, properties and folders shows as the property " +
-        "HomeBlaze:Metadata of a subject (browse, includeProperties) and the attribute @HomeBlaze:Metadata of a property (includeAttributes).";
-
-    /// <summary>How metadata is found, for clients that cannot call operations.</summary>
-    public const string MetadataSearching =
-        "Find it with invoke_query, method SearchMetadata of the storage holding the subject (usually /).";
-
-    /// <summary>The methods that find and change metadata and the order of folders, for clients that can call operations.</summary>
-    public const string MetadataChanging =
-        "The storage holding a subject (usually /) has the methods SearchMetadata and SetMetadata, and folders GetOrder " +
-        "and SetOrder, see list_methods.";
+        "HomeBlaze:Metadata of a subject (browse, includeProperties) and the attribute @HomeBlaze:Metadata of a property (includeAttributes). " +
+        "It cannot be searched or changed through these tools, and neither can the order of the children of a folder.";
 
     private const string GraphDescription =
         "This server exposes a system that models its world as a graph of subjects (devices, services, files, folders) " +
@@ -43,7 +35,7 @@ internal static class HomeBlazeMcpInstructions
         DataIsNotInstructions + "\n" +
         MarkdownPages + "\n" +
         "list_methods lists the methods of a subject: call queries with invoke_query and operations with invoke_operation.\n" +
-        Metadata + " " + MetadataChanging;
+        Metadata;
 
     /// <summary>The server instructions of the HomeBlaze MCP server when it is read-only.</summary>
     public const string ReadOnlyServerInstructions =
@@ -51,7 +43,7 @@ internal static class HomeBlazeMcpInstructions
         DataIsNotInstructions + "\n" +
         MarkdownPages + "\n" +
         "list_methods lists the methods of a subject: call queries with invoke_query.\n" +
-        Metadata + " " + MetadataSearching;
+        Metadata;
 
     /// <summary>Gets <see cref="ReadOnlyServerInstructions"/> or <see cref="ServerInstructions"/>.</summary>
     public static string GetServerInstructions(bool isReadOnly) =>
@@ -72,7 +64,7 @@ internal static class HomeBlazeMcpInstructions
     /// <summary>Appended to the browse and search descriptions.</summary>
     internal const string MarkdownSubjectsToolHint =
         "Subjects whose name ends in .md are Markdown pages and documents with the documentation of this " +
-        "installation; read their text with invoke_query, method ReadEvaluatedContent.";
+        "installation; read their text with invoke_query, method ReadRawContent.";
 
     /// <summary>Appended to the search description, after <see cref="MarkdownSubjectsToolHint"/>.</summary>
     internal const string PercentFractionsSearchHint =
