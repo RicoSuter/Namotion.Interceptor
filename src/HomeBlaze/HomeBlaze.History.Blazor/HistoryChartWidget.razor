@@ -139,12 +139,13 @@
     private string?[] _queryNotes = [];
 
     // Per series of the shown data, the legend value of a series that shows its newest bucket, or null for the current
-    // value of its property, see HistoryChartSeriesResolver.ShowsNewestBucket.
+    // value of its property, see HistoryChartSeriesResolver.ShowsNewestBucket. While no data is shown these are the
+    // pending values, see PlanLayout.
     private string?[] _legendValues = [];
 
-    // Per series, whether it shows its newest bucket as far as is known before a query for it returned, see
-    // HistoryChartSeriesResolver.RequestsNewestBucket.
-    private bool[] _requestsNewestBucket = [];
+    // Per series, the legend value before a query for it returned: MissingText for a series that requests its newest
+    // bucket, see HistoryChartSeriesResolver.RequestsNewestBucket, or null for the current value of its property.
+    private string?[] _pendingLegendValues = [];
 
     // One fragment per band of the shown data, built with it, so a render allocates none.
     private RenderFragment[] _bandHeaders = [];
@@ -272,7 +273,7 @@
         }
         if (_resolvedShowLegendValues)
         {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary" data-testid="history-chart-legend-value">@GetLegendValue(index, isBand)</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary" data-testid="history-chart-legend-value">@GetLegendValue(index)</MudText>
         }
         if (note is not null)
         {
@@ -281,17 +282,13 @@
     }
 
     // Without a history store nothing is queried, so every series shows the current value of its property.
-    private string GetLegendValue(int index, bool isBand)
+    private string GetLegendValue(int index)
     {
-        if (!isBand && _hasStores != false)
+        var bucketValue = _hasStores == false ? null
+            : (ReferenceEquals(_dataSeries, _series) ? _legendValues : _pendingLegendValues)[index];
+        if (bucketValue is not null)
         {
-            var bucketValue = ReferenceEquals(_dataSeries, _series)
-                ? _legendValues[index]
-                : _requestsNewestBucket[index] ? MissingText : null;
-            if (bucketValue is not null)
-            {
-                return bucketValue;
-            }
+            return bucketValue;
         }
 
         var property = _series[index].Property;
@@ -457,10 +454,10 @@
         }
 
         var isRaw = PropertyHistoryChartModel.TryGetPeriod(bucket, out var period) && period.IsRaw;
-        _requestsNewestBucket = new bool[_series.Count];
+        _pendingLegendValues = new string?[_series.Count];
         for (var index = 0; index < _series.Count; index++)
         {
-            _requestsNewestBucket[index] = HistoryChartSeriesResolver.RequestsNewestBucket(_series[index], isRaw);
+            _pendingLegendValues[index] = HistoryChartSeriesResolver.RequestsNewestBucket(_series[index], isRaw) ? MissingText : null;
         }
 
         if (_data is null)
@@ -512,7 +509,6 @@
         var hasLines = false;
         var bandSeries = new List<int>();
         var hasBand = new bool[_series.Count];
-        var legendValues = new string?[_series.Count];
         for (var index = 0; index < _series.Count; index++)
         {
             var entry = _series[index];
@@ -520,8 +516,6 @@
             {
                 continue;
             }
-
-            legendValues[index] = _requestsNewestBucket[index] ? MissingText : null;
 
             if (entry.Kind == HistoryChartSeriesKind.Band)
             {
@@ -535,7 +529,7 @@
         }
 
         _placeholder = new HistoryChartPlaceholder(hasLines, bandSeries.Count, hasLines && isBars);
-        SetBands(_series, bandSeries.ToArray(), hasBand, new string?[_series.Count], legendValues, []);
+        SetBands(_series, bandSeries.ToArray(), hasBand, new string?[_series.Count], _pendingLegendValues, []);
     }
 
     private void SetBands(

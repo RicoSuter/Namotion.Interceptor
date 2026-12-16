@@ -420,8 +420,7 @@ internal static partial class HistoryChartSeriesResolver
     /// <summary>
     /// Gets whether the legend shows the newest bucket of a series in place of its live value, as far as it is known before
     /// the query chose the aggregation: a recorded line of bucketed lines that asks for an aggregation other than
-    /// <see cref="HistoryAggregations.Last"/>. The automatic choice keeps the live value, which its newest bucket would
-    /// only trail. See <see cref="ShowsNewestBucket"/> for the answer after the query.
+    /// <see cref="HistoryAggregations.Last"/>. See <see cref="ShowsNewestBucket"/> for the answer after the query.
     /// </summary>
     /// <param name="series">The series.</param>
     /// <param name="isRaw">Whether the lines are queried as raw samples.</param>

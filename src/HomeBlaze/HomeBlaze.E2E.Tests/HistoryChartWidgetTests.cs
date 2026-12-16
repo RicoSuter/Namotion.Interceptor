@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.E2E.Tests.Models;
 using HomeBlaze.History;
@@ -42,6 +43,8 @@ public class HistoryChartWidgetTests
     private const int PhoneWidth = 400;
     private const int DesktopWidth = 1400;
     private const string MissingText = "–";
+
+    private static readonly Regex EnergyText = new(@"^\d[\d.]* k?Wh$");
 
     private static readonly TimeSpan RecordingTimeout = TimeSpan.FromSeconds(20);
 
@@ -639,7 +642,7 @@ public class HistoryChartWidgetTests
         var page = await OpenPageAsync(DesktopWidth);
         var chart = GetChart(page, "Pair speed");
 
-        // Assert - the click on an entry still opens the history, see the next test.
+        // Assert - the click on an entry still opens the history, see WhenTheLegendEntryOfALineAfterTheFirstIsClicked_ThenTheHistoryDialogOfThatLineOpens.
         await Assertions.Expect(chart.GetByTestId("history-chart-legend-entry")).ToHaveCountAsync(2, new() { Timeout = Timeout });
         await Assertions.Expect(chart.GetByTestId("history-chart-legend-entry").Last).ToHaveTextAsync("Pair target");
         await Assertions.Expect(chart.GetByTestId("history-chart-legend-value")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
@@ -842,7 +845,7 @@ public class HistoryChartWidgetTests
         // The legend shows the increase of today as recorded, without the sign of the bar.
         var legendValue = view.GetByTestId("history-chart-legend-entry").Filter(new() { HasText = "Fed in" })
             .GetByTestId("history-chart-legend-value");
-        await Assertions.Expect(legendValue).ToHaveTextAsync(new System.Text.RegularExpressions.Regex(@"^\d[\d.]* k?Wh$"), new() { Timeout = Timeout });
+        await Assertions.Expect(legendValue).ToHaveTextAsync(EnergyText, new() { Timeout = Timeout });
     }
 
     [Fact]
@@ -880,7 +883,7 @@ public class HistoryChartWidgetTests
         // The legend shows the energy of the newest bucket in Wh, where the property is a power in W.
         var legendValue = view.GetByTestId("history-chart-legend-entry").Filter(new() { HasText = "Integrated power" })
             .GetByTestId("history-chart-legend-value");
-        await Assertions.Expect(legendValue).ToHaveTextAsync(new System.Text.RegularExpressions.Regex(@"^\d[\d.]* k?Wh$"), new() { Timeout = Timeout });
+        await Assertions.Expect(legendValue).ToHaveTextAsync(EnergyText, new() { Timeout = Timeout });
     }
 
     [Theory]

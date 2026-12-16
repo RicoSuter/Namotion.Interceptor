@@ -69,8 +69,9 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
 
     /// <summary>
     /// Whether the legend shows a value next to each series. A line whose bucket is not Raw and that asks for an aggregation
-    /// other than Last, its own or the one of the chart, shows the value of its newest bucket, the current period so far, as
-    /// recorded and in the unit of its points; every other series shows the current value of its property. Without it the
+    /// other than Last, its own or the one of the chart, and does not fall back to Last, shows the value of its newest
+    /// bucket, the current period so far, as recorded and in the unit of its points; every other series shows the current
+    /// value of its property. Without it the
     /// legend shows the labels and notes only.
     /// </summary>
     [Configuration]

@@ -39,18 +39,17 @@ internal sealed record HistoryChartSeriesRequest(
 /// The value held entering the window of each request, in request order: for a band and for a line with
 /// <see cref="HistoryChartSeriesRequest.IncludeValueAtStart"/>, and null for any other request or when the value is unknown.
 /// </param>
+/// <param name="NewestBucketValues">
+/// The number of the newest bucket of each request, the one that holds the end of the window, in request order: as
+/// recorded, without the sign of <see cref="HistoryChartSeriesRequest.IsNegated"/> or the percent of the chart, and null
+/// for a band, a raw query, and a bucket without a drawn value, such as an empty one or a total that is not drawn.
+/// </param>
 internal sealed record HistoryChartResult(
-    HistoryChartData Data, IReadOnlyList<HistorySeries> Series, bool IsTruncated, IReadOnlyList<HistoryPoint?> ValuesAtStart)
+    HistoryChartData Data, IReadOnlyList<HistorySeries> Series, bool IsTruncated, IReadOnlyList<HistoryPoint?> ValuesAtStart,
+    IReadOnlyList<double?> NewestBucketValues)
 {
     /// <summary>Gets what a later query of the same chart needs to keep the bars of this one, or null when it cannot.</summary>
     public HistoryChartReuseState? ReuseState { get; init; }
-
-    /// <summary>
-    /// Gets the number of the newest bucket of each request, the one that holds the end of the window, in request order: as
-    /// recorded, without the sign of <see cref="HistoryChartSeriesRequest.IsNegated"/> or the percent of the chart, and null
-    /// for a band, a raw query, and a bucket without a drawn value, such as an empty one or a total that is not drawn.
-    /// </summary>
-    public IReadOnlyList<double?> NewestBucketValues { get; init; } = [];
 }
 
 /// <summary>What a calendar bar chart query recorded so that a later query of the same chart can keep its ended bars.</summary>
@@ -319,9 +318,8 @@ internal static class HistoryChartQuery
         }
 
         var data = new HistoryChartData(from, to, bucket, lines, bands, isBars);
-        return new HistoryChartResult(data, series, isTruncated, heldAtStart)
+        return new HistoryChartResult(data, series, isTruncated, heldAtStart, newestValues)
         {
-            NewestBucketValues = newestValues,
             ReuseState = committed is { } state
                 ? new HistoryChartReuseState(requests, stores, from, to, bucket!.Value, series, state.Coverage, state.CommittedTo)
                 : null
