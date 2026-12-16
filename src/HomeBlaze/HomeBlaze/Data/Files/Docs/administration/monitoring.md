@@ -24,7 +24,7 @@ The `Host system` subject reports the machine HomeBlaze runs on and the HomeBlaz
 | `Process.CpuUsage` | CPU usage of HomeBlaze across the processors available to it |
 | `Process.WorkingSet` | Physical memory used by HomeBlaze |
 | `Process.GcHeapSize` | Size of the .NET heap at the last garbage collection |
-| `Process.AllocationRate` | Memory HomeBlaze allocates per second; may briefly hold its previous value |
+| `Process.AllocationRate` | Memory HomeBlaze allocates per second |
 | `Process.GcPauseTime` | Share of the time the garbage collector paused HomeBlaze; under 1 % is normal |
 | `Process.GcCommittedSize` | Memory the garbage collector held from the operating system at the last garbage collection, including free space it keeps for reuse |
 | `Process.GcFragmentedSize` | Free space between objects in the .NET heap at the last garbage collection |
