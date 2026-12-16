@@ -25,9 +25,9 @@ using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Host.Tests;
 
-/// <summary>A client whose Rename operation requires administration, as that of the application does.</summary>
+/// <summary>A circuit whose operation naming its browser requires administration, as that of the application does.</summary>
 [InterceptorSubject]
-public partial class RenamedClient
+public partial class RenamedCircuit
 {
     public string? Name { get; private set; }
 
@@ -41,17 +41,17 @@ public partial class RenamedClient
 
 /// <summary>
 /// The metadata dialog saves only when the viewer may write the metadata member, and the dialog that names a browser runs
-/// the Rename operation of its client only when the viewer may run it, also when Save was clicked.
+/// the operation naming the browser of its circuit only when the viewer may run it, also when Save was clicked.
 /// </summary>
 public sealed class DialogGateTests : WidgetAccessTestBase
 {
-    private readonly ClientConnectionService _clientConnections = new(TimeProvider.System, NullLogger<ClientConnectionService>.Instance);
+    private readonly ClientCircuitService _clientCircuits = new(TimeProvider.System, NullLogger<ClientCircuitService>.Instance);
     private PageTestGraph _graph = null!;
     private IRenderedComponent<MudDialogProvider> _provider = null!;
 
     public DialogGateTests()
     {
-        Services.AddSingleton(_clientConnections);
+        Services.AddSingleton(_clientCircuits);
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider()));
         Services.AddSingleton<IMetadataNotesFormat, MetadataNotesFormat>();
     }
@@ -109,11 +109,11 @@ public sealed class DialogGateTests : WidgetAccessTestBase
     public async Task WhenTheViewerMayNotRunTheRenameOperation_ThenTheNameDialogCannotSave()
     {
         // Arrange
-        var (connection, member, _) = CreateClient();
+        var (circuit, member, _) = CreateCircuit();
         Permissions.CannotInvoke.Add(member);
 
         // Act
-        await ShowNameDialogAsync(connection);
+        await ShowNameDialogAsync(circuit);
         await _provider.Find("input[data-testid='client-name-input']").InputAsync(new ChangeEventArgs { Value = "Kitchen" });
 
         // Assert
@@ -121,11 +121,11 @@ public sealed class DialogGateTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public async Task WhenTheViewerMayNoLongerRunTheRenameOperationWhenSaveIsClicked_ThenTheClientIsNotRenamed()
+    public async Task WhenTheViewerMayNoLongerRunTheRenameOperationWhenSaveIsClicked_ThenTheBrowserIsNotNamed()
     {
         // Arrange
-        var (connection, member, client) = CreateClient();
-        await ShowNameDialogAsync(connection);
+        var (circuit, member, renamed) = CreateCircuit();
+        await ShowNameDialogAsync(circuit);
         await _provider.Find("input[data-testid='client-name-input']").InputAsync(new ChangeEventArgs { Value = "Kitchen" });
 
         // Act: the click waits for the refusal to be closed.
@@ -139,42 +139,42 @@ public sealed class DialogGateTests : WidgetAccessTestBase
 
         // Assert
         Assert.Equal(AccessDeniedTexts.Title, title);
-        Assert.Null(client.Name);
+        Assert.Null(renamed.Name);
         Assert.NotEmpty(_provider.FindAll("[data-testid='client-name-dialog']"));
     }
 
     [Fact]
-    public async Task WhenTheViewerMayRunTheRenameOperation_ThenTheNameDialogRenamesTheClient()
+    public async Task WhenTheViewerMayRunTheRenameOperation_ThenTheNameDialogNamesTheBrowser()
     {
         // Arrange
-        var (connection, _, client) = CreateClient();
-        await ShowNameDialogAsync(connection);
+        var (circuit, _, renamed) = CreateCircuit();
+        await ShowNameDialogAsync(circuit);
         await _provider.Find("input[data-testid='client-name-input']").InputAsync(new ChangeEventArgs { Value = "Kitchen" });
 
         // Act
         await _provider.Find("[data-testid='client-name-save']").ClickAsync(new MouseEventArgs());
 
         // Assert
-        await _provider.WaitForAssertionAsync(() => Assert.Equal("Kitchen", client.Name));
+        await _provider.WaitForAssertionAsync(() => Assert.Equal("Kitchen", renamed.Name));
         await _provider.WaitForAssertionAsync(() => Assert.Empty(_provider.FindAll("[data-testid='client-name-dialog']")));
     }
 
     private Task ShowMetadataDialogAsync() =>
         _provider.InvokeAsync(() => MetadataEditDialog.ShowAsync(Services.GetRequiredService<IDialogService>(), _graph.Page, "Metadata"));
 
-    private Task ShowNameDialogAsync(ClientConnection connection) =>
-        _provider.InvokeAsync(() => ClientNameDialog.ShowAsync(Services.GetRequiredService<IDialogService>(), connection));
+    private Task ShowNameDialogAsync(ClientCircuit circuit) =>
+        _provider.InvokeAsync(() => ClientNameDialog.ShowAsync(Services.GetRequiredService<IDialogService>(), circuit));
 
-    private (ClientConnection Connection, RegisteredSubjectProperty Member, RenamedClient Client) CreateClient()
+    private (ClientCircuit Circuit, RegisteredSubjectProperty Member, RenamedCircuit Renamed) CreateCircuit()
     {
-        var client = new RenamedClient(_graph.Services.GetRequiredService<IInterceptorSubjectContext>());
-        var member = client.TryGetMethodMember(nameof(RenamedClient.RenameAsync))!;
-        var connection = _clientConnections.Connect(null, new NoCallbacks());
-        _clientConnections.SetRenameMemberResolver(resolved => ReferenceEquals(resolved, connection) ? member : null);
-        return (connection, member, client);
+        var renamed = new RenamedCircuit(_graph.Services.GetRequiredService<IInterceptorSubjectContext>());
+        var member = renamed.TryGetMethodMember(nameof(RenamedCircuit.RenameAsync))!;
+        var circuit = _clientCircuits.Connect(null, ClientRequestDetails.None, new NoCallbacks());
+        _clientCircuits.SetRenameMemberResolver(resolved => ReferenceEquals(resolved, circuit) ? member : null);
+        return (circuit, member, renamed);
     }
 
-    private sealed class NoCallbacks : IClientConnectionCallbacks
+    private sealed class NoCallbacks : IClientCircuitCallbacks
     {
         public Task ShowNotificationAsync(Notification notification, CancellationToken cancellationToken) => Task.CompletedTask;
 

@@ -123,11 +123,38 @@ internal static partial class HistoryChartSeriesResolver
     }
 
     /// <summary>
-    /// Gets the widget argument error of a chart, or null: an unknown range, bucket or aggregation, a fixed bucket that
+    /// Gets the kind a chart draws: <paramref name="kind"/> itself, except that <see cref="HistoryChartKind.Auto"/> becomes
+    /// <see cref="HistoryChartKind.Bar"/> when <paramref name="bucket"/> is known and not Raw and every recorded line shows a
+    /// total per bucket (<see cref="PropertyHistoryChartModel.IsTotalOffered"/>), also when there is no recorded line, and
+    /// <see cref="HistoryChartKind.Line"/> otherwise. Bands do not count.
+    /// </summary>
+    /// <param name="kind">The kind of the chart as written.</param>
+    /// <param name="bucket">The bucket of the chart as written.</param>
+    /// <param name="series">The resolved series of the chart.</param>
+    public static HistoryChartKind ResolveKind(HistoryChartKind kind, string? bucket, IReadOnlyList<HistoryChartSeriesInfo> series)
+    {
+        if (kind != HistoryChartKind.Auto)
+        {
+            return kind;
+        }
+
+        // Bars also without a recorded line, so a series that is not loaded yet or not recorded does not switch the kind.
+        return PropertyHistoryChartModel.TryGetPeriod(bucket, out var period) && !period.IsRaw &&
+            FindLineWithoutTotal(series) is null
+            ? HistoryChartKind.Bar
+            : HistoryChartKind.Line;
+    }
+
+    /// <summary>
+    /// Gets the widget argument error of a chart, or null: an unknown range, bucket, aggregation or kind, a fixed bucket that
     /// divides the range into more than <see cref="PropertyHistoryChartModel.MaxPoints"/> intervals, a height that is
     /// not positive, a refresh interval above <see cref="HistoryRefreshThrottle.MaximumInterval"/>, or a recorded line
-    /// whose unit differs from that of the first recorded line. A line that counts samples has no unit. An aggregation
-    /// that the property or the stores do not offer is no error, see <see cref="GetAggregationNote"/>.
+    /// whose unit differs from that of the first recorded line. A line that counts samples has no unit, and the integral of a
+    /// line has the hour-based unit, such as Wh for W, see <see cref="PropertyHistoryChartModel.GetPointUnit"/>. An aggregation
+    /// that the property or the stores do not offer is no error, see <see cref="GetAggregationNote"/>. A bar kind needs a
+    /// bucket other than Raw and every recorded line on a total, see <see cref="PropertyHistoryChartModel.IsTotalOffered"/>,
+    /// and ShowValues needs a kind that draws bars, see <see cref="ResolveKind"/>, and no Compact chart. An axis minimum or
+    /// maximum must be finite, the minimum below the maximum, and the minimum not below 0 when the chart draws side-by-side bars.
     /// </summary>
     public static string? FindArgumentError(
         string? range,
@@ -135,6 +162,11 @@ internal static partial class HistoryChartSeriesResolver
         string? aggregation,
         int height,
         TimeSpan refreshInterval,
+        HistoryChartKind kind,
+        bool showValues,
+        bool isCompact,
+        double? axisMinimum,
+        double? axisMaximum,
         IReadOnlyList<HistoryChartSeriesInfo> series)
     {
         if (!PropertyHistoryChartModel.TryGetRange(range, out var rangeSpan))
@@ -168,6 +200,21 @@ internal static partial class HistoryChartSeriesResolver
                 $"use at most {HistoryRefreshThrottle.MaximumInterval.ToString("c", CultureInfo.InvariantCulture)}";
         }
 
+        if (axisMinimum is { } minimum && !double.IsFinite(minimum))
+        {
+            return $"AxisMinimum must be a finite number: {FormatNumber(minimum)}";
+        }
+
+        if (axisMaximum is { } maximum && !double.IsFinite(maximum))
+        {
+            return $"AxisMaximum must be a finite number: {FormatNumber(maximum)}";
+        }
+
+        if (axisMinimum >= axisMaximum)
+        {
+            return $"AxisMinimum {FormatNumber(axisMinimum!.Value)} must be below AxisMaximum {FormatNumber(axisMaximum!.Value)}";
+        }
+
         if (!string.IsNullOrEmpty(aggregation) && !PropertyHistoryChartModel.TryGetAggregation(aggregation, out _))
         {
             return $"Unknown aggregation '{aggregation}': use one of {AggregationChoices}";
@@ -182,7 +229,50 @@ internal static partial class HistoryChartSeriesResolver
             }
         }
 
+        if (!Enum.IsDefined(kind))
+        {
+            return $"Unknown kind '{kind}': use one of {string.Join(", ", Enum.GetNames<HistoryChartKind>())}";
+        }
+
+        if (showValues && !ResolveKind(kind, bucket, series).IsBars())
+        {
+            return kind == HistoryChartKind.Auto
+                ? "ShowValues needs bars, and Kind=Auto draws lines: use Delta for a counter or Integral for a power on every line, and a bucket other than Raw"
+                : $"ShowValues needs Kind=Bar or Kind=StackedBar, not Kind={kind}";
+        }
+
+        if (showValues && isCompact)
+        {
+            return "ShowValues does not apply to a Compact chart, which leaves out all numbers";
+        }
+
+        if (kind.IsBars())
+        {
+            if (period.IsRaw)
+            {
+                return $"Kind '{kind}' needs a bucket other than Raw: use Auto, a size or a calendar period, or Kind=Line";
+            }
+
+            if (FindLineWithoutTotal(series) is { } entry)
+            {
+                var shown = PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var name)
+                    ? PropertyHistoryChartModel.GetAggregationLabel(name)
+                    : "the automatic aggregation";
+                return $"Series '{entry.Label}' shows {shown}, which Kind '{kind}' cannot draw: " +
+                    "use Delta for a counter or Integral for a power, or Kind=Line";
+            }
+        }
+
+        // MudChart reaches down only to the lowest bar, and an invisible series that would reach further takes the room of a bar.
+        if (axisMinimum < 0 && ResolveKind(kind, bucket, series) == HistoryChartKind.Bar)
+        {
+            return kind == HistoryChartKind.Auto
+                ? "AxisMinimum below 0 does not apply to side-by-side bars, which Kind=Auto draws here: use Kind=StackedBar or an AxisMinimum of 0 or more"
+                : "AxisMinimum below 0 does not apply to Kind=Bar, whose axis reaches down only to its lowest bar: use Kind=StackedBar or an AxisMinimum of 0 or more";
+        }
+
         HistoryChartSeriesInfo? first = null;
+        var firstUnit = StateUnit.Default;
         var firstIsCount = false;
         foreach (var entry in series)
         {
@@ -191,19 +281,25 @@ internal static partial class HistoryChartSeriesResolver
                 continue;
             }
 
-            // Every line offers Count, so a line that asks for it draws a count of samples, except in a raw query.
-            var isCount = !period.IsRaw &&
-                PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var requested) &&
-                requested == HistoryAggregations.Count;
+            // Every line offers Count, so a line that asks for it draws a count of samples, except in a raw query. An
+            // Integral the property does not offer falls back to the automatic aggregation, which keeps the unit; that
+            // stores without Integral fall back too is not known here, and the history stores of HomeBlaze offer it.
+            var requested = !period.IsRaw && PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var name) &&
+                (name != HistoryAggregations.Integral || PropertyHistoryChartModel.IsIntegralOffered(entry.IsCumulative, entry.Unit))
+                ? name
+                : HistoryAggregations.Last;
+            var isCount = requested == HistoryAggregations.Count;
+            var unit = PropertyHistoryChartModel.GetPointUnit(entry.Unit, requested);
             if (first is null)
             {
                 first = entry;
+                firstUnit = unit;
                 firstIsCount = isCount;
             }
-            else if (GetCheckedUnit(entry.Unit, isCount) != GetCheckedUnit(first.Unit, firstIsCount))
+            else if (unit != firstUnit)
             {
-                return $"Series '{entry.Label}' ({DescribeUnit(entry.Unit, isCount)}) has another unit than " +
-                    $"'{first.Label}' ({DescribeUnit(first.Unit, firstIsCount)}): show it in a second chart";
+                return $"Series '{entry.Label}' ({DescribeUnit(unit, isCount)}) has another unit than " +
+                    $"'{first.Label}' ({DescribeUnit(firstUnit, firstIsCount)}): show it in a second chart";
             }
         }
 
@@ -288,6 +384,7 @@ internal static partial class HistoryChartSeriesResolver
         Type propertyType,
         bool isBand,
         bool isCumulative,
+        StateUnit unit,
         bool isRaw,
         IReadOnlySet<string> storeAggregations,
         string? requested = null)
@@ -298,7 +395,7 @@ internal static partial class HistoryChartSeriesResolver
         }
 
         var offered = PropertyHistoryChartModel.GateAggregations(
-            HistoryColumns.GetValueColumnFor(propertyType), isCumulative, storeAggregations);
+            HistoryColumns.GetValueColumnFor(propertyType), isCumulative, unit, storeAggregations);
         return PropertyHistoryChartModel.SelectAggregation(offered, requested);
     }
 
@@ -360,6 +457,26 @@ internal static partial class HistoryChartSeriesResolver
         return new PropertyHistoryDialogSettings(span, period, string.IsNullOrEmpty(series.Aggregation) ? null : series.Aggregation);
     }
 
+    // The first recorded line that shows no total per bucket, or null.
+    private static HistoryChartSeriesInfo? FindLineWithoutTotal(IReadOnlyList<HistoryChartSeriesInfo> series)
+    {
+        foreach (var entry in series)
+        {
+            if (entry.Kind != HistoryChartSeriesKind.Line || !entry.HasHistory)
+            {
+                continue;
+            }
+
+            if (!PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var name) ||
+                !PropertyHistoryChartModel.IsTotalOffered(name, entry.IsCumulative, entry.Unit))
+            {
+                return entry;
+            }
+        }
+
+        return null;
+    }
+
     // Same order as GetDisplayName, reusing the metadata that Resolve already looked up.
     private static string GetLabel(string? label, StateMetadata? metadata, RegisteredSubjectProperty? property, string? path)
     {
@@ -379,7 +496,7 @@ internal static partial class HistoryChartSeriesResolver
     [GeneratedRegex(@"^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|[a-zA-Z]+|(?:rgba?|hsla?)\([0-9., %/]*\))\z", RegexOptions.CultureInvariant)]
     private static partial Regex PlainColorRegex();
 
-    private static StateUnit GetCheckedUnit(StateUnit unit, bool isCount) => isCount ? StateUnit.Default : unit;
+    private static string FormatNumber(double value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static string DescribeUnit(StateUnit unit, bool isCount) =>
         isCount ? "count" : StateUnitExtensions.GetUnitSuffix(unit) ?? "no unit";

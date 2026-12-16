@@ -48,9 +48,9 @@ public static class ServiceCollectionExtensions
         // which depends on the resolver.
         services.AddSingleton(sp => new SubjectPathResolver(context, () => sp.GetRequiredService<RootManager>().Root));
         services.AddSingleton<DeveloperModeService>();
-        services.AddSingleton(serviceProvider => new ClientConnectionService(
+        services.AddSingleton(serviceProvider => new ClientCircuitService(
             serviceProvider.GetService<TimeProvider>() ?? TimeProvider.System,
-            serviceProvider.GetService<ILogger<ClientConnectionService>>() ?? NullLogger<ClientConnectionService>.Instance));
+            serviceProvider.GetService<ILogger<ClientCircuitService>>() ?? NullLogger<ClientCircuitService>.Instance));
         services.AddSingleton<ISsdpSearch>(serviceProvider => new SsdpSearch(
             serviceProvider.GetService<ILogger<SsdpSearch>>() ?? NullLogger<SsdpSearch>.Instance));
         services.AddSingleton<IMulticastDnsBrowser>(serviceProvider => new MulticastDnsBrowser(

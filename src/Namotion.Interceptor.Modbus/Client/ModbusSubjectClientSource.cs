@@ -78,6 +78,7 @@ public sealed class ModbusSubjectClientSource : SubjectSourceBase, IFaultInjecta
     {
         var session = Volatile.Read(ref _session) ?? throw new InvalidOperationException("The Modbus connection is not established.");
         await session.ReadAsync(cancellationToken).ConfigureAwait(false);
+        session.EndStartup();
 
         var timestamp = DateTimeOffset.UtcNow;
         var initialLoadGate = _initialLoadGate;

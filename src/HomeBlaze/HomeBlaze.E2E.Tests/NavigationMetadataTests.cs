@@ -534,6 +534,12 @@ public class NavigationMetadataTests
             await dialog.GetByTestId("metadata-location").ClickAsync();
             await page.Locator(".mud-popover-open").GetByText("Top bar", new() { Exact = true }).ClickAsync();
 
+            // The select takes the picked item only after a round trip, and a Save that reaches the circuit before then
+            // finds nothing changed and closes the dialog without writing.
+            // MudSelect puts the test id on the element showing the selected item, not on the input holding the value.
+            var location = dialog.Locator(".mud-input-control").Filter(new() { Has = page.GetByTestId("metadata-location") }).Locator("input");
+            await Assertions.Expect(location).ToHaveValueAsync(nameof(NavigationLocation.AppBar));
+
             // Act
             await dialog.GetByTestId("metadata-save").ClickAsync();
             await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });

@@ -64,6 +64,8 @@ public partial class WidgetReadGuardTests
 
     private const string UnitIdReason = "The unit id of a SunSpec unit is its key in Units, by which the widget orders the units the viewer is shown.";
 
+    private const string UpsNameReason = "The name of a NUT UPS is its key in Devices, by which the widget orders the UPS the viewer is shown.";
+
     private const string RuleOrderReason = "Orders the rules that the widget shows, which it asks for only when the viewer is shown Rules.";
 
     // The full names of the types whose code is not followed, some of which are internal, each with the reason.
@@ -132,6 +134,7 @@ public partial class WidgetReadGuardTests
         [(typeof(HistoryChartWidget), typeof(RegisteredSubjectProperty), "GetValue()")] = ChartSeriesReason,
         [(typeof(Namotion.Devices.ZWave.HomeBlaze.ZWaveDeviceWidget), typeof(Namotion.Devices.ZWave.ZWaveComponent), nameof(Namotion.Devices.ZWave.ZWaveComponent.Endpoint))] = EndpointReason,
         [(typeof(Namotion.Devices.SunSpec.HomeBlaze.SunSpecDeviceWidget), typeof(Namotion.Devices.SunSpec.SunSpecUnit), nameof(Namotion.Devices.SunSpec.SunSpecUnit.UnitId))] = UnitIdReason,
+        [(typeof(Namotion.Devices.Nut.HomeBlaze.NutServerWidget), typeof(Namotion.Devices.Nut.NutUps), nameof(Namotion.Devices.Nut.NutUps.Name))] = UpsNameReason,
         [(typeof(HistoryChartWidget), typeof(IHistoryStore), nameof(IHistoryStore.CoverageRanges))] = StoreReason,
         [(typeof(HistoryChartWidget), typeof(IHistoryStore), nameof(IHistoryStore.SupportedAggregations))] = StoreReason,
     };

@@ -191,13 +191,7 @@ public class ValueMapTests
         map.FindCase(binding, Resolver, FixedPermissions.Unrestricted);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var iteration = 0; iteration < 100; iteration++)
-        {
-            map.FindCase(binding, Resolver, FixedPermissions.Unrestricted);
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = MeasureMatchAllocations(map, binding);
 
         // Assert
         Assert.Equal(0, allocated);
@@ -215,15 +209,28 @@ public class ValueMapTests
         map.FindCase(binding, Resolver, FixedPermissions.Unrestricted);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var iteration = 0; iteration < 100; iteration++)
-        {
-            map.FindCase(binding, Resolver, FixedPermissions.Unrestricted);
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = MeasureMatchAllocations(map, binding);
 
         // Assert
         Assert.Equal(0, allocated);
+    }
+
+    // A GC from a parallel test can make the runtime rebuild a cache it trims or holds weakly, which allocates once in
+    // whichever measurement it falls into; only an allocation in every round comes from the match.
+    private static long MeasureMatchAllocations(ValueMap map, in ValueBinding binding)
+    {
+        var allocated = long.MaxValue;
+        for (var round = 0; round < 3 && allocated > 0; round++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var iteration = 0; iteration < 100; iteration++)
+            {
+                map.FindCase(binding, Resolver, FixedPermissions.Unrestricted);
+            }
+
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        return allocated;
     }
 }
