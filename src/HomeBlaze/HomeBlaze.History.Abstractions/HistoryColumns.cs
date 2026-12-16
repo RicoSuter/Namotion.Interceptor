@@ -29,7 +29,7 @@ public enum ValueColumn
 /// </summary>
 public static class HistoryColumns
 {
-    // Nullable.GetUnderlyingType allocates the generic argument array of every generic type it is given, and history
+    // Nullable.GetUnderlyingType allocates the generic argument array of every Nullable<T> it is given, and history
     // unwraps the property type on every recorded change. Weak, so that the types of an unloaded plugin are not kept alive.
     private static readonly ConditionalWeakTable<Type, Type> UnwrappedGenericTypes = new();
 

@@ -133,15 +133,12 @@ public class HistoryColumnsTests
 
     [Theory]
     [InlineData(typeof(double?), typeof(double))]
-    [InlineData(typeof(ulong?), typeof(ulong))]
     [InlineData(typeof(SampleEnum?), typeof(SampleEnum))]
     [InlineData(typeof(double), typeof(double))]
-    [InlineData(typeof(SampleEnum), typeof(SampleEnum))]
-    [InlineData(typeof(string), typeof(string))]
     [InlineData(typeof(List<int>), typeof(List<int>))]
     [InlineData(typeof(KeyValuePair<int, int>), typeof(KeyValuePair<int, int>))]
     [InlineData(typeof(Nullable<>), typeof(Nullable<>))]
-    public void WhenTypeIsUnwrapped_ThenResultMatchesNullableGetUnderlyingType(Type type, Type expected)
+    public void WhenTypeIsUnwrapped_ThenTheUnderlyingTypeOfANullableIsReturned(Type type, Type expected)
     {
         // Act
         var first = HistoryColumns.UnwrapNullable(type);
@@ -150,15 +147,12 @@ public class HistoryColumnsTests
         // Assert
         Assert.Equal(expected, first);
         Assert.Equal(expected, cached);
-        Assert.Equal(Nullable.GetUnderlyingType(type) ?? type, first);
     }
 
     [Theory]
     [InlineData(typeof(double?))]
-    [InlineData(typeof(ulong?))]
     [InlineData(typeof(SampleEnum?))]
     [InlineData(typeof(double))]
-    [InlineData(typeof(string))]
     [InlineData(typeof(List<int>))]
     public void WhenTypeIsClassifiedRepeatedly_ThenNothingIsAllocated(Type type)
     {

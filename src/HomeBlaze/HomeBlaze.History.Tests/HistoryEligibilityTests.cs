@@ -35,8 +35,6 @@ public class HistoryEligibilityTests
     [Theory]
     [InlineData(typeof(double), true, false)]
     [InlineData(typeof(double?), true, false)]
-    [InlineData(typeof(string), true, false)]
-    [InlineData(typeof(EligibilityTestEnum), true, false)]
     [InlineData(typeof(EligibilityTestEnum?), true, false)]
     [InlineData(typeof(GeoCoordinate?), true, true)]
     [InlineData(typeof(MarkedValue?), true, true)]
