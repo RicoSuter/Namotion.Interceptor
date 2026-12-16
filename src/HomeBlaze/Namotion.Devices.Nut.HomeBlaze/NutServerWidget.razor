@@ -1,0 +1,84 @@
+@attribute [SubjectComponent(SubjectComponentType.Widget, typeof(NutServer))]
+@inject IUserPermissions Permissions
+@implements ISubjectComponent
+
+@if (Subject is NutServer server)
+{
+    // A value the roles hide renders as missing, and a UPS they hide is left out.
+    var upsList = Permissions.ReadSubjects(server, static server => server.Devices).OrderBy(ups => ups.Name, StringComparer.Ordinal);
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.BatteryChargingFull" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Permissions.Read(server, static server => server.Title, NutServer.DefaultName))</MudText>
+                <MudSpacer />
+                @if (Permissions.TryRead(server, static server => server.IsConnected, out var isConnected))
+                {
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Color="@(isConnected ? Color.Success : Color.Error)"
+                             Variant="Variant.Filled">
+                        @(isConnected ? "Connected" : "Disconnected")
+                    </MudChip>
+                }
+            </MudStack>
+
+            <MudDivider />
+
+            @foreach (var ups in upsList)
+            {
+                <MudStack Row="true" Spacing="4" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                    <MudText Typo="Typo.subtitle1">@(Permissions.Read(ups, static ups => ups.Title, "UPS"))</MudText>
+                    @if (GetStatus(ups) is { } status)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="@status.Color" Variant="Variant.Filled">
+                            @status.Text
+                        </MudChip>
+                    }
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Battery</MudText>
+                        <MudText Typo="Typo.h6">@(Permissions.Read(ups, static ups => ups.BatteryLevel, null)?.ToString("P0") ?? "—")</MudText>
+                    </MudStack>
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Runtime</MudText>
+                        <MudText Typo="Typo.h6">@FormatRuntime(Permissions.Read(ups, static ups => ups.RemainingBatteryRuntime, null))</MudText>
+                    </MudStack>
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Power</MudText>
+                        <MudText Typo="Typo.h6">@(Permissions.Read(ups, static ups => ups.Power, null)?.ToString("F0") ?? "—") W</MudText>
+                    </MudStack>
+                </MudStack>
+            }
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    private static string FormatRuntime(TimeSpan? runtime) =>
+        runtime is { } value ? $"{(int)value.TotalHours}:{value:mm\\:ss}" : "—";
+
+    // Null when the roles hide whether the UPS runs on battery, or whether it is online while it does not, so that a hidden
+    // value does not show as offline.
+    private (string Text, Color Color)? GetStatus(NutUps ups)
+    {
+        if (!Permissions.TryRead(ups, static ups => ups.IsRunningOnBattery, out var isRunningOnBattery))
+        {
+            return null;
+        }
+
+        if (isRunningOnBattery == true)
+        {
+            return ("On battery", Color.Warning);
+        }
+
+        if (!Permissions.TryRead(ups, static ups => ups.IsOnline, out var isOnline))
+        {
+            return null;
+        }
+
+        return isOnline == true ? ("Online", Color.Success) : ("Offline", Color.Default);
+    }
+}

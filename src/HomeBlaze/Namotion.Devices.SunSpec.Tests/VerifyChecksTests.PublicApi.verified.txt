@@ -70,11 +70,15 @@ namespace Namotion.Devices.SunSpec
     [System.ComponentModel.DisplayName("SunSpec device")]
     public class SunSpecDevice : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkHost, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.Client.IModbusDiscovery, System.ComponentModel.INotifyPropertyChanged
     {
+        public const int MaximumConnectRequestDelayMilliseconds = 1000;
         public const int MaximumPollingIntervalSeconds = 3600;
+        public const int MinimumConnectRequestDelayMilliseconds = 0;
         public const int MinimumPollingIntervalSeconds = 1;
         public SunSpecDevice(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.SunSpec.SunSpecDevice> logger) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public Namotion.Devices.SunSpec.Blocks.SunSpecBlockConfiguration[] Blocks { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan ConnectRequestDelay { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? HostAddress { get; set; }
         [Namotion.Interceptor.Attributes.Derived]

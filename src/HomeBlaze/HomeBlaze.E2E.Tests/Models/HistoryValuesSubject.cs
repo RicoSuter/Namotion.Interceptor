@@ -44,6 +44,9 @@ public partial class HistoryValuesSubject : IConfigurable
     [State(Unit = StateUnit.Percent)]
     public partial double? Percent { get; set; }
 
+    [State(Unit = StateUnit.Percent)]
+    public partial double? LowPercent { get; set; }
+
     [State]
     public partial bool IsOn { get; set; }
 

@@ -41,6 +41,7 @@ namespace Namotion.Interceptor.Modbus.Client
     {
         public ModbusClientConfiguration() { }
         public System.TimeSpan BufferTime { get; init; }
+        public System.TimeSpan ConnectRequestDelay { get; init; }
         public required string Host { get; init; }
         public int MaximumRegisterGap { get; init; }
         public int? MaximumUnreadCycles { get; init; }

@@ -44,6 +44,16 @@
                      Max="SunSpecDevice.MaximumPollingIntervalSeconds"
                      Class="mt-4" />
 
+    <MudNumericField Value="_connectRequestDelayMilliseconds"
+                     ValueChanged="@((double value) => { _connectRequestDelayMilliseconds = value; OnFieldChanged(); })"
+                     Label="Connect Request Delay (ms)"
+                     HelperText="@($"Pause between requests while connecting, {SunSpecDevice.MinimumConnectRequestDelayMilliseconds} to {SunSpecDevice.MaximumConnectRequestDelayMilliseconds} ms; 0 turns it off")"
+                     Error="@(!IsConnectRequestDelayValid)"
+                     ErrorText="@($"The connect request delay must be between {SunSpecDevice.MinimumConnectRequestDelayMilliseconds} and {SunSpecDevice.MaximumConnectRequestDelayMilliseconds} ms")"
+                     Min="SunSpecDevice.MinimumConnectRequestDelayMilliseconds"
+                     Max="SunSpecDevice.MaximumConnectRequestDelayMilliseconds"
+                     Class="mt-4" />
+
     <MudTextField @bind-Value="_modelDefinitionsPath"
                   Label="Model Definitions Folder"
                   HelperText="Optional; SunSpec JSON files for models without a built-in class. Empty means SunSpec/Models in the data directory."
@@ -132,6 +142,7 @@
     private int _port = 502;
     private string _unitIds = "1";
     private double _pollingIntervalSeconds = 10;
+    private double _connectRequestDelayMilliseconds = 100;
     private string? _modelDefinitionsPath;
     private bool _isRegisterDumpEnabled;
 
@@ -140,6 +151,7 @@
     private int _originalPort = 502;
     private string _originalUnitIds = "1";
     private double _originalPollingIntervalSeconds = 10;
+    private double _originalConnectRequestDelayMilliseconds = 100;
     private string? _originalModelDefinitionsPath;
     private bool _originalIsRegisterDumpEnabled;
 
@@ -208,6 +220,8 @@
 
     private bool IsPollingIntervalValid => _pollingIntervalSeconds is >= SunSpecDevice.MinimumPollingIntervalSeconds and <= SunSpecDevice.MaximumPollingIntervalSeconds;
 
+    private bool IsConnectRequestDelayValid => _connectRequestDelayMilliseconds is >= SunSpecDevice.MinimumConnectRequestDelayMilliseconds and <= SunSpecDevice.MaximumConnectRequestDelayMilliseconds;
+
     private bool IsUnitIdsValid => ParseUnitIds(_unitIds) is not null;
 
     // Compares the parsed IDs, so reformatting the text (such as "1,2" to "1, 2") is not a change.
@@ -218,6 +232,7 @@
     public bool IsValid => !string.IsNullOrWhiteSpace(_hostAddress) &&
                            _port is >= 1 and <= 65535 &&
                            IsPollingIntervalValid &&
+                           IsConnectRequestDelayValid &&
                            IsUnitIdsValid;
 
     public bool IsDirty => _name != _originalName ||
@@ -225,6 +240,7 @@
                            _port != _originalPort ||
                            HasUnitIdsChanged ||
                            _pollingIntervalSeconds != _originalPollingIntervalSeconds ||
+                           _connectRequestDelayMilliseconds != _originalConnectRequestDelayMilliseconds ||
                            _modelDefinitionsPath != _originalModelDefinitionsPath ||
                            _isRegisterDumpEnabled != _originalIsRegisterDumpEnabled ||
                            !_blocks.SequenceEqual(_originalBlocks);
@@ -242,6 +258,7 @@
             _port = Device.Port;
             _unitIds = string.Join(", ", Device.UnitIds);
             _pollingIntervalSeconds = Device.PollingInterval.TotalSeconds;
+            _connectRequestDelayMilliseconds = Device.ConnectRequestDelay.TotalMilliseconds;
             _modelDefinitionsPath = Device.ModelDefinitionsPath;
             _isRegisterDumpEnabled = Device.IsRegisterDumpEnabled;
             _blocks = [.. (Device.Blocks ?? []).Where(block => block is not null)];
@@ -279,6 +296,7 @@
         _originalPort = _port;
         _originalUnitIds = _unitIds;
         _originalPollingIntervalSeconds = _pollingIntervalSeconds;
+        _originalConnectRequestDelayMilliseconds = _connectRequestDelayMilliseconds;
         _originalModelDefinitionsPath = _modelDefinitionsPath;
         _originalIsRegisterDumpEnabled = _isRegisterDumpEnabled;
         _originalBlocks = [.. _blocks];
@@ -299,6 +317,7 @@
             Device.Port = _port;
             Device.UnitIds = unitIds;
             Device.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
+            Device.ConnectRequestDelay = TimeSpan.FromMilliseconds(_connectRequestDelayMilliseconds);
             Device.ModelDefinitionsPath = string.IsNullOrWhiteSpace(_modelDefinitionsPath) ? null : _modelDefinitionsPath;
             Device.IsRegisterDumpEnabled = _isRegisterDumpEnabled;
             Device.Blocks = [.. _blocks];
