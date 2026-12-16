@@ -203,7 +203,7 @@ public static class HistoryToolParsing
     /// </summary>
     public static string ValueType(Type type)
     {
-        var underlying = Nullable.GetUnderlyingType(type) ?? type;
+        var underlying = HistoryColumns.UnwrapNullable(type);
         if (underlying.IsEnum)
         {
             return "enum";
