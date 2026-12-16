@@ -1,4 +1,5 @@
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Authorization;
 using HomeBlaze.Services;
 using Namotion.Interceptor.Expressions;
 
@@ -20,9 +21,9 @@ internal sealed class AutomationEvaluation
     /// <param name="now">The instant of the evaluation.</param>
     /// <param name="timeZone">The zone that <c>time</c> is read in.</param>
     /// <param name="permissions">
-    /// The permissions of the caller, for evaluations shown to a caller; a property they do not allow to read is missing, and
-    /// so is a value map they do not allow to read. <see cref="FixedPermissions.Unrestricted"/> for the runtime, which reads
-    /// every property an expression may read.
+    /// The permissions the paths resolve and read with: a property they do not allow to read is missing, and so is a value map
+    /// they do not allow to read. Those of the caller for evaluations shown to a caller, and
+    /// <see cref="UnattendedReadPermissions"/> for the runtime.
     /// </param>
     /// <param name="capturedEvent">The event behind <c>event</c> and <c>subject</c>, or null.</param>
     /// <param name="values">The observed values that paths read instead of the graph, or null to read the graph.</param>

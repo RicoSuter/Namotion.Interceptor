@@ -3,6 +3,7 @@ using System.Reactive.Concurrency;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Virtual.Model;
@@ -266,10 +267,10 @@ public class VirtualSubjectTests
         }));
 
         // Assert
-        Assert.Equal(3m, VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Pv/Power", graph.Root)?.GetValue());
-        Assert.Equal(6m, VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Pv/Double", graph.Root)?.GetValue());
-        Assert.Equal(10000m, VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Pv/Power@Maximum", graph.Root)?.GetValue());
-        Assert.True(Assert.IsType<bool>(VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Pv/Power@Maximum@IsEnabled", graph.Root)?.GetValue()));
+        Assert.Equal(3m, VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Pv/Power", graph.Root, graph.Permissions)?.GetValue());
+        Assert.Equal(6m, VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Pv/Double", graph.Root, graph.Permissions)?.GetValue());
+        Assert.Equal(10000m, VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Pv/Power@Maximum", graph.Root, graph.Permissions)?.GetValue());
+        Assert.True(Assert.IsType<bool>(VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Pv/Power@Maximum@IsEnabled", graph.Root, graph.Permissions)?.GetValue()));
     }
 
     [Fact]
@@ -292,7 +293,7 @@ public class VirtualSubjectTests
         // Arrange
         var graph = new VirtualTestGraph();
         var logger = new RecordingLogger<VirtualSubject>();
-        var solar = new VirtualSubject(graph.Resolver, logger)
+        var solar = new VirtualSubject(graph.Resolver, graph.Authorization, logger)
         {
             Properties = Entries(("Bad", Expression("(1")), ("Worse", Expression("(2")), ("Good", Expression("1")))
         };
@@ -350,8 +351,8 @@ public class VirtualSubjectTests
         Assert.Contains("Taken: The name is taken by another property of the subject.", solar.StatusMessage);
         Assert.Contains("Pv/Taken: The name is taken by another property of the subject.", solar.StatusMessage);
         Assert.Equal("taken", solar.TryGetRegisteredProperty("Taken")!.GetValue());
-        Assert.Equal("taken", VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Pv/Taken", graph.Root)?.GetValue());
-        Assert.Equal(7m, VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Pv/Good", graph.Root)?.GetValue());
+        Assert.Equal("taken", VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Pv/Taken", graph.Root, graph.Permissions)?.GetValue());
+        Assert.Equal(7m, VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Pv/Good", graph.Root, graph.Permissions)?.GetValue());
     }
 
     [Theory]
@@ -371,7 +372,7 @@ public class VirtualSubjectTests
         // Assert
         Assert.Equal(ServiceStatus.Error, solar.Status);
         Assert.StartsWith(invalidName + ": ", solar.StatusMessage);
-        Assert.Equal(2m, VirtualExpression.ResolveProperty(graph.Resolver, validPath, graph.Root)?.GetValue());
+        Assert.Equal(2m, VirtualExpression.ResolveProperty(graph.Resolver, validPath, graph.Root, graph.Permissions)?.GetValue());
     }
 
     [Fact]
@@ -581,7 +582,7 @@ public class VirtualSubjectTests
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithLifecycle();
         var root = new TestRoot(context);
         var resolver = new SubjectPathResolver(context, () => root);
-        var solar = new VirtualSubject(resolver, NullLogger<VirtualSubject>.Instance)
+        var solar = new VirtualSubject(resolver, new AuthorizationService(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry(), () => root), NullLogger<VirtualSubject>.Instance)
         {
             Properties = Entries(("One", Expression("1")))
         };

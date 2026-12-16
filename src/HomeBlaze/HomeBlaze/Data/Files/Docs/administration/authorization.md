@@ -9,7 +9,7 @@ HomeBlaze decides who may do what with two built-in roles, custom roles with all
 
 The whole model on one page:
 
-- **[Principals](#principals-and-actions)**: people who sign in, visitors who are not signed in (the built-in user `anonymous`), the built-in [AI agents](ai-agents.md) and the clients of the external `/mcp` endpoint (the built-in user `mcp`).
+- **[Principals](#principals-and-actions)**: people who sign in, visitors who are not signed in (the built-in user `anonymous`), the built-in [AI agents](ai-agents.md), the [automations](automation.md#authorization) and the clients of the external `/mcp` endpoint (the built-in user `mcp`).
 - **[Actions](#actions)**: `read`, `write`, `execute` and `history`.
 - **[Built-in roles](#built-in-roles)**: `reader` and `operator`.
 - **[Administrator](#administrator)**: a setting of a user, which counts only for signed-in people and is never conferred by a role.
@@ -26,6 +26,7 @@ On this page:
 - [People and Users](#people-and-users): the user operations, which only full administrators run, [names](#names), display names and the built-in users
 - [One Authorization Subject](#one-authorization-subject): what happens with two
 - [Agents](#agents): the `Roles` setting, the tools they give, the "Invalid roles" status and [who may chat with an agent](#who-may-chat-with-an-agent)
+- [Automations](#automations): the `Roles` of an automation
 - [Anonymous and MCP](#anonymous-and-mcp): the roles of signed-out visitors and of `/mcp` clients, the `mcp` key, and how [clients send it](#connecting-mcp-clients)
 - [Watch Paths](#watch-paths), [Page Expressions](#page-expressions) and [Remote Access](#remote-access)
 - [Known Limits](#known-limits) and the [follow-ups](#follow-ups)
@@ -40,10 +41,9 @@ A principal is whoever acts. Its roles decide what it may do, and its kind decid
 |-----------|-------|--------------|
 | A person who signs in | The roles of their user, see [People and Users](#people-and-users), and the setting "Administrator", see [Administrator](#administrator) | Those of people, or of administrators with the setting |
 | A visitor who is not signed in | The roles of the built-in user `anonymous`, none by default, see [Anonymous and MCP](#anonymous-and-mcp) | Those of visitors |
-| A built-in [AI agent](ai-agents.md) | Its setting `Roles`, `reader` by default, see [Agents](#agents) | Those of agents and `/mcp` clients |
-| A client of `/mcp` | The roles of the built-in user `mcp`, `reader` by default | Those of agents and `/mcp` clients |
-
-Automations hold no roles and check none yet, see [Administration](#administration).
+| A built-in [AI agent](ai-agents.md) | Its setting `Roles`, `reader` by default, see [Agents](#agents) | Those of agents, automations and `/mcp` clients |
+| An [automation](automation.md#authorization) | Its setting `Roles`, none by default, see [Automations](#automations) | Those of agents, automations and `/mcp` clients |
+| A client of `/mcp` | The roles of the built-in user `mcp`, `reader` by default | Those of agents, automations and `/mcp` clients |
 
 Roles also hide: a subject or property the roles do not allow to read is treated as if it did not exist, in the browser and in the tools alike.
 
@@ -71,7 +71,7 @@ The built-in roles are defined in code, always available and cannot be changed. 
 | `reader` | `read` and `history` on every member; `execute` on `query`; the [unfiltered queries](#unfiltered-queries) are left out, as every member with an [opt-in tag](#opt-in-tags) |
 | `operator` | All `reader` allows, and `write` on every member and `execute` on `operation`, including editing page text and layout |
 
-Neither covers a member with an [opt-in tag](#opt-in-tags), such as a secret, the members of the `Authorization` subject, its roles and users or the chat of an agent. The [system rules](#system-rules) apply to both, so neither ever reads a secret, writes configuration or a member that holds subjects, or runs an operation that requires administration. For agents, `/mcp` clients and visitors who are not signed in they also never run an operation that requires confirmation or reach an agent. Neither makes its holder an administrator, see [Administrator](#administrator).
+Neither covers a member with an [opt-in tag](#opt-in-tags), such as a secret, the members of the `Authorization` subject, its roles and users or the chat of an agent. The [system rules](#system-rules) apply to both, so neither ever reads a secret, writes configuration or a member that holds subjects, or runs an operation that requires administration. For agents, automations, `/mcp` clients and visitors who are not signed in they also never run an operation that requires confirmation or reach an agent. Neither makes its holder an administrator, see [Administrator](#administrator).
 
 - **`reader`** reads every member, also one without a marker, such as a derived title, a property without `[State]` or `[Configuration]` and non-secret configuration. The tools list only state, but such a value reaches a client through page expressions. Read on operations lets `list_methods` list them without allowing them to run.
 - **`reader`** is the role of a new agent, of an agent file without `roles` and of the built-in user `mcp`.
@@ -84,7 +84,7 @@ Neither covers a member with an [opt-in tag](#opt-in-tags), such as a secret, th
 
 "Administrator" is a setting of a user. It shows in the pane of the user, and only a full administrator sets or clears it, with the operation "Set Administrator", see [People and Users](#people-and-users). It is not a role, and no role makes anybody an administrator. A **full administrator** is a signed-in person with the setting whose account and roles can be used:
 
-- **Signed-in people only**: the setting counts only for a person who signed in. The built-in users `anonymous` and `mcp` cannot have it, and agents and `/mcp` clients never administer, see [Administration](#administration).
+- **Signed-in people only**: the setting counts only for a person who signed in. The built-in users `anonymous` and `mcp` cannot have it, and agents, automations and `/mcp` clients never administer, see [Administration](#administration).
 - **Read for every request**: the setting is read from the user store for every request and every open page, never from the cookie, so setting or clearing it applies to the open sessions of the person at once, as a change of their roles does.
 - **The same gates as roles**: a user that an administrator locked, a session whose user no longer exists and a person who must change their password first get nothing, the setting included. A person whose roles cannot be used, such as one that names a role that is not defined, gets nothing either, as every principal with such roles: another full administrator repairs their roles, or `--reset-admin` does, see [Recovery](#recovery).
 - **Allowed everything**: a full administrator is allowed every action on every member, members with an [opt-in tag](#opt-in-tags) included, except what the system rules deny to everyone: reading secrets and their history, and writing the `Authorization` subject, roles and users, which change only through their operations. A person with the setting and no roles is a full administrator.
@@ -95,9 +95,9 @@ The seeded user `admin` has the setting and no roles, see [First Start](#first-s
 
 ### Administration
 
-Changing configuration can run code or point the application at its own data, such as the CLI path of an LLM provider, the connection string of a storage or the instructions of an agent. HomeBlaze therefore treats configuration as administration: administration is ordinary actions on members that the [system rules](#system-rules) reserve for full administrators, `write` on configuration and on the members that hold subjects, such as the children of a folder, and `execute` on the operations that carry the tag `administration`. Operations that grant power or change what the application is carry this tag and run only for a full administrator: `Create` and `Create Markdown File` of storages and folders, `Run Now` of agents, adding and removing plugins, `Name browser` of a circuit, renaming and forgetting clients, `Install update` of the installation, blocking and allowing the internet access of a FRITZ!Box client, `Apply Raspberry Pi Defaults` of a GPIO subject, `Start` of an OPC UA server and of an OPC UA client, `Start Pairing` and `Start Removing Device` of a Z-Wave hub, `Set Configuration Parameter`, `Remove Failed Device` and the edit dialog of a Z-Wave device, `Set ICP Max Current`, `Reboot` and `Update Firmware` of a Wallbox charger, `Set Speed` of the sample motor, which sets its configured `TargetSpeed`, and every operation of `Authorization`, `Role` and `User`. The exception is automations, which check no roles: they can run administration operations that require no confirmation, such as `Apply Raspberry Pi Defaults`, but they cannot manage users, which needs a signed-in person.
+Changing configuration can run code or point the application at its own data, such as the CLI path of an LLM provider, the connection string of a storage or the instructions of an agent. HomeBlaze therefore treats configuration as administration: administration is ordinary actions on members that the [system rules](#system-rules) reserve for full administrators, `write` on configuration and on the members that hold subjects, such as the children of a folder, and `execute` on the operations that carry the tag `administration`. Operations that grant power or change what the application is carry this tag and run only for a full administrator: `Create` and `Create Markdown File` of storages and folders, `Run Now` of agents, adding and removing plugins, `Name browser` of a circuit, renaming and forgetting clients, `Install update` of the installation, blocking and allowing the internet access of a FRITZ!Box client, `Apply Raspberry Pi Defaults` of a GPIO subject, `Start` of an OPC UA server and of an OPC UA client, `Start Pairing` and `Start Removing Device` of a Z-Wave hub, `Set Configuration Parameter`, `Remove Failed Device` and the edit dialog of a Z-Wave device, `Set ICP Max Current`, `Reboot` and `Update Firmware` of a Wallbox charger, `Set Speed` of the sample motor, which sets its configured `TargetSpeed`, and every operation of `Authorization`, `Role` and `User`.
 
-Only a full administrator administers, see [Administrator](#administrator): managing users, changing configuration, creating and deleting subjects, editing pages beyond text and layout blocks, editing other files, the other administration operations, role definitions, and the roles and key of `anonymous` and `mcp`. Agents and `/mcp` clients never administer, whatever their roles say, because what an agent does is steered by text it reads, such as pages and device values.
+Only a full administrator administers, see [Administrator](#administrator): managing users, changing configuration, creating and deleting subjects, editing pages beyond text and layout blocks, editing other files, the other administration operations, role definitions, and the roles and key of `anonymous` and `mcp`. Agents, automations and `/mcp` clients never administer, whatever their roles say: what an agent does is steered by text it reads, such as pages and device values, and an automation acts unattended.
 
 ### What the Browser Checks
 
@@ -129,17 +129,17 @@ Select the `Authorization` subject in the subject browser. Its pane lists the ro
 
 To add a role:
 
-1. Click "Add Role" in the pane of the `Authorization` subject. Its dialog describes what adding a role does to the names in use, see [Roles That People and Agents Use](#roles-that-people-and-agents-use).
+1. Click "Add Role" in the pane of the `Authorization` subject. Its dialog describes what adding a role does to the names in use, see [Roles That People, Agents and Automations Use](#roles-that-people-agents-and-automations-use).
 2. Type the name into the field "Name".
 3. Click "Execute". The role is saved at once. It has no rules yet, so it allows nothing; open it to add rules, see [Editing a Role](#editing-a-role).
 
 To rename a role:
 
-1. Click "Rename" in its pane. Its dialog first describes what a rename does to the names in use, see [Roles That People and Agents Use](#roles-that-people-and-agents-use).
+1. Click "Rename" in its pane. Its dialog first describes what a rename does to the names in use, see [Roles That People, Agents and Automations Use](#roles-that-people-agents-and-automations-use).
 2. Type the new name into the field "Name".
 3. Click "Execute" to rename the role, or "Cancel" to keep it. The role keeps its rules and is saved at once.
 
-To delete a role, click the Delete button in its pane. The confirmation names the role and describes what a deletion does to the names in use, see [Roles That People and Agents Use](#roles-that-people-and-agents-use); click "Delete" to delete the role, or "Cancel" to keep it. The role is deleted at once and the pane of the role closes.
+To delete a role, click the Delete button in its pane. The confirmation names the role and describes what a deletion does to the names in use, see [Roles That People, Agents and Automations Use](#roles-that-people-agents-and-automations-use); click "Delete" to delete the role, or "Cancel" to keep it. The role is deleted at once and the pane of the role closes.
 
 The name is checked when "Execute" is clicked. An invalid name changes nothing and shows "Add Role failed with an error." or "Rename failed with an error." with the reason:
 
@@ -154,13 +154,13 @@ A change is saved in the authentication database before the roles below the `Aut
 
 "Rename", the Delete button and "Save" in the edit dialog do not overwrite a change of the role by someone else since its pane or dialog was opened. "Rename" and the Delete button then change nothing and fail with "The role is not part of an Authorization subject. It may have been deleted.", as every change of the roles shows them anew. The edit dialog shows "The role 'light-operator' changed since you opened it." and no longer accepts changes; close the dialog, open it again and repeat the change. A change of another role meanwhile does not affect them. "Add Role" of an `Authorization` subject that was deleted after its pane was opened fails with "The Authorization subject is not part of the graph. It may have been deleted."; open the subject again in the subject browser.
 
-### Roles That People and Agents Use
+### Roles That People, Agents and Automations Use
 
-Users, agents and the custom roles that include a role name it. A rename keeps them working, a deletion is refused while they use it:
+Users, agents, automations and the custom roles that include a role name it. A rename keeps them working, a deletion is refused while they use it:
 
-- **Rename**: the role keeps its rules and its assignments. The users, the agents and the roles that include it take over the new name at once, so the old name is free afterwards. Every agent in the graph that names the role, running or not, gets the new name and its file is saved. When the file of such an agent cannot be saved, "Rename" fails with a message that says the role was renamed and names each such agent; the agent uses the new name until the next start, and its file keeps the old name until it is saved. Another role or an agent that names a name later, such as a role that is added under the old name, gets the rules of the role of that name.
-- **Delete**: the Delete button is refused while a user or an agent in the graph, running or not, names the role: the error dialog says "Delete failed with an error." and "The role 'light-operator' is used by users or agents; remove it from them first."
-- **Never a broken principal**: a save, rename or deletion that would make the roles of any user, agent or the built-in users fail to compile, or name a role that does not exist, is refused with the reason, and so is a change that would take the last full administrator away, see [People and Users](#people-and-users). One broken role therefore never leaves an administrator without access.
+- **Rename**: the role keeps its rules and its assignments. The users, the agents, the automations and the roles that include it take over the new name at once, so the old name is free afterwards. Every agent and automation in the graph that names the role, running or not, gets the new name and its file is saved. When the file of such an agent or automation cannot be saved, "Rename" fails with a message that says the role was renamed and names each of them; it uses the new name until the next start, and its file keeps the old name until it is saved. Another role, an agent or an automation that names a name later, such as a role that is added under the old name, gets the rules of the role of that name.
+- **Delete**: the Delete button is refused while a user, an agent or an automation in the graph, running or not, names the role: the error dialog says "Delete failed with an error." and "The role 'light-operator' is used by users, agents or automations; remove it from them first."
+- **Never a broken principal**: a save, rename or deletion that would make the roles of any user, agent, automation or the built-in users fail to compile, or name a role that does not exist, is refused with the reason, and so is a change that would take the last full administrator away, see [People and Users](#people-and-users). One broken role therefore never leaves an administrator without access.
 - **Includes**: a custom role that includes a deleted role shows the status "Role '...' includes 'light-operator', which is not defined." and cannot be used until its includes are changed. A deletion that would leave a role in use in that state is refused, as it would break the principals that use that role.
 
 ### Status and Usage
@@ -242,7 +242,7 @@ An attribute is named by its property's name followed by `@` and its own name, s
 
 ### Editing a Role
 
-Select the role below the `Authorization` subject in the subject browser, such as `light-operator`, and click "Edit", the pencil next to its title, which only a full administrator sees. The dialog is titled after the role, such as "Edit light-operator". Above its tabs it shows the `Status` the role would have once saved as an error when it could not be used, its `Warning` as a warning, both with its unsaved changes, and "Used by N agents", which counts every agent in the graph that names the role, running or not. The status and warning follow the changes in the dialog and the roles saved meanwhile, such as an included role saved by another user; the number of agents is counted again whenever the dialog shows such a change. The tabs are "Roles", "Allow (n)", "Deny (n)" and "Preview". The numbers count the allow and deny rules, and a red mark after a number says that one of those rules is invalid; a red mark after "Roles" says that "Includes" names something that is no role, or a custom role that is unavailable because its name breaks the rule or several `Authorization` subjects exist. It keeps "Save" disabled until the name is removed, except for a custom role that is unavailable only because several `Authorization` subjects exist, which does not block saving.
+Select the role below the `Authorization` subject in the subject browser, such as `light-operator`, and click "Edit", the pencil next to its title, which only a full administrator sees. The dialog is titled after the role, such as "Edit light-operator". Above its tabs it shows the `Status` the role would have once saved as an error when it could not be used, its `Warning` as a warning, both with its unsaved changes, and "Used by N agents and automations", which counts every agent and automation in the graph that names the role, running or not. The status and warning follow the changes in the dialog and the roles saved meanwhile, such as an included role saved by another user; the number is counted again whenever the dialog shows such a change. The tabs are "Roles", "Allow (n)", "Deny (n)" and "Preview". The numbers count the allow and deny rules, and a red mark after a number says that one of those rules is invalid; a red mark after "Roles" says that "Includes" names something that is no role, or a custom role that is unavailable because its name breaks the rule or several `Authorization` subjects exist. It keeps "Save" disabled until the name is removed, except for a custom role that is unavailable only because several `Authorization` subjects exist, which does not block saving.
 
 This builds the role `light-operator`, which switches and dims the lights, except in the bedroom, and otherwise only reads:
 
@@ -287,7 +287,7 @@ At their top, the tabs "Allow" and "Deny" say "In each field, press Enter, click
 
 #### Previewing a Role
 
-The tab "Preview" shows what the role allows on one subject. It uses the role as currently edited, unsaved changes included, together with the roles it includes and the [system rules](#system-rules) of the kind chosen in "Preview as": "Person" (the default), "Agent or MCP client" or "Anonymous". The system rules differ by kind, so a person may be allowed what an agent with the same role is not, such as running an operation that requires confirmation or reading the account state of users; preview as "Agent or MCP client" to see what an agent with only this role gets. The preview shows no administrator, as administration comes from the setting "Administrator", not from a role. The agent tools may hide more (subjects of types they do not list, subjects without a member they show). It changes nothing, and as it lists the members of any subject, only a full administrator sees it.
+The tab "Preview" shows what the role allows on one subject. It uses the role as currently edited, unsaved changes included, together with the roles it includes and the [system rules](#system-rules) of the kind chosen in "Preview as": "Person" (the default), "Agent, automation or MCP client" or "Anonymous". The system rules differ by kind, so a person may be allowed what an agent with the same role is not, such as running an operation that requires confirmation or reading the account state of users; preview as "Agent, automation or MCP client" to see what an agent with only this role gets. The preview shows no administrator, as administration comes from the setting "Administrator", not from a role. The agent tools may hide more (subjects of types they do not list, subjects without a member they show). It changes nothing, and as it lists the members of any subject, only a full administrator sees it.
 
 1. Click the tab "Preview".
 2. Choose in "Preview as" whom the role is for.
@@ -339,7 +339,7 @@ A role has these settings, each optional. Roles are added, renamed and deleted w
 
 ## Opt-in Tags
 
-Most members are open to the built-in roles and to every allow rule that selects them, and deny rules narrow them. A few members show data that deny rules cannot narrow, such as log entries of every subject, let whoever uses them act as someone else, such as the chat of an agent, or hold a secret. They carry an opt-in tag and stay closed until a role names that tag: an allow rule covers a member with an opt-in tag only when the rule names the tag in its tags. Naming the path or the type of the member is not enough, and neither is a rule without selectors, so no built-in role covers such a member. Deny rules are not affected: a deny rule matches such a member as any other. A full administrator is allowed these members as every other. A member carries at most one opt-in tag.
+Most members are open to the built-in roles and to every allow rule that selects them, and deny rules narrow them. A few members show data that deny rules cannot narrow, such as log entries of every subject, let whoever uses them act as someone else, such as the chat of an agent, or hold a secret. They carry an opt-in tag and stay closed until a role names that tag (automation conditions aside, see [Automations](#automations)): an allow rule covers a member with an opt-in tag only when the rule names the tag in its tags. Naming the path or the type of the member is not enough, and neither is a rule without selectors, so no built-in role covers such a member. Deny rules are not affected: a deny rule matches such a member as any other. A full administrator is allowed these members as every other. A member carries at most one opt-in tag.
 
 | Opt-in tag | Members | Grant |
 |------------|---------|-------|
@@ -370,7 +370,7 @@ A few queries return entries of every subject that they cannot filter by the rol
 
 ## System Rules
 
-The system rules are deny rules that apply whatever the roles allow. The kind of principal selects them, and a deny always wins, so no role lifts them. "Unattended or anonymous" means agents, `/mcp` clients and visitors who are not signed in; "without the setting" means everyone except signed-in people with the setting "Administrator". Automations check no roles, see [Administration](#administration).
+The system rules are deny rules that apply whatever the roles allow. The kind of principal selects them, and a deny always wins, so no role lifts them. "Unattended or anonymous" means agents, automations, `/mcp` clients and visitors who are not signed in; virtual subjects read under the same rules as automations; "without the setting" means everyone except signed-in people with the setting "Administrator".
 
 | Deny | Actions | Applies to |
 |------|---------|------------|
@@ -384,11 +384,11 @@ The system rules are deny rules that apply whatever the roles allow. The kind of
 | Members tagged `administration` (operations that require administration) | `execute` | Without the setting |
 | Members tagged `subjects` (members that hold subjects, such as the children of a folder) | `write` (deleting subjects and files) | Without the setting |
 | Members tagged `requires-confirmation` | `execute` | Unattended or anonymous |
-| Members tagged `requires-user-interface` | `execute` | Agents and `/mcp` clients |
+| Members tagged `requires-user-interface` | `execute` | Agents, automations and `/mcp` clients |
 | Agents (`IAgentPrincipal`) | All actions | Unattended or anonymous |
 | **Replace Text** and **Replace Content** of a Markdown page (`HomeBlaze.Storage.Files.MarkdownFile`) | `execute` | Visitors who are not signed in |
 
-- **Agents and `/mcp` clients** are unattended: what they do is steered by text they read, so a secret or a private detail would leak, a configuration write could change an agent's roles or a device's address, a confirmation would be bypassed, and an agent that reaches agents, roles or users could raise its own permissions.
+- **Agents, automations and `/mcp` clients** are unattended: what they do is steered by text they read or by rules nobody watches run, so a secret or a private detail would leak, a configuration write could change an agent's roles or a device's address, a confirmation would be bypassed, and an agent that reaches agents, roles or users could raise its own permissions.
 - **People** may run an operation that requires confirmation through its dialog, and a full administrator writes a secret through a masked input, but nobody reads a secret. Roles, the `Authorization` subject and users change only through their own operations and dialogs, never through `write`, and those operations run, and their history is read, only with the setting "Administrator".
 - **Visitors who are not signed in** never read roles or users, also when `anonymous` holds a role that names `access-control`; they never run an operation that requires confirmation, never reach an agent, also when `anonymous` holds a role with the tag `agent-chat`, never edit a page, also when `anonymous` holds `operator`, and can never be given administration.
 
@@ -451,7 +451,7 @@ Granting these queries is the decision that the role reads every entry unfiltere
 
 ### Security Auditor
 
-Nobody but a full administrator reads the roles, their rules and the users until a role names the [opt-in tag](#opt-in-tags) `access-control`. The starter role `security-auditor` has an allow rule with the tag `access-control` and the action `read`; give it to the people, agents or `/mcp` clients that review who may do what, together with their other roles, such as `reader`. They read every role and its rules, and every user with their roles, the setting "Administrator" and whether it is built in; people also read the account state. The [system rules](#system-rules) keep the private details of users from everyone without the setting, the account state from agents and `/mcp` clients, all of it from visitors, and every operation and the history from everyone without the setting. The rules of a role can name paths of subjects that the other roles of the reader hide, see [Known Limits](#known-limits).
+Nobody but a full administrator reads the roles, their rules and the users until a role names the [opt-in tag](#opt-in-tags) `access-control` (automation conditions aside, see [Automations](#automations)). The starter role `security-auditor` has an allow rule with the tag `access-control` and the action `read`; give it to the people, agents or `/mcp` clients that review who may do what, together with their other roles, such as `reader`. They read every role and its rules, and every user with their roles, the setting "Administrator" and whether it is built in; people also read the account state. The [system rules](#system-rules) keep the private details of users from everyone without the setting, the account state from agents and `/mcp` clients, all of it from visitors, and every operation and the history from everyone without the setting. The rules of a role can name paths of subjects that the other roles of the reader hide, see [Known Limits](#known-limits).
 
 ### Household Member
 
@@ -487,16 +487,16 @@ This recipe covers the charging and the climate of a vehicle. An agent that char
 1. On the tab "Roles", include `reader`, or a role that reads only what the agent decides from, such as the vehicles and the meters.
 2. On the tab "Allow", add a rule with the types `HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingController`, the paths `**/StartCharging`, `**/StopCharging` and `**/SetChargeLimit*` and the actions `execute` and `read`. `**/SetChargeLimit*` also covers `Set Charge Limits` of a Bluelink vehicle.
 3. For the climate, add a second rule with the types `HomeBlaze.Abstractions.Devices.Vehicles.IVehicleClimateController`, the paths `**/StartClimate*` and `**/StopClimate` and the actions `execute` and `read`. `**/StartClimate*` also covers `Start Climate With Defrost` of a Bluelink vehicle. Leave this rule out for an agent that only charges.
-4. Check the result on the tab "Preview" as "Agent or MCP client" with the `Charge` and `Climate` subjects of a vehicle, such as `/Devices/Bluelink/Vehicles[VIN]/Charge`.
+4. Check the result on the tab "Preview" as "Agent, automation or MCP client" with the `Charge` and `Climate` subjects of a vehicle, such as `/Devices/Bluelink/Vehicles[VIN]/Charge`.
 
-Give the agent `"roles": ["vehicle-charging"]`, which gives it `invoke_operation`. `Refresh` of a Bluelink vehicle and `Wake Up` of a Tesla vehicle ask for confirmation, so the [system rules](#system-rules) refuse them to agents and `/mcp` clients whatever a role allows.
+Give the agent `"roles": ["vehicle-charging"]`, which gives it `invoke_operation`. `Refresh` of a Bluelink vehicle and `Wake Up` of a Tesla vehicle ask for confirmation, so the [system rules](#system-rules) refuse them to agents, automations and `/mcp` clients whatever a role allows.
 
 #### Deny the Climate Commands
 
-The charging and climate commands ask for no confirmation, so every agent and `/mcp` client whose roles allow `execute` on them runs them, an agent through `invoke_operation`, which such roles give it. That includes the role `operator`: an agent with it can start the climate of a parked vehicle, which uses its battery. For agents and `/mcp` clients that operate other devices but not the climate of vehicles:
+The charging and climate commands ask for no confirmation, so every agent, automation and `/mcp` client whose roles allow `execute` on them runs them, an agent through `invoke_operation`, which such roles give it. That includes the role `operator`: an agent with it can start the climate of a parked vehicle, which uses its battery. For agents, automations and `/mcp` clients that operate other devices but not the climate of vehicles:
 
 1. Create a custom role `operator-without-climate` that includes `operator` and, on the tab "Deny", has a rule with the types `HomeBlaze.Abstractions.Devices.Vehicles.IVehicleClimateController`, the paths `**/StartClimate*` and `**/StopClimate` and the action `execute`. To deny charging as well, add the types `HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingController` and the paths `**/StartCharging`, `**/StopCharging` and `**/SetChargeLimit*` to the rule.
-2. Give it to the agents and to `mcp` in place of `operator`, as a deny rule binds only who holds its role.
+2. Give it to the agents, the automations and `mcp` in place of `operator`, as a deny rule binds only who holds its role.
 
 A person who chats with such an agent cannot have it start the climate, whatever their own roles allow, as chatting acts with the agent's roles, see [Who May Chat With an Agent](#who-may-chat-with-an-agent).
 
@@ -607,7 +607,7 @@ A person sets their own display name in the Account dialog; this needs no admini
 
 ## One Authorization Subject
 
-Only one `Authorization` subject may exist. The create dialog offers the type only while there is none. Agents and `/mcp` clients cannot create an `Authorization` or a `Role`: they create no subjects or files, as that is administration, and change only Markdown pages, whose write rules refuse every added block except layout blocks. A second one can still appear: a full administrator can add one as a block of a page or as a file, and a copied or restored file can bring one. Then:
+Only one `Authorization` subject may exist. The create dialog offers the type only while there is none. Agents, automations and `/mcp` clients cannot create an `Authorization` or a `Role`: they create no subjects or files, as that is administration, and change only Markdown pages, whose write rules refuse every added block except layout blocks. A second one can still appear: a full administrator can add one as a block of a page or as a file, and a copied or restored file can bring one. Then:
 
 - neither is used, and each, with each of its roles, shows the status "Only one Authorization subject is allowed; remove the others. Custom roles are unavailable until then.",
 - the built-in roles keep working,
@@ -656,10 +656,16 @@ An agent has one conversation, timeline and memory, shared by everyone who chats
 - **The agent page** shows the chat, the timeline, the activity and the memory only to a person who may run the chat operation, `execute` on it, and checks again on every message and every save of the memory. Others see "You can chat with this agent only with a role that names the opt-in tag agent-chat; ask an administrator." in place of the chat, the activity and the memory. Reading `Last Analysis` or its history needs `read` on it, which also needs the tag.
 - **Acting as the agent**: a chat turn runs with the agent's roles, whoever sends the message, so a person who chats can have the agent do whatever its roles allow, also what their own roles deny, and sees what its background runs report. Give the tag only to people who may do what the agent may do, or give such an agent narrower roles.
 - **Run now** requires a full administrator, as it ignores the limits of the background runs, see [Triggers](ai-agents.md#triggers).
-- **Agents, `/mcp` clients and visitors** never reach an agent, whatever their roles say, see [System Rules](#system-rules).
+- **Agents, automations, `/mcp` clients and visitors** never reach an agent, whatever their roles say, see [System Rules](#system-rules).
 - Each tool call of a turn uses the agent's roles at that call, see [Agents](#agents).
 
 The conversation, the timeline, the memory and the session of the LLM are kept when the roles of the agent change, so what the agent saw and wrote under earlier roles stays shown to everyone who may chat with it, and the agent can repeat it in the chat. Before you narrow the roles of an agent that saw more than the people who chat with it may see, start a new conversation, which discards the session, and remove the memory entries that must not reach them; the timeline keeps the earlier runs and chats.
+
+---
+
+## Automations
+
+An automation names its roles in `Roles`, as an agent does, and has none by default. Its conditions, filters and action arguments read every value, opt-in members included, except what the system rules deny, whatever its roles; what a rule renders is readable to whoever reads the rule. See [Authorization](automation.md#authorization) of the automation guide.
 
 ---
 
@@ -776,7 +782,7 @@ In the browser the same rule holds for each viewer: a page expression, and a val
 - **The tool list of `/mcp`**: every tool appears in the list of `/mcp`, also one whose calls the roles of `mcp` refuse; such a call fails with a message that says why. Tell clients which tools the roles allow.
 - **People and agents resolve paths under different rules**: a person reads a member when the roles allow reading it and its subject is readable, that is, some chain of readable parents leads to a root; an agent or `/mcp` client needs every member and subject on the path from the root of the tool readable. The same roles can therefore show a value to a person that an agent with these roles cannot reach at the path it uses. Write roles with rules on the branches, not only on single members, so that both rules agree.
 - **Addresses through hidden folders**: a subject that is held in more than one place has one address, through the first place, which navigation, links and the address bar show also to a viewer who may see the subject only through another place. The name of a hidden folder can therefore appear in such an address. For that viewer, a link to such a page leads nowhere and a history button can open no history, because both need every member on the path to be readable. Keep a page in one folder only, or name folders so that their names reveal nothing.
-- **Validation of the rule editor**: the editor checks the arguments of an action against the operation or property it targets without regard to the viewer, so its list of errors can name the argument labels or the value type of a target the viewer may not see, while the action itself shows that target as missing. The editor opens only for a person who may administer the automation, and such a person can already save rules that call operations.
+- **Validation of the rule editor**: the editor checks the arguments of an action against the operation or property it targets without regard to the viewer, so its list of errors can name the argument labels or the value type of a target the viewer may not see, while the action itself shows that target as missing. The editor opens only for a full administrator, who can already save rules that call operations.
 - **Operations are decided by the operation, not by what they change**: running an operation needs `execute` on it, and a full administrator when it requires administration, also when it writes configuration or other members as part of its work, which the roles may not allow writing directly. Deny `execute` on such operations for roles that must not cause these changes.
 - **Rule paths in roles**: a role that reads the access control members, see [Security Auditor](#security-auditor), reads the rules of every role, and their paths and types can name subjects that its other rules hide.
 - **Chatting acts as the agent**: see [Who May Chat With an Agent](#who-may-chat-with-an-agent).

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Authorization;
 using HomeBlaze.Services;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
@@ -30,10 +31,10 @@ public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitlePr
 
     private readonly VirtualRuntime _runtime;
 
-    /// <summary>Creates a virtual subject; the services come from dependency injection.</summary>
-    public VirtualSubject(SubjectPathResolver pathResolver, ILogger<VirtualSubject> logger)
+    /// <summary>Creates a virtual subject; the services come from dependency injection and include the <see cref="AuthorizationService"/> that <c>AddHomeBlazeAuthorization</c> registers.</summary>
+    public VirtualSubject(SubjectPathResolver pathResolver, AuthorizationService authorizationService, ILogger<VirtualSubject> logger)
     {
-        _runtime = new VirtualRuntime(pathResolver, logger);
+        _runtime = new VirtualRuntime(pathResolver, UnattendedReadPermissions.For(authorizationService), logger);
         Status = ServiceStatus.Stopped;
     }
 

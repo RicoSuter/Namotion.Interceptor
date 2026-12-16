@@ -1,6 +1,7 @@
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(VirtualSubject))]
 @implements ISubjectEditComponent
 @inject SubjectPathResolver PathResolver
+@inject AuthorizationService AuthorizationService
 @inject ITimeZoneDisplay TimeZone
 
 @if (_draft is { } draft)
@@ -104,7 +105,7 @@
                             </MudToggleGroup>
                             @if (selected.Kind == VirtualEntryKind.Binding)
                             {
-                                <SubjectPathField Label="Path" Variant="Variant.Outlined" Value="@selected.Path" CanSelectProperty="@VirtualExpression.CanBind"
+                                <SubjectPathField Label="Path" Variant="Variant.Outlined" Value="@selected.Path" CanSelectProperty="@CanSelectBinding"
                                                   ValueChanged="@((string? path) => Edit(() => selected.Path = path))" />
                                 <MudText Typo="Typo.caption">Reads from the target and writes through to it, converted to the target's type.</MudText>
                                 @if (ResolveTarget(selected) is { } target)
@@ -125,7 +126,7 @@
                                 <ExpressionField @key="selected" Kind="ExpressionFieldKind.Value" Label="Expression" Value="@selected.Expression"
                                                  ValueChanged="@((string? text) => Edit(() => selected.Expression = text))"
                                                  Validate="@ValidateExpression" Preview="@PrepareValuePreview"
-                                                 Variables="@(ImmutableArray<string>.Empty)" TestId="virtual-expression" />
+                                                 Variables="@(ImmutableArray<string>.Empty)" CanSelectProperty="@CanSelectExpressionSource" TestId="virtual-expression" />
                             }
                             <MudSelect T="VirtualDataType?" Label="Data type" Variant="Variant.Outlined" Value="@selected.DataType" Clearable="true"
                                        ValueChanged="@((VirtualDataType? dataType) => Edit(() => selected.DataType = dataType))" data-testid="virtual-data-type">
@@ -198,6 +199,14 @@
 }
 
 @code {
+    // A value property only: a non-null predicate also makes the picker list operations, queries and attributes.
+    private bool CanSelectExpressionSource(RegisteredSubjectProperty property) =>
+        !property.IsAttribute && property.Type != typeof(MethodMetadata) &&
+        property.IsDisplayable() && UnattendedReadPermissions.For(AuthorizationService).CanRead(property);
+
+    private bool CanSelectBinding(RegisteredSubjectProperty property) =>
+        VirtualExpression.CanBind(property) && UnattendedReadPermissions.For(AuthorizationService).CanRead(property);
+
     private VirtualSubjectDraft? _draft;
 
     // Null while the root, the virtual subject itself, is selected: the draft adds to the root for a null selection.
@@ -408,7 +417,7 @@
             return null;
         }
 
-        var property = VirtualExpression.ResolveProperty(PathResolver, entry.GetPath(), Subject);
+        var property = VirtualExpression.ResolveProperty(PathResolver, entry.GetPath(), Subject, UnattendedReadPermissions.For(AuthorizationService));
         return property is null ? null : ExpressionDisplay.ToText(ExpressionValue.FromProperty(property, property.GetValue()), TimeZone);
     }
 
@@ -429,7 +438,7 @@
 
         // An absolute path resolves from the root whatever the scope is.
         var scope = entry.Path.StartsWith(SubjectPathResolver.Separator) ? Subject : ResolveScope(entry);
-        return scope is null ? null : VirtualExpression.ResolveProperty(PathResolver, entry.Path, scope);
+        return scope is null ? null : VirtualExpression.ResolveProperty(PathResolver, entry.Path, scope, UnattendedReadPermissions.For(AuthorizationService));
     }
 
     private static string GetTargetText(RegisteredSubjectProperty target)
@@ -452,7 +461,7 @@
             return null;
         }
 
-        Func<ExpressionValue> evaluate = () => VirtualExpression.Evaluate(expression, PathResolver, scope);
+        Func<ExpressionValue> evaluate = () => VirtualExpression.Evaluate(expression, PathResolver, scope, UnattendedReadPermissions.For(AuthorizationService));
         return () => ExpressionDisplay.ToPreview(evaluate, TimeZone);
     }
 

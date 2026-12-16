@@ -38,7 +38,7 @@ public static class SystemRules
     private static readonly PermissionRule SubjectsWrites =
         new() { Tags = [MemberTags.Subjects], Actions = [PermissionAction.Write] };
 
-    // Unattended or anonymous: agents, MCP clients and visitors.
+    // Unattended or anonymous: agents, automations, MCP clients and visitors.
     private static readonly PermissionRule AccountState = new()
     {
         Types = [typeof(User).FullName!],
@@ -52,7 +52,7 @@ public static class SystemRules
     private static readonly PermissionRule AgentsAllActions =
         new() { Types = [typeof(IAgentPrincipal).FullName!], Actions = AuthorizationActions.All };
 
-    // Agents and MCP clients.
+    // Agents, automations and MCP clients.
     private static readonly PermissionRule UserInterfaceExecutes =
         new() { Tags = [MemberTags.RequiresUserInterface], Actions = [AuthorizationActions.Execute] };
 
@@ -91,11 +91,12 @@ public static class SystemRules
     /// <see cref="ForAdministrator"/>, whatever the roles allow. Every kind: secrets are never read nor their history; the
     /// authorization, roles and users are never written, run or their history read; the private details of users (email,
     /// last sign-in, sign-in blocked until) are denied every action; and configuration and the members that hold subjects
-    /// are never written, and administration operations never run. Agents, MCP clients and visitors additionally are
-    /// denied every action on the account state of users (must change password, locked, has a key) and on agents (see
-    /// <see cref="IAgentPrincipal"/>), and never run operations that require confirmation. Agents and MCP clients never run
-    /// operations that require a user interface; visitors are denied every action on the members tagged
-    /// <see cref="MemberTags.AccessControl"/> and never run Replace Text and Replace Content of a Markdown page.
+    /// are never written, and administration operations never run. Agents, automations, MCP clients and visitors
+    /// additionally are denied every action on the account state of users (must change password, locked, has a key) and
+    /// on agents (see <see cref="IAgentPrincipal"/>), and never run operations that require confirmation. Agents,
+    /// automations and MCP clients never run operations that require a user interface; visitors are denied every action
+    /// on the members tagged <see cref="MemberTags.AccessControl"/> and never run Replace Text and Replace Content of a
+    /// Markdown page.
     /// </summary>
     public static ImmutableArray<PermissionRule> For(PrincipalKind kind) => kind switch
     {

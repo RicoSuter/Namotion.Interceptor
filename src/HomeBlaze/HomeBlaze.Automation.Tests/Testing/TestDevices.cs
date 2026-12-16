@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Messaging;
+using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
@@ -149,6 +150,17 @@ public partial class TestBlinds
     public void EndStall() => _stall.TrySetResult();
 
     public void Unblock() => _unblock.Set();
+}
+
+/// <summary>A device with an operation that requires administration.</summary>
+[InterceptorSubject]
+public partial class TestAdministeredDevice
+{
+    [Operation(RequiresAdministration = true)]
+    public void Reset()
+    {
+        // Nothing to do: the tests ask whether it may run.
+    }
 }
 
 /// <summary>A step whose call number <see cref="BlockOnCall"/> waits until <see cref="Release"/>.</summary>

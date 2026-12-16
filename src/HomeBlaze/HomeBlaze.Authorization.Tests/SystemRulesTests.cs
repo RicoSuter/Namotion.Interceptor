@@ -56,7 +56,7 @@ public sealed class SystemRulesTests : IDisposable
         /// <summary>A visitor who is not signed in.</summary>
         Anonymous,
 
-        /// <summary>An agent or an MCP client.</summary>
+        /// <summary>An agent, an automation or an MCP client.</summary>
         NonHuman
     }
 

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Security;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using Namotion.Interceptor;
@@ -33,26 +34,38 @@ public static class VirtualExpression
         return true;
     }
 
-    /// <summary>Evaluates an expression with its paths resolved from <paramref name="scope"/>.</summary>
-    public static ExpressionValue Evaluate(ParsedExpression expression, SubjectPathResolver resolver, IInterceptorSubject scope)
+    /// <summary>
+    /// Evaluates an expression with its paths resolved from <paramref name="scope"/> and read with <paramref name="permissions"/>;
+    /// a path they do not read is missing.
+    /// </summary>
+    public static ExpressionValue Evaluate(ParsedExpression expression, SubjectPathResolver resolver, IInterceptorSubject scope, IUserPermissions permissions)
     {
-        var context = new VirtualExpressionContext(resolver, scope);
+        var context = new VirtualExpressionContext(resolver, scope, permissions);
         return expression.EvaluateWithoutPipes(ref context);
     }
 
     /// <summary>
-    /// Gets whether a binding can target the property: it is readable, has a public setter, holds no subjects and is no
-    /// configuration property, which only the configuration of its subject sets.
+    /// Gets whether a binding can target the property: it is displayable (no secret and not excluded from expressions), has a
+    /// public setter, holds no subjects and is no configuration property, which only the configuration of its subject sets, and
+    /// does not belong to a subject that <see cref="IHiddenFromConnectors"/> marks as access control. It checks no permission:
+    /// <see cref="ResolveProperty"/> does.
     /// </summary>
-    public static bool CanBind(RegisteredSubjectProperty property) =>
-        property.IsDisplayable() && property.HasPublicSetter && !property.CanContainSubjects && !property.IsConfigurationProperty();
+    public static bool CanBind(RegisteredSubjectProperty property)
+    {
+        if (property.Parent.Subject is IHiddenFromConnectors)
+        {
+            return false;
+        }
+
+        return property.IsDisplayable() && property.HasPublicSetter && !property.CanContainSubjects && !property.IsConfigurationProperty();
+    }
 
     /// <summary>
-    /// Resolves the readable property a path leads to: a property of <paramref name="scope"/> for a name without
+    /// Resolves the property a path leads to: a property of <paramref name="scope"/> for a name without
     /// <c>/</c>, otherwise relative to it, upwards with <c>../</c>, or from the root with a leading <c>/</c>. A secret or
-    /// a property excluded from expressions is not readable. Null for a path that leads nowhere or is malformed.
+    /// a property excluded from expressions or one that <paramref name="permissions"/> do not read is not readable. Null for a path that leads nowhere or is malformed.
     /// </summary>
-    public static RegisteredSubjectProperty? ResolveProperty(SubjectPathResolver resolver, string path, IInterceptorSubject scope)
+    public static RegisteredSubjectProperty? ResolveProperty(SubjectPathResolver resolver, string path, IInterceptorSubject scope, IUserPermissions permissions)
     {
         var separator = path.LastIndexOf(SubjectPathResolver.Separator);
         var name = separator < 0 ? path : path[(separator + 1)..];
@@ -63,9 +76,9 @@ public static class VirtualExpression
 
         try
         {
-            // Resolved for the server, not for a viewer, as the values of the automation runtime are.
-            var subject = separator < 0 ? scope : resolver.ResolveSubject(path[..(separator + 1)], PathStyle.Canonical, scope, FixedPermissions.Unrestricted);
-            return subject?.TryGetRegisteredSubject()?.TryGetProperty(name) is { } property && property.IsDisplayable() ? property : null;
+            // Sources are read as trusted configuration, under the system rules of non-human principals.
+            var subject = separator < 0 ? scope : resolver.ResolveSubject(path[..(separator + 1)], PathStyle.Canonical, scope, permissions);
+            return subject?.TryGetRegisteredSubject()?.TryGetProperty(name) is { } property && property.IsDisplayable() && permissions.CanRead(property) ? property : null;
         }
         catch (Exception)
         {

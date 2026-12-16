@@ -320,6 +320,28 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.Contains("'missing'", test.Agent.StatusMessage);
     }
 
+    // The internal names of the roles of the administrator setting and of the conditions of automations.
+    [Theory]
+    [InlineData("(administrator)", false)]
+    [InlineData("(administrator)", true)]
+    [InlineData("(unattended reader)", false)]
+    [InlineData("(unattended reader)", true)]
+    public async Task WhenAnAgentFileNamesAnInternalRole_ThenTheAgentRunsItsTurnsWithDenyAllAndShowsTheError(string internalRoleName, bool withReader)
+    {
+        // Arrange
+        await using var test = await AgentTestContext.StartAsync(
+            agent => agent.Roles = withReader ? [BuiltInRoles.ReaderName, internalRoleName] : [internalRoleName]);
+
+        // Act
+        await test.Agent.ChatAsync("Hello", CancellationToken.None);
+
+        // Assert
+        var policy = Assert.IsType<AuthorizationMcpAccessPolicy>(((TestAgentToolSource)test.Services.ToolSource).LastAccessPolicy);
+        Assert.Same(AuthorizationPolicy.DenyAll, Assert.IsType<PrincipalPermissions>(policy.Permissions).Principal.Policy);
+        Assert.Equal(ServiceStatus.Error, test.Agent.Status);
+        Assert.Contains($"'{internalRoleName}'", test.Agent.StatusMessage);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
