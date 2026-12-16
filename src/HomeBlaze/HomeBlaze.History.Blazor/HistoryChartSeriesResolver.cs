@@ -414,6 +414,69 @@ internal static partial class HistoryChartSeriesResolver
             $"shows {PropertyHistoryChartModel.GetAggregationLabel(chosen)}";
     }
 
+    /// <summary>The text of a legend value that is not known, such as the newest bucket before the query returned.</summary>
+    internal const string MissingValue = "–";
+
+    /// <summary>
+    /// Gets whether the legend shows the newest bucket of a series in place of its live value, as far as it is known before
+    /// the query chose the aggregation: a recorded line of bucketed lines whose aggregation is not
+    /// <see cref="HistoryAggregations.Last"/>, the one it asks for or, without one, the automatic choice, which is
+    /// <see cref="HistoryAggregations.Last"/> for a counter. See <see cref="ShowsNewestBucket"/> for the answer after the query.
+    /// </summary>
+    /// <param name="series">The series.</param>
+    /// <param name="isRaw">Whether the lines are queried as raw samples.</param>
+    public static bool RequestsNewestBucket(HistoryChartSeriesInfo series, bool isRaw)
+    {
+        if (series is not { Kind: HistoryChartSeriesKind.Line, HasHistory: true } || isRaw)
+        {
+            return false;
+        }
+
+        return PropertyHistoryChartModel.TryGetAggregation(series.Aggregation, out var requested)
+            ? requested != HistoryAggregations.Last
+            : !series.IsCumulative;
+    }
+
+    /// <summary>
+    /// Gets whether the legend shows the newest bucket of a series in place of its live value: a recorded line of bucketed
+    /// lines whose <paramref name="chosen"/> aggregation is not <see cref="HistoryAggregations.Last"/>.
+    /// </summary>
+    /// <param name="series">The series.</param>
+    /// <param name="isRaw">Whether the lines are queried as raw samples.</param>
+    /// <param name="chosen">The aggregation <see cref="ChooseAggregation"/> chose for the series.</param>
+    public static bool ShowsNewestBucket(HistoryChartSeriesInfo series, bool isRaw, string chosen) =>
+        series is { Kind: HistoryChartSeriesKind.Line, HasHistory: true } && !isRaw && chosen != HistoryAggregations.Last;
+
+    /// <summary>
+    /// Formats the value of a bucket for the legend as the value of a property in the unit of the points of
+    /// <paramref name="aggregation"/> is shown, see <see cref="PropertyHistoryChartModel.GetPointUnit"/>: for example 12.5 kWh
+    /// for 12500 of an integral of W, and a count without a unit. <see cref="MissingValue"/> for null and a value that is not finite.
+    /// </summary>
+    /// <param name="value">The value as recorded.</param>
+    /// <param name="unit">The unit of the property.</param>
+    /// <param name="aggregation">The aggregation of the value.</param>
+    public static string FormatBucketValue(double? value, StateUnit unit, string aggregation)
+    {
+        if (value is not { } number || !double.IsFinite(number))
+        {
+            return MissingValue;
+        }
+
+        var pointUnit = PropertyHistoryChartModel.GetPointUnit(unit, aggregation);
+        if (pointUnit == StateUnit.Default || Math.Abs(number) >= (double)decimal.MaxValue / 100)
+        {
+            return StateUnitExtensions.FormatDisplayValue(number);
+        }
+
+        var decimalValue = (decimal)number;
+        return pointUnit switch
+        {
+            StateUnit.Percent => StateUnitExtensions.FormatPercent(decimalValue),
+            StateUnit.Currency => decimalValue.ToString("C", CultureInfo.CurrentCulture),
+            _ => StateUnitExtensions.FormatWithUnit(decimalValue, pointUnit)
+        };
+    }
+
     /// <summary>
     /// Gets what the legend says about how the query shows a series: the note of <see cref="GetAggregationNote"/>, and
     /// that the oldest points are not shown when the query cut the series to <see cref="PropertyHistoryChartModel.MaxPoints"/>.

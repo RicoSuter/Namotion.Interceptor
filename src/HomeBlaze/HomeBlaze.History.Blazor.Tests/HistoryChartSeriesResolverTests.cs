@@ -5,6 +5,7 @@ using HomeBlaze.History;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Blazor;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Display;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
@@ -1232,5 +1233,106 @@ public class HistoryChartSeriesResolverTests
         public void RecordMove(DateTimeOffset timestamp, string fromPath, string toPath)
         {
         }
+    }
+
+    [Theory]
+    [InlineData("Maximum", true)]
+    [InlineData("Average", true)]
+    [InlineData("Delta", true)]
+    [InlineData("Last", false)]
+    [InlineData(null, true)]
+    public void WhenALineAsksForAnAggregation_ThenItRequestsTheNewestBucketUnlessItIsLast(string? aggregation, bool expected)
+    {
+        // Arrange
+        var series = Line("Level", StateUnit.Percent, aggregation: aggregation);
+
+        // Act
+        var requests = HistoryChartSeriesResolver.RequestsNewestBucket(series, isRaw: false);
+
+        // Assert
+        Assert.Equal(expected, requests);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("Delta", true)]
+    public void WhenACounterAsksForAnAggregation_ThenOnlyAnExplicitOneRequestsTheNewestBucket(string? aggregation, bool expected)
+    {
+        // Arrange - the automatic aggregation of a counter is Last.
+        var series = Counter("Energy", aggregation);
+
+        // Act
+        var requests = HistoryChartSeriesResolver.RequestsNewestBucket(series, isRaw: false);
+
+        // Assert
+        Assert.Equal(expected, requests);
+    }
+
+    [Fact]
+    public void WhenTheLinesAreRaw_ThenNoneRequestsTheNewestBucket()
+    {
+        // Act
+        var requests = HistoryChartSeriesResolver.RequestsNewestBucket(Line("Level", aggregation: "Maximum"), isRaw: true);
+
+        // Assert
+        Assert.False(requests);
+    }
+
+    [Fact]
+    public void WhenASeriesIsABandOrHasNoHistory_ThenItDoesNotRequestTheNewestBucket()
+    {
+        // Act
+        var band = HistoryChartSeriesResolver.RequestsNewestBucket(Band("Status"), isRaw: false);
+        var unrecorded = HistoryChartSeriesResolver.RequestsNewestBucket(Line("Level", hasHistory: false, aggregation: "Maximum"), isRaw: false);
+
+        // Assert
+        Assert.False(band);
+        Assert.False(unrecorded);
+    }
+
+    [Theory]
+    [InlineData("Sum", HistoryAggregations.Last, false)]
+    [InlineData("Delta", HistoryAggregations.TimeWeightedAverage, true)]
+    [InlineData(null, HistoryAggregations.TimeWeightedAverage, true)]
+    [InlineData(null, HistoryAggregations.Last, false)]
+    public void WhenTheQueryChoseAnAggregation_ThenOnlyOneOtherThanLastShowsTheNewestBucket(
+        string? requested, string chosen, bool expected)
+    {
+        // Arrange
+        var series = Line("Level", aggregation: requested);
+
+        // Act
+        var shows = HistoryChartSeriesResolver.ShowsNewestBucket(series, isRaw: false, chosen);
+
+        // Assert
+        Assert.Equal(expected, shows);
+    }
+
+    [Theory]
+    [InlineData(12_500d, StateUnit.Watt, HistoryAggregations.Integral, "12.5 kWh")]
+    [InlineData(850d, StateUnit.WattHour, HistoryAggregations.Delta, "850 Wh")]
+    [InlineData(0.438d, StateUnit.Percent, HistoryAggregations.Maximum, "43.8%")]
+    [InlineData(3d, StateUnit.Percent, HistoryAggregations.Count, "3")]
+    [InlineData(21.456d, StateUnit.Default, HistoryAggregations.TimeWeightedAverage, "21.46")]
+    [InlineData(null, StateUnit.Watt, HistoryAggregations.Maximum, HistoryChartSeriesResolver.MissingValue)]
+    [InlineData(double.NaN, StateUnit.Watt, HistoryAggregations.Maximum, HistoryChartSeriesResolver.MissingValue)]
+    public void WhenABucketValueIsFormatted_ThenItIsShownInTheUnitOfThePoints(
+        double? value, StateUnit unit, string aggregation, string expected)
+    {
+        // Act
+        var text = HistoryChartSeriesResolver.FormatBucketValue(value, unit, aggregation);
+
+        // Assert
+        Assert.Equal(expected, text);
+    }
+
+    [Fact]
+    public void WhenABucketValueIsBeyondADecimal_ThenItIsShownWithoutAUnitAsALiveValueWouldBe()
+    {
+        // Act
+        var text = HistoryChartSeriesResolver.FormatBucketValue(1e30, StateUnit.Watt, HistoryAggregations.Maximum);
+
+        // Assert
+        Assert.Equal(StateUnitExtensions.FormatDisplayValue(1e30), text);
     }
 }
