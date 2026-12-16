@@ -75,6 +75,10 @@ The subject `HistoryValues` next to this page is the file `HistoryValues.json`, 
 ::: Series Path=../HistoryValues/Decimal Label="Bucketed"
 ::
 
+:: HomeBlaze.History.Blazor.HistoryChart#today Range=24h Bucket=day Kind=Line
+::: Series Path=../HistoryValues/Decimal Label="Today"
+::
+
 :: HomeBlaze.History.Blazor.HistoryChart#bands Range=1h
 ::: Series Path=../HistoryValues/IsOn Label="Only a band"
 ::

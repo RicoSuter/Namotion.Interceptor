@@ -800,12 +800,14 @@
         {
             // The time axis is derived from the series extent, so fifteen minutes of data in a six hour
             // range would otherwise stretch across the full width and read as six hours of recording.
-            // An invisible series pinned to the window ends, the last series, holds the axis to the range
-            // that was asked for. BuildOptions adds it, as its value follows the value axis.
+            // An invisible series pinned to the window ends holds the axis to the range that was asked for.
+            // BuildOptions adds it, as its value follows the value axis. It is the first series, because MudChart
+            // draws the points of a later series above, and its points can lie on the first or the last point of a
+            // line, whose tooltips would otherwise be hidden.
             _anchorValue = null;
             _firstValue = value;
-            palette.Add("transparent");
-            chartSeriesLines.Add(-1);
+            palette.Insert(0, "transparent");
+            chartSeriesLines.Insert(0, -1);
 
             _palette = palette.ToArray();
             _chartSeriesLines = chartSeriesLines.ToArray();
@@ -979,11 +981,11 @@
             var anchor = CreateAnchorSeries(data, anchorValue);
             if (_anchorValue is null)
             {
-                series.Add(anchor);
+                series.Insert(0, anchor);
             }
             else
             {
-                series[^1] = anchor;
+                series[0] = anchor;
             }
 
             _anchorValue = anchorValue;

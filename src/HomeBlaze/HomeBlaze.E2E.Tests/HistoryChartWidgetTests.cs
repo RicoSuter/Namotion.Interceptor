@@ -1525,6 +1525,35 @@ public class HistoryChartWidgetTests
         await Assertions.Expect(tooltip).ToHaveCountAsync(1, new() { Timeout = Timeout });
     }
 
+    [Fact]
+    public async Task WhenTheFirstRecordedPointIsAtTheStartOfTheWindow_ThenHoveringItShowsItsTooltip()
+    {
+        // Arrange - the line of a window of today in days starts at the start of the day, where the invisible series that
+        // holds the time axis to the window starts at the first value.
+        var deadline = DateTime.UtcNow + ValuesTestBudget;
+        var subject = (HistoryValuesSubject)_fixture.GetDemoFolder().Children[ValuesSubjectName];
+        await RecordValuesAsync(subject, deadline);
+        var page = await OpenAsync(ValuesPageName, DesktopWidth);
+        var chart = GetChart(page, "Today");
+        await GetReadyViewAsync(page, "Today");
+        await chart.ScrollIntoViewIfNeededAsync();
+        var color = await GetSeriesColorAsync(chart, "Today");
+        // The points of a series are drawn in the order of its values, so the first is the oldest.
+        var recorded = chart.Locator("circle.mud-chart-hover-point:not([stroke=transparent])").First;
+        var corner = chart.Locator("circle.mud-chart-hover-point[stroke=transparent]").First;
+        await Assertions.Expect(recorded).ToBeAttachedAsync(new() { Timeout = Timeout });
+        Assert.Equal(await recorded.GetAttributeAsync("cx"), await corner.GetAttributeAsync("cx"));
+        Assert.Equal(await recorded.GetAttributeAsync("cy"), await corner.GetAttributeAsync("cy"));
+        var ring = await recorded.EvaluateAsync<double[]>(
+            "point => { const box = point.getBoundingClientRect(); return [box.right - 0.5, box.y + box.height / 2]; }");
+
+        // Act - the mouse is moved onto the ring, so the browser decides which of the two points takes the hover.
+        await page.Mouse.MoveAsync((float)ring[0], (float)ring[1]);
+
+        // Assert - a tooltip has the color of the series it belongs to.
+        await Assertions.Expect(chart.Locator(".svg-tooltip rect")).ToHaveCSSAsync("fill", color, new() { Timeout = Timeout });
+    }
+
     // Before a chart is measured: every chart on the page that shows lines has drawn them, and the page no longer grows,
     // since a page that still grows moves the charts and can add a scrollbar that narrows them.
     private static async Task WaitUntilChartsAreDrawnAsync(IPage page, DateTime deadline)
