@@ -107,7 +107,7 @@ public class ValueTransformationTests
     private static McpServerConfiguration CreateConfiguration() => new()
     {
         PathProvider = DefaultPathProvider.Instance,
-        IsReadOnly = false,
+        AccessPolicy = AllowAllMcpAccessPolicy.Instance,
         ValueTransformations = { new TestValueTransformation() }
     };
 

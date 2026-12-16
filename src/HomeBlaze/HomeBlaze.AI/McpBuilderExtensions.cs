@@ -14,15 +14,13 @@ namespace HomeBlaze.AI;
 /// </summary>
 /// <param name="Services">The services of the tools.</param>
 /// <param name="RootSubjectProvider">Resolves the root subject when a tool runs.</param>
-/// <param name="IsReadOnly">Whether the tools may not change anything.</param>
 /// <param name="Configuration">
 /// The configuration the provider is added to, whose access policy decides per member and action; resolve paths with
-/// its <c>TryGetReadableProperty</c> and <c>TryGetReadableSubject</c> and check actions with its <c>IsAllowed</c>.
+/// its <c>TryGetReadableProperty</c> and <c>TryGetReadableSubject</c> and check actions with its <c>AccessPolicy.IsAllowed</c>.
 /// </param>
 public readonly record struct McpToolProviderContext(
     IServiceProvider Services,
     Func<IInterceptorSubject> RootSubjectProvider,
-    bool IsReadOnly,
     McpServerConfiguration Configuration);
 
 /// <summary>
