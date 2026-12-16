@@ -12,7 +12,7 @@ namespace Namotion.Interceptor.Modbus.Tests.Client.Transport;
 public class ModbusConnectionTests
 {
     private static Task<ModbusConnection> ConnectAsync(ModbusTestServer server, TimeSpan? requestTimeout = null)
-        => ModbusConnection.ConnectAsync("127.0.0.1", server.Port, requestTimeout ?? TimeSpan.FromSeconds(5), CancellationToken.None);
+        => ModbusConnection.ConnectAsync("127.0.0.1", server.Port, requestTimeout ?? TimeSpan.FromSeconds(5), TimeProvider.System, CancellationToken.None);
 
     [Fact]
     public async Task WhenReadingEachSpace_ThenWireBytesAreReturned()
@@ -130,7 +130,7 @@ public class ModbusConnectionTests
             await stream.WriteAsync(new byte[] { request[0], request[1], 0x00, 0x01, 0x00, 0x05, request[6], 0x03, 0x02, 0x00, 0x07 });
             await release.Task;
         });
-        using var connection = await ModbusConnection.ConnectAsync("127.0.0.1", port, TimeSpan.FromSeconds(5), CancellationToken.None);
+        using var connection = await ModbusConnection.ConnectAsync("127.0.0.1", port, TimeSpan.FromSeconds(5), TimeProvider.System, CancellationToken.None);
 
         try
         {
@@ -221,7 +221,7 @@ public class ModbusConnectionTests
             requestReceived.SetResult();
             await release.Task;
         });
-        var connection = await ModbusConnection.ConnectAsync("127.0.0.1", port, TimeSpan.FromSeconds(30), CancellationToken.None);
+        var connection = await ModbusConnection.ConnectAsync("127.0.0.1", port, TimeSpan.FromSeconds(30), TimeProvider.System, CancellationToken.None);
 
         try
         {
@@ -271,7 +271,7 @@ public class ModbusConnectionTests
             // Echoed transaction ID, protocol ID 0, length 5, unit, function 3, 2 bytes, value 7.
             await stream.WriteAsync(new byte[] { request[0], request[1], 0x00, 0x00, 0x00, 0x05, request[6], 0x03, 0x02, 0x00, 0x07 });
         });
-        using var connection = await ModbusConnection.ConnectAsync("127.0.0.1", port, TimeSpan.FromSeconds(30), CancellationToken.None);
+        using var connection = await ModbusConnection.ConnectAsync("127.0.0.1", port, TimeSpan.FromSeconds(30), TimeProvider.System, CancellationToken.None);
 
         try
         {

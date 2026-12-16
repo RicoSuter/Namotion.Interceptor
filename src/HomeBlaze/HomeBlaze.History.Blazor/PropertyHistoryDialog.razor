@@ -153,7 +153,7 @@
         _isJsonColumn = column == ValueColumn.Json;
         var supportedAggregations = HistoryChartQuery.GetSupportedAggregations(HistoryChartQuery.GetStores(Registry));
         var isDiscrete = PropertyHistoryChartModel.IsDiscrete(PropertyType, IsDiscreteState);
-        _aggregations = PropertyHistoryChartModel.GateAggregations(column, IsCumulative, supportedAggregations, isDiscrete);
+        _aggregations = PropertyHistoryChartModel.GateAggregations(column, IsCumulative, Unit, supportedAggregations, isDiscrete);
 
         var selection = PropertyHistoryChartModel.GetInitialSelection(Settings, _aggregations, isDiscrete || _isJsonColumn);
         _rangeIndex = selection.RangeIndex;
@@ -227,9 +227,10 @@
                 new(PropertyPath, DisplayName, PropertyType, UseStateTimeline, _aggregation, Unit: Unit,
                     IncludeValueAtStart: period.IsRaw && _isJsonColumn)
             ];
+            // The same totals as a chart of Kind=Auto draws as bars, see HistoryChartSeriesResolver.ResolveKind.
+            var isBars = !UseStateTimeline && PropertyHistoryChartModel.IsTotalOffered(_aggregation, IsCumulative, Unit);
             var bucket = PropertyHistoryChartModel.ResolveBucket(
-                period, to - from, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to),
-                HistoryChartQuery.IsBars(requests));
+                period, to - from, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to), isBars);
 
             // A calendar bucket starts a range at the start of a period, so that its first bar is a whole one.
             if (bucket is { CalendarUnit: not null } calendar)
@@ -253,7 +254,7 @@
                 ? "Only Count applies to states."
                 : PropertyHistoryChartModel.DescribeAggregation(_aggregation);
 
-            var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, cancellationToken);
+            var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, isBars, cancellationToken);
 
             // Superseded by a newer load while this query ran; leave the newer result in place.
             if (cancellationToken.IsCancellationRequested)

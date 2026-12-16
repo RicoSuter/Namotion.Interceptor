@@ -6,10 +6,10 @@ using Namotion.Interceptor.Attributes;
 namespace HomeBlaze.History.Blazor;
 
 /// <summary>
-/// Shows the recorded history of numbers as lines, of the increase of counters as bars and of states as bands in one chart.
+/// Shows the recorded history of numbers as lines, areas or bars, side by side or stacked, and of states as bands in one chart.
 /// </summary>
 [Category("Dashboard")]
-[Description("Shows the recorded history of numbers as lines, of counters as bars and of states as bands")]
+[Description("Shows the recorded history of numbers as lines, areas or bars (side by side or stacked) and of states as bands")]
 [DisplayName("History chart")]
 [SubjectIcon("ShowChart")]
 [PageLayout]
@@ -20,6 +20,7 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
     {
         Range = "24h";
         Bucket = "Auto";
+        Kind = HistoryChartKind.Auto;
         Height = 300;
         RefreshInterval = HistoryRefreshThrottle.MinimumInterval;
         Series = [];
@@ -44,10 +45,44 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
     /// <summary>
     /// How the values in a bucket become one point of a line, a name of <see cref="HomeBlaze.History.Abstractions.HistoryAggregations"/>
     /// such as Maximum, or Average for the time-weighted average. Null or empty for the automatic choice: the first aggregation the property and the stores offer.
-    /// Delta, the increase of a counter, draws bars when every line uses it. A band and a raw bucket ignore it.
+    /// Delta of a counter and Integral are totals per bucket, which <see cref="Kind"/> Auto draws as bars when every recorded line shows one. A band and a raw bucket ignore it.
     /// </summary>
     [Configuration]
     public partial string? Aggregation { get; set; }
+
+    /// <summary>
+    /// How the series are drawn: <see cref="HistoryChartKind.Auto"/> (the default), <see cref="HistoryChartKind.Line"/>,
+    /// <see cref="HistoryChartKind.Area"/>, <see cref="HistoryChartKind.Bar"/> or <see cref="HistoryChartKind.StackedBar"/>.
+    /// Auto draws bars when the bucket is not Raw and every recorded line shows a total per bucket, Delta of a counter or
+    /// Integral of a property that offers it, also while no line is recorded, and lines otherwise. A bar kind needs the
+    /// same, and fails otherwise.
+    /// </summary>
+    [Configuration]
+    public partial HistoryChartKind Kind { get; set; }
+
+    /// <summary>
+    /// Whether the bars show their values. Only when <see cref="Kind"/> draws bars, also <see cref="HistoryChartKind.Auto"/>,
+    /// and not with <see cref="Compact"/>.
+    /// </summary>
+    [Configuration]
+    public partial bool ShowValues { get; set; }
+
+    /// <summary>
+    /// The value the value axis reaches down to at least, or null: the axis grows where a value, or the zero of bars and
+    /// areas, lies below it, and never clips. In the unit of the drawn values before bars are scaled to a unit such as kW or
+    /// kWh: the unit the property is recorded in, such as W or °C, the unit times hours with Integral, such as Wh for W, no
+    /// unit with Count, and a percent from 0 to 100. Lines in percent reach down to 0 without it. Must be finite and below
+    /// <see cref="AxisMaximum"/>, and not below 0 with side-by-side bars.
+    /// </summary>
+    [Configuration]
+    public partial double? AxisMinimum { get; set; }
+
+    /// <summary>
+    /// The value the value axis reaches up to at least, or null: the axis grows where a value lies above it, and never
+    /// clips. In the unit of <see cref="AxisMinimum"/>. Lines in percent reach up to 100 without it. Must be finite.
+    /// </summary>
+    [Configuration]
+    public partial double? AxisMaximum { get; set; }
 
     /// <summary>
     /// The height of the lines in pixels, above 0. On a narrow screen the lines get lower to keep their proportions.
