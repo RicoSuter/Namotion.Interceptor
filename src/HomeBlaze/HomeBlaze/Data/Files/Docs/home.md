@@ -63,6 +63,7 @@ Per-device documentation and setup guides.
 - [Luxtronik](devices/Luxtronik.md): Luxtronik 2.1 heat pumps (Alpha Innotec, Novelan) via the Smart Home Interface, read only
 - [myStrom](devices/MyStrom.md): myStrom WiFi switches with power metering
 - [Nuki](devices/Nuki.md): Nuki smart locks, Smart Doors and Openers through the local bridge HTTP API
+- [NUT](devices/Nut.md): UPS through a Network UPS Tools server: battery, runtime, power and status, read only
 - [Pushover](devices/Pushover.md): Push notifications to phones and desktops, one target per user or group key
 - [Philips Hue](devices/PhilipsHue.md): Hue Bridge: lights, rooms, motion and button sensors
 - [Shelly](devices/Shelly.md): Shelly Gen2+ devices via the RPC API

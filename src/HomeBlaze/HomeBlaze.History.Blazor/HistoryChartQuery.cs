@@ -91,6 +91,30 @@ internal static class HistoryChartQuery
     public static string GetLoadError(Exception exception) => "Could not load history: " + exception.Message;
 
     /// <summary>
+    /// Gets whether a chart queries its lines as bars: when <paramref name="kind"/> draws bars and at least one of
+    /// <paramref name="requests"/> is a line. A chart of only bands keeps the bucket and window of a line chart.
+    /// </summary>
+    /// <param name="kind">The kind the chart draws, see <see cref="HistoryChartSeriesResolver.ResolveKind"/>.</param>
+    /// <param name="requests">The series the chart queries.</param>
+    public static bool QueriesBars(HistoryChartKind kind, IReadOnlyList<HistoryChartSeriesRequest> requests)
+    {
+        if (!kind.IsBars())
+        {
+            return false;
+        }
+
+        foreach (var request in requests)
+        {
+            if (!request.IsBand)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Gets how much recorded history lies before <paramref name="to"/>: from the earliest instant a store
     /// covers, or null when no store covers anything before it. An auto bucket is clamped to it, so a range
     /// far wider than the recorded data still renders.
@@ -115,21 +139,22 @@ internal static class HistoryChartQuery
         return earliest is { } start && start < to ? to - start : null;
     }
 
-    /// <inheritdoc cref="QueryAsync(IReadOnlyList{IHistoryStore}, IReadOnlyList{HistoryChartSeriesRequest}, DateTimeOffset, DateTimeOffset, HistoryBucket?, HistoryChartReuseState?, CancellationToken)"/>
+    /// <inheritdoc cref="QueryAsync(IReadOnlyList{IHistoryStore}, IReadOnlyList{HistoryChartSeriesRequest}, DateTimeOffset, DateTimeOffset, HistoryBucket?, bool, HistoryChartReuseState?, CancellationToken)"/>
     public static Task<HistoryChartResult> QueryAsync(
         IReadOnlyList<IHistoryStore> stores,
         IReadOnlyList<HistoryChartSeriesRequest> requests,
         DateTimeOffset from,
         DateTimeOffset to,
         HistoryBucket? bucket,
+        bool isBars,
         CancellationToken cancellationToken) =>
-        QueryAsync(stores, requests, from, to, bucket, previous: null, cancellationToken);
+        QueryAsync(stores, requests, from, to, bucket, isBars, previous: null, cancellationToken);
 
     /// <summary>
     /// Queries every requested series over [<paramref name="from"/>, <paramref name="to"/>) and builds lines
     /// and bands from the results. Lines are queried in <paramref name="bucket"/>, one batch per aggregation;
     /// bands are always queried as raw samples with the value held entering the window. The lines are bars when
-    /// each of them is bucketed with <see cref="HistoryAggregations.Delta"/>, see <see cref="HistoryChartData.IsBars"/>.
+    /// <paramref name="isBars"/> and a <paramref name="bucket"/> is given, see <see cref="HistoryChartData.IsBars"/>.
     /// A bar chart in a calendar bucket keeps the bars of <paramref name="previous"/> that ended before every store had
     /// committed what it then covered, less <see cref="SettleTime"/>, and queries its lines only from the bucket holding
     /// that instant. It queries everything when the newest bucket, the requests, the stores, the bucket or the coverage of
@@ -142,10 +167,12 @@ internal static class HistoryChartQuery
     /// <param name="from">The start of the window.</param>
     /// <param name="to">The end of the window.</param>
     /// <param name="bucket">The bucket of the line queries, or null for raw samples.</param>
+    /// <param name="isBars">Whether the lines are charted as bars. Every line then needs a total per bucket (<see cref="PropertyHistoryChartModel.IsBarAggregation"/>).</param>
     /// <param name="previous">The <see cref="HistoryChartResult.ReuseState"/> of the last query of the same chart, or null.</param>
     /// <param name="cancellationToken">Cancels the queries.</param>
     /// <returns>What the chart draws and the query result of each request.</returns>
     /// <exception cref="HistoryAggregationNotSupportedException">No store supports an aggregation.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="isBars"/> and a line has an aggregation that is no total per bucket.</exception>
     /// <exception cref="OperationCanceledException">The token was canceled.</exception>
     public static async Task<HistoryChartResult> QueryAsync(
         IReadOnlyList<IHistoryStore> stores,
@@ -153,10 +180,23 @@ internal static class HistoryChartQuery
         DateTimeOffset from,
         DateTimeOffset to,
         HistoryBucket? bucket,
+        bool isBars,
         HistoryChartReuseState? previous,
         CancellationToken cancellationToken)
     {
-        var isBars = bucket is not null && IsBars(requests);
+        if (isBars)
+        {
+            foreach (var request in requests)
+            {
+                if (!request.IsBand && !PropertyHistoryChartModel.IsBarAggregation(request.Aggregation))
+                {
+                    throw new InvalidOperationException(
+                        $"{request.Aggregation} of '{request.Label}' is no total per bucket, which bars need: use Kind=Line");
+                }
+            }
+        }
+
+        isBars &= bucket is not null;
 
         // Taken before the queries, so everything it vouches for was committed when they ran.
         var committed = isBars && bucket!.Value.CalendarUnit is not null ? GetCommittedCoverage(stores) : null;
@@ -255,14 +295,15 @@ internal static class HistoryChartQuery
             }
             else
             {
-                // A raw query returns the samples whatever its aggregation, and a count of samples is no percent.
-                var isPercent = request.Unit == StateUnit.Percent &&
-                    (bucket is null || request.Aggregation != HistoryAggregations.Count);
-                var points = PropertyHistoryChartModel.HidePartialTotals(
+                // A raw query returns the samples whatever its aggregation.
+                var unit = bucket is null ? request.Unit : PropertyHistoryChartModel.GetPointUnit(request.Unit, request.Aggregation);
+                var isPercent = unit == StateUnit.Percent;
+                var (points, partialShares) = PropertyHistoryChartModel.HidePartialTotals(
                     result.Points, request.Aggregation, bucket, to, result.CoverageRanges);
                 var runs = isBars ? GetBars(points) : PropertyHistoryChartModel.SplitIntoGapRuns(points, bucket, to);
                 lines.Add(new HistoryChartLine(
-                    request.Label, request.Color ?? HistoryChartPalette.GetLineColor(lines.Count), runs, isPercent, request.Unit, request.IsNegated));
+                    request.Label, request.Color ?? HistoryChartPalette.GetLineColor(lines.Count), runs, isPercent, unit,
+                    request.IsNegated, partialShares));
             }
         }
 
@@ -450,29 +491,6 @@ internal static class HistoryChartQuery
         var coverage = HistoryCoverage.Normalize(
             HistoryCoverage.Clip(previous.CoverageRanges, new HistoryCoverage(keepFrom, queryFrom)).Concat(queried.CoverageRanges));
         return queried with { Points = ImmutableCollectionsMarshal.AsImmutableArray(points), CoverageRanges = coverage };
-    }
-
-    /// <summary>
-    /// Gets whether bucketed requests draw bars: every line asks for <see cref="HistoryAggregations.Delta"/>, and there is
-    /// at least one line. A chart draws either bars or lines, so one line of another aggregation draws every line as a line.
-    /// </summary>
-    public static bool IsBars(IReadOnlyList<HistoryChartSeriesRequest> requests)
-    {
-        var hasLine = false;
-        foreach (var request in requests)
-        {
-            if (!request.IsBand)
-            {
-                if (request.Aggregation != HistoryAggregations.Delta)
-                {
-                    return false;
-                }
-
-                hasLine = true;
-            }
-        }
-
-        return hasLine;
     }
 
     // The buckets with a value as one run, without the widening of a single point, which would draw another bar.

@@ -74,6 +74,42 @@ public class ModbusClientConfigurationTests
         Assert.Null(exception);
     }
 
+    [Fact]
+    public void WhenConfigurationIsCreated_ThenConnectRequestDelayIs100Milliseconds()
+    {
+        // Act
+        var configuration = new ModbusClientConfiguration { Host = "host" };
+
+        // Assert
+        Assert.Equal(TimeSpan.FromMilliseconds(100), configuration.ConnectRequestDelay);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3_600_001)]
+    public void WhenConnectRequestDelayIsNegativeOrAboveOneHour_ThenValidateThrows(int milliseconds)
+    {
+        // Arrange
+        var configuration = new ModbusClientConfiguration { Host = "host", ConnectRequestDelay = TimeSpan.FromMilliseconds(milliseconds) };
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(configuration.Validate);
+        Assert.Contains(nameof(ModbusClientConfiguration.ConnectRequestDelay), exception.Message);
+    }
+
+    [Fact]
+    public void WhenConnectRequestDelayIsZero_ThenValidationPasses()
+    {
+        // Arrange
+        var configuration = new ModbusClientConfiguration { Host = "host", ConnectRequestDelay = TimeSpan.Zero };
+
+        // Act
+        var exception = Record.Exception(configuration.Validate);
+
+        // Assert
+        Assert.Null(exception);
+    }
+
     [Theory]
     [MemberData(nameof(InvalidConfigurations))]
     public void WhenConfigurationIsInvalid_ThenValidateThrows(ModbusClientConfiguration configuration)

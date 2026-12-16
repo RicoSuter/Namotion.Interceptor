@@ -1,18 +1,20 @@
 @using HomeBlaze.Abstractions.Messaging
+@using HomeBlaze.Host.Clients
 @using HomeBlaze.Services.Clients
 @using Microsoft.Extensions.Logging
 
-@implements IClientConnectionCallbacks
+@implements IClientCircuitCallbacks
 @implements IDisposable
 
-@inject ClientConnectionService ClientConnections
-@inject CurrentClientConnection CurrentConnection
+@inject ClientCircuitService ClientCircuits
+@inject CurrentClientCircuit CurrentCircuit
 @inject BrowserPreferences Preferences
+@inject ClientRequestDetailsProvider RequestDetails
 @inject IDialogService DialogService
-@inject ILogger<ClientConnectionInitializer> Logger
+@inject ILogger<ClientCircuitInitializer> Logger
 
 @code {
-    private ClientConnection? _connection;
+    private ClientCircuit? _circuit;
 
     protected override void OnInitialized()
     {
@@ -22,14 +24,14 @@
             return;
         }
 
-        _connection = ClientConnections.Connect(Preferences.Get(BrowserPreferenceKeys.ClientToken), this);
-        CurrentConnection.Connection = _connection;
+        _circuit = ClientCircuits.Connect(Preferences.Get(BrowserPreferenceKeys.ClientToken), RequestDetails.Details, this);
+        CurrentCircuit.Circuit = _circuit;
     }
 
-    Task IClientConnectionCallbacks.ShowNotificationAsync(Notification notification, CancellationToken cancellationToken) =>
+    Task IClientCircuitCallbacks.ShowNotificationAsync(Notification notification, CancellationToken cancellationToken) =>
         InvokeAsync(async () => await ClientNotificationDialog.ShowAsync(DialogService, notification));
 
-    async Task IClientConnectionCallbacks.StoreClientTokenAsync(string token)
+    async Task IClientCircuitCallbacks.StoreClientTokenAsync(string token)
     {
         try
         {
@@ -44,12 +46,12 @@
     // Runs when the circuit closes, which disposes its components.
     public void Dispose()
     {
-        if (_connection is not null)
+        if (_circuit is not null)
         {
-            ClientConnections.Disconnect(_connection);
-            if (ReferenceEquals(CurrentConnection.Connection, _connection))
+            ClientCircuits.Disconnect(_circuit);
+            if (ReferenceEquals(CurrentCircuit.Circuit, _circuit))
             {
-                CurrentConnection.Connection = null;
+                CurrentCircuit.Circuit = null;
             }
         }
     }

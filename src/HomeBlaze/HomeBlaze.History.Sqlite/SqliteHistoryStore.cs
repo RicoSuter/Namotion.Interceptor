@@ -33,7 +33,8 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
         HistoryAggregations.Sum,
         HistoryAggregations.Count,
         HistoryAggregations.StandardDeviation,
-        HistoryAggregations.Delta
+        HistoryAggregations.Delta,
+        HistoryAggregations.Integral
     };
 
     private readonly int _priority;

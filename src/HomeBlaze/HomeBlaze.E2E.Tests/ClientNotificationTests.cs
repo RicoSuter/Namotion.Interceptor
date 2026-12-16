@@ -41,6 +41,10 @@ public class ClientNotificationTests
                 message: "The browser was not named");
             var client = installation.Clients.Values.Single(client => client.Name == clientName);
 
+            var circuit = Assert.Single(client.Circuits.Values);
+            Assert.NotNull(circuit.IpAddress);
+            Assert.Contains("Chrome", circuit.UserAgent);
+
             // Act
             await client.SendNotificationAsync(new Notification { Title = "E2E", Message = "Hello from the test" }, CancellationToken.None);
 
@@ -50,7 +54,7 @@ public class ClientNotificationTests
             var cookies = await page.Context.CookiesAsync();
             var tokenCookie = Assert.Single(cookies, cookie => cookie.Name == "homeblaze.client-token");
             Assert.NotEqual(client.Id, tokenCookie.Value);
-            Assert.Equal(client.TokenHash, ClientConnectionService.HashClientToken(tokenCookie.Value));
+            Assert.Equal(client.TokenHash, ClientCircuitService.HashClientToken(tokenCookie.Value));
         }
         finally
         {
