@@ -488,7 +488,8 @@ public class LuxtronikHeatPumpLifecycleTests
                 HostAddress = hostAddress,
                 Port = port,
                 MinimumPollingInterval = TestPollingInterval,
-                PollingInterval = TestPollingInterval
+                PollingInterval = TestPollingInterval,
+                ConnectRequestDelay = TimeSpan.Zero
             };
 
             var host = new HostedHeatPump(provider, handler, heatPump);

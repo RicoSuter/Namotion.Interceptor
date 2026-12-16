@@ -6,7 +6,7 @@ using MudBlazor.Charts;
 namespace HomeBlaze.History.Blazor;
 
 /// <summary>
-/// Draws the lines or the bars of a history chart in a MudChart that fits its box. MudChart builds its whole drawing
+/// Draws the lines, the bars or the stacked bars of a history chart in a MudChart that fits its box. MudChart builds its whole drawing
 /// again whenever its parameters are set, so it is rendered again only for other series or options, and the chart view
 /// can render its legends on every change of a value.
 /// </summary>
@@ -33,7 +33,8 @@ internal sealed class HistoryChartPlot : ComponentBase
 
     /// <summary>
     /// The options of the chart; a new instance draws again. <see cref="BarChartOptions"/> draw bars, one group per
-    /// label of <see cref="ChartLabels"/>, and <see cref="TimeSeriesChartOptions"/> draw lines.
+    /// label of <see cref="ChartLabels"/>, <see cref="StackedBarChartOptions"/> one stack per label, and
+    /// <see cref="TimeSeriesChartOptions"/> draw lines.
     /// </summary>
     [Parameter, EditorRequired]
     public IChartOptions? ChartOptions { get; set; }
@@ -52,6 +53,15 @@ internal sealed class HistoryChartPlot : ComponentBase
     /// </summary>
     [Parameter]
     public EventCallback<int> SeriesClicked { get; set; }
+
+    /// <summary>Gets the type of chart that draws the options, see <see cref="ChartOptions"/>.</summary>
+    /// <param name="options">The options of the chart.</param>
+    internal static ChartType GetChartType(IChartOptions? options) => options switch
+    {
+        StackedBarChartOptions => ChartType.StackedBar,
+        BarChartOptions => ChartType.Bar,
+        _ => ChartType.Timeseries
+    };
 
     protected override bool ShouldRender() =>
         !ReferenceEquals(ChartSeries, _renderedSeries) ||
@@ -73,7 +83,7 @@ internal sealed class HistoryChartPlot : ComponentBase
         // MatchBoundsToSize sizes the SVG viewBox to the rendered box, so labels and strokes keep their own size
         // instead of being scaled by a fixed 700x350 viewBox.
         builder.OpenComponent<MudChart<double>>(0);
-        builder.AddComponentParameter(1, nameof(MudChart<double>.ChartType), ChartOptions is BarChartOptions ? ChartType.Bar : ChartType.Timeseries);
+        builder.AddComponentParameter(1, nameof(MudChart<double>.ChartType), GetChartType(ChartOptions));
         builder.AddComponentParameter(2, nameof(MudChart<double>.ChartSeries), ChartSeries);
         builder.AddComponentParameter(3, nameof(MudChart<double>.ChartOptions), ChartOptions);
         builder.AddComponentParameter(4, nameof(MudChart<double>.MatchBoundsToSize), true);

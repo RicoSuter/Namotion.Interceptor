@@ -3,9 +3,9 @@ using HomeBlaze.Abstractions.Messaging;
 namespace HomeBlaze.Services.Clients;
 
 /// <summary>
-/// What the installation can do in the browser tab of a <see cref="ClientConnection"/>.
+/// What the installation can do in the browser tab of a <see cref="ClientCircuit"/>.
 /// </summary>
-public interface IClientConnectionCallbacks
+public interface IClientCircuitCallbacks
 {
     /// <summary>
     /// Shows the notification in the tab and completes once it is shown, not when it is closed.

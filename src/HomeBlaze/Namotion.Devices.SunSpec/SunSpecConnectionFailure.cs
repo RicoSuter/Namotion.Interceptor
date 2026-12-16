@@ -15,12 +15,7 @@ internal static class SunSpecConnectionFailure
 
     private const string CannotBeReachedMessage = "The device cannot be reached";
 
-    /// <summary>
-    /// Gets whether <paramref name="exception"/> or one of its inner exceptions is a timeout, a reply that does not fit,
-    /// or a socket or IO error such as a refused, reset or closed connection.
-    /// </summary>
-    public static bool IsConnectionFailure(Exception exception)
-        => HasInChain(exception, static current => current is TimeoutException or ModbusProtocolException or IOException or SocketException);
+    private const string ClosedConnectionMessage = "The device closed the connection";
 
     /// <summary>
     /// Gets whether <paramref name="exception"/> or one of its inner exceptions is a refused connection.
@@ -39,8 +34,9 @@ internal static class SunSpecConnectionFailure
 
     /// <summary>
     /// Gets what the status names as the cause of a connection failure: a refused connection, a reply that does not fit,
-    /// a device that stopped answering, a device that cannot be reached (no error, or a socket error other than a
-    /// refused or closed connection, such as an unreachable host or an unresolved name), or otherwise a closed connection.
+    /// a device that stopped answering, a Modbus exception response with its code, a device that cannot be reached (no
+    /// error, or a socket error other than a refused or closed connection, such as an unreachable host or an unresolved
+    /// name), a closed connection (an IO error or a closed socket), or otherwise the exception message.
     /// </summary>
     public static string GetConnectionFailureCause(Exception? exception)
     {
@@ -65,9 +61,17 @@ internal static class SunSpecConnectionFailure
             return "The device stopped answering";
         }
 
-        return HasInChain(exception, static current => current is SocketException socketException && !IsClosedConnection(socketException.SocketErrorCode))
-            ? CannotBeReachedMessage
-            : "The device closed the connection";
+        if (FindInChain<ModbusResponseException>(exception) is { } responseException)
+        {
+            return $"The device answered with Modbus exception {responseException.ExceptionCode}";
+        }
+
+        if (FindInChain<SocketException>(exception) is { } socketException)
+        {
+            return IsClosedConnection(socketException.SocketErrorCode) ? ClosedConnectionMessage : CannotBeReachedMessage;
+        }
+
+        return HasInChain(exception, static current => current is IOException) ? ClosedConnectionMessage : exception.Message;
     }
 
     private static bool IsClosedConnection(SocketError error)
@@ -77,6 +81,20 @@ internal static class SunSpecConnectionFailure
             SocketError.Disconnecting or SocketError.NotConnected => true,
             _ => false
         };
+
+    private static TException? FindInChain<TException>(Exception exception)
+        where TException : Exception
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is TException match)
+            {
+                return match;
+            }
+        }
+
+        return null;
+    }
 
     private static bool HasInChain(Exception exception, Func<Exception, bool> predicate)
     {
