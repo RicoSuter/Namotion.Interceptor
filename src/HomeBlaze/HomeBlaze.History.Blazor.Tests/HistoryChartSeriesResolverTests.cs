@@ -59,6 +59,7 @@ public class HistoryChartSeriesResolverTests
         Assert.False(chart.Compact);
         Assert.Equal(HistoryChartKind.Auto, chart.Kind);
         Assert.False(chart.ShowValues);
+        Assert.False(chart.ShowLegendValues);
         Assert.Null(chart.AxisMinimum);
         Assert.Null(chart.AxisMaximum);
         Assert.Null(chart.Aggregation);

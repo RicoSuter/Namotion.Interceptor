@@ -63,7 +63,7 @@
 }
 
 @code {
-    private const string MissingText = "–";
+    private const string MissingText = HistoryChartSeriesResolver.MissingValue;
     private const string NoStoreNote = "no history store";
     private const string EntryStyle = "display:flex; align-items:center; gap:6px;";
 
@@ -103,6 +103,7 @@
     private string? _resolvedAggregation;
     private HistoryChartKind _resolvedKind;
     private bool _resolvedShowValues;
+    private bool _resolvedShowLegendValues;
     private double? _resolvedAxisMinimum;
     private double? _resolvedAxisMaximum;
     private bool _resolvedCompact;
@@ -136,6 +137,14 @@
 
     // Per series of the shown data, what the legend says about how its query shows it, see GetQueryNote.
     private string?[] _queryNotes = [];
+
+    // Per series of the shown data, the legend value of a series that shows its newest bucket, or null for the current
+    // value of its property, see HistoryChartSeriesResolver.ShowsNewestBucket.
+    private string?[] _legendValues = [];
+
+    // Per series, whether it shows its newest bucket as far as is known before a query for it returned, see
+    // HistoryChartSeriesResolver.RequestsNewestBucket.
+    private bool[] _requestsNewestBucket = [];
 
     // One fragment per band of the shown data, built with it, so a render allocates none.
     private RenderFragment[] _bandHeaders = [];
@@ -238,9 +247,6 @@
     private void RenderLegendEntryContent(RenderTreeBuilder __builder, int index, bool isBand)
     {
         var entry = _series[index];
-        var property = entry.Property;
-        var value = property?.GetValue();
-        var text = property is null || value is null ? MissingText : property.GetPropertyDisplayValue(value, TimeZone);
         var note = entry.Note ??
             (_hasStores == false ? NoStoreNote : null) ??
             (ReferenceEquals(_dataSeries, _series) ? _queryNotes[index] : null);
@@ -260,11 +266,33 @@
             }
             <MudText Typo="Typo.caption">@entry.Label</MudText>
         }
-        <MudText Typo="Typo.caption" Class="mud-text-secondary" data-testid="history-chart-legend-value">@text</MudText>
+        if (_resolvedShowLegendValues)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary" data-testid="history-chart-legend-value">@GetLegendValue(index, isBand)</MudText>
+        }
         if (note is not null)
         {
             <MudText Typo="Typo.caption" Class="mud-text-secondary" data-testid="history-chart-legend-note">(@note)</MudText>
         }
+    }
+
+    // Without a history store nothing is queried, so every series shows the current value of its property.
+    private string GetLegendValue(int index, bool isBand)
+    {
+        if (!isBand && _hasStores != false)
+        {
+            var bucketValue = ReferenceEquals(_dataSeries, _series)
+                ? _legendValues[index]
+                : _requestsNewestBucket[index] ? MissingText : null;
+            if (bucketValue is not null)
+            {
+                return bucketValue;
+            }
+        }
+
+        var property = _series[index].Property;
+        var value = property?.GetValue();
+        return property is null || value is null ? MissingText : property.GetPropertyDisplayValue(value, TimeZone);
     }
 
     private bool CanShowHistory(int index) =>
@@ -332,6 +360,7 @@
         var aggregation = chart.Aggregation;
         var kind = chart.Kind;
         var showValues = chart.ShowValues;
+        var showLegendValues = chart.ShowLegendValues;
         var axisMinimum = chart.AxisMinimum;
         var axisMaximum = chart.AxisMaximum;
         var isCompact = chart.Compact;
@@ -346,6 +375,7 @@
             aggregation == _resolvedAggregation &&
             kind == _resolvedKind &&
             showValues == _resolvedShowValues &&
+            showLegendValues == _resolvedShowLegendValues &&
             // Equals rather than ==, so a NaN, which is an error, stays current.
             axisMinimum.Equals(_resolvedAxisMinimum) &&
             axisMaximum.Equals(_resolvedAxisMaximum) &&
@@ -407,6 +437,7 @@
         _resolvedKind = kind;
         _drawnKind = drawnKind;
         _resolvedShowValues = showValues;
+        _resolvedShowLegendValues = showLegendValues;
         _resolvedAxisMinimum = axisMinimum;
         _resolvedAxisMaximum = axisMaximum;
         _resolvedCompact = isCompact;
@@ -419,6 +450,13 @@
         if (seriesChanged)
         {
             SetSeries(series);
+        }
+
+        var isRaw = PropertyHistoryChartModel.TryGetPeriod(bucket, out var period) && period.IsRaw;
+        _requestsNewestBucket = new bool[_series.Count];
+        for (var index = 0; index < _series.Count; index++)
+        {
+            _requestsNewestBucket[index] = HistoryChartSeriesResolver.RequestsNewestBucket(_series[index], isRaw);
         }
 
         if (_data is null)
@@ -470,6 +508,7 @@
         var hasLines = false;
         var bandSeries = new List<int>();
         var hasBand = new bool[_series.Count];
+        var legendValues = new string?[_series.Count];
         for (var index = 0; index < _series.Count; index++)
         {
             var entry = _series[index];
@@ -477,6 +516,8 @@
             {
                 continue;
             }
+
+            legendValues[index] = _requestsNewestBucket[index] ? MissingText : null;
 
             if (entry.Kind == HistoryChartSeriesKind.Band)
             {
@@ -490,17 +531,19 @@
         }
 
         _placeholder = new HistoryChartPlaceholder(hasLines, bandSeries.Count, hasLines && isBars);
-        SetBands(_series, bandSeries.ToArray(), hasBand, new string?[_series.Count], []);
+        SetBands(_series, bandSeries.ToArray(), hasBand, new string?[_series.Count], legendValues, []);
     }
 
     private void SetBands(
-        IReadOnlyList<HistoryChartSeriesInfo> series, int[] bandSeries, bool[] hasBand, string?[] queryNotes, int[] lineSeries)
+        IReadOnlyList<HistoryChartSeriesInfo> series, int[] bandSeries, bool[] hasBand, string?[] queryNotes, string?[] legendValues,
+        int[] lineSeries)
     {
         _dataSeries = series;
         _bandSeries = bandSeries;
         _lineSeries = lineSeries;
         _hasBand = hasBand;
         _queryNotes = queryNotes;
+        _legendValues = legendValues;
         _bandHeaders = new RenderFragment[bandSeries.Length];
         for (var band = 0; band < _bandHeaders.Length; band++)
         {
@@ -579,6 +622,7 @@
             var lineSeries = new List<int>(series.Count);
             var hasBand = new bool[series.Count];
             var queryNotes = new string?[series.Count];
+            var legendValues = new string?[series.Count];
             for (var index = 0; index < series.Count; index++)
             {
                 var entry = series[index];
@@ -628,11 +672,18 @@
                 var index = requestSeries[request];
                 queryNotes[index] = HistoryChartSeriesResolver.GetQueryNote(
                     queryNotes[index], result.Series[request].IsTruncated, requests[request].IsBand || bucket is null);
+
+                var aggregation = requests[request].Aggregation;
+                if (HistoryChartSeriesResolver.ShowsNewestBucket(series[index], bucket is null, aggregation))
+                {
+                    legendValues[index] = HistoryChartSeriesResolver.FormatBucketValue(
+                        result.NewestBucketValues[request], series[index].Unit, aggregation);
+                }
             }
 
             _data = result.Data;
             _reuseState = result.ReuseState;
-            SetBands(series, bandSeries.ToArray(), hasBand, queryNotes, lineSeries.ToArray());
+            SetBands(series, bandSeries.ToArray(), hasBand, queryNotes, legendValues, lineSeries.ToArray());
             _bucket = bucket;
             _queryError = null;
         }

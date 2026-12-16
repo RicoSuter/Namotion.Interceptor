@@ -39,6 +39,8 @@ namespace HomeBlaze.History.Blazor
         [HomeBlaze.Abstractions.Attributes.Slot("Series")]
         public HomeBlaze.History.Blazor.HistoryChartSeries[] Series { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
+        public bool ShowLegendValues { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
         public bool ShowValues { get; set; }
         public string? Title { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }

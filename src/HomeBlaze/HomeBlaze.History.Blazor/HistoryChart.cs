@@ -68,6 +68,14 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
     public partial bool ShowValues { get; set; }
 
     /// <summary>
+    /// Whether the legend shows a value next to each series. A line whose bucket is not Raw and whose aggregation is not
+    /// Last shows the value of its newest bucket, the current period so far, as recorded and in the unit of its points;
+    /// every other series shows the current value of its property. Without it the legend shows the labels and notes only.
+    /// </summary>
+    [Configuration]
+    public partial bool ShowLegendValues { get; set; }
+
+    /// <summary>
     /// The value the value axis reaches down to at least, or null: the axis grows where a value, or the zero of bars and
     /// areas, lies below it, and never clips. In the unit of the drawn values before bars are scaled to a unit such as kW or
     /// kWh: the unit the property is recorded in, such as W or °C, the unit times hours with Integral, such as Wh for W, no
