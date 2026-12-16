@@ -94,6 +94,68 @@ public class AllocatedBytesTrackerTests
     }
 
     [Fact]
+    public void WhenABurstIsSmallerThanAnOutstandingDrop_ThenReturnsTheBurstAndKeepsTheDrop()
+    {
+        // Arrange
+        var tracker = new AllocatedBytesTracker();
+        var total = 10 * HeapTotal;
+        var drop = HeapTotal - WindowBytes;
+        tracker.ComputeAllocatedBytes(total, total - drop);
+        total -= drop;
+        var burst = drop - 1;
+
+        // Act
+        var burstWindow = tracker.ComputeAllocatedBytes(total, total + burst);
+        total += burst;
+        var returnWindow = tracker.ComputeAllocatedBytes(total, total + HeapTotal + WindowBytes);
+
+        // Assert
+        Assert.Equal(burst, burstWindow);
+        Assert.Null(returnWindow);
+    }
+
+    [Fact]
+    public void WhenTheGrowthEqualsTheOutstandingDrop_ThenThatWindowHasNoValueAndTheNextOneIsExact()
+    {
+        // Arrange
+        var tracker = new AllocatedBytesTracker();
+        var total = 10 * HeapTotal;
+        var drop = HeapTotal - WindowBytes;
+        tracker.ComputeAllocatedBytes(total, total - drop);
+        total -= drop;
+
+        // Act
+        var returnWindow = tracker.ComputeAllocatedBytes(total, total + drop);
+        total += drop;
+        var nextWindow = tracker.ComputeAllocatedBytes(total, total + drop);
+
+        // Assert
+        Assert.Null(returnWindow);
+        Assert.Equal(drop, nextWindow);
+    }
+
+    [Fact]
+    public void WhenHeapsThatLeftTogetherReturnOneAtATime_ThenThePartialReturnIsReportedAsAllocated()
+    {
+        // Arrange: four heaps step down to three, then to one, so the second drop holds the totals of two heaps.
+        var tracker = new AllocatedBytesTracker();
+        var total = 10 * HeapTotal;
+        tracker.ComputeAllocatedBytes(total, total + WindowBytes - HeapTotal);
+        total += WindowBytes - HeapTotal;
+        tracker.ComputeAllocatedBytes(total, total + WindowBytes - 2 * HeapTotal);
+        total += WindowBytes - 2 * HeapTotal;
+
+        // Act: one of the two heaps returns, which grows the count by less than their drop.
+        var partialReturnWindow = tracker.ComputeAllocatedBytes(total, total + WindowBytes + HeapTotal);
+        total += WindowBytes + HeapTotal;
+        var nextWindow = tracker.ComputeAllocatedBytes(total, total + WindowBytes);
+
+        // Assert
+        Assert.Equal(WindowBytes + HeapTotal, partialReturnWindow);
+        Assert.Equal(WindowBytes, nextWindow);
+    }
+
+    [Fact]
     public void WhenMoreHeapsLeaveThanTracked_ThenForgetsTheOldestDrop()
     {
         // Arrange

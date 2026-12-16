@@ -67,8 +67,8 @@ public partial class HostProcess : ITitleProvider, IIconProvider, IUptimeState
     public partial long? GcHeapSize { get; internal set; }
 
     /// <summary>
-    /// Kilobytes the process allocates per second. Keeps its previous value over a poll in which the server garbage
-    /// collector changed its heap count.
+    /// Kilobytes the process allocates per second. Usually keeps its previous value over a poll in which the server
+    /// garbage collector changed its heap count.
     /// </summary>
     [State(Unit = StateUnit.KilobytePerSecond, Position = 413)]
     public partial decimal? AllocationRate { get; internal set; }
@@ -288,16 +288,20 @@ public partial class HostProcess : ITitleProvider, IIconProvider, IUptimeState
         ThreadPoolQueueLength = ThreadPool.PendingWorkItemCount;
         JitCompiledMethodCount = JitInfo.GetCompiledMethodCount();
 
+        var hadBaseline = _rateWindow.HasBaseline;
+        var isAdvanced = _rateWindow.TryAdvance(timestamp, out var elapsed);
+
         var cpuTime = Environment.CpuUsage.TotalTime;
-        // The approximate count never reports less than it did before, so after the server garbage collector took
-        // heaps out of service it stays flat until the remaining heaps make up their totals.
-        var allocatedBytes = GC.GetTotalAllocatedBytes(precise: true);
+        // .NET 10 sums the count over the active heaps only (dotnet/runtime#118826), so when the dynamic heap count of
+        // the server garbage collector takes heaps out of service it drops by their lifetime totals and grows by them
+        // again when they return. The approximate count hides the drop behind a high watermark and stays flat until
+        // the remaining heaps make up the totals, so the precise count is read and the tracker skips these windows.
+        // It suspends the runtime, so it is only read when a rate or the baseline uses it.
+        var allocatedBytes = isAdvanced || !hadBaseline ? GC.GetTotalAllocatedBytes(precise: true) : 0;
         var pauseDuration = GC.GetTotalPauseDuration();
         var lockContentionCount = Monitor.LockContentionCount;
         var exceptionCount = FirstChanceExceptionCounter.Count;
 
-        var hadBaseline = _rateWindow.HasBaseline;
-        var isAdvanced = _rateWindow.TryAdvance(timestamp, out var elapsed);
         if (isAdvanced)
         {
             CpuUsage = RateCalculator.ComputeTimeFraction(_baselineCpuTime, cpuTime, elapsed, processorCount) ?? CpuUsage;

@@ -1,17 +1,14 @@
 namespace HomeBlaze.Services.Diagnostics;
 
+// TODO: Remove with the .NET 11 upgrade, which fixes the count (dotnet/runtime#131069).
 /// <summary>
 /// Computes the bytes allocated between two readings of <see cref="GC.GetTotalAllocatedBytes(bool)"/> with
-/// <c>precise</c> set. Not thread-safe.
+/// <c>precise</c> set, and skips the windows in which the count shows heaps leaving or returning. Not thread-safe.
 /// </summary>
-/// <remarks>
-/// .NET 10 sums the count over the active heaps only (dotnet/runtime#118826, fixed in .NET 11). When the dynamic
-/// heap count (DATAS, the default of the server garbage collector) takes heaps out of service, the count drops by
-/// their totals, and it grows by the same totals when they return.
-/// </remarks>
 internal sealed class AllocatedBytesTracker
 {
-    // More than the heaps of any supported host; past it the oldest drop is forgotten.
+    // More than the heaps of any supported host; past it the oldest drop, usually one left by a partial return, is
+    // forgotten.
     private const int MaximumDropCount = 64;
 
     // Drops not yet matched by a return, newest last: heaps leave from the highest number and return from the lowest
@@ -21,7 +18,7 @@ internal sealed class AllocatedBytesTracker
 
     /// <summary>
     /// Returns the bytes allocated from <paramref name="previousTotal"/> to <paramref name="currentTotal"/>, or null
-    /// when the heap count changed in between.
+    /// when the total decreased or grew by at least the newest decrease not yet matched by such a growth.
     /// </summary>
     public long? ComputeAllocatedBytes(long previousTotal, long currentTotal)
     {
