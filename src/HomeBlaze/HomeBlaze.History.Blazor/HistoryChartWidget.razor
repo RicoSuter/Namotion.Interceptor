@@ -42,6 +42,7 @@
                 var linesTarget = CanShowHistory(_firstLine) ? _firstLine : -1;
                 <HistoryChartView Data="_data" Placeholder="_placeholder" MaxHeight="_resolvedHeight" MinHeight="chart.MinHeight" ShowAxes="!_resolvedCompact"
                                   IsStacked="_drawnKind == HistoryChartKind.StackedBar" IsArea="_drawnKind == HistoryChartKind.Area" ShowValues="_resolvedShowValues"
+                                  AxisMinimum="_resolvedAxisMinimum" AxisMaximum="_resolvedAxisMaximum"
                                   LineLegend="_lineLegend" BandHeader="_bandHeader"
                                   LinesClicked="@(linesTarget >= 0 ? _showHistory[linesTarget] : default)"
                                   SeriesClicked="@(linesTarget >= 0 ? _seriesClicked : default)"
@@ -102,6 +103,8 @@
     private string? _resolvedAggregation;
     private HistoryChartKind _resolvedKind;
     private bool _resolvedShowValues;
+    private double? _resolvedAxisMinimum;
+    private double? _resolvedAxisMaximum;
     private bool _resolvedCompact;
     private int _resolvedHeight;
     private TimeSpan _resolvedRefreshInterval;
@@ -329,6 +332,8 @@
         var aggregation = chart.Aggregation;
         var kind = chart.Kind;
         var showValues = chart.ShowValues;
+        var axisMinimum = chart.AxisMinimum;
+        var axisMaximum = chart.AxisMaximum;
         var isCompact = chart.Compact;
         var height = chart.Height;
         var refreshInterval = chart.RefreshInterval;
@@ -341,6 +346,9 @@
             aggregation == _resolvedAggregation &&
             kind == _resolvedKind &&
             showValues == _resolvedShowValues &&
+            // Equals rather than ==, so a NaN, which is an error, stays current.
+            axisMinimum.Equals(_resolvedAxisMinimum) &&
+            axisMaximum.Equals(_resolvedAxisMaximum) &&
             isCompact == _resolvedCompact &&
             height == _resolvedHeight &&
             refreshInterval == _resolvedRefreshInterval &&
@@ -371,17 +379,25 @@
 
         var series = HistoryChartSeriesResolver.Resolve(PathResolver, entries, configurations, aggregation);
         var error = HistoryChartSeriesResolver.FindArgumentError(
-            range, bucket, aggregation, height, refreshInterval, kind, showValues, isCompact, series);
+            range, bucket, aggregation, height, refreshInterval, kind, showValues, isCompact, axisMinimum, axisMaximum, series);
         var drawnKind = HistoryChartSeriesResolver.ResolveKind(kind, bucket, series);
 
         // A change of the graph that leaves the series as they were, which is the common case, does not query again, nor
         // does a change of the kind that keeps lines or bars: the view draws the same data filled or stacked.
         var seriesChanged = !series.SequenceEqual(_series);
+        var barsChanged = drawnKind.IsBars() != _drawnKind.IsBars();
         _isQueryOutdated |= error != _error ||
             range != _resolvedRange ||
             bucket != _resolvedBucket ||
-            drawnKind.IsBars() != _drawnKind.IsBars() ||
+            barsChanged ||
             seriesChanged;
+
+        // The data of bars is not drawn as lines, nor the other way round, also not with the stacking or the axis range of
+        // the other kind, so the view reserves the room of the new kind until its query returns.
+        if (barsChanged)
+        {
+            _data = null;
+        }
 
         _resolvedEntries = entries;
         _resolvedConfiguration = configurations;
@@ -391,6 +407,8 @@
         _resolvedKind = kind;
         _drawnKind = drawnKind;
         _resolvedShowValues = showValues;
+        _resolvedAxisMinimum = axisMinimum;
+        _resolvedAxisMaximum = axisMaximum;
         _resolvedCompact = isCompact;
         _resolvedHeight = height;
         _resolvedRefreshInterval = refreshInterval;
@@ -590,14 +608,17 @@
             }
 
             // Without a line there is no bar, as in PlanLayout.
-            var isBars = HistoryChartQuery.QueriesBars(_drawnKind, requests);
+            var drawnKind = _drawnKind;
+            var isBars = HistoryChartQuery.QueriesBars(drawnKind, requests);
             var to = TimeProvider.GetUtcNow();
             var bucket = PropertyHistoryChartModel.ResolveBucket(
                 period, range, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to), isBars);
             var from = PropertyHistoryChartModel.GetWindowStart(to, range, bucket);
             _isCalendarQuery = bucket is { CalendarUnit: not null };
             var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, isBars, _reuseState, cancellationToken);
-            if (cancellationToken.IsCancellationRequested || _isDisposed)
+
+            // A change between bars and lines while the query ran cleared the data, see Resolve, and queued a newer query.
+            if (cancellationToken.IsCancellationRequested || _isDisposed || drawnKind.IsBars() != _drawnKind.IsBars())
             {
                 return;
             }

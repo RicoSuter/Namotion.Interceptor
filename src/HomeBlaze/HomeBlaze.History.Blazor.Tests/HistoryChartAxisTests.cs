@@ -1,3 +1,5 @@
+using System.Globalization;
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.History.Blazor;
 using Xunit;
 
@@ -8,18 +10,8 @@ public class HistoryChartAxisTests
     // As the chart counts its labels: from the step at or below the minimum to the step at or above the maximum.
     private static int CountLabels(double minimum, double maximum, HistoryChartValueAxis axis)
     {
-        if (axis.IncludesZero)
-        {
-            minimum = Math.Min(minimum, 0);
-            maximum = Math.Max(maximum, 0);
-        }
-
-        if (axis.SuggestedMaximum is { } suggested)
-        {
-            maximum = Math.Max(maximum, suggested);
-        }
-
-        return (int)(Math.Ceiling(maximum / axis.Step) - Math.Floor(minimum / axis.Step) + 1);
+        var (lowest, highest) = GetBounds(minimum, maximum, axis);
+        return (int)((highest - lowest) / axis.Step) + 1;
     }
 
     // As the chart bounds its axis: the lowest and the highest label.
@@ -29,6 +21,11 @@ public class HistoryChartAxisTests
         {
             minimum = Math.Min(minimum, 0);
             maximum = Math.Max(maximum, 0);
+        }
+
+        if (axis.SuggestedMinimum is { } suggestedMinimum)
+        {
+            minimum = Math.Min(minimum, suggestedMinimum);
         }
 
         if (axis.SuggestedMaximum is { } suggested)
@@ -117,7 +114,7 @@ public class HistoryChartAxisTests
         var axis = HistoryChartAxis.GetValueAxis(0, 0, 300);
 
         // Assert
-        Assert.Equal(new HistoryChartValueAxis(1, true, 1), axis);
+        Assert.Equal(new HistoryChartValueAxis(1, true, null, 1), axis);
         Assert.Equal(2, CountLabels(0, 0, axis));
     }
 
@@ -158,6 +155,138 @@ public class HistoryChartAxisTests
     }
 
     [Fact]
+    public void WhenTheValuesLieInsideTheRequestedRange_ThenTheAxisSpansTheRequestedRange()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetValueAxis(12, 18, 300, 0, 40);
+
+        // Assert
+        Assert.Equal((0, 40), GetBounds(12, 18, axis));
+        Assert.Equal(0, axis.SuggestedMinimum);
+        Assert.Equal(40, axis.SuggestedMaximum);
+        Assert.False(axis.IncludesZero);
+        Assert.InRange(CountLabels(12, 18, axis), 2, HistoryChartAxis.GetValueLabelCount(300));
+    }
+
+    [Fact]
+    public void WhenAValueLiesAboveTheRequestedMaximum_ThenTheAxisGrowsToHoldIt()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetValueAxis(5, 55, 300, 0, 40);
+
+        // Assert
+        Assert.Equal((0, 60), GetBounds(5, 55, axis));
+        Assert.Null(axis.SuggestedMaximum);
+    }
+
+    [Fact]
+    public void WhenAValueLiesBelowTheRequestedMinimum_ThenTheAxisGrowsToHoldIt()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetValueAxis(-25, 30, 300, -10, 40);
+
+        // Assert
+        Assert.Equal((-40, 40), GetBounds(-25, 30, axis));
+        Assert.Null(axis.SuggestedMinimum);
+    }
+
+    [Theory]
+    [InlineData(null, 40.0, 10, 40)]
+    [InlineData(0.0, null, 0, 20)]
+    public void WhenOnlyOneEndIsRequested_ThenTheOtherEndFollowsTheValues(
+        double? axisMinimum, double? axisMaximum, double expectedLowest, double expectedHighest)
+    {
+        // Act
+        var axis = HistoryChartAxis.GetValueAxis(12, 18, 300, axisMinimum, axisMaximum);
+
+        // Assert
+        Assert.Equal((expectedLowest, expectedHighest), GetBounds(12, 18, axis));
+    }
+
+    [Theory]
+    [InlineData(double.NaN, double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity, double.NaN)]
+    public void WhenARequestedEndIsNotFinite_ThenItCountsAsNone(double axisMinimum, double axisMaximum)
+    {
+        // Act
+        var axis = HistoryChartAxis.GetValueAxis(12, 18, 300, axisMinimum, axisMaximum);
+
+        // Assert
+        Assert.Equal(HistoryChartAxis.GetValueAxis(12, 18, 300), axis);
+    }
+
+    [Fact]
+    public void WhenAPercentChartRequestsAMaximumOfTwenty_ThenValuesOfThreeAndElevenPercentAreDrawnFromZeroToTwenty()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetPercentValueAxis(3, 11, 300, null, 20);
+
+        // Assert
+        Assert.Equal((0, 20), GetBounds(3, 11, axis));
+        Assert.True(axis.IncludesZero);
+    }
+
+    [Fact]
+    public void WhenAPercentChartRequestsOnlyAMinimum_ThenItReachesUpToHundred()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetPercentValueAxis(53, 61, 300, 50, null);
+
+        // Assert
+        Assert.Equal((40, 100), GetBounds(53, 61, axis));
+        Assert.False(axis.IncludesZero);
+        Assert.Equal(50, axis.SuggestedMinimum);
+    }
+
+    [Fact]
+    public void WhenBarsRequestAMinimumAboveZero_ThenTheAxisStillStartsAtZero()
+    {
+        // Act - the range of bars and stacks always includes zero, see GetStackRange.
+        var axis = HistoryChartAxis.GetValueAxis(0, 800, 300, 500, 2000);
+
+        // Assert
+        Assert.Equal((0, 2000), GetBounds(0, 800, axis));
+        Assert.Null(axis.SuggestedMinimum);
+    }
+
+    [Fact]
+    public void WhenStacksRequestAMinimumBelowTheirLowestStack_ThenTheAxisGrowsDownToIt()
+    {
+        // Arrange
+        double[][] seriesValues = [[300, -200], [500, -100]];
+        var (minimum, maximum) = HistoryChartAxis.GetStackRange(seriesValues);
+
+        // Act
+        var axis = HistoryChartAxis.GetValueAxis(minimum, maximum, 300, -1000, 500);
+
+        // Assert
+        Assert.Equal((-1000, 1000), GetBounds(minimum, maximum, axis));
+        Assert.Equal(-1000, axis.SuggestedMinimum);
+        Assert.Null(axis.SuggestedMaximum);
+    }
+
+    [Fact]
+    public void WhenAreasRequestARangeAboveZero_ThenTheAxisStillIncludesZero()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetLineValueAxis(12, 18, 300, isPercent: false, isArea: true, axisMinimum: 15, axisMaximum: 40);
+
+        // Assert
+        Assert.Equal((0, 40), GetBounds(0, 18, axis));
+        Assert.Null(axis.SuggestedMinimum);
+    }
+
+    [Fact]
+    public void WhenLinesRequestARangeAboveZero_ThenTheAxisStartsNearTheRange()
+    {
+        // Act
+        var axis = HistoryChartAxis.GetLineValueAxis(32, 38, 300, isPercent: false, isArea: false, axisMinimum: 30, axisMaximum: 40);
+
+        // Assert
+        Assert.Equal((30, 40), GetBounds(32, 38, axis));
+    }
+
+    [Fact]
     public void WhenTheRangeIsBeyondTheLargestStep_ThenTheStepIsTheLargestWholeStep()
     {
         // Act
@@ -176,7 +305,7 @@ public class HistoryChartAxisTests
         var axis = HistoryChartAxis.GetValueAxis(minimum, maximum, 300);
 
         // Assert
-        Assert.Equal(new HistoryChartValueAxis(1, false, null), axis);
+        Assert.Equal(new HistoryChartValueAxis(1, false, null, null), axis);
     }
 
     [Fact]
@@ -368,5 +497,66 @@ public class HistoryChartAxisTests
 
         // Act & Assert
         Assert.Throws<ArgumentException>(() => HistoryChartAxis.GetStackRange(seriesValues));
+    }
+
+    [Fact]
+    public void WhenBarsInWattHoursHaveNoRequestedRange_ThenTheyKeepTheirUnitAndTwoDecimals()
+    {
+        // Act
+        var (factor, format) = HistoryChartAxis.GetBarUnit(StateUnit.WattHour, 0, 4, null, null);
+
+        // Assert
+        Assert.Equal(1, factor);
+        Assert.Equal("3.5 Wh", (3.5 * factor).ToString(format, CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void WhenTheLargestBarIsInKilowattHours_ThenTheBarsAreLabeledInKilowattHours()
+    {
+        // Act
+        var (factor, format) = HistoryChartAxis.GetBarUnit(StateUnit.WattHour, 0, 1500, null, null);
+
+        // Assert
+        Assert.Equal(0.001, factor);
+        Assert.Equal("1.5 kWh", (1500 * factor).ToString(format, CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData(null, 20000.0)]
+    [InlineData(-20000.0, null)]
+    public void WhenTheRequestedRangeReachesKilowattHours_ThenBarsOfAFewWattHoursAreLabeledInKilowattHoursWithoutReadingZero(
+        double? axisMinimum, double? axisMaximum)
+    {
+        // Act
+        var (factor, format) = HistoryChartAxis.GetBarUnit(StateUnit.WattHour, 0, 4, axisMinimum, axisMaximum);
+
+        // Assert - a bar keeps three significant digits, and a label of the axis is as short as its value.
+        Assert.Equal(0.001, factor);
+        Assert.Equal("0.0035 kWh", (3.5 * factor).ToString(format, CultureInfo.InvariantCulture));
+        Assert.Equal("0.00234 kWh", (2.34 * factor).ToString(format, CultureInfo.InvariantCulture));
+        Assert.Equal("5 kWh", (5000 * factor).ToString(format, CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void WhenBarsHaveNoUnitAndAreBelowOne_ThenTheyKeepThreeSignificantDigits()
+    {
+        // Act
+        var (factor, format) = HistoryChartAxis.GetBarUnit(StateUnit.Default, -0.004, 0, null, null);
+
+        // Assert
+        Assert.Equal(1, factor);
+        Assert.Equal("-0.00412", (-0.00412).ToString(format, CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData(double.NaN, double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity, null)]
+    public void WhenARequestedEndOfBarsIsNotFinite_ThenItCountsAsNone(double? axisMinimum, double? axisMaximum)
+    {
+        // Act
+        var unit = HistoryChartAxis.GetBarUnit(StateUnit.WattHour, 0, 4, axisMinimum, axisMaximum);
+
+        // Assert
+        Assert.Equal(HistoryChartAxis.GetBarUnit(StateUnit.WattHour, 0, 4, null, null), unit);
     }
 }

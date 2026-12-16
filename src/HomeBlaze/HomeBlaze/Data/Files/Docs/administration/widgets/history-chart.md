@@ -16,6 +16,8 @@ Shows the recorded history of properties in one chart: numbers as lines, areas o
 | `Aggregation` | `TimeWeightedAverage` (or `Average`), `SampleAverage`, `Minimum`, `Maximum`, `Sum`, `StandardDeviation`, `Last`, `First`, `Count`, `Delta` or `Integral` | Automatic | How the values in a bucket become one point of a line or one bar, see [Aggregations](#aggregations) |
 | `Kind` | `Auto`, `Line`, `Area`, `Bar` or `StackedBar` | `Auto` | How the lines are drawn, see [Kinds](#kinds). A band ignores it |
 | `ShowValues` | Yes or no | `false` | Labels each bar with its value, or each stack with its total. Only when the chart draws bars, also with `Kind=Auto`, and not with `Compact` |
+| `AxisMinimum` | Number | None | The value the value axis reaches down to at least, in the unit of the drawn values. Below `AxisMaximum`, and not below 0 with side-by-side bars, see [Axis range](#axis-range) |
+| `AxisMaximum` | Number | None | The value the value axis reaches up to at least, in the unit of `AxisMinimum`, see [Axis range](#axis-range) |
 | `Height` | Whole number above 0 | `300` | The height of the lines in pixels. The lines fill the width of the chart, and on a narrow screen they get lower to stay at least twice as wide as high |
 | `MinHeight` | Whole number above 0 | None | The lowest the lines get in pixels, up to `Height`. In a narrow place, such as a cell of a [GridLayout](grid-layout.md), the lines then stay this high instead of getting as low as half their width |
 | `RefreshInterval` | Time span up to a day, for example `00:05:00` | `00:01:00` | How often the chart queries again at most while its values change, see [Refresh](#behavior-and-limits) |
@@ -161,6 +163,21 @@ The energy of the pump per hour of the last day, once from its power with `Integ
 ::: Series Path=../Pump/Energy Label="From counter" Aggregation=Delta
 ::
 
+The temperature of both motors on a value axis from at least 0 to 60 °C, so charts side by side compare at a glance. A hotter motor grows the axis:
+
+<!-- sample: live -->
+~~~~markdown
+:: HomeBlaze.History.Blazor.HistoryChart Range=6h AxisMinimum=0 AxisMaximum=60 Height=200
+::: Series Path=../Pump/Temperature Label="Pump"
+::: Series Path=../Fan/Temperature Label="Fan"
+::
+~~~~
+
+:: HomeBlaze.History.Blazor.HistoryChart Range=6h AxisMinimum=0 AxisMaximum=60 Height=200
+::: Series Path=../Pump/Temperature Label="Pump"
+::: Series Path=../Fan/Temperature Label="Fan"
+::
+
 The power of the pump in the last six hours as an area with `Kind=Area`, filled from its line down to 0:
 
 <!-- sample: live -->
@@ -215,10 +232,17 @@ A line shows a **total per bucket** when its aggregation is `Delta` of a counter
 | `Bar` | One group per bucket with one bar per series | A bucket other than `Raw` and a total on every recorded line, otherwise an error |
 | `StackedBar` | One stack per bucket, the first series at the bottom and each next one on top | Like `Bar` |
 
-- **Bars**: The newest bar holds the current period so far and grows with every refresh. The value axis reaches from 0, down as well for a bar below 0, and names the unit scaled to the largest bar or stack, for example kWh for bars in Wh. The tooltip of a bar names its value, its series and its period.
+- **Bars**: The newest bar holds the current period so far and grows with every refresh. The value axis reaches from 0, down as well for a bar below 0, and names the unit scaled to the largest bar or stack, or to the [axis range](#axis-range) where it reaches further, for example kWh for bars in Wh. The tooltip of a bar names its value, its series and its period.
 - **Stacks**: Values above 0 reach up from 0 and values below 0, such as those of a negated series, down from it, each side on its own. A segment whose value is 0 or missing is left out. The value axis spans the lowest to the highest stack. The tooltip of a segment also names the total of its stack: all its segments added with their sign.
 - **Value labels**: With `ShowValues` every bar and every stack has a label above it, or below it for a value below 0, the same number as its tooltip, also in a bucket without a value, where it reads 0. With `Bar` the label below the lowest bar below 0 can run into the time labels.
 - **Areas**: The value axis always includes 0. That suits an amount such as a power, but not a temperature far from 0, whose lines would be squeezed into a small part of the chart. Where areas overlap, the tooltips and clicks of a line and its points still reach it.
+
+## Axis range
+
+`AxisMinimum` and `AxisMaximum` set the range the value axis shows at least, also on a compact chart; the history dialog keeps its own axis. Either one alone is fine: the other end is then the one the chart has without them, which follows the values, except that bars, stacks and areas always reach to 0, and lines in percent stay at 0 or 100, see **Percent** in [Behavior and Limits](#behavior-and-limits).
+
+- **Grows, never clips**: A value outside the range grows the axis to hold it. Bars, stacks and areas still reach to 0, so `AxisMinimum=10` on bars starts at 0, and a negated bar below 0 still reaches down. Side-by-side bars, with `Kind=Bar` or drawn by `Kind=Auto`, reach down only to their lowest bar, so an `AxisMinimum` below 0 is an error there; `Kind=StackedBar` takes it.
+- **Unit**: The unit of the drawn values before bars are scaled to a unit such as kW or kWh: the unit the property is recorded in, such as W or °C, the unit times hours with `Integral`, such as Wh for a power in W, no unit with `Count`, and a percent from 0 to 100. Bars in Wh labeled in kWh still take Wh: `AxisMaximum=20000` reaches to 20 kWh, and the axis, the tooltips and the value labels are in kWh even while every bar is below 1000 Wh, with the decimals a small bar needs, such as 0.0035 kWh.
 
 ## Buckets
 
@@ -239,7 +263,7 @@ A line shows a **total per bucket** when its aggregation is `Delta` of a counter
 ## Behavior and Limits
 
 - **One unit**: All lines share one value axis, so every recorded number series needs the unit of the first one, otherwise the chart shows an error. Put such a series in a second chart. `Count` has no unit, except with `Bucket=Raw`, and `Integral` has the unit times hours, so the `Integral` of a power in W shares a chart with the `Delta` of a counter in Wh but not with the power.
-- **Percent**: A percent value is recorded as a fraction from 0 to 1 and drawn times 100, on a value axis from 0 % to 100 % that grows only when a value leaves that range. A count of samples stays a count.
+- **Percent**: A percent value is recorded as a fraction from 0 to 1 and drawn times 100, on a value axis from 0 % to 100 % that grows only when a value leaves that range. `AxisMinimum` and `AxisMaximum` take the place of 0 and 100, for example `AxisMaximum=20` draws a load of 3 % to 11 % from 0 % to 20 %. A count of samples stays a count.
 - **Small differences**: The value axis steps by at least 1, so values that differ by only a fraction of 1 are drawn nearly flat.
 - **States as bands**: A band has a header with its label, its current value and its states. States that do not fit are cut off, and the tooltip of the header names all of them. Below lines a band starts and ends where the lines do, so a change of state sits under its time. A chart without lines names its range below the bands. A state has the same color in every band of a chart, and "Yes" is always blue. A band is queried as recorded samples with the value held when the range starts.
 - **"No data" and "(no value)"**: A hatched span "No data" in a band has no known value: no history store recorded it, or nothing was recorded since recording started. "(no value)" is a value recorded as empty. A value never reaches across a span that no store recorded, see [State timeline](../../architecture/design/history.md#state-timeline).
@@ -251,7 +275,7 @@ A line shows a **total per bucket** when its aggregation is `Delta` of a counter
 - **Refresh**: The chart queries again at most once per window, and only while one of its values changes. The window is `RefreshInterval`, at least a minute, or a fixed bucket that is longer; a calendar bucket does not lengthen it. A changed series, range or bucket queries at once, and one full window after that query, and after the first one, the chart queries once more for values the history stores did not hold yet. A chart that nobody views costs nothing.
 - **Refresh of calendar bars**: Within one period, a refresh reads again only from the period that was still open a few minutes before the previous query, and keeps the older bars. The first query, the first of a new period, and one after a change of the series, the bucket, the time zone, the recorded coverage or to a longer range read the whole range, so a reading that reaches the stores late shows in its bar from the next period on at the latest.
 - **No history**: A series whose property is not recorded shows "no history recorded" in the legend, a path that leads nowhere "not found", and without any history store every chartable series "no history store". None of these is an error. Which properties are recorded: see [Recording](../../architecture/design/history.md#recording).
-- **Errors**: An unknown `Range`, `Bucket` or `Aggregation`, a fixed `Bucket` too small for the range, a `Height` of 0 or less, a `RefreshInterval` over a day, `ShowValues` without bars or with `Compact`, `Bar` or `StackedBar` without totals, or a line with another unit shows a red alert in place of the chart and its legend, see [Value Widget Errors](../page-errors.md#value-widget-errors). A `Kind` that is no member is rejected by the page itself, see [Page Errors](../page-errors.md). A query that fails shows `Could not load history` with the reason in place of the chart, the legend stays, and the chart tries again with the next refresh.
+- **Errors**: An unknown `Range`, `Bucket` or `Aggregation`, a fixed `Bucket` too small for the range, a `Height` of 0 or less, a `RefreshInterval` over a day, an `AxisMinimum` or `AxisMaximum` that is not a finite number, an `AxisMinimum` not below `AxisMaximum` or below 0 with side-by-side bars, `ShowValues` without bars or with `Compact`, `Bar` or `StackedBar` without totals, or a line with another unit shows a red alert in place of the chart and its legend, see [Value Widget Errors](../page-errors.md#value-widget-errors). A `Kind` that is no member is rejected by the page itself, see [Page Errors](../page-errors.md). A query that fails shows `Could not load history` with the reason in place of the chart, the legend stays, and the chart tries again with the next refresh.
 - **History dialog**: A click on a line or a bar opens the history dialog of its series, a click beside them the one of the first line, and a click on a legend entry or a band header the one of that series. The lines open it with a mouse click only; with the keyboard, the legend entries and band headers are buttons. The history link of a property in the browser opens the same dialog. It shows the one property with its axes and a choice of range, bucket and aggregation, and opens with those of the chart, a band with its range and states. It offers `Delta` for a counter and `Integral` for a power or another rate with an integral unit. It has no `Kind`: like `Kind=Auto` it draws `Delta` and `Integral` as bars and every other aggregation as a line. A series that is not chartable opens a table of its recorded values. In edit mode a click selects the chart instead.
 
 ## Related

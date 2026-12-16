@@ -32,9 +32,10 @@ public class HistoryChartSeriesResolverTests
     // The default height and refresh interval of a chart, which are no error.
     private static string? FindArgumentError(
         string? range, string? bucket, string? aggregation, IReadOnlyList<HistoryChartSeriesInfo> series,
-        HistoryChartKind kind = HistoryChartKind.Auto, bool showValues = false, bool isCompact = false) =>
+        HistoryChartKind kind = HistoryChartKind.Auto, bool showValues = false, bool isCompact = false,
+        double? axisMinimum = null, double? axisMaximum = null) =>
         HistoryChartSeriesResolver.FindArgumentError(
-            range, bucket, aggregation, 300, TimeSpan.FromMinutes(1), kind, showValues, isCompact, series);
+            range, bucket, aggregation, 300, TimeSpan.FromMinutes(1), kind, showValues, isCompact, axisMinimum, axisMaximum, series);
 
     private static HistoryChartSeriesInfo Counter(string label, string? aggregation = null) =>
         new(label, null, null, HistoryChartSeriesKind.Line, StateUnit.WattHour, HasHistory: true, IsCumulative: true, aggregation);
@@ -57,6 +58,8 @@ public class HistoryChartSeriesResolverTests
         Assert.False(chart.Compact);
         Assert.Equal(HistoryChartKind.Auto, chart.Kind);
         Assert.False(chart.ShowValues);
+        Assert.Null(chart.AxisMinimum);
+        Assert.Null(chart.AxisMaximum);
         Assert.Null(chart.Aggregation);
         Assert.Empty(chart.Series);
     }
@@ -246,7 +249,7 @@ public class HistoryChartSeriesResolverTests
     public void WhenTheHeightIsNotPositive_ThenTheErrorNamesIt(int height)
     {
         // Act
-        var error = HistoryChartSeriesResolver.FindArgumentError("24h", "Auto", null, height, TimeSpan.FromMinutes(1), HistoryChartKind.Line, false, false, []);
+        var error = HistoryChartSeriesResolver.FindArgumentError("24h", "Auto", null, height, TimeSpan.FromMinutes(1), HistoryChartKind.Line, false, false, null, null, []);
 
         // Assert
         Assert.Equal($"Height must be above 0: {height}", error);
@@ -256,7 +259,7 @@ public class HistoryChartSeriesResolverTests
     public void WhenTheRefreshIntervalIsLongerThanADay_ThenTheErrorNamesItAndTheLongestInterval()
     {
         // Act
-        var error = HistoryChartSeriesResolver.FindArgumentError("24h", "Auto", null, 300, TimeSpan.FromDays(60), HistoryChartKind.Line, false, false, []);
+        var error = HistoryChartSeriesResolver.FindArgumentError("24h", "Auto", null, 300, TimeSpan.FromDays(60), HistoryChartKind.Line, false, false, null, null, []);
 
         // Assert
         Assert.Equal("RefreshInterval '60.00:00:00' is too long: use at most 1.00:00:00", error);
@@ -270,7 +273,7 @@ public class HistoryChartSeriesResolverTests
     {
         // Act
         var error = HistoryChartSeriesResolver.FindArgumentError(
-            "24h", "Auto", null, 1, TimeSpan.FromSeconds(refreshIntervalSeconds), HistoryChartKind.Line, false, false, []);
+            "24h", "Auto", null, 1, TimeSpan.FromSeconds(refreshIntervalSeconds), HistoryChartKind.Line, false, false, null, null, []);
 
         // Assert
         Assert.Null(error);
@@ -473,6 +476,91 @@ public class HistoryChartSeriesResolverTests
 
         // Assert
         Assert.Equal("ShowValues does not apply to a Compact chart, which leaves out all numbers", error);
+    }
+
+    [Theory]
+    [InlineData(0.0, 20.0)]
+    [InlineData(-10.0, null)]
+    [InlineData(null, -5.0)]
+    [InlineData(null, null)]
+    public void WhenTheAxisRangeIsFiniteAndOrdered_ThenThereIsNoError(double? axisMinimum, double? axisMaximum)
+    {
+        // Act
+        var error = FindArgumentError("24h", "Auto", null, [Line("Load")], HistoryChartKind.Line, axisMinimum: axisMinimum, axisMaximum: axisMaximum);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    [Theory]
+    [InlineData(20.0, 20.0, "AxisMinimum 20 must be below AxisMaximum 20")]
+    [InlineData(50.0, 20.5, "AxisMinimum 50 must be below AxisMaximum 20.5")]
+    [InlineData(double.NaN, null, "AxisMinimum must be a finite number: NaN")]
+    [InlineData(null, double.PositiveInfinity, "AxisMaximum must be a finite number: Infinity")]
+    [InlineData(double.NegativeInfinity, 20.0, "AxisMinimum must be a finite number: -Infinity")]
+    public void WhenTheAxisRangeIsNotFiniteOrNotOrdered_ThenTheErrorNamesIt(double? axisMinimum, double? axisMaximum, string expected)
+    {
+        // Act
+        var error = FindArgumentError("24h", "Auto", null, [Line("Load")], HistoryChartKind.Line, axisMinimum: axisMinimum, axisMaximum: axisMaximum);
+
+        // Assert
+        Assert.Equal(expected, error);
+    }
+
+    [Theory]
+    [InlineData(HistoryChartKind.Bar, "AxisMinimum below 0 does not apply to Kind=Bar, whose axis reaches down only to its lowest bar: use Kind=StackedBar or an AxisMinimum of 0 or more")]
+    [InlineData(HistoryChartKind.Auto, "AxisMinimum below 0 does not apply to side-by-side bars, which Kind=Auto draws here: use Kind=StackedBar or an AxisMinimum of 0 or more")]
+    public void WhenSideBySideBarsHaveAnAxisMinimumBelowZero_ThenTheErrorSuggestsStackedBars(HistoryChartKind kind, string expected)
+    {
+        // Act
+        var error = FindArgumentError("30d", "day", null, [Counter("Energy", "Delta")], kind, axisMinimum: -1000);
+
+        // Assert
+        Assert.Equal(expected, error);
+    }
+
+    [Theory]
+    [InlineData(HistoryChartKind.StackedBar, -1000.0)]
+    [InlineData(HistoryChartKind.Bar, 0.0)]
+    [InlineData(HistoryChartKind.Line, -1000.0)]
+    [InlineData(HistoryChartKind.Area, -1000.0)]
+    public void WhenAnAxisMinimumBelowZeroIsNotOnSideBySideBars_ThenThereIsNoError(HistoryChartKind kind, double axisMinimum)
+    {
+        // Act
+        var error = FindArgumentError("30d", "day", null, [Counter("Energy", "Delta")], kind, axisMinimum: axisMinimum, axisMaximum: 5000);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void WhenSideBySideBarsHaveARawBucketAndAnAxisMinimumBelowZero_ThenTheErrorNamesTheBucket()
+    {
+        // Act - StackedBar, which the axis error suggests, needs a bucket other than Raw too.
+        var error = FindArgumentError("24h", "Raw", null, [Counter("Energy", "Delta")], HistoryChartKind.Bar, axisMinimum: -1);
+
+        // Assert
+        Assert.Equal("Kind 'Bar' needs a bucket other than Raw: use Auto, a size or a calendar period, or Kind=Line", error);
+    }
+
+    [Fact]
+    public void WhenSideBySideBarsHaveALineWithoutATotalAndAnAxisMinimumBelowZero_ThenTheErrorNamesTheLine()
+    {
+        // Act
+        var error = FindArgumentError("30d", "day", null, [Line("Power", StateUnit.Watt)], HistoryChartKind.Bar, axisMinimum: -1);
+
+        // Assert
+        Assert.StartsWith("Series 'Power' shows ", error);
+    }
+
+    [Fact]
+    public void WhenACompactChartHasAnAxisRange_ThenThereIsNoError()
+    {
+        // Act
+        var error = FindArgumentError("24h", "Auto", null, [Line("Load")], HistoryChartKind.Line, isCompact: true, axisMinimum: 0, axisMaximum: 20);
+
+        // Assert
+        Assert.Null(error);
     }
 
     [Fact]

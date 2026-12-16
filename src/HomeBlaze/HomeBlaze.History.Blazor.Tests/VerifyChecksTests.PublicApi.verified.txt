@@ -18,6 +18,10 @@ namespace HomeBlaze.History.Blazor
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Aggregation { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
+        public double? AxisMaximum { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public double? AxisMinimum { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
         public string Bucket { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public bool Compact { get; set; }
@@ -130,6 +134,10 @@ namespace HomeBlaze.History.Blazor
     public class HistoryChartView : Microsoft.AspNetCore.Components.ComponentBase, System.IAsyncDisposable
     {
         public HistoryChartView() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public double? AxisMaximum { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public double? AxisMinimum { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]
         public Microsoft.AspNetCore.Components.RenderFragment<int>? BandHeader { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]

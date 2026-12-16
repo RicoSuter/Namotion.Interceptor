@@ -47,6 +47,14 @@ title: History Chart Bars
 ::: Series Path=barmotor/Power Label="Peak power" Aggregation=Maximum
 ::
 
+:: HomeBlaze.History.Blazor.HistoryChart#axisedit Range=7d Bucket=day Aggregation=Delta Kind=StackedBar AxisMinimum=-1000 Height=200
+::: Series Path=barmotor/Energy Label="Axis edit"
+::
+
+:: HomeBlaze.History.Blazor.HistoryChart Range=1h Bucket=10s AxisMaximum=1000 Height=200
+::: Series Path=barmotor/Power Label="Tiny energy" Aggregation=Integral
+::
+
 :: HomeBlaze.History.Blazor.HistoryChart Range=1h Height=150
 ::: Series Path=barmotor/CurrentSpeed Label="Peak speed" Aggregation=Maximum
 ::: Series Path=barmotor/CurrentSpeed Label="Mean speed"
