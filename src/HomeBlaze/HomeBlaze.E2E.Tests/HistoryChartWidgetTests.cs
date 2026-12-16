@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.E2E.Tests.Models;
 using HomeBlaze.History;
@@ -42,6 +43,8 @@ public class HistoryChartWidgetTests
     private const int PhoneWidth = 400;
     private const int DesktopWidth = 1400;
     private const string MissingText = "–";
+
+    private static readonly Regex EnergyText = new(@"^\d[\d.]* k?Wh$");
 
     private static readonly TimeSpan RecordingTimeout = TimeSpan.FromSeconds(20);
 
@@ -633,6 +636,30 @@ public class HistoryChartWidgetTests
     }
 
     [Fact]
+    public async Task WhenAChartDoesNotShowItsLegendValues_ThenItsEntriesHaveLabelsButNoValues()
+    {
+        // Arrange & Act
+        var page = await OpenPageAsync(DesktopWidth);
+        var chart = GetChart(page, "Pair speed");
+
+        // Assert - the click on an entry still opens the history, see WhenTheLegendEntryOfALineAfterTheFirstIsClicked_ThenTheHistoryDialogOfThatLineOpens.
+        await Assertions.Expect(chart.GetByTestId("history-chart-legend-entry")).ToHaveCountAsync(2, new() { Timeout = Timeout });
+        await Assertions.Expect(chart.GetByTestId("history-chart-legend-entry").Last).ToHaveTextAsync("Pair target");
+        await Assertions.Expect(chart.GetByTestId("history-chart-legend-value")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+    }
+
+    [Fact]
+    public async Task WhenAChartDoesNotShowItsLegendValues_ThenItsBandHeaderIsTheLabelAlone()
+    {
+        // Arrange & Act
+        var page = await OpenPageAsync(DesktopWidth);
+        var header = GetChart(page, "Band status").GetByTestId("history-chart-band-header");
+
+        // Assert - no colon is left without a value after it.
+        await Assertions.Expect(header.GetByTestId("history-chart-legend-entry")).ToHaveTextAsync("Band status", new() { Timeout = Timeout });
+    }
+
+    [Fact]
     public async Task WhenTheLegendEntryOfALineAfterTheFirstIsClicked_ThenTheHistoryDialogOfThatLineOpens()
     {
         // Arrange
@@ -815,9 +842,10 @@ public class HistoryChartWidgetTests
         var ends = await bars.Last.EvaluateAsync<double[]>(
             "path => path.getAttribute('d').match(/-?[\\d.]+/g).map(Number)");
         Assert.True(ends[3] > ends[1], $"The bar of today does not reach down from the axis: {string.Join(", ", ends)}");
+        // The legend shows the increase of today as recorded, without the sign of the bar.
         var legendValue = view.GetByTestId("history-chart-legend-entry").Filter(new() { HasText = "Fed in" })
             .GetByTestId("history-chart-legend-value");
-        await Assertions.Expect(legendValue).Not.ToHaveTextAsync(new System.Text.RegularExpressions.Regex("^-"), new() { Timeout = AssertionTimeouts.Absence });
+        await Assertions.Expect(legendValue).ToHaveTextAsync(EnergyText, new() { Timeout = Timeout });
     }
 
     [Fact]
@@ -851,6 +879,11 @@ public class HistoryChartWidgetTests
 
         // Integral is offered for a power in W, so the chart shows it rather than falling back to the average.
         await Assertions.Expect(view.GetByTestId("history-chart-legend-note")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+
+        // The legend shows the energy of the newest bucket in Wh, where the property is a power in W.
+        var legendValue = view.GetByTestId("history-chart-legend-entry").Filter(new() { HasText = "Integrated power" })
+            .GetByTestId("history-chart-legend-value");
+        await Assertions.Expect(legendValue).ToHaveTextAsync(EnergyText, new() { Timeout = Timeout });
     }
 
     [Theory]
