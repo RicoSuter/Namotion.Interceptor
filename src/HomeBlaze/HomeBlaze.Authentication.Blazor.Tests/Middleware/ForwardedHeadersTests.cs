@@ -9,6 +9,48 @@ namespace HomeBlaze.Authentication.Blazor.Tests.Middleware;
 
 public class ForwardedHeadersTests
 {
+    [Theory]
+    [InlineData("true")]
+    [InlineData("True")]
+    [InlineData("TRUE")]
+    public void WhenTheFrameworkSettingIsEnabled_ThenTheStartThrows(string value)
+    {
+        // Arrange
+        var builder = WebApplication.CreateBuilder();
+        builder.Configuration["FORWARDEDHEADERS_ENABLED"] = value;
+        using var application = builder.Build();
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => application.UseHomeBlazeForwardedHeaders());
+        Assert.Equal(
+            "ASPNETCORE_FORWARDEDHEADERS_ENABLED is not supported: HomeBlaze applies forwarded headers itself. " +
+            "Remove it and list the proxy in Authentication:ForwardedHeadersKnownNetworks or Authentication:ForwardedHeadersKnownProxies.",
+            exception.Message);
+    }
+
+    [Theory]
+    [InlineData("false")]
+    [InlineData("")]
+    [InlineData("1")]
+    [InlineData(null)]
+    public void WhenTheFrameworkSettingIsNotEnabled_ThenTheStartIsNormal(string? value)
+    {
+        // Arrange
+        var builder = WebApplication.CreateBuilder();
+        if (value is not null)
+        {
+            builder.Configuration["FORWARDEDHEADERS_ENABLED"] = value;
+        }
+
+        using var application = builder.Build();
+
+        // Act
+        var result = application.UseHomeBlazeForwardedHeaders();
+
+        // Assert
+        Assert.Same(application, result);
+    }
+
     [Fact]
     public async Task WhenNoProxyIsTrusted_ThenForwardedHeadersAreIgnored()
     {
