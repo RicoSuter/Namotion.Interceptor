@@ -419,33 +419,27 @@ internal static partial class HistoryChartSeriesResolver
 
     /// <summary>
     /// Gets whether the legend shows the newest bucket of a series in place of its live value, as far as it is known before
-    /// the query chose the aggregation: a recorded line of bucketed lines whose aggregation is not
-    /// <see cref="HistoryAggregations.Last"/>, the one it asks for or, without one, the automatic choice, which is
-    /// <see cref="HistoryAggregations.Last"/> for a counter. See <see cref="ShowsNewestBucket"/> for the answer after the query.
+    /// the query chose the aggregation: a recorded line of bucketed lines that asks for an aggregation other than
+    /// <see cref="HistoryAggregations.Last"/>. The automatic choice keeps the live value, which its newest bucket would
+    /// only trail. See <see cref="ShowsNewestBucket"/> for the answer after the query.
     /// </summary>
     /// <param name="series">The series.</param>
     /// <param name="isRaw">Whether the lines are queried as raw samples.</param>
-    public static bool RequestsNewestBucket(HistoryChartSeriesInfo series, bool isRaw)
-    {
-        if (series is not { Kind: HistoryChartSeriesKind.Line, HasHistory: true } || isRaw)
-        {
-            return false;
-        }
-
-        return PropertyHistoryChartModel.TryGetAggregation(series.Aggregation, out var requested)
-            ? requested != HistoryAggregations.Last
-            : !series.IsCumulative;
-    }
+    public static bool RequestsNewestBucket(HistoryChartSeriesInfo series, bool isRaw) =>
+        series is { Kind: HistoryChartSeriesKind.Line, HasHistory: true } && !isRaw &&
+        PropertyHistoryChartModel.TryGetAggregation(series.Aggregation, out var requested) &&
+        requested != HistoryAggregations.Last;
 
     /// <summary>
-    /// Gets whether the legend shows the newest bucket of a series in place of its live value: a recorded line of bucketed
-    /// lines whose <paramref name="chosen"/> aggregation is not <see cref="HistoryAggregations.Last"/>.
+    /// Gets whether the legend shows the newest bucket of a series in place of its live value: the series
+    /// <see cref="RequestsNewestBucket"/>, and the <paramref name="chosen"/> aggregation, which differs from the requested
+    /// one when the property or the stores do not offer it, is not <see cref="HistoryAggregations.Last"/> either.
     /// </summary>
     /// <param name="series">The series.</param>
     /// <param name="isRaw">Whether the lines are queried as raw samples.</param>
     /// <param name="chosen">The aggregation <see cref="ChooseAggregation"/> chose for the series.</param>
     public static bool ShowsNewestBucket(HistoryChartSeriesInfo series, bool isRaw, string chosen) =>
-        series is { Kind: HistoryChartSeriesKind.Line, HasHistory: true } && !isRaw && chosen != HistoryAggregations.Last;
+        RequestsNewestBucket(series, isRaw) && chosen != HistoryAggregations.Last;
 
     /// <summary>
     /// Formats the value of a bucket for the legend as the value of a property in the unit of the points of

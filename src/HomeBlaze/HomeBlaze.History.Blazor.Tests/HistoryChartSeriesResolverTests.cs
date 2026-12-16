@@ -1241,8 +1241,9 @@ public class HistoryChartSeriesResolverTests
     [InlineData("Average", true)]
     [InlineData("Delta", true)]
     [InlineData("Last", false)]
-    [InlineData(null, true)]
-    public void WhenALineAsksForAnAggregation_ThenItRequestsTheNewestBucketUnlessItIsLast(string? aggregation, bool expected)
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    public void WhenALineAsksForAnAggregation_ThenOnlyAnExplicitOneOtherThanLastRequestsTheNewestBucket(string? aggregation, bool expected)
     {
         // Arrange
         var series = Line("Level", StateUnit.Percent, aggregation: aggregation);
@@ -1259,7 +1260,7 @@ public class HistoryChartSeriesResolverTests
     [InlineData("Delta", true)]
     public void WhenACounterAsksForAnAggregation_ThenOnlyAnExplicitOneRequestsTheNewestBucket(string? aggregation, bool expected)
     {
-        // Arrange - the automatic aggregation of a counter is Last.
+        // Arrange
         var series = Counter("Energy", aggregation);
 
         // Act
@@ -1294,9 +1295,9 @@ public class HistoryChartSeriesResolverTests
     [Theory]
     [InlineData("Sum", HistoryAggregations.Last, false)]
     [InlineData("Delta", HistoryAggregations.TimeWeightedAverage, true)]
-    [InlineData(null, HistoryAggregations.TimeWeightedAverage, true)]
+    [InlineData(null, HistoryAggregations.TimeWeightedAverage, false)]
     [InlineData(null, HistoryAggregations.Last, false)]
-    public void WhenTheQueryChoseAnAggregation_ThenOnlyOneOtherThanLastShowsTheNewestBucket(
+    public void WhenTheQueryChoseAnAggregation_ThenOnlyAnExplicitRequestThatIsNotShownAsLastShowsTheNewestBucket(
         string? requested, string chosen, bool expected)
     {
         // Arrange

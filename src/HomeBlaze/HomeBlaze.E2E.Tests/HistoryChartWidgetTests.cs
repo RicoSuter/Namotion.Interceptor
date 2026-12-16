@@ -646,6 +646,17 @@ public class HistoryChartWidgetTests
     }
 
     [Fact]
+    public async Task WhenAChartDoesNotShowItsLegendValues_ThenItsBandHeaderIsTheLabelAlone()
+    {
+        // Arrange & Act
+        var page = await OpenPageAsync(DesktopWidth);
+        var header = GetChart(page, "Band status").GetByTestId("history-chart-band-header");
+
+        // Assert - no colon is left without a value after it.
+        await Assertions.Expect(header.GetByTestId("history-chart-legend-entry")).ToHaveTextAsync("Band status", new() { Timeout = Timeout });
+    }
+
+    [Fact]
     public async Task WhenTheLegendEntryOfALineAfterTheFirstIsClicked_ThenTheHistoryDialogOfThatLineOpens()
     {
         // Arrange

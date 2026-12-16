@@ -253,9 +253,13 @@
 
         if (isBand)
         {
-            @* The colon sits outside the label, which is found by its exact text. *@
+            @* The colon sits outside the label, which is found by its exact text, and introduces the value. *@
             <span style="display:inline-flex;">
-                <MudText Typo="Typo.caption">@entry.Label</MudText><MudText Typo="Typo.caption">:</MudText>
+                <MudText Typo="Typo.caption">@entry.Label</MudText>
+                @if (_resolvedShowLegendValues)
+                {
+                    <MudText Typo="Typo.caption">:</MudText>
+                }
             </span>
         }
         else
