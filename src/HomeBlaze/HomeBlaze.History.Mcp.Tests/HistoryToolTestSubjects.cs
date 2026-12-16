@@ -8,7 +8,7 @@ using Namotion.Interceptor.Registry.Attributes;
 
 namespace HomeBlaze.History.Mcp.Tests;
 
-/// <summary>Root subject for the tool tests: recordable [State] properties, one of them cumulative, one that is not, and a secret one.</summary>
+/// <summary>Root subject for the tool tests: recordable [State] properties, one of them cumulative, one in Watt, one that is not recordable, and a secret one.</summary>
 [InterceptorSubject]
 public partial class HistoryToolTestSubject
 {
@@ -26,6 +26,9 @@ public partial class HistoryToolTestSubject
 
     [State]
     public partial double Power { get; set; }
+
+    [State(Unit = StateUnit.Watt)]
+    public partial double GridPower { get; set; }
 
     [State, Configuration(IsSecret = true)]
     public partial string? Password { get; set; }

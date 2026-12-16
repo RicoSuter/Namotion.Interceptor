@@ -61,7 +61,9 @@ public class HistoryMcpToolProvider : IMcpToolProvider
                 description = "Last, First, SampleAverage, TimeWeightedAverage, Minimum, Maximum, Sum, Count, " +
                               "StandardDeviation, or Delta (increase of a cumulative counter per bucket; a drop below half counts as " +
                               "a restart from zero, a smaller one adds nothing, recording gaps are bridged; " +
-                              "needs a bucket; only for properties marked cumulative). " +
+                              "needs a bucket; only for properties marked cumulative), or Integral (the value times how long it held per " +
+                              "bucket, in the unit times hours, so Watt yields WattHour; unknown and unrecorded time adds nothing; needs a " +
+                              "bucket; only for properties in " + HistoryIntegralUnits.UnitNames + " that are not cumulative). " +
                               "Case-insensitive. Defaults to Last."
             },
             max_points = new
@@ -115,8 +117,9 @@ public class HistoryMcpToolProvider : IMcpToolProvider
                           "and a 'series' map keyed by path, each with a value_type hint, a unit when the property declares one " +
                           "(a StateUnit name such as WattHour), and points as [timestamp, value] pairs " +
                           "(a null value means no coverage or no known value). For bucketed queries, coverage.partial lists " +
-                          "the buckets the coverage covers only partly, in the form of the points' first element; their Count " +
-                          "and Sum are lower bounds over the covered part. The point limit keeps the newest points and drops " +
+                          "the buckets the coverage covers only partly, in the form of the points' first element; their Count, " +
+                          "Sum and Integral are lower bounds over the covered part. An Integral series also lists in its own partial the " +
+                          "buckets whose value was known for only part of the time (unrecorded or recorded as null), as [bucket, known share] pairs. The point limit keeps the newest points and drops " +
                           "the oldest: a cut series carries truncated and complete_from, the timestamp from which it is complete; " +
                           "narrow from and to, or use a coarser bucket, to see older data. A series whose coverage differs " +
                           "from the response's carries its own ranges when ranges are requested. A path that cannot be " +
@@ -124,9 +127,10 @@ public class HistoryMcpToolProvider : IMcpToolProvider
                           "Timestamps carry the offset of time_zone (named in the response); compare instants, not strings. " +
                           "Points of day, week, month and year buckets carry their period in time_zone instead of a " +
                           "timestamp: 2026-03-29, 2026-W13 (ISO week), 2026-03, 2026. " +
-                          "Computed bucket values (averages, Sum, StandardDeviation, Delta) are rounded to 12 significant digits; recorded values are not. For energy per month, use bucket=month " +
+                          "Computed bucket values (averages, Sum, StandardDeviation, Delta, Integral) are rounded to 12 significant digits; recorded values are not. For energy per month, use bucket=month " +
                           "with aggregation=Delta on the energy counter; Delta returns the counter's unit, so a WattHour " +
-                          "counter yields Wh per bucket. " +
+                          "counter yields Wh per bucket. Without a counter, aggregation=Integral on a power property in Watt yields Wh per " +
+                          "bucket, as accurate as the power was sampled. " +
                           "Use browse or search to discover paths first.",
             InputSchema = GetPropertyHistorySchema,
             Handler = HandleGetPropertyHistoryAsync,
@@ -286,6 +290,12 @@ public class HistoryMcpToolProvider : IMcpToolProvider
             return new { error = "Delta needs a bucket." };
         }
 
+        // Raw samples ignore the aggregation, so Integral would return the power readings as if they were energy.
+        if (aggregation == HistoryAggregations.Integral && bucket is null)
+        {
+            return new { error = "Integral needs a bucket." };
+        }
+
         if (TryReadOptionalString(input, "coverage", out var coverageMode) is { } coverageTypeError)
         {
             return coverageTypeError;
@@ -338,7 +348,7 @@ public class HistoryMcpToolProvider : IMcpToolProvider
                 ownRanges = clipped.SequenceEqual(requestedCoverage) ? null : clipped;
             }
 
-            series[result.Path] = BuildSeriesPayload(result.ValueType, result.Unit, served, timeZone, bucket, aggregation, ownRanges);
+            series[result.Path] = BuildSeriesPayload(result.ValueType, result.Unit, served, to, timeZone, bucket, aggregation, ownRanges);
         }
 
         // Nested rather than returned as the top-level map: a path is caller-supplied, so a bare map
@@ -410,23 +420,22 @@ public class HistoryMcpToolProvider : IMcpToolProvider
         var bucketStart = BucketAlignment.FirstBucketStart(from, to, bucket, maxPoints);
         while (bucketStart < to)
         {
-            var bucketEnd = BucketAlignment.Next(bucketStart, bucket);
-            var window = new HistoryCoverage(bucketStart, bucketEnd < to ? bucketEnd : to);
+            var window = BucketAlignment.MeasuredWindow(bucketStart, bucket, to);
             var covered = HistoryCoverage.CoveredDuration(ranges, window);
             if (covered > TimeSpan.Zero && covered < window.To - window.From)
             {
                 (partial ??= []).Add(FormatPointTime(bucketStart, timeZone, bucket));
             }
 
-            bucketStart = bucketEnd;
+            bucketStart = window.To;
         }
 
         return partial;
     }
 
     private static Dictionary<string, object?> BuildSeriesPayload(
-        string? valueType, string? unit, HistorySeries series, TimeZoneInfo timeZone, HistoryBucket? bucket, string aggregation,
-        ImmutableArray<HistoryCoverage>? ownRanges)
+        string? valueType, string? unit, HistorySeries series, DateTimeOffset to, TimeZoneInfo timeZone, HistoryBucket? bucket,
+        string aggregation, ImmutableArray<HistoryCoverage>? ownRanges)
     {
         var payload = new Dictionary<string, object?>(StringComparer.Ordinal) { ["value_type"] = valueType };
         if (unit is not null)
@@ -449,6 +458,12 @@ public class HistoryMcpToolProvider : IMcpToolProvider
             payload["ranges"] = FormatRanges(ranges, timeZone);
         }
 
+        if (aggregation == HistoryAggregations.Integral && bucket is { } grid &&
+            FindPartiallyKnownBuckets(series, to, grid, timeZone) is { } partiallyKnown)
+        {
+            payload["partial"] = partiallyKnown;
+        }
+
         var roundNumbers = bucket is not null && ComputesNewValue(aggregation);
         var points = new object?[series.Points.Length][];
         for (var i = 0; i < points.Length; i++)
@@ -460,11 +475,40 @@ public class HistoryMcpToolProvider : IMcpToolProvider
         return payload;
     }
 
+    /// <summary>
+    /// Lists the Integral buckets whose value was known for only part of the bucket, unrecorded or recorded as null, as
+    /// pairs of the bucket label and the known share, floored to four decimals so it never reads as 1. Returns null when
+    /// there are none.
+    /// </summary>
+    private static List<object[]>? FindPartiallyKnownBuckets(
+        HistorySeries series, DateTimeOffset to, HistoryBucket bucket, TimeZoneInfo timeZone)
+    {
+        List<object[]>? partial = null;
+        foreach (var point in series.Points)
+        {
+            if (point is not HistoryIntegralPoint { Number: not null } integral)
+            {
+                continue;
+            }
+
+            var window = BucketAlignment.MeasuredWindow(point.Timestamp, bucket, to);
+            var length = window.To - window.From;
+            if (integral.KnownDuration < length)
+            {
+                var share = Math.Floor(integral.KnownDuration / length * 10_000) / 10_000;
+                (partial ??= []).Add([FormatPointTime(point.Timestamp, timeZone, bucket), share]);
+            }
+        }
+
+        return partial;
+    }
+
     // Values an aggregation computes carry floating point noise that is rounded away; raw samples and the aggregations
     // that pick a recorded sample are returned as recorded.
     private static bool ComputesNewValue(string aggregation) =>
         aggregation is HistoryAggregations.SampleAverage or HistoryAggregations.TimeWeightedAverage
-            or HistoryAggregations.Sum or HistoryAggregations.StandardDeviation or HistoryAggregations.Delta;
+            or HistoryAggregations.Sum or HistoryAggregations.StandardDeviation or HistoryAggregations.Delta
+            or HistoryAggregations.Integral;
 
     private static object?[] ToPair(HistoryPoint point, TimeZoneInfo timeZone, HistoryBucket? bucket, bool roundNumbers) =>
     [
@@ -537,6 +581,22 @@ public class HistoryMcpToolProvider : IMcpToolProvider
                     value_type = valueType,
                     error = "Delta requires a cumulative property (a State attribute with IsCumulative)."
                 });
+            }
+
+            if (aggregation == HistoryAggregations.Integral)
+            {
+                // A counter is already the integral, so its Delta is the energy.
+                if (state is null || state.IsCumulative || !HistoryIntegralUnits.TryGetIntegralUnit(state.Unit, out var integralUnit))
+                {
+                    return new PathResult(path, valueType, null, null, new
+                    {
+                        value_type = valueType,
+                        error = $"Integral requires a property in {HistoryIntegralUnits.UnitNames} that is not cumulative " +
+                                "(the unit and IsCumulative of its State attribute)."
+                    });
+                }
+
+                unit = integralUnit.ToString();
             }
 
             result = await stores

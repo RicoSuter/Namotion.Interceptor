@@ -17,6 +17,11 @@ namespace HomeBlaze.History
         public static bool HasHistory(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static bool IsRecordedAsJson(System.Type propertyType) { }
     }
+    public static class HistoryIntegralUnits
+    {
+        public static string UnitNames { get; }
+        public static bool TryGetIntegralUnit(HomeBlaze.Abstractions.Attributes.StateUnit unit, out HomeBlaze.Abstractions.Attributes.StateUnit integralUnit) { }
+    }
     public static class HistoryPaths
     {
         public static string? GetHistoryPath(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, HomeBlaze.Abstractions.ISubjectPathResolver resolver) { }

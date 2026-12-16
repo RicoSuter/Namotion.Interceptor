@@ -1,3 +1,6 @@
+using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Services.Display;
+
 namespace HomeBlaze.History.Blazor;
 
 /// <summary>
@@ -5,8 +8,9 @@ namespace HomeBlaze.History.Blazor;
 /// </summary>
 /// <param name="Step">The whole number between two value labels.</param>
 /// <param name="IncludesZero">Whether the axis reaches to zero.</param>
+/// <param name="SuggestedMinimum">The value the axis reaches down to at least, below the lowest value, or null.</param>
 /// <param name="SuggestedMaximum">The value the axis reaches at least, or null.</param>
-internal readonly record struct HistoryChartValueAxis(int Step, bool IncludesZero, double? SuggestedMaximum);
+internal readonly record struct HistoryChartValueAxis(int Step, bool IncludesZero, double? SuggestedMinimum, double? SuggestedMaximum);
 
 /// <summary>
 /// Spaces the labels of the axes of a history chart by the size it is drawn at.
@@ -21,6 +25,9 @@ internal static class HistoryChartAxis
 
     /// <summary>The most time labels a chart shows, however wide it is.</summary>
     public const int MaximumTimeLabelCount = 9;
+
+    // The most decimals of a bar value, which keeps the format short for a bar that is a vanishing fraction of its unit.
+    private const int MaximumBarDecimals = 12;
 
     /// <summary>The value a line in percent reaches at full scale.</summary>
     public const double FullPercent = 100;
@@ -47,18 +54,24 @@ internal static class HistoryChartAxis
         double.IsFinite(height) && height >= 2 * PixelsPerValueLabel ? (int)(height / PixelsPerValueLabel) : 2;
 
     /// <summary>
-    /// Gets the value axis of lines whose values reach from <paramref name="minimum"/> to <paramref name="maximum"/>:
-    /// the smallest step of 1, 2, 2.5 or 5 times a power of ten that needs no more labels than the height holds.
-    /// A constant value gets an axis that reaches to zero, so its line is not drawn on the edge of a one-label axis.
+    /// Gets the value axis of lines whose values reach from <paramref name="minimum"/> to <paramref name="maximum"/>, grown
+    /// to the requested range of <paramref name="axisMinimum"/> and <paramref name="axisMaximum"/> where it reaches further:
+    /// the smallest step of 1, 2, 2.5 or 5 times a power of ten that needs no more labels than the height holds. A constant
+    /// value gets an axis that reaches to zero, so its line is not drawn on the edge of a one-label axis. An end of the
+    /// requested range beyond the values is <see cref="HistoryChartValueAxis.SuggestedMinimum"/> or
+    /// <see cref="HistoryChartValueAxis.SuggestedMaximum"/>; a requested end that is not finite counts as none.
     /// </summary>
     /// <param name="minimum">The lowest value of the lines.</param>
     /// <param name="maximum">The highest value of the lines.</param>
     /// <param name="height">The height of the lines in pixels.</param>
-    public static HistoryChartValueAxis GetValueAxis(double minimum, double maximum, double height)
+    /// <param name="axisMinimum">The value the axis reaches down to at least, or null.</param>
+    /// <param name="axisMaximum">The value the axis reaches up to at least, or null.</param>
+    public static HistoryChartValueAxis GetValueAxis(
+        double minimum, double maximum, double height, double? axisMinimum = null, double? axisMaximum = null)
     {
         if (!double.IsFinite(minimum) || !double.IsFinite(maximum))
         {
-            return new HistoryChartValueAxis(1, false, null);
+            return new HistoryChartValueAxis(1, false, null, null);
         }
 
         if (maximum < minimum)
@@ -66,8 +79,12 @@ internal static class HistoryChartAxis
             (minimum, maximum) = (maximum, minimum);
         }
 
+        double? suggestedMinimum = axisMinimum is { } lowest && double.IsFinite(lowest) && lowest < minimum ? lowest : null;
+        double? suggestedMaximum = axisMaximum is { } highest && double.IsFinite(highest) && highest > maximum ? highest : null;
+        minimum = suggestedMinimum ?? minimum;
+        maximum = suggestedMaximum ?? maximum;
+
         var includesZero = false;
-        double? suggestedMaximum = null;
         if (minimum == maximum)
         {
             includesZero = true;
@@ -87,12 +104,12 @@ internal static class HistoryChartAxis
             var step = Fits(magnitude) ?? Fits(2 * magnitude) ?? (magnitude >= 10 ? Fits(magnitude / 2 * 5) : null) ?? Fits(5 * magnitude);
             if (step is not null)
             {
-                return new HistoryChartValueAxis(step.Value, includesZero, suggestedMaximum);
+                return new HistoryChartValueAxis(step.Value, includesZero, suggestedMinimum, suggestedMaximum);
             }
         }
 
         // The chart doubles the step until its labels fit, so a range beyond the largest step still gets an axis.
-        return new HistoryChartValueAxis(LargestStep, includesZero, suggestedMaximum);
+        return new HistoryChartValueAxis(LargestStep, includesZero, suggestedMinimum, suggestedMaximum);
 
         int? Fits(long step) =>
             step <= int.MaxValue && Math.Ceiling(maximum / step) - Math.Floor(minimum / step) + 1 <= labelCount ? (int)step : null;
@@ -107,17 +124,44 @@ internal static class HistoryChartAxis
 
     /// <summary>
     /// Gets the value axis of lines in percent, whose values reach from <paramref name="minimum"/> to
-    /// <paramref name="maximum"/>: from 0 to <see cref="FullPercent"/>, and further only where the values leave that range.
+    /// <paramref name="maximum"/>: from <paramref name="axisMinimum"/>, or 0 without it, to <paramref name="axisMaximum"/>,
+    /// or <see cref="FullPercent"/> without it, and further only where the values leave that range.
     /// </summary>
     /// <param name="minimum">The lowest value of the lines in percent.</param>
     /// <param name="maximum">The highest value of the lines in percent.</param>
     /// <param name="height">The height of the lines in pixels.</param>
-    public static HistoryChartValueAxis GetPercentValueAxis(double minimum, double maximum, double height) =>
-        GetValueAxis(Math.Min(minimum, 0), Math.Max(maximum, FullPercent), height) with
+    /// <param name="axisMinimum">The percent the axis reaches down to at least, or null for 0.</param>
+    /// <param name="axisMaximum">The percent the axis reaches up to at least, or null for <see cref="FullPercent"/>.</param>
+    public static HistoryChartValueAxis GetPercentValueAxis(
+        double minimum, double maximum, double height, double? axisMinimum = null, double? axisMaximum = null) =>
+        axisMinimum is null
+            ? GetValueAxis(Math.Min(minimum, 0), maximum, height, null, axisMaximum ?? FullPercent) with { IncludesZero = true }
+            : GetValueAxis(minimum, maximum, height, axisMinimum, axisMaximum ?? FullPercent);
+
+    /// <summary>
+    /// Gets the value axis of lines, see <see cref="GetValueAxis"/>, or of lines in percent, see
+    /// <see cref="GetPercentValueAxis"/>. An area is filled down or up to zero, so the axis of areas includes it.
+    /// </summary>
+    /// <param name="minimum">The lowest value of the lines.</param>
+    /// <param name="maximum">The highest value of the lines.</param>
+    /// <param name="height">The height of the lines in pixels.</param>
+    /// <param name="isPercent">Whether every line is in percent.</param>
+    /// <param name="isArea">Whether the lines are areas.</param>
+    /// <param name="axisMinimum">The value the axis reaches down to at least, or null.</param>
+    /// <param name="axisMaximum">The value the axis reaches up to at least, or null.</param>
+    public static HistoryChartValueAxis GetLineValueAxis(
+        double minimum, double maximum, double height, bool isPercent, bool isArea, double? axisMinimum, double? axisMaximum)
+    {
+        if (isArea)
         {
-            IncludesZero = true,
-            SuggestedMaximum = FullPercent
-        };
+            minimum = Math.Min(minimum, 0);
+            maximum = Math.Max(maximum, 0);
+        }
+
+        return isPercent
+            ? GetPercentValueAxis(minimum, maximum, height, axisMinimum, axisMaximum)
+            : GetValueAxis(minimum, maximum, height, axisMinimum, axisMaximum);
+    }
 
     /// <summary>
     /// Gets how many time labels fit into lines of the width: one per <see cref="PixelsPerTimeLabel"/>, at least two
@@ -189,5 +233,86 @@ internal static class HistoryChartAxis
         }
 
         return halving ?? TimeLabelSteps[^1];
+    }
+
+    /// <summary>
+    /// Gets the range stacked bars span: the highest sum of the positive values of a bucket over all series, which stack up
+    /// from zero, and the lowest sum of the negative values, which stack down from zero. A zero counts as neither, and the
+    /// range always includes zero. Every series needs one value per bucket, and without series there are no buckets.
+    /// </summary>
+    /// <param name="seriesValues">The values of each series from the bottom to the top, one value per bucket.</param>
+    internal static (double Minimum, double Maximum) GetStackRange(IReadOnlyList<double[]> seriesValues)
+    {
+        var bucketCount = seriesValues.Count > 0 ? seriesValues[0].Length : 0;
+        foreach (var values in seriesValues)
+        {
+            if (values.Length != bucketCount)
+            {
+                throw new ArgumentException("Every series needs one value per bucket.", nameof(seriesValues));
+            }
+        }
+
+        var minimum = 0.0;
+        var maximum = 0.0;
+        for (var index = 0; index < bucketCount; index++)
+        {
+            var positive = 0.0;
+            var negative = 0.0;
+            foreach (var values in seriesValues)
+            {
+                var value = values[index];
+                if (value > 0)
+                {
+                    positive += value;
+                }
+                else if (value < 0)
+                {
+                    negative += value;
+                }
+            }
+
+            minimum = Math.Min(minimum, negative);
+            maximum = Math.Max(maximum, positive);
+        }
+
+        return (minimum, maximum);
+    }
+
+    /// <summary>
+    /// Gets the unit that bars whose values reach from <paramref name="minimum"/> to <paramref name="maximum"/> are labeled
+    /// in, and the format of their values: the unit of the family of <paramref name="unit"/> in which the largest bar or
+    /// stack, or the requested range of the axis where it reaches further, is at least 1, such as kWh for 1500 Wh, see
+    /// <see cref="StateUnitExtensions.TryGetScaledUnit"/>. The format has two decimals, and more for bars below 1 in that
+    /// unit, so the largest bar keeps three significant digits. A requested end that is not finite counts as none.
+    /// </summary>
+    /// <param name="unit">The unit of the values.</param>
+    /// <param name="minimum">The lowest bar or stack, 0 or below.</param>
+    /// <param name="maximum">The highest bar or stack, 0 or above.</param>
+    /// <param name="axisMinimum">The value the axis reaches down to at least, in <paramref name="unit"/>, or null.</param>
+    /// <param name="axisMaximum">The value the axis reaches up to at least, in <paramref name="unit"/>, or null.</param>
+    /// <returns>The factor that converts a value in <paramref name="unit"/> to the unit of the labels, and the format of a value in that unit with its suffix.</returns>
+    public static (double Factor, string Format) GetBarUnit(
+        StateUnit unit, double minimum, double maximum, double? axisMinimum, double? axisMaximum)
+    {
+        var lowest = axisMinimum is { } requestedMinimum && double.IsFinite(requestedMinimum) ? Math.Min(minimum, requestedMinimum) : minimum;
+        var highest = axisMaximum is { } requestedMaximum && double.IsFinite(requestedMaximum) ? Math.Max(maximum, requestedMaximum) : maximum;
+        var magnitude = Math.Max(-lowest, highest);
+        var factor = 1.0;
+        var suffix = StateUnitExtensions.GetUnitSuffix(unit);
+        if (magnitude < (double)decimal.MaxValue &&
+            StateUnitExtensions.TryGetScaledUnit(unit, (decimal)magnitude, out var scaledSuffix, out var scaledFactor))
+        {
+            suffix = scaledSuffix;
+            factor = (double)scaledFactor;
+        }
+
+        // A requested range can scale the unit beyond the bars, such as to kWh for bars of a few Wh, which two decimals
+        // would all label 0.
+        var barMagnitude = Math.Max(-minimum, maximum) * factor;
+        var decimals = barMagnitude > 0 && double.IsFinite(barMagnitude)
+            ? Math.Clamp(2 - (int)Math.Floor(Math.Log10(barMagnitude)), 2, MaximumBarDecimals)
+            : 2;
+        var number = decimals == 2 ? "0.##" : "0." + new string('#', decimals);
+        return (factor, string.IsNullOrEmpty(suffix) ? number : $"{number} '{suffix}'");
     }
 }

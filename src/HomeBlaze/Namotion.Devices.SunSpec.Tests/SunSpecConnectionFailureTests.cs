@@ -1,4 +1,6 @@
 using System.Net.Sockets;
+using System.Reflection;
+using Namotion.Interceptor.Modbus.Client;
 
 namespace Namotion.Devices.SunSpec.Tests;
 
@@ -16,21 +18,10 @@ public class SunSpecConnectionFailureTests
         _ => new InvalidOperationException("Something else failed.")
     };
 
-    [Theory]
-    [InlineData("refused", true)]
-    [InlineData("reset", true)]
-    [InlineData("closed", true)]
-    [InlineData("timeout", true)]
-    [InlineData("malformed", true)]
-    [InlineData("other", false)]
-    public void WhenTheLastErrorIsChecked_ThenOnlyConnectionFailuresCount(string error, bool expected)
-    {
-        // Act
-        var isConnectionFailure = SunSpecConnectionFailure.IsConnectionFailure(CreateError(error));
-
-        // Assert
-        Assert.Equal(expected, isConnectionFailure);
-    }
+    // The constructor is internal to the Modbus library, which answers a request with this exception.
+    private static ModbusResponseException CreateResponseException(int exceptionCode)
+        => (ModbusResponseException)Activator.CreateInstance(
+            typeof(ModbusResponseException), BindingFlags.Instance | BindingFlags.NonPublic, binder: null, [exceptionCode, "The device is busy."], culture: null)!;
 
     [Theory]
     [InlineData("refused", "Connection refused: the device may accept only one Modbus TCP client")]
@@ -48,6 +39,29 @@ public class SunSpecConnectionFailureTests
 
         // Assert
         Assert.Equal(expectedCause, cause);
+    }
+
+    [Fact]
+    public void WhenTheCauseIsAModbusExceptionResponse_ThenItNamesTheExceptionCode()
+    {
+        // Arrange
+        var exception = new InvalidOperationException("The connect failed.", CreateResponseException(6));
+
+        // Act
+        var cause = SunSpecConnectionFailure.GetConnectionFailureCause(exception);
+
+        // Assert
+        Assert.Equal("The device answered with Modbus exception 6", cause);
+    }
+
+    [Fact]
+    public void WhenTheCauseIsUnclassified_ThenItIsTheExceptionMessage()
+    {
+        // Act
+        var cause = SunSpecConnectionFailure.GetConnectionFailureCause(CreateError("other"));
+
+        // Assert
+        Assert.Equal("Something else failed.", cause);
     }
 
     [Theory]
