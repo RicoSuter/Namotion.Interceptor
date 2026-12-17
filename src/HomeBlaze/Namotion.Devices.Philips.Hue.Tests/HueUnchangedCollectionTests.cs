@@ -5,7 +5,7 @@ namespace Namotion.Devices.Philips.Hue.Tests;
 
 /// <summary>
 /// Every poll updates the groups and button devices with the lights and buttons it found. When they are the
-/// ones the subject already holds, the collection is kept so that the poll is no structural write.
+/// ones the subject already holds, in the same order, the collection is kept so that the poll is no structural write.
 /// </summary>
 public class HueUnchangedCollectionTests
 {
