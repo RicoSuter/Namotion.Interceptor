@@ -279,11 +279,13 @@ public class UniFiInternalApiTests
         Assert.Equal(-47, GetClient(snapshot, WifiClientMac).SignalStrength);
     }
 
-    [Fact]
-    public async Task WhenAnInternalResponseBodyIsLargerThanTheLimit_ThenTheReadReturnsAResponseError()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenAnInternalResponseBodyIsLargerThanTheLimit_ThenTheReadReturnsAResponseError(bool isLengthKnown)
     {
         // Arrange
-        var handler = Fixtures.CreateHandler().OversizeBody(Fixtures.InternalDevicesPath, isLengthKnown: false);
+        var handler = Fixtures.CreateHandler().OversizeBody(Fixtures.InternalDevicesPath, isLengthKnown);
         using var connection = Fixtures.CreateConnection(handler);
 
         // Act

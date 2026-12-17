@@ -47,10 +47,21 @@ internal sealed class UniFiConnection : IDisposable
             BaseUrl = networkUrl + OfficialApiPath
         };
         Api = new UniFiApiClient(_adapter);
+        ApiUrl = networkUrl + OfficialApiPath + "/v1";
         Internal = new UniFiInternalApi(_httpClient, networkUrl + InternalApiPath, apiKey, _certificateValidator, logger);
     }
 
     internal UniFiApiClient Api { get; }
+
+    /// <summary>
+    /// The URL below which the version 1 endpoints of the official API are, without a trailing slash.
+    /// </summary>
+    // The requests of a poll create their builders from a URL below it: a builder reached through Api expands its URL
+    // template on every request, which allocates a string per character.
+    internal string ApiUrl { get; }
+
+    /// <summary>The adapter of <see cref="Api"/>, for a builder created from a URL below <see cref="ApiUrl"/>.</summary>
+    internal HttpClientRequestAdapter Adapter => _adapter;
 
     /// <summary>The few reads of the internal API, over the same handler.</summary>
     internal UniFiInternalApi Internal { get; }

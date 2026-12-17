@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.UniFi.Client.Errors;
 using Namotion.Devices.UniFi.Client.Generated.Models;
-using Namotion.Devices.UniFi.Client.Generated.V1.Sites.Item;
 using Namotion.Devices.UniFi.Client.Internal;
 using Namotion.Devices.UniFi.Client.Mapping;
 using Namotion.Devices.UniFi.Model;
@@ -22,14 +21,14 @@ internal static class UniFiPoller
     /// </summary>
     internal static async Task<UniFiSnapshot> PollAsync(UniFiConnection connection, UniFiSite site, CancellationToken cancellationToken)
     {
-        var siteRequest = connection.Api.V1.Sites[site.Id];
+        var siteUrl = $"{connection.ApiUrl}/sites/{site.Id}";
 
         var versionTask = connection.GetApplicationVersionAsync(cancellationToken);
-        var clientsTask = UniFiSiteLists.ReadClientsAsync(connection, siteRequest, cancellationToken);
-        var devicesTask = UniFiSiteLists.ReadDevicesAsync(connection, siteRequest, cancellationToken);
-        var networksTask = UniFiSiteLists.ReadNetworksAsync(connection, siteRequest, cancellationToken);
-        var wifiTask = UniFiSiteLists.ReadWifiBroadcastsAsync(connection, siteRequest, cancellationToken);
-        var zonesTask = UniFiSiteLists.ReadFirewallZonesAsync(connection, siteRequest, cancellationToken);
+        var clientsTask = UniFiSiteLists.ReadClientsAsync(connection, siteUrl, cancellationToken);
+        var devicesTask = UniFiSiteLists.ReadDevicesAsync(connection, siteUrl, cancellationToken);
+        var networksTask = UniFiSiteLists.ReadNetworksAsync(connection, siteUrl, cancellationToken);
+        var wifiTask = UniFiSiteLists.ReadWifiBroadcastsAsync(connection, siteUrl, cancellationToken);
+        var zonesTask = UniFiSiteLists.ReadFirewallZonesAsync(connection, siteUrl, cancellationToken);
         await Task.WhenAll(versionTask, clientsTask, devicesTask, networksTask, wifiTask, zonesTask);
 
         var deviceOverviews = devicesTask.Result.Where(device => device.Id is not null).ToArray();
@@ -45,8 +44,8 @@ internal static class UniFiPoller
             async token => internalDevices = await connection.Internal.ReadDevicesAsync(site.InternalReference, token),
             async token => internalClients = await connection.Internal.ReadClientsAsync(site.InternalReference, token)
         };
-        AddDeviceWork(work, connection, siteRequest, deviceOverviews, deviceDetails, deviceStatistics);
-        AddNetworkWork(work, connection, siteRequest, networkOverviews, networkDetails);
+        AddDeviceWork(work, connection, siteUrl, deviceOverviews, deviceDetails, deviceStatistics);
+        AddNetworkWork(work, connection, siteUrl, networkOverviews, networkDetails);
         await Parallel.ForEachAsync(work, new ParallelOptions
         {
             MaxDegreeOfParallelism = MaxDetailConcurrency,
@@ -71,7 +70,7 @@ internal static class UniFiPoller
     private static void AddDeviceWork(
         List<Func<CancellationToken, ValueTask>> work,
         UniFiConnection connection,
-        WithSiteItemRequestBuilder site,
+        string siteUrl,
         AdoptedDeviceOverview[] overviews,
         AdoptedDeviceDetails?[] details,
         LatestStatisticsForADevice?[] statistics)
@@ -81,16 +80,16 @@ internal static class UniFiPoller
             var deviceId = overviews[index].Id!.Value;
             var slot = index;
             work.Add(async token => details[slot] = await ReadDetailAsync(connection, $"devices/{deviceId}",
-                innerToken => site.Devices[deviceId].GetAsync(cancellationToken: innerToken), token));
+                innerToken => UniFiSiteDetails.ReadDeviceAsync(connection, siteUrl, deviceId, innerToken), token));
             work.Add(async token => statistics[slot] = await ReadDetailAsync(connection, $"devices/{deviceId}/statistics/latest",
-                innerToken => site.Devices[deviceId].Statistics.Latest.GetAsync(cancellationToken: innerToken), token));
+                innerToken => UniFiSiteDetails.ReadDeviceStatisticsAsync(connection, siteUrl, deviceId, innerToken), token));
         }
     }
 
     private static void AddNetworkWork(
         List<Func<CancellationToken, ValueTask>> work,
         UniFiConnection connection,
-        WithSiteItemRequestBuilder site,
+        string siteUrl,
         NetworkOverview[] overviews,
         NetworkDetails?[] details)
     {
@@ -99,7 +98,7 @@ internal static class UniFiPoller
             var networkId = overviews[index].Id!.Value;
             var slot = index;
             work.Add(async token => details[slot] = await ReadDetailAsync(connection, $"networks/{networkId}",
-                innerToken => site.Networks[networkId].GetAsync(cancellationToken: innerToken), token));
+                innerToken => UniFiSiteDetails.ReadNetworkAsync(connection, siteUrl, networkId, innerToken), token));
         }
     }
 

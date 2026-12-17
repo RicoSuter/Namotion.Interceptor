@@ -106,19 +106,25 @@ internal sealed class UniFiInternalApi(
     }
 
     // The body is parsed into the declared fields only and never kept or logged: stat/device also carries device secrets.
+    // It is parsed while it arrives rather than buffered first, as these lists are the largest bodies of a poll.
     private async Task<T?[]> ReadListAsync<T>(string siteReference, string endpoint, JsonTypeInfo<UniFiInternalResponse<T>> typeInfo, CancellationToken cancellationToken)
         where T : class
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/s/{Uri.EscapeDataString(siteReference)}/{endpoint}");
         request.Headers.Add(UniFiConnection.ApiKeyHeader, apiKey);
-        using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        request.Options.Set(GetOnlyHandler.IsBodyStreamed, true);
+
+        // The client's timeout ends with the headers of a streamed body, so this one bounds the whole request.
+        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutSource.CancelAfter(httpClient.Timeout);
+        using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutSource.Token);
         if (!response.IsSuccessStatusCode)
         {
             throw new UniFiResponseException(endpoint, (int)response.StatusCode, null);
         }
 
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        var body = await JsonSerializer.DeserializeAsync(stream, typeInfo, cancellationToken);
+        await using var stream = await GetOnlyHandler.ReadBodyAsync(response, endpoint, timeoutSource.Token);
+        var body = await JsonSerializer.DeserializeAsync(stream, typeInfo, timeoutSource.Token);
         if (body?.Meta?.ResultCode != "ok" || body.Data is null)
         {
             throw new UniFiResponseException(endpoint, null, null, detail: "The response does not report success.");
