@@ -29,7 +29,7 @@ internal sealed class HueBridgePayloads
         _motionSensorCount = motionSensorCount;
     }
 
-    public int DeviceCount => 1 + _lightCount + _buttonDeviceCount + _motionSensorCount;
+    private int DeviceCount => 1 + _lightCount + _buttonDeviceCount + _motionSensorCount;
 
     /// <summary>
     /// Gets the body of each polled resource path. When <paramref name="firstLightChanged"/> is set, light 1 is on,

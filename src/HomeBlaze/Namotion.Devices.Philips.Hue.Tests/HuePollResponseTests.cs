@@ -129,7 +129,7 @@ public class HuePollResponseTests
         var body = new Pipe();
         var handler = new StubHttpMessageHandler { BodyStream = body.Reader.AsStream() };
         using var httpClient = StubHttpMessageHandler.CreateClient(handler);
-        httpClient.Timeout = TimeSpan.FromMilliseconds(100);
+        httpClient.Timeout = TimeSpan.FromSeconds(1);
         var reader = new HueResourceReader<Device>("device");
 
         // Act & Assert

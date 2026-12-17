@@ -28,8 +28,9 @@ internal sealed class HueResourceReader<T> where T : HueResource
 
     /// <summary>
     /// Reads the resources, or throws when the bridge answered with errors and no data, with a failure status, or
-    /// without a data list, and a <see cref="TimeoutException"/> when the whole response does not arrive within the
-    /// timeout of the <paramref name="httpClient"/>.
+    /// without a data list, an <see cref="UnauthorizedAccessException"/> when the bridge refuses the application key,
+    /// and a <see cref="TimeoutException"/> when the whole response does not arrive within the timeout of the
+    /// <paramref name="httpClient"/>.
     /// </summary>
     public async Task<T[]> ReadAsync(HttpClient httpClient, CancellationToken cancellationToken)
     {
