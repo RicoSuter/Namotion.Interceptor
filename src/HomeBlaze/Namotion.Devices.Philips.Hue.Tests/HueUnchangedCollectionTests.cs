@@ -1,7 +1,4 @@
 using HueApi.Models;
-using Namotion.Interceptor;
-using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Tracking;
 using Xunit;
 
 namespace Namotion.Devices.Philips.Hue.Tests;
@@ -23,10 +20,26 @@ public class HueUnchangedCollectionTests
         var lights = group.Lights;
 
         // Act
-        group.Update(room, null, [light2, light1]);
+        group.Update(room, null, [light1, light2]);
 
         // Assert
         Assert.Same(lights, group.Lights);
+    }
+
+    [Fact]
+    public void WhenGroupIsUpdatedWithTheSameLightsInAnotherOrder_ThenLightsFollowsTheNewOrder()
+    {
+        // Arrange
+        var light1 = TestHelpers.CreateLightbulb("LCT001", isOn: true, brightness: 50.0);
+        var light2 = TestHelpers.CreateLightbulb("LCT001", isOn: true, brightness: 50.0);
+        var room = TestHelpers.CreateRoom();
+        var group = new HueGroup(room, null, [light1, light2], null!);
+
+        // Act
+        group.Update(room, null, [light2, light1]);
+
+        // Assert
+        Assert.Equal([light2, light1], group.Lights.Values);
     }
 
     [Fact]
@@ -62,29 +75,6 @@ public class HueUnchangedCollectionTests
 
         // Assert
         Assert.Same(light1, Assert.Single(group.Lights.Values));
-    }
-
-    [Fact]
-    public void WhenGroupKeptItsLightsAndALightChanges_ThenTheAggregatesAreRecalculated()
-    {
-        // Arrange
-        var light = Track(TestHelpers.CreateLightbulb("LCT001", isOn: true, brightness: 50.0));
-        var room = TestHelpers.CreateRoom();
-        var group = Track(new HueGroup(room, null, [light], null!));
-        Assert.Equal(0.5m, group.Brightness);
-        group.Update(room, null, [light]);
-        var firedEvents = new List<string>();
-        group.PropertyChanged += (_, arguments) => firedEvents.Add(arguments.PropertyName!);
-
-        // Act
-        light.Update(
-            TestHelpers.CreateDevice("LCT001"),
-            TestHelpers.CreateZigbeeConnectivity(ConnectivityStatus.connected),
-            TestHelpers.CreateLight(isOn: true, brightness: 80.0));
-
-        // Assert
-        Assert.Equal(0.8m, group.Brightness);
-        Assert.Contains(nameof(HueGroup.Brightness), firedEvents);
     }
 
     [Fact]
@@ -127,15 +117,5 @@ public class HueUnchangedCollectionTests
         Assert.Equal(2, buttonDevice.Buttons.Length);
         Assert.Same(existingButton, buttonDevice.Buttons[0]);
         Assert.Equal(button2.Id, buttonDevice.Buttons[1].ResourceId);
-    }
-
-    private static T Track<T>(T subject) where T : IInterceptorSubject
-    {
-        subject.Context.AddFallbackContext(InterceptorSubjectContext
-            .Create()
-            .WithFullPropertyTracking()
-            .WithRegistry());
-
-        return subject;
     }
 }

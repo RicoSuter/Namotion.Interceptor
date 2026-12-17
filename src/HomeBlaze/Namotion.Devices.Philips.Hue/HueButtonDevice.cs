@@ -73,7 +73,7 @@ public partial class HueButtonDevice : HueDevice,
             }
         }
 
-        // A new array of the same buttons is a structural write.
+        // Assigning a new array of the same buttons would be a structural write that recalculates IconName.
         if (!oldButtons.AsSpan().SequenceEqual(newButtons))
         {
             Buttons = newButtons;

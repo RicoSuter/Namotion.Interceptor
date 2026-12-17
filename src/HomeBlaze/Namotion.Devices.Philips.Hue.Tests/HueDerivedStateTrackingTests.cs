@@ -76,6 +76,28 @@ public class HueDerivedStateTrackingTests
     }
 
     [Fact]
+    public void WhenGroupKeptItsLightsAndALightChanges_ThenTheAggregatesAreRecalculated()
+    {
+        // Arrange
+        var light = Track(TestHelpers.CreateLightbulb("LCT001", isOn: true, brightness: 50.0));
+        var room = TestHelpers.CreateRoom();
+        var group = Track(new HueGroup(room, null, [light], null!));
+        Assert.Equal(0.5m, group.Brightness);
+        group.Update(room, null, [light]);
+        var firedEvents = TrackPropertyChanged(group);
+
+        // Act
+        light.Update(
+            TestHelpers.CreateDevice("LCT001"),
+            TestHelpers.CreateZigbeeConnectivity(ConnectivityStatus.connected),
+            TestHelpers.CreateLight(isOn: true, brightness: 80.0));
+
+        // Assert
+        Assert.Equal(0.8m, group.Brightness);
+        Assert.Contains(nameof(HueGroup.Brightness), firedEvents);
+    }
+
+    [Fact]
     public void WhenLightResourceIsReplaced_ThenIsOnRaisesPropertyChanged()
     {
         // Arrange

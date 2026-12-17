@@ -56,7 +56,14 @@ public partial class HueGroup :
 
     [Derived]
     [State]
-    public string? Color => GetUniformColorLight(out var color) is not null ? color : null;
+    public string? Color
+    {
+        get
+        {
+            GetUniformColorLight(out var color);
+            return color;
+        }
+    }
 
     [Derived]
     [State]
@@ -82,15 +89,34 @@ public partial class HueGroup :
         Group = group;
         GroupedLight = groupedLight;
 
-        // A new dictionary of the same lights is a structural write that recalculates every aggregate.
-        // The lights are distinct, so equal counts and containment mean the same set.
-        if (Lights.Count != lights.Length || !lights.All(Lights.ContainsValue))
+        // A new dictionary of the same lights is a structural write that recalculates the light aggregates.
+        // The order counts because Color, ColorTemperature and Brightness report the first light.
+        if (!HasSameLights(Lights, lights))
         {
             Lights = lights.ToDictionary(l => l.ResourceId.ToString());
         }
 
         LastUpdated = DateTimeOffset.Now;
         return this;
+    }
+
+    private static bool HasSameLights(Dictionary<string, HueLightbulb> existingLights, HueLightbulb[] lights)
+    {
+        if (existingLights.Count != lights.Length)
+        {
+            return false;
+        }
+
+        var index = 0;
+        foreach (var light in existingLights.Values)
+        {
+            if (light != lights[index++])
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
