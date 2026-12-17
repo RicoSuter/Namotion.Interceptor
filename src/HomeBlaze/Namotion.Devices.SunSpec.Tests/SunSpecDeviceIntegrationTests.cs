@@ -672,6 +672,62 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
+    public async Task WhenTheConfigurationChangesWhileConnected_ThenTheSourceRestartsWithoutAStatusRefresh()
+    {
+        // Arrange: the status never refreshes, so only the configuration change can end the status loop's wait.
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        await using var host = await StartWithShortTimeoutsAsync(server.Port, device => device.StatusRefreshInterval = Timeout.InfiniteTimeSpan);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+
+        // Act & Assert: each change lands at another point of the previous restart, before or during the status wait.
+        for (var change = 1; change <= 10; change++)
+        {
+            var discoveryCount = host.Device.DiscoveryCount;
+            await host.Device.ApplyConfigurationAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => host.Device.DiscoveryCount > discoveryCount, WaitTimeout, message: $"Change {change} should restart the source.");
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheConfigurationChangesWhileASourceStarts_ThenTheSourceRestarts()
+    {
+        // Arrange: each source start logs the invalid file, and the status never refreshes, so only the check of the
+        // signal before the first status wait sees a change made before the status timer exists.
+        using var definitions = new TemporaryDefinitionsFolder();
+        definitions.WriteBlockFile("broken.json", "{ not json");
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        var logger = new StallingLogger<SunSpecDevice>("broken.json");
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.ModelDefinitionsPath = definitions.ModelsDirectory;
+            device.StatusRefreshInterval = Timeout.InfiniteTimeSpan;
+        }, logger);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+
+        // Act: the first change restarts the source, which stalls while it starts; the second change lands there.
+        int startCount;
+        try
+        {
+            var stalled = logger.StallNextAsync();
+            await host.Device.ApplyConfigurationAsync(CancellationToken.None);
+            await stalled.WaitAsync(WaitTimeout);
+            startCount = logger.Count;
+            await host.Device.ApplyConfigurationAsync(CancellationToken.None);
+        }
+        finally
+        {
+            logger.Release();
+        }
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => logger.Count > startCount, WaitTimeout, message: "The change made while the source started should restart it.");
+    }
+
+    [Fact]
     public async Task WhenRefusedAfterADiscovery_ThenTheStatusNamesTheNextAttempt()
     {
         // Arrange

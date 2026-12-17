@@ -63,9 +63,6 @@ public partial class SunSpecDevice :
     // Bridges the ID and length registers between models and pad registers; a SunSpec map is contiguous.
     internal const int MaximumRegisterGap = 2;
 
-    // Decoupled from the polling interval so a (re)connect or a lost connection shows within a second.
-    private static readonly TimeSpan StatusRefreshInterval = TimeSpan.FromSeconds(1);
-
     private static readonly TimeSpan MaximumRediscoveryInterval = TimeSpan.FromHours(1);
 
 
@@ -73,6 +70,9 @@ public partial class SunSpecDevice :
     private readonly SemaphoreSlim _configurationChanged = new(0, 1);
     private readonly SunSpecDefinitionDirectory _definitionDirectory = new();
     private readonly SunSpecBlockDefinitionDirectory _blockDefinitionDirectory = new();
+
+    // The status refresh timer of the last source, disposed by a configuration change to end its wait.
+    private PeriodicTimer? _statusTimer;
 
     // Set before a source starts; read by its discovery on the source's thread.
     private byte[] _unitIds = [];
@@ -169,6 +169,12 @@ public partial class SunSpecDevice :
     /// zero until then, and again once a source read data after its initial load or the configuration changed.
     /// </summary>
     internal TimeSpan ReconnectBackOffDelay => TimeSpan.FromTicks(Volatile.Read(ref _reconnectBackOffDelayTicks));
+
+    /// <summary>
+    /// Gets or sets how often the status loop mirrors the source diagnostics, in real time; decoupled from the polling
+    /// interval so a (re)connect or a lost connection shows within a second. Only tests change it.
+    /// </summary>
+    internal TimeSpan StatusRefreshInterval { get; set; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
     /// Gets or sets the delay before reconnecting after a planned rediscovery, which gives a device that accepts a single
@@ -399,6 +405,8 @@ public partial class SunSpecDevice :
             // The device is disposed, so there is no source left to restart.
         }
 
+        // Exchanged after the release, so either the status loop sees the signal before it waits or its wait ends.
+        Interlocked.Exchange(ref _statusTimer, null)?.Dispose();
         return Task.CompletedTask;
     }
 
@@ -619,6 +627,10 @@ public partial class SunSpecDevice :
         // A planned rediscovery keeps the previous connection's state until this one is up or fails, so the device does
         // not appear to restart.
         var isKeepingStatus = isPlannedRediscovery;
+
+        // One timer for the source's lifetime, so a refresh allocates nothing.
+        using var statusTimer = new PeriodicTimer(StatusRefreshInterval);
+        Interlocked.Exchange(ref _statusTimer, statusTimer);
         while (!stoppingToken.IsCancellationRequested)
         {
             var diagnostics = source.Diagnostics;
@@ -654,12 +666,16 @@ public partial class SunSpecDevice :
                 return SourceRestart.Rediscovery;
             }
 
-            if (await WaitForConfigurationChangeAsync(StatusRefreshInterval, stoppingToken).ConfigureAwait(false))
+            // A change signaled before the timer was published did not dispose it; one signaled since ends the wait.
+            if (await WaitForConfigurationChangeAsync(TimeSpan.Zero, stoppingToken).ConfigureAwait(false) ||
+                !await statusTimer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
             {
                 break;
             }
         }
 
+        // Consumes the signal of a change that disposed the timer.
+        await WaitForConfigurationChangeAsync(TimeSpan.Zero, stoppingToken).ConfigureAwait(false);
         return SourceRestart.ConfigurationChanged;
     }
 
@@ -846,20 +862,42 @@ public partial class SunSpecDevice :
 
         foreach (var unit in Units.Values)
         {
-            foreach (var model in unit.Devices.SelectMany(device => device.GetModels()))
+            foreach (var device in unit.Devices)
             {
-                // A device that is starting may answer with zeros for a moment, which is no chain change.
-                if (model.ModelIdRegister is { } polledModelId && polledModelId != 0 && polledModelId != model.ModelId)
+                if (FindChangedModel(device) is { } model)
                 {
                     _logger.LogWarning(
                         "SunSpec device {HostAddress} unit {UnitId} reports model {PolledModelId} at {Address} instead of {ModelId}; discovering its model chain again.",
-                        hostAddress, unit.UnitId, polledModelId, model.BaseAddress, model.ModelId);
+                        hostAddress, unit.UnitId, model.ModelIdRegister, model.BaseAddress, model.ModelId);
                     return true;
                 }
             }
         }
 
         return false;
+    }
+
+    // Loops instead of GetModels, which allocates on every status refresh.
+    private static ISunSpecModel? FindChangedModel(SunSpecLogicalDevice device)
+    {
+        if (device.Common is { } common && HasModelIdChanged(common))
+        {
+            return common;
+        }
+
+        foreach (var model in device.Models)
+        {
+            if (HasModelIdChanged(model))
+            {
+                return model;
+            }
+        }
+
+        return null;
+
+        // A device that is starting may answer with zeros for a moment, which is no chain change.
+        static bool HasModelIdChanged(ISunSpecModel model)
+            => model.ModelIdRegister is { } polledModelId && polledModelId != 0 && polledModelId != model.ModelId;
     }
 
     private static string? JoinMessages(params string?[] messages)
