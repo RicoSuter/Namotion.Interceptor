@@ -39,7 +39,6 @@ internal readonly struct InlineValueStorage
     // (a larger write would overwrite the GC-tracked Type field at offset 16).
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool FitsInline<TValue>() =>
-        typeof(TValue).IsValueType &&
         !RuntimeHelpers.IsReferenceOrContainsReferences<TValue>() &&
         Unsafe.SizeOf<TValue>() <= MaxSize;
 
@@ -48,8 +47,8 @@ internal readonly struct InlineValueStorage
     {
         // Nullables of 16-byte types exceed MaxSize only by their HasValue flag. They are stored as boxing
         // would: a non-null value as its underlying value, null as empty storage (StoredType null). The
-        // (T?)(object?) casts fold away for a matching TValue; Unsafe.As on the parameter instead would
-        // cost every other TValue a stack copy.
+        // (T?)(object?) casts fold away for a matching TValue; do not replace them with Unsafe.As on the
+        // parameter, which adds a stack copy on every path.
         if (typeof(TValue) == typeof(decimal?)) return CreateFromNullable((decimal?)(object?)value);
         if (typeof(TValue) == typeof(DateTimeOffset?)) return CreateFromNullable((DateTimeOffset?)(object?)value);
         if (typeof(TValue) == typeof(Guid?)) return CreateFromNullable((Guid?)(object?)value);

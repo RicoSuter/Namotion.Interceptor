@@ -108,10 +108,14 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
     /// Reads the value the property had before this change.
     /// </summary>
     /// <remarks>
-    /// A value reads as the type the change was created with and as <see cref="object"/>. A non-null
-    /// <c>decimal?</c>, <c>DateTimeOffset?</c> or <c>Guid?</c> also reads as its underlying type, and a
-    /// value of those underlying types as its nullable form. For any other type, such as an interface the
-    /// value implements, read it as <see cref="object"/> and cast.
+    /// A value reads as the type the change was created with and as <see cref="object"/>. Beyond that:
+    /// <list type="bullet">
+    /// <item>A non-null <c>decimal?</c>, <c>DateTimeOffset?</c> or <c>Guid?</c> reads as its underlying type, and a value of those underlying types as its nullable form.</item>
+    /// <item>A value of a reference type other than <see cref="string"/>, or of a nullable value type too large to store inline (such as <c>Int128?</c>), reads as any type it is assignable to.</item>
+    /// <item>A null value of those types, a null <see cref="string"/> and a null <c>decimal?</c>, <c>DateTimeOffset?</c> or <c>Guid?</c> read as null for any type that admits null.</item>
+    /// </list>
+    /// Any other read fails, such as a non-null string or a small value type read as an interface it
+    /// implements: read the value as <see cref="object"/> and cast.
     /// </remarks>
     /// <exception cref="InvalidCastException">The value does not read as <typeparamref name="TValue"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

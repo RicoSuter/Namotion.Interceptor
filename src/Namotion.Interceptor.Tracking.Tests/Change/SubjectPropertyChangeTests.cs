@@ -293,6 +293,9 @@ public class SubjectPropertyChangeTests
         // Assert
         Assert.Equal(first, bothValues.GetOldValue<T?>());
         Assert.Equal(second, bothValues.GetNewValue<T?>());
+        // Equals ignores the decimal scale and the DateTimeOffset offset, which the text shows.
+        Assert.Equal(first.ToString(), bothValues.GetOldValue<T?>().ToString());
+        Assert.Equal(second.ToString(), bothValues.GetNewValue<T?>().ToString());
         Assert.Equal(first, bothValues.GetOldValue<T>());
         Assert.Equal(second, Assert.IsType<T>(bothValues.GetNewValue<object?>()));
 
