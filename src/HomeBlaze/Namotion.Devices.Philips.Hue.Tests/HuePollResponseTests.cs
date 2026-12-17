@@ -1,73 +1,159 @@
+using System.Net;
+using System.Text.Json;
 using HueApi.Models;
+using Namotion.Devices.Philips.Hue.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Philips.Hue.Tests;
 
 public class HuePollResponseTests
 {
+    private const string FirstDevice = """{"id":"00000001-0000-4000-8000-000000000001","type":"device","metadata":{"name":"Kitchen"},"product_data":{"model_id":"LCT015"}}""";
+    private const string SecondDevice = """{"id":"00000001-0000-4000-8000-000000000002","type":"device","metadata":{"name":"Hall"},"product_data":{"model_id":"LWA001"}}""";
+
     [Fact]
-    public void WhenTheBridgeReturnsErrorsInsteadOfData_ThenTheResponseIsRejected()
+    public async Task WhenTheBridgeReturnsErrorsInsteadOfData_ThenTheReadIsRejected()
     {
-        // Arrange - the SDK does not throw for a non-success status that carries a JSON body. It
-        // returns an empty Data list, which the poll would otherwise read as "the bridge has no
-        // devices" and use to empty the model.
-        var response = new HueResponse<Device>
+        // Arrange - a rejection must not read as "the bridge has no devices", which would empty the model.
+        var handler = new StubHttpMessageHandler
         {
-            Errors = [new HueError { Description = "Rate limit exceeded" }]
+            StatusCode = HttpStatusCode.ServiceUnavailable,
+            Body = """{"errors":[{"description":"Rate limit exceeded"}],"data":[]}"""
         };
+        using var httpClient = StubHttpMessageHandler.CreateClient(handler);
+        var reader = new HueResourceReader<Device>("device");
 
         // Act & Assert
-        var exception = Assert.Throws<InvalidOperationException>(() => response.ThrowOnError("device"));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => reader.ReadAsync(httpClient, CancellationToken.None));
         Assert.Contains("device", exception.Message);
         Assert.Contains("Rate limit exceeded", exception.Message);
     }
 
     [Fact]
-    public void WhenTheBridgeReturnsData_ThenTheResponseIsReturnedUnchanged()
+    public async Task WhenTheBridgeReturnsData_ThenTheResourcesAreReturned()
     {
         // Arrange
-        var response = new HueResponse<Device>
-        {
-            Data = [TestHelpers.CreateDevice("TEST001")]
-        };
+        var handler = new StubHttpMessageHandler { Body = $$"""{"errors":[],"data":[{{FirstDevice}},{{SecondDevice}}]}""" };
+        using var httpClient = StubHttpMessageHandler.CreateClient(handler);
+        var reader = new HueResourceReader<Device>("device");
 
         // Act
-        var result = response.ThrowOnError("device");
+        var devices = await reader.ReadAsync(httpClient, CancellationToken.None);
 
         // Assert
-        Assert.Same(response, result);
+        Assert.Collection(devices,
+            device => Assert.Equal(("Kitchen", "LCT015"), (device.Metadata!.Name, device.ProductData.ModelId)),
+            device => Assert.Equal(("Hall", "LWA001"), (device.Metadata!.Name, device.ProductData.ModelId)));
     }
 
     [Fact]
-    public void WhenTheBridgeReturnsDataAlongsideErrors_ThenTheResponseIsAccepted()
+    public async Task WhenTheBridgeReturnsDataAlongsideErrors_ThenTheResourcesAreAccepted()
     {
-        // Arrange - the SDK fills Errors from the body on the success path too, so a non-empty error
-        // list is not on its own a reason to discard a poll that carried usable data.
-        var response = new HueResponse<Device>
-        {
-            Data = [TestHelpers.CreateDevice("TEST001")],
-            Errors = [new HueError { Description = "Partial failure" }]
-        };
+        // Arrange - the bridge can report errors on the success path too, so a non-empty error list is not on its
+        // own a reason to discard a poll that carried usable data.
+        var handler = new StubHttpMessageHandler { Body = $$"""{"errors":[{"description":"Partial failure"}],"data":[{{FirstDevice}}]}""" };
+        using var httpClient = StubHttpMessageHandler.CreateClient(handler);
+        var reader = new HueResourceReader<Device>("device");
 
         // Act
-        var result = response.ThrowOnError("device");
+        var devices = await reader.ReadAsync(httpClient, CancellationToken.None);
 
         // Assert
-        Assert.Same(response, result);
+        Assert.Single(devices);
     }
 
     [Fact]
-    public void WhenTheBridgeReturnsNeitherDataNorErrors_ThenTheEmptyResponseIsAccepted()
+    public async Task WhenTheBridgeReturnsNeitherDataNorErrors_ThenNoResourcesAreReturned()
     {
-        // Arrange - a bridge with nothing of a given resource type is a legitimate answer, so an
-        // empty list on its own must not be mistaken for a failure.
-        var response = new HueResponse<Device>();
+        // Arrange - a bridge with nothing of a given resource type is a legitimate answer.
+        var handler = new StubHttpMessageHandler { Body = """{"errors":[],"data":[]}""" };
+        using var httpClient = StubHttpMessageHandler.CreateClient(handler);
+        var reader = new HueResourceReader<Device>("device");
 
         // Act
-        var result = response.ThrowOnError("device");
+        var devices = await reader.ReadAsync(httpClient, CancellationToken.None);
 
         // Assert
-        Assert.Same(response, result);
-        Assert.Empty(result.Data);
+        Assert.Empty(devices);
+    }
+
+    [Fact]
+    public async Task WhenTheBridgeFailsWithoutErrors_ThenTheReadIsRejected()
+    {
+        // Arrange
+        var handler = new StubHttpMessageHandler { StatusCode = HttpStatusCode.InternalServerError, Body = """{"errors":[],"data":[]}""" };
+        using var httpClient = StubHttpMessageHandler.CreateClient(handler);
+        var reader = new HueResourceReader<Device>("device");
+
+        // Act & Assert
+        await Assert.ThrowsAsync<HttpRequestException>(() => reader.ReadAsync(httpClient, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task WhenTheBridgeAnswersWithAnHtmlPage_ThenTheReadIsRejected()
+    {
+        // Arrange - the rate limiter answers 429 with an HTML error page.
+        var handler = new StubHttpMessageHandler
+        {
+            StatusCode = HttpStatusCode.TooManyRequests,
+            Body = "<html><body>Too many requests</body></html>",
+            MediaType = "text/html"
+        };
+        using var httpClient = StubHttpMessageHandler.CreateClient(handler);
+        var reader = new HueResourceReader<Device>("device");
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<JsonException>(() => reader.ReadAsync(httpClient, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task WhenTheBridgeRefusesTheApplicationKey_ThenTheReadThrowsUnauthorized()
+    {
+        // Arrange
+        var handler = new StubHttpMessageHandler { StatusCode = HttpStatusCode.Forbidden };
+        using var httpClient = StubHttpMessageHandler.CreateClient(handler);
+        var reader = new HueResourceReader<Device>("device");
+
+        // Act & Assert
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => reader.ReadAsync(httpClient, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task WhenAnItemIsUnchanged_ThenTheResourceOfThePreviousReadIsReturned()
+    {
+        // Arrange
+        var handler = new StubHttpMessageHandler { Body = $$"""{"errors":[],"data":[{{FirstDevice}},{{SecondDevice}}]}""" };
+        using var httpClient = StubHttpMessageHandler.CreateClient(handler);
+        var reader = new HueResourceReader<Device>("device");
+        var first = await reader.ReadAsync(httpClient, CancellationToken.None);
+        handler.Body = $$"""{"errors":[],"data":[{{FirstDevice}},{{SecondDevice.Replace("Hall", "Hallway")}}]}""";
+
+        // Act
+        var second = await reader.ReadAsync(httpClient, CancellationToken.None);
+
+        // Assert
+        Assert.Same(first[0], second[0]);
+        Assert.NotSame(first[1], second[1]);
+        Assert.Equal("Hallway", second[1].Metadata!.Name);
+    }
+
+    [Fact]
+    public async Task WhenAnItemIsRemovedAndAddedAgain_ThenItIsReadAgain()
+    {
+        // Arrange - a removed item is dropped from the cache, so it does not keep its resource alive.
+        var handler = new StubHttpMessageHandler { Body = $$"""{"errors":[],"data":[{{FirstDevice}}]}""" };
+        using var httpClient = StubHttpMessageHandler.CreateClient(handler);
+        var reader = new HueResourceReader<Device>("device");
+        var first = await reader.ReadAsync(httpClient, CancellationToken.None);
+        handler.Body = """{"errors":[],"data":[]}""";
+        await reader.ReadAsync(httpClient, CancellationToken.None);
+        handler.Body = $$"""{"errors":[],"data":[{{FirstDevice}}]}""";
+
+        // Act
+        var third = await reader.ReadAsync(httpClient, CancellationToken.None);
+
+        // Assert
+        Assert.NotSame(first[0], third[0]);
     }
 }

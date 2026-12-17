@@ -1,4 +1,5 @@
 using System.Reactive.Subjects;
+using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
@@ -142,11 +143,12 @@ public partial class HueButton :
             }
 
             // A poll never moves the report back: its snapshot may predate the last event stream report,
-            // and an event stream update without a report would then emit the older one as a clock jump
-            if (buttonResource.Button is { ButtonReport: { } polledReport } polledButton &&
+            // and an event stream update without a report would then emit the older one as a clock jump.
+            // The polled resource is shared with later polls, so the current report goes into a copy.
+            if (buttonResource.Button is { ButtonReport: { } polledReport } &&
                 polledReport.Updated < _lastAcceptedChangeDate)
             {
-                polledButton.ButtonReport = ButtonResource?.Button?.ButtonReport;
+                buttonResource = CopyWithReport(buttonResource, ButtonResource?.Button?.ButtonReport);
             }
 
             ButtonResource = buttonResource;
@@ -155,6 +157,13 @@ public partial class HueButton :
         }
 
         return this;
+    }
+
+    private static ButtonResource CopyWithReport(ButtonResource buttonResource, ButtonReport? buttonReport)
+    {
+        var copy = JsonSerializer.Deserialize<ButtonResource>(JsonSerializer.SerializeToUtf8Bytes(buttonResource))!;
+        copy.Button!.ButtonReport = buttonReport;
+        return copy;
     }
 
     internal void ApplyEventStreamUpdate(Func<ButtonResource, ButtonResource> merge)

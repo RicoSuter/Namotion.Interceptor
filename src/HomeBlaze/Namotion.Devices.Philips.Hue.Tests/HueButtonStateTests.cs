@@ -425,6 +425,27 @@ public class HueButtonStateTests
     }
 
     [Fact]
+    public void WhenAPollAppliesAnOlderReportThanTheEventStream_ThenThePolledResourceIsNotChanged()
+    {
+        // Arrange - a poll shares an unchanged resource with the following polls, so it must stay as the bridge returned it
+        var button = CreateButton();
+        var olderTimestamp = DateTimeOffset.UtcNow.AddMinutes(-10);
+        var newerTimestamp = DateTimeOffset.UtcNow;
+        ReportFromEventStream(button, ButtonEvent.short_release, newerTimestamp);
+        var polledResource = TestHelpers.CreateButtonResource(ButtonEvent.initial_press, olderTimestamp);
+        polledResource.Id = button.ResourceId;
+
+        // Act
+        button.Update(polledResource);
+
+        // Assert
+        Assert.Equal(olderTimestamp, polledResource.Button!.ButtonReport!.Updated);
+        Assert.Equal(ButtonEvent.initial_press, polledResource.Button.ButtonReport.Event);
+        Assert.Equal(newerTimestamp, button.ButtonChangeDate);
+        Assert.Equal(polledResource.Id, button.ResourceId);
+    }
+
+    [Fact]
     public void WhenAPollAppliesTheFirstReportAfterAClockJumpBeforeTheEventStreamDeliversIt_ThenThePressIsStillEmitted()
     {
         // Arrange
