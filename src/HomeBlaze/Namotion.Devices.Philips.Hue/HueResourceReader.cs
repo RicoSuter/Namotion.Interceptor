@@ -34,6 +34,9 @@ internal sealed class HueResourceReader<T> where T : HueResource
     /// <exception cref="UnauthorizedAccessException">The bridge refuses the application key.</exception>
     /// <exception cref="InvalidOperationException">The bridge answers with errors and no data, or without a data list.</exception>
     /// <exception cref="HttpRequestException">The bridge answers with a failure status and no errors.</exception>
+    /// <exception cref="JsonException">
+    /// The body is not valid JSON or an item is not a valid resource. The resources of the previous read stay cached.
+    /// </exception>
     /// <exception cref="TimeoutException">
     /// The body does not arrive within the timeout of the <paramref name="httpClient"/>, counted from the request. A
     /// timeout before the headers arrive is thrown by the <paramref name="httpClient"/> itself.

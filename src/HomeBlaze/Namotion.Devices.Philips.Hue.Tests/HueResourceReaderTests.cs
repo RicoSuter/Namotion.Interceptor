@@ -149,7 +149,8 @@ public class HueResourceReaderTests
     public async Task WhenTheCallerCancelsWhileTheBodyIsRead_ThenTheReadIsCanceled()
     {
         // Arrange - a shutdown or reconnect must not read as a timeout, which the polling loop counts as a failure.
-        var body = new Pipe();
+        // The writer of a pipe that pauses at one unread byte waits until the reader has taken the first byte.
+        var body = new Pipe(new PipeOptions(pauseWriterThreshold: 1, resumeWriterThreshold: 1));
         var handler = new StubHttpMessageHandler { BodyStream = body.Reader.AsStream() };
         using var httpClient = StubHttpMessageHandler.CreateClient(handler);
         using var cancellation = new CancellationTokenSource();
@@ -157,6 +158,7 @@ public class HueResourceReaderTests
 
         // Act
         var read = reader.ReadAsync(httpClient, cancellation.Token);
+        await body.Writer.WriteAsync("{"u8.ToArray()).AsTask().WaitAsync(TestTimeouts.Default);
         await cancellation.CancelAsync();
 
         // Assert
