@@ -233,7 +233,7 @@ public partial class HueBridge : BackgroundService,
     /// The connection loop's own entry point. It is what establishes the connection, so unlike an
     /// operation it is not subject to the connected check.
     /// </summary>
-    private LocalHueApi ConnectClient(out HttpClient httpClient)
+    private LocalHueApi ConnectClient(out HttpClient connectedHttpClient)
     {
         lock (_clientLock)
         {
@@ -241,7 +241,7 @@ public partial class HueBridge : BackgroundService,
 
             if (_client is not null)
             {
-                httpClient = _httpClient!;
+                connectedHttpClient = _httpClient!;
                 return _client;
             }
 
@@ -252,7 +252,7 @@ public partial class HueBridge : BackgroundService,
 
             // The SDK passes no timeout, leaving HttpClient's 100s default. A poll is 11 sequential
             // requests, so an unresponsive bridge would otherwise stall one for nearly twenty minutes.
-            var newHttpClient = new HttpClient(new HttpClientHandler
+            var httpClient = new HttpClient(new HttpClientHandler
             {
                 ServerCertificateCustomValidationCallback =
                     HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
@@ -264,15 +264,15 @@ public partial class HueBridge : BackgroundService,
             try
             {
                 // Configures the base address and the application key header of the HttpClient.
-                var client = new LocalHueApi(Bridge.IpAddress, AppKey, newHttpClient);
-                _httpClient = newHttpClient;
+                var client = new LocalHueApi(Bridge.IpAddress, AppKey, httpClient);
+                _httpClient = httpClient;
                 _client = client;
-                httpClient = newHttpClient;
+                connectedHttpClient = httpClient;
                 return client;
             }
             catch
             {
-                newHttpClient.Dispose();
+                httpClient.Dispose();
                 throw;
             }
         }

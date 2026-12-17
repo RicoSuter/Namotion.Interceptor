@@ -28,12 +28,17 @@ internal sealed class HueResourceReader<T> where T : HueResource
 
     /// <summary>
     /// Reads the resources, or throws when the bridge answered with errors and no data, with a failure status, or
-    /// without a data list, and a <see cref="TimeoutException"/> when the body does not arrive within the timeout of
-    /// the <paramref name="httpClient"/>.
+    /// without a data list, and a <see cref="TimeoutException"/> when the whole response does not arrive within the
+    /// timeout of the <paramref name="httpClient"/>.
     /// </summary>
     public async Task<T[]> ReadAsync(HttpClient httpClient, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
+        // The body is parsed from the connection into pooled buffers instead of an array of its size, so the timeout
+        // of the HttpClient covers only the headers. This deadline, started with the request, also bounds the body.
+        using var deadlineSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadlineSource.CancelAfter(httpClient.Timeout);
 
         using var response = await httpClient
             .GetAsync(_path, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
@@ -49,7 +54,8 @@ internal sealed class HueResourceReader<T> where T : HueResource
             response.EnsureSuccessStatusCode();
         }
 
-        using var document = await ParseAsync(response, httpClient.Timeout, cancellationToken).ConfigureAwait(false);
+        using var document = await ParseAsync(response, httpClient.Timeout, deadlineSource.Token, cancellationToken)
+            .ConfigureAwait(false);
 
         var root = document.RootElement;
         var data = root.ValueKind == JsonValueKind.Object &&
@@ -73,16 +79,13 @@ internal sealed class HueResourceReader<T> where T : HueResource
         return Read(data, count);
     }
 
-    private async Task<JsonDocument> ParseAsync(HttpResponseMessage response, TimeSpan timeout, CancellationToken cancellationToken)
+    private async Task<JsonDocument> ParseAsync(
+        HttpResponseMessage response, TimeSpan timeout, CancellationToken deadline, CancellationToken cancellationToken)
     {
-        // The body is parsed from the connection into pooled buffers instead of an array of its size. The timeout of
-        // the HttpClient then covers only the headers, so it is applied to the body here.
-        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutSource.CancelAfter(timeout);
         try
         {
-            await using var stream = await response.Content.ReadAsStreamAsync(timeoutSource.Token).ConfigureAwait(false);
-            return await JsonDocument.ParseAsync(stream, cancellationToken: timeoutSource.Token).ConfigureAwait(false);
+            await using var stream = await response.Content.ReadAsStreamAsync(deadline).ConfigureAwait(false);
+            return await JsonDocument.ParseAsync(stream, cancellationToken: deadline).ConfigureAwait(false);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -96,13 +99,10 @@ internal sealed class HueResourceReader<T> where T : HueResource
     {
         _nextEntries.Clear();
         var resources = new T[count];
-        if (count > 0)
+        var index = 0;
+        foreach (var item in data.EnumerateArray())
         {
-            var index = 0;
-            foreach (var item in data.EnumerateArray())
-            {
-                resources[index++] = Read(item);
-            }
+            resources[index++] = Read(item);
         }
 
         // Keeps only the items of this read, so that a removed item is released.

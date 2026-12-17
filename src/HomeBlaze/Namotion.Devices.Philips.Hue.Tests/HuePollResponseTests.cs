@@ -125,7 +125,7 @@ public class HuePollResponseTests
     [Fact]
     public async Task WhenTheBodyDoesNotArriveWithinTheTimeout_ThenTheReadTimesOut()
     {
-        // Arrange - the timeout of the HttpClient covers only the headers, so the reader applies it to the body.
+        // Arrange - the timeout of the HttpClient covers only the headers, so the reader bounds the body with it too.
         var body = new Pipe();
         var handler = new StubHttpMessageHandler { BodyStream = body.Reader.AsStream() };
         using var httpClient = StubHttpMessageHandler.CreateClient(handler);

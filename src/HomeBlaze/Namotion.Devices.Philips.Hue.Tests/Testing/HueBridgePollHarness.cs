@@ -32,8 +32,8 @@ internal sealed class HueBridgePollHarness : IAsyncDisposable
 
     /// <summary>
     /// Creates a bridge with 40 lights, 10 rooms, 5 zones, 12 dimmer switches with 4 buttons each and 3 motion
-    /// sensors. When <paramref name="firstLightChanges"/> is set, light 1 alternates per poll between on and dimmed, on
-    /// the first poll, and off at full brightness.
+    /// sensors. When <paramref name="firstLightChanges"/> is set, light 1 is on and dimmed on odd polls and off at full
+    /// brightness on even polls.
     /// </summary>
     public static HueBridgePollHarness Create(bool firstLightChanges)
     {
