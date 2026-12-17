@@ -685,7 +685,9 @@ public partial class SunSpecDevice :
         return SourceRestart.ConfigurationChanged;
     }
 
-    // One timer per source, so a status refresh allocates nothing.
+    // Published with a full fence before the loop checks the signal, pairing with ApplyConfigurationAsync, which releases
+    // the signal before it takes the timer: either the check sees the change or the change disposes this timer. A status
+    // refresh allocates nothing; only a timer a late change disposed is replaced.
     private PeriodicTimer PublishStatusTimer()
     {
         var statusTimer = new PeriodicTimer(StatusRefreshInterval);
