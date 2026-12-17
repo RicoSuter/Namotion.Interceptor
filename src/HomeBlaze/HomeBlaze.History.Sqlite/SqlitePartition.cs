@@ -19,7 +19,8 @@ public enum PartitionInterval
 /// </summary>
 internal static class SqlitePartition
 {
-    // Stable file-name key for the partition containing the timestamp.
+    // Stable file-name key for the partition containing the timestamp. A flush calls PartitionStart and
+    // FormatKey separately instead, to group its samples by start without a string per sample.
     public static string PartitionKey(DateTimeOffset timestamp, PartitionInterval interval) =>
         FormatKey(PartitionStart(timestamp, interval), interval);
 

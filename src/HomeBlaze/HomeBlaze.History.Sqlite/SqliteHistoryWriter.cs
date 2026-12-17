@@ -29,7 +29,9 @@ internal static class SqliteHistoryWriter
     // updated after the commit, so a rolled back batch leaves no id behind.
     //
     // The insert binds through the native statement rather than SqliteCommand, which allocates a data
-    // reader, a binder per parameter and a box per value on every execution.
+    // reader, a binder per parameter and a box per value on every execution. The native step has no busy
+    // retry, so the transaction must stay immediate: BeginTransaction() issues BEGIN IMMEDIATE through
+    // SqliteCommand, whose retry waits out a lock another connection holds before any insert runs.
     public static void WritePartition(
         SqliteConnection connection, List<PendingSample> samples, Dictionary<string, InternedPath> internedPaths)
     {
