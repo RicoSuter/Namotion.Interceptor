@@ -32,10 +32,10 @@ internal sealed class HueBridgePayloads
     public int DeviceCount => 1 + _lightCount + _buttonDeviceCount + _motionSensorCount;
 
     /// <summary>
-    /// Gets the body of each polled resource path, with the first <paramref name="changedLightCount"/> lights in
-    /// the given <paramref name="variant"/> (0 or 1): on and dimmed differently.
+    /// Gets the body of each polled resource path. When <paramref name="firstLightChanged"/> is set, light 1 is on,
+    /// dimmed to 42.5 % and in another color instead of off at full brightness.
     /// </summary>
-    public Dictionary<string, byte[]> Create(int changedLightCount, int variant)
+    public Dictionary<string, byte[]> Create(bool firstLightChanged)
     {
         return new Dictionary<string, byte[]>
         {
@@ -44,7 +44,7 @@ internal sealed class HueBridgePayloads
             ["/clip/v2/resource/device"] = Write(WriteDevices),
             ["/clip/v2/resource/room"] = Write(writer => WriteGroups(writer, "room")),
             ["/clip/v2/resource/zone"] = Write(writer => WriteGroups(writer, "zone")),
-            ["/clip/v2/resource/light"] = Write(writer => WriteLights(writer, changedLightCount, variant)),
+            ["/clip/v2/resource/light"] = Write(writer => WriteLights(writer, firstLightChanged)),
             ["/clip/v2/resource/button"] = Write(WriteButtons),
             ["/clip/v2/resource/motion"] = Write(WriteMotions),
             ["/clip/v2/resource/grouped_light"] = Write(WriteGroupedLights),
@@ -223,7 +223,7 @@ internal sealed class HueBridgePayloads
         }
     }
 
-    private void WriteLights(Utf8JsonWriter writer, int changedLightCount, int variant)
+    private void WriteLights(Utf8JsonWriter writer, bool firstLightChanged)
     {
         for (var device = 1; device < FirstButtonDevice; device++)
         {
@@ -231,7 +231,7 @@ internal sealed class HueBridgePayloads
             var isPlug = model == "LOM001";
             var hasColor = model is "LCT015" or "LCA008" or "LCT012";
             var hasTemperature = hasColor || model is "LTW010" or "LTG002";
-            var isChanged = device <= changedLightCount && variant == 1;
+            var isChanged = device == 1 && firstLightChanged;
 
             writer.WriteStartObject();
             WriteHeader(writer, Id(Kind.Light, device), "/lights/" + device, Id(Kind.Device, device), "device");

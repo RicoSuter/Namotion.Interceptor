@@ -620,18 +620,17 @@ public partial class HueBridge : BackgroundService,
     {
         // Issued one at a time: 11 at once trips the bridge's rate limiter, which answers 429 with an
         // HTML error page.
-        var readers = _resourceReaders;
-        var zigbeeConnectivities = await readers.ZigbeeConnectivity.ReadAsync(httpClient, cancellationToken);
-        var devicePowers = await readers.DevicePower.ReadAsync(httpClient, cancellationToken);
-        var devices = await readers.Device.ReadAsync(httpClient, cancellationToken);
-        var rooms = await readers.Room.ReadAsync(httpClient, cancellationToken);
-        var zones = await readers.Zone.ReadAsync(httpClient, cancellationToken);
-        var lights = await readers.Light.ReadAsync(httpClient, cancellationToken);
-        var buttons = await readers.Button.ReadAsync(httpClient, cancellationToken);
-        var motions = await readers.Motion.ReadAsync(httpClient, cancellationToken);
-        var groupedLights = await readers.GroupedLight.ReadAsync(httpClient, cancellationToken);
-        var temperatures = await readers.Temperature.ReadAsync(httpClient, cancellationToken);
-        var lightLevels = await readers.LightLevel.ReadAsync(httpClient, cancellationToken);
+        var zigbeeConnectivities = await _resourceReaders.ZigbeeConnectivity.ReadAsync(httpClient, cancellationToken);
+        var devicePowers = await _resourceReaders.DevicePower.ReadAsync(httpClient, cancellationToken);
+        var devices = await _resourceReaders.Device.ReadAsync(httpClient, cancellationToken);
+        var rooms = await _resourceReaders.Room.ReadAsync(httpClient, cancellationToken);
+        var zones = await _resourceReaders.Zone.ReadAsync(httpClient, cancellationToken);
+        var lights = await _resourceReaders.Light.ReadAsync(httpClient, cancellationToken);
+        var buttons = await _resourceReaders.Button.ReadAsync(httpClient, cancellationToken);
+        var motions = await _resourceReaders.Motion.ReadAsync(httpClient, cancellationToken);
+        var groupedLights = await _resourceReaders.GroupedLight.ReadAsync(httpClient, cancellationToken);
+        var temperatures = await _resourceReaders.Temperature.ReadAsync(httpClient, cancellationToken);
+        var lightLevels = await _resourceReaders.LightLevel.ReadAsync(httpClient, cancellationToken);
 
         var existingDevices = Devices;
         var allDevices = devices

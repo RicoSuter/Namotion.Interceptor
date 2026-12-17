@@ -4,29 +4,27 @@ using System.Net.Http.Headers;
 namespace Namotion.Devices.Philips.Hue.Tests.Testing;
 
 /// <summary>
-/// Answers the polled resource paths from preallocated bodies, alternating between the variants per poll.
+/// Answers the polled resource paths from preallocated bodies: poll n gets the bodies at index (n - 1) modulo their count.
 /// </summary>
 internal sealed class FakeHueBridgeHandler : HttpMessageHandler
 {
-    private const string FirstPolledPath = "/clip/v2/resource/zigbee_connectivity";
-
-    private readonly Dictionary<string, byte[]>[] _variants;
+    private readonly Dictionary<string, byte[]>[] _bodiesPerPoll;
     private int _pollCount;
 
-    public FakeHueBridgeHandler(params Dictionary<string, byte[]>[] variants)
+    public FakeHueBridgeHandler(params Dictionary<string, byte[]>[] bodiesPerPoll)
     {
-        _variants = variants;
+        _bodiesPerPoll = bodiesPerPoll;
     }
+
+    /// <summary>
+    /// Answers the following requests with the bodies of the next poll.
+    /// </summary>
+    public void StartPoll() => _pollCount++;
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var path = request.RequestUri!.AbsolutePath;
-        if (path == FirstPolledPath)
-        {
-            _pollCount++;
-        }
-
-        var content = new ByteArrayContent(_variants[_pollCount % _variants.Length][path]);
+        var bodies = _bodiesPerPoll[(_pollCount - 1) % _bodiesPerPoll.Length];
+        var content = new ByteArrayContent(bodies[request.RequestUri!.AbsolutePath]);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {

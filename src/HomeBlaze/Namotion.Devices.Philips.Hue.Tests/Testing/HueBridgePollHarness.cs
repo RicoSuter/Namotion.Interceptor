@@ -13,12 +13,15 @@ namespace Namotion.Devices.Philips.Hue.Tests.Testing;
 internal sealed class HueBridgePollHarness : IAsyncDisposable
 {
     private readonly ServiceProvider _serviceProvider;
+    private readonly FakeHueBridgeHandler _handler;
     private readonly HttpClient _httpClient;
 
-    private HueBridgePollHarness(ServiceProvider serviceProvider, IInterceptorSubjectContext context, HueBridge bridge, HttpClient httpClient)
+    private HueBridgePollHarness(
+        ServiceProvider serviceProvider, IInterceptorSubjectContext context, HueBridge bridge, FakeHueBridgeHandler handler)
     {
         _serviceProvider = serviceProvider;
-        _httpClient = httpClient;
+        _handler = handler;
+        _httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://127.0.0.1/") };
         Context = context;
         Bridge = bridge;
     }
@@ -29,9 +32,10 @@ internal sealed class HueBridgePollHarness : IAsyncDisposable
 
     /// <summary>
     /// Creates a bridge with 40 lights, 10 rooms, 5 zones, 12 dimmer switches with 4 buttons each and 3 motion
-    /// sensors. When <paramref name="changedLightCount"/> is not 0, the first lights alternate between two states per poll.
+    /// sensors. When <paramref name="firstLightChanges"/> is set, light 1 alternates per poll between on and dimmed, on
+    /// the first poll, and off at full brightness.
     /// </summary>
-    public static HueBridgePollHarness Create(int changedLightCount)
+    public static HueBridgePollHarness Create(bool firstLightChanges)
     {
         var services = new ServiceCollection().AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         var context = SubjectContextFactory.Create(services);
@@ -42,16 +46,18 @@ internal sealed class HueBridgePollHarness : IAsyncDisposable
 
         var payloads = new HueBridgePayloads(
             lightCount: 40, roomCount: 10, zoneCount: 5, buttonDeviceCount: 12, buttonsPerDevice: 4, motionSensorCount: 3);
-        var unchanged = payloads.Create(changedLightCount, variant: 0);
-        var handler = changedLightCount == 0
-            ? new FakeHueBridgeHandler(unchanged)
-            : new FakeHueBridgeHandler(unchanged, payloads.Create(changedLightCount, variant: 1));
-        var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://127.0.0.1/") };
+        var handler = new FakeHueBridgeHandler(
+            payloads.Create(firstLightChanged: firstLightChanges),
+            payloads.Create(firstLightChanged: false));
 
-        return new HueBridgePollHarness(serviceProvider, context, bridge, httpClient);
+        return new HueBridgePollHarness(serviceProvider, context, bridge, handler);
     }
 
-    public Task PollAsync() => Bridge.PollDevicesAsync(_httpClient, CancellationToken.None);
+    public Task PollAsync()
+    {
+        _handler.StartPoll();
+        return Bridge.PollDevicesAsync(_httpClient, CancellationToken.None);
+    }
 
     public async ValueTask DisposeAsync()
     {

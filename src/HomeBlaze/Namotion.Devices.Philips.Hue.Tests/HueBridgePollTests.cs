@@ -12,7 +12,7 @@ public class HueBridgePollTests
     public async Task WhenTheBridgeIsPolled_ThenTheDevicesAndGroupsAreCreated()
     {
         // Arrange
-        await using var harness = HueBridgePollHarness.Create(changedLightCount: 0);
+        await using var harness = HueBridgePollHarness.Create(firstLightChanges: false);
 
         // Act
         await harness.PollAsync();
@@ -35,7 +35,7 @@ public class HueBridgePollTests
     public async Task WhenAPollReturnsUnchangedResources_ThenOnlyLastUpdatedChanges()
     {
         // Arrange
-        await using var harness = HueBridgePollHarness.Create(changedLightCount: 0);
+        await using var harness = HueBridgePollHarness.Create(firstLightChanges: false);
         await harness.PollAsync();
         var lights = harness.Bridge.Lights;
         var buttons = harness.Bridge.ButtonDevices.Values.First().Buttons;
@@ -59,7 +59,7 @@ public class HueBridgePollTests
     public async Task WhenALightChangesBetweenPolls_ThenItsStateAndItsGroupsAreUpdated()
     {
         // Arrange - the first poll returns light 1 on and dimmed to 42.5 %, the second one off at full brightness.
-        await using var harness = HueBridgePollHarness.Create(changedLightCount: 1);
+        await using var harness = HueBridgePollHarness.Create(firstLightChanges: true);
         await harness.PollAsync();
         var light = harness.Bridge.Lights.Values.Single(lightbulb => lightbulb.Title!.StartsWith("Light 1 "));
         var zone = harness.Bridge.Zones.Values.First(group => group.Lights.ContainsValue(light));
@@ -81,7 +81,7 @@ public class HueBridgePollTests
     {
         // Arrange - the poll reconciles state the event stream got wrong, also when the bridge's answer did not
         // change since the previous poll.
-        await using var harness = HueBridgePollHarness.Create(changedLightCount: 0);
+        await using var harness = HueBridgePollHarness.Create(firstLightChanges: false);
         await harness.PollAsync();
         var light = harness.Bridge.Lights.Values.Single(lightbulb => lightbulb.Title!.StartsWith("Light 1 "));
         Assert.False(light.IsOn);

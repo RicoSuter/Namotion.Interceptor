@@ -14,9 +14,6 @@ namespace Namotion.Devices.Philips.Hue;
 /// </remarks>
 internal sealed class HueResourceReader<T> where T : HueResource
 {
-    // The options the SDK reads its responses with.
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
-
     private readonly string _path;
     private readonly string _resourceName;
 
@@ -30,26 +27,29 @@ internal sealed class HueResourceReader<T> where T : HueResource
     }
 
     /// <summary>
-    /// Reads the resources, or throws when the bridge answered with errors and no data, or with a failure status.
+    /// Reads the resources, or throws when the bridge answered with errors and no data, with a failure status, or
+    /// without a data list, and a <see cref="TimeoutException"/> when the body does not arrive within the timeout of
+    /// the <paramref name="httpClient"/>.
     /// </summary>
     public async Task<T[]> ReadAsync(HttpClient httpClient, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        // The body is parsed from the connection into pooled buffers instead of an array of its size. The timeout of
-        // the HttpClient then covers only the headers, so it is applied to the body here.
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(httpClient.Timeout);
         using var response = await httpClient
-            .GetAsync(_path, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+            .GetAsync(_path, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.Forbidden)
         {
             throw new UnauthorizedAccessException();
         }
 
-        await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
-        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: timeout.Token).ConfigureAwait(false);
+        // The rate limiter answers with an HTML page, which would only fail as invalid JSON.
+        if (!response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType != "application/json")
+        {
+            response.EnsureSuccessStatusCode();
+        }
+
+        using var document = await ParseAsync(response, httpClient.Timeout, cancellationToken).ConfigureAwait(false);
 
         var root = document.RootElement;
         var data = root.ValueKind == JsonValueKind.Object &&
@@ -59,13 +59,37 @@ internal sealed class HueResourceReader<T> where T : HueResource
             : default;
 
         var count = data.ValueKind == JsonValueKind.Array ? data.GetArrayLength() : 0;
-        if (count == 0)
+        if (count == 0 || !response.IsSuccessStatusCode)
         {
             ThrowOnErrors(root);
         }
 
         response.EnsureSuccessStatusCode();
+        if (data.ValueKind != JsonValueKind.Array)
+        {
+            throw new InvalidOperationException($"The Hue bridge answered without a list of {_resourceName}.");
+        }
+
         return Read(data, count);
+    }
+
+    private async Task<JsonDocument> ParseAsync(HttpResponseMessage response, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        // The body is parsed from the connection into pooled buffers instead of an array of its size. The timeout of
+        // the HttpClient then covers only the headers, so it is applied to the body here.
+        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutSource.CancelAfter(timeout);
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(timeoutSource.Token).ConfigureAwait(false);
+            return await JsonDocument.ParseAsync(stream, cancellationToken: timeoutSource.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException(
+                $"The Hue bridge did not send the {_resourceName} within the HttpClient.Timeout of {timeout.TotalSeconds} seconds.",
+                exception);
+        }
     }
 
     private T[] Read(JsonElement data, int count)
@@ -91,13 +115,13 @@ internal sealed class HueResourceReader<T> where T : HueResource
     {
         if (!item.TryGetProperty("id", out var idElement) || !idElement.TryGetGuid(out var id))
         {
-            return item.Deserialize<T>(SerializerOptions)!;
+            return item.Deserialize<T>(JsonSerializerOptions.Web)!;
         }
 
         var json = JsonMarshal.GetRawUtf8Value(item);
         if (!_entries.TryGetValue(id, out var entry) || !json.SequenceEqual(entry.Json))
         {
-            entry = new Entry(json.ToArray(), item.Deserialize<T>(SerializerOptions)!);
+            entry = new Entry(json.ToArray(), item.Deserialize<T>(JsonSerializerOptions.Web)!);
         }
 
         _nextEntries[id] = entry;

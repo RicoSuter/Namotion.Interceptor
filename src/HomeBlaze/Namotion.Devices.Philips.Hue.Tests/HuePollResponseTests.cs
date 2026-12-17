@@ -1,5 +1,5 @@
+using System.IO.Pipelines;
 using System.Net;
-using System.Text.Json;
 using HueApi.Models;
 using Namotion.Devices.Philips.Hue.Tests.Testing;
 using Xunit;
@@ -104,7 +104,37 @@ public class HuePollResponseTests
         var reader = new HueResourceReader<Device>("device");
 
         // Act & Assert
-        await Assert.ThrowsAnyAsync<JsonException>(() => reader.ReadAsync(httpClient, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => reader.ReadAsync(httpClient, CancellationToken.None));
+        Assert.Equal(HttpStatusCode.TooManyRequests, exception.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhenTheBridgeAnswersWithoutData_ThenTheReadIsRejected()
+    {
+        // Arrange
+        var handler = new StubHttpMessageHandler { Body = "{}" };
+        using var httpClient = StubHttpMessageHandler.CreateClient(handler);
+        var reader = new HueResourceReader<Device>("device");
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => reader.ReadAsync(httpClient, CancellationToken.None));
+        Assert.Contains("device", exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenTheBodyDoesNotArriveWithinTheTimeout_ThenTheReadTimesOut()
+    {
+        // Arrange - the timeout of the HttpClient covers only the headers, so the reader applies it to the body.
+        var body = new Pipe();
+        var handler = new StubHttpMessageHandler { BodyStream = body.Reader.AsStream() };
+        using var httpClient = StubHttpMessageHandler.CreateClient(handler);
+        httpClient.Timeout = TimeSpan.FromMilliseconds(100);
+        var reader = new HueResourceReader<Device>("device");
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<TimeoutException>(() => reader.ReadAsync(httpClient, CancellationToken.None));
+        Assert.Contains("device", exception.Message);
     }
 
     [Fact]
