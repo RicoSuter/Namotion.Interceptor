@@ -16,30 +16,36 @@ internal sealed class HueResourceReader<T> where T : HueResource
 {
     private readonly string _path;
     private readonly string _resourceName;
+    private readonly TimeProvider _timeProvider;
 
     private Dictionary<Guid, Entry> _entries = [];
     private Dictionary<Guid, Entry> _nextEntries = [];
 
-    public HueResourceReader(string resourceName)
+    public HueResourceReader(string resourceName, TimeProvider timeProvider)
     {
         _resourceName = resourceName;
         _path = "clip/v2/resource/" + resourceName;
+        _timeProvider = timeProvider;
     }
 
     /// <summary>
-    /// Reads the resources, or throws when the bridge answered with errors and no data, with a failure status, or
-    /// without a data list, an <see cref="UnauthorizedAccessException"/> when the bridge refuses the application key,
-    /// and a <see cref="TimeoutException"/> when the whole response does not arrive within the timeout of the
-    /// <paramref name="httpClient"/>.
+    /// Reads the resources.
     /// </summary>
+    /// <exception cref="UnauthorizedAccessException">The bridge refuses the application key.</exception>
+    /// <exception cref="InvalidOperationException">The bridge answers with errors and no data, or without a data list.</exception>
+    /// <exception cref="HttpRequestException">The bridge answers with a failure status and no errors.</exception>
+    /// <exception cref="TimeoutException">
+    /// The body does not arrive within the timeout of the <paramref name="httpClient"/>, counted from the request. A
+    /// timeout before the headers arrive is thrown by the <paramref name="httpClient"/> itself.
+    /// </exception>
     public async Task<T[]> ReadAsync(HttpClient httpClient, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         // The body is parsed from the connection into pooled buffers instead of an array of its size, so the timeout
         // of the HttpClient covers only the headers. This deadline, started with the request, also bounds the body.
-        using var deadlineSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadlineSource.CancelAfter(httpClient.Timeout);
+        using var deadline = new CancellationTokenSource(httpClient.Timeout, _timeProvider);
+        using var deadlineSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
 
         using var response = await httpClient
             .GetAsync(_path, HttpCompletionOption.ResponseHeadersRead, cancellationToken)

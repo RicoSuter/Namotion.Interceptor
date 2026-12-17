@@ -1,15 +1,18 @@
 using System.IO.Pipelines;
 using System.Net;
+using System.Text.Json;
 using HueApi.Models;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.Philips.Hue.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Philips.Hue.Tests;
 
-public class HuePollResponseTests
+public class HueResourceReaderTests
 {
     private const string FirstDevice = """{"id":"00000001-0000-4000-8000-000000000001","type":"device","metadata":{"name":"Kitchen"},"product_data":{"model_id":"LCT015"}}""";
     private const string SecondDevice = """{"id":"00000001-0000-4000-8000-000000000002","type":"device","metadata":{"name":"Hall"},"product_data":{"model_id":"LWA001"}}""";
+    private const string InvalidSecondDevice = """{"id":"00000001-0000-4000-8000-000000000002","type":"device","metadata":"invalid","product_data":{"model_id":"LWA001"}}""";
 
     [Fact]
     public async Task WhenTheBridgeReturnsErrorsInsteadOfData_ThenTheReadIsRejected()
@@ -21,7 +24,7 @@ public class HuePollResponseTests
             Body = """{"errors":[{"description":"Rate limit exceeded"}],"data":[]}"""
         };
         using var httpClient = StubHttpMessageHandler.CreateClient(handler);
-        var reader = new HueResourceReader<Device>("device");
+        var reader = new HueResourceReader<Device>("device", TimeProvider.System);
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -36,7 +39,7 @@ public class HuePollResponseTests
         // Arrange
         var handler = new StubHttpMessageHandler { Body = $$"""{"errors":[],"data":[{{FirstDevice}},{{SecondDevice}}]}""" };
         using var httpClient = StubHttpMessageHandler.CreateClient(handler);
-        var reader = new HueResourceReader<Device>("device");
+        var reader = new HueResourceReader<Device>("device", TimeProvider.System);
 
         // Act
         var devices = await reader.ReadAsync(httpClient, CancellationToken.None);
@@ -54,7 +57,7 @@ public class HuePollResponseTests
         // own a reason to discard a poll that carried usable data.
         var handler = new StubHttpMessageHandler { Body = $$"""{"errors":[{"description":"Partial failure"}],"data":[{{FirstDevice}}]}""" };
         using var httpClient = StubHttpMessageHandler.CreateClient(handler);
-        var reader = new HueResourceReader<Device>("device");
+        var reader = new HueResourceReader<Device>("device", TimeProvider.System);
 
         // Act
         var devices = await reader.ReadAsync(httpClient, CancellationToken.None);
@@ -69,7 +72,7 @@ public class HuePollResponseTests
         // Arrange - a bridge with nothing of a given resource type is a legitimate answer.
         var handler = new StubHttpMessageHandler { Body = """{"errors":[],"data":[]}""" };
         using var httpClient = StubHttpMessageHandler.CreateClient(handler);
-        var reader = new HueResourceReader<Device>("device");
+        var reader = new HueResourceReader<Device>("device", TimeProvider.System);
 
         // Act
         var devices = await reader.ReadAsync(httpClient, CancellationToken.None);
@@ -84,7 +87,7 @@ public class HuePollResponseTests
         // Arrange
         var handler = new StubHttpMessageHandler { StatusCode = HttpStatusCode.InternalServerError, Body = """{"errors":[],"data":[]}""" };
         using var httpClient = StubHttpMessageHandler.CreateClient(handler);
-        var reader = new HueResourceReader<Device>("device");
+        var reader = new HueResourceReader<Device>("device", TimeProvider.System);
 
         // Act & Assert
         await Assert.ThrowsAsync<HttpRequestException>(() => reader.ReadAsync(httpClient, CancellationToken.None));
@@ -101,7 +104,7 @@ public class HuePollResponseTests
             MediaType = "text/html"
         };
         using var httpClient = StubHttpMessageHandler.CreateClient(handler);
-        var reader = new HueResourceReader<Device>("device");
+        var reader = new HueResourceReader<Device>("device", TimeProvider.System);
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<HttpRequestException>(() => reader.ReadAsync(httpClient, CancellationToken.None));
@@ -114,7 +117,7 @@ public class HuePollResponseTests
         // Arrange
         var handler = new StubHttpMessageHandler { Body = "{}" };
         using var httpClient = StubHttpMessageHandler.CreateClient(handler);
-        var reader = new HueResourceReader<Device>("device");
+        var reader = new HueResourceReader<Device>("device", TimeProvider.System);
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -126,14 +129,18 @@ public class HuePollResponseTests
     public async Task WhenTheBodyDoesNotArriveWithinTheTimeout_ThenTheReadTimesOut()
     {
         // Arrange - the timeout of the HttpClient covers only the headers, so the reader bounds the body with it too.
+        var timeProvider = new FakeTimeProvider();
         var body = new Pipe();
         var handler = new StubHttpMessageHandler { BodyStream = body.Reader.AsStream() };
         using var httpClient = StubHttpMessageHandler.CreateClient(handler);
-        httpClient.Timeout = TimeSpan.FromSeconds(1);
-        var reader = new HueResourceReader<Device>("device");
+        var reader = new HueResourceReader<Device>("device", timeProvider);
 
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<TimeoutException>(() => reader.ReadAsync(httpClient, CancellationToken.None));
+        // Act
+        var read = reader.ReadAsync(httpClient, CancellationToken.None);
+        timeProvider.Advance(httpClient.Timeout);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<TimeoutException>(() => read);
         Assert.Contains("device", exception.Message);
     }
 
@@ -143,7 +150,7 @@ public class HuePollResponseTests
         // Arrange
         var handler = new StubHttpMessageHandler { StatusCode = HttpStatusCode.Forbidden };
         using var httpClient = StubHttpMessageHandler.CreateClient(handler);
-        var reader = new HueResourceReader<Device>("device");
+        var reader = new HueResourceReader<Device>("device", TimeProvider.System);
 
         // Act & Assert
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => reader.ReadAsync(httpClient, CancellationToken.None));
@@ -155,7 +162,7 @@ public class HuePollResponseTests
         // Arrange
         var handler = new StubHttpMessageHandler { Body = $$"""{"errors":[],"data":[{{FirstDevice}},{{SecondDevice}}]}""" };
         using var httpClient = StubHttpMessageHandler.CreateClient(handler);
-        var reader = new HueResourceReader<Device>("device");
+        var reader = new HueResourceReader<Device>("device", TimeProvider.System);
         var first = await reader.ReadAsync(httpClient, CancellationToken.None);
         handler.Body = $$"""{"errors":[],"data":[{{FirstDevice}},{{SecondDevice.Replace("Hall", "Hallway")}}]}""";
 
@@ -174,7 +181,7 @@ public class HuePollResponseTests
         // Arrange - a removed item is dropped from the cache, so it does not keep its resource alive.
         var handler = new StubHttpMessageHandler { Body = $$"""{"errors":[],"data":[{{FirstDevice}}]}""" };
         using var httpClient = StubHttpMessageHandler.CreateClient(handler);
-        var reader = new HueResourceReader<Device>("device");
+        var reader = new HueResourceReader<Device>("device", TimeProvider.System);
         var first = await reader.ReadAsync(httpClient, CancellationToken.None);
         handler.Body = """{"errors":[],"data":[]}""";
         await reader.ReadAsync(httpClient, CancellationToken.None);
@@ -185,5 +192,43 @@ public class HuePollResponseTests
 
         // Assert
         Assert.NotSame(first[0], third[0]);
+    }
+
+    [Fact]
+    public async Task WhenAReadFails_ThenTheNextReadReusesTheResourcesOfThePreviousRead()
+    {
+        // Arrange - the second read fails after it has read the first item, which must not replace the cache.
+        var handler = new StubHttpMessageHandler { Body = $$"""{"errors":[],"data":[{{FirstDevice}},{{SecondDevice}}]}""" };
+        using var httpClient = StubHttpMessageHandler.CreateClient(handler);
+        var reader = new HueResourceReader<Device>("device", TimeProvider.System);
+        var first = await reader.ReadAsync(httpClient, CancellationToken.None);
+        handler.Body = $$"""{"errors":[],"data":[{{FirstDevice}},{{InvalidSecondDevice}}]}""";
+        await Assert.ThrowsAsync<JsonException>(() => reader.ReadAsync(httpClient, CancellationToken.None));
+        handler.Body = $$"""{"errors":[],"data":[{{FirstDevice}},{{SecondDevice}}]}""";
+
+        // Act
+        var third = await reader.ReadAsync(httpClient, CancellationToken.None);
+
+        // Assert
+        Assert.Same(first[0], third[0]);
+        Assert.Same(first[1], third[1]);
+    }
+
+    [Fact]
+    public async Task WhenItemsAreReordered_ThenTheirResourcesAreReused()
+    {
+        // Arrange
+        var handler = new StubHttpMessageHandler { Body = $$"""{"errors":[],"data":[{{FirstDevice}},{{SecondDevice}}]}""" };
+        using var httpClient = StubHttpMessageHandler.CreateClient(handler);
+        var reader = new HueResourceReader<Device>("device", TimeProvider.System);
+        var first = await reader.ReadAsync(httpClient, CancellationToken.None);
+        handler.Body = $$"""{"errors":[],"data":[{{SecondDevice}},{{FirstDevice}}]}""";
+
+        // Act
+        var second = await reader.ReadAsync(httpClient, CancellationToken.None);
+
+        // Assert
+        Assert.Same(first[0], second[1]);
+        Assert.Same(first[1], second[0]);
     }
 }

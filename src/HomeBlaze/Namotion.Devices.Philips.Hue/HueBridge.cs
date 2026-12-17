@@ -86,7 +86,7 @@ public partial class HueBridge : BackgroundService,
     private LocalHueApi? _client;
 
     // Used only by the polling loop, one poll at a time.
-    private readonly HueResourceReaders _resourceReaders = new();
+    private readonly HueResourceReaders _resourceReaders;
 
     internal HueDevice[] Devices { get; set; }
 
@@ -188,6 +188,7 @@ public partial class HueBridge : BackgroundService,
         _createIdentityHandler = createIdentityHandler;
         _createLocators = createLocators;
         _timeProvider = timeProvider;
+        _resourceReaders = new HueResourceReaders(timeProvider);
 
         // The event stream carries state changes; this poll only reconciles the device set, so it is
         // deliberately slow.
