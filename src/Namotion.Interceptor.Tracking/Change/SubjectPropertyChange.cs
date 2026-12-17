@@ -104,6 +104,16 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
             revision);
     }
 
+    /// <summary>
+    /// Reads the value the property had before this change.
+    /// </summary>
+    /// <remarks>
+    /// A value reads as the type the change was created with and as <see cref="object"/>. A non-null
+    /// <c>decimal?</c>, <c>DateTimeOffset?</c> or <c>Guid?</c> also reads as its underlying type, and a
+    /// value of those underlying types as its nullable form. For any other type, such as an interface the
+    /// value implements, read it as <see cref="object"/> and cast.
+    /// </remarks>
+    /// <exception cref="InvalidCastException">The value does not read as <typeparamref name="TValue"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public TValue GetOldValue<TValue>()
     {
@@ -115,6 +125,10 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
         return value;
     }
 
+    /// <summary>
+    /// Reads the value this change wrote, by the rules of <see cref="GetOldValue{TValue}"/>.
+    /// </summary>
+    /// <exception cref="InvalidCastException">The value does not read as <typeparamref name="TValue"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public TValue GetNewValue<TValue>()
     {
@@ -165,10 +179,18 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
             $"and cannot be cast to '{typeof(TValue).FullName}'.");
     }
 
+    /// <summary>
+    /// Reads the value the property had before this change, by the rules of <see cref="GetOldValue{TValue}"/>.
+    /// </summary>
+    /// <returns><c>false</c> where <see cref="GetOldValue{TValue}"/> would throw.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetOldValue<TValue>(out TValue value) =>
         TryGetValue(_oldValueStorage, _oldBoxedHolder, out value);
 
+    /// <summary>
+    /// Reads the value this change wrote, by the rules of <see cref="GetOldValue{TValue}"/>.
+    /// </summary>
+    /// <returns><c>false</c> where <see cref="GetNewValue{TValue}"/> would throw.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetNewValue<TValue>(out TValue value) =>
         TryGetValue(_newValueStorage, _newBoxedHolder, out value);
