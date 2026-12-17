@@ -279,6 +279,114 @@ public class SubjectPropertyChangeTests
         Assert.Null(change.GetNewValue<decimal?>());
     }
 
+    [Fact]
+    public void WhenCreatedWithWideNullables_ThenTheyReadAsNullableAsObjectAndAsUnderlyingType()
+    {
+        // decimal?, DateTimeOffset? and Guid? exceed the inline size only by their HasValue flag, so they
+        // are stored inline as their boxed form: the underlying value or null.
+
+        // Act & Assert
+        AssertWideNullableRoundTrip<decimal>(123.456m, -7.5m);
+        AssertWideNullableRoundTrip(
+            new DateTimeOffset(2026, 12, 17, 10, 30, 0, TimeSpan.FromHours(1)),
+            new DateTimeOffset(2026, 12, 17, 10, 30, 0, TimeSpan.FromHours(-5)));
+        AssertWideNullableRoundTrip(Guid.NewGuid(), Guid.NewGuid());
+    }
+
+    private void AssertWideNullableRoundTrip<T>(T first, T second) where T : struct
+    {
+        var bothValues = SubjectPropertyChange.Create<T?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, first, second);
+        var oldNull = SubjectPropertyChange.Create<T?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, null, second);
+        var bothNull = SubjectPropertyChange.Create<T?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, null, null);
+
+        Assert.Equal(first, bothValues.GetOldValue<T?>());
+        Assert.Equal(second, bothValues.GetNewValue<T?>());
+        Assert.Equal(first, bothValues.GetOldValue<T>());
+        Assert.Equal(second, Assert.IsType<T>(bothValues.GetNewValue<object?>()));
+
+        Assert.Null(oldNull.GetOldValue<T?>());
+        Assert.Null(oldNull.GetOldValue<object?>());
+        Assert.False(oldNull.TryGetOldValue<T>(out _));
+        Assert.Throws<InvalidCastException>(() => oldNull.GetOldValue<T>());
+        Assert.Equal(second, oldNull.GetNewValue<T?>());
+
+        Assert.Null(bothNull.GetOldValue<T?>());
+        Assert.Null(bothNull.GetNewValue<T?>());
+
+        var rollback = oldNull.ToRollbackChange();
+        Assert.Equal(second, rollback.GetOldValue<T?>());
+        Assert.Null(rollback.GetNewValue<T?>());
+
+        var merged = oldNull.MergeWithNewer(bothValues);
+        Assert.Null(merged.GetOldValue<T?>());
+        Assert.Equal(second, merged.GetNewValue<T?>());
+    }
+
+    [Fact]
+    public void WhenReadingNullableDecimalAsMismatchingType_ThenThrows()
+    {
+        // Arrange
+        var change = SubjectPropertyChange.Create<decimal?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1.5m, null);
+
+        // Act & Assert
+        Assert.Throws<InvalidCastException>(() => change.GetOldValue<int>());
+        Assert.Throws<InvalidCastException>(() => change.GetOldValue<double?>());
+        Assert.Throws<InvalidCastException>(() => change.GetOldValue<string>());
+        Assert.Throws<InvalidCastException>(() => change.GetNewValue<decimal>());
+        Assert.False(change.TryGetOldValue<Guid?>(out _));
+
+        // Only the exact type, its nullable form and object read a stored value, not an interface it implements.
+        Assert.Throws<InvalidCastException>(() => change.GetOldValue<IComparable>());
+        Assert.IsAssignableFrom<IComparable>(change.GetOldValue<object>());
+    }
+
+    [Fact]
+    public void WhenCreatingAndReadingWideNullables_ThenNothingIsAllocated()
+    {
+        // Arrange
+        decimal? oldDecimal = 1.5m;
+        decimal? newDecimal = null;
+        DateTimeOffset? newTimestamp = DateTimeOffset.UnixEpoch;
+        Guid? newGuid = Guid.Empty;
+        var accumulator = 0m;
+        void Run(int iterations)
+        {
+            for (var i = 0; i < iterations; i++)
+            {
+                var decimalChange = SubjectPropertyChange.Create(
+                    _property, ChangeOrigin.Local, _changedTimestamp, null, oldDecimal, newDecimal);
+                var timestampChange = SubjectPropertyChange.Create<DateTimeOffset?>(
+                    _property, ChangeOrigin.Local, _changedTimestamp, null, null, newTimestamp);
+                var guidChange = SubjectPropertyChange.Create<Guid?>(
+                    _property, ChangeOrigin.Local, _changedTimestamp, null, null, newGuid);
+                accumulator += decimalChange.GetOldValue<decimal?>()!.Value
+                    + (decimalChange.GetNewValue<decimal?>() ?? 1m)
+                    + timestampChange.GetNewValue<DateTimeOffset?>()!.Value.Offset.Hours
+                    + (guidChange.GetOldValue<Guid?>() is null ? 1 : 0);
+            }
+        }
+
+        Run(100);
+
+        // Act: a GC from a parallel test can make the runtime rebuild a trimmed cache, which allocates once
+        // in whichever round it falls into; only an allocation in every round comes from the change.
+        var allocated = long.MaxValue;
+        for (var round = 0; round < 3 && allocated > 0; round++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            Run(1000);
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        // Assert
+        Assert.NotEqual(0m, accumulator);
+        Assert.Equal(0L, allocated);
+    }
+
     private struct SmallCustomStruct
     {
         public int Value1;

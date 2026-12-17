@@ -62,10 +62,8 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
     {
         // Fast path: small ref-free value types stored inline - zero allocations. Structs containing
         // references (e.g. ImmutableArray<T>) must be excluded: inline storage is not GC-scanned, so a
-        // contained reference could dangle. All checks fold to JIT-time constants (zero-cost guard).
-        if (typeof(TValue).IsValueType &&
-            !RuntimeHelpers.IsReferenceOrContainsReferences<TValue>() &&
-            Unsafe.SizeOf<TValue>() <= InlineValueStorage.MaxSize)
+        // contained reference could dangle. The check folds to a JIT-time constant (zero-cost guard).
+        if (InlineValueStorage.CanStore<TValue>())
         {
             return new SubjectPropertyChange(
                 property,
@@ -228,23 +226,18 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
             return true;
         }
 
+        // No inline storage was used: the value is null (a null string or a null wide nullable), which
+        // reads as any type that admits null, as a boxed holder's null does.
+        if (storage.StoredType == null)
+        {
+            value = default!;
+            return default(TValue) is null;
+        }
+
         // Support casting to object (will box the value)
         if (typeof(TValue) == typeof(object))
         {
-            // If no inline storage was used, this was a null string/reference
-            if (storage.StoredType == null)
-            {
-                value = default!;
-                return true;
-            }
             value = (TValue)storage.GetValueBoxed()!;
-            return true;
-        }
-
-        // Handle null strings: no inline storage was used
-        if (typeof(TValue) == typeof(string) && storage.StoredType == null)
-        {
-            value = default!;
             return true;
         }
 

@@ -22,14 +22,38 @@ internal readonly struct InlineValueStorage
 
     public Type? StoredType => _storedType;
 
+    /// <summary>
+    /// Whether <see cref="Create{TValue}"/> accepts <typeparamref name="TValue"/>. Folds to a JIT-time constant.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool CanStore<TValue>() =>
+        IsWideNullable<TValue>() ||
+        (typeof(TValue).IsValueType &&
+         !RuntimeHelpers.IsReferenceOrContainsReferences<TValue>() &&
+         Unsafe.SizeOf<TValue>() <= MaxSize);
+
+    // Nullables of 16-byte types exceed MaxSize only by their HasValue flag. They are stored as boxing
+    // would: a non-null value as its underlying value, null as empty storage (StoredType null). The
+    // (T?)(object?) casts in Create fold away for a matching TValue; taking the address of the parameter
+    // instead would cost every other TValue a stack copy.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsWideNullable<TValue>() =>
+        typeof(TValue) == typeof(decimal?) ||
+        typeof(TValue) == typeof(DateTimeOffset?) ||
+        typeof(TValue) == typeof(Guid?);
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static InlineValueStorage Create<TValue>(TValue value)
     {
+        if (typeof(TValue) == typeof(decimal?)) return CreateFromNullable((decimal?)(object?)value);
+        if (typeof(TValue) == typeof(DateTimeOffset?)) return CreateFromNullable((DateTimeOffset?)(object?)value);
+        if (typeof(TValue) == typeof(Guid?)) return CreateFromNullable((Guid?)(object?)value);
+
         // Memory-safety invariants: no references, neither TValue itself nor contained ones (the long
         // fields below are not GC-scanned, so a hidden reference could dangle), and SizeOf <= MaxSize
         // (a larger write would overwrite the GC-tracked Type field at offset 16). Such types belong in
         // BoxedValueHolder. The IsValueType leg is redundant with IsReferenceOrContainsReferences and
-        // kept for symmetry with the caller's predicate. All checks fold to JIT constants: valid types
+        // kept for symmetry with CanStore. All checks fold to JIT constants: valid types
         // pay nothing, an invalid caller fails fast in every configuration.
         if (!typeof(TValue).IsValueType ||
             RuntimeHelpers.IsReferenceOrContainsReferences<TValue>() ||
@@ -47,9 +71,32 @@ internal readonly struct InlineValueStorage
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetValue<TValue>(out TValue value)
     {
+        if (typeof(TValue) == typeof(decimal?)) return TryGetAsNullable<decimal, TValue>(out value);
+        if (typeof(TValue) == typeof(DateTimeOffset?)) return TryGetAsNullable<DateTimeOffset, TValue>(out value);
+        if (typeof(TValue) == typeof(Guid?)) return TryGetAsNullable<Guid, TValue>(out value);
+
         if (_storedType == typeof(TValue))
         {
             value = Unsafe.ReadUnaligned<TValue>(ref Unsafe.As<long, byte>(ref Unsafe.AsRef(in _valueData0)));
+            return true;
+        }
+
+        value = default!;
+        return false;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static InlineValueStorage CreateFromNullable<T>(T? value) where T : struct =>
+        value.HasValue ? Create(value.GetValueOrDefault()) : default;
+
+    // Reads a non-null value of T as T?; null (empty storage) is left to the caller's null handling.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryGetAsNullable<T, TValue>(out TValue value) where T : struct
+    {
+        if (TryGetValue(out T underlying))
+        {
+            T? nullable = underlying;
+            value = Unsafe.As<T?, TValue>(ref nullable);
             return true;
         }
 
