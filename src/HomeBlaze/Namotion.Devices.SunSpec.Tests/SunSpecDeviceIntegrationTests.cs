@@ -727,6 +727,34 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
+    public async Task WhenTheStatusTimerIsDisposedWithoutAPendingChange_ThenTheSourceKeepsRunning()
+    {
+        // Arrange: each source start logs the invalid file before its status loop publishes a timer, and the status never
+        // refreshes, so only the disposal ends the status loop's wait.
+        using var definitions = new TemporaryDefinitionsFolder();
+        definitions.WriteBlockFile("broken.json", "{ not json");
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        var logger = new StallingLogger<SunSpecDevice>("broken.json");
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.ModelDefinitionsPath = definitions.ModelsDirectory;
+            device.StatusRefreshInterval = Timeout.InfiniteTimeSpan;
+        }, logger);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetInverter(host.Device)?.W == 1500m && host.Device.HasStatusTimer, WaitTimeout, message: "The inverter should be read.");
+        var startCount = logger.Count;
+
+        // Act: a change whose signal was consumed elsewhere disposes the timer with no signal pending.
+        host.Device.DisposeStatusTimer();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.HasStatusTimer, WaitTimeout, message: "The status loop should publish a replacement timer, which the next change disposes.");
+        Assert.Equal(startCount, logger.Count);
+    }
+
+    [Fact]
     public async Task WhenRefusedAfterADiscovery_ThenTheStatusNamesTheNextAttempt()
     {
         // Arrange

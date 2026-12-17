@@ -221,6 +221,11 @@ public partial class SunSpecDevice :
     /// </summary>
     internal int DiscoveryCount => Volatile.Read(ref _discoveryCount);
 
+    /// <summary>
+    /// Gets whether the status loop published a status refresh timer that no configuration change disposed yet.
+    /// </summary>
+    internal bool HasStatusTimer => Volatile.Read(ref _statusTimer) is not null;
+
     [Configuration]
     public partial string Name { get; set; }
 
@@ -406,10 +411,22 @@ public partial class SunSpecDevice :
             // The device is disposed, so there is no source left to restart.
         }
 
-        // Exchanged after the release, so either the status loop sees the signal before it waits or its wait ends. An
-        // exchange delayed past a restart disposes the next source's timer, which that loop replaces.
-        Interlocked.Exchange(ref _statusTimer, null)?.Dispose();
+        // After the release, so either the status loop sees the signal before it waits or its wait ends. A call delayed
+        // past a restart disposes the next source's timer, which that loop replaces.
+        DisposeStatusTimer();
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Ends the status loop's current wait, after which the loop checks for a configuration change.
+    /// </summary>
+    internal void DisposeStatusTimer()
+    {
+        if (Interlocked.Exchange(ref _statusTimer, null) is { } statusTimer)
+        {
+            // Disposing completes the loop's wait inline, which would run the loop and a source restart on the caller.
+            ThreadPool.UnsafeQueueUserWorkItem(static timer => timer.Dispose(), statusTimer, preferLocal: false);
+        }
     }
 
     /// <summary>
@@ -687,7 +704,8 @@ public partial class SunSpecDevice :
 
     // Published with a full fence before the loop checks the signal, pairing with ApplyConfigurationAsync, which releases
     // the signal before it takes the timer: either the check sees the change or the change disposes this timer. A status
-    // refresh allocates nothing; only a timer a late change disposed is replaced.
+    // refresh allocates nothing; a timer a change disposed is replaced before the loop checks the signal, and the
+    // replacement is dropped at once when that signal is still pending.
     private PeriodicTimer PublishStatusTimer()
     {
         var statusTimer = new PeriodicTimer(StatusRefreshInterval);
