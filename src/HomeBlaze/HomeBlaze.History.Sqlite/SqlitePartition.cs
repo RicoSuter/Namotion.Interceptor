@@ -20,22 +20,31 @@ public enum PartitionInterval
 internal static class SqlitePartition
 {
     // Stable file-name key for the partition containing the timestamp.
+    public static string PartitionKey(DateTimeOffset timestamp, PartitionInterval interval) =>
+        FormatKey(PartitionStart(timestamp, interval), interval);
+
+    // The UTC start of the partition containing the timestamp: its day, its ISO week's Monday or its
+    // month's first day.
+    public static DateTime PartitionStart(DateTimeOffset timestamp, PartitionInterval interval)
+    {
+        var date = timestamp.UtcDateTime.Date;
+        return interval switch
+        {
+            PartitionInterval.Daily => date,
+            PartitionInterval.Monthly => new DateTime(date.Year, date.Month, 1, 0, 0, 0, DateTimeKind.Utc),
+            _ => date.AddDays(-(((int)date.DayOfWeek + 6) % 7)) // Weekly: ISO-week-anchored on Monday
+        };
+    }
+
+    // The key of the partition starting at a PartitionStart result.
     //
     // Formatted with the invariant culture, matching how the keys are parsed back. An interpolated
     // string formats through the current culture, so under a non-Gregorian default calendar (th-TH,
     // ar-SA) the file names carried a different era's year than the reader expected: every query
     // returned nothing while coverage still claimed the range, and the sweep either never deleted the
     // files or deleted all of them at once.
-    public static string PartitionKey(DateTimeOffset timestamp, PartitionInterval interval)
-    {
-        var utc = timestamp.ToUniversalTime();
-        return interval switch
-        {
-            PartitionInterval.Daily => utc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            PartitionInterval.Monthly => utc.ToString("yyyy-MM", CultureInfo.InvariantCulture),
-            _ => WeeklyKey(utc) // Weekly: ISO-week-anchored on Monday
-        };
-    }
+    public static string FormatKey(DateTime start, PartitionInterval interval) =>
+        start.ToString(interval == PartitionInterval.Monthly ? "yyyy-MM" : "yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     // Returns true when the key is a valid partition key under any interval. Used to filter out
     // non-partition database files in the same directory (for example the metadata database).
@@ -94,12 +103,4 @@ internal static class SqlitePartition
         DateTimeOffset.MaxValue - value < TimeSpan.FromDays(days)
             ? DateTimeOffset.MaxValue
             : value.AddDays(days);
-
-    private static string WeeklyKey(DateTimeOffset utc)
-    {
-        var date = utc.Date;
-        var deltaToMonday = ((int)date.DayOfWeek + 6) % 7; // Monday=0
-        var monday = date.AddDays(-deltaToMonday);
-        return monday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    }
 }
