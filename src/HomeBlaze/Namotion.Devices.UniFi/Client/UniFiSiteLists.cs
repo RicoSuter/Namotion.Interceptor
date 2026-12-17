@@ -13,8 +13,8 @@ namespace Namotion.Devices.UniFi.Client;
 /// <remarks>The site URL comes from <see cref="GetSiteUrl"/>.</remarks>
 internal static class UniFiSiteLists
 {
-    // The builders of a poll are created from a URL below it: a builder reached through UniFiConnection.Api expands its
-    // URL template on every request, which allocates a string per character.
+    // The list and detail requests of a poll create their builders from a URL below it: a builder reached through
+    // UniFiConnection.Api expands its URL template on every request, which allocates a string per character.
     /// <returns>The URL below which the official API endpoints of the site are, without a trailing slash.</returns>
     internal static string GetSiteUrl(UniFiConnection connection, Guid siteId) => $"{connection.ApiUrl}/sites/{siteId}";
 
