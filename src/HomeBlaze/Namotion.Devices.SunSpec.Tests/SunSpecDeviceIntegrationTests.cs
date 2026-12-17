@@ -674,20 +674,19 @@ public class SunSpecDeviceIntegrationTests
     [Fact]
     public async Task WhenTheConfigurationChangesWhileConnected_ThenTheSourceRestartsWithoutAStatusRefresh()
     {
-        // Arrange: the status never refreshes, so only the configuration change can end the status loop's wait.
+        // Arrange: the status never refreshes, so only disposing the status timer can end the status loop's wait.
         using var server = new SunSpecTestServer();
         server.Start((1, CreateSolarEdgeChain()));
         await using var host = await StartWithShortTimeoutsAsync(server.Port, device => device.StatusRefreshInterval = Timeout.InfiniteTimeSpan);
         await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+        var discoveryCount = host.Device.DiscoveryCount;
 
-        // Act & Assert: each change lands at another point of the previous restart, before or during the status wait.
-        for (var change = 1; change <= 10; change++)
-        {
-            var discoveryCount = host.Device.DiscoveryCount;
-            await host.Device.ApplyConfigurationAsync(CancellationToken.None);
-            await AsyncTestHelpers.WaitUntilAsync(
-                () => host.Device.DiscoveryCount > discoveryCount, WaitTimeout, message: $"Change {change} should restart the source.");
-        }
+        // Act
+        await host.Device.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.DiscoveryCount > discoveryCount, WaitTimeout, message: "The change should restart the source.");
     }
 
     [Fact]

@@ -171,9 +171,10 @@ public partial class SunSpecDevice :
     internal TimeSpan ReconnectBackOffDelay => TimeSpan.FromTicks(Volatile.Read(ref _reconnectBackOffDelayTicks));
 
     /// <summary>
-    /// Gets or sets how often the status loop mirrors the source diagnostics, in real time; decoupled from the polling
-    /// interval so a (re)connect or a lost connection shows within a second. Only tests change it.
+    /// Gets or sets how often the status loop mirrors the source diagnostics, in real time: positive or
+    /// <see cref="Timeout.InfiniteTimeSpan"/>, read when a source starts. Only tests change it.
     /// </summary>
+    // Decoupled from the polling interval so a (re)connect or a lost connection shows within a second.
     internal TimeSpan StatusRefreshInterval { get; set; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
@@ -405,7 +406,8 @@ public partial class SunSpecDevice :
             // The device is disposed, so there is no source left to restart.
         }
 
-        // Exchanged after the release, so either the status loop sees the signal before it waits or its wait ends.
+        // Exchanged after the release, so either the status loop sees the signal before it waits or its wait ends. An
+        // exchange delayed past a restart disposes the next source's timer, which that loop replaces.
         Interlocked.Exchange(ref _statusTimer, null)?.Dispose();
         return Task.CompletedTask;
     }
@@ -628,55 +630,67 @@ public partial class SunSpecDevice :
         // not appear to restart.
         var isKeepingStatus = isPlannedRediscovery;
 
-        // One timer for the source's lifetime, so a refresh allocates nothing.
-        using var statusTimer = new PeriodicTimer(StatusRefreshInterval);
-        Interlocked.Exchange(ref _statusTimer, statusTimer);
-        while (!stoppingToken.IsCancellationRequested)
+        var statusTimer = PublishStatusTimer();
+        try
         {
-            var diagnostics = source.Diagnostics;
-            var isOperational = diagnostics.IsOperational == true;
-            isKeepingStatus &= !isOperational && diagnostics.LastError is null;
-            if (!isKeepingStatus)
+            // A change signaled before the timer was published did not dispose it, so the signal is checked before each wait.
+            while (!stoppingToken.IsCancellationRequested && !await WaitForConfigurationChangeAsync(TimeSpan.Zero, stoppingToken).ConfigureAwait(false))
             {
-                UpdateStatus(diagnostics);
-            }
+                var diagnostics = source.Diagnostics;
+                var isOperational = diagnostics.IsOperational == true;
+                isKeepingStatus &= !isOperational && diagnostics.LastError is null;
+                if (!isKeepingStatus)
+                {
+                    UpdateStatus(diagnostics);
+                }
 
-            ObservePolledData(diagnostics.Polling.LastPollTime);
-            ResetReconnectBackOffOncePolled(diagnostics);
-            if (HasSourceFailed(diagnostics))
-            {
-                return SourceRestart.Unreachable;
-            }
+                ObservePolledData(diagnostics.Polling.LastPollTime);
+                ResetReconnectBackOffOncePolled(diagnostics);
+                if (HasSourceFailed(diagnostics))
+                {
+                    return SourceRestart.Unreachable;
+                }
 
-            // Values are only cleared while no source exists, so a source that cannot deliver ends: one that keeps
-            // retrying an invalid mapping, or a connected one whose requests all fail, such as a gateway whose device is offline.
-            if (HasSourceDeliveredNoData(sourceStartTimestamp, valueExpiry))
-            {
-                _logger.LogDebug("SunSpec device {HostAddress} delivered no data for {Seconds} seconds; ending the connection to clear its values.", hostAddress, valueExpiry.TotalSeconds);
-                return SourceRestart.NoData;
-            }
+                // Values are only cleared while no source exists, so a source that cannot deliver ends: one that keeps
+                // retrying an invalid mapping, or a connected one whose requests all fail, such as a gateway whose device is offline.
+                if (HasSourceDeliveredNoData(sourceStartTimestamp, valueExpiry))
+                {
+                    _logger.LogDebug("SunSpec device {HostAddress} delivered no data for {Seconds} seconds; ending the connection to clear its values.", hostAddress, valueExpiry.TotalSeconds);
+                    return SourceRestart.NoData;
+                }
 
-            if (HasChainChanged(hostAddress))
-            {
-                return SourceRestart.ChainChanged;
-            }
+                if (HasChainChanged(hostAddress))
+                {
+                    return SourceRestart.ChainChanged;
+                }
 
-            if (IsRediscoveryDue(hostAddress, isOperational))
-            {
-                return SourceRestart.Rediscovery;
-            }
+                if (IsRediscoveryDue(hostAddress, isOperational))
+                {
+                    return SourceRestart.Rediscovery;
+                }
 
-            // A change signaled before the timer was published did not dispose it; one signaled since ends the wait.
-            if (await WaitForConfigurationChangeAsync(TimeSpan.Zero, stoppingToken).ConfigureAwait(false) ||
-                !await statusTimer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
-            {
-                break;
+                if (!await statusTimer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+                {
+                    // Disposed by a change, whose signal the loop condition consumes, or late by a change whose signal an
+                    // earlier source already consumed, after which this source keeps refreshing.
+                    statusTimer = PublishStatusTimer();
+                }
             }
         }
+        finally
+        {
+            statusTimer.Dispose();
+        }
 
-        // Consumes the signal of a change that disposed the timer.
-        await WaitForConfigurationChangeAsync(TimeSpan.Zero, stoppingToken).ConfigureAwait(false);
         return SourceRestart.ConfigurationChanged;
+    }
+
+    // One timer per source, so a status refresh allocates nothing.
+    private PeriodicTimer PublishStatusTimer()
+    {
+        var statusTimer = new PeriodicTimer(StatusRefreshInterval);
+        Interlocked.Exchange(ref _statusTimer, statusTimer);
+        return statusTimer;
     }
 
     /// <summary>
@@ -864,11 +878,8 @@ public partial class SunSpecDevice :
         {
             foreach (var device in unit.Devices)
             {
-                if (FindChangedModel(device) is { } model)
+                if (HasAnyModelChanged(device, hostAddress, unit.UnitId))
                 {
-                    _logger.LogWarning(
-                        "SunSpec device {HostAddress} unit {UnitId} reports model {PolledModelId} at {Address} instead of {ModelId}; discovering its model chain again.",
-                        hostAddress, unit.UnitId, model.ModelIdRegister, model.BaseAddress, model.ModelId);
                     return true;
                 }
             }
@@ -878,26 +889,36 @@ public partial class SunSpecDevice :
     }
 
     // Loops instead of GetModels, which allocates on every status refresh.
-    private static ISunSpecModel? FindChangedModel(SunSpecLogicalDevice device)
+    private bool HasAnyModelChanged(SunSpecLogicalDevice device, string hostAddress, byte unitId)
     {
-        if (device.Common is { } common && HasModelIdChanged(common))
+        if (device.Common is { } common && HasModelChanged(common, hostAddress, unitId))
         {
-            return common;
+            return true;
         }
 
         foreach (var model in device.Models)
         {
-            if (HasModelIdChanged(model))
+            if (HasModelChanged(model, hostAddress, unitId))
             {
-                return model;
+                return true;
             }
         }
 
-        return null;
+        return false;
+    }
 
+    private bool HasModelChanged(ISunSpecModel model, string hostAddress, byte unitId)
+    {
         // A device that is starting may answer with zeros for a moment, which is no chain change.
-        static bool HasModelIdChanged(ISunSpecModel model)
-            => model.ModelIdRegister is { } polledModelId && polledModelId != 0 && polledModelId != model.ModelId;
+        if (model.ModelIdRegister is not { } polledModelId || polledModelId == 0 || polledModelId == model.ModelId)
+        {
+            return false;
+        }
+
+        _logger.LogWarning(
+            "SunSpec device {HostAddress} unit {UnitId} reports model {PolledModelId} at {Address} instead of {ModelId}; discovering its model chain again.",
+            hostAddress, unitId, polledModelId, model.BaseAddress, model.ModelId);
+        return true;
     }
 
     private static string? JoinMessages(params string?[] messages)
