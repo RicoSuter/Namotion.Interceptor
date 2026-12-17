@@ -56,24 +56,17 @@ public partial class HueGroup :
 
     [Derived]
     [State]
-    public string? Color
-    {
-        get
-        {
-            GetUniformColorLight(out var color);
-            return color;
-        }
-    }
+    public string? Color => GetUniformColorLight().Color;
 
     [Derived]
     [State]
-    public decimal? ColorTemperature => GetUniformColorLight(out _)?.ColorTemperature;
+    public decimal? ColorTemperature => GetUniformColorLight().Light?.ColorTemperature;
 
     [Derived]
     [State]
     public decimal? Brightness =>
         (decimal?)GroupedLight?.Dimming?.Brightness / 100m ??
-        GetUniformColorLight(out _)?.Brightness;
+        GetUniformColorLight().Light?.Brightness;
 
     public HueGroup(HueResource group, GroupedLight? groupedLight, HueLightbulb[] lights, HueBridge bridge)
     {
@@ -120,12 +113,12 @@ public partial class HueGroup :
     }
 
     /// <summary>
-    /// Gets the first light and its color when all lights have the same color, else null and a null color.
+    /// Gets the first light and its color when all lights have the same color, else a null light and color.
     /// </summary>
-    private HueLightbulb? GetUniformColorLight(out string? color)
+    private (HueLightbulb? Light, string? Color) GetUniformColorLight()
     {
         HueLightbulb? first = null;
-        color = null;
+        string? color = null;
 
         // Stopping at the first mismatch is safe: the dependencies are recorded again on every recalculation,
         // and the result only changes when one of the lights read so far changes.
@@ -139,12 +132,11 @@ public partial class HueGroup :
             }
             else if (lightColor != color)
             {
-                color = null;
-                return null;
+                return (null, null);
             }
         }
 
-        return first;
+        return (first, color);
     }
 
     [Operation]

@@ -785,7 +785,7 @@ public partial class HueBridge : BackgroundService,
     /// <summary>
     /// Gets whether a room or zone holds the light, either as a device or as a light service.
     /// </summary>
-    private static bool IsGroupChild(HueLightbulb light, List<ResourceIdentifier> children)
+    internal static bool IsGroupChild(HueLightbulb light, List<ResourceIdentifier> children)
     {
         foreach (var child in children)
         {
