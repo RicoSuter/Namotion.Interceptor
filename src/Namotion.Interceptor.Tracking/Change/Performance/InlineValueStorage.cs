@@ -87,6 +87,7 @@ internal readonly struct InlineValueStorage
         value.HasValue ? Create(value.GetValueOrDefault()) : default;
 
     // Reads a non-null value of T as T?; null (empty storage) is left to the caller's null handling.
+    // Callers must pass TValue == T?: the Unsafe.As reinterprets without a check.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool TryGetAsNullable<T, TValue>(out TValue value) where T : struct
     {

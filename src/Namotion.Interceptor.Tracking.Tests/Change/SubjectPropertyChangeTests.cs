@@ -345,7 +345,7 @@ public class SubjectPropertyChangeTests
     }
 
     [Fact]
-    public void WhenReadingNullStringAsOtherNullableType_ThenReturnsNull()
+    public void WhenReadingNullStringAsOtherType_ThenNullableTargetsReadNullAndNonNullableThrows()
     {
         // Arrange
         var change = SubjectPropertyChange.Create<string?>(
@@ -1047,8 +1047,9 @@ public class SubjectPropertyChangeTests
     public void WhenConvertedToRollbackChange_ThenValuesKeepTheirDeclaredStorageType()
     {
         // Arrange: moving the storage rather than re-boxing through object means a rollback refuses a
-        // narrower type exactly as the change it inverts does. A nullable stores its own type inline,
-        // so int? does not read back as int on either of them.
+        // narrower type exactly as the change it inverts does. int? stores its own type inline, so it
+        // does not read back as int on either of them (the wide nullables decimal?, DateTimeOffset? and
+        // Guid? are stored unwrapped and do).
         var change = SubjectPropertyChange.Create<int?>(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1, 2);
 
