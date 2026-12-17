@@ -8,7 +8,7 @@ namespace Namotion.Devices.UniFi.Client;
 /// <summary>
 /// Reads the detail endpoints of one item of a site.
 /// </summary>
-/// <remarks>The site URL is the <see cref="UniFiConnection.ApiUrl"/> followed by <c>/sites/{siteId}</c>.</remarks>
+/// <remarks>The site URL comes from <see cref="UniFiSiteLists.GetSiteUrl"/>.</remarks>
 internal static class UniFiSiteDetails
 {
     internal static Task<AdoptedDeviceDetails?> ReadDeviceAsync(UniFiConnection connection, string siteUrl, Guid deviceId, CancellationToken cancellationToken) =>

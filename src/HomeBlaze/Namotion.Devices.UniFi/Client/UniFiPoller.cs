@@ -21,7 +21,7 @@ internal static class UniFiPoller
     /// </summary>
     internal static async Task<UniFiSnapshot> PollAsync(UniFiConnection connection, UniFiSite site, CancellationToken cancellationToken)
     {
-        var siteUrl = $"{connection.ApiUrl}/sites/{site.Id}";
+        var siteUrl = UniFiSiteLists.GetSiteUrl(connection, site.Id);
 
         var versionTask = connection.GetApplicationVersionAsync(cancellationToken);
         var clientsTask = UniFiSiteLists.ReadClientsAsync(connection, siteUrl, cancellationToken);

@@ -8,8 +8,8 @@ namespace Namotion.Devices.UniFi.Client;
 /// passphrase, and fails a redirect answer, which the generated client would otherwise treat as an empty success.
 /// Reads every response body completely before returning it, within the token the caller passes, and fails a body
 /// larger than <see cref="MaxBodySize"/> with a <see cref="UniFiResponseException"/>. A request with
-/// <see cref="IsBodyStreamed"/> gets its body unread instead: the caller reads it through <see cref="ReadBodyAsync"/>
-/// within its own timeout.
+/// <see cref="IsBodyStreamed"/> gets its body unread instead: the caller opens it with <see cref="OpenBodyAsync"/> and
+/// reads it within its own timeout.
 /// </summary>
 internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : DelegatingHandler(innerHandler)
 {
@@ -17,7 +17,7 @@ internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : Delegati
     internal const int MaxBodySize = 32 * 1024 * 1024;
 
     /// <summary>
-    /// Set on a request whose body the caller streams through <see cref="ReadBodyAsync"/>, so the handler does not buffer it.
+    /// Set on a request whose body the caller opens with <see cref="OpenBodyAsync"/>, so the handler does not buffer it.
     /// </summary>
     internal static readonly HttpRequestOptionsKey<bool> IsBodyStreamed = new(nameof(IsBodyStreamed));
 
@@ -43,7 +43,7 @@ internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : Delegati
     /// fails with a <see cref="UniFiResponseException"/>; the caller bounds the time the read takes.
     /// </summary>
     /// <exception cref="UniFiResponseException">The response states a length larger than <see cref="MaxBodySize"/>.</exception>
-    internal static async Task<Stream> ReadBodyAsync(HttpResponseMessage response, string endpoint, CancellationToken cancellationToken)
+    internal static async Task<Stream> OpenBodyAsync(HttpResponseMessage response, string endpoint, CancellationToken cancellationToken)
     {
         if (response.Content.Headers.ContentLength > MaxBodySize)
         {

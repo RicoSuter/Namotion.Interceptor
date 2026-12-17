@@ -114,22 +114,30 @@ internal sealed class UniFiInternalApi(
         request.Headers.Add(UniFiConnection.ApiKeyHeader, apiKey);
         request.Options.Set(GetOnlyHandler.IsBodyStreamed, true);
 
-        // The client's timeout ends with the headers of a streamed body, so this one bounds the whole request.
+        // The client's timeout ends with the headers of a streamed body, so this one bounds the whole request. It starts
+        // first, so the client reports its expiry as a plain cancellation, which the catch turns back into a timeout.
         using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutSource.CancelAfter(httpClient.Timeout);
-        using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutSource.Token);
-        if (!response.IsSuccessStatusCode)
+        try
         {
-            throw new UniFiResponseException(endpoint, (int)response.StatusCode, null);
-        }
+            using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutSource.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new UniFiResponseException(endpoint, (int)response.StatusCode, null);
+            }
 
-        await using var stream = await GetOnlyHandler.ReadBodyAsync(response, endpoint, timeoutSource.Token);
-        var body = await JsonSerializer.DeserializeAsync(stream, typeInfo, timeoutSource.Token);
-        if (body?.Meta?.ResultCode != "ok" || body.Data is null)
+            await using var stream = await GetOnlyHandler.OpenBodyAsync(response, endpoint, timeoutSource.Token);
+            var body = await JsonSerializer.DeserializeAsync(stream, typeInfo, timeoutSource.Token);
+            if (body?.Meta?.ResultCode != "ok" || body.Data is null)
+            {
+                throw new UniFiResponseException(endpoint, null, null, detail: "The response does not report success.");
+            }
+
+            return body.Data;
+        }
+        catch (OperationCanceledException exception) when (timeoutSource.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            throw new UniFiResponseException(endpoint, null, null, detail: "The response does not report success.");
+            throw new TimeoutException($"The request did not complete within {httpClient.Timeout.TotalSeconds} s.", exception);
         }
-
-        return body.Data;
     }
 }

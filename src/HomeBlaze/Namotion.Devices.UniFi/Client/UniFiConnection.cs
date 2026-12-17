@@ -56,8 +56,6 @@ internal sealed class UniFiConnection : IDisposable
     /// <summary>
     /// The URL below which the version 1 endpoints of the official API are, without a trailing slash.
     /// </summary>
-    // The requests of a poll create their builders from a URL below it: a builder reached through Api expands its URL
-    // template on every request, which allocates a string per character.
     internal string ApiUrl { get; }
 
     /// <summary>The adapter of <see cref="Api"/>, for a builder created from a URL below <see cref="ApiUrl"/>.</summary>

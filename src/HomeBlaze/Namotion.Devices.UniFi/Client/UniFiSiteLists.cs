@@ -10,9 +10,14 @@ namespace Namotion.Devices.UniFi.Client;
 /// <summary>
 /// Reads the list endpoints of one site completely, page by page.
 /// </summary>
-/// <remarks>The site URL is the <see cref="UniFiConnection.ApiUrl"/> followed by <c>/sites/{siteId}</c>.</remarks>
+/// <remarks>The site URL comes from <see cref="GetSiteUrl"/>.</remarks>
 internal static class UniFiSiteLists
 {
+    // The builders of a poll are created from a URL below it: a builder reached through UniFiConnection.Api expands its
+    // URL template on every request, which allocates a string per character.
+    /// <returns>The URL below which the official API endpoints of the site are, without a trailing slash.</returns>
+    internal static string GetSiteUrl(UniFiConnection connection, Guid siteId) => $"{connection.ApiUrl}/sites/{siteId}";
+
     internal static Task<IReadOnlyList<ClientOverview>> ReadClientsAsync(UniFiConnection connection, string siteUrl, CancellationToken cancellationToken) =>
         connection.ReadAllPagesAsync<ClientOverview>("clients", async (offset, limit, token) =>
         {

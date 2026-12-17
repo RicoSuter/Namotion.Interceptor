@@ -279,6 +279,36 @@ public class UniFiInternalApiTests
         Assert.Equal(-47, GetClient(snapshot, WifiClientMac).SignalStrength);
     }
 
+    [Fact]
+    public async Task WhenAnInternalResponseBodyStalls_ThenTheReadFailsWithATimeout()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler().StallBody(Fixtures.InternalDevicesPath);
+        using var connection = Fixtures.CreateConnection(handler, requestTimeout: TimeSpan.FromSeconds(1));
+
+        // Act
+        var read = await connection.Internal.ReadDevicesAsync(Fixtures.Site.InternalReference, CancellationToken.None).AsTask().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Null(read.Items);
+        Assert.IsType<TimeoutException>(read.Failure);
+    }
+
+    [Fact]
+    public async Task WhenAnInternalListIsRead_ThenItsBodyIsStreamedWithoutBuffering()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler().StreamOnlyBody(Fixtures.InternalDevicesPath, "stat-device.json");
+        using var connection = Fixtures.CreateConnection(handler);
+
+        // Act
+        var read = await connection.Internal.ReadDevicesAsync(Fixtures.Site.InternalReference, CancellationToken.None);
+
+        // Assert
+        Assert.Null(read.Failure);
+        Assert.NotEmpty(read.Items!);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
