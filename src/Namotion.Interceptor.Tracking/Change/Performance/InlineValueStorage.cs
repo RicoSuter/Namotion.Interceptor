@@ -27,37 +27,34 @@ internal readonly struct InlineValueStorage
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool CanStore<TValue>() =>
-        IsWideNullable<TValue>() ||
-        (typeof(TValue).IsValueType &&
-         !RuntimeHelpers.IsReferenceOrContainsReferences<TValue>() &&
-         Unsafe.SizeOf<TValue>() <= MaxSize);
-
-    // Nullables of 16-byte types exceed MaxSize only by their HasValue flag. They are stored as boxing
-    // would: a non-null value as its underlying value, null as empty storage (StoredType null). The
-    // (T?)(object?) casts in Create fold away for a matching TValue; taking the address of the parameter
-    // instead would cost every other TValue a stack copy.
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool IsWideNullable<TValue>() =>
         typeof(TValue) == typeof(decimal?) ||
         typeof(TValue) == typeof(DateTimeOffset?) ||
-        typeof(TValue) == typeof(Guid?);
+        typeof(TValue) == typeof(Guid?) ||
+        FitsInline<TValue>();
+
+    // Memory-safety invariants for a raw write: no references, neither TValue itself nor contained ones
+    // (the long fields are not GC-scanned, so a hidden reference could dangle), and SizeOf <= MaxSize
+    // (a larger write would overwrite the GC-tracked Type field at offset 16).
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool FitsInline<TValue>() =>
+        typeof(TValue).IsValueType &&
+        !RuntimeHelpers.IsReferenceOrContainsReferences<TValue>() &&
+        Unsafe.SizeOf<TValue>() <= MaxSize;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static InlineValueStorage Create<TValue>(TValue value)
     {
+        // Nullables of 16-byte types exceed MaxSize only by their HasValue flag. They are stored as boxing
+        // would: a non-null value as its underlying value, null as empty storage (StoredType null). The
+        // (T?)(object?) casts fold away for a matching TValue; Unsafe.As on the parameter instead would
+        // cost every other TValue a stack copy.
         if (typeof(TValue) == typeof(decimal?)) return CreateFromNullable((decimal?)(object?)value);
         if (typeof(TValue) == typeof(DateTimeOffset?)) return CreateFromNullable((DateTimeOffset?)(object?)value);
         if (typeof(TValue) == typeof(Guid?)) return CreateFromNullable((Guid?)(object?)value);
 
-        // Memory-safety invariants: no references, neither TValue itself nor contained ones (the long
-        // fields below are not GC-scanned, so a hidden reference could dangle), and SizeOf <= MaxSize
-        // (a larger write would overwrite the GC-tracked Type field at offset 16). Such types belong in
-        // BoxedValueHolder. The IsValueType leg is redundant with IsReferenceOrContainsReferences and
-        // kept for symmetry with CanStore. All checks fold to JIT constants: valid types
-        // pay nothing, an invalid caller fails fast in every configuration.
-        if (!typeof(TValue).IsValueType ||
-            RuntimeHelpers.IsReferenceOrContainsReferences<TValue>() ||
-            Unsafe.SizeOf<TValue>() > MaxSize)
+        // Other types belong in BoxedValueHolder. The check folds to a JIT constant: valid types pay
+        // nothing, an invalid caller fails fast in every configuration.
+        if (!FitsInline<TValue>())
         {
             ThrowUnsupportedType<TValue>();
         }

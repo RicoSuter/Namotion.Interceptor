@@ -60,9 +60,8 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
         TValue newValue,
         long revision = 0)
     {
-        // Fast path: small ref-free value types stored inline - zero allocations. Structs containing
-        // references (e.g. ImmutableArray<T>) must be excluded: inline storage is not GC-scanned, so a
-        // contained reference could dangle. The check folds to a JIT-time constant (zero-cost guard).
+        // Fast path: types InlineValueStorage holds (small ref-free value types and the wide nullables it
+        // unwraps) - zero allocations. The check folds to a JIT-time constant (zero-cost guard).
         if (InlineValueStorage.CanStore<TValue>())
         {
             return new SubjectPropertyChange(

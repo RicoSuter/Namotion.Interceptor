@@ -263,23 +263,6 @@ public class SubjectPropertyChangeTests
     }
 
     [Fact]
-    public void WhenCreatedWithNullableDecimal_ThenStoresAndRetrievesCorrectly()
-    {
-        // Arrange
-        decimal? oldValue = 123.456m;
-        decimal? newValue = null;
-
-        // Act
-        var change = SubjectPropertyChange.Create(
-            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp,
-            oldValue, newValue);
-
-        // Assert
-        Assert.Equal(oldValue, change.GetOldValue<decimal?>());
-        Assert.Null(change.GetNewValue<decimal?>());
-    }
-
-    [Fact]
     public void WhenCreatedWithWideNullables_ThenTheyReadAsNullableAsObjectAndAsUnderlyingType()
     {
         // decimal?, DateTimeOffset? and Guid? exceed the inline size only by their HasValue flag, so they
@@ -295,6 +278,7 @@ public class SubjectPropertyChangeTests
 
     private void AssertWideNullableRoundTrip<T>(T first, T second) where T : struct
     {
+        // Arrange
         var bothValues = SubjectPropertyChange.Create<T?>(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, first, second);
         var oldNull = SubjectPropertyChange.Create<T?>(
@@ -302,10 +286,18 @@ public class SubjectPropertyChangeTests
         var bothNull = SubjectPropertyChange.Create<T?>(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, null, null);
 
+        // Act
+        var rollback = oldNull.ToRollbackChange();
+        var merged = oldNull.MergeWithNewer(bothValues);
+
+        // Assert
         Assert.Equal(first, bothValues.GetOldValue<T?>());
         Assert.Equal(second, bothValues.GetNewValue<T?>());
         Assert.Equal(first, bothValues.GetOldValue<T>());
         Assert.Equal(second, Assert.IsType<T>(bothValues.GetNewValue<object?>()));
+
+        // Only the exact type, its nullable form and object read a stored value, not an interface it implements.
+        Assert.Throws<InvalidCastException>(() => bothValues.GetOldValue<IComparable>());
 
         Assert.Null(oldNull.GetOldValue<T?>());
         Assert.Null(oldNull.GetOldValue<object?>());
@@ -316,11 +308,9 @@ public class SubjectPropertyChangeTests
         Assert.Null(bothNull.GetOldValue<T?>());
         Assert.Null(bothNull.GetNewValue<T?>());
 
-        var rollback = oldNull.ToRollbackChange();
         Assert.Equal(second, rollback.GetOldValue<T?>());
         Assert.Null(rollback.GetNewValue<T?>());
 
-        var merged = oldNull.MergeWithNewer(bothValues);
         Assert.Null(merged.GetOldValue<T?>());
         Assert.Equal(second, merged.GetNewValue<T?>());
     }
@@ -338,10 +328,33 @@ public class SubjectPropertyChangeTests
         Assert.Throws<InvalidCastException>(() => change.GetOldValue<string>());
         Assert.Throws<InvalidCastException>(() => change.GetNewValue<decimal>());
         Assert.False(change.TryGetOldValue<Guid?>(out _));
+    }
 
-        // Only the exact type, its nullable form and object read a stored value, not an interface it implements.
-        Assert.Throws<InvalidCastException>(() => change.GetOldValue<IComparable>());
-        Assert.IsAssignableFrom<IComparable>(change.GetOldValue<object>());
+    [Fact]
+    public void WhenReadingDecimalAsNullableDecimal_ThenReturnsValue()
+    {
+        // Arrange
+        var change = SubjectPropertyChange.Create(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1.5m, 2m);
+
+        // Act
+        var oldValue = change.GetOldValue<decimal?>();
+
+        // Assert
+        Assert.Equal(1.5m, oldValue);
+    }
+
+    [Fact]
+    public void WhenReadingNullStringAsOtherNullableType_ThenReturnsNull()
+    {
+        // Arrange
+        var change = SubjectPropertyChange.Create<string?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, null, "x");
+
+        // Act & Assert
+        Assert.Null(change.GetOldValue<int?>());
+        Assert.Null(change.GetOldValue<Uri>());
+        Assert.Throws<InvalidCastException>(() => change.GetOldValue<int>());
     }
 
     [Fact]
