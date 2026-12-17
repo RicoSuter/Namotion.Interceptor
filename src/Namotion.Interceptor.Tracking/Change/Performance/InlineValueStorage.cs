@@ -6,7 +6,9 @@ using System.Runtime.InteropServices;
 namespace Namotion.Interceptor.Tracking.Change.Performance;
 
 /// <summary>
-/// Inline storage for small value types (primitives, small structs) to avoid boxing.
+/// Inline storage for small value types (primitives, small structs) to avoid boxing. decimal?,
+/// DateTimeOffset? and Guid? are stored as their underlying value, null as empty storage
+/// (<see cref="StoredType"/> null).
 /// Uses unsafe code to store values directly in the struct without heap allocation.
 /// </summary>
 [StructLayout(LayoutKind.Explicit)]

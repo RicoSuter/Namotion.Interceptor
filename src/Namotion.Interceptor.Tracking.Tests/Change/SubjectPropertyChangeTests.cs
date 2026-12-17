@@ -331,17 +331,27 @@ public class SubjectPropertyChangeTests
     }
 
     [Fact]
-    public void WhenReadingDecimalAsNullableDecimal_ThenReturnsValue()
+    public void WhenReadingWideValuesAsTheirNullableForm_ThenReturnsValue()
     {
         // Arrange
-        var change = SubjectPropertyChange.Create(
+        var timestamp = new DateTimeOffset(2026, 12, 17, 10, 30, 0, TimeSpan.FromHours(1));
+        var guid = Guid.NewGuid();
+        var decimalChange = SubjectPropertyChange.Create(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1.5m, 2m);
+        var timestampChange = SubjectPropertyChange.Create(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, timestamp, timestamp);
+        var guidChange = SubjectPropertyChange.Create(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, guid, guid);
 
         // Act
-        var oldValue = change.GetOldValue<decimal?>();
+        var oldDecimal = decimalChange.GetOldValue<decimal?>();
+        var oldTimestamp = timestampChange.GetOldValue<DateTimeOffset?>();
+        var oldGuid = guidChange.GetOldValue<Guid?>();
 
         // Assert
-        Assert.Equal(1.5m, oldValue);
+        Assert.Equal(1.5m, oldDecimal);
+        Assert.Equal(timestamp, oldTimestamp);
+        Assert.Equal(guid, oldGuid);
     }
 
     [Fact]
