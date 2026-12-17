@@ -678,7 +678,8 @@ public class SunSpecDeviceIntegrationTests
         using var server = new SunSpecTestServer();
         server.Start((1, CreateSolarEdgeChain()));
         await using var host = await StartWithShortTimeoutsAsync(server.Port, device => device.StatusRefreshInterval = Timeout.InfiniteTimeSpan);
-        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetInverter(host.Device)?.W == 1500m && host.Device.HasStatusTimer, WaitTimeout, message: "The inverter should be read.");
         var discoveryCount = host.Device.DiscoveryCount;
 
         // Act
