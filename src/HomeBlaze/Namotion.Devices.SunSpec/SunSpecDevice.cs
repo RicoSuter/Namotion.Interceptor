@@ -172,7 +172,7 @@ public partial class SunSpecDevice :
 
     /// <summary>
     /// Gets or sets how often the status loop mirrors the source diagnostics, in real time: positive or
-    /// <see cref="Timeout.InfiniteTimeSpan"/>, read when a source starts. Only tests change it.
+    /// <see cref="Timeout.InfiniteTimeSpan"/>, read whenever the status loop creates its timer. Only tests change it.
     /// </summary>
     // Decoupled from the polling interval so a (re)connect or a lost connection shows within a second.
     internal TimeSpan StatusRefreshInterval { get; set; } = TimeSpan.FromSeconds(1);
@@ -222,7 +222,8 @@ public partial class SunSpecDevice :
     internal int DiscoveryCount => Volatile.Read(ref _discoveryCount);
 
     /// <summary>
-    /// Gets whether the status loop published a status refresh timer that no configuration change disposed yet.
+    /// Gets whether a status loop published a status refresh timer that no configuration change took yet. Meaningful only
+    /// while a source runs: an ended loop leaves its disposed timer published.
     /// </summary>
     internal bool HasStatusTimer => Volatile.Read(ref _statusTimer) is not null;
 
@@ -688,8 +689,8 @@ public partial class SunSpecDevice :
 
                 if (!await statusTimer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
                 {
-                    // Disposed by a change: the loop condition consumes its signal if one is pending; otherwise the
-                    // signal was consumed elsewhere and this source keeps refreshing.
+                    // Disposed by a change: the replacement is published before the loop condition checks the signal, which
+                    // ends the loop if one is pending; otherwise the signal was consumed elsewhere and this source keeps refreshing.
                     statusTimer = PublishStatusTimer();
                 }
             }
