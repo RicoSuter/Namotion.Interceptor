@@ -266,10 +266,12 @@
 
     // HistoryChartPlot is internal, which markup cannot name.
     private readonly RenderFragment _plot;
+    private HistoryChartPlot? _plotComponent;
 
     private Task<IJSObjectReference>? _module;
     private IJSObjectReference? _plotAlignment;
     private ElementReference? _alignedLines;
+    private HistoryChartPlot? _alignedPlot;
     private bool _alignsBands;
 
     // Incremented by every alignment, so one that a later one superseded while its script ran disposes its handle.
@@ -467,6 +469,7 @@
         builder.AddComponentParameter(3, nameof(HistoryChartPlot.ChartLabels), ShowAxes ? _barLabels : []);
         builder.AddComponentParameter(4, nameof(HistoryChartPlot.SeriesClicked), _plotSeriesClicked);
         builder.AddComponentParameter(5, nameof(HistoryChartPlot.TooltipTemplate), Data is { IsBars: true } ? _barTooltip : null);
+        builder.AddComponentReferenceCapture(6, plot => _plotComponent = (HistoryChartPlot)plot);
         builder.CloseComponent();
     }
 
@@ -593,17 +596,19 @@
 
         // Every drawn plot is followed, so the view shows it once it is placed. Only bands below lines follow the plot area.
         var alignsBands = Data is { Bands.Count: > 0 };
-        if ((lines?.Id != _alignedLines?.Id || alignsBands != _alignsBands) && !_isDisposed)
+        var plot = lines is null ? null : _plotComponent;
+        if ((lines?.Id != _alignedLines?.Id || plot != _alignedPlot || alignsBands != _alignsBands) && !_isDisposed)
         {
             _alignedLines = lines;
+            _alignedPlot = plot;
             _alignsBands = alignsBands;
-            await FollowPlotAsync(lines, alignsBands);
+            await FollowPlotAsync(lines, plot, alignsBands);
         }
     }
 
     // Marks the view ready once the plot is placed and follows the plot area in the margins of the bands, see
     // HistoryChartView.razor.js.
-    private async Task FollowPlotAsync(ElementReference? lines, bool alignsBands)
+    private async Task FollowPlotAsync(ElementReference? lines, HistoryChartPlot? plot, bool alignsBands)
     {
         var generation = ++_alignmentGeneration;
         var previous = _plotAlignment;
@@ -623,7 +628,7 @@
                 }
                 else
                 {
-                    alignment = await module.InvokeAsync<IJSObjectReference>("followPlot", element, alignsBands);
+                    alignment = await module.InvokeAsync<IJSObjectReference>("followPlot", element, alignsBands, plot?.Reference);
                 }
             }
 
