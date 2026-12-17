@@ -671,8 +671,8 @@ public partial class SunSpecDevice :
 
                 if (!await statusTimer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
                 {
-                    // Disposed by a change, whose signal the loop condition consumes, or late by a change whose signal an
-                    // earlier source already consumed, after which this source keeps refreshing.
+                    // Disposed by a change: the loop condition consumes its signal if one is pending; otherwise the
+                    // signal was consumed elsewhere and this source keeps refreshing.
                     statusTimer = PublishStatusTimer();
                 }
             }
