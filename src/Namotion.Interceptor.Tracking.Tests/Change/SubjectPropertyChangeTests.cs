@@ -304,6 +304,8 @@ public class SubjectPropertyChangeTests
 
         Assert.Null(oldNull.GetOldValue<T?>());
         Assert.Null(oldNull.GetOldValue<object?>());
+        Assert.Null(oldNull.GetOldValue<string>());
+        Assert.Null(oldNull.GetOldValue<int?>());
         Assert.False(oldNull.TryGetOldValue<T>(out _));
         Assert.Throws<InvalidCastException>(() => oldNull.GetOldValue<T>());
         Assert.Equal(second, oldNull.GetNewValue<T?>());
