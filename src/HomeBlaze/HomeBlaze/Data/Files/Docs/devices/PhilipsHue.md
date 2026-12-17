@@ -170,7 +170,7 @@ The Hue Bridge publishes real-time updates via Server-Sent Events (SSE). The `Hu
 
 ### Polling Cycle
 
-As a backup to the event stream, a full state refresh runs every 60 seconds. This catches any updates that may have been missed by the event stream (e.g., during brief disconnections). Its eleven resource requests are issued one at a time rather than concurrently, because the bridge rate limits a burst and answers the excess with a 429 and an HTML error page. A resource the bridge returns unchanged since the previous poll is not deserialized or written to its device again. An answer with a failure status, with errors in place of data, or without a data list fails the poll rather than reading as a bridge without devices.
+As a backup to the event stream, a full state refresh runs every 60 seconds. This catches any updates that may have been missed by the event stream (e.g., during brief disconnections). Its eleven resource requests are issued one at a time rather than concurrently, because the bridge rate limits a burst and answers the excess with a 429 and an HTML error page. A resource the bridge returns unchanged since the previous poll is not deserialized again and, unless the event stream changed it since, raises no change. An answer with a failure status, with errors in place of data, or without a data list fails the poll rather than reading as a bridge without devices.
 
 ## Resilience
 

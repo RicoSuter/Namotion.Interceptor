@@ -4,6 +4,7 @@ using System.Text.Json;
 using HueApi.Models;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.Philips.Hue.Tests.Testing;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Philips.Hue.Tests;
@@ -140,8 +141,26 @@ public class HueResourceReaderTests
         timeProvider.Advance(httpClient.Timeout);
 
         // Assert
-        var exception = await Assert.ThrowsAsync<TimeoutException>(() => read);
+        var exception = await Assert.ThrowsAsync<TimeoutException>(() => read.WaitAsync(TestTimeouts.Default));
         Assert.Contains("device", exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenTheCallerCancelsWhileTheBodyIsRead_ThenTheReadIsCanceled()
+    {
+        // Arrange - a shutdown or reconnect must not read as a timeout, which the polling loop counts as a failure.
+        var body = new Pipe();
+        var handler = new StubHttpMessageHandler { BodyStream = body.Reader.AsStream() };
+        using var httpClient = StubHttpMessageHandler.CreateClient(handler);
+        using var cancellation = new CancellationTokenSource();
+        var reader = new HueResourceReader<Device>("device", TimeProvider.System);
+
+        // Act
+        var read = reader.ReadAsync(httpClient, cancellation.Token);
+        await cancellation.CancelAsync();
+
+        // Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read.WaitAsync(TestTimeouts.Default));
     }
 
     [Fact]

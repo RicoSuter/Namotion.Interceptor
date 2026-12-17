@@ -7,7 +7,7 @@ namespace Namotion.Devices.Philips.Hue;
 
 /// <summary>
 /// Reads all resources of one type from the bridge. An item whose JSON is unchanged since the previous read returns
-/// the instance deserialized then, so that it is neither deserialized nor written to the model again.
+/// the instance deserialized then, so that it is not deserialized again and writing it again is no change.
 /// </summary>
 /// <remarks>
 /// The returned resources are shared with later reads: callers must not change them. Not thread-safe: one poll at a time.
