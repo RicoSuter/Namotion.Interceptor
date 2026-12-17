@@ -73,7 +73,11 @@ public partial class HueButtonDevice : HueDevice,
             }
         }
 
-        Buttons = newButtons;
+        // A new array of the same buttons is a structural write.
+        if (!oldButtons.AsSpan().SequenceEqual(newButtons))
+        {
+            Buttons = newButtons;
+        }
 
         return this;
     }

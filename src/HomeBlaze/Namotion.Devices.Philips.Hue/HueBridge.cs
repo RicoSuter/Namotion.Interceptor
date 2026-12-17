@@ -738,7 +738,7 @@ public partial class HueBridge : BackgroundService,
                 var groupedLight = groupedLights.Data.SingleOrDefault(grouped => roomServices.Contains(grouped.Id));
                 var roomLights = allDevices
                     .OfType<HueLightbulb>()
-                    .Where(light => room.Children.Any(child => child.Rid == light.ResourceId || child.Rid == light.ReferenceId))
+                    .Where(light => IsGroupChild(light, room.Children))
                     .ToArray();
 
                 var existingRoom = existingRooms.SingleOrDefault(existing => existing.ResourceId == room.Id);
@@ -763,7 +763,7 @@ public partial class HueBridge : BackgroundService,
                 var groupedLight = groupedLights.Data.SingleOrDefault(grouped => zoneServices.Contains(grouped.Id));
                 var zoneLights = allDevices
                     .OfType<HueLightbulb>()
-                    .Where(light => zone.Children.Any(child => child.Rid == light.ResourceId || child.Rid == light.ReferenceId))
+                    .Where(light => IsGroupChild(light, zone.Children))
                     .ToArray();
 
                 var existingZone = existingZones.SingleOrDefault(existing => existing.ResourceId == zone.Id);
@@ -780,6 +780,22 @@ public partial class HueBridge : BackgroundService,
             Zones = newZones;
 
         LastUpdated = DateTimeOffset.Now;
+    }
+
+    /// <summary>
+    /// Gets whether a room or zone holds the light, either as a device or as a light service.
+    /// </summary>
+    private static bool IsGroupChild(HueLightbulb light, List<ResourceIdentifier> children)
+    {
+        foreach (var child in children)
+        {
+            if (child.Rid == light.ResourceId || child.Rid == light.ReferenceId)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void OnEventStreamMessage(string bridgeIp, List<EventStreamResponse> events)
