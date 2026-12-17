@@ -171,7 +171,7 @@ public partial class SunSpecDevice :
     internal TimeSpan ReconnectBackOffDelay => TimeSpan.FromTicks(Volatile.Read(ref _reconnectBackOffDelayTicks));
 
     /// <summary>
-    /// Gets or sets how often the status loop mirrors the source diagnostics, in real time: positive or
+    /// Gets or sets how often the status loop mirrors the source diagnostics, in real time: at least one millisecond or
     /// <see cref="Timeout.InfiniteTimeSpan"/>, read whenever the status loop creates its timer. Only tests change it.
     /// </summary>
     // Decoupled from the polling interval so a (re)connect or a lost connection shows within a second.
