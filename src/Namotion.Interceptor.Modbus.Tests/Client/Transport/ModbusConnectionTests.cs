@@ -14,6 +14,9 @@ public class ModbusConnectionTests
     private static Task<ModbusConnection> ConnectAsync(ModbusTestServer server, TimeSpan? requestTimeout = null)
         => ModbusConnection.ConnectAsync("127.0.0.1", server.Port, requestTimeout ?? TimeSpan.FromSeconds(5), TimeProvider.System, CancellationToken.None);
 
+    private static Task<ReadOnlyMemory<byte>> ReadOneRegisterAsync(ModbusConnection connection)
+        => connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, 0, 1, CancellationToken.None).AsTask();
+
     [Fact]
     public async Task WhenReadingEachSpace_ThenWireBytesAreReturned()
     {
@@ -51,7 +54,7 @@ public class ModbusConnectionTests
 
         // Act
         var exception = await Assert.ThrowsAsync<ModbusResponseException>(() =>
-            connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, 4, 2, CancellationToken.None));
+            connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, 4, 2, CancellationToken.None).AsTask());
         var afterwards = (await connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, 0, 1, CancellationToken.None)).ToArray();
 
         // Assert
@@ -77,7 +80,7 @@ public class ModbusConnectionTests
 
         // Act
         var exception = await Assert.ThrowsAsync<ModbusResponseException>(() =>
-            connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, 5, 1, CancellationToken.None));
+            connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, 5, 1, CancellationToken.None).AsTask());
 
         // Assert
         Assert.Equal((int)exceptionCode, exception.ExceptionCode);
@@ -94,7 +97,7 @@ public class ModbusConnectionTests
 
         // Act & Assert
         await Assert.ThrowsAsync<TimeoutException>(() =>
-            connection.ReadAsync(9, ModbusAddressSpace.HoldingRegister, 0, 1, CancellationToken.None));
+            connection.ReadAsync(9, ModbusAddressSpace.HoldingRegister, 0, 1, CancellationToken.None).AsTask());
     }
 
     [Fact]
@@ -108,7 +111,7 @@ public class ModbusConnectionTests
 
         // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            connection.ReadAsync(9, ModbusAddressSpace.HoldingRegister, 0, 1, cancellationTokenSource.Token));
+            connection.ReadAsync(9, ModbusAddressSpace.HoldingRegister, 0, 1, cancellationTokenSource.Token).AsTask());
     }
 
     [Fact]
@@ -136,7 +139,7 @@ public class ModbusConnectionTests
         {
             // Act
             var exception = await Record.ExceptionAsync(() =>
-                connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, 0, 1, CancellationToken.None));
+                ReadOneRegisterAsync(connection));
 
             // Assert
             Assert.NotNull(exception);
@@ -174,7 +177,7 @@ public class ModbusConnectionTests
         while (DateTime.UtcNow < deadline)
         {
             var exception = await Record.ExceptionAsync(() =>
-                connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, 0, 1, CancellationToken.None));
+                ReadOneRegisterAsync(connection));
             if (exception is not null)
             {
                 return exception;
@@ -225,7 +228,7 @@ public class ModbusConnectionTests
 
         try
         {
-            var readTask = connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, 0, 1, CancellationToken.None);
+            var readTask = ReadOneRegisterAsync(connection);
             await requestReceived.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
             // Act
@@ -275,11 +278,11 @@ public class ModbusConnectionTests
 
         try
         {
-            var firstRead = connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, 0, 1, CancellationToken.None);
+            var firstRead = ReadOneRegisterAsync(connection);
             await requestReceived.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
             // Act
-            var secondRead = connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, 0, 1, CancellationToken.None);
+            var secondRead = ReadOneRegisterAsync(connection);
             var secondReadCompletedImmediately = secondRead.IsCompleted;
             var exception = await Record.ExceptionAsync(() => secondRead);
             release.TrySetResult();
@@ -308,6 +311,6 @@ public class ModbusConnectionTests
 
         // Act & Assert
         await Assert.ThrowsAsync<ObjectDisposedException>(() =>
-            connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, 0, 1, CancellationToken.None));
+            ReadOneRegisterAsync(connection));
     }
 }

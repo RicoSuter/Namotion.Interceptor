@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Net.Sockets;
+using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Modbus.Mapping;
 
 namespace Namotion.Interceptor.Modbus.Client.Transport;
@@ -94,7 +95,8 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
         }
     }
 
-    public async Task<ReadOnlyMemory<byte>> ReadAsync(
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public async ValueTask<ReadOnlyMemory<byte>> ReadAsync(
         byte unitId, ModbusAddressSpace space, int address, int count, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) == 1, this);
@@ -225,7 +227,8 @@ internal sealed class ModbusConnection : IModbusRegisterReader, IDisposable
 
     // Reads whole frames until one carries the transaction ID; returns the length of its PDU, which is in _pdu.
     // Throws InvalidDataException for a frame that cannot be delimited, after which the stream is out of step.
-    private async Task<int> ReceiveReplyAsync(ushort transactionId, CancellationToken cancellationToken)
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    private async ValueTask<int> ReceiveReplyAsync(ushort transactionId, CancellationToken cancellationToken)
     {
         while (true)
         {
