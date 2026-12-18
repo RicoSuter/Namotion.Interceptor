@@ -920,6 +920,49 @@ public class HistoryChartWidgetTests
     }
 
     [Fact]
+    public async Task WhenTheBoxOfABarChartIsResizedWhileTheBrowserIsBusy_ThenTheBarsAreDrawnAtTheSizeOfTheBox()
+    {
+        // Arrange
+        var page = await OpenBarsPageAsync();
+        var widget = GetChart(page, BarsLabel);
+        var view = widget.GetByTestId("history-chart-view");
+        await Assertions.Expect(view).ToHaveAttributeAsync("data-plot-ready", "", new() { Timeout = Timeout });
+
+        // Act - MudChart reports the size of its box at once, and a second size within 200 ms only after them. The browser
+        // is kept busy past that delayed report and the box is resized again in the same task, so the resize is reported
+        // at once and the delayed report comes last, with the earlier width. Returns the widths of the box of the bars.
+        var widths = await widget.EvaluateAsync<double[]>(
+            """
+            async widget => {
+                const chart = () => widget.querySelector('[data-testid=history-chart-lines] svg');
+                const width = () => parseFloat(getComputedStyle(chart()).width);
+                const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                widget.style.width = '600px';
+                await frame();
+                widget.style.width = '500px';
+                const earlier = width();
+                await frame();
+                const start = performance.now();
+                while (performance.now() - start < 300) { }
+                widget.style.width = '400px';
+                return [earlier, width()];
+            }
+            """);
+
+        // Assert - the bars are drawn at the earlier width once MudChart got its delayed report, and then at their box.
+        var viewHandle = await view.ElementHandleAsync();
+        const string IsDrawnAt =
+            """
+            ([view, width]) => {
+                const chart = view.querySelector('[data-testid=history-chart-lines] svg');
+                return Math.abs(chart.viewBox.baseVal.width - width) <= 1;
+            }
+            """;
+        await page.WaitForFunctionAsync(IsDrawnAt, new object[] { viewHandle, widths[0] }, new() { Timeout = Timeout });
+        await page.WaitForFunctionAsync(IsDrawnAt, new object[] { viewHandle, widths[1] }, new() { Timeout = Timeout });
+    }
+
+    [Fact]
     public async Task WhenTheBarOfTheSecondSeriesIsClicked_ThenTheHistoryDialogOfThatSeriesOpens()
     {
         // Arrange - the bars of a chart are its series one after the other, so the last is today's bar of the second.
