@@ -214,10 +214,14 @@ public sealed class ModbusSubjectClientSource : SubjectSourceBase, IFaultInjecta
     }
 
     /// <summary>
-    /// Polls every polling interval until reading fails. Only returns by throwing.
+    /// Polls every polling interval until reading fails. Only returns by throwing. Called after the initial values of a
+    /// connection were applied.
     /// </summary>
     private async Task PollUntilFailureAsync(CancellationToken cancellationToken)
     {
+        // For the initial load, which counts as a poll; raised here because its apply runs under the property writer's lock.
+        Metrics.NotifyChanged();
+
         using var timer = new PeriodicTimer(_configuration.PollingInterval);
         while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -232,6 +236,9 @@ public sealed class ModbusSubjectClientSource : SubjectSourceBase, IFaultInjecta
                 static (state, property, value) => state.PropertyWriter.Write(
                     (state.Source, Property: property, Value: value, state.Timestamp),
                     static update => update.Property.SetValueFromSource(update.Source, update.Timestamp, update.Timestamp, update.Value)));
+
+            // Only after the apply, because a consumer reads the polled properties on this signal.
+            Metrics.NotifyChanged();
         }
     }
 

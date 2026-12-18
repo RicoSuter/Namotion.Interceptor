@@ -702,6 +702,17 @@ Each individual read is internally consistent, but two property reads are two se
 
 `Total` marks a counter that only rises within a run, measured from `StartTime`. A count member without it is a gauge that can go both ways, such as `Depth`, `ClaimedPropertyCount` or the OPC UA server's `ConsecutiveFailures`. Members that count nothing are neither: `Reconnects.LastConnectionTime` records when a past event happened, and the WebSocket server's `CurrentSequence` is a position in the message stream that only moves forward. A restart resets the `Total` counters along with `StartTime` and `LastError`; a transport-level reconnect does not.
 
+#### Change Notification
+
+`ConnectorDiagnostics.Changed` is raised after `IsOperational` changed, an error was reported or a new run started, so an application that mirrors these values into its own properties does not need to poll them. Throughput rates, queue depths and other gauges and counters raise nothing and still have to be sampled. A connector can raise it for more and documents that on its own diagnostics type: the Modbus client raises it after every poll.
+
+- The event carries no data. Read the current values, which already include the change, and expect that one read covers several signals.
+- Handlers run one after another on the connector thread that made the change, outside the diagnostics' own lock, but the connector may hold one of its own. Return quickly, and do not block or start, stop or dispose the connector in a handler; let it wake the code that does the work, for example by releasing a semaphore.
+- An exception of a handler is swallowed and reaches neither the connector nor the other handlers.
+- Subscribe first and then read the values once, so nothing between the two is missed. Unsubscribe when the connector is replaced; a signal that is under way at that moment may still call the handler once.
+
+A connector raises it through its metrics: the `Mark` methods and `ReportError` do so themselves, and `ConnectorMetrics.NotifyChanged()` is for diagnostics the connector adds. Without a subscriber a signal does nothing and allocates nothing.
+
 ### Property Mappers
 
 Connectors translate subject properties to external-system representations through the `IPropertyMapper<TMapping>` abstraction, defined in `Namotion.Interceptor.Connectors.Mapping`. Each connector defines its own `TMapping` record (e.g., `MqttPropertyMapping`, `OpcUaPropertyMapping`) that carries protocol-specific metadata such as topics, QoS levels, or OPC UA browse names.

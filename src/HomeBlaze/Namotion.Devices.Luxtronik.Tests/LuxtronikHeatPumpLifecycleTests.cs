@@ -448,6 +448,51 @@ public class LuxtronikHeatPumpLifecycleTests
         Assert.Equal(35.0m, circuit.Target);
     }
 
+    [Fact]
+    public async Task WhenNoPollFollowsTheInitialLoad_ThenItShowsAndTheStatusIsNotCheckedAgain()
+    {
+        // Arrange
+        using var server = new LuxtronikTestServer(new Version(3, 92, 3));
+        server.Start();
+        server.SeedTypicalValues();
+
+        // Act
+        await using var host = await HostedHeatPump.StartAsync("127.0.0.1", server.Port, pollingInterval: TimeSpan.FromHours(1));
+        var heatPump = host.HeatPump;
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => heatPump is { IsConnected: true, Status: ServiceStatus.Running, LastUpdated: not null },
+            message: "The initial load should show without a poll.");
+
+        // A status check would set the property back.
+        heatPump.StatusMessage = "Unchecked";
+        var statusCheck = await Record.ExceptionAsync(() =>
+            AsyncTestHelpers.WaitUntilAsync(() => heatPump.StatusMessage != "Unchecked", TimeSpan.FromSeconds(3)));
+        Assert.IsType<TimeoutException>(statusCheck);
+    }
+
+    [Fact]
+    public async Task WhenTheConfigurationIsApplied_ThenTheSourceRestartsWithoutWaitingForAPoll()
+    {
+        // Arrange
+        using var server = new LuxtronikTestServer(new Version(3, 92, 3));
+        server.Start();
+        server.SeedTypicalValues();
+        await using var host = await HostedHeatPump.StartAsync("127.0.0.1", server.Port, pollingInterval: TimeSpan.FromHours(1));
+        var heatPump = host.HeatPump;
+        await AsyncTestHelpers.WaitUntilAsync(() => heatPump.LastUpdated is not null, message: "The heat pump should connect.");
+
+        // Act
+        heatPump.HostAddress = null;
+        await heatPump.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => heatPump is { IsConnected: false, StatusMessage: "No host address configured" },
+            message: "The heat pump should apply the configuration at once.");
+    }
+
     private sealed class HostedHeatPump : IAsyncDisposable
     {
         private readonly ServiceProvider _provider;
@@ -462,7 +507,7 @@ public class LuxtronikHeatPumpLifecycleTests
 
         public LuxtronikHeatPump HeatPump { get; }
 
-        public static async Task<HostedHeatPump> StartAsync(string? hostAddress, int port, ILogger<LuxtronikHeatPump>? logger = null)
+        public static async Task<HostedHeatPump> StartAsync(string? hostAddress, int port, ILogger<LuxtronikHeatPump>? logger = null, TimeSpan? pollingInterval = null)
         {
             var services = new ServiceCollection()
                 .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
@@ -488,7 +533,7 @@ public class LuxtronikHeatPumpLifecycleTests
                 HostAddress = hostAddress,
                 Port = port,
                 MinimumPollingInterval = TestPollingInterval,
-                PollingInterval = TestPollingInterval,
+                PollingInterval = pollingInterval ?? TestPollingInterval,
                 ConnectRequestDelay = TimeSpan.Zero
             };
 

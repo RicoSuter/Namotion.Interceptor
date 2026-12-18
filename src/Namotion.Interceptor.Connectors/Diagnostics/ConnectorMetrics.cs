@@ -78,6 +78,7 @@ public class ConnectorMetrics
         }
 
         Interlocked.Exchange(ref _startTicks, startTicks);
+        NotifyChanged();
     }
 
     /// <summary>
@@ -130,7 +131,37 @@ public class ConnectorMetrics
         ArgumentNullException.ThrowIfNull(error);
 
         Volatile.Write(ref _lastError, error);
+        NotifyChanged();
     }
+
+    /// <summary>
+    /// Raises <see cref="ConnectorDiagnostics.Changed"/>. The methods of this class that change the liveness or the last
+    /// error raise it themselves; a connector calls this only after it updated diagnostics of its own.
+    /// </summary>
+    /// <remarks>
+    /// Never throws: an exception of a handler is swallowed, and the remaining handlers are still called. Call it without
+    /// holding a lock where possible, because the handlers run inside this call.
+    /// </remarks>
+    public void NotifyChanged()
+    {
+        // Without it, reading the handlers could overtake the write of the change, and a consumer that subscribes and then
+        // reads the values at that moment would see neither the change nor its signal.
+        Interlocked.MemoryBarrier();
+
+        foreach (var handler in Delegate.EnumerateInvocationList(Changed))
+        {
+            try
+            {
+                handler();
+            }
+            catch
+            {
+                // A consumer's fault must neither fail the connector nor be recorded as its error.
+            }
+        }
+    }
+
+    internal event Action? Changed;
 
     internal bool? IsOperational => Volatile.Read(ref _liveness).IsOperational;
 
@@ -190,6 +221,15 @@ public class ConnectorMetrics
                 : new Liveness(isOperational, DateTimeOffset.UtcNow.UtcTicks, stopped);
 
             Volatile.Write(ref _liveness, updated);
+
+            if (current.IsOperational == isOperational)
+            {
+                return;
+            }
         }
+
+        // After the lock, so a handler cannot hold up or deadlock another transition. Handlers read the current value, so
+        // the order in which two concurrent transitions arrive here does not matter.
+        NotifyChanged();
     }
 }

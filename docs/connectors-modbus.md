@@ -116,7 +116,7 @@ A device library is a set of subject classes for one device family, with the con
 2. Derive a register attribute that presets what every register of the device shares, such as `AddressSpace` and `NotAvailableValue` (see Register Mapping).
 3. Give a subject that repeats at several addresses an `IModbusBaseAddressProvider`, and use absolute addresses everywhere else.
 4. Implement `IModbusDiscovery` on the root to read version and capability registers on every connect, exclude what the device does not provide rather than probing it (clearing values that an earlier connection read), and create or clear the child subjects of optional parts.
-5. Own the source in the device: create it with `CreateModbusClientSource`, restart it when the configuration or a capability read during polling changes, and map `Diagnostics` to the device status.
+5. Own the source in the device: create it with `CreateModbusClientSource`, restart it when the configuration or a capability read during polling changes, and map `Diagnostics` to the device status whenever `Diagnostics.Changed` is raised (see [Diagnostics](#diagnostics)).
 6. Test against an in-process Modbus TCP server, such as FluentModbus `ModbusTcpServer` with a `RequestValidator` that rejects unmapped addresses like the real device.
 
 ```csharp
@@ -217,6 +217,8 @@ Mapped properties are owned by the source, so local changes reach it but are not
 ## Diagnostics
 
 `ModbusSubjectClientSource.Diagnostics` is a `ModbusClientDiagnostics`, which extends the shared model described in [Connector Diagnostics](connectors.md#connector-diagnostics). `IsOperational` is `null` until the first connect has opened the connection, run discovery and resolved the mappings, and `true` from then on. It drops to `false` when the connection is lost, until a reconnect has done the same again. In both cases it is set before the values are loaded, which `State` reports by reaching `Synchronized`. The claimed property count is measured, throughput is not.
+
+`Changed` (see [Change Notification](connectors.md#change-notification)) is also raised after every completed poll cycle and initial load, once its values were applied to the subjects, so a consumer can read polled properties on it. A cycle that read no value raises it too: `TotalPolls` has moved and `LastPollTime` has not.
 
 `Polling` adds:
 

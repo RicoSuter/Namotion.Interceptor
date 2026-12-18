@@ -280,7 +280,7 @@ public class SunSpecDeviceIntegrationTests
         server.WriteRegisters(40069, [0]);
         await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.ModelIdRegister == 0, WaitTimeout, message: "The zero should be polled.");
 
-        // Assert: the status loop checks the chain every second.
+        // Assert: the status loop checks the chain after every poll.
         var rediscovery = await Record.ExceptionAsync(() =>
             AsyncTestHelpers.WaitUntilAsync(() => host.Device.DiscoveryCount > discoveryCount, TimeSpan.FromSeconds(3)));
         Assert.NotNull(rediscovery);
@@ -645,7 +645,7 @@ public class SunSpecDeviceIntegrationTests
         server.SetBusyRange(inverterBodyStart, inverterBodyEnd, minimumQuantity: LongestDiscoveryRead + 1);
         await AsyncTestHelpers.WaitUntilAsync(() => CountChainReads(server) >= chainReadCount + 3, message: "The polls should be answered busy.");
 
-        // Assert: the status loop checks the source every second.
+        // Assert: the status loop checks the source after every poll.
         var sourceEnd = await Record.ExceptionAsync(() =>
             AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero || !host.Device.HasSource, TimeSpan.FromSeconds(3)));
         Assert.IsType<TimeoutException>(sourceEnd);

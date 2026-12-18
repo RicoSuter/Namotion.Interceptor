@@ -27,6 +27,25 @@ public class ConnectorDiagnostics
     }
 
     /// <summary>
+    /// Raised after <see cref="IsOperational"/> changed, an error was reported or a new run started, and after changes a
+    /// connector documents on its own diagnostics type. Not raised for gauges and counters, such as the throughput rates
+    /// and queue depths, which have to be sampled.
+    /// </summary>
+    /// <remarks>
+    /// The event is a signal without data: read the current values, which already include the change, and expect that one
+    /// read covers several signals. Handlers run one after another on the connector thread that made the change. No lock of
+    /// the diagnostics is held, but the connector may hold one of its own, so a handler must return quickly and must not
+    /// block or start, stop or dispose the connector; let it wake the code that does the work. An exception of a handler is
+    /// swallowed. A handler may still be called once by a signal that was under way while it was removed. To miss nothing,
+    /// subscribe first and then read the values once.
+    /// </remarks>
+    public event Action? Changed
+    {
+        add => _metrics.Changed += value;
+        remove => _metrics.Changed -= value;
+    }
+
+    /// <summary>
     /// Gets a value indicating whether the transport is up and serving, or <c>null</c> while the
     /// connector is running and has not reported liveness. A stopped connector always reads
     /// <c>false</c>. What being up means is defined by each connector and documented on its own

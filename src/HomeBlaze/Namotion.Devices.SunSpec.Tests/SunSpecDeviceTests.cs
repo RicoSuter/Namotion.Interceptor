@@ -200,11 +200,11 @@ public class SunSpecDeviceTests
         var valueExpiry = TimeSpan.FromSeconds(1);
 
         // Act
-        var hasDeliveredNoData = SunSpecDevice.HasDeliveredNoData(
+        var untilNoData = SunSpecDevice.GetTimeUntilNoData(
             TimeSpan.FromMilliseconds(sinceLastDataMilliseconds), TimeSpan.FromMilliseconds(sinceSourceStartMilliseconds), valueExpiry);
 
         // Assert
-        Assert.Equal(expected, hasDeliveredNoData);
+        Assert.Equal(expected, untilNoData <= TimeSpan.Zero);
     }
 
     [Fact]

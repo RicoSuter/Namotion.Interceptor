@@ -188,6 +188,7 @@ namespace Namotion.Interceptor.Connectors.Diagnostics
         public Namotion.Interceptor.Connectors.Diagnostics.QueueDiagnostics OutboundChanges { get; }
         public System.DateTimeOffset? StartTime { get; }
         public Namotion.Interceptor.Connectors.Diagnostics.ThroughputDiagnostics Throughput { get; }
+        public event System.Action? Changed;
     }
     public class ConnectorMetrics
     {
@@ -199,6 +200,7 @@ namespace Namotion.Interceptor.Connectors.Diagnostics
         public void MarkOperational() { }
         public void MarkStarted() { }
         public void MarkStopped() { }
+        public void NotifyChanged() { }
         public void RegisterResettable(Namotion.Interceptor.Connectors.Diagnostics.IResettableMetrics metrics) { }
         public void ReportError(System.Exception error) { }
     }

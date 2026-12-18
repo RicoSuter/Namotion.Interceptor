@@ -60,11 +60,11 @@ public partial class LuxtronikHeatPump :
 
     private const int UnknownFunctionMask = -1;
 
-    // Decoupled from the polling interval so a (re)connect or a lost connection shows within a second.
-    private static readonly TimeSpan StatusRefreshInterval = TimeSpan.FromSeconds(1);
-
     private readonly ILogger<LuxtronikHeatPump> _logger;
     private readonly SemaphoreSlim _configurationChanged = new(0, 1);
+
+    // Wakes the status loop of the current source: its diagnostics or the configuration changed.
+    private readonly SemaphoreSlim _statusCheckRequested = new(0, 1);
 
     // Written by the discovery on the source's thread, read by the status loop.
     private int _discoveredFunctionMask = UnknownFunctionMask;
@@ -290,19 +290,9 @@ public partial class LuxtronikHeatPump :
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            _configurationChanged.Release();
-        }
-        catch (SemaphoreFullException)
-        {
-            // A change is already signaled and not yet consumed, which covers this one.
-        }
-        catch (ObjectDisposedException)
-        {
-            // The device is disposed, so there is no source left to restart.
-        }
-
+        // In this order, so the status loop it wakes finds the change.
+        Signal(_configurationChanged);
+        RequestStatusCheck();
         return Task.CompletedTask;
     }
 
@@ -403,17 +393,21 @@ public partial class LuxtronikHeatPump :
             Status = ServiceStatus.Starting;
             StatusMessage = "Connecting...";
 
+            source.Diagnostics.Changed += RequestStatusCheck;
             await this.AttachHostedServiceAsync(source, stoppingToken).ConfigureAwait(false);
 
-            // Source diagnostics are not tracked properties, so they are mirrored into this device's state.
+            // Source diagnostics are not tracked properties, so they are mirrored into this device's state whenever they
+            // change, which includes every completed poll.
             while (!stoppingToken.IsCancellationRequested)
             {
                 UpdateStatus(source.Diagnostics);
                 if (HaveFunctionsChanged(hostAddress) ||
-                    await WaitForConfigurationChangeAsync(StatusRefreshInterval, stoppingToken).ConfigureAwait(false))
+                    await WaitForConfigurationChangeAsync(TimeSpan.Zero, stoppingToken).ConfigureAwait(false))
                 {
                     break;
                 }
+
+                await WaitForSignalAsync(_statusCheckRequested, Timeout.InfiniteTimeSpan, stoppingToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -429,6 +423,7 @@ public partial class LuxtronikHeatPump :
         }
         finally
         {
+            source.Diagnostics.Changed -= RequestStatusCheck;
             await ReleaseSourceAsync(source, hostAddress, stoppingToken).ConfigureAwait(false);
         }
 
@@ -492,11 +487,33 @@ public partial class LuxtronikHeatPump :
         IsConnected = false;
     }
 
-    private async Task<bool> WaitForConfigurationChangeAsync(TimeSpan timeout, CancellationToken cancellationToken)
+    // Runs on the source's threads and the caller's of ApplyConfigurationAsync.
+    private void RequestStatusCheck() => Signal(_statusCheckRequested);
+
+    private static void Signal(SemaphoreSlim signal)
     {
         try
         {
-            return await _configurationChanged.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
+            signal.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // Already signaled and not yet consumed, which covers this one.
+        }
+        catch (ObjectDisposedException)
+        {
+            // The device is disposed, so nothing waits for the signal.
+        }
+    }
+
+    private Task<bool> WaitForConfigurationChangeAsync(TimeSpan timeout, CancellationToken cancellationToken)
+        => WaitForSignalAsync(_configurationChanged, timeout, cancellationToken);
+
+    private static async Task<bool> WaitForSignalAsync(SemaphoreSlim signal, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await signal.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -512,5 +529,6 @@ public partial class LuxtronikHeatPump :
     {
         base.Dispose();
         _configurationChanged.Dispose();
+        _statusCheckRequested.Dispose();
     }
 }
