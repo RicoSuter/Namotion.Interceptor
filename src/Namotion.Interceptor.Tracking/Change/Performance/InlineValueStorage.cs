@@ -152,14 +152,14 @@ internal readonly struct InlineValueStorage
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool TryGetAsWrappedInteger<TValue>(out TValue value)
     {
-        if (typeof(TValue) == typeof(int?)) return TryGetWrapped<int, TValue>(out value);
-        if (typeof(TValue) == typeof(long?)) return TryGetWrapped<long, TValue>(out value);
-        if (typeof(TValue) == typeof(short?)) return TryGetWrapped<short, TValue>(out value);
-        if (typeof(TValue) == typeof(byte?)) return TryGetWrapped<byte, TValue>(out value);
-        if (typeof(TValue) == typeof(uint?)) return TryGetWrapped<uint, TValue>(out value);
-        if (typeof(TValue) == typeof(ulong?)) return TryGetWrapped<ulong, TValue>(out value);
-        if (typeof(TValue) == typeof(ushort?)) return TryGetWrapped<ushort, TValue>(out value);
-        if (typeof(TValue) == typeof(sbyte?)) return TryGetWrapped<sbyte, TValue>(out value);
+        if (typeof(TValue) == typeof(int?)) return TryGetWrapped<int, TValue>(_storedType, _valueData0, out value);
+        if (typeof(TValue) == typeof(long?)) return TryGetWrapped<long, TValue>(_storedType, _valueData0, out value);
+        if (typeof(TValue) == typeof(short?)) return TryGetWrapped<short, TValue>(_storedType, _valueData0, out value);
+        if (typeof(TValue) == typeof(byte?)) return TryGetWrapped<byte, TValue>(_storedType, _valueData0, out value);
+        if (typeof(TValue) == typeof(uint?)) return TryGetWrapped<uint, TValue>(_storedType, _valueData0, out value);
+        if (typeof(TValue) == typeof(ulong?)) return TryGetWrapped<ulong, TValue>(_storedType, _valueData0, out value);
+        if (typeof(TValue) == typeof(ushort?)) return TryGetWrapped<ushort, TValue>(_storedType, _valueData0, out value);
+        if (typeof(TValue) == typeof(sbyte?)) return TryGetWrapped<sbyte, TValue>(_storedType, _valueData0, out value);
 
         value = default!;
         return false;
@@ -168,12 +168,12 @@ internal readonly struct InlineValueStorage
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool TryGetAsWrappedOther<TValue>(out TValue value)
     {
-        if (typeof(TValue) == typeof(double?)) return TryGetWrapped<double, TValue>(out value);
-        if (typeof(TValue) == typeof(float?)) return TryGetWrapped<float, TValue>(out value);
-        if (typeof(TValue) == typeof(bool?)) return TryGetWrapped<bool, TValue>(out value);
-        if (typeof(TValue) == typeof(char?)) return TryGetWrapped<char, TValue>(out value);
-        if (typeof(TValue) == typeof(DateTime?)) return TryGetWrapped<DateTime, TValue>(out value);
-        if (typeof(TValue) == typeof(TimeSpan?)) return TryGetWrapped<TimeSpan, TValue>(out value);
+        if (typeof(TValue) == typeof(double?)) return TryGetWrapped<double, TValue>(_storedType, _valueData0, out value);
+        if (typeof(TValue) == typeof(float?)) return TryGetWrapped<float, TValue>(_storedType, _valueData0, out value);
+        if (typeof(TValue) == typeof(bool?)) return TryGetWrapped<bool, TValue>(_storedType, _valueData0, out value);
+        if (typeof(TValue) == typeof(char?)) return TryGetWrapped<char, TValue>(_storedType, _valueData0, out value);
+        if (typeof(TValue) == typeof(DateTime?)) return TryGetWrapped<DateTime, TValue>(_storedType, _valueData0, out value);
+        if (typeof(TValue) == typeof(TimeSpan?)) return TryGetWrapped<TimeSpan, TValue>(_storedType, _valueData0, out value);
 
         value = default!;
         return false;
@@ -182,14 +182,14 @@ internal readonly struct InlineValueStorage
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool TryGetAsUnwrappedInteger<TValue>(out TValue value)
     {
-        if (typeof(TValue) == typeof(int)) return TryGetUnwrapped<int, TValue>(out value);
-        if (typeof(TValue) == typeof(long)) return TryGetUnwrapped<long, TValue>(out value);
-        if (typeof(TValue) == typeof(short)) return TryGetUnwrapped<short, TValue>(out value);
-        if (typeof(TValue) == typeof(byte)) return TryGetUnwrapped<byte, TValue>(out value);
-        if (typeof(TValue) == typeof(uint)) return TryGetUnwrapped<uint, TValue>(out value);
-        if (typeof(TValue) == typeof(ulong)) return TryGetUnwrapped<ulong, TValue>(out value);
-        if (typeof(TValue) == typeof(ushort)) return TryGetUnwrapped<ushort, TValue>(out value);
-        if (typeof(TValue) == typeof(sbyte)) return TryGetUnwrapped<sbyte, TValue>(out value);
+        if (typeof(TValue) == typeof(int)) return TryGetUnwrapped<int, TValue>(_storedType, _valueData0, NullableValueData1<int>(), out value);
+        if (typeof(TValue) == typeof(long)) return TryGetUnwrapped<long, TValue>(_storedType, _valueData0, NullableValueData1<long>(), out value);
+        if (typeof(TValue) == typeof(short)) return TryGetUnwrapped<short, TValue>(_storedType, _valueData0, NullableValueData1<short>(), out value);
+        if (typeof(TValue) == typeof(byte)) return TryGetUnwrapped<byte, TValue>(_storedType, _valueData0, NullableValueData1<byte>(), out value);
+        if (typeof(TValue) == typeof(uint)) return TryGetUnwrapped<uint, TValue>(_storedType, _valueData0, NullableValueData1<uint>(), out value);
+        if (typeof(TValue) == typeof(ulong)) return TryGetUnwrapped<ulong, TValue>(_storedType, _valueData0, NullableValueData1<ulong>(), out value);
+        if (typeof(TValue) == typeof(ushort)) return TryGetUnwrapped<ushort, TValue>(_storedType, _valueData0, NullableValueData1<ushort>(), out value);
+        if (typeof(TValue) == typeof(sbyte)) return TryGetUnwrapped<sbyte, TValue>(_storedType, _valueData0, NullableValueData1<sbyte>(), out value);
 
         value = default!;
         return false;
@@ -198,24 +198,25 @@ internal readonly struct InlineValueStorage
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool TryGetAsUnwrappedOther<TValue>(out TValue value)
     {
-        if (typeof(TValue) == typeof(double)) return TryGetUnwrapped<double, TValue>(out value);
-        if (typeof(TValue) == typeof(float)) return TryGetUnwrapped<float, TValue>(out value);
-        if (typeof(TValue) == typeof(bool)) return TryGetUnwrapped<bool, TValue>(out value);
-        if (typeof(TValue) == typeof(char)) return TryGetUnwrapped<char, TValue>(out value);
-        if (typeof(TValue) == typeof(DateTime)) return TryGetUnwrapped<DateTime, TValue>(out value);
-        if (typeof(TValue) == typeof(TimeSpan)) return TryGetUnwrapped<TimeSpan, TValue>(out value);
+        if (typeof(TValue) == typeof(double)) return TryGetUnwrapped<double, TValue>(_storedType, _valueData0, NullableValueData1<double>(), out value);
+        if (typeof(TValue) == typeof(float)) return TryGetUnwrapped<float, TValue>(_storedType, _valueData0, NullableValueData1<float>(), out value);
+        if (typeof(TValue) == typeof(bool)) return TryGetUnwrapped<bool, TValue>(_storedType, _valueData0, NullableValueData1<bool>(), out value);
+        if (typeof(TValue) == typeof(char)) return TryGetUnwrapped<char, TValue>(_storedType, _valueData0, NullableValueData1<char>(), out value);
+        if (typeof(TValue) == typeof(DateTime)) return TryGetUnwrapped<DateTime, TValue>(_storedType, _valueData0, NullableValueData1<DateTime>(), out value);
+        if (typeof(TValue) == typeof(TimeSpan)) return TryGetUnwrapped<TimeSpan, TValue>(_storedType, _valueData0, NullableValueData1<TimeSpan>(), out value);
 
         value = default!;
         return false;
     }
 
-    // Callers must pass TValue == T?.
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool TryGetWrapped<T, TValue>(out TValue value) where T : struct
+    // Callers must pass TValue == T?. Not inlined, and given only the fields it reads, so the exact-type
+    // read before it keeps its code: T is at most 8 bytes.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool TryGetWrapped<T, TValue>(Type? storedType, long valueData0, out TValue value) where T : struct
     {
-        if (_storedType == typeof(T))
+        if (storedType == typeof(T))
         {
-            T? nullable = Unsafe.ReadUnaligned<T>(ref Unsafe.As<long, byte>(ref Unsafe.AsRef(in _valueData0)));
+            T? nullable = Unsafe.As<long, T>(ref valueData0);
             value = Unsafe.As<T?, TValue>(ref nullable);
             return true;
         }
@@ -224,13 +225,23 @@ internal readonly struct InlineValueStorage
         return false;
     }
 
-    // Callers must pass TValue == T.
+    // The second data field when a stored T? needs it, else a constant so a read of a smaller nullable
+    // does not keep the field live.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool TryGetUnwrapped<T, TValue>(out TValue value) where T : struct
+    private long NullableValueData1<T>() where T : struct =>
+        Unsafe.SizeOf<T?>() <= sizeof(long) ? 0 : _valueData1;
+
+    // Callers must pass TValue == T, and valueData1 only when T? is larger than 8 bytes. Not inlined, as
+    // TryGetWrapped.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool TryGetUnwrapped<T, TValue>(Type? storedType, long valueData0, long valueData1, out TValue value) where T : struct
     {
-        if (_storedType == typeof(T?))
+        if (storedType == typeof(T?))
         {
-            var nullable = Unsafe.ReadUnaligned<T?>(ref Unsafe.As<long, byte>(ref Unsafe.AsRef(in _valueData0)));
+            var storage = new InlineValueStorage();
+            Unsafe.AsRef(in storage._valueData0) = valueData0;
+            Unsafe.AsRef(in storage._valueData1) = valueData1;
+            var nullable = Unsafe.ReadUnaligned<T?>(ref Unsafe.As<long, byte>(ref Unsafe.AsRef(in storage._valueData0)));
             if (nullable.HasValue)
             {
                 var underlying = nullable.GetValueOrDefault();
