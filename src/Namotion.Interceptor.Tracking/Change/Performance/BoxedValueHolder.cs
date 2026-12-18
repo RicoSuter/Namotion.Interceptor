@@ -31,17 +31,20 @@ internal sealed class BoxedValueHolder<T> : IBoxedValueHolder
             return true;
         }
 
-        // A change created as object is untyped: it reads as any type its value can be cast to.
-        if (typeof(T) == typeof(object))
+        // Nullable/reference type unboxing
+        if (default(T) is null)
         {
+            if (_value is null)
+            {
+                value = default!;
+                return default(TValue) is null;
+            }
+
             if (_value is TValue typedValue)
             {
                 value = typedValue;
                 return true;
             }
-
-            value = default!;
-            return _value is null && default(TValue) is null;
         }
 
         value = default!;

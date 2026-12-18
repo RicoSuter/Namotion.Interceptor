@@ -368,26 +368,43 @@ public class SubjectPropertyChangeTests
     }
 
     [Fact]
-    public void WhenReadingNullAsAnotherType_ThenThrowsAsForAValue()
+    public void WhenReadingNullStringAsAnotherType_ThenThrows()
     {
         // Arrange
         var stringChange = SubjectPropertyChange.Create<string?>(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, null, "x");
-        var decimalChange = SubjectPropertyChange.Create<decimal?>(
-            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, null, 1m);
-        var referenceChange = SubjectPropertyChange.Create<Version?>(
-            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, null, new Version(1, 0));
 
         // Act & Assert
         Assert.Throws<InvalidCastException>(() => stringChange.GetOldValue<int?>());
         Assert.Throws<InvalidCastException>(() => stringChange.GetOldValue<Uri>());
         Assert.Throws<InvalidCastException>(() => stringChange.GetOldValue<decimal?>());
         Assert.Throws<InvalidCastException>(() => stringChange.GetOldValue<int>());
-        Assert.Throws<InvalidCastException>(() => decimalChange.GetOldValue<string>());
-        Assert.Throws<InvalidCastException>(() => decimalChange.GetOldValue<Guid?>());
-        Assert.Throws<InvalidCastException>(() => decimalChange.GetOldValue<IComparable>());
-        Assert.Throws<InvalidCastException>(() => referenceChange.GetOldValue<IComparable>());
         Assert.Throws<InvalidCastException>(() => default(SubjectPropertyChange).GetNewValue<Uri>());
+    }
+
+    [Fact]
+    public void WhenReadingNullWideNullableOrReferenceAsNullableType_ThenReadsNull()
+    {
+        // Arrange
+        var decimalChange = SubjectPropertyChange.Create<decimal?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, null, 1m);
+        var referenceChange = SubjectPropertyChange.Create<Version?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, null, new Version(1, 0));
+
+        // Act
+        var decimalAsString = decimalChange.GetOldValue<string?>();
+        var decimalAsGuid = decimalChange.GetOldValue<Guid?>();
+        var decimalAsComparable = decimalChange.GetOldValue<IComparable?>();
+        var referenceAsComparable = referenceChange.GetOldValue<IComparable?>();
+        var referenceAsUri = referenceChange.GetOldValue<Uri?>();
+
+        // Assert
+        Assert.Null(decimalAsString);
+        Assert.Null(decimalAsGuid);
+        Assert.Null(decimalAsComparable);
+        Assert.Null(referenceAsComparable);
+        Assert.Null(referenceAsUri);
+        Assert.Throws<InvalidCastException>(() => decimalChange.GetOldValue<decimal>());
     }
 
     [Fact]
@@ -435,7 +452,7 @@ public class SubjectPropertyChangeTests
     }
 
     [Fact]
-    public void WhenReadingTypedValueAsInterfaceOrBaseType_ThenThrows()
+    public void WhenReadingValueTypeAsInterface_ThenThrows()
     {
         // Arrange
         var inlineChange = SubjectPropertyChange.Create(
@@ -444,19 +461,37 @@ public class SubjectPropertyChangeTests
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1.5m, null);
         var stringChange = SubjectPropertyChange.Create(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, "old", "new");
-        var boxedChange = SubjectPropertyChange.Create(
+        var largeStructChange = SubjectPropertyChange.Create(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp,
             new ComparableLargeStruct(1), new ComparableLargeStruct(2));
-        var referenceChange = SubjectPropertyChange.Create<Version?>(
-            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, new Version(1, 0), null);
 
         // Act & Assert
         Assert.Throws<InvalidCastException>(() => inlineChange.GetOldValue<IComparable>());
         Assert.Throws<InvalidCastException>(() => inlineChange.GetOldValue<ValueType>());
         Assert.Throws<InvalidCastException>(() => decimalChange.GetOldValue<IComparable>());
+        Assert.Throws<InvalidCastException>(() => decimalChange.GetOldValue<ValueType>());
         Assert.Throws<InvalidCastException>(() => stringChange.GetOldValue<IComparable>());
-        Assert.Throws<InvalidCastException>(() => boxedChange.GetOldValue<IComparable>());
-        Assert.Throws<InvalidCastException>(() => referenceChange.GetOldValue<IComparable>());
+        Assert.Throws<InvalidCastException>(() => largeStructChange.GetOldValue<IComparable>());
+    }
+
+    [Fact]
+    public void WhenReadingReferenceOrLargeNullableAsAssignableType_ThenReturnsValue()
+    {
+        // Arrange
+        var referenceChange = SubjectPropertyChange.Create<Version?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, new Version(1, 0), null);
+        var largeNullableChange = SubjectPropertyChange.Create<Int128?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1, null);
+
+        // Act
+        var referenceAsComparable = referenceChange.GetOldValue<IComparable>();
+        var largeNullableAsComparable = largeNullableChange.GetOldValue<IComparable>();
+        var largeNullableAsUnderlying = largeNullableChange.GetOldValue<Int128>();
+
+        // Assert
+        Assert.Equal(new Version(1, 0), referenceAsComparable);
+        Assert.Equal((Int128)1, largeNullableAsComparable);
+        Assert.Equal((Int128)1, largeNullableAsUnderlying);
     }
 
     [Fact]

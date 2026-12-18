@@ -108,11 +108,11 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item>A value, or a null, reads as the type the change was created with and as <see cref="object"/>.</item>
-    /// <item>A value of a primitive type, <see cref="DateTime"/>, <see cref="TimeSpan"/>, <see cref="decimal"/>, <see cref="DateTimeOffset"/> or <see cref="Guid"/> also reads as its nullable form, and a non-null nullable of these types as its underlying type.</item>
-    /// <item>A change created as <see cref="object"/> reads as any type its value can be cast to, and its null as any type that admits null.</item>
+    /// <item>A value reads as the type the change was created with and as <see cref="object"/>.</item>
+    /// <item>A value of a reference type, such as a subject read as <see cref="IInterceptorSubject"/>, also reads as any type it is assignable to, and so does a nullable value type larger than 16 bytes, such as <see cref="Int128"/>?. Their null reads as null for any type that admits null.</item>
+    /// <item>A value of a primitive type, <see cref="DateTime"/>, <see cref="TimeSpan"/>, <see cref="decimal"/>, <see cref="DateTimeOffset"/> or <see cref="Guid"/> also reads as its nullable form, and a non-null nullable of these types as its underlying type. A null <c>decimal?</c>, <c>DateTimeOffset?</c> or <c>Guid?</c> reads as null for any type that admits null.</item>
     /// </list>
-    /// Any other read throws, also for a null: read as <see cref="object"/> and cast, for example to an interface.
+    /// Any other read throws, such as a value type read as an interface it implements: read the value as <see cref="object"/> and cast.
     /// </remarks>
     /// <exception cref="InvalidCastException">The value does not read as <typeparamref name="TValue"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -244,11 +244,12 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
             return true;
         }
 
-        // A null string stores nothing.
-        if (typeof(TValue) == typeof(string) && storage.IsEmpty)
+        // A null string (or a default change) stores nothing and reads as a string; a null decimal?,
+        // DateTimeOffset? or Guid? reads as null for any type that admits null, as a boxed null does.
+        if (storage.StoredType == null)
         {
             value = default!;
-            return true;
+            return storage.IsEmpty ? typeof(TValue) == typeof(string) : default(TValue) is null;
         }
 
         return storage.TryGetNullableCounterpart(out value);
