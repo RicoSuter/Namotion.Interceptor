@@ -72,6 +72,8 @@ public partial class SunSpecDevice :
     internal static readonly TimeSpan NoDataMargin = TimeSpan.FromSeconds(2);
 
     private readonly ILogger<SunSpecDevice> _logger;
+
+    // Both signals are never disposed, because a late signal may still arrive during or after the disposal.
     private readonly SemaphoreSlim _configurationChanged = new(0, 1);
 
     // Wakes the status loop of the current source: its diagnostics changed, a poll completed, a deadline passed or the
@@ -666,7 +668,7 @@ public partial class SunSpecDevice :
                 break;
             }
 
-            await WaitForSignalAsync(_statusCheckRequested, Timeout.InfiniteTimeSpan, stoppingToken).ConfigureAwait(false);
+            await _statusCheckRequested.WaitAsync(stoppingToken).ConfigureAwait(false);
         }
 
         return SourceRestart.ConfigurationChanged;
@@ -1063,26 +1065,15 @@ public partial class SunSpecDevice :
         {
             // Already signaled and not yet consumed, which covers this one.
         }
-        catch (ObjectDisposedException)
-        {
-            // The device is disposed, so nothing waits for the signal.
-        }
     }
 
-    private Task<bool> WaitForConfigurationChangeAsync(TimeSpan timeout, CancellationToken cancellationToken)
-        => WaitForSignalAsync(_configurationChanged, timeout, cancellationToken);
-
-    private static async Task<bool> WaitForSignalAsync(SemaphoreSlim signal, TimeSpan timeout, CancellationToken cancellationToken)
+    private async Task<bool> WaitForConfigurationChangeAsync(TimeSpan timeout, CancellationToken cancellationToken)
     {
         try
         {
-            return await signal.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
+            return await _configurationChanged.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            return false;
-        }
-        catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested)
         {
             return false;
         }
@@ -1107,16 +1098,5 @@ public partial class SunSpecDevice :
         {
             return false;
         }
-        catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested)
-        {
-            return false;
-        }
-    }
-
-    public override void Dispose()
-    {
-        base.Dispose();
-        _configurationChanged.Dispose();
-        _statusCheckRequested.Dispose();
     }
 }

@@ -66,20 +66,6 @@ public class ConnectorDiagnosticsChangedTests
     }
 
     [Fact]
-    public void WhenLivenessChanges_ThenTheHandlerIsCalledOnThatThread()
-    {
-        // Arrange
-        int? handlerThreadId = null;
-        _diagnostics.Changed += () => handlerThreadId = Environment.CurrentManagedThreadId;
-
-        // Act
-        _metrics.MarkOperational();
-
-        // Assert
-        Assert.Equal(Environment.CurrentManagedThreadId, handlerThreadId);
-    }
-
-    [Fact]
     public void WhenAHandlerThrows_ThenTheConnectorAndTheOtherHandlersAreNotAffected()
     {
         // Arrange

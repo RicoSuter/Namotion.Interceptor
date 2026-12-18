@@ -56,13 +56,11 @@ internal sealed class ModbusPollingMetrics : IResettableMetrics
     }
 
     /// <summary>
-    /// Raises <see cref="PollCompleted"/>. Separate from <see cref="RecordPoll"/>, because the caller applies the polled
-    /// values in between and consumers read them on this signal.
+    /// Raises <see cref="PollCompleted"/>. Call it only after the values of the poll were applied.
     /// </summary>
     public void NotifyPollCompleted(ILogger logger)
     {
-        // Without it, reading the handlers could overtake the writes of the poll, and a consumer that subscribes and then
-        // reads the values at that moment would see neither the poll nor its signal.
+        // For the same reason as in ConnectorMetrics.NotifyChanged: a consumer that subscribes now must not miss the poll.
         Interlocked.MemoryBarrier();
 
         foreach (var handler in Delegate.EnumerateInvocationList(PollCompleted))

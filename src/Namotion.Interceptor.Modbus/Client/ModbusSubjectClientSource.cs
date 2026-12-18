@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Connectors;
+using Namotion.Interceptor.Connectors.Diagnostics;
 using Namotion.Interceptor.Modbus.Client.Polling;
 using Namotion.Interceptor.Tracking.Change;
 
@@ -55,9 +56,8 @@ public sealed class ModbusSubjectClientSource : SubjectSourceBase, IFaultInjecta
     /// polling diagnostics were updated. A cycle that read no value raises it too.
     /// </summary>
     /// <remarks>
-    /// Handlers run one after another on the poll loop, so a handler must return quickly and not start, stop or dispose
-    /// the source; let it wake the code that does the work. An exception of a handler is logged and ignored. A removed
-    /// handler may still be called by a signal that is under way.
+    /// The rules for handlers of <see cref="ConnectorDiagnostics.Changed"/> apply. Handlers run on the poll loop, so a slow
+    /// one delays the next poll. An exception of a handler is logged and ignored.
     /// </remarks>
     public event Action? PollCompleted
     {
@@ -229,8 +229,7 @@ public sealed class ModbusSubjectClientSource : SubjectSourceBase, IFaultInjecta
     }
 
     /// <summary>
-    /// Polls every polling interval until reading fails. Only returns by throwing. Called after the initial values of a
-    /// connection were applied.
+    /// Polls every polling interval until reading fails. Only returns by throwing.
     /// </summary>
     private async Task PollUntilFailureAsync(CancellationToken cancellationToken)
     {
