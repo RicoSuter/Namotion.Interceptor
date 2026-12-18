@@ -110,7 +110,7 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
     /// <list type="bullet">
     /// <item>A value reads as the type the change was created with, as <see cref="object"/> and as any other reference type it is assignable to, such as an interface it implements. A read as a reference type boxes a value type.</item>
     /// <item>A change created with a reference type, such as <see cref="object"/>, also reads as the runtime type of its value, including a value type and its nullable form.</item>
-    /// <item>A null reads as null for the type the change was created with, for <see cref="object"/> and for any interface. A null <see cref="string"/>, a null of another reference type and a null <c>decimal?</c>, <c>DateTimeOffset?</c> or <c>Guid?</c> read as null for any type that admits null.</item>
+    /// <item>A null reads as null for the type the change was created with, for <see cref="object"/> and for any interface. A null of a reference type and a null <c>decimal?</c>, <c>DateTimeOffset?</c> or <c>Guid?</c> read as null for any type that admits null.</item>
     /// <item>A non-null <c>decimal?</c>, <c>DateTimeOffset?</c> or <c>Guid?</c> also reads as its underlying type, and a <c>decimal</c>, <c>DateTimeOffset</c> or <c>Guid</c> as its nullable form.</item>
     /// </list>
     /// Do not rely on any other read, such as an <c>int?</c> read as <c>int</c> or a null <c>int?</c> read as <c>long?</c> or <see cref="string"/>: whether it succeeds depends on how the value is stored.
