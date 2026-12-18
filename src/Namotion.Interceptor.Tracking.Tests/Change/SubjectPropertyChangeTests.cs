@@ -265,9 +265,6 @@ public class SubjectPropertyChangeTests
     [Fact]
     public void WhenCreatedWithWideNullables_ThenTheyReadAsNullableAsObjectAndAsUnderlyingType()
     {
-        // decimal?, DateTimeOffset? and Guid? exceed the inline size only by their HasValue flag, so they
-        // are stored inline as their boxed form: the underlying value or null.
-
         // Act & Assert
         AssertWideNullableRoundTrip<decimal>(123.456m, -7.5m);
         AssertWideNullableRoundTrip(
