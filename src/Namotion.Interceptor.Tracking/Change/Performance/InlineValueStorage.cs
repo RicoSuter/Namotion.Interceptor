@@ -7,8 +7,8 @@ namespace Namotion.Interceptor.Tracking.Change.Performance;
 
 /// <summary>
 /// Inline storage for small value types (primitives, small structs) to avoid boxing. decimal?,
-/// DateTimeOffset? and Guid? are stored as their underlying value, null as empty storage
-/// (<see cref="StoredType"/> null).
+/// DateTimeOffset? and Guid? are stored as boxing stores them: a non-null value as its underlying value,
+/// null as empty storage (<see cref="StoredType"/> null).
 /// Uses unsafe code to store values directly in the struct without heap allocation.
 /// </summary>
 [StructLayout(LayoutKind.Explicit)]
@@ -49,9 +49,8 @@ internal readonly struct InlineValueStorage
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static InlineValueStorage Create<TValue>(TValue value)
     {
-        // Nullables of 16-byte types exceed MaxSize only by their HasValue flag. They are stored as boxing
-        // would: a non-null value as its underlying value, null as empty storage (StoredType null). The
-        // (T?)(object?) casts fold away for a matching TValue; do not replace them with Unsafe.As on the
+        // Nullables of 16-byte types exceed MaxSize only by their HasValue flag, so they are stored unwrapped.
+        // The (T?)(object?) casts fold away for a matching TValue; do not replace them with Unsafe.As on the
         // parameter, which adds a stack copy on every path.
         if (typeof(TValue) == typeof(decimal?)) return CreateFromNullable((decimal?)(object?)value);
         if (typeof(TValue) == typeof(DateTimeOffset?)) return CreateFromNullable((DateTimeOffset?)(object?)value);
