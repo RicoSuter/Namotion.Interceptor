@@ -465,11 +465,17 @@ public class LuxtronikHeatPumpLifecycleTests
             () => heatPump is { IsConnected: true, Status: ServiceStatus.Running, LastUpdated: not null },
             message: "The initial load should show without a poll.");
 
-        // A status check would set the property back.
-        heatPump.StatusMessage = "Unchecked";
-        var statusCheck = await Record.ExceptionAsync(() =>
-            AsyncTestHelpers.WaitUntilAsync(() => heatPump.StatusMessage != "Unchecked", TimeSpan.FromSeconds(3)));
-        Assert.IsType<TimeoutException>(statusCheck);
+        // A status check sets the property back. The signal of the initial load may still cause one, so the text is
+        // written until it stays for an interval.
+        await AsyncTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                var isUnchecked = heatPump.StatusMessage == "Unchecked";
+                heatPump.StatusMessage = "Unchecked";
+                return isUnchecked;
+            },
+            pollInterval: TimeSpan.FromSeconds(3),
+            message: "The status should not be checked without a signal.");
     }
 
     [Fact]

@@ -33,10 +33,11 @@ public class ConnectorDiagnostics
     /// </summary>
     /// <remarks>
     /// The event is a signal without data: read the current values, which already include the change, and expect that one
-    /// read covers several signals. Handlers run one after another on the connector thread that made the change. No lock of
+    /// read covers several signals. Handlers run on the thread that made the change, which can be the one that starts or
+    /// disposes the connector, and signals of different threads can overlap, so a handler must be thread-safe. No lock of
     /// the diagnostics is held, but the connector may hold one of its own, so a handler must return quickly and must not
     /// block or start, stop or dispose the connector; let it wake the code that does the work. An exception of a handler is
-    /// swallowed. A handler may still be called once by a signal that was under way while it was removed. To miss nothing,
+    /// swallowed. A handler may still be called by a signal that was under way while it was removed. To miss nothing,
     /// subscribe first and then read the values once.
     /// </remarks>
     public event Action? Changed

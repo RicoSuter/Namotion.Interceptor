@@ -199,9 +199,10 @@ public class ConnectorMetrics
 
     private void SetOperational(bool isOperational, bool terminal)
     {
+        Liveness current;
         lock (_livenessLock)
         {
-            var current = _liveness;
+            current = _liveness;
             if (current.IsStopped && !terminal)
             {
                 return;
@@ -221,15 +222,13 @@ public class ConnectorMetrics
                 : new Liveness(isOperational, DateTimeOffset.UtcNow.UtcTicks, stopped);
 
             Volatile.Write(ref _liveness, updated);
-
-            if (current.IsOperational == isOperational)
-            {
-                return;
-            }
         }
 
         // After the lock, so a handler cannot hold up or deadlock another transition. Handlers read the current value, so
         // the order in which two concurrent transitions arrive here does not matter.
-        NotifyChanged();
+        if (current.IsOperational != isOperational)
+        {
+            NotifyChanged();
+        }
     }
 }

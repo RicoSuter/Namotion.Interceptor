@@ -28,7 +28,8 @@ public class SunSpecDeviceStatusTests
         });
     }
 
-    // The last steps of a status check that follows the initial load.
+    // The status check that follows the signal of the initial load may still be outstanding: the one before it can already
+    // see the poll time.
     private static Task WaitForInitialLoadAsync(SunSpecDevice device)
         => AsyncTestHelpers.WaitUntilAsync(
             () => device is { Status: ServiceStatus.Running, IsConnected: true, LastUpdated: not null, AreValuesCleared: false },
@@ -42,13 +43,17 @@ public class SunSpecDeviceStatusTests
         await using var host = await StartAsync(server, new FakeTimeProvider());
         await WaitForInitialLoadAsync(host.Device);
 
-        // Act: a status check would set the property back.
-        host.Device.StatusMessage = "Unchecked";
-
-        // Assert
-        var statusCheck = await Record.ExceptionAsync(() =>
-            AsyncTestHelpers.WaitUntilAsync(() => host.Device.StatusMessage != "Unchecked", TimeSpan.FromSeconds(3)));
-        Assert.IsType<TimeoutException>(statusCheck);
+        // Act & Assert: a status check sets the property back. The signal of the initial load may still cause one, so the
+        // text is written until it stays for an interval.
+        await AsyncTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                var isUnchecked = host.Device.StatusMessage == "Unchecked";
+                host.Device.StatusMessage = "Unchecked";
+                return isUnchecked;
+            },
+            pollInterval: TimeSpan.FromSeconds(3),
+            message: "The status should not be checked without a signal.");
     }
 
     [Fact]

@@ -636,7 +636,7 @@ public partial class SunSpecDevice :
 
             // Values are only cleared while no source exists, so a source that cannot deliver ends: one that keeps
             // retrying an invalid mapping, or a connected one whose requests all fail, such as a gateway whose device is offline.
-            if (HasSourceDeliveredNoData(sourceStartTimestamp, valueExpiry))
+            if (GetTimeUntilNoData(sourceStartTimestamp, valueExpiry) <= TimeSpan.Zero)
             {
                 _logger.LogDebug("SunSpec device {HostAddress} delivered no data for {Seconds} seconds; ending the connection to clear its values.", hostAddress, valueExpiry.TotalSeconds);
                 return SourceRestart.NoData;
@@ -647,8 +647,9 @@ public partial class SunSpecDevice :
                 return SourceRestart.ChainChanged;
             }
 
-            if (IsRediscoveryDue(hostAddress, isOperational))
+            if (GetTimeUntilRediscovery(isOperational) <= TimeSpan.Zero)
             {
+                _logger.LogDebug("SunSpec device {HostAddress} misses configured units or has blocks still to probe; discovering again.", hostAddress);
                 return SourceRestart.Rediscovery;
             }
 
@@ -770,17 +771,6 @@ public partial class SunSpecDevice :
         => isOperational && Volatile.Read(ref _hasMissingParts)
             ? TimeSpan.FromTicks(Volatile.Read(ref _rediscoveryIntervalTicks)) - Clock.GetElapsedTime(Volatile.Read(ref _lastDiscoveryTimestamp))
             : null;
-
-    private bool IsRediscoveryDue(string hostAddress, bool isOperational)
-    {
-        if (GetTimeUntilRediscovery(isOperational) is not { } remaining || remaining > TimeSpan.Zero)
-        {
-            return false;
-        }
-
-        _logger.LogDebug("SunSpec device {HostAddress} misses configured units or has blocks still to probe; discovering again.", hostAddress);
-        return true;
-    }
 
     /// <summary>
     /// Prepares the discovery and creates the source, or reports an invalid configuration and waits for a change to it.
@@ -1005,9 +995,6 @@ public partial class SunSpecDevice :
 
     private bool HaveValuesExpired(TimeSpan valueExpiry)
         => Volatile.Read(ref _hasUnclearedValues) && Clock.GetElapsedTime(_lastDataTimestamp) >= valueExpiry;
-
-    private bool HasSourceDeliveredNoData(long sourceStartTimestamp, TimeSpan valueExpiry)
-        => GetTimeUntilNoData(sourceStartTimestamp, valueExpiry) <= TimeSpan.Zero;
 
     // Null while no value is left to clear.
     private TimeSpan? GetTimeUntilNoData(long sourceStartTimestamp, TimeSpan valueExpiry)

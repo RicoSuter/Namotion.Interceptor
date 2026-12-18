@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Hosting;
@@ -16,8 +15,7 @@ using Namotion.Interceptor.Tracking;
 namespace HomeBlaze.OpcUa.Tests;
 
 /// <summary>
-/// Runs OPC UA subjects below a loaded <see cref="OpcUaTestRoot"/>, with the certificate stores in a temporary folder and
-/// a clock that only moves when the test advances it.
+/// Runs OPC UA subjects below a loaded <see cref="OpcUaTestRoot"/>, with the certificate stores in a temporary folder.
 /// </summary>
 internal sealed class OpcUaTestHost : IAsyncDisposable
 {
@@ -36,7 +34,11 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
         _pathResolver = pathResolver;
     }
 
-    public FakeTimeProvider Clock { get; } = new();
+    /// <summary>
+    /// Gets or sets the diagnostics sample interval of the subjects added next. The default is longer than any test, so
+    /// only a signal of the connector updates their properties.
+    /// </summary>
+    public TimeSpan DiagnosticsSampleInterval { get; set; } = TimeSpan.FromHours(1);
 
     public static async Task<OpcUaTestHost> StartAsync()
     {
@@ -71,7 +73,7 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
         {
             Path = "/",
             BaseAddress = GetServerUrl(port),
-            Clock = Clock
+            DiagnosticsSampleInterval = DiagnosticsSampleInterval
         };
         ((OpcUaTestRoot)_rootManager.Root!).Server = server;
         return server;
@@ -83,7 +85,7 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
         {
             ServerUrl = GetServerUrl(port),
             AcceptUntrustedServerCertificates = true,
-            Clock = Clock
+            DiagnosticsSampleInterval = DiagnosticsSampleInterval
         };
         ((OpcUaTestRoot)_rootManager.Root!).Client = client;
         return client;

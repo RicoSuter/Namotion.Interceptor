@@ -25,23 +25,21 @@ namespace HomeBlaze.OpcUa;
 [InterceptorSubject]
 public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvider, IIconProvider
 {
-    private static readonly TimeSpan DiagnosticsSampleInterval = TimeSpan.FromSeconds(10);
-
     private readonly ILogger<OpcUaClient> _logger;
 
     // Taken by UpdateDiagnostics and by the reset in StopClientAsync, so a stopped client is never given diagnostics again.
     private readonly Lock _diagnosticsLock = new();
 
     // Wakes the loop of ExecuteAsync. Never disposed, which a semaphore only needs for its wait handle, because a connector
-    // or the timer may still signal it while this subject is disposed.
+    // may still signal it while this subject is disposed.
     private readonly SemaphoreSlim _diagnosticsUpdateRequested = new(0, 1);
 
     private IOpcUaSubjectClientSource? _clientSource;
 
     /// <summary>
-    /// Gets the clock of the diagnostics sample interval. Only tests replace it.
+    /// Gets how often the diagnostics without a change signal are read, such as the throughput rates. Only tests replace it.
     /// </summary>
-    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+    internal TimeSpan DiagnosticsSampleInterval { get; init; } = TimeSpan.FromSeconds(10);
 
     // Configuration properties
 
@@ -226,12 +224,10 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
 
         try
         {
-            // The connector signals its liveness and errors; the rates and counts have no signal and are sampled.
-            using var sampleTimer = Clock.CreateTimer(
-                static state => ((OpcUaClient)state!).RequestDiagnosticsUpdate(), this, DiagnosticsSampleInterval, DiagnosticsSampleInterval);
             while (!stoppingToken.IsCancellationRequested)
             {
-                await _diagnosticsUpdateRequested.WaitAsync(stoppingToken);
+                // The connector signals its liveness and errors; the rates and counts have no signal and are sampled.
+                await _diagnosticsUpdateRequested.WaitAsync(DiagnosticsSampleInterval, stoppingToken);
                 UpdateDiagnostics();
             }
         }
@@ -248,7 +244,6 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
         await StartClientAsync(cancellationToken);
     }
 
-    // Runs on the connector's threads and the sample timer's.
     private void RequestDiagnosticsUpdate()
     {
         try

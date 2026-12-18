@@ -352,6 +352,16 @@ jobs:
             --collect:"XPlat Code Coverage" `
             -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
 
+      - name: Run HomeBlaze OPC UA integration tests
+        run: |
+          dotnet test src/HomeBlaze/HomeBlaze.OpcUa.Tests `
+            --configuration Release `
+            --no-build `
+            --filter "Category=Integration" `
+            --results-directory ./TestResults `
+            --collect:"XPlat Code Coverage" `
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+
       - name: Upload integration test coverage
         uses: actions/upload-artifact@v7
         with:

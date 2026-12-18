@@ -3,15 +3,9 @@ using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.OpcUa.Tests;
 
-/// <summary>
-/// The clock of the sample interval stands still unless a test advances it, so without an advance only a signal of the
-/// connector can update a property.
-/// </summary>
 [Trait("Category", "Integration")]
 public class OpcUaDiagnosticsTests
 {
-    private static readonly TimeSpan SampleInterval = TimeSpan.FromSeconds(10);
-
     [Fact]
     public async Task WhenTheServerCannotBeReached_ThenTheClientShowsTheErrorWithoutASample()
     {
@@ -38,15 +32,27 @@ public class OpcUaDiagnosticsTests
         var server = host.AddServer(port);
         await AsyncTestHelpers.WaitUntilAsync(() => server.IsServerRunning, message: "The server should show that it accepts connections.");
         var client = host.AddClient(port);
+
+        // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => client.IsConnected == true, message: "The client should show that it is connected.");
+    }
+
+    [Fact]
+    public async Task WhenAClientConnects_ThenTheCountsAreSampled()
+    {
+        // Arrange
+        await using var host = await OpcUaTestHost.StartAsync();
+        host.DiagnosticsSampleInterval = TimeSpan.FromMilliseconds(100);
+        var port = LoopbackPorts.GetFreePort();
+        var server = host.AddServer(port);
+        await AsyncTestHelpers.WaitUntilAsync(() => server.IsServerRunning, message: "The server should accept connections.");
+
+        // Act
+        var client = host.AddClient(port);
 
         // Assert: a session raises no signal of the server, so its count needs the sample.
         await AsyncTestHelpers.WaitUntilAsync(
-            () =>
-            {
-                host.Clock.Advance(SampleInterval);
-                return server.ActiveSessionCount == 1 && client.MonitoredItemCount > 0;
-            },
+            () => server.ActiveSessionCount == 1 && client.MonitoredItemCount > 0,
             message: "The counts should be sampled.");
     }
 
@@ -100,9 +106,8 @@ public class OpcUaDiagnosticsTests
         var client = host.AddClient(LoopbackPorts.GetFreePort());
         await AsyncTestHelpers.WaitUntilAsync(() => client.StatusMessage is not null, message: "The client should show the connection error.");
 
-        // Act: a pending signal of the stopped connector or a sample must not bring the values back.
+        // Act: a pending signal of the stopped connector must not bring the values back.
         await client.StopAsync();
-        host.Clock.Advance(SampleInterval);
 
         // Assert
         Assert.Equal(ServiceStatus.Stopped, client.Status);
