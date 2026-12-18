@@ -221,7 +221,7 @@ internal static class SubjectUpdateFactory
         }
         else if (property.IsSubjectReference)
         {
-            BuildObjectReference(update, change.GetNewValue<IInterceptorSubject?>(), builder);
+            BuildObjectReference(update, change.GetNewValue<object?>() as IInterceptorSubject, builder);
         }
         else
         {

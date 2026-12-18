@@ -7,8 +7,9 @@ namespace Namotion.Interceptor.Tracking.Change.Performance;
 
 /// <summary>
 /// Inline storage for small value types (primitives, small structs) to avoid boxing. decimal?,
-/// DateTimeOffset? and Guid? are stored as boxing stores them: a non-null value as its underlying value,
-/// null as empty storage (<see cref="StoredType"/> null).
+/// DateTimeOffset? and Guid? are stored unwrapped: a non-null value as its underlying value, null as no
+/// <see cref="StoredType"/> with a marker of the nullable type in the data, which a null string (and a
+/// default storage) leaves zero.
 /// Uses unsafe code to store values directly in the struct without heap allocation.
 /// </summary>
 [StructLayout(LayoutKind.Explicit)]
@@ -22,7 +23,16 @@ internal readonly struct InlineValueStorage
     [FieldOffset(8)] private readonly long _valueData1;
     [FieldOffset(16)] private readonly Type? _storedType;
 
+    private const long NullDecimalMarker = 1;
+    private const long NullDateTimeOffsetMarker = 2;
+    private const long NullGuidMarker = 3;
+
     public Type? StoredType => _storedType;
+
+    /// <summary>
+    /// Whether nothing is stored: a null string or a default storage, not a null wide nullable.
+    /// </summary>
+    public bool IsEmpty => _storedType == null && _valueData0 == 0;
 
     /// <summary>
     /// Whether <see cref="Create{TValue}"/> accepts <typeparamref name="TValue"/>. Folds to a JIT-time constant.
@@ -52,9 +62,9 @@ internal readonly struct InlineValueStorage
         // Nullables of 16-byte types exceed MaxSize only by their HasValue flag, so they are stored unwrapped.
         // The (T?)(object?) casts fold away for a matching TValue; do not replace them with Unsafe.As on the
         // parameter, which adds a stack copy on every path.
-        if (typeof(TValue) == typeof(decimal?)) return CreateFromNullable((decimal?)(object?)value);
-        if (typeof(TValue) == typeof(DateTimeOffset?)) return CreateFromNullable((DateTimeOffset?)(object?)value);
-        if (typeof(TValue) == typeof(Guid?)) return CreateFromNullable((Guid?)(object?)value);
+        if (typeof(TValue) == typeof(decimal?)) return CreateFromNullable((decimal?)(object?)value, NullDecimalMarker);
+        if (typeof(TValue) == typeof(DateTimeOffset?)) return CreateFromNullable((DateTimeOffset?)(object?)value, NullDateTimeOffsetMarker);
+        if (typeof(TValue) == typeof(Guid?)) return CreateFromNullable((Guid?)(object?)value, NullGuidMarker);
 
         // Other types belong in BoxedValueHolder. The check folds to a JIT constant: valid types pay
         // nothing, an invalid caller fails fast in every configuration.
@@ -72,9 +82,9 @@ internal readonly struct InlineValueStorage
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetValue<TValue>(out TValue value)
     {
-        if (typeof(TValue) == typeof(decimal?)) return TryGetAsNullable<decimal, TValue>(out value);
-        if (typeof(TValue) == typeof(DateTimeOffset?)) return TryGetAsNullable<DateTimeOffset, TValue>(out value);
-        if (typeof(TValue) == typeof(Guid?)) return TryGetAsNullable<Guid, TValue>(out value);
+        if (typeof(TValue) == typeof(decimal?)) return TryGetAsNullable<decimal, TValue>(NullDecimalMarker, out value);
+        if (typeof(TValue) == typeof(DateTimeOffset?)) return TryGetAsNullable<DateTimeOffset, TValue>(NullDateTimeOffsetMarker, out value);
+        if (typeof(TValue) == typeof(Guid?)) return TryGetAsNullable<Guid, TValue>(NullGuidMarker, out value);
 
         if (_storedType == typeof(TValue))
         {
@@ -87,19 +97,146 @@ internal readonly struct InlineValueStorage
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static InlineValueStorage CreateFromNullable<T>(T? value) where T : struct =>
-        value.HasValue ? Create(value.GetValueOrDefault()) : default;
+    private static InlineValueStorage CreateFromNullable<T>(T? value, long nullMarker) where T : struct
+    {
+        if (value.HasValue)
+        {
+            return Create(value.GetValueOrDefault());
+        }
 
-    // Reads a non-null value of T as T?; null (empty storage) is left to the caller's null handling.
+        var storage = new InlineValueStorage();
+        Unsafe.AsRef(in storage._valueData0) = nullMarker;
+        return storage;
+    }
+
+    // Reads a value of T, or the null stored with nullMarker, as T?.
     // Callers must pass TValue == T?: the Unsafe.As reinterprets without a check.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool TryGetAsNullable<T, TValue>(out TValue value) where T : struct
+    private bool TryGetAsNullable<T, TValue>(long nullMarker, out TValue value) where T : struct
     {
         if (TryGetValue(out T underlying))
         {
             T? nullable = underlying;
             value = Unsafe.As<T?, TValue>(ref nullable);
             return true;
+        }
+
+        value = default!;
+        return _storedType == null && _valueData0 == nullMarker;
+    }
+
+    /// <summary>
+    /// Reads a stored value of a primitive type, <see cref="DateTime"/> or <see cref="TimeSpan"/> as its
+    /// nullable form, and a non-null stored nullable of these types as its underlying type. Call it after
+    /// <see cref="TryGetValue{TValue}"/> failed. Folds to nothing for any other <typeparamref name="TValue"/>.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool TryGetNullableCounterpart<TValue>(out TValue value)
+    {
+        if (default(TValue) is null)
+        {
+            return TryGetAsWrapped(out value);
+        }
+
+        return TryGetAsUnwrapped(out value);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryGetAsWrapped<TValue>(out TValue value) =>
+        TryGetAsWrappedInteger(out value) || TryGetAsWrappedOther(out value);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryGetAsUnwrapped<TValue>(out TValue value) =>
+        TryGetAsUnwrappedInteger(out value) || TryGetAsUnwrappedOther(out value);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryGetAsWrappedInteger<TValue>(out TValue value)
+    {
+        if (typeof(TValue) == typeof(int?)) return TryGetWrapped<int, TValue>(out value);
+        if (typeof(TValue) == typeof(long?)) return TryGetWrapped<long, TValue>(out value);
+        if (typeof(TValue) == typeof(short?)) return TryGetWrapped<short, TValue>(out value);
+        if (typeof(TValue) == typeof(byte?)) return TryGetWrapped<byte, TValue>(out value);
+        if (typeof(TValue) == typeof(uint?)) return TryGetWrapped<uint, TValue>(out value);
+        if (typeof(TValue) == typeof(ulong?)) return TryGetWrapped<ulong, TValue>(out value);
+        if (typeof(TValue) == typeof(ushort?)) return TryGetWrapped<ushort, TValue>(out value);
+        if (typeof(TValue) == typeof(sbyte?)) return TryGetWrapped<sbyte, TValue>(out value);
+
+        value = default!;
+        return false;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryGetAsWrappedOther<TValue>(out TValue value)
+    {
+        if (typeof(TValue) == typeof(double?)) return TryGetWrapped<double, TValue>(out value);
+        if (typeof(TValue) == typeof(float?)) return TryGetWrapped<float, TValue>(out value);
+        if (typeof(TValue) == typeof(bool?)) return TryGetWrapped<bool, TValue>(out value);
+        if (typeof(TValue) == typeof(char?)) return TryGetWrapped<char, TValue>(out value);
+        if (typeof(TValue) == typeof(DateTime?)) return TryGetWrapped<DateTime, TValue>(out value);
+        if (typeof(TValue) == typeof(TimeSpan?)) return TryGetWrapped<TimeSpan, TValue>(out value);
+
+        value = default!;
+        return false;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryGetAsUnwrappedInteger<TValue>(out TValue value)
+    {
+        if (typeof(TValue) == typeof(int)) return TryGetUnwrapped<int, TValue>(out value);
+        if (typeof(TValue) == typeof(long)) return TryGetUnwrapped<long, TValue>(out value);
+        if (typeof(TValue) == typeof(short)) return TryGetUnwrapped<short, TValue>(out value);
+        if (typeof(TValue) == typeof(byte)) return TryGetUnwrapped<byte, TValue>(out value);
+        if (typeof(TValue) == typeof(uint)) return TryGetUnwrapped<uint, TValue>(out value);
+        if (typeof(TValue) == typeof(ulong)) return TryGetUnwrapped<ulong, TValue>(out value);
+        if (typeof(TValue) == typeof(ushort)) return TryGetUnwrapped<ushort, TValue>(out value);
+        if (typeof(TValue) == typeof(sbyte)) return TryGetUnwrapped<sbyte, TValue>(out value);
+
+        value = default!;
+        return false;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryGetAsUnwrappedOther<TValue>(out TValue value)
+    {
+        if (typeof(TValue) == typeof(double)) return TryGetUnwrapped<double, TValue>(out value);
+        if (typeof(TValue) == typeof(float)) return TryGetUnwrapped<float, TValue>(out value);
+        if (typeof(TValue) == typeof(bool)) return TryGetUnwrapped<bool, TValue>(out value);
+        if (typeof(TValue) == typeof(char)) return TryGetUnwrapped<char, TValue>(out value);
+        if (typeof(TValue) == typeof(DateTime)) return TryGetUnwrapped<DateTime, TValue>(out value);
+        if (typeof(TValue) == typeof(TimeSpan)) return TryGetUnwrapped<TimeSpan, TValue>(out value);
+
+        value = default!;
+        return false;
+    }
+
+    // Callers must pass TValue == T?.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryGetWrapped<T, TValue>(out TValue value) where T : struct
+    {
+        if (_storedType == typeof(T))
+        {
+            T? nullable = Unsafe.ReadUnaligned<T>(ref Unsafe.As<long, byte>(ref Unsafe.AsRef(in _valueData0)));
+            value = Unsafe.As<T?, TValue>(ref nullable);
+            return true;
+        }
+
+        value = default!;
+        return false;
+    }
+
+    // Callers must pass TValue == T.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryGetUnwrapped<T, TValue>(out TValue value) where T : struct
+    {
+        if (_storedType == typeof(T?))
+        {
+            var nullable = Unsafe.ReadUnaligned<T?>(ref Unsafe.As<long, byte>(ref Unsafe.AsRef(in _valueData0)));
+            if (nullable.HasValue)
+            {
+                var underlying = nullable.GetValueOrDefault();
+                value = Unsafe.As<T, TValue>(ref underlying);
+                return true;
+            }
         }
 
         value = default!;

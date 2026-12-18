@@ -296,14 +296,8 @@ public class SubjectPropertyChangeTests
         Assert.Equal(first, bothValues.GetOldValue<T>());
         Assert.Equal(second, Assert.IsType<T>(bothValues.GetNewValue<object?>()));
 
-        Assert.Equal<object>(first, bothValues.GetOldValue<IComparable>());
-        Assert.Equal<object>(first, bothValues.GetOldValue<ValueType>());
-        Assert.Null(oldNull.GetOldValue<IComparable>());
-
         Assert.Null(oldNull.GetOldValue<T?>());
         Assert.Null(oldNull.GetOldValue<object?>());
-        Assert.Null(oldNull.GetOldValue<string>());
-        Assert.Null(oldNull.GetOldValue<int?>());
         Assert.False(oldNull.TryGetOldValue<T>(out _));
         Assert.Throws<InvalidCastException>(() => oldNull.GetOldValue<T>());
         Assert.Equal(second, oldNull.GetNewValue<T?>());
@@ -358,99 +352,138 @@ public class SubjectPropertyChangeTests
     }
 
     [Fact]
-    public void WhenReadingNullStringAsOtherNullableType_ThenReadsNull()
+    public void WhenReadingNullString_ThenReadsAsStringAndObject()
     {
         // Arrange
         var change = SubjectPropertyChange.Create<string?>(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, null, "x");
 
         // Act
-        var asNullableInt = change.GetOldValue<int?>();
-        var asUri = change.GetOldValue<Uri>();
+        var asString = change.GetOldValue<string?>();
+        var asObject = change.GetOldValue<object?>();
 
         // Assert
-        Assert.Null(asNullableInt);
-        Assert.Null(asUri);
+        Assert.Null(asString);
+        Assert.Null(asObject);
     }
 
     [Fact]
-    public void WhenReadingNullStringAsNonNullableValueType_ThenThrows()
+    public void WhenReadingNullAsAnotherType_ThenThrowsAsForAValue()
     {
         // Arrange
-        var change = SubjectPropertyChange.Create<string?>(
+        var stringChange = SubjectPropertyChange.Create<string?>(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, null, "x");
+        var decimalChange = SubjectPropertyChange.Create<decimal?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, null, 1m);
+        var referenceChange = SubjectPropertyChange.Create<Version?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, null, new Version(1, 0));
 
         // Act & Assert
-        Assert.Throws<InvalidCastException>(() => change.GetOldValue<int>());
+        Assert.Throws<InvalidCastException>(() => stringChange.GetOldValue<int?>());
+        Assert.Throws<InvalidCastException>(() => stringChange.GetOldValue<Uri>());
+        Assert.Throws<InvalidCastException>(() => stringChange.GetOldValue<decimal?>());
+        Assert.Throws<InvalidCastException>(() => stringChange.GetOldValue<int>());
+        Assert.Throws<InvalidCastException>(() => decimalChange.GetOldValue<string>());
+        Assert.Throws<InvalidCastException>(() => decimalChange.GetOldValue<Guid?>());
+        Assert.Throws<InvalidCastException>(() => decimalChange.GetOldValue<IComparable>());
+        Assert.Throws<InvalidCastException>(() => referenceChange.GetOldValue<IComparable>());
+        Assert.Throws<InvalidCastException>(() => default(SubjectPropertyChange).GetNewValue<Uri>());
     }
 
     [Fact]
-    public void WhenReadingValueAsInterfaceItImplements_ThenReturnsValueOnEveryStoragePath()
+    public void WhenReadingPrimitiveAsNullableFormAndBack_ThenReturnsValue()
     {
         // Arrange
-        var inlineChange = SubjectPropertyChange.Create(
+        var timestamp = new DateTime(2026, 12, 17, 10, 30, 0, DateTimeKind.Utc);
+        var intChange = SubjectPropertyChange.Create(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1, 2);
-        var nullableChange = SubjectPropertyChange.Create<int?>(
-            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1, null);
-        var stringChange = SubjectPropertyChange.Create<string?>(
-            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, "old", null);
-        var boxedChange = SubjectPropertyChange.Create(
-            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp,
-            new ComparableLargeStruct(1), new ComparableLargeStruct(2));
-        var boxedNullableChange = SubjectPropertyChange.Create<Int128?>(
-            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1, null);
-        var referenceChange = SubjectPropertyChange.Create<Version?>(
-            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, new Version(1, 0), null);
-        var enumChange = SubjectPropertyChange.Create(
-            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, DayOfWeek.Monday, DayOfWeek.Friday);
+        var nullableIntChange = SubjectPropertyChange.Create<int?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 3, null);
+        var dateTimeChange = SubjectPropertyChange.Create<DateTime?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, timestamp, null);
+        var boolChange = SubjectPropertyChange.Create(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, true, false);
 
         // Act
-        var inlineAsComparable = inlineChange.GetOldValue<IComparable>();
-        var inlineAsValueType = inlineChange.GetOldValue<ValueType>();
-        var nullableAsComparable = nullableChange.GetOldValue<IComparable>();
-        var nullNullableAsComparable = nullableChange.GetNewValue<IComparable>();
-        var stringAsComparable = stringChange.GetOldValue<IComparable>();
-        var nullStringAsComparable = stringChange.GetNewValue<IComparable>();
-        var boxedAsComparable = boxedChange.GetNewValue<IComparable>();
-        var boxedNullableAsComparable = boxedNullableChange.GetOldValue<IComparable>();
-        var nullBoxedNullableAsComparable = boxedNullableChange.GetNewValue<IComparable>();
-        var referenceAsComparable = referenceChange.GetOldValue<IComparable>();
-        var nullReferenceAsComparable = referenceChange.GetNewValue<IComparable>();
-        var enumAsComparable = enumChange.GetOldValue<IComparable>();
-        var enumAsEnum = enumChange.GetNewValue<Enum>();
+        var intAsNullable = intChange.GetOldValue<int?>();
+        var nullableAsInt = nullableIntChange.GetOldValue<int>();
+        var nullableDateTimeAsDateTime = dateTimeChange.GetOldValue<DateTime>();
+        var boolAsNullable = boolChange.GetNewValue<bool?>();
+        var nullAsIntFound = nullableIntChange.TryGetNewValue<int>(out _);
 
         // Assert
-        Assert.Equal(1, inlineAsComparable);
-        Assert.Equal(1, inlineAsValueType);
-        Assert.Equal(1, nullableAsComparable);
-        Assert.Null(nullNullableAsComparable);
-        Assert.Equal("old", stringAsComparable);
-        Assert.Null(nullStringAsComparable);
-        Assert.Equal(2, ((ComparableLargeStruct)boxedAsComparable).Value);
-        Assert.Equal((Int128)1, boxedNullableAsComparable);
-        Assert.Null(nullBoxedNullableAsComparable);
-        Assert.Equal(new Version(1, 0), referenceAsComparable);
-        Assert.Null(nullReferenceAsComparable);
-        Assert.Equal(DayOfWeek.Monday, enumAsComparable);
-        Assert.Equal(DayOfWeek.Friday, enumAsEnum);
+        Assert.Equal(1, intAsNullable);
+        Assert.Equal(3, nullableAsInt);
+        Assert.Equal(timestamp, nullableDateTimeAsDateTime);
+        Assert.False(boolAsNullable);
+        Assert.False(nullAsIntFound);
     }
 
     [Fact]
-    public void WhenReadingValueAsInterfaceItDoesNotImplement_ThenThrows()
+    public void WhenReadingEnumOrCustomStructAsNullableForm_ThenThrows()
+    {
+        // Arrange
+        var enumChange = SubjectPropertyChange.Create(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, DayOfWeek.Monday, DayOfWeek.Friday);
+        var structChange = SubjectPropertyChange.Create(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp,
+            new SmallCustomStruct { Value1 = 1 }, new SmallCustomStruct { Value1 = 2 });
+
+        // Act & Assert
+        Assert.Throws<InvalidCastException>(() => enumChange.GetOldValue<DayOfWeek?>());
+        Assert.Throws<InvalidCastException>(() => structChange.GetOldValue<SmallCustomStruct?>());
+    }
+
+    [Fact]
+    public void WhenReadingTypedValueAsInterfaceOrBaseType_ThenThrows()
     {
         // Arrange
         var inlineChange = SubjectPropertyChange.Create(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1, 2);
+        var decimalChange = SubjectPropertyChange.Create<decimal?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1.5m, null);
         var stringChange = SubjectPropertyChange.Create(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, "old", "new");
         var boxedChange = SubjectPropertyChange.Create(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp,
             new ComparableLargeStruct(1), new ComparableLargeStruct(2));
+        var referenceChange = SubjectPropertyChange.Create<Version?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, new Version(1, 0), null);
 
         // Act & Assert
-        Assert.Throws<InvalidCastException>(() => inlineChange.GetOldValue<IDisposable>());
-        Assert.Throws<InvalidCastException>(() => stringChange.GetOldValue<Uri>());
-        Assert.Throws<InvalidCastException>(() => boxedChange.GetOldValue<IDisposable>());
+        Assert.Throws<InvalidCastException>(() => inlineChange.GetOldValue<IComparable>());
+        Assert.Throws<InvalidCastException>(() => inlineChange.GetOldValue<ValueType>());
+        Assert.Throws<InvalidCastException>(() => decimalChange.GetOldValue<IComparable>());
+        Assert.Throws<InvalidCastException>(() => stringChange.GetOldValue<IComparable>());
+        Assert.Throws<InvalidCastException>(() => boxedChange.GetOldValue<IComparable>());
+        Assert.Throws<InvalidCastException>(() => referenceChange.GetOldValue<IComparable>());
+    }
+
+    [Fact]
+    public void WhenReadingChangeCreatedAsObject_ThenReadsAsAnyTypeItsValueCastsTo()
+    {
+        // Arrange
+        var intChange = SubjectPropertyChange.Create<object?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 5, null);
+        var referenceChange = SubjectPropertyChange.Create<object?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, new Version(1, 0), null);
+
+        // Act
+        var asInt = intChange.GetOldValue<int>();
+        var asNullableInt = intChange.GetOldValue<int?>();
+        var asComparable = intChange.GetOldValue<IComparable>();
+        var asVersion = referenceChange.GetOldValue<Version>();
+        var nullAsUri = referenceChange.GetNewValue<Uri?>();
+        var nullAsNullableInt = intChange.GetNewValue<int?>();
+
+        // Assert
+        Assert.Equal(5, asInt);
+        Assert.Equal(5, asNullableInt);
+        Assert.Equal(5, asComparable);
+        Assert.Equal(new Version(1, 0), asVersion);
+        Assert.Null(nullAsUri);
+        Assert.Null(nullAsNullableInt);
+        Assert.Throws<InvalidCastException>(() => intChange.GetOldValue<long>());
     }
 
     // Larger than the inline size, so it takes the boxed holder path.
@@ -1152,10 +1185,8 @@ public class SubjectPropertyChangeTests
     [Fact]
     public void WhenConvertedToRollbackChange_ThenValuesKeepTheirDeclaredStorageType()
     {
-        // Arrange: moving the storage rather than re-boxing through object means a rollback refuses a
-        // narrower type exactly as the change it inverts does. int? stores its own type inline, so it
-        // does not read back as int on either of them (the wide nullables decimal?, DateTimeOffset? and
-        // Guid? are stored unwrapped and do).
+        // Arrange: moving the storage rather than re-boxing through object means a rollback refuses an
+        // unrelated type exactly as the change it inverts does.
         var change = SubjectPropertyChange.Create<int?>(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1, 2);
 
@@ -1163,8 +1194,9 @@ public class SubjectPropertyChangeTests
         var rollback = change.ToRollbackChange();
 
         // Assert
-        Assert.False(rollback.TryGetOldValue<int>(out _));
-        Assert.False(change.TryGetOldValue<int>(out _));
+        Assert.False(rollback.TryGetOldValue<long>(out _));
+        Assert.False(change.TryGetOldValue<long>(out _));
+        Assert.Equal(2, rollback.GetOldValue<int>());
     }
 
     [Fact]
