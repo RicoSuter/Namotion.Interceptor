@@ -38,7 +38,6 @@ public class ClaudeCliProviderIntegrationTests
             agent =>
             {
                 agent.Model = "sonnet";
-                agent.AllowedTools = ["get_property"];
                 agent.Instructions = "Answer with the numeric value only.";
             },
             options: new() { Endpoint = endpoint, TokenRegistry = registry });

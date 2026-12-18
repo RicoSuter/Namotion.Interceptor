@@ -671,26 +671,67 @@ public class HomeBlazeMcpToolProviderTests
         Assert.True(isInvoked);
     }
 
+    [Theory]
+    [InlineData("GetRecentEvents", "it shows the events and logs of every subject; read them in the HomeBlaze UI.")]
+    [InlineData("GetRecentLogs", "it shows the events and logs of every subject; read them in the HomeBlaze UI.")]
+    [InlineData("TestNow", "it evaluates a rule against every value it reads; test the rule in the HomeBlaze UI.")]
+    [InlineData("ReadEvaluatedContent", null)]
+    [InlineData("SearchMetadata", null)]
+    [InlineData("GetOrder", null)]
+    public async Task WhenAQueryThatReadsBeyondItsMemberIsCalled_ThenItIsRefusedAndNotListed(string methodName, string? reason)
+    {
+        // Arrange
+        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var invoked = false;
+        room.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>(methodName, _ => new MethodMetadata(_ =>
+        {
+            invoked = true;
+            return "hidden";
+        })
+        {
+            Kind = MethodKind.Query,
+            PropertyName = methodName
+        });
+        var tools = factory.CreateTools().ToDictionary(tool => tool.Name);
+
+        // Act
+        var result = JsonSerializer.SerializeToElement(await tools["invoke_query"].Handler(
+            JsonSerializer.SerializeToElement(new { path = "", method = methodName }), CancellationToken.None));
+        var methods = JsonSerializer.Serialize(await tools["list_methods"].Handler(
+            JsonSerializer.SerializeToElement(new { path = "" }), CancellationToken.None));
+
+        // Assert
+        var error = result.GetProperty("error").GetString();
+        Assert.StartsWith($"'{methodName}' cannot be called through MCP", error);
+        if (reason is not null)
+        {
+            Assert.EndsWith(reason, error);
+        }
+
+        Assert.False(invoked);
+        Assert.DoesNotContain($"\"{methodName}\"", methods);
+    }
+
     [Fact]
     public async Task WhenInvokeMethodWithStringArrayArgument_ThenItIsPassedAsArray()
     {
         // Arrange
         var (room, factory) = CreateTestSetup(isReadOnly: false);
         object? capturedNames = null;
-        room.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>("SetOrder", _ => new MethodMetadata(arguments =>
+        room.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>("SetSequence", _ => new MethodMetadata(arguments =>
         {
             capturedNames = arguments?[0];
             return null;
         })
         {
             Kind = MethodKind.Operation,
-            PropertyName = "SetOrder",
+            PropertyName = "SetSequence",
             Parameters = [new MethodParameter { Name = "names", Type = typeof(string[]) }]
         });
         var tool = factory.CreateTools().First(t => t.Name == "invoke_operation");
 
         // Act
-        var input = JsonSerializer.SerializeToElement(new { path = "", method = "SetOrder", parameters = new { names = new[] { "b", "a" } } });
+        var input = JsonSerializer.SerializeToElement(new { path = "", method = "SetSequence", parameters = new { names = new[] { "b", "a" } } });
         var result = await tool.Handler(input, CancellationToken.None);
 
         // Assert
@@ -790,17 +831,14 @@ public class HomeBlazeMcpToolProviderTests
 
         var room = new TestThing(context) { Name = "Test Room", Temperature = 21.5m };
 
-        var pathProvider = new StateAttributePathProvider();
-        var invoker = new McpMethodInvoker(
-            () => room, pathProvider, new EmptyServiceProvider(), NullLogger.Instance, isReadOnly, operationFilter: null);
-        var toolProvider = new HomeBlazeMcpToolProvider(invoker, isReadOnly);
-
         var configuration = new McpServerConfiguration
         {
-            PathProvider = pathProvider,
-            IsReadOnly = isReadOnly,
-            ToolProviders = { toolProvider }
+            PathProvider = new StateAttributePathProvider(),
+            IsReadOnly = isReadOnly
         };
+        var invoker = new McpMethodInvoker(
+            () => room, configuration, new EmptyServiceProvider(), NullLogger.Instance, isReadOnly);
+        configuration.ToolProviders.Add(new HomeBlazeMcpToolProvider(invoker, isReadOnly));
         return (room, new McpToolFactory(room, configuration));
     }
 

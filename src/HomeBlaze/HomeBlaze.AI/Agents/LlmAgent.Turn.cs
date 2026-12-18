@@ -1,8 +1,8 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Mcp;
-using HomeBlaze.Storage;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Mcp;
+using Namotion.Interceptor.Mcp.Abstractions;
 
 namespace HomeBlaze.AI.Agents;
 
@@ -18,7 +18,7 @@ public partial class LlmAgent
     private async Task<AgentTurnResult> RunTurnAsync(
         AgentTurnKind kind,
         string message,
-        string[] allowedTools,
+        IReadOnlyList<string> toolNames,
         AgentToolSet tools,
         IProgress<AgentTurnUpdate> progress,
         CancellationToken cancellationToken)
@@ -30,7 +30,7 @@ public partial class LlmAgent
         {
             var provider = ResolveProvider();
             var backend = await GetBackendAsync(provider, cancellationToken);
-            var request = CreateTurnRequest(kind, message, allowedTools, tools, provider);
+            var request = CreateTurnRequest(kind, message, toolNames, tools, provider);
 
             // Started after the backend exists, so creating it and loading its session do not count against the turn.
             if (turnTimeout is { } limit)
@@ -70,10 +70,10 @@ public partial class LlmAgent
     private void LogLateToolCall(string toolName) =>
         _logger.LogWarning("A {Tool} call of agent {Agent} ended after its turn was recorded, so the timeline misses it.", toolName, Title);
 
-    private AgentTurnRequest CreateTurnRequest(AgentTurnKind kind, string message, string[] allowedTools, AgentToolSet tools, ILlmProvider provider)
+    private AgentTurnRequest CreateTurnRequest(AgentTurnKind kind, string message, IReadOnlyList<string> toolNames, AgentToolSet tools, ILlmProvider provider)
     {
         var isBackground = kind == AgentTurnKind.Background;
-        var backendTools = provider.SupportedBackendTools.Where(tool => allowedTools.Contains(tool.Name)).ToList();
+        var backendTools = provider.SupportedBackendTools.Where(tool => toolNames.Contains(tool.Name)).ToList();
         return new AgentTurnRequest(
             kind,
             AgentPromptBuilder.BuildSystemPrompt(
@@ -81,8 +81,7 @@ public partial class LlmAgent
                 Instructions,
                 Memory.GetSnapshot(),
                 backendTools.Exists(tool => tool.LoadsWebContent),
-                AgentToolSet.CanEditPageLayout(allowedTools),
-                allowedTools.Contains(HomeBlazeMcpToolProvider.InvokeOperationToolName)),
+                AgentToolNames.HasMarkdownTool(toolNames)),
             message,
             isBackground ? BackgroundModel ?? Model : Model,
             isBackground ? BackgroundEffort ?? Effort : Effort,
@@ -92,22 +91,45 @@ public partial class LlmAgent
         };
     }
 
-    private AgentToolSet CreateToolSet(string[] allowedTools, IProgress<AgentTurnUpdate> progress)
+    /// <summary>
+    /// Gets the access policy of a turn from the agent's roles and records why they cannot be used, which the
+    /// end of the turn reports in the status; the turn then runs with a policy that denies everything. Each tool call of
+    /// the turn fetches the policy of the agent's current roles again, cached per compiled snapshot, and decides with it
+    /// for the whole call, so that a role removed or changed while the turn runs applies from the next call.
+    /// </summary>
+    private AuthorizationMcpAccessPolicy GetTurnAccessPolicy()
     {
-        var canEditPageLayout = AgentToolSet.CanEditPageLayout(allowedTools);
-        var available = _services.ToolSource.CreateTools(AgentToolSet.IsReadOnly(allowedTools))
-            .Select(tool => WithPageLayoutPermission(tool, grantsPageLayout: canEditPageLayout && AgentToolSet.WritesPages(tool.Name)))
+        var (computation, roles, rolesError) = GetRolesError();
+        lock (_stateLock)
+        {
+            StoreRolesErrorIfNewer(computation, roles, rolesError);
+        }
+
+        return new AuthorizationMcpAccessPolicy(() => _services.AuthorizationService.GetPolicy(Roles).Policy);
+    }
+
+    /// <summary>
+    /// Gets the tool names of a turn from the agent's roles as they are when the turn starts, see
+    /// <see cref="AgentToolNames.Derive"/>; a tool call still asks the policy of the roles at the time of the call.
+    /// </summary>
+    private IReadOnlyList<string> GetTurnToolNames() =>
+        AgentToolNames.Derive(_services.AuthorizationService.GetPolicy(Roles).Policy, AllowedTools);
+
+    private AgentToolSet CreateToolSet(IReadOnlyList<string> toolNames, AuthorizationMcpAccessPolicy accessPolicy, IProgress<AgentTurnUpdate> progress)
+    {
+        var available = _services.ToolSource.CreateTools(AgentToolNames.IsReadOnly(toolNames), accessPolicy)
+            .Select(tool => WithCallScope(tool, accessPolicy))
             .ToList();
-        return AgentToolSet.Create(available, allowedTools, Memory.CreateUpdateTool(), MaxToolCallsPerTurn, progress);
+        return AgentToolSet.Create(available, toolNames, Memory.CreateUpdateTool(), MaxToolCallsPerTurn, progress);
     }
 
     // A backend may call tools on a flow that does not descend from RunTurnAsync, such as an HTTP request of
-    // the MCP route, so each call sets the permission to edit page layout, granted or not, on its own flow only.
-    private static McpToolInfo WithPageLayoutPermission(McpToolInfo tool, bool grantsPageLayout) => new(tool)
+    // the MCP route, so each call sets the policy of the call on its own flow only.
+    private static McpToolInfo WithCallScope(McpToolInfo tool, AuthorizationMcpAccessPolicy accessPolicy) => new(tool)
     {
         Handler = async (input, cancellationToken) =>
         {
-            using (MarkdownPageLayoutPermission.Enter(grantsPageLayout))
+            using (accessPolicy.BeginCall())
             {
                 return await tool.Handler(input, cancellationToken);
             }

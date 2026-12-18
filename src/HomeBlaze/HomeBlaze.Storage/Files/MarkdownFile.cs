@@ -283,12 +283,14 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
         _parser.RenderContent(ReadRawContent(), this, includeSourcePaths == true);
 
     /// <summary>
-    /// Replaces the whole Markdown source of the file as <see cref="ReadRawContent"/> shows it. Its blocks must stay
-    /// exactly as that view shows them, with <c>***</c> where it hides a secret value, and keep their secret values. The
-    /// <see cref="ActiveContent"/> may only appear as far as the file already has it.
+    /// Replaces the whole Markdown source of the file as <see cref="ReadRawContent"/> shows it. Its blocks other than layout
+    /// blocks (<c>[PageLayout]</c>) must stay exactly as that view shows them, with <c>***</c> where it hides a secret value,
+    /// and keep their secret values. The <see cref="ActiveContent"/> may only appear as far as the file already has it. A
+    /// layout block that is new or changed may refer to a subject only by a name that a layout block of the page declares.
     /// </summary>
     /// <exception cref="ArgumentException">The content is larger than <see cref="MaxContentSize"/> bytes, adds, changes,
-    /// removes or moves a block, or adds such content.</exception>
+    /// removes or moves a block other than a layout block (<c>[PageLayout]</c>), adds such content, or adds or changes a
+    /// reference of a layout block to a subject.</exception>
     /// <exception cref="InvalidOperationException">The call comes from work on the worker of the storage, such as the
     /// load of a file, or from within a write of this page; or a block type has a secret configuration property that is
     /// not a string property of a subject, and nothing is written.</exception>
@@ -306,7 +308,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
         {
             var source = await ReadSourceUnlockedAsync(cancellationToken);
             var redactedSource = RedactSource(source, out var redactions);
-            var restored = MarkdownWriteRules.RestoreBlocks(source, redactedSource, redactions, content, nameof(content), GetPageLayoutRules());
+            var restored = MarkdownWriteRules.RestoreBlocks(source, redactedSource, redactions, content, nameof(content), CreatePageLayoutRules());
             await WriteUnlockedAsync(ConvertSecrets(restored));
         }
         finally
@@ -321,7 +323,8 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// An occurrence that overlaps a hidden secret value does not count.
     /// </summary>
     /// <exception cref="ArgumentException">The text is empty, not found, found more than once, the result is larger than
-    /// <see cref="MaxContentSize"/> bytes, or it adds, changes, removes or moves a block or adds such content.</exception>
+    /// <see cref="MaxContentSize"/> bytes, or it adds, changes, removes or moves a block other than a layout block
+    /// (<c>[PageLayout]</c>), adds such content, or adds or changes a reference of a layout block to a subject.</exception>
     /// <exception cref="InvalidOperationException">The call comes from work on the worker of the storage, such as the
     /// load of a file, or from within a write of this page; or a block type has a secret configuration property that is
     /// not a string property of a subject, and nothing is written.</exception>
@@ -349,7 +352,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
 
             var updated = string.Concat(redactedSource.AsSpan(0, index), newText, redactedSource.AsSpan(index + oldText.Length));
             MarkdownWriteRules.EnsureContentSize(updated, nameof(newText));
-            var restored = MarkdownWriteRules.RestoreBlocks(source, redactedSource, redactions, updated, nameof(newText), GetPageLayoutRules());
+            var restored = MarkdownWriteRules.RestoreBlocks(source, redactedSource, redactions, updated, nameof(newText), CreatePageLayoutRules());
             await WriteUnlockedAsync(ConvertSecrets(restored));
         }
         finally
@@ -415,10 +418,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
 
     private HashSet<MarkdownBlock> FindLayoutBlocks(MarkdownPage page) => MarkdownPageLayout.FindLayoutBlocks(page, _parser.FindType);
 
-    // The rules of the permission to edit page layout when the caller has it, which a reference path resolves from this page.
-    private PageLayoutRules? GetPageLayoutRules() => MarkdownPageLayoutPermission.IsGranted
-        ? new PageLayoutRules(_parser.FindType, path => _parser.ResolvesToSubject(path, this), _parser.FindLayoutError)
-        : null;
+    private PageLayoutRules CreatePageLayoutRules() => new(_parser.FindType, _parser.FindLayoutError);
 
     private TimeProvider StorageTimeProvider => (Storage as FluentStorageContainer)?.TimeProvider ?? TimeProvider.System;
 

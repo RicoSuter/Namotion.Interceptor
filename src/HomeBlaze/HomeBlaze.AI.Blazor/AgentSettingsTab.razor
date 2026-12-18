@@ -1,5 +1,6 @@
 @* Read-only sections; the edit dialog changes them. On phones each label sits above its value. *@
 @using global::HomeBlaze.Services.Navigation
+@inject AuthorizationService AuthorizationService
 
 <div style="max-width: 56rem;" data-testid="agent-settings">
     <section class="mb-5">
@@ -38,7 +39,28 @@
     <section class="mb-5">
         <MudText Typo="Typo.subtitle1" Class="mb-1" Style="font-weight: 500;">Tools</MudText>
         <MudGrid Spacing="0">
-            @SettingRow("Allowed tools", @<text>
+            @{
+                var policy = AuthorizationService.GetPolicy(Agent.Roles).Policy;
+                var graphTools = AgentToolOptions.CreateGraphOptions(policy);
+                var webWarning = AgentToolOptions.GetWebWarning(policy, Agent.AllowedTools);
+            }
+            @SettingRow("Graph tools", @<div data-testid="agent-settings-tools">
+                @if (graphTools.Count > 0)
+                {
+                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
+                        @foreach (var tool in graphTools)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">@tool.Name</MudChip>
+                        }
+                    </MudStack>
+                }
+                else
+                {
+                    <text>none (memory only)</text>
+                }
+                <MudText Typo="Typo.caption" HtmlTag="div" Class="mud-text-secondary mt-1">From the roles; update_memory is always available.</MudText>
+            </div>)
+            @SettingRow("Web tools", @<div data-testid="agent-settings-web-tools">
                 @if (Agent.AllowedTools.Length > 0)
                 {
                     <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
@@ -50,9 +72,28 @@
                 }
                 else
                 {
-                    <text>none (memory only)</text>
+                    <text>none</text>
                 }
-            </text>)
+                @if (webWarning is not null)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Warning" HtmlTag="div" Class="mt-1" data-testid="agent-settings-web-warning">@webWarning</MudText>
+                }
+            </div>)
+            @SettingRow("Roles", @<div data-testid="agent-settings-roles">
+                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
+                    @foreach (var role in Agent.Roles)
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">@role</MudChip>
+                    }
+                </MudStack>
+                @* From the policy rather than the status message, which shows the error only while the agent runs and is idle. *@
+                @if (AuthorizationService.GetPolicy(Agent.Roles).Error is { } rolesError)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error" HtmlTag="div" Class="mt-1" data-testid="agent-settings-roles-error">
+                        The agent is denied everything: @rolesError
+                    </MudText>
+                }
+            </div>)
         </MudGrid>
     </section>
 

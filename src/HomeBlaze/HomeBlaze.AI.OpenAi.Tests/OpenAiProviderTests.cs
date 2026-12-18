@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Agents;
+using HomeBlaze.Authorization;
 using Microsoft.Extensions.AI;
 using Namotion.Interceptor.Testing;
 using OpenAI;
@@ -65,9 +66,8 @@ public class OpenAiProviderTests
 
     private static JsonElement Body(OpenAiCapturedRequest request) => JsonDocument.Parse(request.Body).RootElement;
 
-    private static void RespondWithToolCallThenAnswer(LlmAgent agent, TestableOpenAiProvider provider)
+    private static void RespondWithToolCallThenAnswer(TestableOpenAiProvider provider)
     {
-        agent.AllowedTools = ["get_property"];
         provider.Handler = provider.Api == OpenAiApi.Responses
             ? OpenAiStubHandler.Streams(
                 OpenAiStubHandler.ResponsesToolCall("call_1", "get_property", """{"path":"/Temperature"}""", "opaque-reasoning"),
@@ -116,7 +116,7 @@ public class OpenAiProviderTests
     public async Task WhenNoApiKeyIsSet_ThenThePlaceholderIsSentAndTheTurnSucceeds()
     {
         // Arrange
-        await using var test = await StartAsync((agent, provider) =>
+        await using var test = await StartAsync((_, provider) =>
         {
             provider.ApiKey = null;
             provider.Endpoint = LocalEndpoint;
@@ -230,7 +230,6 @@ public class OpenAiProviderTests
         {
             provider.MaxTokens = 3000;
             agent.Effort = AgentEffort.Low;
-            agent.AllowedTools = ["get_property"];
         });
 
         // Act
@@ -267,7 +266,6 @@ public class OpenAiProviderTests
             provider.Api = OpenAiApi.Responses;
             provider.MaxTokens = 3000;
             agent.Effort = AgentEffort.Low;
-            agent.AllowedTools = ["get_property"];
             provider.Handler = OpenAiStubHandler.Streams(OpenAiStubHandler.ResponsesText("Hello world"));
         });
 
@@ -293,10 +291,10 @@ public class OpenAiProviderTests
     public async Task WhenTheModelCallsATool_ThenTheToolRunsAndTheCallIsRecorded(OpenAiApi api)
     {
         // Arrange
-        await using var test = await StartAsync((agent, provider) =>
+        await using var test = await StartAsync((_, provider) =>
         {
             provider.Api = api;
-            RespondWithToolCallThenAnswer(agent, provider);
+            RespondWithToolCallThenAnswer(provider);
         });
         test.Root.Temperature = 21.5m;
 
@@ -314,13 +312,66 @@ public class OpenAiProviderTests
     }
 
     [Fact]
+    public async Task WhenAChatTurnCallsAToolOutsideItsSet_ThenItIsRefused()
+    {
+        // Arrange - the roles of a reader give no set_property, which the model calls anyway.
+        await using var test = await StartAsync((agent, provider) =>
+        {
+            agent.Roles = [BuiltInRoles.ReaderName];
+            provider.Handler = OpenAiStubHandler.Streams(
+                OpenAiStubHandler.ChatToolCall("call_1", "set_property", """{"path":"/Temperature","value":30}"""),
+                OpenAiStubHandler.ChatText("Done."));
+        });
+        test.Root.Temperature = 20;
+
+        // Act
+        await test.Agent.SendMessageAsync("Make it warmer.", CancellationToken.None);
+
+        // Assert
+        AssertSetPropertyRefused(test);
+        Assert.Equal("Done.", test.Agent.Timeline.Entries[^1].Text);
+    }
+
+    [Fact]
+    public async Task WhenABackgroundRunCallsAToolOutsideItsSet_ThenItIsRefused()
+    {
+        // Arrange - the roles of a reader give no set_property, which the model calls anyway.
+        await using var test = await StartAsync((agent, provider) =>
+        {
+            agent.Roles = [BuiltInRoles.ReaderName];
+            provider.Handler = OpenAiStubHandler.Streams(
+                OpenAiStubHandler.ChatToolCall("call_1", "set_property", """{"path":"/Temperature","value":30}"""),
+                OpenAiStubHandler.ChatText("[quiet] nothing new"));
+        });
+        test.Root.Temperature = 20;
+
+        // Act
+        await test.RunNowAndWaitAsync();
+
+        // Assert
+        AssertSetPropertyRefused(test);
+        Assert.Equal(AgentTimelineEntryKind.BackgroundRun, test.Agent.Timeline.Entries[^1].Kind);
+    }
+
+    // The tool was not offered, its call got an error result instead of running, and no call was recorded.
+    private static void AssertSetPropertyRefused(AgentTestContext<TestableOpenAiProvider> test)
+    {
+        var requests = test.Provider.Handler.Requests;
+        Assert.Equal(2, requests.Count);
+        Assert.DoesNotContain(Body(requests[0]).GetProperty("tools").EnumerateArray(), tool => tool.GetProperty("function").GetProperty("name").GetString() == "set_property");
+        Assert.Contains("not found", requests[1].Body);
+        Assert.Equal(20, test.Root.Temperature);
+        Assert.Empty(test.Agent.Timeline.Entries[^1].ToolCalls);
+    }
+
+    [Fact]
     public async Task WhenResponsesCallsATool_ThenTheReasoningIsSentBackButNotStored()
     {
         // Arrange
-        await using var test = await StartAsync((agent, provider) =>
+        await using var test = await StartAsync((_, provider) =>
         {
             provider.Api = OpenAiApi.Responses;
-            RespondWithToolCallThenAnswer(agent, provider);
+            RespondWithToolCallThenAnswer(provider);
         });
         test.Root.Temperature = 21.5m;
 
@@ -524,7 +575,7 @@ public class OpenAiProviderTests
     public async Task WhenAResponsesDeploymentDoesNotSupportTheApi_ThenTheErrorPointsToChatCompletions()
     {
         // Arrange
-        await using var test = await StartAsync((agent, provider) =>
+        await using var test = await StartAsync((_, provider) =>
         {
             provider.Api = OpenAiApi.Responses;
             provider.Handler = OpenAiStubHandler.Error(HttpStatusCode.BadRequest, OpenAiStubHandler.ErrorBody("Model not supported"));
@@ -542,7 +593,7 @@ public class OpenAiProviderTests
     public async Task WhenAResponsesModelDoesNotSupportEncryptedContent_ThenTheErrorPointsToChatCompletions()
     {
         // Arrange
-        await using var test = await StartAsync((agent, provider) =>
+        await using var test = await StartAsync((_, provider) =>
         {
             provider.Api = OpenAiApi.Responses;
             provider.Handler = OpenAiStubHandler.Error(
@@ -579,7 +630,7 @@ public class OpenAiProviderTests
     public async Task WhenTheEndpointCannotBeReached_ThenTheFailureNamesTheEndpoint(int maxRetries)
     {
         // Arrange
-        await using var test = await StartAsync((agent, provider) =>
+        await using var test = await StartAsync((_, provider) =>
         {
             provider.Endpoint = LocalEndpoint;
             provider.MaxRetries = maxRetries;
@@ -599,7 +650,7 @@ public class OpenAiProviderTests
     public async Task WhenNoKeyIsSetAndTheEndpointRejectsTheRequest_ThenTheErrorAsksForAKey()
     {
         // Arrange
-        await using var test = await StartAsync((agent, provider) =>
+        await using var test = await StartAsync((_, provider) =>
         {
             provider.ApiKey = null;
             provider.Handler = OpenAiStubHandler.Error(HttpStatusCode.Unauthorized, OpenAiStubHandler.ErrorBody("You didn't provide an API key."));
@@ -639,7 +690,7 @@ public class OpenAiProviderTests
     public async Task WhenTheEndpointTimesOutOnEveryAttempt_ThenTheTurnDidNotAnswerInTime(Type exceptionType, int maxRetries, int expectedRequests)
     {
         // Arrange
-        await using var test = await StartAsync((agent, provider) =>
+        await using var test = await StartAsync((_, provider) =>
         {
             provider.MaxRetries = maxRetries;
             provider.Handler = OpenAiStubHandler.Throws((Exception)Activator.CreateInstance(exceptionType, "The request timed out.")!);
@@ -659,7 +710,7 @@ public class OpenAiProviderTests
     {
         // Arrange - the SDK reports the failed first attempt and the cancelled retry together.
         using var cancellation = new CancellationTokenSource();
-        await using var test = await StartAsync((agent, provider) =>
+        await using var test = await StartAsync((_, provider) =>
         {
             provider.MaxRetries = 1;
             provider.Handler = OpenAiStubHandler.Sequence(
