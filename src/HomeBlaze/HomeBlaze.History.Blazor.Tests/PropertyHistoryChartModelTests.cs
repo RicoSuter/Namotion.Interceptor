@@ -1123,7 +1123,7 @@ public class PropertyHistoryChartModelTests
     [Theory]
     [InlineData("5m", "Auto")]
     [InlineData("15m", "15m")]
-    public void WhenTheLongerPresetHasTooManyBucketsOfTheChart_ThenTheDialogOpensWithTheAutoPeriod(string bucket, string expected)
+    public void WhenTheDialogOpensWithALongerPreset_ThenItKeepsThePeriodUnlessThePresetHasTooManyBuckets(string bucket, string expected)
     {
         // Arrange
         PropertyHistoryChartModel.TryGetPeriod(bucket, out var period);

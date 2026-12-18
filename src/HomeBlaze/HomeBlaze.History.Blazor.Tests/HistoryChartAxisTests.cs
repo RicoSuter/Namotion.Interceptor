@@ -414,7 +414,7 @@ public class HistoryChartAxisTests
     [InlineData(5, 60, 60)]
     [InlineData(24 * 60, 60, 24 * 60)]
     [InlineData(60, null, 60)]
-    public void WhenAFixedBucketIsLongerThanTheRange_ThenTheDrawnRangeStartsWithTheBucket(
+    public void WhenTheDrawnRangeIsRead_ThenItStartsWithTheBucketOnlyWhenThatIsLongerThanTheRange(
         int rangeMinutes, int? bucketMinutes, int expectedMinutes)
     {
         // Arrange

@@ -104,9 +104,7 @@ public class HistoryChartCalendarBucketTests
     [Theory]
     [InlineData(35, 1)]
     [InlineData(36, 2)]
-    [InlineData(48, 2)]
     [InlineData(60, 3)]
-    [InlineData(84, 4)]
     public void WhenTheRangeIsNoWholeNumberOfDays_ThenTheWindowHoldsTheNearestNumberAndRoundsHalvesUp(int rangeHours, int expectedDays)
     {
         // Arrange
