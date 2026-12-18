@@ -401,6 +401,8 @@ public class SubjectPropertyChangeTests
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1, null);
         var referenceChange = SubjectPropertyChange.Create<Version?>(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, new Version(1, 0), null);
+        var enumChange = SubjectPropertyChange.Create(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, DayOfWeek.Monday, DayOfWeek.Friday);
 
         // Act
         var inlineAsComparable = inlineChange.GetOldValue<IComparable>();
@@ -414,6 +416,8 @@ public class SubjectPropertyChangeTests
         var nullBoxedNullableAsComparable = boxedNullableChange.GetNewValue<IComparable>();
         var referenceAsComparable = referenceChange.GetOldValue<IComparable>();
         var nullReferenceAsComparable = referenceChange.GetNewValue<IComparable>();
+        var enumAsComparable = enumChange.GetOldValue<IComparable>();
+        var enumAsEnum = enumChange.GetNewValue<Enum>();
 
         // Assert
         Assert.Equal(1, inlineAsComparable);
@@ -427,6 +431,8 @@ public class SubjectPropertyChangeTests
         Assert.Null(nullBoxedNullableAsComparable);
         Assert.Equal(new Version(1, 0), referenceAsComparable);
         Assert.Null(nullReferenceAsComparable);
+        Assert.Equal(DayOfWeek.Monday, enumAsComparable);
+        Assert.Equal(DayOfWeek.Friday, enumAsEnum);
     }
 
     [Fact]
