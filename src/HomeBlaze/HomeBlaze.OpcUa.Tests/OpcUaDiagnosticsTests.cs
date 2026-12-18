@@ -115,7 +115,7 @@ public class OpcUaDiagnosticsTests
         var client = host.AddClient(LoopbackPorts.GetFreePort());
         await AsyncTestHelpers.WaitUntilAsync(() => client.StatusMessage is not null, message: "The client should show the connection error.");
 
-        // Act: a pending signal of the stopped connector must not bring the values back.
+        // Act
         await client.StopAsync();
 
         // Assert

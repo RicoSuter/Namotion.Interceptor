@@ -13,8 +13,6 @@ public partial class OpcUaTestRoot : IConfigurable
     public OpcUaTestRoot()
     {
         Temperature = 21.5m;
-        Server = null;
-        Client = null;
     }
 
     [State]
