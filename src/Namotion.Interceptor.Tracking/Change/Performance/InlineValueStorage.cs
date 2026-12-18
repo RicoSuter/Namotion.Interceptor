@@ -6,10 +6,9 @@ using System.Runtime.InteropServices;
 namespace Namotion.Interceptor.Tracking.Change.Performance;
 
 /// <summary>
-/// Inline storage for small value types (primitives, small structs) to avoid boxing. decimal?,
-/// DateTimeOffset? and Guid? are stored unwrapped: a non-null value as its underlying value, null as no
-/// <see cref="StoredType"/> with a marker of the nullable type in the data, which a null string (and a
-/// default storage) leaves zero.
+/// Inline storage for small value types (primitives, small structs) to avoid boxing. A decimal?,
+/// DateTimeOffset? or Guid? is stored unwrapped: a value as its underlying type, null as a per-type marker
+/// in the data with no <see cref="StoredType"/>.
 /// Uses unsafe code to store values directly in the struct without heap allocation.
 /// </summary>
 [StructLayout(LayoutKind.Explicit)]
@@ -30,7 +29,7 @@ internal readonly struct InlineValueStorage
     public Type? StoredType => _storedType;
 
     /// <summary>
-    /// Whether nothing is stored: a null string or a default storage, not a null wide nullable.
+    /// Whether this is a default storage, which a stored null decimal?, DateTimeOffset? or Guid? is not.
     /// </summary>
     public bool IsEmpty => _storedType == null && _valueData0 == 0;
 
@@ -41,7 +40,7 @@ internal readonly struct InlineValueStorage
     public static bool CanStore<TValue>() =>
         IsWideNullable<TValue>() || FitsInline<TValue>();
 
-    // The nullables Create stores unwrapped; Create and TryGetValue dispatch on each of them.
+    // Must list exactly the nullables that Create and TryGetValue dispatch on.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsWideNullable<TValue>() =>
         typeof(TValue) == typeof(decimal?) ||
@@ -140,8 +139,8 @@ internal readonly struct InlineValueStorage
         typeof(TValue).IsAssignableFrom(typeof(Guid));
 
     /// <summary>
-    /// Reads a stored decimal, DateTimeOffset or Guid as a type it can be cast to, as a boxed decimal?,
-    /// DateTimeOffset? or Guid? reads. Boxes the value. Not inlined: only reads as such a type reach it.
+    /// Reads a stored decimal, DateTimeOffset or Guid as a type it can be cast to, such as an interface it
+    /// implements. Boxes the value. Not inlined: only reads as such a type reach it.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static bool TryGetWideValueAsImplementedType<TValue>(InlineValueStorage storage, out TValue value)
