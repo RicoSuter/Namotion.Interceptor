@@ -57,7 +57,7 @@ public class SunSpecDeviceStatusTests
     }
 
     [Fact]
-    public async Task WhenNoDataArrivesForTheValueExpiry_ThenTheSourceEndsOnceTheMarginPassedToo()
+    public async Task WhenNoDataArrivesForTheValueExpiryAndTheMargin_ThenTheSourceEndsAtTheDeadline()
     {
         // Arrange
         var clock = new FakeTimeProvider();
@@ -66,17 +66,31 @@ public class SunSpecDeviceStatusTests
         await WaitForInitialLoadAsync(host.Device);
         var valueExpiry = SunSpecDevice.GetValueExpiry(PollingInterval, host.Device.MinimumValueExpiry);
 
-        // Act & Assert: a poll that is due at the value expiry may still complete.
-        clock.Advance(valueExpiry);
-        var earlyEnd = await Record.ExceptionAsync(() =>
-            AsyncTestHelpers.WaitUntilAsync(() => !host.Device.HasSource, TimeSpan.FromSeconds(1)));
-        Assert.IsType<TimeoutException>(earlyEnd);
+        // Act: one advance, so a deadline that was not armed for it is never reached.
+        clock.Advance(valueExpiry + SunSpecDevice.NoDataMargin);
 
-        // One advance, so a deadline that was not armed for it is never reached.
-        clock.Advance(SunSpecDevice.NoDataMargin);
+        // Assert
         await AsyncTestHelpers.WaitUntilAsync(
             () => host.Device.StatusMessage?.StartsWith("The device delivered no data for ", StringComparison.Ordinal) == true,
             message: "The source should end once no data arrived for the value expiry and the margin.");
+    }
+
+    [Fact]
+    public async Task WhenOnlyTheValueExpiryPassed_ThenTheSourceStaysForAPollThatIsDue()
+    {
+        // Arrange
+        var clock = new FakeTimeProvider();
+        using var server = new SunSpecTestServer();
+        await using var host = await StartAsync(server, clock);
+        await WaitForInitialLoadAsync(host.Device);
+
+        // Act
+        clock.Advance(SunSpecDevice.GetValueExpiry(PollingInterval, host.Device.MinimumValueExpiry));
+
+        // Assert
+        var sourceEnd = await Record.ExceptionAsync(() =>
+            AsyncTestHelpers.WaitUntilAsync(() => !host.Device.HasSource, TimeSpan.FromSeconds(1)));
+        Assert.IsType<TimeoutException>(sourceEnd);
     }
 
     [Fact]
