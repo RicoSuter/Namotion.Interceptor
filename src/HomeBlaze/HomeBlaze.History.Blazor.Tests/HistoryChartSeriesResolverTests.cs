@@ -202,7 +202,7 @@ public class HistoryChartSeriesResolverTests
     }
 
     [Theory]
-    [InlineData("2h", "Auto", "Unknown range '2h'")]
+    [InlineData("2w", "Auto", "Unknown range '2w': use a number of minutes, hours or days up to 365d, such as 30m, 48h or 7d, or 1y")]
     [InlineData("24h", "2m", "Unknown bucket '2m'")]
     public void WhenRangeOrBucketIsUnknown_ThenTheErrorNamesTheValueAndTheChoices(string range, string bucket, string expectedStart)
     {
@@ -217,6 +217,7 @@ public class HistoryChartSeriesResolverTests
     [Theory]
     [InlineData("1h", "1s", "Bucket '1s' is too small for range '1h': use 10s or more, or Auto")]
     [InlineData("24h", "10s", "Bucket '10s' is too small for range '24h': use 5m or more, or Auto")]
+    [InlineData("48h", "60s", "Bucket '60s' is too small for range '48h': use 5m or more, or Auto")]
     [InlineData("7d", "10m", "Bucket '10m' is too small for range '7d': use 15m or more, or Auto")]
     [InlineData("30D", "15M", "Bucket '15M' is too small for range '30D': use 1h or more, or Auto")]
     public void WhenAFixedBucketDividesTheRangeIntoMoreThanTheMaximumPoints_ThenTheErrorNamesTheSmallestBucketThatFits(
@@ -232,6 +233,8 @@ public class HistoryChartSeriesResolverTests
     [Theory]
     [InlineData("1h", "10s")]
     [InlineData("24h", "5m")]
+    [InlineData("48h", "Auto")]
+    [InlineData("48h", "5m")]
     [InlineData("7d", "15m")]
     [InlineData("30d", "1h")]
     [InlineData("30d", "Raw")]

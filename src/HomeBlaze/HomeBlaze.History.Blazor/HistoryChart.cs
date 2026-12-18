@@ -27,8 +27,8 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
     }
 
     /// <summary>
-    /// The time span that ends now, a short name of <see cref="PropertyHistoryChartModel.RangePresets"/>: 1h, 6h, 24h, 7d,
-    /// 30d, 90d or 1y. With a calendar bucket it starts at the start of a period, see
+    /// The time span that ends now: a whole number of minutes, hours or days up to 365 days, such as 30m, 48h or 7d, or 1y,
+    /// see <see cref="PropertyHistoryChartModel.TryGetRange"/>. With a calendar bucket it starts at the start of a period, see
     /// <see cref="PropertyHistoryChartModel.GetWindowStart"/>.
     /// </summary>
     [Configuration]

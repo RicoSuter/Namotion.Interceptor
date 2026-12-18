@@ -167,8 +167,7 @@ internal static partial class HistoryChartSeriesResolver
     {
         if (!PropertyHistoryChartModel.TryGetRange(range, out var rangeSpan))
         {
-            var choices = string.Join(", ", PropertyHistoryChartModel.RangePresets.Select(preset => preset.ShortName));
-            return $"Unknown range '{range}': use one of {choices}";
+            return $"Unknown range '{range}': use a number of minutes, hours or days up to 365d, such as 30m, 48h or 7d, or 1y";
         }
 
         if (!PropertyHistoryChartModel.TryGetPeriod(bucket, out var period))

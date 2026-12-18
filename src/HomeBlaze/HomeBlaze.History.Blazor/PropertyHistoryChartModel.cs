@@ -90,12 +90,12 @@ public static class PropertyHistoryChartModel
     /// <summary>
     /// A range preset: the time span that ends now.
     /// </summary>
-    /// <param name="ShortName">The name a page writes, for example "24h".</param>
+    /// <param name="ShortName">The range as a page writes it, see <see cref="TryGetRange"/>, for example "24h".</param>
     /// <param name="Label">The text of the range select.</param>
     /// <param name="Range">The time span.</param>
     internal readonly record struct RangePreset(string ShortName, string Label, TimeSpan Range);
 
-    /// <summary>The range presets in display order, from the shortest to the longest.</summary>
+    /// <summary>The range presets of the history dialog in display order, from the shortest to the longest.</summary>
     internal static readonly IReadOnlyList<RangePreset> RangePresets = new[]
     {
         new RangePreset("1h", "Last hour", TimeSpan.FromHours(1)),
@@ -107,20 +107,39 @@ public static class PropertyHistoryChartModel
         new RangePreset("1y", "Last year", TimeSpan.FromDays(365)),
     };
 
-    /// <summary>Finds the span of a range preset by its short name, ignoring case.</summary>
-    internal static bool TryGetRange(string? shortName, out TimeSpan range)
+    /// <summary>The longest range <see cref="TryGetRange"/> takes.</summary>
+    private static readonly TimeSpan MaximumRange = TimeSpan.FromDays(365);
+
+    /// <summary>
+    /// Gets the span of a range as a page writes it: a whole number above 0 with the unit m (minutes), h (hours), d (days)
+    /// or y (365 days), ignoring case, for example "48h". Fails for anything else and for more than 365 days.
+    /// </summary>
+    internal static bool TryGetRange(string? text, out TimeSpan range)
     {
-        foreach (var preset in RangePresets)
+        range = default;
+        if (string.IsNullOrEmpty(text) ||
+            !int.TryParse(text.AsSpan(0, text.Length - 1), NumberStyles.None, CultureInfo.InvariantCulture, out var count))
         {
-            if (string.Equals(preset.ShortName, shortName, StringComparison.OrdinalIgnoreCase))
-            {
-                range = preset.Range;
-                return true;
-            }
+            return false;
         }
 
-        range = default;
-        return false;
+        TimeSpan? unit = char.ToLowerInvariant(text[^1]) switch
+        {
+            'm' => TimeSpan.FromMinutes(1),
+            'h' => TimeSpan.FromHours(1),
+            'd' => TimeSpan.FromDays(1),
+            'y' => TimeSpan.FromDays(365),
+            _ => null
+        };
+
+        // Compared before multiplying, which would overflow for a large count.
+        if (unit is not { } length || count == 0 || count > MaximumRange / length)
+        {
+            return false;
+        }
+
+        range = count * length;
+        return true;
     }
 
     /// <summary>Finds a period by its short name, ignoring case.</summary>

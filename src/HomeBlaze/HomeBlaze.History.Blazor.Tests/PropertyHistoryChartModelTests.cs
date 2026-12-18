@@ -926,10 +926,17 @@ public class PropertyHistoryChartModelTests
     [InlineData("7d", 168)]
     [InlineData("30d", 720)]
     [InlineData("24H", 24)]
-    public void WhenRangeShortNameIsKnown_ThenTryGetRangeReturnsItsSpan(string shortName, int expectedHours)
+    [InlineData("60m", 1)]
+    [InlineData("2h", 2)]
+    [InlineData("48h", 48)]
+    [InlineData("3d", 72)]
+    [InlineData("8760h", 8760)]
+    [InlineData("365d", 8760)]
+    [InlineData("1y", 8760)]
+    public void WhenRangeIsANumberWithAUnit_ThenTryGetRangeReturnsItsSpan(string text, int expectedHours)
     {
         // Act
-        var found = PropertyHistoryChartModel.TryGetRange(shortName, out var range);
+        var found = PropertyHistoryChartModel.TryGetRange(text, out var range);
 
         // Assert
         Assert.True(found);
@@ -937,17 +944,41 @@ public class PropertyHistoryChartModelTests
     }
 
     [Theory]
-    [InlineData("2h")]
     [InlineData("Custom")]
     [InlineData("")]
     [InlineData(null)]
-    public void WhenRangeShortNameIsUnknown_ThenTryGetRangeFails(string? shortName)
+    [InlineData("h")]
+    [InlineData("48")]
+    [InlineData("2w")]
+    [InlineData("30s")]
+    [InlineData("0h")]
+    [InlineData("-48h")]
+    [InlineData("1.5h")]
+    [InlineData("48 h")]
+    [InlineData(" 48h")]
+    [InlineData("366d")]
+    [InlineData("8761h")]
+    [InlineData("2y")]
+    [InlineData("2147483647d")]
+    [InlineData("99999999999d")]
+    public void WhenRangeIsNoNumberWithAUnitOrLongerThanAYear_ThenTryGetRangeFails(string? text)
     {
         // Act
-        var found = PropertyHistoryChartModel.TryGetRange(shortName, out _);
+        var found = PropertyHistoryChartModel.TryGetRange(text, out _);
 
         // Assert
         Assert.False(found);
+    }
+
+    [Fact]
+    public void WhenAPresetIsWrittenAsARange_ThenTryGetRangeReturnsThePresetSpan()
+    {
+        // Act & Assert
+        Assert.All(PropertyHistoryChartModel.RangePresets, preset =>
+        {
+            Assert.True(PropertyHistoryChartModel.TryGetRange(preset.ShortName, out var range));
+            Assert.Equal(preset.Range, range);
+        });
     }
 
     [Theory]
@@ -1090,6 +1121,7 @@ public class PropertyHistoryChartModelTests
     [Theory]
     [InlineData(30, "Last hour")]
     [InlineData(3 * 60, "Last 6 hours")]
+    [InlineData(48 * 60, "Last 7 days")]
     [InlineData(60 * 24 * 60, "Last 90 days")]
     [InlineData(60 * 24 * 400, "Last year")]
     public void WhenTheDialogOpensWithARangeThatIsNoPreset_ThenItSelectsTheShortestPresetAtLeastAsLongOrTheLongest(
