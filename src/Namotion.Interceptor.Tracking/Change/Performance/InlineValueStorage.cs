@@ -126,6 +126,40 @@ internal readonly struct InlineValueStorage
     }
 
     /// <summary>
+    /// Whether <typeparamref name="TValue"/> is a reference type other than object that decimal,
+    /// DateTimeOffset or Guid can be cast to, such as an interface they implement. Folds to a JIT-time constant.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool IsImplementedByWideValue<TValue>() =>
+        !typeof(TValue).IsValueType && typeof(TValue) != typeof(object) && IsAssignableFromWideValue<TValue>();
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsAssignableFromWideValue<TValue>() =>
+        typeof(TValue).IsAssignableFrom(typeof(decimal)) ||
+        typeof(TValue).IsAssignableFrom(typeof(DateTimeOffset)) ||
+        typeof(TValue).IsAssignableFrom(typeof(Guid));
+
+    /// <summary>
+    /// Reads a stored decimal, DateTimeOffset or Guid as a type it can be cast to, as a boxed decimal?,
+    /// DateTimeOffset? or Guid? reads. Boxes the value. Not inlined: only reads as such a type reach it.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static bool TryGetWideValueAsImplementedType<TValue>(InlineValueStorage storage, out TValue value)
+    {
+        if ((storage._storedType == typeof(decimal) ||
+             storage._storedType == typeof(DateTimeOffset) ||
+             storage._storedType == typeof(Guid)) &&
+            storage.GetValueBoxed() is TValue implemented)
+        {
+            value = implemented;
+            return true;
+        }
+
+        value = default!;
+        return false;
+    }
+
+    /// <summary>
     /// Reads a stored value of a primitive type, <see cref="DateTime"/> or <see cref="TimeSpan"/> as its
     /// nullable form, and a non-null stored nullable of these types as its underlying type. Call it after
     /// <see cref="TryGetValue{TValue}"/> failed. Folds to nothing for any other <typeparamref name="TValue"/>.

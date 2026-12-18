@@ -468,10 +468,39 @@ public class SubjectPropertyChangeTests
         // Act & Assert
         Assert.Throws<InvalidCastException>(() => inlineChange.GetOldValue<IComparable>());
         Assert.Throws<InvalidCastException>(() => inlineChange.GetOldValue<ValueType>());
-        Assert.Throws<InvalidCastException>(() => decimalChange.GetOldValue<IComparable>());
-        Assert.Throws<InvalidCastException>(() => decimalChange.GetOldValue<ValueType>());
+        Assert.Throws<InvalidCastException>(() => decimalChange.GetOldValue<IDisposable>());
         Assert.Throws<InvalidCastException>(() => stringChange.GetOldValue<IComparable>());
         Assert.Throws<InvalidCastException>(() => largeStructChange.GetOldValue<IComparable>());
+    }
+
+    [Fact]
+    public void WhenReadingWideNullableAsInterfaceItImplements_ThenReturnsValueAsWhenBoxed()
+    {
+        // Arrange
+        var decimalChange = SubjectPropertyChange.Create<decimal?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1.5m, null);
+        var guid = Guid.NewGuid();
+        var guidChange = SubjectPropertyChange.Create<Guid?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, guid, null);
+        var timestamp = DateTimeOffset.UnixEpoch;
+        var timestampChange = SubjectPropertyChange.Create<DateTimeOffset?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, timestamp, null);
+
+        // Act
+        var decimalAsComparable = decimalChange.GetOldValue<IComparable>();
+        var decimalAsFormattable = decimalChange.GetOldValue<IFormattable>();
+        var decimalAsValueType = decimalChange.GetOldValue<ValueType>();
+        var guidAsEquatable = guidChange.GetOldValue<IEquatable<Guid>>();
+        var timestampAsFormattable = timestampChange.GetOldValue<ISpanFormattable>();
+        var nullDecimalAsComparable = decimalChange.GetNewValue<IComparable?>();
+
+        // Assert
+        Assert.Equal(1.5m, decimalAsComparable);
+        Assert.Equal(1.5m, decimalAsFormattable);
+        Assert.Equal(1.5m, decimalAsValueType);
+        Assert.Equal(guid, guidAsEquatable);
+        Assert.Equal(timestamp, timestampAsFormattable);
+        Assert.Null(nullDecimalAsComparable);
     }
 
     [Fact]

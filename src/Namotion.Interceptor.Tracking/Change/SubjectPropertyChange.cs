@@ -110,9 +110,9 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
     /// <list type="bullet">
     /// <item>A value reads as the type the change was created with and as <see cref="object"/>.</item>
     /// <item>A value of a reference type, such as a subject read as <see cref="IInterceptorSubject"/>, also reads as any type it is assignable to, and so does a nullable value type larger than 16 bytes, such as <see cref="Int128"/>?. Their null reads as null for any type that admits null.</item>
-    /// <item>A value of a primitive type, <see cref="DateTime"/>, <see cref="TimeSpan"/>, <see cref="decimal"/>, <see cref="DateTimeOffset"/> or <see cref="Guid"/> also reads as its nullable form, and a non-null nullable of these types as its underlying type. A null <c>decimal?</c>, <c>DateTimeOffset?</c> or <c>Guid?</c> reads as null for any type that admits null.</item>
+    /// <item>A value of a primitive type, <see cref="DateTime"/>, <see cref="TimeSpan"/>, <see cref="decimal"/>, <see cref="DateTimeOffset"/> or <see cref="Guid"/> also reads as its nullable form, and a non-null nullable of these types as its underlying type. A <c>decimal?</c>, <c>DateTimeOffset?</c> or <c>Guid?</c> also reads as any type it is assignable to, as when boxed, and its null as null for any type that admits null.</item>
     /// </list>
-    /// Any other read throws, such as a value type read as an interface it implements: read the value as <see cref="object"/> and cast.
+    /// Any other read throws, such as an <see cref="int"/> read as an interface it implements: read the value as <see cref="object"/> and cast.
     /// </remarks>
     /// <exception cref="InvalidCastException">The value does not read as <typeparamref name="TValue"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -251,6 +251,12 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
         {
             value = default!;
             return typeof(TValue) == typeof(string) || !storage.IsEmpty;
+        }
+
+        // Folds to nothing unless decimal, DateTimeOffset or Guid can be cast to TValue.
+        if (InlineValueStorage.IsImplementedByWideValue<TValue>())
+        {
+            return InlineValueStorage.TryGetWideValueAsImplementedType(storage, out value);
         }
 
         return storage.TryGetNullableCounterpart(out value);
