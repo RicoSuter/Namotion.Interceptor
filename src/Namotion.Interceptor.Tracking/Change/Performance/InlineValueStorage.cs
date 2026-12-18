@@ -29,10 +29,14 @@ internal readonly struct InlineValueStorage
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool CanStore<TValue>() =>
+        IsWideNullable<TValue>() || FitsInline<TValue>();
+
+    // The nullables Create stores unwrapped; Create and TryGetValue dispatch on each of them.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsWideNullable<TValue>() =>
         typeof(TValue) == typeof(decimal?) ||
         typeof(TValue) == typeof(DateTimeOffset?) ||
-        typeof(TValue) == typeof(Guid?) ||
-        FitsInline<TValue>();
+        typeof(TValue) == typeof(Guid?);
 
     // Memory-safety invariants for a raw write: no references, neither TValue itself nor contained ones
     // (the long fields are not GC-scanned, so a hidden reference could dangle), and SizeOf <= MaxSize
