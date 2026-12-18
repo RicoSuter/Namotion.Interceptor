@@ -2,7 +2,7 @@ using System.Reflection;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Mcp;
+using HomeBlaze.Authorization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;

@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
-using HomeBlaze.AI.Mcp;
+using HomeBlaze.Authorization;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.Logging.Abstractions;
