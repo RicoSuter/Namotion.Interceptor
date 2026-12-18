@@ -299,8 +299,9 @@ public class SubjectPropertyChangeTests
         Assert.Equal(first, bothValues.GetOldValue<T>());
         Assert.Equal(second, Assert.IsType<T>(bothValues.GetNewValue<object?>()));
 
-        // Only the exact type, its nullable form and object read a stored value, not an interface it implements.
-        Assert.Throws<InvalidCastException>(() => bothValues.GetOldValue<IComparable>());
+        Assert.Equal<object>(first, bothValues.GetOldValue<IComparable>());
+        Assert.Equal<object>(first, bothValues.GetOldValue<ValueType>());
+        Assert.Null(oldNull.GetOldValue<IComparable>());
 
         Assert.Null(oldNull.GetOldValue<T?>());
         Assert.Null(oldNull.GetOldValue<object?>());
@@ -370,6 +371,41 @@ public class SubjectPropertyChangeTests
         Assert.Null(change.GetOldValue<int?>());
         Assert.Null(change.GetOldValue<Uri>());
         Assert.Throws<InvalidCastException>(() => change.GetOldValue<int>());
+    }
+
+    [Fact]
+    public void WhenReadingValueAsInterfaceItImplements_ThenReturnsValueOnEveryStoragePath()
+    {
+        // Arrange
+        var inlineChange = SubjectPropertyChange.Create(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1, 2);
+        var nullableChange = SubjectPropertyChange.Create<int?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1, null);
+        var stringChange = SubjectPropertyChange.Create(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, "old", "new");
+        var boxedChange = SubjectPropertyChange.Create(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp,
+            new ComparableLargeStruct(1), new ComparableLargeStruct(2));
+
+        // Act & Assert
+        Assert.Equal(1, inlineChange.GetOldValue<IComparable>());
+        Assert.Equal(1, nullableChange.GetOldValue<IComparable>());
+        Assert.Null(nullableChange.GetNewValue<IComparable>());
+        Assert.Equal("old", stringChange.GetOldValue<IComparable>());
+        Assert.Equal(2, ((ComparableLargeStruct)boxedChange.GetNewValue<IComparable>()).Value);
+        Assert.Throws<InvalidCastException>(() => inlineChange.GetOldValue<IDisposable>());
+        Assert.Throws<InvalidCastException>(() => stringChange.GetOldValue<Uri>());
+        Assert.Throws<InvalidCastException>(() => boxedChange.GetOldValue<IDisposable>());
+    }
+
+    // Larger than the inline size, so it takes the boxed holder path.
+    private readonly struct ComparableLargeStruct(long value) : IComparable
+    {
+        public long Value { get; } = value;
+        public long Second { get; } = value;
+        public long Third { get; } = value;
+
+        public readonly int CompareTo(object? obj) => Value.CompareTo(((ComparableLargeStruct)obj!).Value);
     }
 
     [Fact]

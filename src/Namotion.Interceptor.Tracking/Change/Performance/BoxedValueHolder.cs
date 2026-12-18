@@ -46,6 +46,12 @@ internal sealed class BoxedValueHolder<T> : IBoxedValueHolder
                 return true;
             }
         }
+        else if (!typeof(TValue).IsValueType && (object)_value! is TValue assignable)
+        {
+            // A value type read as an interface it implements (boxes).
+            value = assignable;
+            return true;
+        }
 
         value = default!;
         return false;

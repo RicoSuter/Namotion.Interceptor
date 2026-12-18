@@ -108,14 +108,11 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
     /// Reads the value the property had before this change.
     /// </summary>
     /// <remarks>
-    /// A value reads as the type the change was created with and as <see cref="object"/>. Beyond that:
     /// <list type="bullet">
-    /// <item>A non-null <c>decimal?</c>, <c>DateTimeOffset?</c> or <c>Guid?</c> reads as its underlying type, and a value of those underlying types as its nullable form.</item>
-    /// <item>A value of a reference type other than <see cref="string"/>, or of any other nullable value type that is larger than 16 bytes or contains references (such as <c>Int128?</c>), reads as any type it is assignable to.</item>
-    /// <item>A null value of those types, a null <see cref="string"/> and a null <c>decimal?</c>, <c>DateTimeOffset?</c> or <c>Guid?</c> read as null for any type that admits null.</item>
+    /// <item>A value reads as the type the change was created with, as <see cref="object"/> and as any other reference type it is assignable to, such as an interface it implements. Only the read as the created type is allocation-free for a value type: the others box it.</item>
+    /// <item>A null reads as null for any type that admits null.</item>
+    /// <item>A <c>decimal?</c>, <c>DateTimeOffset?</c> or <c>Guid?</c> also reads as its underlying type when not null, and a <c>decimal</c>, <c>DateTimeOffset</c> or <c>Guid</c> as its nullable form. Do not rely on this for other value types.</item>
     /// </list>
-    /// Any other read fails, such as a non-null string or a small value type read as an interface it
-    /// implements: read the value as <see cref="object"/> and cast.
     /// </remarks>
     /// <exception cref="InvalidCastException">The value does not read as <typeparamref name="TValue"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -231,11 +228,10 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
                 return true;
             }
         }
-
-        // Support casting stored strings to object
-        if (typeof(TValue) == typeof(object) && boxedHolder is string)
+        // A string is stored without a holder and reads as any type it is assignable to.
+        else if (boxedHolder is TValue assignable)
         {
-            value = (TValue)boxedHolder;
+            value = assignable;
             return true;
         }
 
@@ -266,8 +262,28 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
             return true;
         }
 
+        if (!typeof(TValue).IsValueType)
+        {
+            return TryGetInlineValueAsAssignable(storage, out value);
+        }
+
         value = default!;
         return false;
+    }
+
+    // Kept out of the inlined getters: GetValueBoxed would otherwise inline into every reference-typed read.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool TryGetInlineValueAsAssignable<TValue>(InlineValueStorage storage, out TValue value)
+    {
+        var boxed = storage.GetValueBoxed();
+        if (boxed is TValue assignable)
+        {
+            value = assignable;
+            return true;
+        }
+
+        value = default!;
+        return boxed is null;
     }
 
     /// <summary>
