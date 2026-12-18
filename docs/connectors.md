@@ -704,7 +704,7 @@ Each individual read is internally consistent, but two property reads are two se
 
 #### Change Notification
 
-`ConnectorDiagnostics.Changed` is raised after `IsOperational` changed, an error was reported or a new run started, so an application that mirrors these values into its own properties does not need to poll them. It means the same for every connector: gauges and counters, such as throughput rates and queue depths, and the members a connector adds on its own diagnostics type raise nothing and still have to be sampled.
+`ConnectorDiagnostics.Changed` is raised after `IsOperational` changed, an error was reported or a new run started, so an application that mirrors these values into its own properties does not need to poll them. It means the same for every connector: gauges and counters, such as throughput rates and queue depths, and the members a connector adds on its own diagnostics type do not raise it and still have to be sampled, unless the connector has an event of its own for them.
 
 The event carries no data, so let the handler only wake the code that reads the values, for example by releasing a semaphore. Signals of different threads can overlap, so mirroring values inside the handler could store an older value last. Subscribe first and then read the values once, so nothing between the two is missed, and unsubscribe when the connector is replaced. The rules for a handler (threads, locks, exceptions) are documented on `ConnectorDiagnostics.Changed`.
 

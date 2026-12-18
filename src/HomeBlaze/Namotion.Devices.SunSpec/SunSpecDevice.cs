@@ -74,8 +74,8 @@ public partial class SunSpecDevice :
     private readonly ILogger<SunSpecDevice> _logger;
     private readonly SemaphoreSlim _configurationChanged = new(0, 1);
 
-    // Wakes the status loop of the current source: its diagnostics changed, which includes every completed poll, a deadline
-    // passed or the configuration changed.
+    // Wakes the status loop of the current source: its diagnostics changed, a poll completed, a deadline passed or the
+    // configuration changed.
     private readonly SemaphoreSlim _statusCheckRequested = new(0, 1);
 
     private readonly SunSpecDefinitionDirectory _definitionDirectory = new();

@@ -63,7 +63,7 @@ public partial class LuxtronikHeatPump :
     private readonly ILogger<LuxtronikHeatPump> _logger;
     private readonly SemaphoreSlim _configurationChanged = new(0, 1);
 
-    // Wakes the status loop of the current source: its diagnostics or the configuration changed.
+    // Wakes the status loop of the current source: its diagnostics changed, a poll completed or the configuration changed.
     private readonly SemaphoreSlim _statusCheckRequested = new(0, 1);
 
     // Written by the discovery on the source's thread, read by the status loop.
