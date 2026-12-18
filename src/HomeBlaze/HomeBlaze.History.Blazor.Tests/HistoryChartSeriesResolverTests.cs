@@ -202,7 +202,7 @@ public class HistoryChartSeriesResolverTests
     }
 
     [Theory]
-    [InlineData("2h", "Auto", "Unknown range '2h'")]
+    [InlineData("2w", "Auto", "Unknown range '2w': use a number of minutes, hours or days up to 365d, such as 30m, 48h or 7d")]
     [InlineData("24h", "2m", "Unknown bucket '2m'")]
     public void WhenRangeOrBucketIsUnknown_ThenTheErrorNamesTheValueAndTheChoices(string range, string bucket, string expectedStart)
     {
@@ -232,6 +232,7 @@ public class HistoryChartSeriesResolverTests
     [Theory]
     [InlineData("1h", "10s")]
     [InlineData("24h", "5m")]
+    [InlineData("48h", "5m")]
     [InlineData("7d", "15m")]
     [InlineData("30d", "1h")]
     [InlineData("30d", "Raw")]

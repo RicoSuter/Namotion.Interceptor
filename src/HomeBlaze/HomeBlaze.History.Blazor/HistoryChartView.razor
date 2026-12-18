@@ -991,7 +991,7 @@
             _anchorValue = anchorValue;
         }
 
-        var range = data.To - data.From;
+        var range = HistoryChartAxis.GetDrawnRange(data.From, data.To, data.Bucket);
         var timeLabelSpacing = HistoryChartAxis.GetTimeLabelSpacing(
             range, data.Bucket is { } bucket ? PropertyHistoryChartModel.GetNominalLength(bucket) : null, width);
         _chartOptions = new TimeSeriesChartOptions
