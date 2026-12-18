@@ -958,7 +958,18 @@ public class HistoryChartWidgetTests
                 return Math.abs(chart.viewBox.baseVal.width - width) <= 1;
             }
             """;
-        await page.WaitForFunctionAsync(IsDrawnAt, new object[] { viewHandle, widths[0] }, new() { Timeout = Timeout });
+        try
+        {
+            await page.WaitForFunctionAsync(IsDrawnAt, new object[] { viewHandle, widths[0] }, new() { Timeout = Timeout });
+        }
+        catch (TimeoutException)
+        {
+            Assert.Fail(
+                "The bars were never drawn at the earlier width. If MudBlazor was just updated, it probably contains the fix of " +
+                "https://github.com/MudBlazor/MudBlazor/pull/14615 and the workaround for it can go: OnDrawnSizeOutdated and Reference " +
+                "of HistoryChartPlot, and the outdated size check in HistoryChartView.razor.js. Then drop this wait, the next one stays.");
+        }
+
         await page.WaitForFunctionAsync(IsDrawnAt, new object[] { viewHandle, widths[1] }, new() { Timeout = Timeout });
     }
 
