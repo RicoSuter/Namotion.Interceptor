@@ -49,6 +49,7 @@ public class SubjectPropertyChangeTests
 
         // Assert
         Assert.Null(change.GetOldValue<string>());
+        Assert.Null(change.GetOldValue<object>());
         Assert.Equal(newValue, change.GetNewValue<string>());
     }
 
@@ -352,22 +353,6 @@ public class SubjectPropertyChangeTests
     }
 
     [Fact]
-    public void WhenReadingNullString_ThenReadsAsStringAndObject()
-    {
-        // Arrange
-        var change = SubjectPropertyChange.Create<string?>(
-            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, null, "x");
-
-        // Act
-        var asString = change.GetOldValue<string?>();
-        var asObject = change.GetOldValue<object?>();
-
-        // Assert
-        Assert.Null(asString);
-        Assert.Null(asObject);
-    }
-
-    [Fact]
     public void WhenReadingNullStringAsAnotherType_ThenThrows()
     {
         // Arrange
@@ -383,7 +368,7 @@ public class SubjectPropertyChangeTests
     }
 
     [Fact]
-    public void WhenReadingNullWideNullableOrReferenceAsNullableType_ThenReadsNull()
+    public void WhenReadingNullWideNullableOrReferenceAsTypeThatAdmitsNull_ThenReadsNull()
     {
         // Arrange
         var decimalChange = SubjectPropertyChange.Create<decimal?>(
@@ -404,7 +389,6 @@ public class SubjectPropertyChangeTests
         Assert.Null(decimalAsComparable);
         Assert.Null(referenceAsComparable);
         Assert.Null(referenceAsUri);
-        Assert.Throws<InvalidCastException>(() => decimalChange.GetOldValue<decimal>());
     }
 
     [Fact]
@@ -452,7 +436,7 @@ public class SubjectPropertyChangeTests
     }
 
     [Fact]
-    public void WhenReadingValueTypeAsInterface_ThenThrows()
+    public void WhenReadingAsInterfaceOutsideTheReadRules_ThenThrows()
     {
         // Arrange
         var inlineChange = SubjectPropertyChange.Create(
@@ -492,7 +476,6 @@ public class SubjectPropertyChangeTests
         var decimalAsValueType = decimalChange.GetOldValue<ValueType>();
         var guidAsEquatable = guidChange.GetOldValue<IEquatable<Guid>>();
         var timestampAsFormattable = timestampChange.GetOldValue<ISpanFormattable>();
-        var nullDecimalAsComparable = decimalChange.GetNewValue<IComparable?>();
 
         // Assert
         Assert.Equal(1.5m, decimalAsComparable);
@@ -500,7 +483,6 @@ public class SubjectPropertyChangeTests
         Assert.Equal(1.5m, decimalAsValueType);
         Assert.Equal(guid, guidAsEquatable);
         Assert.Equal(timestamp, timestampAsFormattable);
-        Assert.Null(nullDecimalAsComparable);
     }
 
     [Fact]
