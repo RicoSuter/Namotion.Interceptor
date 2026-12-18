@@ -169,19 +169,11 @@ internal readonly struct InlineValueStorage
     {
         if (default(TValue) is null)
         {
-            return TryGetAsWrapped(out value);
+            return TryGetAsWrappedInteger(out value) || TryGetAsWrappedOther(out value);
         }
 
-        return TryGetAsUnwrapped(out value);
+        return TryGetAsUnwrappedInteger(out value) || TryGetAsUnwrappedOther(out value);
     }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool TryGetAsWrapped<TValue>(out TValue value) =>
-        TryGetAsWrappedInteger(out value) || TryGetAsWrappedOther(out value);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool TryGetAsUnwrapped<TValue>(out TValue value) =>
-        TryGetAsUnwrappedInteger(out value) || TryGetAsUnwrappedOther(out value);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool TryGetAsWrappedInteger<TValue>(out TValue value)
