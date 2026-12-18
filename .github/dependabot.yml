@@ -1,0 +1,59 @@
+# Pull requests for new package versions, once a week. Nothing is merged automatically.
+# Major versions are left out, they are migrations that are planned.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /src
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: chore
+    labels:
+      - "area: build"
+    groups:
+      # On its own, so that a browser test that fails points at MudBlazor and not at any other update.
+      mudblazor:
+        patterns:
+          - MudBlazor
+          - CodeBeam.MudBlazor.Extensions
+      nuget:
+        patterns:
+          - "*"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+      # An update needs a run of the Connector Tester, which takes hours and does not run in CI.
+      - dependency-name: OPCFoundation.*
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # The source generator only loads in compilers at least as new as this version.
+      - dependency-name: Microsoft.CodeAnalysis.*
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # Nightly builds, which would give an update every week.
+      - dependency-name: Iot.Device.Bindings
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-patch
+      - dependency-name: System.Device.Gpio
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: chore
+    labels:
+      - "area: build"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
