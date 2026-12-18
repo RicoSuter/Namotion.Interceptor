@@ -381,18 +381,28 @@ public class SubjectPropertyChangeTests
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1, 2);
         var nullableChange = SubjectPropertyChange.Create<int?>(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1, null);
-        var stringChange = SubjectPropertyChange.Create(
-            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, "old", "new");
+        var stringChange = SubjectPropertyChange.Create<string?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, "old", null);
         var boxedChange = SubjectPropertyChange.Create(
             _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp,
             new ComparableLargeStruct(1), new ComparableLargeStruct(2));
+        var boxedNullableChange = SubjectPropertyChange.Create<Int128?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, 1, null);
+        var referenceChange = SubjectPropertyChange.Create<Version?>(
+            _property, origin: ChangeOrigin.Local, _changedTimestamp, _receivedTimestamp, new Version(1, 0), null);
 
         // Act & Assert
         Assert.Equal(1, inlineChange.GetOldValue<IComparable>());
+        Assert.Equal(1, inlineChange.GetOldValue<ValueType>());
         Assert.Equal(1, nullableChange.GetOldValue<IComparable>());
         Assert.Null(nullableChange.GetNewValue<IComparable>());
         Assert.Equal("old", stringChange.GetOldValue<IComparable>());
+        Assert.Null(stringChange.GetNewValue<IComparable>());
         Assert.Equal(2, ((ComparableLargeStruct)boxedChange.GetNewValue<IComparable>()).Value);
+        Assert.Equal((Int128)1, boxedNullableChange.GetOldValue<IComparable>());
+        Assert.Null(boxedNullableChange.GetNewValue<IComparable>());
+        Assert.Equal(new Version(1, 0), referenceChange.GetOldValue<IComparable>());
+        Assert.Null(referenceChange.GetNewValue<IComparable>());
         Assert.Throws<InvalidCastException>(() => inlineChange.GetOldValue<IDisposable>());
         Assert.Throws<InvalidCastException>(() => stringChange.GetOldValue<Uri>());
         Assert.Throws<InvalidCastException>(() => boxedChange.GetOldValue<IDisposable>());

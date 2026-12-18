@@ -56,7 +56,4 @@ internal sealed class BoxedValueHolder<T> : IBoxedValueHolder
         value = default!;
         return false;
     }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public object? GetValueBoxed() => _value;
 }
