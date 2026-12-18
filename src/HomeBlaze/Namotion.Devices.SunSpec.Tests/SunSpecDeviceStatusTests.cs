@@ -57,7 +57,7 @@ public class SunSpecDeviceStatusTests
     }
 
     [Fact]
-    public async Task WhenNoDataArrivesForTheValueExpiry_ThenTheSourceEndsAtTheDeadline()
+    public async Task WhenNoDataArrivesForTheValueExpiry_ThenTheSourceEndsOnceTheMarginPassedToo()
     {
         // Arrange
         var clock = new FakeTimeProvider();
@@ -66,13 +66,17 @@ public class SunSpecDeviceStatusTests
         await WaitForInitialLoadAsync(host.Device);
         var valueExpiry = SunSpecDevice.GetValueExpiry(PollingInterval, host.Device.MinimumValueExpiry);
 
-        // Act: one advance, so a deadline that was not armed for it is never reached.
+        // Act & Assert: a poll that is due at the value expiry may still complete.
         clock.Advance(valueExpiry);
+        var earlyEnd = await Record.ExceptionAsync(() =>
+            AsyncTestHelpers.WaitUntilAsync(() => !host.Device.HasSource, TimeSpan.FromSeconds(1)));
+        Assert.IsType<TimeoutException>(earlyEnd);
 
-        // Assert
+        // One advance, so a deadline that was not armed for it is never reached.
+        clock.Advance(SunSpecDevice.NoDataMargin);
         await AsyncTestHelpers.WaitUntilAsync(
             () => host.Device.StatusMessage?.StartsWith("The device delivered no data for ", StringComparison.Ordinal) == true,
-            message: "The source should end once no data arrived for the value expiry.");
+            message: "The source should end once no data arrived for the value expiry and the margin.");
     }
 
     [Fact]

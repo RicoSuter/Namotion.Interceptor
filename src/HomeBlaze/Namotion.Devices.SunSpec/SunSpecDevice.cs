@@ -65,6 +65,12 @@ public partial class SunSpecDevice :
 
     private static readonly TimeSpan MaximumRediscoveryInterval = TimeSpan.FromHours(1);
 
+    /// <summary>
+    /// How much longer than the value expiry a source may deliver no data before it ends. The value expiry is often a
+    /// multiple of the polling interval, so without it a poll that recovers at the last moment would be cut off.
+    /// </summary>
+    internal static readonly TimeSpan NoDataMargin = TimeSpan.FromSeconds(2);
+
     private readonly ILogger<SunSpecDevice> _logger;
     private readonly SemaphoreSlim _configurationChanged = new(0, 1);
 
@@ -996,10 +1002,10 @@ public partial class SunSpecDevice :
     private bool HaveValuesExpired(TimeSpan valueExpiry)
         => Volatile.Read(ref _hasUnclearedValues) && Clock.GetElapsedTime(_lastDataTimestamp) >= valueExpiry;
 
-    // Null while no value is left to clear.
+    // Null while no value is left to clear; includes NoDataMargin.
     private TimeSpan? GetTimeUntilNoData(long sourceStartTimestamp, TimeSpan valueExpiry)
         => Volatile.Read(ref _hasUnclearedValues)
-            ? GetTimeUntilNoData(Clock.GetElapsedTime(_lastDataTimestamp), Clock.GetElapsedTime(sourceStartTimestamp), valueExpiry)
+            ? GetTimeUntilNoData(Clock.GetElapsedTime(_lastDataTimestamp), Clock.GetElapsedTime(sourceStartTimestamp), valueExpiry + NoDataMargin)
             : null;
 
     /// <summary>
