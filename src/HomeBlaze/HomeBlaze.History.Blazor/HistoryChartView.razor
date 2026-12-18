@@ -2,6 +2,7 @@
 @using HomeBlaze.History.Abstractions
 @using HomeBlaze.Components.Abstractions.TimeZones
 @using MudBlazor.Charts
+@using MudBlazor.Interop
 @using MudBlazor.Services
 @using Microsoft.JSInterop
 @using Microsoft.AspNetCore.Components.Rendering
@@ -269,6 +270,8 @@
 
     private Task<IJSObjectReference>? _module;
     private IJSObjectReference? _plotAlignment;
+    private DotNetObjectReference<HistoryChartView>? _dotNetReference;
+    private HistoryChartPlot? _drawnPlot;
     private ElementReference? _alignedLines;
     private bool _alignsBands;
 
@@ -467,6 +470,7 @@
         builder.AddComponentParameter(3, nameof(HistoryChartPlot.ChartLabels), ShowAxes ? _barLabels : []);
         builder.AddComponentParameter(4, nameof(HistoryChartPlot.SeriesClicked), _plotSeriesClicked);
         builder.AddComponentParameter(5, nameof(HistoryChartPlot.TooltipTemplate), Data is { IsBars: true } ? _barTooltip : null);
+        builder.AddComponentReferenceCapture(6, plot => _drawnPlot = (HistoryChartPlot)plot);
         builder.CloseComponent();
     }
 
@@ -623,7 +627,8 @@
                 }
                 else
                 {
-                    alignment = await module.InvokeAsync<IJSObjectReference>("followPlot", element, alignsBands);
+                    _dotNetReference ??= DotNetObjectReference.Create(this);
+                    alignment = await module.InvokeAsync<IJSObjectReference>("followPlot", element, alignsBands, _dotNetReference);
                 }
             }
 
@@ -645,6 +650,13 @@
             // style of the view shows the chart and the bands after a few seconds.
         }
     }
+
+    /// <summary>
+    /// Called by the script of this view with the size of the chart when MudChart drew it at another one, see
+    /// HistoryChartView.razor.js.
+    /// </summary>
+    [JSInvokable]
+    public void OnPlotSizeOutdated(ElementSize size) => _drawnPlot?.Resize(size);
 
     private static async ValueTask DisposeAlignmentAsync(IJSObjectReference? alignment)
     {
@@ -1160,5 +1172,7 @@
         {
             // The circuit is gone, or the script already went with the page.
         }
+
+        _dotNetReference?.Dispose();
     }
 }

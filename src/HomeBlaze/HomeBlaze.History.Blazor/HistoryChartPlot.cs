@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using MudBlazor;
 using MudBlazor.Charts;
+using MudBlazor.Interop;
 
 namespace HomeBlaze.History.Blazor;
 
@@ -15,6 +16,7 @@ internal sealed class HistoryChartPlot : ComponentBase
     private readonly EventCallback<int> _selectedIndexChanged;
     private List<ChartSeries<double>>? _renderedSeries;
     private IChartOptions? _renderedOptions;
+    private MudChart<double>? _chart;
 
     // MudChart reports a click on a line or a bar through SelectedIndexChanged, but only when the index differs from the
     // one it holds. So after each click the selection is set to an index of no series, alternating between two, which
@@ -63,6 +65,25 @@ internal sealed class HistoryChartPlot : ComponentBase
         _ => ChartType.Timeseries
     };
 
+    /// <summary>Draws the chart again at the size, unless MudChart has observed a newer one.</summary>
+    /// <param name="size">The size of the chart in layout pixels.</param>
+    public void Resize(ElementSize size)
+    {
+        // The charts share no type that takes a size without their options.
+        switch (_chart?.ChartReference)
+        {
+            case Bar<double> bar:
+                bar.OnElementSizeChanged(size);
+                break;
+            case StackedBar<double> stackedBar:
+                stackedBar.OnElementSizeChanged(size);
+                break;
+            case TimeSeries<double> timeSeries:
+                timeSeries.OnElementSizeChanged(size);
+                break;
+        }
+    }
+
     protected override bool ShouldRender() =>
         !ReferenceEquals(ChartSeries, _renderedSeries) ||
         !ReferenceEquals(ChartOptions, _renderedOptions) ||
@@ -93,6 +114,7 @@ internal sealed class HistoryChartPlot : ComponentBase
         builder.AddComponentParameter(8, nameof(MudChart<double>.SelectedIndex), _selectedIndex);
         builder.AddComponentParameter(9, nameof(MudChart<double>.SelectedIndexChanged), _selectedIndexChanged);
         builder.AddComponentParameter(10, nameof(MudChart<double>.TooltipTemplate), TooltipTemplate);
+        builder.AddComponentReferenceCapture(11, chart => _chart = (MudChart<double>)chart);
         builder.CloseComponent();
     }
 }

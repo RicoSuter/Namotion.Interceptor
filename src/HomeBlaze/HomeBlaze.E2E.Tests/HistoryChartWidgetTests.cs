@@ -67,9 +67,14 @@ public class HistoryChartWidgetTests
         return await OpenAsync(PageName, width);
     }
 
-    private async Task<IPage> OpenAsync(string pageName, int width)
+    private async Task<IPage> OpenAsync(string pageName, int width, string? initScript = null)
     {
         var page = await _fixture.CreatePageAsync();
+        if (initScript is not null)
+        {
+            await page.AddInitScriptAsync(initScript);
+        }
+
         await page.SetViewportSizeAsync(width, 900);
         await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/{pageName}");
 
@@ -746,14 +751,14 @@ public class HistoryChartWidgetTests
 
     // The bar chart queries once after its first render, and the increase of today needs two readings of the counter, so
     // the page is opened only when the store holds a reading above an earlier one.
-    private async Task<IPage> OpenBarsPageAsync()
+    private async Task<IPage> OpenBarsPageAsync(string? initScript = null)
     {
         var motor = (Motor)((MarkdownFile)_fixture.GetDemoFolder().Children[BarsPageName]).Children[BarMotorName];
         var energy = motor.TryGetRegisteredProperty(nameof(Motor.Energy))!;
         double? first = null;
         await WaitUntilRecordedAsync(energy, point => (first ??= point.Number) is not null);
         await WaitUntilRecordedAsync(energy, point => point.Number > first);
-        return await OpenAsync(BarsPageName, DesktopWidth);
+        return await OpenAsync(BarsPageName, DesktopWidth, initScript);
     }
 
     // The chart queries once after its first render and then at most once a minute, so the page is opened only when the
@@ -917,6 +922,57 @@ public class HistoryChartWidgetTests
         // Assert
         Assert.InRange(edges[2], edges[0] - 1, edges[0] + 1);
         Assert.Equal(edges[4], edges[3]);
+    }
+
+    // Keeps the .NET chart that observes each chart element, and the sizes the element is drawn at from then on.
+    private const string ObservedChartsScript =
+        """
+        window.observedCharts = new Map();
+        let observe;
+        Object.defineProperty(window, 'mudObserveElementSize', {
+            set: value => observe = value,
+            get: () => observe && ((chart, element, ...others) => {
+                const viewBoxes = [];
+                window.observedCharts.set(element, { chart, viewBoxes });
+                new MutationObserver(() => viewBoxes.push(element.getAttribute('viewBox')))
+                    .observe(element, { attributeFilter: ['viewBox'] });
+                return observe(chart, element, ...others);
+            })
+        });
+        """;
+
+    [Theory]
+    [InlineData(BarsLabel)]
+    [InlineData(StackedLabel)]
+    [InlineData("Mean speed")]
+    public async Task WhenMudChartSendsAnEarlierSizeLast_ThenTheChartIsDrawnAtTheSizeOfItsBoxAgain(string legendLabel)
+    {
+        // Arrange
+        var page = await OpenBarsPageAsync(ObservedChartsScript);
+        var view = await GetReadyViewAsync(page, legendLabel);
+        var element = await view.GetByTestId("history-chart-lines").Locator("svg").First.ElementHandleAsync();
+
+        // Act - MudBlazor sends this when a resize ends just as its throttle does, see correctSize in
+        // HistoryChartView.razor.js. That depends on the order of the timers of the browser, so the test sends it.
+        await page.EvaluateAsync(
+            """
+            element => window.observedCharts.get(element).chart.invokeMethodAsync(
+                'OnElementSizeChanged', { width: 286, height: 128, timestamp: Date.now() })
+            """,
+            element);
+
+        // Assert
+        await page.WaitForFunctionAsync(
+            """
+            element => {
+                const style = getComputedStyle(element);
+                const { width, height } = element.viewBox.baseVal;
+                return window.observedCharts.get(element).viewBoxes.includes('0 0 286 128') &&
+                    Math.abs(width - parseFloat(style.width)) <= 1 && Math.abs(height - parseFloat(style.height)) <= 1;
+            }
+            """,
+            element,
+            new() { Timeout = Timeout });
     }
 
     [Fact]
