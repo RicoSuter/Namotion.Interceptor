@@ -911,7 +911,7 @@ public class SunSpecDeviceIntegrationTests
         var valueExpiry = SunSpecDevice.GetValueExpiry(HostedSunSpecDevice.TestPollingInterval, host.Device.MinimumValueExpiry);
 
         // Act
-        clock.Advance(valueExpiry + TimeSpan.FromSeconds(1));
+        clock.Advance(valueExpiry + SunSpecDevice.NoDataMargin + TimeSpan.FromSeconds(1));
 
         // Assert
         var noDataEnd = await Record.ExceptionAsync(() =>

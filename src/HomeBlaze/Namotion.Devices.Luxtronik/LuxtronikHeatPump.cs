@@ -487,7 +487,6 @@ public partial class LuxtronikHeatPump :
         IsConnected = false;
     }
 
-    // Runs on the source's threads and the caller's of ApplyConfigurationAsync.
     private void RequestStatusCheck() => Signal(_statusCheckRequested);
 
     private static void Signal(SemaphoreSlim signal)

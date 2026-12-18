@@ -74,7 +74,8 @@ public partial class SunSpecDevice :
     private readonly ILogger<SunSpecDevice> _logger;
     private readonly SemaphoreSlim _configurationChanged = new(0, 1);
 
-    // Wakes the status loop of the current source: its diagnostics changed, a deadline passed or the configuration changed.
+    // Wakes the status loop of the current source: its diagnostics changed, which includes every completed poll, a deadline
+    // passed or the configuration changed.
     private readonly SemaphoreSlim _statusCheckRequested = new(0, 1);
 
     private readonly SunSpecDefinitionDirectory _definitionDirectory = new();
@@ -141,8 +142,8 @@ public partial class SunSpecDevice :
         // A failure the source reported, other than an invalid mapping: reconnect after a growing delay.
         Unreachable,
 
-        // No data for the value expiry since the later of the source's start and the last data: reconnect after a
-        // growing delay, like Unreachable.
+        // No data for the value expiry and NoDataMargin since the later of the source's start and the last data:
+        // reconnect after a growing delay, like Unreachable.
         NoData
     }
 
@@ -608,8 +609,7 @@ public partial class SunSpecDevice :
 
     /// <summary>
     /// Mirrors the source diagnostics into this device's state, which are not tracked properties, until the source must
-    /// restart or the configuration changes. Checks again when the diagnostics changed, which includes every completed poll,
-    /// at the next deadline and on a configuration change.
+    /// restart or the configuration changes.
     /// </summary>
     private async Task<SourceRestart> MonitorSourceAsync(
         ModbusSubjectClientSource source, string hostAddress, bool isPlannedRediscovery, TimeSpan valueExpiry, long sourceStartTimestamp,
@@ -642,7 +642,7 @@ public partial class SunSpecDevice :
 
             // Values are only cleared while no source exists, so a source that cannot deliver ends: one that keeps
             // retrying an invalid mapping, or a connected one whose requests all fail, such as a gateway whose device is offline.
-            if (GetTimeUntilNoData(sourceStartTimestamp, valueExpiry) <= TimeSpan.Zero)
+            if (GetTimeUntilNoDataRestart(sourceStartTimestamp, valueExpiry) <= TimeSpan.Zero)
             {
                 _logger.LogDebug("SunSpec device {HostAddress} delivered no data for {Seconds} seconds; ending the connection to clear its values.", hostAddress, valueExpiry.TotalSeconds);
                 return SourceRestart.NoData;
@@ -761,7 +761,7 @@ public partial class SunSpecDevice :
     /// </summary>
     private TimeSpan GetTimeUntilNextDeadline(long sourceStartTimestamp, TimeSpan valueExpiry, bool isOperational)
     {
-        var untilNoData = GetTimeUntilNoData(sourceStartTimestamp, valueExpiry);
+        var untilNoData = GetTimeUntilNoDataRestart(sourceStartTimestamp, valueExpiry);
         var untilRediscovery = GetTimeUntilRediscovery(isOperational);
         var next = untilNoData is null || untilRediscovery < untilNoData ? untilRediscovery : untilNoData;
 
@@ -1002,8 +1002,8 @@ public partial class SunSpecDevice :
     private bool HaveValuesExpired(TimeSpan valueExpiry)
         => Volatile.Read(ref _hasUnclearedValues) && Clock.GetElapsedTime(_lastDataTimestamp) >= valueExpiry;
 
-    // Null while no value is left to clear; includes NoDataMargin.
-    private TimeSpan? GetTimeUntilNoData(long sourceStartTimestamp, TimeSpan valueExpiry)
+    // Null while no value is left to clear.
+    private TimeSpan? GetTimeUntilNoDataRestart(long sourceStartTimestamp, TimeSpan valueExpiry)
         => Volatile.Read(ref _hasUnclearedValues)
             ? GetTimeUntilNoData(Clock.GetElapsedTime(_lastDataTimestamp), Clock.GetElapsedTime(sourceStartTimestamp), valueExpiry + NoDataMargin)
             : null;
@@ -1049,7 +1049,6 @@ public partial class SunSpecDevice :
         return string.IsNullOrWhiteSpace(hostAddress) ? $"{Title} (no host)" : hostAddress;
     }
 
-    // Runs on the source's threads, the timer's and the caller's of ApplyConfigurationAsync.
     private void RequestStatusCheck() => Signal(_statusCheckRequested);
 
     private static void Signal(SemaphoreSlim signal)

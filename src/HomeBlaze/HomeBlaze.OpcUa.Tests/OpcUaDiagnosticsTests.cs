@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using HomeBlaze.Abstractions;
 using Namotion.Interceptor.Testing;
 
@@ -22,19 +24,26 @@ public class OpcUaDiagnosticsTests
     }
 
     [Fact]
-    public async Task WhenTheServerAcceptsConnectionsAndTheClientConnects_ThenBothShowItWithoutASample()
+    public async Task WhenThePortOfTheServerIsReleased_ThenTheServerShowsTheErrorAndTheRecoveryWithoutASample()
     {
         // Arrange
         await using var host = await OpcUaTestHost.StartAsync();
         var port = LoopbackPorts.GetFreePort();
+        using var portOwner = new TcpListener(IPAddress.IPv6Any, port) { ExclusiveAddressUse = true };
+        portOwner.Server.DualMode = true;
+        portOwner.Start();
+        var server = host.AddServer(port);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => server is { Status: ServiceStatus.Running, IsAcceptingConnections: false, StatusMessage: not null },
+            message: "The server should show that it cannot listen on the port.");
 
         // Act
-        var server = host.AddServer(port);
-        await AsyncTestHelpers.WaitUntilAsync(() => server.IsServerRunning, message: "The server should show that it accepts connections.");
-        var client = host.AddClient(port);
+        portOwner.Stop();
 
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => client.IsConnected == true, message: "The client should show that it is connected.");
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => server is { IsServerRunning: true, StatusMessage: null },
+            message: "The server should show that it accepts connections.");
     }
 
     [Fact]

@@ -706,13 +706,9 @@ Each individual read is internally consistent, but two property reads are two se
 
 `ConnectorDiagnostics.Changed` is raised after `IsOperational` changed, an error was reported or a new run started, so an application that mirrors these values into its own properties does not need to poll them. Throughput rates, queue depths and other gauges and counters raise nothing and still have to be sampled. A connector can raise it for more and documents that on its own diagnostics type: the Modbus client raises it after every poll.
 
-- The event carries no data. Read the current values, which already include the change, and expect that one read covers several signals.
-- Handlers run on the thread that made the change, which can be the one that starts or disposes the connector. Signals of different threads can overlap, so a handler must be thread-safe. Mirroring values inside a handler could store an older value last; let it wake the code that reads them, for example by releasing a semaphore.
-- No lock of the diagnostics is held, but the connector may hold one of its own. Return quickly, and do not block or start, stop or dispose the connector in a handler.
-- An exception of a handler is swallowed and reaches neither the connector nor the other handlers.
-- Subscribe first and then read the values once, so nothing between the two is missed. Unsubscribe when the connector is replaced; a signal that is under way at that moment may still call the handler.
+The event carries no data, so let the handler only wake the code that reads the values, for example by releasing a semaphore. Signals of different threads can overlap, so mirroring values inside the handler could store an older value last. Subscribe first and then read the values once, so nothing between the two is missed, and unsubscribe when the connector is replaced. The rules for a handler (threads, locks, exceptions) are documented on `ConnectorDiagnostics.Changed`.
 
-A connector raises it through its metrics: the `Mark` methods and `ReportError` do so themselves, and `ConnectorMetrics.NotifyChanged()` is for diagnostics the connector adds. Without a subscriber a signal does nothing and allocates nothing.
+A connector raises it through its metrics: the `Mark` methods and `ReportError` do so themselves, and `ConnectorMetrics.NotifyChanged()` is for diagnostics the connector adds.
 
 ### Property Mappers
 

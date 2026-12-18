@@ -189,12 +189,12 @@ public class SunSpecDeviceTests
     }
 
     [Theory]
-    [InlineData(5_000, 500, false)]
-    [InlineData(5_000, 1_000, true)]
-    [InlineData(500, 5_000, false)]
-    [InlineData(1_000, 5_000, true)]
+    [InlineData(5_000, 500, 500)]
+    [InlineData(5_000, 1_000, 0)]
+    [InlineData(500, 5_000, 500)]
+    [InlineData(1_000, 5_000, 0)]
     public void WhenASourceIsCheckedForData_ThenTheTimeCountsFromTheLaterOfItsStartAndTheLastData(
-        int sinceLastDataMilliseconds, int sinceSourceStartMilliseconds, bool expected)
+        int sinceLastDataMilliseconds, int sinceSourceStartMilliseconds, int expectedMilliseconds)
     {
         // Arrange
         var valueExpiry = TimeSpan.FromSeconds(1);
@@ -204,7 +204,7 @@ public class SunSpecDeviceTests
             TimeSpan.FromMilliseconds(sinceLastDataMilliseconds), TimeSpan.FromMilliseconds(sinceSourceStartMilliseconds), valueExpiry);
 
         // Assert
-        Assert.Equal(expected, untilNoData <= TimeSpan.Zero);
+        Assert.Equal(TimeSpan.FromMilliseconds(expectedMilliseconds), untilNoData);
     }
 
     [Fact]

@@ -30,8 +30,7 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
     // Taken by UpdateDiagnostics and by the reset in StopClientAsync, so a stopped client is never given diagnostics again.
     private readonly Lock _diagnosticsLock = new();
 
-    // Wakes the loop of ExecuteAsync. Never disposed, which a semaphore only needs for its wait handle, because a connector
-    // may still signal it while this subject is disposed.
+    // Wakes the loop of ExecuteAsync. Never disposed, because a connector may still signal it during the disposal.
     private readonly SemaphoreSlim _diagnosticsUpdateRequested = new(0, 1);
 
     private IOpcUaSubjectClientSource? _clientSource;
