@@ -109,8 +109,8 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
     /// <remarks>
     /// <list type="bullet">
     /// <item>A value reads as the type the change was created with and as <see cref="object"/>.</item>
-    /// <item>A value of a reference type, such as a subject read as <see cref="IInterceptorSubject"/>, also reads as any type it is assignable to, and so does a nullable value type larger than 16 bytes, such as <see cref="Int128"/>?. Their null reads as null for any type that admits null.</item>
-    /// <item>A value of a primitive type, <see cref="DateTime"/>, <see cref="TimeSpan"/>, <see cref="decimal"/>, <see cref="DateTimeOffset"/> or <see cref="Guid"/> also reads as its nullable form, and a non-null nullable of these types as its underlying type. A <see cref="decimal"/>, <see cref="DateTimeOffset"/> or <see cref="Guid"/>, nullable or not, also reads as any type it is assignable to, as when boxed, and a null one as null for any type that admits null.</item>
+    /// <item>A value of a reference type other than <see cref="string"/>, such as a subject read as <see cref="IInterceptorSubject"/>, also reads as any type it is assignable to, and so does a nullable value type larger than 16 bytes, such as <see cref="Int128"/>?. Their null reads as null for any type that admits null.</item>
+    /// <item>A value of <see cref="DateTime"/>, <see cref="TimeSpan"/>, <see cref="decimal"/>, <see cref="DateTimeOffset"/>, <see cref="Guid"/> or a primitive type other than <see cref="IntPtr"/> and <see cref="UIntPtr"/> also reads as its nullable form, and a non-null nullable of these types as its underlying type. A <see cref="decimal"/>, <see cref="DateTimeOffset"/> or <see cref="Guid"/>, nullable or not, also reads as any type it is assignable to, as when boxed, and a null one as null for any type that admits null.</item>
     /// </list>
     /// Any other read throws, such as an <see cref="int"/> read as an interface it implements: read the value as <see cref="object"/> and cast.
     /// </remarks>
