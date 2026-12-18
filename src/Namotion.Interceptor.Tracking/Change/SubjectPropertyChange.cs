@@ -246,10 +246,11 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
 
         // A null string (or a default change) stores nothing and reads as a string; a null decimal?,
         // DateTimeOffset? or Guid? reads as null for any type that admits null, as a boxed null does.
-        if (storage.StoredType == null)
+        // The type check first lets the JIT drop the block for value-typed reads.
+        if (default(TValue) is null && storage.StoredType == null)
         {
             value = default!;
-            return storage.IsEmpty ? typeof(TValue) == typeof(string) : default(TValue) is null;
+            return typeof(TValue) == typeof(string) || !storage.IsEmpty;
         }
 
         return storage.TryGetNullableCounterpart(out value);
