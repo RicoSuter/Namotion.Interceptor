@@ -256,7 +256,8 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
             return true;
         }
 
-        // An inline value is a value type, so it never reads as a string.
+        // String is excluded to keep the helper call out of string reads: an inline value never is a
+        // string, and a null small nullable then does not read as a null string.
         if (!typeof(TValue).IsValueType && typeof(TValue) != typeof(string))
         {
             return TryGetInlineValueAsAssignable(in storage, out value);
