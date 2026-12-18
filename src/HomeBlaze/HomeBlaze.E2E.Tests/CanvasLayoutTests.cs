@@ -531,16 +531,18 @@ public class CanvasLayoutTests
         await WaitForCanvasToFitItsFrameAsync(frame);
     }
 
-    [Fact]
-    public async Task WhenTabWithACanvasIsLeftWhileTheDiagramMeasuresIt_ThenThePageStaysInteractive()
+    [Theory]
+    [InlineData("position", 1)]
+    [InlineData("size", 2)]
+    public async Task WhenTabWithACanvasIsLeftWhileTheDiagramMeasuresIt_ThenThePageStaysInteractive(string heldMeasurement, int heldRound)
     {
-        // Arrange: the diagram has measured the position of its canvas and waits for the result.
+        // Arrange: the diagram has measured its canvas and waits for the result.
         await _fixture.WriteDemoPageAsync(ScratchPage, CreateCanvasAndTextTabsPage());
-        var page = await OpenScratchPageAsync(ViewportWidth, HeldMeasurementScript);
+        var page = await OpenScratchPageAsync(ViewportWidth, CreateHeldMeasurementScript(heldMeasurement, heldRound));
         await WaitForHeldMeasurementAsync(page);
         var tabs = page.GetByTestId("tab-layout");
 
-        // Act: the canvas is removed before the diagram measures its size.
+        // Act: the canvas is removed before the diagram measures its size, or before it observes the size it measured again.
         await tabs.GetByRole(AriaRole.Tab, new() { Name = "Text" }).ClickAsync();
         await Assertions.Expect(tabs.GetByText("Content of the text tab")).ToBeVisibleAsync(new() { Timeout = Timeout });
         await Assertions.Expect(GetCanvas(page)).ToHaveCountAsync(0, new() { Timeout = Timeout });
@@ -557,7 +559,7 @@ public class CanvasLayoutTests
     {
         // Arrange: the diagram has measured the position of its canvas and waits for the result.
         await _fixture.WriteDemoPageAsync(ScratchPage, CreateCanvasPage(withTextBelow: false, withOperableWidgets: true, withControlsWidget: false));
-        var page = await OpenScratchPageAsync(ViewportWidth, HeldMeasurementScript);
+        var page = await OpenScratchPageAsync(ViewportWidth, CreateHeldMeasurementScript("position", 1));
         await WaitForHeldMeasurementAsync(page);
 
         // Act: the canvas is removed before the diagram measures its size.
@@ -946,15 +948,16 @@ public class CanvasLayoutTests
     }
 
     // The diagram measures its canvas through scripts that it adds to window.Excubo.Diagrams, the position first and then the
-    // size, each a round trip. This holds the measured position from the circuit until the test releases it, so that the
-    // test can remove the canvas between the two measurements. It depends on Excubo.Blazor.Diagrams (checked for 4.1.136),
-    // which keeps scripts that are already there.
-    private const string HeldMeasurementScript =
-        """
+    // size, each a round trip, and observes the size after them. It does so in two rounds, and from the second one on it
+    // observes with a reference that removing the canvas disposes. This holds the result of one round, "position" or "size",
+    // from the circuit until the test releases it, so that the test can remove the canvas in between. It depends on
+    // Excubo.Blazor.Diagrams (checked for 4.1.136), which keeps scripts that are already there.
+    private static string CreateHeldMeasurementScript(string heldMeasurement, int heldRound) =>
+        $$"""
         (() => {
             let release;
             const gate = new Promise(resolve => release = resolve);
-            const state = { positions: 0, sizes: 0, release: () => release() };
+            const state = { held: 0, sizes: 0, release: () => release() };
             window.heldMeasurement = state;
             let diagrams;
             window.Excubo = window.Excubo || {};
@@ -963,10 +966,16 @@ public class CanvasLayoutTests
                 get: () => diagrams,
                 set: value => {
                     if (value === diagrams) return;
-                    const position = value.position;
                     const size = value.size;
-                    value.position = element => { const result = position(element); state.positions++; return gate.then(() => result); };
                     value.size = element => { state.sizes++; return size(element); };
+                    const measure = value.{{heldMeasurement}};
+                    let round = 0;
+                    value.{{heldMeasurement}} = element => {
+                        const result = measure(element);
+                        if (++round < {{heldRound}}) return result;
+                        state.held++;
+                        return gate.then(() => result);
+                    };
                     diagrams = value;
                 },
             });
@@ -975,7 +984,7 @@ public class CanvasLayoutTests
 
     private static Task WaitForHeldMeasurementAsync(IPage page)
     {
-        return page.WaitForFunctionAsync("() => window.heldMeasurement.positions > 0", null, new() { Timeout = Timeout });
+        return page.WaitForFunctionAsync("() => window.heldMeasurement.held > 0", null, new() { Timeout = Timeout });
     }
 
     // Returns once the diagram has asked for the size, so that the answer reaches the circuit before the next event of the test.
