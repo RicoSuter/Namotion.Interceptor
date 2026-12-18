@@ -27,8 +27,8 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
     }
 
     /// <summary>
-    /// The time span that ends now: a whole number of minutes, hours or days up to 365 days, such as 30m, 48h or 7d, or 1y,
-    /// see <see cref="PropertyHistoryChartModel.TryGetRange"/>. With a calendar bucket it starts at the start of a period, see
+    /// The time span that ends now, such as 30m, 48h or 7d, see <see cref="PropertyHistoryChartModel.TryGetRange"/> for the
+    /// format. With a calendar bucket it starts at the start of a period, see
     /// <see cref="PropertyHistoryChartModel.GetWindowStart"/>.
     /// </summary>
     [Configuration]
@@ -37,7 +37,7 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
     /// <summary>
     /// The interval one point of a line or one bar stands for, a short name of <see cref="PropertyHistoryChartModel.Periods"/>:
     /// Auto, Raw, a fixed size such as 5m, or a calendar period day, week or month in the time zone of the viewer. A fixed
-    /// size must divide the range into at most <see cref="PropertyHistoryChartModel.MaxPoints"/> intervals.
+    /// size must divide the range into fewer than <see cref="PropertyHistoryChartModel.MaxPoints"/> intervals.
     /// </summary>
     [Configuration]
     public partial string Bucket { get; set; }

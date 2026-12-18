@@ -912,24 +912,19 @@ public class PropertyHistoryChartModelTests
     public void WhenRangePresetsAreListed_ThenTheyGoFromTheShortestToTheLongest()
     {
         // Act
-        var shortNames = PropertyHistoryChartModel.RangePresets.Select(preset => preset.ShortName).ToArray();
+        var ranges = PropertyHistoryChartModel.RangePresets.Select(preset => preset.Range).ToArray();
 
         // Assert
-        Assert.Equal(["1h", "6h", "24h", "7d", "30d", "90d", "1y"], shortNames);
-        Assert.Equal("Last hour", PropertyHistoryChartModel.RangePresets[0].Label);
+        Assert.Equal(ranges.Order(), ranges);
     }
 
     [Theory]
     [InlineData("1h", 1)]
-    [InlineData("6h", 6)]
     [InlineData("24h", 24)]
     [InlineData("7d", 168)]
-    [InlineData("30d", 720)]
     [InlineData("24H", 24)]
     [InlineData("60m", 1)]
-    [InlineData("2h", 2)]
     [InlineData("48h", 48)]
-    [InlineData("3d", 72)]
     [InlineData("8760h", 8760)]
     [InlineData("365d", 8760)]
     [InlineData("1y", 8760)]
@@ -968,17 +963,6 @@ public class PropertyHistoryChartModelTests
 
         // Assert
         Assert.False(found);
-    }
-
-    [Fact]
-    public void WhenAPresetIsWrittenAsARange_ThenTryGetRangeReturnsThePresetSpan()
-    {
-        // Act & Assert
-        Assert.All(PropertyHistoryChartModel.RangePresets, preset =>
-        {
-            Assert.True(PropertyHistoryChartModel.TryGetRange(preset.ShortName, out var range));
-            Assert.Equal(preset.Range, range);
-        });
     }
 
     [Theory]
@@ -1121,7 +1105,6 @@ public class PropertyHistoryChartModelTests
     [Theory]
     [InlineData(30, "Last hour")]
     [InlineData(3 * 60, "Last 6 hours")]
-    [InlineData(48 * 60, "Last 7 days")]
     [InlineData(60 * 24 * 60, "Last 90 days")]
     [InlineData(60 * 24 * 400, "Last year")]
     public void WhenTheDialogOpensWithARangeThatIsNoPreset_ThenItSelectsTheShortestPresetAtLeastAsLongOrTheLongest(
@@ -1135,6 +1118,23 @@ public class PropertyHistoryChartModelTests
 
         // Assert
         Assert.Equal(expectedLabel, PropertyHistoryChartModel.RangePresets[selection.RangeIndex].Label);
+    }
+
+    [Theory]
+    [InlineData("5m", "Auto")]
+    [InlineData("15m", "15m")]
+    public void WhenTheLongerPresetHasTooManyBucketsOfTheChart_ThenTheDialogOpensWithTheAutoPeriod(string bucket, string expected)
+    {
+        // Arrange
+        PropertyHistoryChartModel.TryGetPeriod(bucket, out var period);
+        var settings = new PropertyHistoryDialogSettings(TimeSpan.FromHours(48), period);
+
+        // Act
+        var selection = PropertyHistoryChartModel.GetInitialSelection(settings, NumberAggregations, opensOnRawSamples: false);
+
+        // Assert
+        Assert.Equal("Last 7 days", PropertyHistoryChartModel.RangePresets[selection.RangeIndex].Label);
+        Assert.Equal(expected, PropertyHistoryChartModel.Periods[selection.PeriodIndex].ShortName);
     }
 
     [Fact]

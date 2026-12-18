@@ -143,7 +143,7 @@ internal static partial class HistoryChartSeriesResolver
 
     /// <summary>
     /// Gets the widget argument error of a chart, or null: an unknown range, bucket, aggregation or kind, a fixed bucket that
-    /// divides the range into more than <see cref="PropertyHistoryChartModel.MaxPoints"/> intervals, a height that is
+    /// divides the range into <see cref="PropertyHistoryChartModel.MaxPoints"/> intervals or more, a height that is
     /// not positive, a refresh interval above <see cref="HistoryRefreshThrottle.MaximumInterval"/>, or a recorded line
     /// whose unit differs from that of the first recorded line. A line that counts samples has no unit, and the integral of a
     /// line has the hour-based unit, such as Wh for W, see <see cref="PropertyHistoryChartModel.GetPointUnit"/>. An aggregation
@@ -167,7 +167,7 @@ internal static partial class HistoryChartSeriesResolver
     {
         if (!PropertyHistoryChartModel.TryGetRange(range, out var rangeSpan))
         {
-            return $"Unknown range '{range}': use a number of minutes, hours or days up to 365d, such as 30m, 48h or 7d, or 1y";
+            return $"Unknown range '{range}': use a number of minutes, hours or days up to 365d, such as 30m, 48h or 7d";
         }
 
         if (!PropertyHistoryChartModel.TryGetPeriod(bucket, out var period))
