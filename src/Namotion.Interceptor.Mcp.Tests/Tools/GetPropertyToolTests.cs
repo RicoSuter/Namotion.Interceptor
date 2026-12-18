@@ -21,7 +21,7 @@ public class GetPropertyToolTests
         var config = new McpServerConfiguration
         {
             PathProvider = DefaultPathProvider.Instance,
-            IsReadOnly = false
+            AccessPolicy = AllowAllMcpAccessPolicy.Instance
         };
         var factory = new McpToolFactory(room, config);
         var tool = factory.CreateTools().First(t => t.Name == "get_property");
@@ -64,33 +64,6 @@ public class GetPropertyToolTests
     }
 
     [Fact]
-    public async Task WhenReadOnly_ThenIsWritableIsOmitted()
-    {
-        // Arrange
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry();
-
-        var room = new TestRoom(context) { Name = "Test", Temperature = 21.5m };
-
-        var config = new McpServerConfiguration
-        {
-            PathProvider = DefaultPathProvider.Instance,
-            IsReadOnly = true
-        };
-        var factory = new McpToolFactory(room, config);
-        var tool = factory.CreateTools().First(t => t.Name == "get_property");
-
-        // Act
-        var input = JsonSerializer.SerializeToElement(new { path = "Temperature" });
-        var result = await tool.Handler(input, CancellationToken.None);
-        var json = JsonSerializer.SerializeToElement(result);
-
-        // Assert
-        Assert.False(json.TryGetProperty("isWritable", out _));
-    }
-
-    [Fact]
     public async Task WhenSetterIsNotPublic_ThenIsWritableIsOmitted()
     {
         // Arrange
@@ -103,7 +76,7 @@ public class GetPropertyToolTests
         var config = new McpServerConfiguration
         {
             PathProvider = DefaultPathProvider.Instance,
-            IsReadOnly = false
+            AccessPolicy = AllowAllMcpAccessPolicy.Instance
         };
         var factory = new McpToolFactory(sensor, config);
         var tool = factory.CreateTools().First(t => t.Name == "get_property");
