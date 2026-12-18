@@ -27,9 +27,9 @@ public class ConnectorDiagnostics
     }
 
     /// <summary>
-    /// Raised after <see cref="IsOperational"/> changed, an error was reported or a new run started, and after changes a
-    /// connector documents on its own diagnostics type. Not raised for gauges and counters, such as the throughput rates
-    /// and queue depths, which have to be sampled.
+    /// Raised after <see cref="IsOperational"/> changed, an error was reported or a new run started. Nothing else raises
+    /// it: gauges and counters, such as the throughput rates and queue depths, and the members a connector adds on its own
+    /// diagnostics type have to be sampled.
     /// </summary>
     /// <remarks>
     /// The event is a signal without data: subscribe first, then read the current values once, and expect that one read

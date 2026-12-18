@@ -66,14 +66,14 @@ public class ConnectorDiagnosticsChangedTests
     }
 
     [Fact]
-    public void WhenTheConnectorNotifies_ThenTheHandlerIsCalledOnThatThread()
+    public void WhenLivenessChanges_ThenTheHandlerIsCalledOnThatThread()
     {
         // Arrange
         int? handlerThreadId = null;
         _diagnostics.Changed += () => handlerThreadId = Environment.CurrentManagedThreadId;
 
         // Act
-        _metrics.NotifyChanged();
+        _metrics.MarkOperational();
 
         // Assert
         Assert.Equal(Environment.CurrentManagedThreadId, handlerThreadId);
@@ -142,13 +142,15 @@ public class ConnectorDiagnosticsChangedTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void WhenTheConnectorNotifies_ThenNothingIsAllocated(bool hasHandler)
+    public void WhenAnErrorIsReported_ThenTheSignalAllocatesNothing(bool hasHandler)
     {
         // Arrange
         if (hasHandler)
         {
             _diagnostics.Changed += static () => { };
         }
+
+        var error = new InvalidOperationException("Test");
 
         // Act: the best of several rounds, because the runtime may allocate once, for example while it recompiles.
         var allocatedBytes = long.MaxValue;
@@ -157,7 +159,7 @@ public class ConnectorDiagnosticsChangedTests
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 100; i++)
             {
-                _metrics.NotifyChanged();
+                _metrics.ReportError(error);
             }
 
             allocatedBytes = Math.Min(allocatedBytes, GC.GetAllocatedBytesForCurrentThread() - before);

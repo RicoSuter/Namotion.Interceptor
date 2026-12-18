@@ -200,7 +200,6 @@ namespace Namotion.Interceptor.Connectors.Diagnostics
         public void MarkOperational() { }
         public void MarkStarted() { }
         public void MarkStopped() { }
-        public void NotifyChanged() { }
         public void RegisterResettable(Namotion.Interceptor.Connectors.Diagnostics.IResettableMetrics metrics) { }
         public void ReportError(System.Exception error) { }
     }

@@ -3,6 +3,7 @@ using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using FluentModbus;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Modbus.Attributes;
@@ -16,7 +17,7 @@ namespace Namotion.Interceptor.Modbus.Tests.Client;
 
 [Trait("Category", "Integration")]
 [Collection(ModbusIntegrationCollection.Name)]
-public partial class ModbusDiagnosticsChangedTests
+public partial class ModbusClientSignalTests
 {
     [InterceptorSubject]
     public partial class CounterDevice
@@ -25,7 +26,7 @@ public partial class ModbusDiagnosticsChangedTests
         public partial int? Counter { get; set; }
     }
 
-    private static (CounterDevice Device, ModbusSubjectClientSource Source) CreateSource(ModbusTestServer server, TimeSpan pollingInterval)
+    private static (CounterDevice Device, ModbusSubjectClientSource Source) CreateSource(ModbusTestServer server, TimeSpan pollingInterval, ILogger? logger = null)
     {
         var device = new CounterDevice(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithLifecycle());
         var source = device.CreateModbusClientSource(
@@ -36,7 +37,7 @@ public partial class ModbusDiagnosticsChangedTests
                 PollingInterval = pollingInterval,
                 RetryTime = TimeSpan.FromMilliseconds(100)
             },
-            NullLogger.Instance);
+            logger ?? NullLogger.Instance);
         return (device, source);
     }
 
@@ -56,7 +57,7 @@ public partial class ModbusDiagnosticsChangedTests
         using var subscription = ((IInterceptorSubject)device).Context.GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Where(change => change.Property.Name == nameof(CounterDevice.Counter) && change.GetNewValue<int?>() == 43)
             .Subscribe(_ => Volatile.Write(ref changePoll, source.Diagnostics.Polling.TotalPolls));
-        source.Diagnostics.Changed += () => signals.Enqueue((source.Diagnostics.Polling.TotalPolls, device.Counter));
+        source.PollCompleted += () => signals.Enqueue((source.Diagnostics.Polling.TotalPolls, device.Counter));
 
         // Act
         await source.StartAsync(CancellationToken.None);
@@ -82,7 +83,7 @@ public partial class ModbusDiagnosticsChangedTests
         var (device, source) = CreateSource(server, TimeSpan.FromHours(1));
         await using var sourceLifetime = source;
         var signals = new ConcurrentQueue<(bool HasPollTime, int? Counter)>();
-        source.Diagnostics.Changed += () => signals.Enqueue((source.Diagnostics.Polling.LastPollTime is not null, device.Counter));
+        source.PollCompleted += () => signals.Enqueue((source.Diagnostics.Polling.LastPollTime is not null, device.Counter));
 
         // Act
         await source.StartAsync(CancellationToken.None);
@@ -107,7 +108,7 @@ public partial class ModbusDiagnosticsChangedTests
         var signals = new ConcurrentQueue<(long TotalPolls, DateTimeOffset? LastPollTime)>();
 
         // Act
-        source.Diagnostics.Changed += () => signals.Enqueue((source.Diagnostics.Polling.TotalPolls, source.Diagnostics.Polling.LastPollTime));
+        source.PollCompleted += () => signals.Enqueue((source.Diagnostics.Polling.TotalPolls, source.Diagnostics.Polling.LastPollTime));
         await AsyncTestHelpers.WaitUntilAsync(() => signals.Select(signal => signal.TotalPolls).Distinct().Count() >= 3, message: "Every poll should signal.");
 
         // Assert
@@ -133,5 +134,51 @@ public partial class ModbusDiagnosticsChangedTests
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => signals.Contains((false, true)), message: "The lost connection should be signaled with its error.");
+    }
+
+    [Fact]
+    public async Task WhenPollsComplete_ThenTheDiagnosticsDoNotSignalAChange()
+    {
+        // Arrange
+        using var server = new ModbusTestServer();
+        server.Start();
+        var (_, source) = CreateSource(server, TimeSpan.FromMilliseconds(100));
+        await using var sourceLifetime = source;
+        await source.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => source.Diagnostics.Polling.TotalPolls > 0, message: "The initial load should complete.");
+        var changeCount = 0;
+        var pollCount = 0;
+        source.Diagnostics.Changed += () => Interlocked.Increment(ref changeCount);
+
+        // Act
+        source.PollCompleted += () => Interlocked.Increment(ref pollCount);
+        await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref pollCount) >= 3, message: "The polls should complete.");
+
+        // Assert
+        Assert.Equal(0, Volatile.Read(ref changeCount));
+    }
+
+    [Fact]
+    public async Task WhenAPollCompletedHandlerThrows_ThenPollingAndTheOtherHandlersContinue()
+    {
+        // Arrange
+        using var server = new ModbusTestServer();
+        server.Start();
+        var logger = new RecordingLogger();
+        var (_, source) = CreateSource(server, TimeSpan.FromMilliseconds(100), logger);
+        await using var sourceLifetime = source;
+        var error = new InvalidOperationException("Test");
+        var pollCount = 0;
+        source.PollCompleted += () => throw error;
+        source.PollCompleted += () => Interlocked.Increment(ref pollCount);
+
+        // Act
+        await source.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref pollCount) >= 3, message: "The polls should continue.");
+
+        // Assert
+        Assert.True(source.Diagnostics.IsOperational);
+        Assert.Null(source.Diagnostics.LastError);
+        Assert.Contains(logger.Entries, entry => entry.Exception == error);
     }
 }

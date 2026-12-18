@@ -394,10 +394,11 @@ public partial class LuxtronikHeatPump :
             StatusMessage = "Connecting...";
 
             source.Diagnostics.Changed += RequestStatusCheck;
+            source.PollCompleted += RequestStatusCheck;
             await this.AttachHostedServiceAsync(source, stoppingToken).ConfigureAwait(false);
 
             // Source diagnostics are not tracked properties, so they are mirrored into this device's state whenever they
-            // change, which includes every completed poll.
+            // change and after every completed poll.
             while (!stoppingToken.IsCancellationRequested)
             {
                 UpdateStatus(source.Diagnostics);
@@ -424,6 +425,7 @@ public partial class LuxtronikHeatPump :
         finally
         {
             source.Diagnostics.Changed -= RequestStatusCheck;
+            source.PollCompleted -= RequestStatusCheck;
             await ReleaseSourceAsync(source, hostAddress, stoppingToken).ConfigureAwait(false);
         }
 

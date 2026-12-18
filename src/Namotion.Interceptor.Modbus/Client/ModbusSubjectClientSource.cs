@@ -16,6 +16,7 @@ public sealed class ModbusSubjectClientSource : SubjectSourceBase, IFaultInjecta
     private readonly ModbusClientConfiguration _configuration;
     private readonly ILogger _logger;
     private readonly SourceOwnershipManager _ownership;
+    private readonly ModbusPollingMetrics _pollingMetrics = new();
     private readonly ModbusSessionFactory _sessionFactory;
     private readonly ConcurrentDictionary<PropertyReference, byte> _writeWarnings = new(PropertyReference.Comparer);
 
@@ -34,12 +35,11 @@ public sealed class ModbusSubjectClientSource : SubjectSourceBase, IFaultInjecta
         _logger = logger;
         _ownership = new SourceOwnershipManager(this);
 
-        var pollingMetrics = new ModbusPollingMetrics();
-        _sessionFactory = new ModbusSessionFactory(subject, configuration, this, _ownership, pollingMetrics, logger);
+        _sessionFactory = new ModbusSessionFactory(subject, configuration, this, _ownership, _pollingMetrics, logger);
 
         Metrics.RegisterClaimedProperties(() => _ownership.Count);
-        Metrics.RegisterResettable(pollingMetrics);
-        Diagnostics = new ModbusClientDiagnostics(Metrics, pollingMetrics);
+        Metrics.RegisterResettable(_pollingMetrics);
+        Diagnostics = new ModbusClientDiagnostics(Metrics, _pollingMetrics);
     }
 
     /// <inheritdoc />
@@ -49,6 +49,21 @@ public sealed class ModbusSubjectClientSource : SubjectSourceBase, IFaultInjecta
     /// Gets what this source reports about its connection and polling.
     /// </summary>
     public override ModbusClientDiagnostics Diagnostics { get; }
+
+    /// <summary>
+    /// Raised after every completed poll cycle and initial load, once its values were applied to the subjects and the
+    /// polling diagnostics were updated. A cycle that read no value raises it too.
+    /// </summary>
+    /// <remarks>
+    /// Handlers run one after another on the poll loop, so a handler must return quickly and not start, stop or dispose
+    /// the source; let it wake the code that does the work. An exception of a handler is logged and ignored. A removed
+    /// handler may still be called by a signal that is under way.
+    /// </remarks>
+    public event Action? PollCompleted
+    {
+        add => _pollingMetrics.PollCompleted += value;
+        remove => _pollingMetrics.PollCompleted -= value;
+    }
 
     /// <inheritdoc />
     protected override async Task<IAsyncDisposable?> StartListeningAsync(
@@ -220,7 +235,7 @@ public sealed class ModbusSubjectClientSource : SubjectSourceBase, IFaultInjecta
     private async Task PollUntilFailureAsync(CancellationToken cancellationToken)
     {
         // For the initial load, which counts as a poll; raised here because its apply runs under the property writer's lock.
-        Metrics.NotifyChanged();
+        _pollingMetrics.NotifyPollCompleted(_logger);
 
         using var timer = new PeriodicTimer(_configuration.PollingInterval);
         while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
@@ -238,7 +253,7 @@ public sealed class ModbusSubjectClientSource : SubjectSourceBase, IFaultInjecta
                     static update => update.Property.SetValueFromSource(update.Source, update.Timestamp, update.Timestamp, update.Value)));
 
             // Only after the apply, because a consumer reads the polled properties on this signal.
-            Metrics.NotifyChanged();
+            _pollingMetrics.NotifyPollCompleted(_logger);
         }
     }
 

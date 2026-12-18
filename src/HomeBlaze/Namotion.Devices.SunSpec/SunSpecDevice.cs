@@ -571,6 +571,7 @@ public partial class SunSpecDevice :
             _hasPollTimeAtInitialLoad = false;
             var sourceStartTimestamp = Clock.GetTimestamp();
             source.Diagnostics.Changed += RequestStatusCheck;
+            source.PollCompleted += RequestStatusCheck;
             await this.AttachHostedServiceAsync(source, stoppingToken).ConfigureAwait(false);
             restart = await MonitorSourceAsync(source, hostAddress, isPlannedRediscovery, valueExpiry, sourceStartTimestamp, stoppingToken).ConfigureAwait(false);
         }
@@ -588,6 +589,7 @@ public partial class SunSpecDevice :
         finally
         {
             source.Diagnostics.Changed -= RequestStatusCheck;
+            source.PollCompleted -= RequestStatusCheck;
             await ReleaseSourceAsync(source, hostAddress, isConnectionStateKept: restart == SourceRestart.Rediscovery, stoppingToken).ConfigureAwait(false);
             Volatile.Write(ref _hasSource, false);
         }

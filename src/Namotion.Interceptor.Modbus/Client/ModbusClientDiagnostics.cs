@@ -6,10 +6,6 @@ namespace Namotion.Interceptor.Modbus.Client;
 /// <summary>
 /// What a Modbus client source reports about its connection and polling.
 /// </summary>
-/// <remarks>
-/// <see cref="ConnectorDiagnostics.Changed"/> is also raised after every completed poll cycle and initial load, once its
-/// values were applied to the subjects, including a cycle that read no value.
-/// </remarks>
 public sealed class ModbusClientDiagnostics : SourceDiagnostics
 {
     internal ModbusClientDiagnostics(SourceMetrics metrics, ModbusPollingMetrics pollingMetrics)
