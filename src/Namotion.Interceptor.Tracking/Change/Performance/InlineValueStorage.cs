@@ -7,8 +7,8 @@ namespace Namotion.Interceptor.Tracking.Change.Performance;
 
 /// <summary>
 /// Inline storage for small value types (primitives, small structs) to avoid boxing. A decimal?,
-/// DateTimeOffset? or Guid? is stored unwrapped: a value as its underlying type, null as a per-type marker
-/// in the data with no <see cref="StoredType"/>.
+/// DateTimeOffset? or Guid? is stored unwrapped: a value as its underlying type, null as a marker in the data
+/// with no <see cref="StoredType"/>.
 /// Uses unsafe code to store values directly in the struct without heap allocation.
 /// </summary>
 [StructLayout(LayoutKind.Explicit)]
@@ -22,9 +22,7 @@ internal readonly struct InlineValueStorage
     [FieldOffset(8)] private readonly long _valueData1;
     [FieldOffset(16)] private readonly Type? _storedType;
 
-    private const long NullDecimalMarker = 1;
-    private const long NullDateTimeOffsetMarker = 2;
-    private const long NullGuidMarker = 3;
+    private const long NullMarker = 1;
 
     public Type? StoredType => _storedType;
 
@@ -32,6 +30,12 @@ internal readonly struct InlineValueStorage
     /// Whether this is a default storage, which a stored null decimal?, DateTimeOffset? or Guid? is not.
     /// </summary>
     public bool IsEmpty => _storedType == null && _valueData0 == 0;
+
+    /// <summary>
+    /// Whether a decimal, DateTimeOffset or Guid is stored, which a non-null nullable of them is too.
+    /// </summary>
+    public bool HoldsWideValue =>
+        _storedType == typeof(decimal) || _storedType == typeof(DateTimeOffset) || _storedType == typeof(Guid);
 
     /// <summary>
     /// Whether <see cref="Create{TValue}"/> accepts <typeparamref name="TValue"/>. Folds to a JIT-time constant.
@@ -61,9 +65,9 @@ internal readonly struct InlineValueStorage
         // Nullables of 16-byte types exceed MaxSize only by their HasValue flag, so they are stored unwrapped.
         // The (T?)(object?) casts fold away for a matching TValue; do not replace them with Unsafe.As on the
         // parameter, which adds a stack copy on every path.
-        if (typeof(TValue) == typeof(decimal?)) return CreateFromNullable((decimal?)(object?)value, NullDecimalMarker);
-        if (typeof(TValue) == typeof(DateTimeOffset?)) return CreateFromNullable((DateTimeOffset?)(object?)value, NullDateTimeOffsetMarker);
-        if (typeof(TValue) == typeof(Guid?)) return CreateFromNullable((Guid?)(object?)value, NullGuidMarker);
+        if (typeof(TValue) == typeof(decimal?)) return CreateFromNullable((decimal?)(object?)value);
+        if (typeof(TValue) == typeof(DateTimeOffset?)) return CreateFromNullable((DateTimeOffset?)(object?)value);
+        if (typeof(TValue) == typeof(Guid?)) return CreateFromNullable((Guid?)(object?)value);
 
         // Other types belong in BoxedValueHolder. The check folds to a JIT constant: valid types pay
         // nothing, an invalid caller fails fast in every configuration.
@@ -81,9 +85,9 @@ internal readonly struct InlineValueStorage
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetValue<TValue>(out TValue value)
     {
-        if (typeof(TValue) == typeof(decimal?)) return TryGetAsNullable<decimal, TValue>(NullDecimalMarker, out value);
-        if (typeof(TValue) == typeof(DateTimeOffset?)) return TryGetAsNullable<DateTimeOffset, TValue>(NullDateTimeOffsetMarker, out value);
-        if (typeof(TValue) == typeof(Guid?)) return TryGetAsNullable<Guid, TValue>(NullGuidMarker, out value);
+        if (typeof(TValue) == typeof(decimal?)) return TryGetAsNullable<decimal, TValue>(out value);
+        if (typeof(TValue) == typeof(DateTimeOffset?)) return TryGetAsNullable<DateTimeOffset, TValue>(out value);
+        if (typeof(TValue) == typeof(Guid?)) return TryGetAsNullable<Guid, TValue>(out value);
 
         if (_storedType == typeof(TValue))
         {
@@ -96,7 +100,7 @@ internal readonly struct InlineValueStorage
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static InlineValueStorage CreateFromNullable<T>(T? value, long nullMarker) where T : struct
+    private static InlineValueStorage CreateFromNullable<T>(T? value) where T : struct
     {
         if (value.HasValue)
         {
@@ -104,14 +108,14 @@ internal readonly struct InlineValueStorage
         }
 
         var storage = new InlineValueStorage();
-        Unsafe.AsRef(in storage._valueData0) = nullMarker;
+        Unsafe.AsRef(in storage._valueData0) = NullMarker;
         return storage;
     }
 
-    // Reads a value of T, or the null stored with nullMarker, as T?.
+    // Reads a value of T, or a stored null, as T?.
     // Callers must pass TValue == T?: the Unsafe.As reinterprets without a check.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool TryGetAsNullable<T, TValue>(long nullMarker, out TValue value) where T : struct
+    private bool TryGetAsNullable<T, TValue>(out TValue value) where T : struct
     {
         if (TryGetValue(out T underlying))
         {
@@ -121,34 +125,35 @@ internal readonly struct InlineValueStorage
         }
 
         value = default!;
-        return _storedType == null && _valueData0 == nullMarker;
+        return _storedType == null && _valueData0 == NullMarker;
     }
 
     /// <summary>
-    /// Whether <typeparamref name="TValue"/> is a reference type other than object that decimal,
-    /// DateTimeOffset or Guid can be cast to, such as an interface they implement. Folds to a JIT-time constant.
+    /// Whether <typeparamref name="TValue"/> is a reference type other than object. Folds to a JIT-time constant.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static bool IsImplementedByWideValue<TValue>() =>
-        !typeof(TValue).IsValueType && typeof(TValue) != typeof(object) && IsAssignableFromWideValue<TValue>();
+    public static bool IsReferenceTarget<TValue>() =>
+        !typeof(TValue).IsValueType && typeof(TValue) != typeof(object);
 
+    /// <summary>
+    /// Whether decimal, DateTimeOffset or Guid can be cast to <typeparamref name="TValue"/>, such as an interface
+    /// they implement. Folds to a JIT-time constant, except in shared generic code, where callers should check
+    /// <see cref="HoldsWideValue"/> first.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool IsAssignableFromWideValue<TValue>() =>
+    public static bool IsAssignableFromWideValue<TValue>() =>
         typeof(TValue).IsAssignableFrom(typeof(decimal)) ||
         typeof(TValue).IsAssignableFrom(typeof(DateTimeOffset)) ||
         typeof(TValue).IsAssignableFrom(typeof(Guid));
 
     /// <summary>
-    /// Reads a stored decimal, DateTimeOffset or Guid as a type it can be cast to, such as an interface it
-    /// implements. Boxes the value. Not inlined: only reads as such a type reach it.
+    /// Reads a stored decimal, DateTimeOffset or Guid (<see cref="HoldsWideValue"/>) as a type it can be cast to,
+    /// such as an interface it implements. Boxes the value. Not inlined: only reads as such a type reach it.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static bool TryGetWideValueAsImplementedType<TValue>(InlineValueStorage storage, out TValue value)
     {
-        if ((storage._storedType == typeof(decimal) ||
-             storage._storedType == typeof(DateTimeOffset) ||
-             storage._storedType == typeof(Guid)) &&
-            storage.GetValueBoxed() is TValue implemented)
+        if (storage.GetValueBoxed() is TValue implemented)
         {
             value = implemented;
             return true;
