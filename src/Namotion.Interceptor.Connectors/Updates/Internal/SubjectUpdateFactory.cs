@@ -1,6 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Performance;
 using Namotion.Interceptor.Tracking.Change;
 
@@ -166,7 +168,7 @@ internal static class SubjectUpdateFactory
         }
         else if (property.IsSubjectReference)
         {
-            BuildObjectReference(update, value as IInterceptorSubject, builder);
+            BuildObjectReferenceOrValue(update, property, value, builder);
         }
         else
         {
@@ -221,13 +223,52 @@ internal static class SubjectUpdateFactory
         }
         else if (property.IsSubjectReference)
         {
-            BuildObjectReference(update, change.GetNewValue<IInterceptorSubject?>(), builder);
+            BuildObjectReferenceOrValue(update, property, change.GetNewValue<object?>(), builder);
         }
         else
         {
             update.Kind = SubjectPropertyUpdateKind.Value;
             update.Value = change.GetNewValue<object?>();
         }
+    }
+
+    /// <summary>
+    /// Encodes a subject reference property by its current value: a subject or null as an Object reference,
+    /// any other value as a Value (see "Broadly Declared Property" in docs/connectors-subject-updates.md).
+    /// </summary>
+    /// <exception cref="NotSupportedException">The value is a collection or dictionary that could hold subjects.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void BuildObjectReferenceOrValue(
+        SubjectPropertyUpdate update,
+        RegisteredSubjectProperty property,
+        object? value,
+        SubjectUpdateBuilder builder)
+    {
+        if (value is null or IInterceptorSubject)
+        {
+            BuildObjectReference(update, (IInterceptorSubject?)value, builder);
+            return;
+        }
+
+        // Sent as a plain value, a structural value would share the sender's subject instances with an
+        // in-process receiver or serialize them as plain objects.
+        if (value.GetType().CanContainSubjects())
+        {
+            ThrowStructuralValueNotSupported(property, value);
+        }
+
+        update.Kind = SubjectPropertyUpdateKind.Value;
+        update.Value = value;
+        update.Id = null;
+    }
+
+    [DoesNotReturn]
+    private static void ThrowStructuralValueNotSupported(RegisteredSubjectProperty property, object value)
+    {
+        throw new NotSupportedException(
+            $"Property '{property.Subject.GetType().Name}.{property.Name}' is declared as '{property.Type.Name}' " +
+            $"and holds a '{value.GetType().Name}', a collection or dictionary that could hold subjects. " +
+            "Subject updates support such a value only on a property declared as a collection or dictionary type.");
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -237,8 +278,13 @@ internal static class SubjectUpdateFactory
         SubjectUpdateBuilder builder)
     {
         update.Kind = SubjectPropertyUpdateKind.Object;
+        update.Value = null;
 
-        if (item is not null)
+        if (item is null)
+        {
+            update.Id = null;
+        }
+        else
         {
             var (id, isNew) = builder.GetOrCreateIdWithStatus(item);
             update.Id = id;

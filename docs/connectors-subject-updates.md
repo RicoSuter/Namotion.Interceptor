@@ -163,6 +163,18 @@ A null reference omits the `id` field:
 }
 ```
 
+### Broadly Declared Property
+
+A property declared as `object` or as a plain interface can hold a subject or a plain value, so its kind follows its current value:
+
+| Current value | Kind |
+|---------------|------|
+| A subject or `null` | `Object` |
+| Any other value, such as a `Guid`, a `string` or a non-subject implementation of the interface | `Value` |
+| A collection or dictionary type that could hold subjects, such as `List<MySubject>` or `object[]` | Not supported: creating the update throws `NotSupportedException` |
+
+The receiver writes a `Value` update as it does for any value property. In process, it receives the sender's value unchanged. After JSON transport, the value is deserialized into the declared type, so an `object` property receives a `JsonElement` holding the sent JSON, and an interface property fails to apply unless System.Text.Json can deserialize that interface, for example through a `[JsonConverter]` on it.
+
 ### Collection Property
 
 For index-based collections (arrays, lists):
