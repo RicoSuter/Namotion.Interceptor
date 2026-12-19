@@ -27,9 +27,9 @@ internal readonly struct InlineValueStorage
     public Type? StoredType => _storedType;
 
     /// <summary>
-    /// Whether this is a default storage, which a stored null decimal?, DateTimeOffset? or Guid? is not.
+    /// Whether a null decimal?, DateTimeOffset? or Guid? is stored, unlike a default storage.
     /// </summary>
-    public bool IsEmpty => _storedType == null && _valueData0 == 0;
+    public bool IsNullWideValue => _storedType == null && _valueData0 == NullMarker;
 
     /// <summary>
     /// Whether a decimal, DateTimeOffset or Guid is stored, which a non-null nullable of them is too.
@@ -125,11 +125,12 @@ internal readonly struct InlineValueStorage
         }
 
         value = default!;
-        return _storedType == null && _valueData0 == NullMarker;
+        return IsNullWideValue;
     }
 
     /// <summary>
-    /// Whether <typeparamref name="TValue"/> is a reference type other than object. Folds to a JIT-time constant.
+    /// Whether <typeparamref name="TValue"/> is a reference type other than object. Folds to a JIT-time constant
+    /// outside shared generic code.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsReferenceTarget<TValue>() =>
@@ -137,7 +138,7 @@ internal readonly struct InlineValueStorage
 
     /// <summary>
     /// Whether decimal, DateTimeOffset or Guid can be cast to <typeparamref name="TValue"/>, such as an interface
-    /// they implement. Folds to a JIT-time constant, except in shared generic code, where callers should check
+    /// they implement. Folds to a JIT-time constant outside shared generic code, where callers should check
     /// <see cref="HoldsWideValue"/> first.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -164,7 +165,7 @@ internal readonly struct InlineValueStorage
     }
 
     /// <summary>
-    /// Reads a stored value of a primitive type, <see cref="DateTime"/> or <see cref="TimeSpan"/> as its
+    /// Reads a stored value of a primitive type other than IntPtr and UIntPtr, <see cref="DateTime"/> or <see cref="TimeSpan"/> as its
     /// nullable form, and a non-null stored nullable of these types as its underlying type. Call it after
     /// <see cref="TryGetValue{TValue}"/> failed. Folds to nothing for any other <typeparamref name="TValue"/>.
     /// </summary>
@@ -239,8 +240,8 @@ internal readonly struct InlineValueStorage
         return false;
     }
 
-    // Callers must pass TValue == T?. Not inlined, and given only the fields it reads, so the exact-type
-    // read before it keeps its code: T is at most 8 bytes.
+    // Callers must pass TValue == T?, whose T is at most 8 bytes, so valueData0 holds all of it. Not inlined
+    // and given only the fields it reads, so the inlined exact-type read before it keeps its code.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static bool TryGetWrapped<T, TValue>(Type? storedType, long valueData0, out TValue value) where T : struct
     {

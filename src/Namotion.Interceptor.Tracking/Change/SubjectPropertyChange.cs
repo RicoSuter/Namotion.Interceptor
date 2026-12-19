@@ -249,7 +249,7 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
         if (default(TValue) is null && storage.StoredType == null)
         {
             value = default!;
-            return typeof(TValue) == typeof(string) || !storage.IsEmpty;
+            return typeof(TValue) == typeof(string) || storage.IsNullWideValue;
         }
 
         if (InlineValueStorage.IsReferenceTarget<TValue>() &&
