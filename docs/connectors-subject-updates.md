@@ -165,19 +165,21 @@ A null reference omits the `id` field:
 
 ### Broadly Declared Property
 
-A property declared as `object` or as a plain interface classifies as a subject reference, but it can hold other values too. A complete update follows the property's current value, and a partial update follows the new value of each change, so a batch in which the property passes through an unsupported value throws even when its last value is supported:
+A property declared as `object` or as a plain interface classifies as a subject reference, but it can hold other values too. A complete update follows the property's current value, and a partial update follows the new value of each change in its batch:
 
 | Declared type | Value | Update |
 |---------------|-------|--------|
 | `object` or an interface | A subject or `null` | `Object` reference |
 | `object` | A value that is not enumerable, such as a `Guid`, a `decimal` or a plain `object` | `Value` |
-| `object` | A `string`, or an enumerable whose item types cannot be subjects, such as `int[]`, `List<int>`, `string[]` or `Dictionary<string, int>` | `Value` |
+| `object` | A `string`, or an enumerable whose item types cannot be subjects, such as `int[]`, `int[,]`, `List<int>`, `string[]` or `Dictionary<string, int>` | `Value` |
 | `object` or an interface | An enumerable whose item types could be subjects, such as `List<MySubject>`, `List<object>`, `object[]`, `Dictionary<string, object>`, a list of an interface or of an unsealed class, or a non-generic `ArrayList` | Not supported: creating the update throws `NotSupportedException` |
 | An interface | Any other value that is not a subject, such as a `decimal` behind `IFormattable` | Not supported: creating the update throws `NotSupportedException` |
 
 An item type cannot be a subject when it is a value type, `string` or another sealed class that does not implement `IInterceptorSubject`; for a dictionary the value type counts. The rule is decided by the value's type, not its contents, so a `Dictionary<string, object>` holding only numbers is not supported either. A partial update also throws when a subject held inside such an enumerable changes.
 
-A property excluded by an `ISubjectUpdateProcessor` is left out before any of these rules apply, including the path to a changed subject inside it, so excluding the property is a way to keep a model with such a value working.
+A property excluded by an `ISubjectUpdateProcessor` is left out before any of these rules apply, including the path to a changed subject held in an enumerable it holds, so excluding the property is a way to keep a model with such a value working.
+
+A connector merges the changes of one flush per property and keeps the newest value, so an unsupported value that a property holds only briefly, between two writes in the same flush, is not rejected. A model that keeps such a value fails on every complete update.
 
 The receiver writes a `Value` update as it does for any value property. In process, it receives the sender's value unchanged. After JSON transport, an `object` property receives a `JsonElement` holding the sent JSON.
 

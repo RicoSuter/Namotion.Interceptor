@@ -25,6 +25,12 @@ internal static class StructuralValueTypes
 
     private static bool Classify(Type type)
     {
+        // A multi-dimensional array implements only the non-generic IList, but its element type is known.
+        if (type.IsArray)
+        {
+            return CanBeSubject(type.GetElementType()!);
+        }
+
         var hasGenericEnumerable = false;
         var hasGenericDictionary = false;
 

@@ -271,7 +271,8 @@ public class SubjectUpdateBroadReferenceTests
         new[] { 1, 2 },
         new List<int> { 1, 2 },
         new[] { "a", "b" },
-        new Dictionary<string, int> { ["count"] = 1 }
+        new Dictionary<string, int> { ["count"] = 1 },
+        new int[,] { { 1, 2 } }
     };
 
     [Theory]
