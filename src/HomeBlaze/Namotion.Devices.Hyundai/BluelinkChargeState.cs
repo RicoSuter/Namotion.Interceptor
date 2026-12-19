@@ -3,6 +3,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Devices.Vehicles;
 using Namotion.Devices.Hyundai.Mapping;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 
@@ -123,9 +124,14 @@ public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargi
         return _vehicle.Commands.SetChargeLimitsAsync(_vehicle, acPercent, dcPercent, cancellationToken);
     }
 
-    internal void Apply(BluelinkVehicleStatus status)
+    internal void Apply(BluelinkVehicleStatus status, DateTimeOffset time)
     {
-        BatteryLevel = status.BatteryLevel;
+        // Stamped with the time of the measurement, because the vehicle can report late. An equal level is not written, so the time of its first measurement stays.
+        using (SubjectChangeContext.WithChangedTimestamp(time))
+        {
+            BatteryLevel = status.BatteryLevel;
+        }
+
         IsPluggedIn = status.IsPluggedIn;
         IsCharging = status.IsCharging;
         ChargingPower = status.ChargingPower;

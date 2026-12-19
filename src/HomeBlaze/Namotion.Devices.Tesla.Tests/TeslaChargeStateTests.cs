@@ -1,6 +1,10 @@
 using CarServer;
+using Google.Protobuf.WellKnownTypes;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.Tesla.Client.Dto;
 using Namotion.Devices.Tesla.Tests.Testing;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Tracking;
 
 namespace Namotion.Devices.Tesla.Tests;
 
@@ -12,6 +16,96 @@ public class TeslaChargeStateTests
         var charge = new TeslaChargeState(NullLogger.Instance);
         charge.Update(data.ChargeState!);
         return charge;
+    }
+
+    private static TeslaChargeState CreateTracked()
+    {
+        var charge = new TeslaChargeState(NullLogger.Instance);
+        ((IInterceptorSubject)charge).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking());
+        return charge;
+    }
+
+    private static DateTimeOffset? BatteryLevelWriteTime(TeslaChargeState charge) =>
+        ((IInterceptorSubject)charge).GetPropertyReference(nameof(TeslaChargeState.BatteryLevel)).TryGetWriteTimestamp();
+
+    [Fact]
+    public void WhenJsonHasATimestamp_ThenBatteryLevelIsStampedWithIt()
+    {
+        // Arrange
+        var charge = CreateTracked();
+        var measured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
+
+        // Act
+        charge.Update(new TeslaChargeStateDto { BatteryLevel = 70, Timestamp = FixtureLoader.FixtureTimestamp });
+
+        // Assert
+        Assert.Equal(measured, BatteryLevelWriteTime(charge));
+    }
+
+    [Fact]
+    public void WhenSnapshotHasATimestamp_ThenBatteryLevelIsStampedWithIt()
+    {
+        // Arrange
+        var charge = CreateTracked();
+        var measured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
+
+        // Act
+        charge.Update(VehicleDataBuilder.Create(measured).ChargeState);
+
+        // Assert
+        Assert.Equal(measured, BatteryLevelWriteTime(charge));
+    }
+
+    [Fact]
+    public void WhenJsonHasNoTimestamp_ThenBatteryLevelIsStampedWithTheWriteTime()
+    {
+        // Arrange
+        var charge = CreateTracked();
+        var before = DateTimeOffset.UtcNow;
+
+        // Act
+        charge.Update(new TeslaChargeStateDto { BatteryLevel = 70 });
+
+        // Assert
+        var stamped = BatteryLevelWriteTime(charge);
+        Assert.NotNull(stamped);
+        Assert.InRange(stamped.Value, before, DateTimeOffset.UtcNow);
+    }
+
+    [Theory]
+    [InlineData(false)] // no timestamp in the snapshot
+    [InlineData(true)] // an empty timestamp, which reads as the epoch
+    public void WhenSnapshotTimestampIsUnset_ThenBatteryLevelIsStampedWithTheWriteTime(bool hasEmptyTimestamp)
+    {
+        // Arrange
+        var charge = CreateTracked();
+        var before = DateTimeOffset.UtcNow;
+        var snapshot = VehicleDataBuilder.Create(before);
+        snapshot.ChargeState.Timestamp = hasEmptyTimestamp ? new Timestamp() : null;
+
+        // Act
+        charge.Update(snapshot.ChargeState);
+
+        // Assert
+        var stamped = BatteryLevelWriteTime(charge);
+        Assert.Equal(0.65m, charge.BatteryLevel);
+        Assert.NotNull(stamped);
+        Assert.InRange(stamped.Value, before, DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
+    public void WhenALaterReadingHasTheSameLevel_ThenBatteryLevelKeepsTheFirstTime()
+    {
+        // Arrange
+        var charge = CreateTracked();
+        var firstMeasured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
+        charge.Update(new TeslaChargeStateDto { BatteryLevel = 70, Timestamp = FixtureLoader.FixtureTimestamp });
+
+        // Act
+        charge.Update(new TeslaChargeStateDto { BatteryLevel = 70, Timestamp = FixtureLoader.FixtureTimestamp + 60_000 });
+
+        // Assert
+        Assert.Equal(firstMeasured, BatteryLevelWriteTime(charge));
     }
 
     [Fact]

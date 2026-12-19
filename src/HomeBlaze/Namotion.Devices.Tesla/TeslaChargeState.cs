@@ -6,6 +6,7 @@ using HomeBlaze.Abstractions.Devices.Vehicles;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Tesla.Client.Dto;
 using Namotion.Devices.Tesla.Mapping;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 
 namespace Namotion.Devices.Tesla;
@@ -209,12 +210,13 @@ public partial class TeslaChargeState : IVehicleChargingState, ITitleProvider, I
 
     internal void Update(TeslaChargeStateDto dto)
     {
-        if (!_clock.TryAdvance(TeslaValues.FromUnixMilliseconds(dto.Timestamp)))
+        var measured = TeslaValues.FromUnixMilliseconds(dto.Timestamp);
+        if (!_clock.TryAdvance(measured))
         {
             return;
         }
 
-        UpdateBatteryFromJson(dto);
+        UpdateBatteryFromJson(dto, measured);
         UpdatePowerFromJson(dto);
         UpdateChargerFromJson(dto);
         UpdateScheduleFromJson(dto);
@@ -222,12 +224,13 @@ public partial class TeslaChargeState : IVehicleChargingState, ITitleProvider, I
 
     internal void Update(ChargeState proto)
     {
-        if (!_clock.TryAdvance(proto.Timestamp?.ToDateTimeOffset()))
+        var measured = proto.Timestamp?.ToDateTimeOffset();
+        if (!_clock.TryAdvance(measured))
         {
             return;
         }
 
-        UpdateBatteryFromProtobuf(proto);
+        UpdateBatteryFromProtobuf(proto, measured);
         UpdateRangeFromProtobuf(proto);
         UpdatePowerFromProtobuf(proto);
         UpdateChargerFromProtobuf(proto);
@@ -235,10 +238,10 @@ public partial class TeslaChargeState : IVehicleChargingState, ITitleProvider, I
         UpdateScheduleDaysFromProtobuf(proto);
     }
 
-    private void UpdateBatteryFromJson(TeslaChargeStateDto dto)
+    private void UpdateBatteryFromJson(TeslaChargeStateDto dto, DateTimeOffset? measured)
     {
         ChargingState = TeslaValues.Enum<TeslaChargingState>(dto.ChargingState, _logger);
-        BatteryLevel = TeslaValues.Percent(dto.BatteryLevel);
+        WriteBatteryLevel(TeslaValues.Percent(dto.BatteryLevel), measured);
         UsableBatteryLevel = TeslaValues.Percent(dto.UsableBatteryLevel);
         ChargeLimit = TeslaValues.Percent(dto.ChargeLimitSoc);
         MinimumChargeLimit = TeslaValues.Percent(dto.ChargeLimitSocMin);
@@ -296,10 +299,26 @@ public partial class TeslaChargeState : IVehicleChargingState, ITitleProvider, I
         PreconditioningDays = TeslaValues.Enum<TeslaScheduleDays>(dto.PreconditioningTimes, _logger);
     }
 
-    private void UpdateBatteryFromProtobuf(ChargeState proto)
+    // Stamped with the time of the measurement, because the vehicle can report late. An equal level is not written, so the time of its first measurement stays.
+    // Without a measurement time (an unset protobuf timestamp reads as the epoch) the write time stays, because a null scope would stamp nothing.
+    private void WriteBatteryLevel(decimal? batteryLevel, DateTimeOffset? measured)
+    {
+        if (measured is not { } time || time <= DateTimeOffset.UnixEpoch)
+        {
+            BatteryLevel = batteryLevel;
+            return;
+        }
+
+        using (SubjectChangeContext.WithChangedTimestamp(time))
+        {
+            BatteryLevel = batteryLevel;
+        }
+    }
+
+    private void UpdateBatteryFromProtobuf(ChargeState proto, DateTimeOffset? measured)
     {
         if (proto.ChargingState is { } chargingState) ChargingState = TeslaProtoValues.ChargingState(chargingState);
-        if (proto.OptionalBatteryLevelCase != ChargeState.OptionalBatteryLevelOneofCase.None) BatteryLevel = TeslaValues.Percent(proto.BatteryLevel);
+        if (proto.OptionalBatteryLevelCase != ChargeState.OptionalBatteryLevelOneofCase.None) WriteBatteryLevel(TeslaValues.Percent(proto.BatteryLevel), measured);
         if (proto.OptionalUsableBatteryLevelCase != ChargeState.OptionalUsableBatteryLevelOneofCase.None) UsableBatteryLevel = TeslaValues.Percent(proto.UsableBatteryLevel);
         if (proto.OptionalChargeLimitSocCase != ChargeState.OptionalChargeLimitSocOneofCase.None) ChargeLimit = TeslaValues.Percent(proto.ChargeLimitSoc);
         if (proto.OptionalChargeLimitSocMinCase != ChargeState.OptionalChargeLimitSocMinOneofCase.None) MinimumChargeLimit = TeslaValues.Percent(proto.ChargeLimitSocMin);

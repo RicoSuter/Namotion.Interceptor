@@ -415,10 +415,40 @@ namespace HomeBlaze.Abstractions.Devices.Energy
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Electric vehicle charger with state and control.")]
     public interface IVehicleCharger : HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerController, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerState { }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Reports whether charging is paused and whether the charger can follow commands.")]
+    public interface IVehicleChargerControlState
+    {
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=105)]
+        [System.ComponentModel.Category("Charging")]
+        HomeBlaze.Abstractions.Devices.Energy.VehicleChargerControlStatus? ControlStatus { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Paused", IsDiscrete=true, Position=103)]
+        [System.ComponentModel.Category("Charging")]
+        bool? IsPaused { get; }
+    }
     public interface IVehicleChargerController
     {
         System.Threading.Tasks.Task PauseChargingAsync(System.Threading.CancellationToken cancellationToken);
         System.Threading.Tasks.Task ResumeChargingAsync(System.Threading.CancellationToken cancellationToken);
+    }
+    public interface IVehicleChargerCurrentController
+    {
+        System.Threading.Tasks.Task SetMaximumChargingCurrentAsync(int amperes, System.Threading.CancellationToken cancellationToken);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Reports on how many phases a vehicle charges and the current limits of the charge" +
+        "r.")]
+    public interface IVehicleChargerCurrentState
+    {
+        [HomeBlaze.Abstractions.Attributes.State(Position=332)]
+        [System.ComponentModel.Category("Charging")]
+        int? ChargingPhases { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=334, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
+        [System.ComponentModel.Category("Charging")]
+        decimal? MaximumAvailableChargingCurrent { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=333, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
+        [System.ComponentModel.Category("Charging")]
+        decimal? MaximumChargingCurrent { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Electric vehicle charger state with charge level and power.")]
@@ -426,6 +456,15 @@ namespace HomeBlaze.Abstractions.Devices.Energy
     {
         [HomeBlaze.Abstractions.Attributes.State(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         decimal? ChargeLevel { get; }
+    }
+    public enum VehicleChargerControlStatus
+    {
+        Available = 0,
+        WaitingForPower = 1,
+        SelfControlled = 2,
+        Locked = 3,
+        Updating = 4,
+        Error = 5,
     }
 }
 namespace HomeBlaze.Abstractions.Devices.Light

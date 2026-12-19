@@ -174,7 +174,7 @@ public partial class BluelinkVehicle : IElectricVehicle, IDeviceInfo, ILastUpdat
         LastUpdated = status.Time ?? readTime;
         TotalDrivenDistance = status.TotalDrivenDistance;
         AuxiliaryBatteryLevel = status.AuxiliaryBatteryLevel;
-        Charge.Apply(status);
+        Charge.Apply(status, status.Time ?? readTime);
         Climate.Apply(status);
         Body.Apply(status);
     }

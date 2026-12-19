@@ -7,6 +7,9 @@ namespace HomeBlaze.Abstractions.Devices.Vehicles;
 /// <summary>
 /// Charging state of a vehicle, the end of the cable that is charged, with the battery level and the range.
 /// </summary>
+/// <remarks>
+/// The write timestamp of <c>BatteryLevel</c> is the time at which the vehicle first measured the current level, when the vehicle reports a time. A later reading with the same level does not change it.
+/// </remarks>
 [SubjectAbstraction]
 [Description("Reports the charging state of a vehicle: plug, charging, power, battery level, charge limit, remaining time and range.")]
 public interface IVehicleChargingState : IChargingState, IBatteryState

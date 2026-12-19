@@ -1,5 +1,4 @@
-using System.Net;
-using System.Text;
+using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Wallbox.Tests;
@@ -33,7 +32,7 @@ public class WallboxClientTests
         var client = CreateClient(StatusWithoutAddedRange);
 
         // Act
-        var status = await client.GetChargerStatusAsync("669749", CancellationToken.None);
+        var status = await client.GetChargerStatusAsync("100001", CancellationToken.None);
 
         // Assert
         Assert.Null(status.AddedRange);
@@ -52,7 +51,7 @@ public class WallboxClientTests
         var client = CreateClient(StatusWithNullValues);
 
         // Act
-        var status = await client.GetChargerStatusAsync("669749", CancellationToken.None);
+        var status = await client.GetChargerStatusAsync("100001", CancellationToken.None);
 
         // Assert
         Assert.Equal(161, status.StatusId);
@@ -77,26 +76,10 @@ public class WallboxClientTests
         var handler = new StubHandler(request => request.RequestUri!.AbsoluteUri switch
         {
             "https://user-api.wall-box.com/users/signin" => signInJson,
-            "https://api.wall-box.com/chargers/status/669749" => statusJson,
+            "https://api.wall-box.com/chargers/status/100001" => statusJson,
             var uri => throw new InvalidOperationException($"Unexpected request to {uri}.")
         });
 
         return new WallboxClient(new StubHttpClientFactory(handler), "user@example.com", "password");
-    }
-
-    private sealed class StubHttpClientFactory(HttpMessageHandler handler) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
-    }
-
-    private sealed class StubHandler(Func<HttpRequestMessage, string> respond) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(respond(request), Encoding.UTF8, "application/json")
-            });
-        }
     }
 }

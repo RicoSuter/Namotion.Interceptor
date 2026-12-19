@@ -21,6 +21,9 @@ namespace Namotion.Devices.Wallbox;
 [InterceptorSubject]
 public partial class WallboxCharger : BackgroundService,
     IVehicleCharger,
+    IVehicleChargerCurrentState,
+    IVehicleChargerCurrentController,
+    IVehicleChargerControlState,
     IConnectionState,
     ISoftwareState,
     IDeviceInfo,
@@ -35,10 +38,23 @@ public partial class WallboxCharger : BackgroundService,
     private readonly ILogger<WallboxCharger> _logger;
     private readonly SemaphoreSlim _configChangedSignal = new(0, 1);
 
+    // Held by a command with its status read and by a poll, so that no status that was requested before a command is applied after it.
+    private readonly SemaphoreSlim _requestLock = new(1, 1);
+
     private WallboxClient? _client;
     private DateTimeOffset _lastSessionsRetrieval = DateTimeOffset.MinValue;
     private readonly Dictionary<int, decimal> _yearlySessionEnergy = new();
-    private decimal? _cachedSessionEnergy;
+
+    // The charger that the sessions belong to. Only used by the polling loop, like the energy per year.
+    private string? _sessionsSerialNumber;
+    private volatile SessionEnergy? _sessionEnergy;
+
+    // The charger that the values come from, or null before the first status.
+    private volatile string? _statusSerialNumber;
+
+    // The charger whose status was requested last, or null when another one was configured since then. LastUpdated is then not set for it.
+    private readonly Lock _requestedSerialNumberLock = new();
+    private string? _requestedSerialNumber;
 
     // Configuration
 
@@ -98,6 +114,11 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Lock")]
     public partial bool? IsLocked { get; internal set; }
 
+    // Phases the vehicle charges on, from the current mode of the status.
+    [State(Position = 11)]
+    [Category("Charging")]
+    public partial int? ChargingPhases { get; internal set; }
+
     // IVehicleChargerState (ChargeLevel delegated to Session)
 
     [Derived]
@@ -128,6 +149,41 @@ public partial class WallboxCharger : BackgroundService,
     [State(IsDiscrete = true, Position = 16)]
     [Category("Energy")]
     public partial WallboxEcoSmartMode? EcoSmartMode { get; internal set; }
+
+    // IVehicleChargerControlState
+
+    [Derived]
+    [State("Paused", IsDiscrete = true, Position = 17)]
+    [Category("Charging")]
+    public bool? IsPaused => ChargerStatus switch
+    {
+        WallboxChargerStatus.Paused => true,
+
+        // These hide whether charging is also paused.
+        WallboxChargerStatus.Unknown or WallboxChargerStatus.Disconnected or WallboxChargerStatus.Error or WallboxChargerStatus.Updating
+            or WallboxChargerStatus.Locked or WallboxChargerStatus.LockedCarConnected => null,
+        _ => false
+    };
+
+    [Derived]
+    [State(IsDiscrete = true, Position = 18)]
+    [Category("Charging")]
+    public VehicleChargerControlStatus? ControlStatus => ChargerStatus switch
+    {
+        WallboxChargerStatus.Unknown or WallboxChargerStatus.Disconnected => null,
+
+        // Without its energy meter (MID) the charger does not charge.
+        WallboxChargerStatus.Error or WallboxChargerStatus.WaitingMidFailed or WallboxChargerStatus.WaitingMidSafetyMarginExceeded =>
+            VehicleChargerControlStatus.Error,
+        WallboxChargerStatus.Updating => VehicleChargerControlStatus.Updating,
+        WallboxChargerStatus.Locked or WallboxChargerStatus.LockedCarConnected => VehicleChargerControlStatus.Locked,
+        _ when IsLocked == true => VehicleChargerControlStatus.Locked,
+        WallboxChargerStatus.Scheduled or WallboxChargerStatus.WaitingInQueueByEcoSmart => VehicleChargerControlStatus.SelfControlled,
+        _ when IsEcoSmartEnabled == true => VehicleChargerControlStatus.SelfControlled,
+        WallboxChargerStatus.WaitingInQueueByPowerSharing or WallboxChargerStatus.WaitingInQueueByPowerBoost =>
+            VehicleChargerControlStatus.WaitingForPower,
+        _ => VehicleChargerControlStatus.Available
+    };
 
     // IDeviceInfo
 
@@ -163,6 +219,7 @@ public partial class WallboxCharger : BackgroundService,
     [State(Position = 32)]
     public partial string? StatusMessage { get; internal set; }
 
+    // When the status was requested.
     [State(Position = 33)]
     public partial DateTimeOffset? LastUpdated { get; internal set; }
 
@@ -207,6 +264,9 @@ public partial class WallboxCharger : BackgroundService,
     [PropertyAttribute("ResumeCharging", KnownAttributes.IsEnabled)]
     public bool ResumeCharging_IsEnabled => IsConnected && ChargerStatus == WallboxChargerStatus.Paused;
 
+    // The highest current of a charger that does not report its maximum.
+    private const int FallbackHighestChargingCurrent = 32;
+
     // Constructor
 
     public WallboxCharger(IHttpClientFactory httpClientFactory, ILogger<WallboxCharger> logger)
@@ -233,6 +293,7 @@ public partial class WallboxCharger : BackgroundService,
         MaximumAvailableChargingCurrent = null;
         MaximumChargingCurrent = null;
         MaximumChargingPower = null;
+        ChargingPhases = null;
         IsLocked = null;
         TotalConsumedEnergy = null;
         EnergyPrice = null;
@@ -247,115 +308,154 @@ public partial class WallboxCharger : BackgroundService,
         Session = new WallboxChargingSession();
     }
 
+    internal void SetClient(WallboxClient client) => _client = client;
+
+    /// <summary>
+    /// Runs a request after the running one, with the client or null when there is none yet.
+    /// </summary>
+    private async Task RunRequestAsync(Func<WallboxClient?, Task> request, CancellationToken cancellationToken)
+    {
+        await _requestLock.WaitAsync(cancellationToken);
+        try
+        {
+            await request(_client);
+        }
+        finally
+        {
+            _requestLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Runs a command after the running request, for the charger that was configured when it was called.
+    /// </summary>
+    /// <param name="command">Sends the command with the client, or null when there is none yet, and the serial number.</param>
+    /// <param name="requiresAnswer">Whether the charger must have answered to its serial number before.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="InvalidOperationException">
+    /// Another charger was configured while the command waited, or the charger has not answered yet although it must.
+    /// </exception>
+    private async Task RunCommandAsync(Func<WallboxClient?, string, Task> command, bool requiresAnswer, CancellationToken cancellationToken)
+    {
+        var serialNumber = SerialNumber;
+
+        // The caller can have decided the command for the former charger a moment ago, and cannot know that the number has changed since then.
+        if (requiresAnswer && _statusSerialNumber != serialNumber)
+        {
+            throw new InvalidOperationException($"The command was not sent, because the charger {serialNumber} has not answered yet.");
+        }
+
+        await RunRequestAsync(
+            client => serialNumber == SerialNumber
+                ? command(client, serialNumber)
+                : throw new InvalidOperationException($"The command was not sent, because it was for the charger {serialNumber} and another one is configured now."),
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Sends a command and reads the status once. Once the cloud accepted the command, a failing status read is logged
+    /// and does not fail the command.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// There is no client yet, the charger has not answered yet, another one was configured while the command waited, or the cloud did not confirm the command.
+    /// </exception>
+    private Task SendCommandAsync(Func<WallboxClient, string, Task> send, CancellationToken cancellationToken) => RunCommandAsync(async (current, serialNumber) =>
+    {
+        // Not refused while IsConnected is false: it stays false until the next successful poll, also when the cloud is reachable again.
+        var client = current ?? throw new InvalidOperationException("The charger is not connected.");
+        try
+        {
+            await send(client, serialNumber);
+        }
+        catch (Exception exception) when (
+            exception is HttpRequestException ||
+            (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            throw new InvalidOperationException($"The Wallbox cloud did not confirm the command: {exception.Message}", exception);
+        }
+
+        try
+        {
+            await ReadStatusAsync(client, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(exception, "Wallbox {SerialNumber} accepted a command, but reading its status afterwards failed", serialNumber);
+        }
+    }, requiresAnswer: true, cancellationToken);
+
+    /// <summary>
+    /// Sends something of which the caller gets every failure, and reads the status. Does nothing without a client.
+    /// </summary>
+    private Task SendAndPollAsync(Func<WallboxClient, string, Task> send, CancellationToken cancellationToken) => RunCommandAsync(async (client, serialNumber) =>
+    {
+        if (client is not null)
+        {
+            await send(client, serialNumber);
+            await ReadStatusAsync(client, cancellationToken);
+        }
+    }, requiresAnswer: false, cancellationToken);
+
     // IVehicleChargerController
 
     [Operation(Title = "Pause Charging", Icon = "Pause")]
-    public async Task PauseChargingAsync(CancellationToken cancellationToken)
-    {
-        if (_client is not null)
-        {
-            await _client.PauseAsync(SerialNumber, cancellationToken);
-            await PollAsync(cancellationToken);
-        }
-    }
+    public Task PauseChargingAsync(CancellationToken cancellationToken) =>
+        SendCommandAsync((client, serialNumber) => client.PauseAsync(serialNumber, cancellationToken), cancellationToken);
 
     [Operation(Title = "Resume Charging", Icon = "PlayArrow")]
-    public async Task ResumeChargingAsync(CancellationToken cancellationToken)
-    {
-        if (_client is not null)
-        {
-            await _client.ResumeAsync(SerialNumber, cancellationToken);
-            await PollAsync(cancellationToken);
-        }
-    }
+    public Task ResumeChargingAsync(CancellationToken cancellationToken) =>
+        SendCommandAsync((client, serialNumber) => client.ResumeAsync(serialNumber, cancellationToken), cancellationToken);
 
     // Device-specific operations
 
     [Operation(Title = "Lock", Icon = "Lock")]
     [Category("Lock")]
-    public async Task LockAsync(CancellationToken cancellationToken)
-    {
-        if (_client is not null)
-        {
-            await _client.LockAsync(SerialNumber, cancellationToken);
-            await PollAsync(cancellationToken);
-        }
-    }
+    public Task LockAsync(CancellationToken cancellationToken) =>
+        SendAndPollAsync((client, serialNumber) => client.LockAsync(serialNumber, cancellationToken), cancellationToken);
 
     [Operation(Title = "Unlock", Icon = "LockOpen", RequiresConfirmation = true)]
     [Category("Lock")]
-    public async Task UnlockAsync(CancellationToken cancellationToken)
-    {
-        if (_client is not null)
-        {
-            await _client.UnlockAsync(SerialNumber, cancellationToken);
-            await PollAsync(cancellationToken);
-        }
-    }
+    public Task UnlockAsync(CancellationToken cancellationToken) =>
+        SendAndPollAsync((client, serialNumber) => client.UnlockAsync(serialNumber, cancellationToken), cancellationToken);
 
     [Operation(Title = "Set Maximum Charging Current")]
     [Category("Charging")]
     public async Task SetMaximumChargingCurrentAsync(int amperes, CancellationToken cancellationToken)
     {
-        if (_client is not null && amperes is >= 6 and <= 32)
+        var highestCurrent = MaximumAvailableChargingCurrent ?? FallbackHighestChargingCurrent;
+        if (amperes < IVehicleChargerCurrentState.LowestChargingCurrent || amperes > highestCurrent)
         {
-            await _client.SetMaximumChargingCurrentAsync(SerialNumber, amperes, cancellationToken);
-            await PollAsync(cancellationToken);
+            throw new ArgumentOutOfRangeException(nameof(amperes), amperes,
+                $"The current must be from {IVehicleChargerCurrentState.LowestChargingCurrent} A to {highestCurrent} A.");
         }
+
+        await SendCommandAsync((client, serialNumber) => client.SetMaximumChargingCurrentAsync(serialNumber, amperes, cancellationToken), cancellationToken);
     }
 
     [Operation(Title = "Set Energy Price")]
     [Category("Energy")]
-    public async Task SetEnergyPriceAsync(decimal pricePerKwh, CancellationToken cancellationToken)
-    {
-        if (_client is not null)
-        {
-            await _client.SetEnergyPriceAsync(SerialNumber, pricePerKwh, cancellationToken);
-            await PollAsync(cancellationToken);
-        }
-    }
+    public Task SetEnergyPriceAsync(decimal pricePerKwh, CancellationToken cancellationToken) =>
+        SendAndPollAsync((client, serialNumber) => client.SetEnergyPriceAsync(serialNumber, pricePerKwh, cancellationToken), cancellationToken);
 
     [Operation(Title = "Set ICP Max Current", RequiresConfirmation = true)]
     [Category("Charging")]
-    public async Task SetIcpMaxCurrentAsync(int amperes, CancellationToken cancellationToken)
-    {
-        if (_client is not null)
-        {
-            await _client.SetIcpMaxCurrentAsync(SerialNumber, amperes, cancellationToken);
-            await PollAsync(cancellationToken);
-        }
-    }
+    public Task SetIcpMaxCurrentAsync(int amperes, CancellationToken cancellationToken) =>
+        SendAndPollAsync((client, serialNumber) => client.SetIcpMaxCurrentAsync(serialNumber, amperes, cancellationToken), cancellationToken);
 
     [Operation(Title = "Set Eco-Smart Mode")]
     [Category("Energy")]
-    public async Task SetEcoSmartAsync(WallboxEcoSmartMode mode, CancellationToken cancellationToken)
-    {
-        if (_client is not null)
-        {
-            await _client.SetEcoSmartAsync(SerialNumber, mode, cancellationToken);
-            await PollAsync(cancellationToken);
-        }
-    }
+    public Task SetEcoSmartAsync(WallboxEcoSmartMode mode, CancellationToken cancellationToken) =>
+        SendAndPollAsync((client, serialNumber) => client.SetEcoSmartAsync(serialNumber, mode, cancellationToken), cancellationToken);
 
     [Operation(Title = "Reboot", RequiresConfirmation = true)]
     [Category("Device")]
-    public async Task RebootAsync(CancellationToken cancellationToken)
-    {
-        if (_client is not null)
-        {
-            await _client.RebootAsync(SerialNumber, cancellationToken);
-        }
-    }
+    public Task RebootAsync(CancellationToken cancellationToken) =>
+        RunCommandAsync((client, serialNumber) => client?.RebootAsync(serialNumber, cancellationToken) ?? Task.CompletedTask, requiresAnswer: false, cancellationToken);
 
     [Operation(Title = "Update Firmware", RequiresConfirmation = true)]
     [Category("Device")]
-    public async Task UpdateFirmwareAsync(CancellationToken cancellationToken)
-    {
-        if (_client is not null)
-        {
-            await _client.UpdateFirmwareAsync(SerialNumber, cancellationToken);
-        }
-    }
+    public Task UpdateFirmwareAsync(CancellationToken cancellationToken) =>
+        RunCommandAsync((client, serialNumber) => client?.UpdateFirmwareAsync(serialNumber, cancellationToken) ?? Task.CompletedTask, requiresAnswer: false, cancellationToken);
 
     // Charge port lock operations (v1 parity)
     // Wallbox has no dedicated charge port lock API. The Type 2 connector locks
@@ -457,7 +557,6 @@ public partial class WallboxCharger : BackgroundService,
             try
             {
                 await PollAsync(stoppingToken);
-                LastUpdated = DateTimeOffset.UtcNow;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -478,9 +577,8 @@ public partial class WallboxCharger : BackgroundService,
                 if (signaled)
                 {
                     _client = null;
-                    _lastSessionsRetrieval = DateTimeOffset.MinValue;
-                    _yearlySessionEnergy.Clear();
-                    _cachedSessionEnergy = null;
+                    _sessionsSerialNumber = null;
+                    _sessionEnergy = null;
                     TotalConsumedEnergy = null;
                     return;
                 }
@@ -522,6 +620,8 @@ public partial class WallboxCharger : BackgroundService,
             : null;
 
         MaximumChargingCurrent = status.ConfigData?.MaximumChargingCurrent;
+
+        ChargingPhases = status.CurrentMode is >= 1 and <= 3 ? status.CurrentMode : null;
 
         MaximumChargingPower = status is { MaxAvailablePower: { } maximumCurrent and > 0, CurrentMode: { } currentPhases and > 0 }
             ? maximumCurrent * 230m * currentPhases
@@ -566,61 +666,177 @@ public partial class WallboxCharger : BackgroundService,
             : null;
     }
 
-    private async Task PollAsync(CancellationToken cancellationToken)
+    internal async Task PollAsync(CancellationToken cancellationToken)
     {
-        if (_client is null)
-            return;
-
-        var status = await _client.GetChargerStatusAsync(SerialNumber, cancellationToken);
-
-        ApplyStatus(status);
-
-        // Session energy aggregation per year. Completed years are fetched once
-        // and cached for the service lifetime. Only the current year is re-fetched
-        // every 30 min. Session energy values are in Wh.
-        if (DateTimeOffset.UtcNow > _lastSessionsRetrieval.AddMinutes(30) &&
-            status.ConfigData is { GroupId: > 0, ChargerId: > 0 })
+        WallboxClient? client = null;
+        ChargerStatusResponse? status = null;
+        await RunRequestAsync(async current =>
         {
-            try
-            {
-                var currentYear = DateTimeOffset.UtcNow.Year;
+            client = current;
+            status = current is null ? null : await ReadStatusAsync(current, cancellationToken);
+        }, cancellationToken);
 
-                // Cache completed years (fetched once per service lifetime)
-                for (var year = currentYear - 1; year >= 2019; year--)
-                {
-                    if (_yearlySessionEnergy.ContainsKey(year))
-                        continue;
+        // Not while the request lock is held, because it can take long and a command must not wait for it.
+        if (client is not null && status?.ConfigData is { GroupId: > 0, ChargerId: > 0 } configuration)
+        {
+            await ReadSessionsAsync(client, configuration, status, cancellationToken);
+        }
+    }
 
-                    var yearStart = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
-                    var yearEnd = new DateTimeOffset(year + 1, 1, 1, 0, 0, 0, TimeSpan.Zero);
-                    var sessions = await _client.GetChargingSessionsAsync(
-                        status.ConfigData.GroupId, status.ConfigData.ChargerId,
-                        yearStart, yearEnd, cancellationToken);
-                    _yearlySessionEnergy[year] = sessions.Sum(s => s.Attributes?.Energy ?? 0);
-                }
-
-                // Always re-fetch current year
-                {
-                    var yearStart = new DateTimeOffset(currentYear, 1, 1, 0, 0, 0, TimeSpan.Zero);
-                    var sessions = await _client.GetChargingSessionsAsync(
-                        status.ConfigData.GroupId, status.ConfigData.ChargerId,
-                        yearStart, DateTimeOffset.UtcNow, cancellationToken);
-                    _yearlySessionEnergy[currentYear] = sessions.Sum(s => s.Attributes?.Energy ?? 0);
-                }
-
-                _cachedSessionEnergy = _yearlySessionEnergy.Values.Sum();
-                _lastSessionsRetrieval = DateTimeOffset.UtcNow;
-            }
-            catch (Exception exception)
-            {
-                _logger.LogWarning(exception, "Failed to retrieve charging sessions");
-            }
+    // The caller holds the request lock. Returns null when the charger was changed meanwhile.
+    private async Task<ChargerStatusResponse?> ReadStatusAsync(WallboxClient client, CancellationToken cancellationToken)
+    {
+        var serialNumber = SerialNumber;
+        lock (_requestedSerialNumberLock)
+        {
+            _requestedSerialNumber = serialNumber;
         }
 
-        // AddedEnergy from status API is in kWh; add current session energy (not yet in sessions API)
-        TotalConsumedEnergy = GetTotalConsumedEnergy(TotalConsumedEnergy, _cachedSessionEnergy,
+        var requestedAt = DateTimeOffset.UtcNow;
+        var status = await client.GetChargerStatusAsync(serialNumber, cancellationToken);
+        if (serialNumber != SerialNumber)
+        {
+            return null;
+        }
+
+        _statusSerialNumber = serialNumber;
+        ApplyStatus(status);
+        ApplyTotalConsumedEnergy(status);
+
+        // After the values, so that nobody takes the old values for new ones.
+        if (TrySetLastUpdated(serialNumber, requestedAt) && serialNumber == SerialNumber)
+        {
+            return status;
+        }
+
+        ResetStatus();
+        return null;
+    }
+
+    private bool TrySetLastUpdated(string serialNumber, DateTimeOffset requestedAt)
+    {
+        lock (_requestedSerialNumberLock)
+        {
+            if (_requestedSerialNumber != serialNumber)
+            {
+                return false;
+            }
+
+            LastUpdated = requestedAt;
+            return true;
+        }
+    }
+
+    // Session energy aggregation per year. Completed years are fetched once
+    // and cached for the service lifetime. Only the current year is re-fetched
+    // every 30 min. Session energy values are in Wh.
+    private async Task ReadSessionsAsync(
+        WallboxClient client, ChargerConfiguration configuration, ChargerStatusResponse status, CancellationToken cancellationToken)
+    {
+        var serialNumber = SerialNumber;
+        if (_sessionsSerialNumber != serialNumber)
+        {
+            _sessionsSerialNumber = serialNumber;
+            _lastSessionsRetrieval = DateTimeOffset.MinValue;
+            _yearlySessionEnergy.Clear();
+        }
+
+        if (DateTimeOffset.UtcNow <= _lastSessionsRetrieval.AddMinutes(30))
+        {
+            return;
+        }
+
+        try
+        {
+            var currentYear = DateTimeOffset.UtcNow.Year;
+
+            // Cache completed years (fetched once per service lifetime)
+            for (var year = currentYear - 1; year >= 2019; year--)
+            {
+                if (_yearlySessionEnergy.ContainsKey(year))
+                    continue;
+
+                var yearStart = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
+                var yearEnd = new DateTimeOffset(year + 1, 1, 1, 0, 0, 0, TimeSpan.Zero);
+                var sessions = await client.GetChargingSessionsAsync(
+                    configuration.GroupId, configuration.ChargerId, yearStart, yearEnd, cancellationToken);
+                _yearlySessionEnergy[year] = sessions.Sum(s => s.Attributes?.Energy ?? 0);
+            }
+
+            // Always re-fetch current year
+            {
+                var yearStart = new DateTimeOffset(currentYear, 1, 1, 0, 0, 0, TimeSpan.Zero);
+                var sessions = await client.GetChargingSessionsAsync(
+                    configuration.GroupId, configuration.ChargerId, yearStart, DateTimeOffset.UtcNow, cancellationToken);
+                _yearlySessionEnergy[currentYear] = sessions.Sum(s => s.Attributes?.Energy ?? 0);
+            }
+
+            _lastSessionsRetrieval = DateTimeOffset.UtcNow;
+            _sessionEnergy = new SessionEnergy(serialNumber, _yearlySessionEnergy.Values.Sum());
+            await RunRequestAsync(_ =>
+            {
+                if (_statusSerialNumber == serialNumber)
+                {
+                    ApplyTotalConsumedEnergy(status);
+                }
+
+                return Task.CompletedTask;
+            }, cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Failed to retrieve charging sessions");
+        }
+    }
+
+    // The caller holds the request lock. AddedEnergy from status API is in kWh; add current session energy (not yet in sessions API).
+    private void ApplyTotalConsumedEnergy(ChargerStatusResponse status)
+    {
+        var sessions = _sessionEnergy;
+        TotalConsumedEnergy = GetTotalConsumedEnergy(
+            TotalConsumedEnergy,
+            sessions?.SerialNumber == _statusSerialNumber ? sessions?.Energy : null,
             IsPluggedIn == true ? (status.AddedEnergy ?? 0) * 1000m : 0);
     }
+
+    // Before the new number is visible, so that nobody takes the values of the former charger for those of the new one.
+    partial void OnSerialNumberChanging(ref string newValue, ref bool cancel)
+    {
+        if (newValue == SerialNumber)
+        {
+            return;
+        }
+
+        lock (_requestedSerialNumberLock)
+        {
+            _requestedSerialNumber = null;
+        }
+
+        if (_statusSerialNumber is not null)
+        {
+            ResetStatus();
+        }
+    }
+
+    // A status of the former charger can have arrived since then.
+    partial void OnSerialNumberChanged(string newValue)
+    {
+        if (_statusSerialNumber is not null && _statusSerialNumber != newValue)
+        {
+            ResetStatus();
+        }
+    }
+
+    private void ResetStatus()
+    {
+        _statusSerialNumber = null;
+        LastUpdated = null;
+        ApplyStatus(new ChargerStatusResponse());
+        StatusMessage = null;
+        TotalConsumedEnergy = null;
+    }
+
+    private sealed record SessionEnergy(string SerialNumber, decimal Energy);
 
     /// <summary>
     /// Gets the lifetime energy from the finished sessions and the current one, or <c>null</c> before the sessions were read.

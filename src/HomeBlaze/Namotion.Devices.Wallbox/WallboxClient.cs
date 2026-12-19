@@ -11,10 +11,14 @@ public class WallboxClient
     private readonly string _email;
     private readonly string _password;
 
-    private string? _token;
-    private DateTimeOffset _tokenExpiration;
-    private string? _refreshToken;
-    private DateTimeOffset _refreshTokenExpiration;
+    // Immutable and replaced as a whole, because a command can be sent while the sessions are read. Both can then sign in, which does no harm.
+    private volatile AccessToken? _token;
+    private volatile AccessToken? _refreshToken;
+
+    /// <summary>
+    /// How long a request can take. A command waits for a running status read, so a cloud that does not answer must not hold it back for long.
+    /// </summary>
+    internal static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
 
     private const string BaseUrl = "https://api.wall-box.com/";
     private const string AuthUrl = "https://user-api.wall-box.com/users/signin";
@@ -30,6 +34,7 @@ public class WallboxClient
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         using var httpClient = _httpClientFactory.CreateClient();
+        httpClient.Timeout = RequestTimeout;
         return await httpClient.SendAsync(request, cancellationToken);
     }
 
@@ -38,7 +43,7 @@ public class WallboxClient
         return await AuthenticateAsync(async () =>
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}v3/chargers/groups");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token?.Value);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
             var response = await SendAsync(request, cancellationToken);
@@ -72,7 +77,7 @@ public class WallboxClient
         return await AuthenticateAsync(async () =>
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}chargers/status/{chargerId}");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token?.Value);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
             var response = await SendAsync(request, cancellationToken);
@@ -98,7 +103,7 @@ public class WallboxClient
                 $"?filters={Uri.EscapeDataString(filters)}&fields[charger_charging_session]=&limit=10000&offset=0";
 
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token?.Value);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
             var response = await SendAsync(request, cancellationToken);
@@ -159,7 +164,7 @@ public class WallboxClient
         await AuthenticateAsync<object?>(async () =>
         {
             using var request = new HttpRequestMessage(HttpMethod.Put, $"{BaseUrl}v4/chargers/{chargerId}/eco-smart");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token?.Value);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
             var data = new
@@ -188,7 +193,7 @@ public class WallboxClient
         await AuthenticateAsync<object?>(async () =>
         {
             using var request = new HttpRequestMessage(HttpMethod.Put, $"{BaseUrl}v2/charger/{chargerId}");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token?.Value);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             request.Content = new StringContent(
                 JsonSerializer.Serialize(new Dictionary<string, object> { [key] = value }),
@@ -205,7 +210,7 @@ public class WallboxClient
         await AuthenticateAsync<object?>(async () =>
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}chargers/config/{chargerId}");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token?.Value);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             request.Content = new StringContent(JsonSerializer.Serialize(data), Encoding.UTF8, "application/json");
 
@@ -224,7 +229,7 @@ public class WallboxClient
         await AuthenticateAsync<object?>(async () =>
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}v3/chargers/{chargerId}/remote-action");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token?.Value);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             request.Content = new StringContent(
                 JsonSerializer.Serialize(new Dictionary<string, object> { ["action"] = action }),
@@ -248,9 +253,7 @@ public class WallboxClient
         {
             // Token may have been revoked server-side — force re-auth and retry once
             _token = null;
-            _tokenExpiration = DateTimeOffset.MinValue;
             _refreshToken = null;
-            _refreshTokenExpiration = DateTimeOffset.MinValue;
 
             await EnsureAuthenticatedAsync(cancellationToken);
             return await action();
@@ -258,21 +261,20 @@ public class WallboxClient
         catch (HttpRequestException)
         {
             _token = null;
-            _tokenExpiration = DateTimeOffset.MinValue;
             throw;
         }
     }
 
     private async Task EnsureAuthenticatedAsync(CancellationToken cancellationToken)
     {
-        if (_token is not null && _tokenExpiration > DateTimeOffset.UtcNow)
+        if (_token is { IsValid: true })
             return;
 
         // Try refresh token first (avoids sending credentials)
-        if (_refreshToken is not null && _refreshTokenExpiration > DateTimeOffset.UtcNow)
+        if (_refreshToken is { IsValid: true } refreshToken)
         {
             using var refreshRequest = new HttpRequestMessage(HttpMethod.Get, RefreshUrl);
-            refreshRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _refreshToken);
+            refreshRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", refreshToken.Value);
             refreshRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             refreshRequest.Headers.Add("Partner", "wallbox");
 
@@ -305,15 +307,20 @@ public class WallboxClient
         var jsonDocument = JsonDocument.Parse(responseBody);
         var attributes = jsonDocument.RootElement.GetProperty("data").GetProperty("attributes");
 
-        _token = attributes.GetProperty("token").GetString();
         // Wallbox API returns TTL as an absolute Unix timestamp in milliseconds
-        var ttlMs = attributes.GetProperty("ttl").GetInt64();
-        _tokenExpiration = DateTimeOffset.FromUnixTimeMilliseconds(ttlMs);
+        _token = new AccessToken(
+            attributes.GetProperty("token").GetString(), DateTimeOffset.FromUnixTimeMilliseconds(attributes.GetProperty("ttl").GetInt64()));
 
-        if (attributes.TryGetProperty("refresh_token", out var refreshToken))
-            _refreshToken = refreshToken.GetString();
+        var last = _refreshToken;
+        _refreshToken = new AccessToken(
+            attributes.TryGetProperty("refresh_token", out var refreshToken) ? refreshToken.GetString() : last?.Value,
+            attributes.TryGetProperty("refresh_token_ttl", out var refreshTtl)
+                ? DateTimeOffset.FromUnixTimeMilliseconds(refreshTtl.GetInt64())
+                : last?.ExpiresAt ?? DateTimeOffset.MinValue);
+    }
 
-        if (attributes.TryGetProperty("refresh_token_ttl", out var refreshTtl))
-            _refreshTokenExpiration = DateTimeOffset.FromUnixTimeMilliseconds(refreshTtl.GetInt64());
+    private sealed record AccessToken(string? Value, DateTimeOffset ExpiresAt)
+    {
+        public bool IsValid => Value is not null && ExpiresAt > DateTimeOffset.UtcNow;
     }
 }

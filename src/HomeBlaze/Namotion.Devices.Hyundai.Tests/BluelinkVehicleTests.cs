@@ -31,6 +31,57 @@ public class BluelinkVehicleTests
         return BluelinkStatusParser.Parse(document.RootElement.Find("resMsg.state.Vehicle")!.Value, NullLogger.Instance);
     }
 
+    private static DateTimeOffset? BatteryLevelWriteTime(BluelinkVehicle vehicle) =>
+        ((IInterceptorSubject)vehicle.Charge).GetPropertyReference(nameof(BluelinkChargeState.BatteryLevel)).TryGetWriteTimestamp();
+
+    private static (BluelinkVehicle Vehicle, FakeVehicleCommands Commands) CreateTracked()
+    {
+        var created = Create();
+        ((IInterceptorSubject)created.Vehicle).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking());
+        return created;
+    }
+
+    [Fact]
+    public void WhenStatusHasATime_ThenBatteryLevelIsStampedWithIt()
+    {
+        // Arrange
+        var (vehicle, _) = CreateTracked();
+
+        // Act
+        vehicle.ApplyStatus(FixtureStatus(), ReadTime);
+
+        // Assert
+        Assert.Equal(new DateTimeOffset(2026, 11, 22, 10, 15, 0, TimeSpan.Zero), BatteryLevelWriteTime(vehicle));
+    }
+
+    [Fact]
+    public void WhenStatusHasNoTime_ThenBatteryLevelIsStampedWithTheReadTime()
+    {
+        // Arrange
+        var (vehicle, _) = CreateTracked();
+
+        // Act
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m }, ReadTime);
+
+        // Assert
+        Assert.Equal(ReadTime, BatteryLevelWriteTime(vehicle));
+    }
+
+    [Fact]
+    public void WhenALaterStatusHasTheSameLevel_ThenBatteryLevelKeepsTheFirstTime()
+    {
+        // Arrange
+        var (vehicle, _) = CreateTracked();
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m, Time = ReadTime.AddHours(-2) }, ReadTime);
+
+        // Act
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m, Time = ReadTime.AddHours(-1) }, ReadTime);
+
+        // Assert
+        Assert.Equal(ReadTime.AddHours(-1), vehicle.LastUpdated);
+        Assert.Equal(ReadTime.AddHours(-2), BatteryLevelWriteTime(vehicle));
+    }
+
     [Fact]
     public void WhenStatusIsApplied_ThenVehicleAndChildrenAreUpdated()
     {
