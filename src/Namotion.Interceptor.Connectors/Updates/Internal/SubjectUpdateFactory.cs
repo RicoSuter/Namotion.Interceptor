@@ -3,7 +3,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Performance;
 using Namotion.Interceptor.Tracking.Change;
 
@@ -238,8 +237,8 @@ internal static class SubjectUpdateFactory
     /// any other value of a property declared as <see cref="object"/> as a Value (see "Broadly Declared
     /// Property" in docs/connectors-subject-updates.md).
     /// </summary>
-    /// <exception cref="NotSupportedException">The property is declared as an interface and holds a value that is
-    /// not a subject, or the value is a collection or dictionary that could hold subjects.</exception>
+    /// <exception cref="NotSupportedException">The value is an enumerable whose items could be subjects, or the
+    /// property is declared as an interface and holds a value that is not a subject.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void BuildObjectReferenceOrValue(
         SubjectPropertyUpdate update,
@@ -253,21 +252,28 @@ internal static class SubjectUpdateFactory
             return;
         }
 
+        // Sent as a plain value, a structural value would share the sender's subject instances with an
+        // in-process receiver or serialize them as plain objects.
+        if (value is IEnumerable and not string && StructuralValueTypes.IsStructural(value.GetType()))
+        {
+            ThrowStructuralValueNotSupported(property, value.GetType());
+        }
+
         if (property.Type != typeof(object))
         {
             ThrowInterfaceValueNotSupported(property, value);
         }
 
-        // Sent as a plain value, a structural value would share the sender's subject instances with an
-        // in-process receiver or serialize them as plain objects.
-        if (value is IEnumerable and not string && value.GetType().CanContainSubjects())
-        {
-            ThrowStructuralValueNotSupported(property, value.GetType());
-        }
-
         update.Kind = SubjectPropertyUpdateKind.Value;
         update.Value = value;
         update.Id = null;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsBroadlyDeclared(RegisteredSubjectProperty property)
+    {
+        var type = property.Type;
+        return type == typeof(object) || (type.IsInterface && property.IsSubjectReference);
     }
 
     [DoesNotReturn]
@@ -370,15 +376,21 @@ internal static class SubjectUpdateFactory
                 {
                     kind = SubjectPropertyUpdateKind.Dictionary;
                 }
-                else if (parentProperty.IsSubjectCollection)
+                else if (IsBroadlyDeclared(parentProperty))
                 {
-                    kind = SubjectPropertyUpdateKind.Collection;
+                    // An item of a structural value held by a property declared as object or an interface:
+                    // an excluded property ends the path as it would leave the property out of the update.
+                    if (!IsPropertyIncluded(parentProperty, builder.Processors))
+                    {
+                        break;
+                    }
+
+                    ThrowStructuralValueNotSupported(parentProperty, parentProperty.GetValue()?.GetType());
+                    return;
                 }
                 else
                 {
-                    // An item of a structural value held by a property declared as object or an interface.
-                    ThrowStructuralValueNotSupported(parentProperty, parentProperty.GetValue()?.GetType());
-                    return;
+                    kind = SubjectPropertyUpdateKind.Collection;
                 }
 
                 AddCollectionOrDictionaryItemToParent(parentProperties, parentProperty.Name, parentInfo.Index, childId, kind);

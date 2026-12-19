@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Reactive.Concurrency;
 using System.Text.Json;
 using Namotion.Interceptor.Connectors.Tests.Models;
@@ -26,7 +27,8 @@ public class SubjectUpdateBroadReferenceTests
     public void WhenObjectPropertyChangesToNonSubjectValue_ThenPartialUpdateCarriesValue(object value)
     {
         // Arrange
-        var (node, changes) = CreateNodeWithChangeRecording();
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
 
         // Act
         node.Payload = value;
@@ -76,7 +78,8 @@ public class SubjectUpdateBroadReferenceTests
     public void WhenObjectAttributeHoldsNonSubjectValue_ThenUpdatesCarryValue()
     {
         // Arrange
-        var (node, changes) = CreateNodeWithChangeRecording();
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
         var value = Guid.NewGuid();
 
         // Act
@@ -99,7 +102,8 @@ public class SubjectUpdateBroadReferenceTests
     public void WhenObjectPropertyChangesToSubject_ThenPartialUpdateCarriesObjectReference()
     {
         // Arrange
-        var (node, changes) = CreateNodeWithChangeRecording();
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
 
         // Act
         node.Payload = new BroadReferenceNode { Name = "Child" };
@@ -133,7 +137,8 @@ public class SubjectUpdateBroadReferenceTests
     public void WhenObjectPropertyChangesToNull_ThenUpdatesCarryNullObjectReference()
     {
         // Arrange
-        var (node, changes) = CreateNodeWithChangeRecording();
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
         node.Payload = Guid.NewGuid();
         changes.Clear();
 
@@ -156,7 +161,8 @@ public class SubjectUpdateBroadReferenceTests
     public void WhenObjectPropertyChangesFromSubjectToValueInOneBatch_ThenUpdateCarriesOnlyTheValue()
     {
         // Arrange
-        var (node, changes) = CreateNodeWithChangeRecording();
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
         var value = Guid.NewGuid();
 
         // Act
@@ -175,7 +181,8 @@ public class SubjectUpdateBroadReferenceTests
     public void WhenObjectPropertyChangesFromSubjectToNullInOneBatch_ThenUpdateCarriesNullObjectReference()
     {
         // Arrange
-        var (node, changes) = CreateNodeWithChangeRecording();
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
 
         // Act
         node.Payload = new BroadReferenceNode { Name = "Child" };
@@ -192,7 +199,8 @@ public class SubjectUpdateBroadReferenceTests
     public void WhenInterfacePropertyHoldsSubjectOrNull_ThenUpdatesCarryObjectReference()
     {
         // Arrange
-        var (node, changes) = CreateNodeWithChangeRecording();
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
 
         // Act
         node.Formattable = new BroadReferenceNode { Name = "Child" };
@@ -215,7 +223,8 @@ public class SubjectUpdateBroadReferenceTests
     public void WhenInterfacePropertyHoldsNonSubjectImplementation_ThenCreatingUpdatesThrowsNotSupportedException()
     {
         // Arrange
-        var (node, changes) = CreateNodeWithChangeRecording();
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
         node.Formattable = 42.5m;
 
         // Act & Assert
@@ -233,7 +242,8 @@ public class SubjectUpdateBroadReferenceTests
     public void WhenObjectPropertyHoldsSubjectCollection_ThenCreatingUpdatesThrowsNotSupportedException()
     {
         // Arrange
-        var (node, changes) = CreateNodeWithChangeRecording();
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
         node.Payload = new List<BroadReferenceNode> { new() { Name = "Item" } };
 
         // Act & Assert
@@ -246,25 +256,107 @@ public class SubjectUpdateBroadReferenceTests
         Assert.Contains("'List<BroadReferenceNode>'", partialException.Message);
     }
 
-    [Fact]
-    public void WhenObjectPropertyHoldsDictionaryOfPlainValues_ThenCreatingUpdateThrowsNotSupportedException()
+    public static TheoryData<object, string> StructuralValues => new()
+    {
+        { new List<object>(), "List<Object>" },
+        { Array.Empty<object>(), "Object[]" },
+        { new Dictionary<string, object> { ["count"] = 1 }, "Dictionary<String, Object>" },
+        { new List<Exception>(), "List<Exception>" },
+        { new List<IFormattable> { new BroadReferenceNode { Name = "Item" } }, "List<IFormattable>" },
+        { new ArrayList { 1 }, "ArrayList" }
+    };
+
+    public static TheoryData<object> EnumerablePlainValues => new()
+    {
+        new[] { 1, 2 },
+        new List<int> { 1, 2 },
+        new[] { "a", "b" },
+        new Dictionary<string, int> { ["count"] = 1 }
+    };
+
+    [Theory]
+    [MemberData(nameof(StructuralValues))]
+    public void WhenObjectPropertyHoldsStructuralValue_ThenCreatingUpdatesThrowsNotSupportedException(object value, string typeName)
     {
         // Arrange
-        var node = new BroadReferenceNode(CreateContext())
-        {
-            Payload = new Dictionary<string, object> { ["count"] = 1 }
-        };
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
+        node.Payload = value;
 
         // Act & Assert
-        var exception = Assert.Throws<NotSupportedException>(() => SubjectUpdate.CreateCompleteUpdate(node, []));
-        Assert.Contains("'Dictionary<String, Object>'", exception.Message);
+        var partialException = Assert.Throws<NotSupportedException>(() =>
+            SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []));
+        Assert.Throws<NotSupportedException>(() =>
+            SubjectUpdate.CreateCompleteUpdate(node, []));
+
+        Assert.Contains($"'{typeName}'", partialException.Message);
+    }
+
+    [Theory]
+    [MemberData(nameof(EnumerablePlainValues))]
+    public void WhenObjectPropertyHoldsEnumerableOfPlainValues_ThenUpdatesCarryValue(object value)
+    {
+        // Arrange
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
+
+        // Act
+        node.Payload = value;
+        var partialUpdate = SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []);
+        var completeUpdate = SubjectUpdate.CreateCompleteUpdate(node, []);
+
+        // Assert
+        foreach (var update in new[] { partialUpdate, completeUpdate })
+        {
+            var payloadUpdate = update.Subjects[update.Root][nameof(BroadReferenceNode.Payload)];
+            Assert.Equal(SubjectPropertyUpdateKind.Value, payloadUpdate.Kind);
+            Assert.Same(value, payloadUpdate.Value);
+        }
+    }
+
+    [Fact]
+    public void WhenStructuralObjectPropertyIsExcluded_ThenUpdatesOmitIt()
+    {
+        // Arrange
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
+        var item = new BroadReferenceNode { Name = "Item" };
+        var processor = new AttributeExclusionProcessor(
+            node.TryGetRegisteredSubject()!.TryGetProperty(nameof(BroadReferenceNode.Payload))!);
+
+        node.Payload = new List<BroadReferenceNode> { item };
+        item.Name = "Changed";
+
+        // Act
+        var partialUpdate = SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), [processor]);
+        var completeUpdate = SubjectUpdate.CreateCompleteUpdate(node, [processor]);
+
+        // Assert
+        Assert.False(partialUpdate.Subjects.TryGetValue(partialUpdate.Root, out var partialRootProperties) &&
+                     partialRootProperties.ContainsKey(nameof(BroadReferenceNode.Payload)));
+        Assert.DoesNotContain(nameof(BroadReferenceNode.Payload), completeUpdate.Subjects[completeUpdate.Root].Keys);
+    }
+
+    [Fact]
+    public void WhenObjectPropertyPassesThroughStructuralValueInOneBatch_ThenCreatingPartialUpdateThrowsNotSupportedException()
+    {
+        // Arrange
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
+        node.Payload = new List<BroadReferenceNode> { new() { Name = "Item" } };
+        node.Payload = 5;
+
+        // Act & Assert
+        Assert.Throws<NotSupportedException>(() =>
+            SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []));
     }
 
     [Fact]
     public void WhenItemOfSubjectCollectionInObjectPropertyChanges_ThenCreatingPartialUpdateThrowsNotSupportedException()
     {
         // Arrange
-        var (node, changes) = CreateNodeWithChangeRecording();
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
         var item = new BroadReferenceNode { Name = "Item" };
         node.Payload = new List<BroadReferenceNode> { item };
         changes.Clear();
@@ -281,7 +373,8 @@ public class SubjectUpdateBroadReferenceTests
     public void WhenItemOfSubjectDictionaryInObjectPropertyChanges_ThenCreatingPartialUpdateThrowsNotSupportedException()
     {
         // Arrange
-        var (node, changes) = CreateNodeWithChangeRecording();
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
         var item = new BroadReferenceNode { Name = "Item" };
         node.Payload = new Dictionary<string, BroadReferenceNode> { ["first"] = item };
         changes.Clear();
@@ -299,7 +392,8 @@ public class SubjectUpdateBroadReferenceTests
     public void WhenNonSubjectValueUpdateIsApplied_ThenSecondGraphReceivesValue(object value)
     {
         // Arrange
-        var (node, changes) = CreateNodeWithChangeRecording();
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
         node.Payload = value;
         var partialUpdate = SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []);
         var completeUpdate = SubjectUpdate.CreateCompleteUpdate(node, []);
@@ -321,7 +415,8 @@ public class SubjectUpdateBroadReferenceTests
     public void WhenNonSubjectValueUpdateIsAppliedAfterJsonSerialization_ThenObjectPropertyReceivesTheJsonValue(object value)
     {
         // Arrange
-        var (node, changes) = CreateNodeWithChangeRecording();
+        var (node, changes, subscription) = CreateNodeWithChangeRecording();
+        using var _ = subscription;
         node.Payload = value;
         var update = SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []);
         var deserializedUpdate = JsonSerializer.Deserialize<SubjectUpdate>(JsonSerializer.Serialize(update))!;
@@ -344,14 +439,14 @@ public class SubjectUpdateBroadReferenceTests
             .WithRegistry();
     }
 
-    private static (BroadReferenceNode Node, List<SubjectPropertyChange> Changes) CreateNodeWithChangeRecording()
+    private static (BroadReferenceNode Node, List<SubjectPropertyChange> Changes, IDisposable Subscription) CreateNodeWithChangeRecording()
     {
         var context = CreateContext();
         var node = new BroadReferenceNode(context);
 
         var changes = new List<SubjectPropertyChange>();
-        context.GetPropertyChangeObservable(ImmediateScheduler.Instance).Subscribe(changes.Add);
+        var subscription = context.GetPropertyChangeObservable(ImmediateScheduler.Instance).Subscribe(changes.Add);
 
-        return (node, changes);
+        return (node, changes, subscription);
     }
 }
