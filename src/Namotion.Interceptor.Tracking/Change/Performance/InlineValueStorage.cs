@@ -245,6 +245,11 @@ internal readonly struct InlineValueStorage
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static bool TryGetWrapped<T, TValue>(Type? storedType, long valueData0, out TValue value) where T : struct
     {
+        if (Unsafe.SizeOf<T>() > sizeof(long))
+        {
+            ThrowUnsupportedNullableCounterpart<T>();
+        }
+
         if (storedType == typeof(T))
         {
             T? nullable = Unsafe.As<long, T>(ref valueData0);
@@ -267,6 +272,11 @@ internal readonly struct InlineValueStorage
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static bool TryGetUnwrapped<T, TValue>(Type? storedType, long valueData0, long valueData1, out TValue value) where T : struct
     {
+        if (Unsafe.SizeOf<T?>() > MaxSize)
+        {
+            ThrowUnsupportedNullableCounterpart<T>();
+        }
+
         if (storedType == typeof(T?))
         {
             var storage = new InlineValueStorage();
@@ -340,6 +350,13 @@ internal readonly struct InlineValueStorage
             return value!;
         };
     }
+
+    // Guards the nullable counterpart type lists: a larger type would read past the fields passed to the helper.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ThrowUnsupportedNullableCounterpart<T>() =>
+        throw new InvalidOperationException(
+            $"InlineValueStorage cannot read '{typeof(T)}' as its nullable form or back: the type lists accept " +
+            $"only types of at most {sizeof(long)} bytes whose nullable form fits {MaxSize} bytes.");
 
     // Kept out of Create so the (JIT-eliminated) guard does not bloat its inlined body.
     [MethodImpl(MethodImplOptions.NoInlining)]

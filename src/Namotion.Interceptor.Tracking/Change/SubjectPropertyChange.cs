@@ -4,6 +4,13 @@ using Namotion.Interceptor.Tracking.Change.Performance;
 
 namespace Namotion.Interceptor.Tracking.Change;
 
+/// <summary>
+/// A committed change of one property's value, with its old and new value.
+/// </summary>
+/// <remarks>
+/// A struct of several fields: pass it between threads only through synchronization, such as a lock or a
+/// concurrent collection. A copy that races with a write can combine fields of two changes.
+/// </remarks>
 public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
 {
     // Discriminated union: either inline storage OR boxed holder (per value)

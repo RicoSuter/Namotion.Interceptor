@@ -266,7 +266,7 @@ public class SubjectPropertyChangeTests
     [Fact]
     public void WhenCreatedWithWideNullables_ThenTheyReadAsNullableAsObjectAndAsUnderlyingType()
     {
-        // Act & Assert
+        // Arrange, Act and Assert per type in AssertWideNullableRoundTrip
         AssertWideNullableRoundTrip<decimal>(123.456m, -7.5m);
         AssertWideNullableRoundTrip(
             new DateTimeOffset(2026, 12, 17, 10, 30, 0, TimeSpan.FromHours(1)),
