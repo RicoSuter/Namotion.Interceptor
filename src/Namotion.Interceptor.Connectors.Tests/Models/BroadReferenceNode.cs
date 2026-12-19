@@ -1,4 +1,5 @@
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Registry.Attributes;
 
 namespace Namotion.Interceptor.Connectors.Tests.Models;
 
@@ -8,11 +9,16 @@ namespace Namotion.Interceptor.Connectors.Tests.Models;
 /// also hold a value that is not a subject.
 /// </summary>
 [InterceptorSubject]
-public partial class BroadReferenceNode
+public partial class BroadReferenceNode : IFormattable
 {
     public partial string? Name { get; set; }
+
+    [PropertyAttribute(nameof(Name), "Meta")]
+    public partial object? Name_Meta { get; set; }
 
     public partial object? Payload { get; set; }
 
     public partial IFormattable? Formattable { get; set; }
+
+    public string ToString(string? format, IFormatProvider? formatProvider) => Name ?? string.Empty;
 }

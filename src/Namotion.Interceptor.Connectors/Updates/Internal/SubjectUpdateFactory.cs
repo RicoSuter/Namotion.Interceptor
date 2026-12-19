@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Registry;
@@ -234,9 +235,11 @@ internal static class SubjectUpdateFactory
 
     /// <summary>
     /// Encodes a subject reference property by its current value: a subject or null as an Object reference,
-    /// any other value as a Value (see "Broadly Declared Property" in docs/connectors-subject-updates.md).
+    /// any other value of a property declared as <see cref="object"/> as a Value (see "Broadly Declared
+    /// Property" in docs/connectors-subject-updates.md).
     /// </summary>
-    /// <exception cref="NotSupportedException">The value is a collection or dictionary that could hold subjects.</exception>
+    /// <exception cref="NotSupportedException">The property is declared as an interface and holds a value that is
+    /// not a subject, or the value is a collection or dictionary that could hold subjects.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void BuildObjectReferenceOrValue(
         SubjectPropertyUpdate update,
@@ -250,11 +253,16 @@ internal static class SubjectUpdateFactory
             return;
         }
 
+        if (property.Type != typeof(object))
+        {
+            ThrowInterfaceValueNotSupported(property, value);
+        }
+
         // Sent as a plain value, a structural value would share the sender's subject instances with an
         // in-process receiver or serialize them as plain objects.
-        if (value.GetType().CanContainSubjects())
+        if (value is IEnumerable and not string && value.GetType().CanContainSubjects())
         {
-            ThrowStructuralValueNotSupported(property, value);
+            ThrowStructuralValueNotSupported(property, value.GetType());
         }
 
         update.Kind = SubjectPropertyUpdateKind.Value;
@@ -263,12 +271,36 @@ internal static class SubjectUpdateFactory
     }
 
     [DoesNotReturn]
-    private static void ThrowStructuralValueNotSupported(RegisteredSubjectProperty property, object value)
+    private static void ThrowInterfaceValueNotSupported(RegisteredSubjectProperty property, object value)
     {
         throw new NotSupportedException(
-            $"Property '{property.Subject.GetType().Name}.{property.Name}' is declared as '{property.Type.Name}' " +
-            $"and holds a '{value.GetType().Name}', a collection or dictionary that could hold subjects. " +
-            "Subject updates support such a value only on a property declared as a collection or dictionary type.");
+            $"Property '{property.Subject.GetType().Name}.{property.Name}' is declared as interface " +
+            $"'{FormatTypeName(property.Type)}' and holds a '{FormatTypeName(value.GetType())}', which is not a subject. " +
+            "A property declared as an interface may hold only a subject or null in subject updates; " +
+            "declare it as object to carry plain values.");
+    }
+
+    [DoesNotReturn]
+    private static void ThrowStructuralValueNotSupported(RegisteredSubjectProperty property, Type? valueType)
+    {
+        throw new NotSupportedException(
+            $"Property '{property.Subject.GetType().Name}.{property.Name}' is declared as " +
+            $"'{FormatTypeName(property.Type)}' and holds a " +
+            $"'{(valueType is null ? "collection or dictionary" : FormatTypeName(valueType))}', " +
+            "a collection or dictionary that could hold subjects. Subject updates support such a value only " +
+            "on a property declared as a collection or dictionary type.");
+    }
+
+    private static string FormatTypeName(Type type)
+    {
+        if (!type.IsGenericType)
+        {
+            return type.Name;
+        }
+
+        var name = type.Name;
+        var backtickIndex = name.IndexOf('`');
+        return $"{(backtickIndex < 0 ? name : name[..backtickIndex])}<{string.Join(", ", type.GetGenericArguments().Select(FormatTypeName))}>";
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -333,10 +365,22 @@ internal static class SubjectUpdateFactory
 
             if (parentInfo.Index is not null)
             {
-                var kind = parentProperty.IsSubjectDictionary
-                    ? SubjectPropertyUpdateKind.Dictionary
-                    : SubjectPropertyUpdateKind.Collection;
-            
+                SubjectPropertyUpdateKind kind;
+                if (parentProperty.IsSubjectDictionary)
+                {
+                    kind = SubjectPropertyUpdateKind.Dictionary;
+                }
+                else if (parentProperty.IsSubjectCollection)
+                {
+                    kind = SubjectPropertyUpdateKind.Collection;
+                }
+                else
+                {
+                    // An item of a structural value held by a property declared as object or an interface.
+                    ThrowStructuralValueNotSupported(parentProperty, parentProperty.GetValue()?.GetType());
+                    return;
+                }
+
                 AddCollectionOrDictionaryItemToParent(parentProperties, parentProperty.Name, parentInfo.Index, childId, kind);
             }
             else

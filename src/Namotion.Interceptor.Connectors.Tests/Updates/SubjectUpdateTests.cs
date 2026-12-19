@@ -632,6 +632,67 @@ public class SubjectUpdateTests
         Assert.Contains("Included", firstNameUpdate.Attributes.Keys);
         Assert.DoesNotContain("Excluded", firstNameUpdate.Attributes.Keys);
     }
+
+    [Fact]
+    public void WhenReferenceIsAssignedAndClearedInOneBatch_ThenPartialUpdateCarriesNullReference()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext
+            .Create()
+            .WithPropertyChangeSubscriptions()
+            .WithRegistry();
+
+        var person = new Person(context) { FirstName = "Root" };
+
+        var changes = new List<SubjectPropertyChange>();
+        using var _ = context
+            .GetPropertyChangeObservable(ImmediateScheduler.Instance)
+            .Subscribe(changes.Add);
+
+        // Act
+        person.Father = new Person { FirstName = "Father" };
+        person.Father = null;
+        var update = SubjectUpdate.CreatePartialUpdateFromChanges(person, changes.ToArray(), []);
+
+        // Assert
+        var fatherUpdate = update.Subjects[update.Root][nameof(Person.Father)];
+        Assert.Equal(SubjectPropertyUpdateKind.Object, fatherUpdate.Kind);
+        Assert.Null(fatherUpdate.Id);
+    }
+
+    [Fact]
+    public void WhenReferenceIsClearedAfterItsPathWasAddedInOneBatch_ThenPartialUpdateCarriesNullReference()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext
+            .Create()
+            .WithPropertyChangeSubscriptions()
+            .WithRegistry();
+
+        var father = new Person { FirstName = "Father" };
+        var person = new Person(context) { FirstName = "Root", Father = father };
+
+        var changes = new List<SubjectPropertyChange>();
+        using var _ = context
+            .GetPropertyChangeObservable(ImmediateScheduler.Instance)
+            .Subscribe(changes.Add);
+
+        father.FirstName = "Changed";
+        person.Father = null;
+
+        // The father is reassigned after the batch was taken, so building the batch still finds him under
+        // Father and adds the path node that the later null assignment has to replace.
+        var batch = changes.ToArray();
+        person.Father = father;
+
+        // Act
+        var update = SubjectUpdate.CreatePartialUpdateFromChanges(person, batch, []);
+
+        // Assert
+        var fatherUpdate = update.Subjects[update.Root][nameof(Person.Father)];
+        Assert.Equal(SubjectPropertyUpdateKind.Object, fatherUpdate.Kind);
+        Assert.Null(fatherUpdate.Id);
+    }
 }
 
 public class AttributeExclusionProcessor : ISubjectUpdateProcessor

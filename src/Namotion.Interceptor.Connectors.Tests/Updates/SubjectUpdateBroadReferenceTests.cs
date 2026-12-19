@@ -57,6 +57,45 @@ public class SubjectUpdateBroadReferenceTests
     }
 
     [Fact]
+    public void WhenObjectPropertyHoldsPlainObject_ThenCompleteUpdateCarriesValue()
+    {
+        // Arrange
+        var value = new object();
+        var node = new BroadReferenceNode(CreateContext()) { Payload = value };
+
+        // Act
+        var update = SubjectUpdate.CreateCompleteUpdate(node, []);
+
+        // Assert
+        var payloadUpdate = update.Subjects[update.Root][nameof(BroadReferenceNode.Payload)];
+        Assert.Equal(SubjectPropertyUpdateKind.Value, payloadUpdate.Kind);
+        Assert.Same(value, payloadUpdate.Value);
+    }
+
+    [Fact]
+    public void WhenObjectAttributeHoldsNonSubjectValue_ThenUpdatesCarryValue()
+    {
+        // Arrange
+        var (node, changes) = CreateNodeWithChangeRecording();
+        var value = Guid.NewGuid();
+
+        // Act
+        node.Name_Meta = value;
+        var partialUpdate = SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []);
+        var completeUpdate = SubjectUpdate.CreateCompleteUpdate(node, []);
+
+        // Assert
+        foreach (var update in new[] { partialUpdate, completeUpdate })
+        {
+            var nameUpdate = update.Subjects[update.Root][nameof(BroadReferenceNode.Name)];
+            Assert.NotNull(nameUpdate.Attributes);
+            var metaUpdate = nameUpdate.Attributes["Meta"];
+            Assert.Equal(SubjectPropertyUpdateKind.Value, metaUpdate.Kind);
+            Assert.Equal(value, metaUpdate.Value);
+        }
+    }
+
+    [Fact]
     public void WhenObjectPropertyChangesToSubject_ThenPartialUpdateCarriesObjectReference()
     {
         // Arrange
@@ -150,23 +189,44 @@ public class SubjectUpdateBroadReferenceTests
     }
 
     [Fact]
-    public void WhenInterfacePropertyHoldsNonSubjectImplementation_ThenUpdatesCarryValue()
+    public void WhenInterfacePropertyHoldsSubjectOrNull_ThenUpdatesCarryObjectReference()
     {
         // Arrange
         var (node, changes) = CreateNodeWithChangeRecording();
 
         // Act
-        node.Formattable = 42.5m;
-        var partialUpdate = SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []);
-        var completeUpdate = SubjectUpdate.CreateCompleteUpdate(node, []);
+        node.Formattable = new BroadReferenceNode { Name = "Child" };
+        var subjectUpdate = SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []);
+        changes.Clear();
+        node.Formattable = null;
+        var nullUpdate = SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []);
 
         // Assert
-        foreach (var update in new[] { partialUpdate, completeUpdate })
-        {
-            var formattableUpdate = update.Subjects[update.Root][nameof(BroadReferenceNode.Formattable)];
-            Assert.Equal(SubjectPropertyUpdateKind.Value, formattableUpdate.Kind);
-            Assert.Equal(42.5m, formattableUpdate.Value);
-        }
+        var formattableUpdate = subjectUpdate.Subjects[subjectUpdate.Root][nameof(BroadReferenceNode.Formattable)];
+        Assert.Equal(SubjectPropertyUpdateKind.Object, formattableUpdate.Kind);
+        Assert.NotNull(formattableUpdate.Id);
+
+        var nullFormattableUpdate = nullUpdate.Subjects[nullUpdate.Root][nameof(BroadReferenceNode.Formattable)];
+        Assert.Equal(SubjectPropertyUpdateKind.Object, nullFormattableUpdate.Kind);
+        Assert.Null(nullFormattableUpdate.Id);
+    }
+
+    [Fact]
+    public void WhenInterfacePropertyHoldsNonSubjectImplementation_ThenCreatingUpdatesThrowsNotSupportedException()
+    {
+        // Arrange
+        var (node, changes) = CreateNodeWithChangeRecording();
+        node.Formattable = 42.5m;
+
+        // Act & Assert
+        var partialException = Assert.Throws<NotSupportedException>(() =>
+            SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []));
+        var completeException = Assert.Throws<NotSupportedException>(() =>
+            SubjectUpdate.CreateCompleteUpdate(node, []));
+
+        Assert.Contains("BroadReferenceNode.Formattable", partialException.Message);
+        Assert.Contains("'Decimal'", partialException.Message);
+        Assert.Equal(partialException.Message, completeException.Message);
     }
 
     [Fact]
@@ -177,10 +237,61 @@ public class SubjectUpdateBroadReferenceTests
         node.Payload = new List<BroadReferenceNode> { new() { Name = "Item" } };
 
         // Act & Assert
-        Assert.Throws<NotSupportedException>(() =>
+        var partialException = Assert.Throws<NotSupportedException>(() =>
             SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []));
         Assert.Throws<NotSupportedException>(() =>
             SubjectUpdate.CreateCompleteUpdate(node, []));
+
+        Assert.Contains("BroadReferenceNode.Payload", partialException.Message);
+        Assert.Contains("'List<BroadReferenceNode>'", partialException.Message);
+    }
+
+    [Fact]
+    public void WhenObjectPropertyHoldsDictionaryOfPlainValues_ThenCreatingUpdateThrowsNotSupportedException()
+    {
+        // Arrange
+        var node = new BroadReferenceNode(CreateContext())
+        {
+            Payload = new Dictionary<string, object> { ["count"] = 1 }
+        };
+
+        // Act & Assert
+        var exception = Assert.Throws<NotSupportedException>(() => SubjectUpdate.CreateCompleteUpdate(node, []));
+        Assert.Contains("'Dictionary<String, Object>'", exception.Message);
+    }
+
+    [Fact]
+    public void WhenItemOfSubjectCollectionInObjectPropertyChanges_ThenCreatingPartialUpdateThrowsNotSupportedException()
+    {
+        // Arrange
+        var (node, changes) = CreateNodeWithChangeRecording();
+        var item = new BroadReferenceNode { Name = "Item" };
+        node.Payload = new List<BroadReferenceNode> { item };
+        changes.Clear();
+
+        item.Name = "Changed";
+
+        // Act & Assert
+        var exception = Assert.Throws<NotSupportedException>(() =>
+            SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []));
+        Assert.Contains("BroadReferenceNode.Payload", exception.Message);
+    }
+
+    [Fact]
+    public void WhenItemOfSubjectDictionaryInObjectPropertyChanges_ThenCreatingPartialUpdateThrowsNotSupportedException()
+    {
+        // Arrange
+        var (node, changes) = CreateNodeWithChangeRecording();
+        var item = new BroadReferenceNode { Name = "Item" };
+        node.Payload = new Dictionary<string, BroadReferenceNode> { ["first"] = item };
+        changes.Clear();
+
+        item.Name = "Changed";
+
+        // Act & Assert
+        var exception = Assert.Throws<NotSupportedException>(() =>
+            SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []));
+        Assert.Contains("BroadReferenceNode.Payload", exception.Message);
     }
 
     [Theory]
@@ -189,24 +300,20 @@ public class SubjectUpdateBroadReferenceTests
     {
         // Arrange
         var (node, changes) = CreateNodeWithChangeRecording();
-        var target = new BroadReferenceNode(CreateContext()) { Payload = new BroadReferenceNode { Name = "Previous" } };
-
         node.Payload = value;
-        node.Formattable = 7m;
         var partialUpdate = SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []);
         var completeUpdate = SubjectUpdate.CreateCompleteUpdate(node, []);
 
-        // Act & Assert
-        foreach (var update in new[] { partialUpdate, completeUpdate })
-        {
-            target.Payload = new BroadReferenceNode { Name = "Previous" };
-            target.Formattable = null;
+        var partialTarget = new BroadReferenceNode(CreateContext()) { Payload = new BroadReferenceNode { Name = "Previous" } };
+        var completeTarget = new BroadReferenceNode(CreateContext()) { Payload = new BroadReferenceNode { Name = "Previous" } };
 
-            target.ApplySubjectUpdate(update, DefaultSubjectFactory.Instance, ChangeOrigin.Local);
+        // Act
+        partialTarget.ApplySubjectUpdate(partialUpdate, DefaultSubjectFactory.Instance, ChangeOrigin.Local);
+        completeTarget.ApplySubjectUpdate(completeUpdate, DefaultSubjectFactory.Instance, ChangeOrigin.Local);
 
-            Assert.Equal(value, target.Payload);
-            Assert.Equal(7m, target.Formattable);
-        }
+        // Assert
+        Assert.Equal(value, partialTarget.Payload);
+        Assert.Equal(value, completeTarget.Payload);
     }
 
     [Theory]
@@ -227,25 +334,6 @@ public class SubjectUpdateBroadReferenceTests
         // Assert
         var received = Assert.IsType<JsonElement>(target.Payload);
         Assert.Equal(JsonSerializer.Serialize(value), received.GetRawText());
-    }
-
-    [Fact]
-    public void WhenInterfaceValueUpdateIsAppliedAfterJsonSerialization_ThenApplyingThrowsAndSiblingsStillApply()
-    {
-        // Arrange
-        var (node, changes) = CreateNodeWithChangeRecording();
-        node.Formattable = 42.5m;
-        node.Name = "Sibling";
-        var update = SubjectUpdate.CreatePartialUpdateFromChanges(node, changes.ToArray(), []);
-        var deserializedUpdate = JsonSerializer.Deserialize<SubjectUpdate>(JsonSerializer.Serialize(update))!;
-
-        var target = new BroadReferenceNode(CreateContext());
-
-        // Act & Assert
-        Assert.Throws<JsonException>(() =>
-            target.ApplySubjectUpdate(deserializedUpdate, DefaultSubjectFactory.Instance, ChangeOrigin.Local));
-        Assert.Null(target.Formattable);
-        Assert.Equal("Sibling", target.Name);
     }
 
     private static IInterceptorSubjectContext CreateContext()

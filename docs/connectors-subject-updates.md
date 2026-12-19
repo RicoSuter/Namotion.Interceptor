@@ -165,15 +165,24 @@ A null reference omits the `id` field:
 
 ### Broadly Declared Property
 
-A property declared as `object` or as a plain interface can hold a subject or a plain value, so its kind follows its current value:
+A property declared as `object` or as a plain interface classifies as a subject reference, but it can hold other values too, so its update follows its current value:
 
-| Current value | Kind |
-|---------------|------|
-| A subject or `null` | `Object` |
-| Any other value, such as a `Guid`, a `string` or a non-subject implementation of the interface | `Value` |
-| A collection or dictionary type that could hold subjects, such as `List<MySubject>` or `object[]` | Not supported: creating the update throws `NotSupportedException` |
+| Declared type | Current value | Update |
+|---------------|---------------|--------|
+| `object` or an interface | A subject or `null` | `Object` reference |
+| `object` | Any other value, such as a `Guid`, a `string` or a `decimal` | `Value` |
+| An interface | A value that is not a subject, such as a `decimal` behind `IFormattable` | Not supported: creating the update throws `NotSupportedException` |
+| `object` | A collection or dictionary whose type could hold subjects, such as `List<MySubject>`, `object[]` or a `Dictionary<string, object>` holding only numbers | Not supported: creating the update throws `NotSupportedException` |
 
-The receiver writes a `Value` update as it does for any value property. In process, it receives the sender's value unchanged. After JSON transport, the value is deserialized into the declared type, so an `object` property receives a `JsonElement` holding the sent JSON, and an interface property fails to apply unless System.Text.Json can deserialize that interface, for example through a `[JsonConverter]` on it.
+The structural rule is decided by the value's type, not its contents. A partial update also throws when a subject held inside such a collection or dictionary changes.
+
+The receiver writes a `Value` update as it does for any value property. In process, it receives the sender's value unchanged. After JSON transport, an `object` property receives a `JsonElement` holding the sent JSON.
+
+These rules change earlier behavior:
+
+- An `object` property holding a plain value used to be sent as a null reference in complete updates, and partial updates threw `InvalidCastException`, losing the whole batch. It is now sent as a `Value`.
+- An interface property holding a value that is not a subject, and an `object` property holding a structural value, used to be sent as a null reference in complete updates. Both now throw, so a complete update of such a model fails, for example the WebSocket server's welcome message, instead of silently clearing the property on the receiver. To migrate, declare a property that carries plain values as `object`, keep only subjects in an interface property, or exclude the property with an `ISubjectUpdateProcessor` or a path provider.
+- An `Object` reference that was assigned and then cleared, or reached as a path and then cleared, within one partial update used to keep the earlier subject ID, so the receiver kept the old subject. It now carries a null reference.
 
 ### Collection Property
 
