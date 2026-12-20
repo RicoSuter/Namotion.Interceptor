@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
@@ -7,8 +6,6 @@ namespace Namotion.Devices.Wallbox.Tests;
 
 public class WallboxChargerCurrentTests
 {
-    private const string SerialNumber = "100001";
-
     [Theory]
     [InlineData(3, 3)]
     [InlineData(1, 1)]
@@ -17,7 +14,7 @@ public class WallboxChargerCurrentTests
     public void WhenStatusReportsTheMode_ThenItIsTheNumberOfPhases(int? currentMode, int? expectedPhases)
     {
         // Arrange
-        var charger = CreateCharger(out _);
+        var (charger, _) = TestCharger.Create(() => Task.FromResult("{}"));
 
         // Act
         charger.ApplyStatus(new ChargerStatusResponse { StatusId = 194, CurrentMode = currentMode });
@@ -32,8 +29,7 @@ public class WallboxChargerCurrentTests
     public async Task WhenCurrentIsOutsideTheRange_ThenItThrows(int amperes)
     {
         // Arrange
-        var charger = CreateCharger(out var handler);
-        await charger.AnswerOnceAsync(CreateClient(handler));
+        var (charger, handler) = await CreateAnsweredAsync();
         charger.ApplyStatus(new ChargerStatusResponse { StatusId = 194, MaxAvailablePower = 16 });
 
         // Act & Assert
@@ -42,28 +38,29 @@ public class WallboxChargerCurrentTests
         Assert.Empty(handler.Requests);
     }
 
-    [Fact]
-    public async Task WhenMaximumAvailableCurrentIsUnknown_ThenUpTo32AmperesAreAllowed()
+    [Theory]
+    [InlineData(6, true)]
+    [InlineData(32, true)]
+    [InlineData(33, false)]
+    public async Task WhenMaximumAvailableCurrentIsUnknown_ThenFrom6To32AmperesAreAccepted(int amperes, bool isAccepted)
     {
-        // Arrange
-        var charger = CreateCharger(out var handler);
-        await charger.AnswerOnceAsync(CreateClient(handler));
+        // Arrange: the minimum is known before the first status.
+        var (charger, handler) = await CreateAnsweredAsync();
 
         // Act
-        await charger.SetChargingCurrentLimitAsync(32, CancellationToken.None);
+        var exception = await Record.ExceptionAsync(() => charger.SetChargingCurrentLimitAsync(amperes, CancellationToken.None));
 
         // Assert
-        Assert.Contains(handler.Requests, request => request.EndsWith("{\"maxChargingCurrent\":32}"));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => charger.SetChargingCurrentLimitAsync(33, CancellationToken.None));
+        Assert.Equal(isAccepted, exception is null);
+        Assert.Equal(isAccepted, handler.Requests.Any(request => request.EndsWith($"{{\"maxChargingCurrent\":{amperes}}}")));
+        Assert.Equal(isAccepted ? null : typeof(ArgumentOutOfRangeException), exception?.GetType());
     }
 
     [Fact]
     public async Task WhenCurrentIsSet_ThenItIsSentAndTheStatusIsRead()
     {
         // Arrange
-        var charger = CreateCharger(out var handler);
-        await charger.AnswerOnceAsync(CreateClient(handler));
+        var (charger, handler) = await CreateAnsweredAsync();
 
         // Act
         await charger.SetChargingCurrentLimitAsync(10, CancellationToken.None);
@@ -72,26 +69,10 @@ public class WallboxChargerCurrentTests
         var requests = handler.Requests.Where(request => !request.Contains("signin")).ToArray();
         Assert.Equal(
             [
-                $"PUT https://api.wall-box.com/v2/charger/{SerialNumber} {{\"maxChargingCurrent\":10}}",
-                $"GET https://api.wall-box.com/chargers/status/{SerialNumber}"
+                $"PUT https://api.wall-box.com/v2/charger/{TestCharger.SerialNumber} {{\"maxChargingCurrent\":10}}",
+                $"GET https://api.wall-box.com/chargers/status/{TestCharger.SerialNumber}"
             ],
             requests);
-    }
-
-    [Fact]
-    public async Task WhenTheMinimumAvailableCurrentIsSet_ThenItIsAccepted()
-    {
-        // Arrange: it is known before the first status.
-        var charger = CreateCharger(out var handler);
-        var minimum = charger.MinimumAvailableChargingCurrent;
-        await charger.AnswerOnceAsync(CreateClient(handler));
-
-        // Act
-        await charger.SetChargingCurrentLimitAsync((int)minimum!.Value, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(6m, minimum);
-        Assert.Contains(handler.Requests, request => request.EndsWith("{\"maxChargingCurrent\":6}"));
     }
 
     [Theory]
@@ -101,8 +82,8 @@ public class WallboxChargerCurrentTests
     public async Task WhenChargerIsNotConnected_ThenTheCommandThrows(string command)
     {
         // Arrange
-        var charger = CreateCharger(out _);
-        await charger.AnswerOnceAsync(client: null!);
+        var (charger, _) = await CreateAnsweredAsync();
+        charger.SetClient(null!);
 
         // Act
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => command switch
@@ -116,31 +97,6 @@ public class WallboxChargerCurrentTests
         Assert.Contains("not connected", exception.Message);
     }
 
-    private static WallboxCharger CreateCharger(out StubHandler handler)
-    {
-        handler = CreateHandler();
-        return new WallboxCharger(new StubHttpClientFactory(handler), NullLogger<WallboxCharger>.Instance)
-        {
-            SerialNumber = SerialNumber
-        };
-    }
-
-    private static WallboxClient CreateClient(StubHandler handler)
-    {
-        return new WallboxClient(new StubHttpClientFactory(handler), "user@example.com", "password");
-    }
-
-    private static StubHandler CreateHandler()
-    {
-        var tokenExpiration = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds();
-        var signInJson = """{"data":{"attributes":{"token":"test-token","ttl":""" + tokenExpiration + "}}}";
-        return new StubHandler(request => request.RequestUri!.AbsoluteUri switch
-        {
-            "https://user-api.wall-box.com/users/signin" => signInJson,
-            var uri when uri == $"https://api.wall-box.com/chargers/status/{SerialNumber}" =>
-                """{"status_id":194,"max_available_power":16,"current_mode":3}""",
-            var uri when uri == $"https://api.wall-box.com/v2/charger/{SerialNumber}" => "{}",
-            var uri => throw new InvalidOperationException($"Unexpected request to {uri}.")
-        });
-    }
+    private static Task<(WallboxCharger Charger, StubHandler Handler)> CreateAnsweredAsync() =>
+        TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194,"max_available_power":16,"current_mode":3}"""));
 }

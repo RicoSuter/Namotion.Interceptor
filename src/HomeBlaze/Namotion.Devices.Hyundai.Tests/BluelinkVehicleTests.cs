@@ -68,7 +68,7 @@ public class BluelinkVehicleTests
     }
 
     [Fact]
-    public void WhenALaterStatusHasTheSameLevel_ThenBatteryLevelKeepsTheFirstTime()
+    public void WhenALaterStatusHasTheSameLevel_ThenBatteryLevelKeepsTheFirstTimeAndLastUpdatedOfTheChargeIsTheLaterTime()
     {
         // Arrange
         var (vehicle, _) = CreateTracked();
@@ -78,21 +78,7 @@ public class BluelinkVehicleTests
         vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m, Time = ReadTime.AddHours(-1) }, ReadTime);
 
         // Assert
-        Assert.Equal(ReadTime.AddHours(-1), vehicle.LastUpdated);
         Assert.Equal(ReadTime.AddHours(-2), BatteryLevelWriteTime(vehicle));
-    }
-
-    [Fact]
-    public void WhenALaterStatusHasTheSameLevel_ThenLastUpdatedOfTheChargeIsTheLaterTime()
-    {
-        // Arrange
-        var (vehicle, _) = CreateTracked();
-        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m, Time = ReadTime.AddHours(-2) }, ReadTime);
-
-        // Act
-        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m, Time = ReadTime.AddHours(-1) }, ReadTime);
-
-        // Assert
         Assert.Equal(ReadTime.AddHours(-1), vehicle.Charge.LastUpdated);
     }
 

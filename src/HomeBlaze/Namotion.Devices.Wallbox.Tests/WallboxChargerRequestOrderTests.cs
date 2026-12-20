@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
 
@@ -7,8 +6,6 @@ namespace Namotion.Devices.Wallbox.Tests;
 /// <summary>A status that was requested before a command must not look like its result.</summary>
 public class WallboxChargerRequestOrderTests
 {
-    private const string SerialNumber = "100001";
-
     [Theory]
     [InlineData("pause")]
     [InlineData("current")]
@@ -18,7 +15,7 @@ public class WallboxChargerRequestOrderTests
     {
         // Arrange
         var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, handler) = await CreateAnsweredChargerAsync(() => status.Task);
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => status.Task);
         var poll = charger.PollAsync(CancellationToken.None);
 
         // Act
@@ -44,7 +41,7 @@ public class WallboxChargerRequestOrderTests
     {
         // Arrange
         var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, _) = CreateCharger(() => status.Task);
+        var (charger, _) = TestCharger.Create(() => status.Task);
         var before = DateTimeOffset.UtcNow;
         var poll = charger.PollAsync(CancellationToken.None);
         var requested = DateTimeOffset.UtcNow;
@@ -64,7 +61,7 @@ public class WallboxChargerRequestOrderTests
     {
         // Arrange
         var isFailing = false;
-        var (charger, _) = await CreateAnsweredChargerAsync(() => isFailing ? throw new HttpRequestException("No route to host.") : Task.FromResult("""{"status_id":194}"""));
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => isFailing ? throw new HttpRequestException("No route to host.") : Task.FromResult("""{"status_id":194}"""));
 
         // Act
         await charger.PauseChargingAsync(CancellationToken.None);
@@ -82,7 +79,7 @@ public class WallboxChargerRequestOrderTests
     {
         // Arrange
         var sessions = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, handler) = await CreateAnsweredChargerAsync(
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(
             () => Task.FromResult("""{"status_id":194,"added_energy":1.5,"config_data":{"group_id":1,"charger_id":2}}"""), () => sessions.Task);
         var poll = charger.PollAsync(CancellationToken.None);
 
@@ -101,29 +98,13 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
-    public async Task WhenTheSerialNumberChanges_ThenTheValuesOfTheFormerChargerAreGone()
+    public async Task WhenTheSerialNumberChanges_ThenTheValuesOfTheFormerChargerAreGoneBeforeTheNewOneIsVisible()
     {
         // Arrange
-        var (charger, _) = CreateCharger(
+        var (charger, _) = TestCharger.Create(
             () => Task.FromResult("""{"status_id":182,"max_available_power":16,"config_data":{"group_id":1,"charger_id":2,"max_charging_current":6}}"""));
         await charger.PollAsync(CancellationToken.None);
         Assert.Equal((true, 6m), (charger.IsPaused, charger.ChargingCurrentLimit));
-
-        // Act
-        charger.SerialNumber = "670000";
-
-        // Assert
-        Assert.Equal(
-            (null, false, null, null, null, null),
-            (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn, charger.IsPaused, charger.ChargingCurrentLimit, charger.TotalConsumedEnergy));
-    }
-
-    [Fact]
-    public async Task WhenTheSerialNumberChanges_ThenTheValuesAreGoneBeforeTheNewOneIsVisible()
-    {
-        // Arrange
-        var (charger, _) = CreateCharger(() => Task.FromResult("""{"status_id":182}"""));
-        await charger.PollAsync(CancellationToken.None);
         var serialNumbers = new List<string>();
         charger.PropertyChanged += (_, change) =>
         {
@@ -137,8 +118,10 @@ public class WallboxChargerRequestOrderTests
         charger.SerialNumber = "670000";
 
         // Assert
-        Assert.Equal([SerialNumber, SerialNumber], serialNumbers);
-        Assert.Null(charger.LastUpdated);
+        Assert.Equal([TestCharger.SerialNumber, TestCharger.SerialNumber], serialNumbers);
+        Assert.Equal(
+            (null, false, null, null, null, null),
+            (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn, charger.IsPaused, charger.ChargingCurrentLimit, charger.TotalConsumedEnergy));
     }
 
     [Theory]
@@ -152,7 +135,7 @@ public class WallboxChargerRequestOrderTests
     {
         // Arrange
         var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, handler) = await CreateAnsweredChargerAsync(() => status.Task);
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => status.Task);
         var poll = charger.PollAsync(CancellationToken.None);
         var sending = command switch
         {
@@ -173,6 +156,7 @@ public class WallboxChargerRequestOrderTests
         // Assert
         Assert.Contains("100001", exception.Message);
         Assert.Equal(["GET"], GetRequests(handler));
+        Assert.Equal((null, null), (charger.LastUpdated, charger.IsPluggedIn));
     }
 
     [Theory]
@@ -186,7 +170,7 @@ public class WallboxChargerRequestOrderTests
     {
         // Arrange: whoever sends the command can have decided it for the former charger a moment ago.
         Func<Task<string>> readStatus = () => Task.FromResult("""{"status_id":194}""");
-        var (charger, handler) = hasFormerAnswered ? await CreateAnsweredChargerAsync(readStatus) : CreateCharger(readStatus);
+        var (charger, handler) = hasFormerAnswered ? await TestCharger.CreateAnsweredAsync(readStatus) : TestCharger.Create(readStatus);
         charger.SerialNumber = "670000";
         Func<Task> send = command switch
         {
@@ -212,7 +196,7 @@ public class WallboxChargerRequestOrderTests
     {
         // Arrange: the cloud answers slowly.
         var answer = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, handler) = await CreateAnsweredChargerAsync(() => Task.FromResult("""{"status_id":194}"""), sendCommand: () => answer.Task);
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""), sendCommand: () => answer.Task);
 
         // Act
         var sending = charger.ResumeChargingAsync(CancellationToken.None);
@@ -225,32 +209,15 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
-    public async Task WhenTheSerialNumberChangesDuringAPoll_ThenItsStatusIsNotUsed()
-    {
-        // Arrange
-        var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, _) = CreateCharger(() => status.Task);
-        var poll = charger.PollAsync(CancellationToken.None);
-
-        // Act
-        charger.SerialNumber = "670000";
-        status.SetResult("""{"status_id":194}""");
-        await poll;
-
-        // Assert
-        Assert.Equal((null, null), (charger.LastUpdated, charger.IsPluggedIn));
-    }
-
-    [Fact]
     public async Task WhenRequestsAreSent_ThenEachHasAShortTimeout()
     {
         // Arrange
-        var handler = new StubHandler(request => request.RequestUri!.AbsoluteUri.Contains("signin") ? CreateSignIn() : "{}");
+        var handler = new StubHandler(request => request.RequestUri!.AbsoluteUri.Contains("signin") ? TestCharger.SignIn : "{}");
         var clientFactory = new StubHttpClientFactory(handler);
         var client = new WallboxClient(clientFactory, "user@example.com", "password");
 
         // Act
-        await client.PauseAsync(SerialNumber, CancellationToken.None);
+        await client.PauseAsync(TestCharger.SerialNumber, CancellationToken.None);
 
         // Assert
         Assert.Equal(2, clientFactory.Clients.Count);
@@ -260,32 +227,4 @@ public class WallboxChargerRequestOrderTests
     // Without the sign in, only the methods of the requests.
     private static string[] GetRequests(StubHandler handler) =>
         [.. handler.Requests.Where(request => !request.Contains("signin")).Select(request => request.Split(' ')[0])];
-
-    private static string CreateSignIn() =>
-        """{"data":{"attributes":{"token":"test-token","ttl":""" + DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds() + "}}}";
-
-    private static async Task<(WallboxCharger Charger, StubHandler Handler)> CreateAnsweredChargerAsync(
-        Func<Task<string>> readStatus, Func<Task<string>>? readSessions = null, Func<Task<string>>? sendCommand = null)
-    {
-        var (charger, handler) = CreateCharger(readStatus, readSessions, sendCommand);
-        await charger.AnswerOnceAsync(new WallboxClient(new StubHttpClientFactory(handler), "user@example.com", "password"));
-        return (charger, handler);
-    }
-
-    private static (WallboxCharger Charger, StubHandler Handler) CreateCharger(
-        Func<Task<string>> readStatus, Func<Task<string>>? readSessions = null, Func<Task<string>>? sendCommand = null)
-    {
-        var signIn = CreateSignIn();
-        var handler = new StubHandler(request => request.RequestUri!.AbsoluteUri switch
-        {
-            "https://user-api.wall-box.com/users/signin" => Task.FromResult(signIn),
-            var uri when uri.Contains("/chargers/status/") => readStatus(),
-            var uri when uri.Contains("/charger-charging-sessions") => readSessions?.Invoke() ?? Task.FromResult("{}"),
-            _ => sendCommand?.Invoke() ?? Task.FromResult("{}")
-        });
-        var clientFactory = new StubHttpClientFactory(handler);
-        var charger = new WallboxCharger(clientFactory, NullLogger<WallboxCharger>.Instance) { SerialNumber = SerialNumber };
-        charger.SetClient(new WallboxClient(clientFactory, "user@example.com", "password"));
-        return (charger, handler);
-    }
 }

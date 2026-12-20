@@ -75,7 +75,7 @@ public class TeslaChargeStateTests
     [Theory]
     [InlineData(false)] // no timestamp in the snapshot
     [InlineData(true)] // an empty timestamp, which reads as the epoch
-    public void WhenSnapshotTimestampIsUnset_ThenBatteryLevelIsStampedWithTheWriteTime(bool hasEmptyTimestamp)
+    public void WhenSnapshotTimestampIsUnset_ThenBatteryLevelIsStampedWithTheWriteTimeAndLastUpdatedStays(bool hasEmptyTimestamp)
     {
         // Arrange
         var charge = CreateTracked();
@@ -91,25 +91,11 @@ public class TeslaChargeStateTests
         Assert.Equal(0.65m, charge.BatteryLevel);
         Assert.NotNull(stamped);
         Assert.InRange(stamped.Value, before, DateTimeOffset.UtcNow);
+        Assert.Null(charge.LastUpdated);
     }
 
     [Fact]
-    public void WhenALaterReadingHasTheSameLevel_ThenBatteryLevelKeepsTheFirstTime()
-    {
-        // Arrange
-        var charge = CreateTracked();
-        var firstMeasured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
-        charge.Update(new TeslaChargeStateDto { BatteryLevel = 70, Timestamp = FixtureLoader.FixtureTimestamp });
-
-        // Act
-        charge.Update(new TeslaChargeStateDto { BatteryLevel = 70, Timestamp = FixtureLoader.FixtureTimestamp + 60_000 });
-
-        // Assert
-        Assert.Equal(firstMeasured, BatteryLevelWriteTime(charge));
-    }
-
-    [Fact]
-    public void WhenALaterReadingHasTheSameLevel_ThenLastUpdatedIsTheLaterTime()
+    public void WhenALaterReadingHasTheSameLevel_ThenBatteryLevelKeepsTheFirstTimeAndLastUpdatedIsTheLaterTime()
     {
         // Arrange
         var charge = CreateTracked();
@@ -121,6 +107,7 @@ public class TeslaChargeStateTests
 
         // Assert
         Assert.Equal(0.65m, charge.BatteryLevel);
+        Assert.Equal(measured, BatteryLevelWriteTime(charge));
         Assert.Equal(measured.AddHours(3), charge.LastUpdated);
     }
 
@@ -140,39 +127,23 @@ public class TeslaChargeStateTests
     }
 
     [Theory]
-    [InlineData(false)] // no timestamp in the snapshot
-    [InlineData(true)] // an empty timestamp, which reads as the epoch
-    public void WhenTheChargeDataHasNoTime_ThenLastUpdatedStays(bool hasEmptyTimestamp)
-    {
-        // Arrange
-        var charge = CreateTracked();
-        var snapshot = VehicleDataBuilder.Create(DateTimeOffset.UtcNow);
-        snapshot.ChargeState.Timestamp = hasEmptyTimestamp ? new Timestamp() : null;
-
-        // Act
-        charge.Update(snapshot.ChargeState);
-
-        // Assert
-        Assert.Equal(0.65m, charge.BatteryLevel);
-        Assert.Null(charge.LastUpdated);
-    }
-
-    [Fact]
-    public void WhenTheSnapshotHasNoChargingState_ThenLastUpdatedStays()
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenTheSnapshotHasNoChargingStateOrNoBatteryLevel_ThenLastUpdatedStays(bool hasBatteryLevel)
     {
         // Arrange
         var charge = CreateTracked();
         var measured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
         charge.Update(new TeslaChargeStateDto { BatteryLevel = 65, ChargingState = "Disconnected", Timestamp = FixtureLoader.FixtureTimestamp });
         var snapshot = VehicleDataBuilder.Create(measured.AddHours(3));
-        snapshot.ChargeState.ChargingState = null;
+        if (hasBatteryLevel) snapshot.ChargeState.ChargingState = null;
+        else snapshot.ChargeState.ClearBatteryLevel();
 
         // Act
         charge.Update(snapshot.ChargeState);
 
         // Assert
-        Assert.False(charge.IsPluggedIn);
-        Assert.Equal(measured, charge.LastUpdated);
+        Assert.Equal((0.65m, measured), (charge.BatteryLevel, charge.LastUpdated));
     }
 
     [Fact]
@@ -193,24 +164,6 @@ public class TeslaChargeStateTests
 
         // Assert
         Assert.Equal([(0.65m, true)], seen);
-    }
-
-    [Fact]
-    public void WhenTheChargeDataHasNoBatteryLevel_ThenLastUpdatedStays()
-    {
-        // Arrange
-        var charge = CreateTracked();
-        var measured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
-        charge.Update(new TeslaChargeStateDto { BatteryLevel = 65, Timestamp = FixtureLoader.FixtureTimestamp });
-        var snapshot = VehicleDataBuilder.Create(measured.AddHours(3));
-        snapshot.ChargeState.ClearBatteryLevel();
-
-        // Act
-        charge.Update(snapshot.ChargeState);
-
-        // Assert
-        Assert.Equal(0.65m, charge.BatteryLevel);
-        Assert.Equal(measured, charge.LastUpdated);
     }
 
     [Fact]

@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
 
@@ -6,8 +5,6 @@ namespace Namotion.Devices.Wallbox.Tests;
 
 public class WallboxChargerCommandFailureTests
 {
-    private const string SerialNumber = "100001";
-
     [Theory]
     [InlineData("pause")]
     [InlineData("resume")]
@@ -16,7 +13,7 @@ public class WallboxChargerCommandFailureTests
     {
         // Arrange
         var failure = new HttpRequestException("No route to host.");
-        var charger = await CreateChargerAsync(onCommand: () => throw failure);
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(Status, sendCommand: () => throw failure);
 
         // Act
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -33,7 +30,7 @@ public class WallboxChargerCommandFailureTests
     public async Task WhenTheCommandTimesOut_ThenItThrowsInvalidOperation(string command)
     {
         // Arrange
-        var charger = await CreateChargerAsync(onCommand: () => throw new TaskCanceledException("The request timed out."));
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(Status, sendCommand: () => throw new TaskCanceledException("The request timed out."));
 
         // Act
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -51,7 +48,7 @@ public class WallboxChargerCommandFailureTests
     {
         // Arrange
         using var cancellation = new CancellationTokenSource();
-        var charger = await CreateChargerAsync(onCommand: () => Cancel(cancellation));
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(Status, sendCommand: () => Cancel(cancellation));
 
         // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
@@ -66,7 +63,7 @@ public class WallboxChargerCommandFailureTests
     {
         // Arrange
         var statusReads = 0;
-        var charger = await CreateChargerAsync(onStatusRead: () =>
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() =>
         {
             statusReads++;
             throw new HttpRequestException("No route to host.");
@@ -84,7 +81,7 @@ public class WallboxChargerCommandFailureTests
     {
         // Arrange
         var statusReads = 0;
-        var charger = await CreateChargerAsync(onStatusRead: () =>
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() =>
         {
             statusReads++;
             throw new TaskCanceledException("The request timed out.");
@@ -102,7 +99,7 @@ public class WallboxChargerCommandFailureTests
     {
         // Arrange
         using var cancellation = new CancellationTokenSource();
-        var charger = await CreateChargerAsync(onStatusRead: () => Cancel(cancellation));
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => Cancel(cancellation));
 
         // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
@@ -116,36 +113,12 @@ public class WallboxChargerCommandFailureTests
         _ => charger.SetChargingCurrentLimitAsync(10, cancellationToken)
     };
 
-    private static void Cancel(CancellationTokenSource cancellation)
+    private static Task<string> Status() => Task.FromResult("""{"status_id":194}""");
+
+    private static Task<string> Cancel(CancellationTokenSource cancellation)
     {
         cancellation.Cancel();
         cancellation.Token.ThrowIfCancellationRequested();
-    }
-
-    private static async Task<WallboxCharger> CreateChargerAsync(Action? onCommand = null, Action? onStatusRead = null)
-    {
-        var tokenExpiration = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds();
-        var signInJson = """{"data":{"attributes":{"token":"test-token","ttl":""" + tokenExpiration + "}}}";
-        var clientFactory = new StubHttpClientFactory(new StubHandler(request =>
-        {
-            switch (request.RequestUri!.AbsoluteUri)
-            {
-                case "https://user-api.wall-box.com/users/signin":
-                    return signInJson;
-                case $"https://api.wall-box.com/chargers/status/{SerialNumber}":
-                    onStatusRead?.Invoke();
-                    return """{"status_id":194}""";
-                case $"https://api.wall-box.com/v2/charger/{SerialNumber}":
-                case $"https://api.wall-box.com/v3/chargers/{SerialNumber}/remote-action":
-                    onCommand?.Invoke();
-                    return "{}";
-                case var uri:
-                    throw new InvalidOperationException($"Unexpected request to {uri}.");
-            }
-        }));
-
-        var charger = new WallboxCharger(clientFactory, NullLogger<WallboxCharger>.Instance) { SerialNumber = SerialNumber };
-        await charger.AnswerOnceAsync(new WallboxClient(clientFactory, "user@example.com", "password"));
-        return charger;
+        return Status();
     }
 }
