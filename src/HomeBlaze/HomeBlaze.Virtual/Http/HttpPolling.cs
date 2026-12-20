@@ -204,8 +204,14 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         }
         else if (previousState.HasSucceeded is not false)
         {
-            var details = result.StackTrace is { } stackTrace ? Environment.NewLine + stackTrace : null;
-            logger.LogWarning("The source {Source} of {Label} could not be read: {Reason}{Details}", source.Name, source.Label, result.Error, details);
+            if (result.StackTrace is { } stackTrace)
+            {
+                logger.LogWarning("The source {Source} of {Label} could not be read: {Reason}\n{StackTrace}", source.Name, source.Label, result.Error, stackTrace);
+            }
+            else
+            {
+                logger.LogWarning("The source {Source} of {Label} could not be read: {Reason}", source.Name, source.Label, result.Error);
+            }
         }
     }
 

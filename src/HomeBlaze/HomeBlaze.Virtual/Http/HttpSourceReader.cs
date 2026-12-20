@@ -71,9 +71,9 @@ internal sealed class HttpSourceReader(HttpClient client, TimeProvider timeProvi
         {
             throw new HttpSourceException("The answer is larger than 1 MB.", exception);
         }
-        catch (InvalidDataException exception)
+        catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException)
         {
-            // The content is not compressed as its header says.
+            // The content is not compressed as its header says; only Brotli throws the second one.
             throw new HttpSourceException(NoJsonMessage, exception);
         }
     }

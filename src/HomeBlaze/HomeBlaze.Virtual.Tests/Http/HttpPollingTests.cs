@@ -179,7 +179,7 @@ public class HttpPollingTests
         Assert.Equal([LogLevel.Warning, LogLevel.Information], test.Logger.Entries.Select(entry => entry.Level));
         Assert.All(test.Logger.Entries, entry => Assert.Contains("Meter", entry.Message));
         Assert.All(test.Logger.Entries, entry => Assert.Contains(Label, entry.Message));
-        Assert.Contains("The server answered 500.", test.Logger.Warnings.Single());
+        Assert.Equal($"The source Meter of {Label} could not be read: The server answered 500.", test.Logger.Warnings.Single());
         Assert.All(test.Logger.Entries, entry => Assert.DoesNotContain("meter.local", entry.Message));
     }
 

@@ -169,11 +169,14 @@ public class HttpSourceReaderTests
         Assert.Equal("The answer is larger than 1 MB.", await ReadErrorAsync(reader));
     }
 
-    [Fact]
-    public async Task WhenACompressedAnswerIsBroken_ThenItIsNoJson()
+    [Theory]
+    [InlineData("gzip")]
+    [InlineData("deflate")]
+    [InlineData("br")]
+    public async Task WhenACompressedAnswerIsBroken_ThenItIsNoJson(string encoding)
     {
         // Arrange
-        var reader = CreateConnectedReader("Content-Encoding: gzip", """{"power":52.5}"""u8.ToArray());
+        var reader = CreateConnectedReader($"Content-Encoding: {encoding}", """{"power":52.5}"""u8.ToArray());
 
         // Act & Assert
         Assert.Equal("The answer is not JSON.", await ReadErrorAsync(reader));
