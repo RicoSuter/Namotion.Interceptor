@@ -24,25 +24,23 @@ namespace HomeBlaze.Virtual;
 [DisplayName("Virtual subject")]
 [SubjectIcon("AccountTree")]
 [InterceptorSubject]
-public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IVirtualSubject, ILifecycleHandler
+public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IVirtualSubject, IVirtualEntryOwner, ILifecycleHandler
 {
-    private const string MissingRegistryMessage = "A virtual subject needs a context with a registry.";
-
-    private readonly VirtualRuntime _runtime;
-    private string? _issues;
-    private volatile string? _waiting;
+    private readonly VirtualEntryHost _host;
+    private readonly StatusUpdater _statusUpdater;
 
     /// <summary>Creates a virtual subject; the services come from dependency injection.</summary>
     public VirtualSubject(SubjectPathResolver pathResolver, ILogger<VirtualSubject> logger, TimeProvider? timeProvider = null)
     {
-        _runtime = new VirtualRuntime(pathResolver, timeProvider ?? TimeProvider.System, logger);
-        _runtime.Integrals.WaitingChanged = waiting =>
-        {
-            _waiting = waiting;
-            UpdateStatusMessage();
-        };
+        _host = new VirtualEntryHost(this, new VirtualRuntime(pathResolver, timeProvider ?? TimeProvider.System, logger));
+        _statusUpdater = new StatusUpdater(UpdateStatusMessage);
+        _host.Changed = _statusUpdater.Invoke;
         Status = ServiceStatus.Stopped;
     }
+
+    /// <summary>The rules of the entries of a virtual subject: its declared properties are reserved.</summary>
+    // Not initialized in place: the generated DefaultProperties is initialized after the fields of this file.
+    public static VirtualEntryRules EntryRules => field ??= new("virtual subject", [.. DefaultProperties.Keys]);
 
     /// <summary>The title of the subject.</summary>
     [Configuration]
@@ -67,27 +65,8 @@ public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitlePr
     [Derived]
     public string? IconColor => Status == ServiceStatus.Error ? "Error" : null;
 
-    /// <summary>
-    /// Gets the entries of the other virtual subjects in the graph of this one by their canonical paths, to find cycles
-    /// across virtual subjects with <see cref="VirtualPropertyValidator"/>. Empty while this subject is in no graph.
-    /// </summary>
-    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, VirtualProperty>?> GetOtherVirtualSubjects()
-    {
-        var subjects = new Dictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>(StringComparer.Ordinal);
-        if (((IInterceptorSubject)this).Context.TryGetService<ISubjectRegistry>() is { } registry)
-        {
-            foreach (var subject in registry.KnownSubjects.Keys)
-            {
-                if (subject is VirtualSubject other && !ReferenceEquals(other, this) &&
-                    _runtime.Resolver.GetPath(other, PathStyle.Canonical) is { } path)
-                {
-                    subjects[path] = other.Properties;
-                }
-            }
-        }
-
-        return subjects;
-    }
+    /// <inheritdoc />
+    public VirtualEntries GetEntries() => new(Properties, EntryRules);
 
     /// <inheritdoc />
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -101,56 +80,28 @@ public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitlePr
 
         if (change.IsContextAttach)
         {
-            var properties = Properties;
-            // The registry has placed the subject by now, so its path is known.
-            var ownPath = _runtime.Resolver.GetPath(this, PathStyle.Canonical);
-            // Only the subject's own entries: the editor checks cycles across virtual subjects, and a read that closes
-            // one gets no value at runtime instead of overflowing the stack.
-            var issues = VirtualPropertyValidator.Validate(properties, ownPath, otherSubjects: null, out var rejected);
-            if (this.TryGetRegisteredSubject() is not { } registered)
-            {
-                _runtime.Logger.LogError("The virtual subject {Title} added no properties: {Message}", Title, MissingRegistryMessage);
-                Status = ServiceStatus.Error;
-                StatusMessage = MissingRegistryMessage;
-                return;
-            }
-
-            _runtime.TakenNames.Clear();
-            VirtualPropertyMaterializer.Apply(registered, properties, prefix: null, rejected, _runtime);
-            issues = issues.AddRange(_runtime.TakenNames);
-
-            _issues = null;
-            _waiting = null;
-            if (issues.IsEmpty)
-            {
-                Status = ServiceStatus.Running;
-            }
-            else
-            {
-                _issues = string.Join("; ", issues.Select(issue => $"{issue.Path}: {issue.Message}"));
-                _runtime.Logger.LogWarning("The virtual subject {Path} skipped entries: {Issues}", ownPath ?? Title, _issues);
-                Status = ServiceStatus.Error;
-            }
-
-            UpdateStatusMessage();
-            _runtime.Integrals.Start();
+            _host.Attach();
+            Status = _host.Issues is null ? ServiceStatus.Running : ServiceStatus.Error;
+            _statusUpdater.Invoke();
         }
         else if (change.IsContextDetach)
         {
-            _runtime.Integrals.Stop();
+            _host.Detach();
             Status = ServiceStatus.Stopped;
             StatusMessage = null;
         }
     }
 
-    // Called by the lifecycle and by the timer of the integrals.
+    // Called by the lifecycle and by the timer of the integrals, through the updater.
     private void UpdateStatusMessage()
     {
-        StatusMessage = (_issues, _waiting) switch
+        var issues = _host.Issues;
+        var waiting = _host.Waiting;
+        StatusMessage = (issues, waiting) switch
         {
-            (null, _) => _waiting,
-            (_, null) => _issues,
-            _ => $"{_issues}; {_waiting}"
+            (null, _) => waiting,
+            (_, null) => issues,
+            _ => $"{issues}; {waiting}"
         };
 
         // Detached while the timer was running.

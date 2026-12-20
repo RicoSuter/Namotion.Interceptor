@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Virtual.Blazor.Editing;
 using HomeBlaze.Virtual.Model;
+using HomeBlaze.Virtual.Validation;
 
 namespace HomeBlaze.Virtual.Blazor.Tests.Editing;
 
@@ -185,9 +186,9 @@ public class VirtualSubjectDraftTests
         {
             ["A"] = new() { Expression = "/Second/B + 1", DataType = VirtualDataType.Number }
         });
-        var otherSubjects = new Dictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>
+        var otherSubjects = new Dictionary<string, VirtualEntries>
         {
-            ["/Second"] = new Dictionary<string, VirtualProperty> { ["B"] = new() { Expression = "/First/A + 1", DataType = VirtualDataType.Number } }
+            ["/Second"] = new VirtualEntries(new Dictionary<string, VirtualProperty> { ["B"] = new() { Expression = "/First/A + 1", DataType = VirtualDataType.Number } }, VirtualSubject.EntryRules)
         };
 
         // Act

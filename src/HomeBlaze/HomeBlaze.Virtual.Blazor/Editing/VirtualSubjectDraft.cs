@@ -39,11 +39,11 @@ internal sealed class VirtualSubjectDraft
     public Dictionary<string, VirtualProperty>? ToProperties() => VirtualEntryDraft.ToDictionary(Properties);
 
     /// <summary>Gets the issues of the draft; the parameters are those of <see cref="VirtualPropertyValidator.Validate"/>.</summary>
-    public ImmutableArray<VirtualPropertyIssue> Validate(string? ownPath = null, IReadOnlyDictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>? otherSubjects = null)
+    public ImmutableArray<VirtualPropertyIssue> Validate(string? ownPath = null, IReadOnlyDictionary<string, VirtualEntries>? otherSubjects = null)
     {
         var issues = new List<VirtualPropertyIssue>();
         FindDuplicateNames(Properties, issues);
-        issues.AddRange(VirtualPropertyValidator.Validate(ToProperties(), ownPath, otherSubjects));
+        issues.AddRange(VirtualPropertyValidator.Validate(new VirtualEntries(ToProperties(), VirtualSubject.EntryRules), ownPath, otherSubjects));
         return [.. issues];
     }
 

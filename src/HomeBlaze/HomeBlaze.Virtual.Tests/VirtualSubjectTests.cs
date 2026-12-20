@@ -474,8 +474,8 @@ public class VirtualSubjectTests
         graph.Add("Second", graph.CreateVirtualSubject(Entries(("B", Expression("/First/A + 1")))));
 
         // Act
-        var otherSubjects = first.GetOtherVirtualSubjects();
-        var issues = VirtualPropertyValidator.Validate(first.Properties, "/First", otherSubjects);
+        var otherSubjects = VirtualPropertyValidator.GetOtherSubjects(first, graph.Resolver);
+        var issues = VirtualPropertyValidator.Validate(first.GetEntries(), "/First", otherSubjects);
 
         // Assert
         Assert.Equal(["/Second"], otherSubjects.Keys);

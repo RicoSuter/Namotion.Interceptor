@@ -2,6 +2,7 @@ using System.Reactive.Concurrency;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HomeBlaze.Virtual.Model;
+using HomeBlaze.Virtual.Runtime;
 using HomeBlaze.Virtual.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -12,7 +13,8 @@ namespace HomeBlaze.Virtual.Tests;
 
 public class VirtualSubjectLeakTests
 {
-    private static readonly FieldInfo RuntimeField = typeof(VirtualSubject).GetField("_runtime", BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly FieldInfo HostField = typeof(VirtualSubject).GetField("_host", BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly FieldInfo RuntimeField = typeof(VirtualEntryHost).GetField("_runtime", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
     private static VirtualProperty Expression(string text) => new() { Expression = text, DataType = VirtualDataType.Number };
 
@@ -54,7 +56,7 @@ public class VirtualSubjectLeakTests
         var node = (IInterceptorSubject)registered.TryGetProperty("Group")!.GetValue()!;
         Assert.NotNull(node.TryGetRegisteredSubject()!.TryGetProperty("Up")!.GetValue());
 
-        return [new WeakReference(subject), new WeakReference(node), new WeakReference(RuntimeField.GetValue(subject))];
+        return [new WeakReference(subject), new WeakReference(node), new WeakReference(RuntimeField.GetValue(HostField.GetValue(subject)))];
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

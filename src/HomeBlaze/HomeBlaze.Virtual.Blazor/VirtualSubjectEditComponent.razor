@@ -213,7 +213,7 @@
     private List<ITreeItemData<TreeNode>> _items = [];
     private ImmutableArray<VirtualPropertyIssue> _issues = [];
     private string? _ownPath;
-    private IReadOnlyDictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>? _otherSubjects;
+    private IReadOnlyDictionary<string, VirtualEntries>? _otherSubjects;
     private bool _isDirty;
     private bool _wasValid = true;
 
@@ -238,7 +238,7 @@
         {
             _draft = VirtualSubjectDraft.From(subject.Title, subject.Properties);
             _ownPath = PathResolver.GetPath(subject, PathStyle.Canonical);
-            _otherSubjects = subject.GetOtherVirtualSubjects();
+            _otherSubjects = VirtualPropertyValidator.GetOtherSubjects(subject, PathResolver);
             Refresh();
         }
 
