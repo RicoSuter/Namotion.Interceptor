@@ -57,6 +57,17 @@ public class WallboxChargerCurrentTests
     }
 
     [Fact]
+    public async Task WhenCurrentIsNotWhole_ThenItThrowsAndNothingIsSent()
+    {
+        // Arrange
+        var (charger, handler) = await CreateAnsweredAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => charger.SetChargingCurrentLimitAsync(10.5m, CancellationToken.None));
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
     public async Task WhenCurrentIsSet_ThenItIsSentAndTheStatusIsRead()
     {
         // Arrange

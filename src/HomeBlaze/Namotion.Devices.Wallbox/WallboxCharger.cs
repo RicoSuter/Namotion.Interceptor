@@ -21,8 +21,8 @@ namespace Namotion.Devices.Wallbox;
 [InterceptorSubject]
 public partial class WallboxCharger : BackgroundService,
     IVehicleCharger,
-    IVehicleChargerLimitState,
-    IVehicleChargerLimitController,
+    IVehicleChargerCurrentLimitState,
+    IVehicleChargerCurrentLimitController,
     IConnectionState,
     ISoftwareState,
     IDeviceInfo,
@@ -96,7 +96,7 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Charging")]
     public partial decimal? ChargingCurrent { get; internal set; }
 
-    // The cloud does not report it. It is the lowest current of the standard IEC 61851. Never changes, so there is nothing to record.
+    // The cloud does not report it. Never changes, so there is nothing to record.
     [Derived]
     [State(Unit = StateUnit.Ampere, Position = 6, IsHistorized = false)]
     [Category("Charging")]
@@ -119,7 +119,8 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Lock")]
     public partial bool? IsLocked { get; internal set; }
 
-    // Phases the vehicle charges on, from the current mode of the status.
+    // From current_mode, which Wallbox does not document. That it is the phases that the vehicle draws and not those of the supply is not confirmed
+    // for a vehicle that charges on one phase.
     [State(Position = 11)]
     [Category("Charging")]
     public partial int? ChargingPhases { get; internal set; }
@@ -425,7 +426,7 @@ public partial class WallboxCharger : BackgroundService,
 
     [Operation(Title = "Set Charging Current Limit")]
     [Category("Charging")]
-    public async Task SetChargingCurrentLimitAsync(int amperes, CancellationToken cancellationToken)
+    public async Task SetChargingCurrentLimitAsync(decimal amperes, CancellationToken cancellationToken)
     {
         var highestCurrent = MaximumAvailableChargingCurrent ?? FallbackHighestChargingCurrent;
         if (amperes < MinimumAvailableChargingCurrent || amperes > highestCurrent)
@@ -434,7 +435,12 @@ public partial class WallboxCharger : BackgroundService,
                 $"The current must be from {MinimumAvailableChargingCurrent} A to {highestCurrent} A.");
         }
 
-        await SendCommandAsync((client, serialNumber) => client.SetMaximumChargingCurrentAsync(serialNumber, amperes, cancellationToken), cancellationToken);
+        if (amperes != decimal.Truncate(amperes))
+        {
+            throw new ArgumentOutOfRangeException(nameof(amperes), amperes, "The charger takes only whole amperes.");
+        }
+
+        await SendCommandAsync((client, serialNumber) => client.SetMaximumChargingCurrentAsync(serialNumber, (int)amperes, cancellationToken), cancellationToken);
     }
 
     [Operation(Title = "Set Energy Price")]

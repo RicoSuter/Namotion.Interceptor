@@ -26,7 +26,7 @@ The Wallbox integration supports Pulsar MAX, Pulsar Plus, Commander 2, Quasar, a
 | `Resume Charging` | Resume a paused charging session |
 | `Lock` | Lock the charger |
 | `Unlock` | Unlock the charger (requires confirmation) |
-| `Set Charging Current Limit` | Set the most current that the vehicle can draw (6 A up to the hardware maximum, 32 A while it is unknown) |
+| `Set Charging Current Limit` | Set the most current that the vehicle may draw, in whole amperes from 6 A up to the hardware maximum (32 A while it is unknown) |
 | `Set Energy Price` | Set energy price per kWh |
 | `Set ICP Max Current` | Set grid maximum current (requires confirmation) |
 | `Set Eco-Smart Mode` | Set solar charging mode (Disabled, Eco, Full Solar) |
@@ -36,7 +36,9 @@ The Wallbox integration supports Pulsar MAX, Pulsar Plus, Commander 2, Quasar, a
 
 Operations that require confirmation cannot be called through MCP, neither by [AI agents](../administration/ai-agents.md#tools-and-permissions) nor by external clients. The charger has no charge port lock API: the Type 2 connector latch releases whenever a session is paused, so `Pause Charging`, which needs no confirmation, also releases it while the car is charging.
 
-`Pause Charging`, `Resume Charging` and `Set Charging Current Limit` fail with an error when the command cannot be sent or the Wallbox cloud does not confirm it, for example while the cloud is unreachable. A command that was not confirmed may still take effect. Commands and status reads run one after the other, so a command waits for a running status read. When the serial number changes meanwhile, the command fails and reaches no charger. Each request ends after 20 seconds. After a change of the serial number, the values are empty until the first status of the new charger. Until then, and also right after the start, these three commands are refused because the charger has not answered yet. So a command that was meant for the former charger never reaches the new one.
+`Pause Charging`, `Resume Charging` and `Set Charging Current Limit` fail with an error when the command cannot be sent or the Wallbox cloud does not confirm it, for example while the cloud is unreachable. A command that was not confirmed may still take effect. When the caller cancels, the command fails with a cancellation, also when the cloud has already accepted it and only the status read afterwards is canceled. Commands and status reads run one after the other, so a command waits for a running status read. When the serial number changes meanwhile, the command fails and reaches no charger. Each request to the cloud ends after 20 seconds, but a command can take several of them: the wait for a running status read, a sign-in, a second try after the cloud has rejected the sign-in, and the status read afterwards. After a change of the serial number, the values are empty until the first status of the new charger. Until then, and also right after the start, these three commands are refused because the charger has not answered yet. So a command that was meant for the former charger never reaches the new one.
+
+Setting the limit does not resume a paused session. The limit is kept in the configuration of the charger, so it also applies to the next session. Pausing a paused charger or one without a vehicle, and resuming one that charges, are sent to the cloud like any other command. They were not tested against a real charger, so whether the cloud accepts them without effect or refuses them is not known.
 
 ## State Properties
 
@@ -52,10 +54,10 @@ Operations that require confirmation cannot be called through MCP, neither by [A
 | `ChargingPower` | Watt | Current charging power |
 | `ChargingCurrent` | Ampere | Actual charging current (estimated from power/phases) |
 | `MinimumAvailableChargingCurrent` | Ampere | Lowest current that the charger can offer a vehicle, always 6 A |
-| `MaximumAvailableChargingCurrent` | Ampere | Hardware max current |
-| `ChargingCurrentLimit` | Ampere | Limit that is set at the charger, the most current that the vehicle can draw now |
+| `MaximumAvailableChargingCurrent` | Ampere | Highest current that the installation and the charger allow |
+| `ChargingCurrentLimit` | Ampere | Limit that is set at the charger, the most current that the vehicle may draw; power sharing, Eco-Smart or the ICP limit can offer less |
 | `MaximumChargingPower` | Watt | Hardware max power (current × 230V × phases) |
-| `ChargingPhases` | - | Phases the vehicle charges on (1 to 3), null when unknown |
+| `ChargingPhases` | - | Phases the vehicle charges on (1 to 3), null when unknown. Read from a value that Wallbox does not document; that it shows one phase for a vehicle that charges on one phase is not confirmed |
 | `ChargeLevel` | Percent | Vehicle battery level (when car reports SoC) |
 | `IsLocked` | - | Charger lock state |
 | `TotalConsumedEnergy` | WattHour | Lifetime energy of all charging sessions (finished sessions refreshed every 30 minutes, plus the current session); null until the sessions were read |
@@ -85,9 +87,9 @@ The `Session` child subject describes the current charging session.
 
 ## Interfaces
 
-- `IVehicleCharger` - EV charger state and control (pause/resume)
-- `IVehicleChargerLimitState` - Charging phases and the limits of the charging current
-- `IVehicleChargerLimitController` - Sets the limit of the charging current, which must be within 6 A and the hardware maximum (32 A while the hardware maximum is unknown)
+- `IVehicleCharger` - EV charger state with the charging phases, and control (pause/resume)
+- `IVehicleChargerCurrentLimitState` - The limits of the charging current
+- `IVehicleChargerCurrentLimitController` - Sets the limit of the charging current, which must be whole amperes within 6 A and the hardware maximum (32 A while the hardware maximum is unknown)
 - `IPowerSensor` - Power and energy consumption
 - `IConnectionState` - Cloud connectivity
 - `ISoftwareState` - Firmware version tracking

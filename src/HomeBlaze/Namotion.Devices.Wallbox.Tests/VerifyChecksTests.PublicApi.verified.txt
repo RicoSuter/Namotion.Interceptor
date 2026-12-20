@@ -47,7 +47,7 @@ namespace Namotion.Devices.Wallbox
     [System.ComponentModel.Category("Energy")]
     [System.ComponentModel.Description("Wallbox EV charger (Pulsar, Commander, Quasar) via cloud API")]
     [System.ComponentModel.DisplayName("Wallbox charger")]
-    public class WallboxCharger : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Energy.IVehicleCharger, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerController, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerLimitController, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerLimitState, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Sensors.IPowerSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class WallboxCharger : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Energy.IVehicleCharger, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerController, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerCurrentLimitController, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerCurrentLimitState, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Sensors.IPowerSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public WallboxCharger(System.Net.Http.IHttpClientFactory httpClientFactory, Microsoft.Extensions.Logging.ILogger<Namotion.Devices.Wallbox.WallboxCharger> logger) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=26)]
@@ -188,7 +188,7 @@ namespace Namotion.Devices.Wallbox
         public System.Threading.Tasks.Task ResumeChargingAsync(System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Title="Set Charging Current Limit")]
         [System.ComponentModel.Category("Charging")]
-        public System.Threading.Tasks.Task SetChargingCurrentLimitAsync(int amperes, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task SetChargingCurrentLimitAsync(decimal amperes, System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Title="Set Eco-Smart Mode")]
         [System.ComponentModel.Category("Energy")]
         public System.Threading.Tasks.Task SetEcoSmartAsync(Namotion.Devices.Wallbox.Model.WallboxEcoSmartMode mode, System.Threading.CancellationToken cancellationToken) { }

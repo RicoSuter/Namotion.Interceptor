@@ -5,29 +5,23 @@ using HomeBlaze.Abstractions.Attributes;
 namespace HomeBlaze.Abstractions.Devices.Energy;
 
 /// <summary>
-/// The limits of the charging current of an electric vehicle charger: the one that is set, and what the charger can do.
+/// The limits of the charging current of an electric vehicle charger: the one that is set, and what the charger can offer.
 /// </summary>
 [SubjectAbstraction]
-[Description("Reports on how many phases a vehicle charges and the limits of the charging current.")]
-public interface IVehicleChargerLimitState
+[Description("Reports the limit of the charging current that is set, and the lowest and highest current that the charger can offer.")]
+public interface IVehicleChargerCurrentLimitState
 {
     /// <summary>
-    /// The number of phases the vehicle charges on, or null when unknown.
-    /// </summary>
-    [State(Position = 332)]
-    [Category("Charging")]
-    int? ChargingPhases { get; }
-
-    /// <summary>
-    /// The limit that is set at the charger, as the most current per phase in amperes that a vehicle can draw now. What the charger can do is between
-    /// <see cref="MinimumAvailableChargingCurrent"/> and <see cref="MaximumAvailableChargingCurrent"/>.
+    /// The limit that is set at the charger, as the most current per phase in amperes that a vehicle may draw, or null when unknown. The charger can offer
+    /// less, for example because of power sharing, its own solar mode or a limit of the installation. While charging is paused, it is the limit that applies
+    /// once charging resumes. An implementation states whether the limit outlasts the charging session.
     /// </summary>
     [State(Unit = StateUnit.Ampere, Position = 333)]
     [Category("Charging")]
     decimal? ChargingCurrentLimit { get; }
 
     /// <summary>
-    /// The most current the installation allows per phase in amperes.
+    /// The highest current per phase in amperes that the installation and the charger allow, or null when unknown.
     /// </summary>
     [State(Unit = StateUnit.Ampere, Position = 334)]
     [Category("Charging")]
