@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
@@ -40,7 +41,7 @@ public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitlePr
 
     /// <summary>The rules of the entries of a virtual subject: its declared properties are reserved.</summary>
     // Not initialized in place: the generated DefaultProperties is initialized after the fields of this file.
-    public static VirtualEntryRules EntryRules => field ??= new("virtual subject", [.. DefaultProperties.Keys]);
+    public static VirtualEntryRules EntryRules => field ??= new("virtual subject", DefaultProperties.Keys.ToFrozenSet());
 
     /// <summary>The title of the subject.</summary>
     [Configuration]

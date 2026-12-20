@@ -53,6 +53,9 @@ internal sealed class VirtualEntryHost
         // Only the subject's own entries: the editor checks cycles across subjects, and a read that closes one gets no
         // value at runtime instead of overflowing the stack.
         var issues = VirtualPropertyValidator.Validate(entries, ownPath, otherSubjects: null, out var rejected);
+
+        // Of an earlier attach, also when this one fails.
+        _waiting = null;
         if (_subject.TryGetRegisteredSubject() is not { } registered)
         {
             var message = $"A {subjectName} needs a context with a registry.";
@@ -66,7 +69,6 @@ internal sealed class VirtualEntryHost
         issues = issues.AddRange(_runtime.TakenNames);
 
         _issues = null;
-        _waiting = null;
         if (!issues.IsEmpty)
         {
             _issues = string.Join("; ", issues.Select(issue => $"{issue.Path}: {issue.Message}"));

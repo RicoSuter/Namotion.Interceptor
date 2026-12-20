@@ -152,6 +152,26 @@ public sealed class VirtualIntegralPropertyTests : IDisposable
     }
 
     [Fact]
+    public void WhenAttachedAgainWithoutARegistry_ThenTheStatusNoLongerSaysWhatTheIntegralWaitedFor()
+    {
+        // Arrange
+        _storage.Status = StorageStatus.Initializing;
+        var solar = AddSolar(("Energy", Integral("/Meter/Power")));
+        Wait(1);
+        var messageWhileWaiting = solar.StatusMessage;
+        _graph.Remove("Solar");
+        var contextWithoutRegistry = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithLifecycle();
+        var root = new TestRoot(contextWithoutRegistry);
+
+        // Act
+        root.Children = new Dictionary<string, IInterceptorSubject> { ["Solar"] = solar };
+
+        // Assert
+        Assert.Equal("Energy: waits for a storage that has not loaded", messageWhileWaiting);
+        Assert.Equal("A virtual subject needs a context with a registry.", solar.StatusMessage);
+    }
+
+    [Fact]
     public void WhenAHistoryStoreFails_ThenTheStatusSaysSoAndItIsTriedAgain()
     {
         // Arrange

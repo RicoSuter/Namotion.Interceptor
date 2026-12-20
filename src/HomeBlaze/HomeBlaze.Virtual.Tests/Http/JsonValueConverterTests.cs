@@ -39,6 +39,21 @@ public class JsonValueConverterTests
     }
 
     [Theory]
+    [InlineData("1e40", true)]
+    [InlineData("\"1e40\"", true)]
+    [InlineData("\"-1e400\"", true)]
+    [InlineData("\"NaN\"", false)]
+    [InlineData("\"12 W\"", false)]
+    public void WhenANumberIsOutOfRange_ThenTheErrorIsTheSameAsTextAndAsNumber(string json, bool isOutOfRange)
+    {
+        // Act
+        var error = AssertError(json, VirtualDataType.Number);
+
+        // Assert
+        Assert.Equal(isOutOfRange, error == "The number is too large or too precise.");
+    }
+
+    [Theory]
     [InlineData("true", true)]
     [InlineData("false", false)]
     [InlineData("0", false)]

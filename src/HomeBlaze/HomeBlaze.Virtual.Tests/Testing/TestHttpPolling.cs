@@ -3,6 +3,7 @@ using HomeBlaze.Virtual.Http;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
 using HomeBlaze.Virtual.Validation;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -17,6 +18,7 @@ namespace HomeBlaze.Virtual.Tests.Testing;
 /// </summary>
 internal sealed class TestHttpPolling : IDisposable
 {
+    public const string Label = "/Devices/Test";
     public const string MeterUrl = "http://meter.local/status?token=secret";
     public const string ModemUrl = "http://modem.local/status";
 
@@ -26,7 +28,7 @@ internal sealed class TestHttpPolling : IDisposable
     private readonly VirtualRuntime _runtime;
     private readonly RecordingTimeProvider _time = new();
 
-    public TestHttpPolling(IReadOnlyDictionary<string, VirtualProperty> properties)
+    public TestHttpPolling(IReadOnlyDictionary<string, VirtualProperty> properties, ILogger? logger = null)
     {
         var graph = new VirtualTestGraph();
         _runtime = new VirtualRuntime(graph.Resolver, _time, Logger);
@@ -34,7 +36,7 @@ internal sealed class TestHttpPolling : IDisposable
         graph.Add("Test", _subject);
 
         var client = new HttpClient(Handler) { Timeout = Timeout.InfiniteTimeSpan };
-        Polling = new HttpPolling(new HttpSourceReader(client, _time), _time, Logger);
+        Polling = new HttpPolling(new HttpSourceReader(client, _time), _time, logger ?? Logger);
     }
 
     public HttpPolling Polling { get; }
@@ -55,7 +57,7 @@ internal sealed class TestHttpPolling : IDisposable
     public void Start(params string[] sourceNames) =>
         Start(sourceNames.ToDictionary(name => name, name => new HttpSource { Url = name == "Meter" ? MeterUrl : ModemUrl }));
 
-    public void Start(IReadOnlyDictionary<string, HttpSource> sources) => Polling.Start(sources, _runtime.JsonEntries);
+    public void Start(IReadOnlyDictionary<string, HttpSource> sources) => Polling.Start(Label, sources, _runtime.JsonEntries);
 
     public JsonEntry GetEntry(string path) => _runtime.JsonEntries.Single(entry => entry.Path == path);
 

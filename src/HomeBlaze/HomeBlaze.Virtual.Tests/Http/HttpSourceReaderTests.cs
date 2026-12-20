@@ -1,5 +1,7 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using HomeBlaze.Virtual.Http;
 using HomeBlaze.Virtual.Tests.Testing;
 using Microsoft.Extensions.Time.Testing;
@@ -18,9 +20,29 @@ public class HttpSourceReaderTests
     private HttpSourceReader CreateReader() =>
         new(new HttpClient(_handler) { Timeout = Timeout.InfiniteTimeSpan }, _time);
 
-    private async Task<string> ReadErrorAsync()
+    // With the handler of the product, which reads the response from a connection without a network.
+    private HttpSourceReader CreateConnectedReader(string headers, byte[] body)
     {
-        var exception = await Assert.ThrowsAsync<HttpSourceException>(() => CreateReader().ReadAsync(new Uri(Url), CancellationToken.None));
+        var handler = HttpSourceReader.CreateHandler();
+        handler.ConnectCallback = (_, _) => ValueTask.FromResult<Stream>(
+            new TestConnection([.. Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {body.Length}\r\n{headers}\r\n\r\n"), .. body]));
+        return new HttpSourceReader(new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan }, _time);
+    }
+
+    private static byte[] Compress(string text)
+    {
+        using var buffer = new MemoryStream();
+        using (var compression = new GZipStream(buffer, CompressionLevel.Optimal))
+        {
+            compression.Write(Encoding.UTF8.GetBytes(text));
+        }
+
+        return buffer.ToArray();
+    }
+
+    private async Task<string> ReadErrorAsync(HttpSourceReader? reader = null)
+    {
+        var exception = await Assert.ThrowsAsync<HttpSourceException>(() => (reader ?? CreateReader()).ReadAsync(new Uri(Url), CancellationToken.None));
         Assert.DoesNotContain("secret", exception.Message);
         return exception.Message;
     }
@@ -113,6 +135,51 @@ public class HttpSourceReaderTests
     }
 
     [Fact]
+    public async Task WhenTheHeadersAreTooLarge_ThenTheErrorDoesNotNameTheLimitOfTheBody()
+    {
+        // Arrange
+        var reader = CreateConnectedReader("X-Large: " + new string('x', 100_000), "1"u8.ToArray());
+
+        // Act & Assert
+        Assert.Equal("The headers of the answer are too large.", await ReadErrorAsync(reader));
+    }
+
+    [Fact]
+    public async Task WhenTheAnswerIsCompressed_ThenItIsReturned()
+    {
+        // Arrange
+        var reader = CreateConnectedReader("Content-Encoding: gzip", Compress("""{"power":52.5}"""));
+
+        // Act
+        using var document = await reader.ReadAsync(new Uri(Url), CancellationToken.None);
+
+        // Assert
+        Assert.Equal(52.5m, document.RootElement.GetProperty("power").GetDecimal());
+    }
+
+    [Fact]
+    public async Task WhenACompressedAnswerIsTooLarge_ThenTheLimitCountsTheDecompressedBytes()
+    {
+        // Arrange
+        var body = Compress("1" + new string(' ', MaximumBytes));
+        var reader = CreateConnectedReader("Content-Encoding: gzip", body);
+
+        // Act & Assert
+        Assert.True(body.Length < 10_000);
+        Assert.Equal("The answer is larger than 1 MB.", await ReadErrorAsync(reader));
+    }
+
+    [Fact]
+    public async Task WhenACompressedAnswerIsBroken_ThenItIsNoJson()
+    {
+        // Arrange
+        var reader = CreateConnectedReader("Content-Encoding: gzip", """{"power":52.5}"""u8.ToArray());
+
+        // Act & Assert
+        Assert.Equal("The answer is not JSON.", await ReadErrorAsync(reader));
+    }
+
+    [Fact]
     public async Task WhenThereIsNoAnswerInTime_ThenThereIsAnError()
     {
         // Arrange
@@ -197,7 +264,7 @@ public class HttpSourceReaderTests
     }
 
     [Fact]
-    public void WhenTheHandlerIsCreated_ThenItSendsNothingToAnotherHost()
+    public void WhenTheHandlerIsCreated_ThenItSendsNothingToAnotherHostAndLimitsItsConnections()
     {
         // Act
         using var handler = HttpSourceReader.CreateHandler();
@@ -206,6 +273,8 @@ public class HttpSourceReaderTests
         Assert.False(handler.AllowAutoRedirect);
         Assert.False(handler.UseProxy);
         Assert.False(handler.UseCookies);
+        Assert.Equal(TimeSpan.FromSeconds(10), handler.ConnectTimeout);
+        Assert.Equal(TimeSpan.FromMinutes(2), handler.PooledConnectionLifetime);
     }
 
     private sealed class EndlessStream(TaskCompletionSource isRead) : MemoryStream

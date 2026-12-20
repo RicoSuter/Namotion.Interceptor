@@ -9,7 +9,7 @@ public sealed record HttpSource
     [Configuration]
     public string? Url { get; init; }
 
-    /// <summary>The time between two reads, at least one second; the default is one minute when null.</summary>
+    /// <summary>The time between two reads, from one second to 30 days; the default is one minute when null.</summary>
     [Configuration]
     public TimeSpan? Interval { get; init; }
 }

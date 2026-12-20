@@ -7,10 +7,7 @@ namespace HomeBlaze.Virtual.Validation;
 /// <summary>The rules for one entry with a valid name, not for the entries below it.</summary>
 internal static class VirtualEntryChecks
 {
-    /// <summary>
-    /// Checks one entry; null when it is valid, otherwise the message of the
-    /// issue.
-    /// </summary>
+    /// <summary>Checks one entry; null when it is valid, otherwise the message of the issue.</summary>
     public static string? Check(string name, VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
     {
         // The generated properties of a subject type list every property it declares, so a new one is reserved too.

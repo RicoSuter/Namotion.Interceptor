@@ -8,6 +8,9 @@ public static class HttpSourceValidator
 {
     private static readonly TimeSpan MinimumInterval = TimeSpan.FromSeconds(1);
 
+    // A timer cannot wait longer than about 49 days.
+    private static readonly TimeSpan MaximumInterval = TimeSpan.FromDays(30);
+
     /// <summary>
     /// Gets the first issue of each invalid source, with the name of the source as <see cref="VirtualPropertyIssue.Path"/>.
     /// A message never contains the URL or a part of it.
@@ -48,6 +51,11 @@ public static class HttpSourceValidator
             return "The URL must not contain credentials.";
         }
 
-        return source.Interval < MinimumInterval ? "The interval must be at least 1 second." : null;
+        if (source.Interval < MinimumInterval)
+        {
+            return "The interval must be at least 1 second.";
+        }
+
+        return source.Interval > MaximumInterval ? "The interval must be at most 30 days." : null;
     }
 }

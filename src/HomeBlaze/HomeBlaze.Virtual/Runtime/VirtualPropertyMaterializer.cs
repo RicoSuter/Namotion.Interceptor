@@ -161,7 +161,8 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
     // The property reads the entry, which needs the property to publish, so the entry is created after it.
     private RegisteredSubjectProperty AddJson(RegisteredSubject subject, string name, VirtualProperty entry, string path)
     {
-        // The validator has checked that the entry has a data type, a source and a query that parses.
+        // The validator has checked that the entry has a data type, a source and a query that parses,
+        // so parsing it again here cannot fail.
         if (entry.Json is not { } text || entry.Source is not { } source || entry.DataType is not { } dataType ||
             !JsonQuery.TryParse(text, out var query, out _))
         {

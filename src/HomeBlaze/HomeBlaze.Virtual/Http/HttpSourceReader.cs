@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
 
@@ -9,6 +10,7 @@ namespace HomeBlaze.Virtual.Http;
 internal sealed class HttpSourceReader(HttpClient client, TimeProvider timeProvider)
 {
     private const int MaximumBytes = 1_048_576;
+    private const string NoJsonMessage = "The answer is not JSON.";
     private const string NoAnswerMessage = "No answer within 10 seconds.";
 
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
@@ -24,6 +26,7 @@ internal sealed class HttpSourceReader(HttpClient client, TimeProvider timeProvi
         AllowAutoRedirect = false,
         UseProxy = false,
         UseCookies = false,
+        AutomaticDecompression = DecompressionMethods.All,
         ConnectTimeout = RequestTimeout,
         PooledConnectionLifetime = TimeSpan.FromMinutes(2)
     };
@@ -44,7 +47,7 @@ internal sealed class HttpSourceReader(HttpClient client, TimeProvider timeProvi
                 throw new HttpSourceException(DescribeStatus(url, response));
             }
 
-            await response.Content.LoadIntoBufferAsync(MaximumBytes, cancellation.Token).ConfigureAwait(false);
+            await BufferAsync(response.Content, cancellation.Token).ConfigureAwait(false);
             return Parse(response.Content);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
@@ -55,6 +58,23 @@ internal sealed class HttpSourceReader(HttpClient client, TimeProvider timeProvi
         catch (HttpRequestException exception)
         {
             throw new HttpSourceException(DescribeFailure(exception), exception);
+        }
+    }
+
+    private static async Task BufferAsync(HttpContent content, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await content.LoadIntoBufferAsync(MaximumBytes, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException exception) when (exception.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
+        {
+            throw new HttpSourceException("The answer is larger than 1 MB.", exception);
+        }
+        catch (InvalidDataException exception)
+        {
+            // The content is not compressed as its header says.
+            throw new HttpSourceException(NoJsonMessage, exception);
         }
     }
 
@@ -73,7 +93,7 @@ internal sealed class HttpSourceReader(HttpClient client, TimeProvider timeProvi
         }
         catch (JsonException exception)
         {
-            throw new HttpSourceException("The answer is not JSON.", exception);
+            throw new HttpSourceException(NoJsonMessage, exception);
         }
     }
 
@@ -95,7 +115,7 @@ internal sealed class HttpSourceReader(HttpClient client, TimeProvider timeProvi
     // Never the message of the exception, which names the host.
     private static string DescribeFailure(HttpRequestException exception) => exception.HttpRequestError switch
     {
-        HttpRequestError.ConfigurationLimitExceeded => "The answer is larger than 1 MB.",
+        HttpRequestError.ConfigurationLimitExceeded => "The headers of the answer are too large.",
         HttpRequestError.NameResolutionError => "The connection failed, as the host name is unknown.",
         HttpRequestError.SecureConnectionError => "The connection failed, as it could not be secured.",
         HttpRequestError.ConnectionError when exception.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionRefused } =>

@@ -11,6 +11,7 @@ internal static class JsonValueConverter
     private const NumberStyles TextNumberStyles = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
     private const decimal MaxSeconds = 922337203685.4775807m;
     private const decimal MinSeconds = -922337203685.4775808m;
+    private const string NumberOutOfRangeMessage = "The number is too large or too precise.";
     private const string FirstItemHint = " Append \" | [0]\" to the query to take the first item.";
 
     public static bool TryConvert(JsonElement element, VirtualDataType dataType, out object? value, [NotNullWhen(false)] out string? error)
@@ -60,7 +61,7 @@ internal static class JsonValueConverter
                 return true;
             }
 
-            error = "The number is too large or too precise.";
+            error = NumberOutOfRangeMessage;
             return false;
         }
 
@@ -77,7 +78,10 @@ internal static class JsonValueConverter
                 return true;
             }
 
-            error = "The text is not a number. Only digits, a sign, a decimal point and an exponent are accepted.";
+            // A double has the larger range, but also takes names such as NaN.
+            error = text.AsSpan().ContainsAnyInRange('0', '9') && double.TryParse(text, TextNumberStyles, CultureInfo.InvariantCulture, out _)
+                ? NumberOutOfRangeMessage
+                : "The text is not a number. Only digits, a sign, a decimal point and an exponent are accepted.";
             return false;
         }
 
@@ -166,7 +170,7 @@ internal static class JsonValueConverter
             return false;
         }
 
-        if ( HasOffset(text) && element.TryGetDateTimeOffset(out var dateTime))
+        if (HasOffset(text) && element.TryGetDateTimeOffset(out var dateTime))
         {
             value = dateTime;
             return true;

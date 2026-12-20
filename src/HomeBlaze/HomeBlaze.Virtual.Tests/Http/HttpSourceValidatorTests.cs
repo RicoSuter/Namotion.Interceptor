@@ -18,6 +18,7 @@ public class HttpSourceValidatorTests
     [Theory]
     [InlineData("http://meter.local/status")]
     [InlineData("https://meter.local:8443/status?x=1")]
+    [InlineData(" http://meter.local/status ")]
     public void WhenTheSourceIsValid_ThenThereIsNoIssue(string url)
     {
         // Act
@@ -33,6 +34,8 @@ public class HttpSourceValidatorTests
     [InlineData("/status")]
     [InlineData("meter.local/status")]
     [InlineData("ftp://h/")]
+    [InlineData("//host/x")]
+    [InlineData("http://")]
     [InlineData("http://user:secret@h/")]
     public void WhenTheUrlIsNotUsable_ThenItIsAnIssueOfTheSourceWithoutTheUrl(string? url)
     {
@@ -58,6 +61,42 @@ public class HttpSourceValidatorTests
 
         // Assert
         Assert.Equal(new VirtualPropertyIssue("Meter", "The interval must be at least 1 second."), Assert.Single(issues));
+    }
+
+    [Fact]
+    public void WhenTheIntervalIsAboveThirtyDays_ThenItIsAnIssue()
+    {
+        // Act
+        var issues = HttpSourceValidator.Validate(Sources("Meter", new HttpSource { Url = "http://h/", Interval = TimeSpan.FromDays(30) + TimeSpan.FromTicks(1) }));
+
+        // Assert
+        Assert.Equal(new VirtualPropertyIssue("Meter", "The interval must be at most 30 days."), Assert.Single(issues));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(30)]
+    public void WhenTheIntervalIsLeftOutOrTheLongest_ThenThereIsNoIssue(int? days)
+    {
+        // Act
+        var issues = HttpSourceValidator.Validate(Sources("Meter", new HttpSource { Url = "http://h/", Interval = days is { } value ? TimeSpan.FromDays(value) : null }));
+
+        // Assert
+        Assert.Empty(issues);
+    }
+
+    [Fact]
+    public void WhenTwoNamesDifferInCaseOnly_ThenBothSourcesAreValid()
+    {
+        // Act
+        var issues = HttpSourceValidator.Validate(new Dictionary<string, HttpSource>
+        {
+            ["Meter"] = new() { Url = "http://h/1" },
+            ["meter"] = new() { Url = "http://h/2" }
+        });
+
+        // Assert
+        Assert.Empty(issues);
     }
 
     [Fact]

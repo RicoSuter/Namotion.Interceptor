@@ -14,9 +14,6 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan LongestRetryDelay = TimeSpan.FromSeconds(30);
 
-    // A timer cannot wait longer than about 49 days.
-    private static readonly TimeSpan LongestDelay = TimeSpan.FromDays(30);
-
     // Guards the fields below and the results of the entries. Start and Stop take it under the lifecycle lock, so nothing is
     // evaluated, published or logged while it is held: an observer may need the lifecycle lock itself.
     private readonly Lock _lock = new();
@@ -47,13 +44,14 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
     /// Begins anew, also while started: empties the entries and reads every valid source. Does not wait for the loops of an
     /// earlier run, which change nothing anymore.
     /// </summary>
+    /// <param name="label">Names the subject in the log, such as by its path or title.</param>
     /// <param name="sources">The sources by name; an invalid one is not read and has no state.</param>
     /// <param name="entries">The entries of all sources.</param>
-    public void Start(IReadOnlyDictionary<string, HttpSource> sources, IReadOnlyList<JsonEntry> entries)
+    public void Start(string? label, IReadOnlyDictionary<string, HttpSource> sources, IReadOnlyList<JsonEntry> entries)
     {
         // Not disposed, as a loop may use its token after the run has ended. Without a timer it holds no resources.
         var run = new CancellationTokenSource();
-        var runSources = CreateRunSources(sources, entries);
+        var runSources = CreateRunSources(label, sources, entries);
         var changedEntries = new List<JsonEntry>();
 
         lock (_lock)
@@ -70,7 +68,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
             }
         }
 
-        Publish(changedEntries);
+        Publish(label, changedEntries);
         foreach (var source in runSources)
         {
             // Without the execution context of the caller, so that a loop does not run in its transaction.
@@ -92,13 +90,11 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         }
     }
 
-    internal static TimeSpan GetDelay(TimeSpan interval, bool succeeded)
-    {
-        var longestDelay = succeeded ? LongestDelay : LongestRetryDelay;
-        return interval < longestDelay ? interval : longestDelay;
-    }
+    internal static TimeSpan GetDelay(TimeSpan interval, bool succeeded) =>
+        succeeded || interval < LongestRetryDelay ? interval : LongestRetryDelay;
 
-    private static ImmutableArray<RunSource> CreateRunSources(IReadOnlyDictionary<string, HttpSource> sources, IReadOnlyList<JsonEntry> entries)
+    private static ImmutableArray<RunSource> CreateRunSources(
+        string? label, IReadOnlyDictionary<string, HttpSource> sources, IReadOnlyList<JsonEntry> entries)
     {
         var invalidNames = HttpSourceValidator.Validate(sources).Select(issue => issue.Path).ToHashSet();
         return
@@ -107,6 +103,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
                 .Where(source => !invalidNames.Contains(source.Key))
                 .Select((source, index) => new RunSource(
                     index,
+                    label,
                     source.Key,
                     new Uri(source.Value.Url!, UriKind.Absolute),
                     source.Value.Interval ?? DefaultInterval,
@@ -126,10 +123,17 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
                     return;
                 }
 
-                // Also when the run has ended since: the next run publishes only what it changes itself.
-                LogChange(source, previousState, result.Error);
-                Publish(changedEntries);
-                NotifyChanged();
+                try
+                {
+                    // Also when the run has ended since: the next run publishes only what it changes itself.
+                    Publish(source.Label, changedEntries);
+                    NotifyChanged(source.Label);
+                    LogChange(source, previousState, result);
+                }
+                catch (Exception)
+                {
+                    // Only a logger that throws gets here, so it cannot be logged. The loop has to go on.
+                }
 
                 await Task.Delay(GetDelay(source.Interval, result.Error is null), timeProvider, run.Token).ConfigureAwait(false);
             }
@@ -155,12 +159,12 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             // Nothing awaits the loop. The message of the exception is left out, as it can contain the URL.
-            return CreateFailure(source, $"The read failed unexpectedly ({exception.GetType().Name}).");
+            return CreateFailure(source, $"The read failed unexpectedly ({exception.GetType().Name}).", exception.StackTrace);
         }
     }
 
-    private static ReadResult CreateFailure(RunSource source, string error) =>
-        new([.. source.Entries.Select(_ => JsonEntryResult.Empty)], error);
+    private static ReadResult CreateFailure(RunSource source, string error, string? stackTrace = null) =>
+        new([.. source.Entries.Select(_ => JsonEntryResult.Empty)], error, stackTrace);
 
     // Returns the state before, or null without changing anything when the run is not the current one anymore.
     private HttpSourceState? TryKeep(RunSource source, CancellationTokenSource run, ReadResult result, out List<JsonEntry> changedEntries)
@@ -189,19 +193,23 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         }
     }
 
-    private void LogChange(RunSource source, HttpSourceState previousState, string? error)
+    private void LogChange(RunSource source, HttpSourceState previousState, ReadResult result)
     {
-        if (error is not null && previousState.HasSucceeded is not false)
+        if (result.Error is null)
         {
-            logger.LogWarning("The source {Source} could not be read: {Reason}", source.Name, error);
+            if (previousState.HasSucceeded is false)
+            {
+                logger.LogInformation("The source {Source} of {Label} answers again.", source.Name, source.Label);
+            }
         }
-        else if (error is null && previousState.HasSucceeded is false)
+        else if (previousState.HasSucceeded is not false)
         {
-            logger.LogInformation("The source {Source} answers again.", source.Name);
+            var details = result.StackTrace is { } stackTrace ? Environment.NewLine + stackTrace : null;
+            logger.LogWarning("The source {Source} of {Label} could not be read: {Reason}{Details}", source.Name, source.Label, result.Error, details);
         }
     }
 
-    private void Publish(List<JsonEntry> changedEntries)
+    private void Publish(string? label, List<JsonEntry> changedEntries)
     {
         foreach (var entry in changedEntries)
         {
@@ -212,12 +220,12 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
             catch (Exception exception)
             {
                 // Thrown by an observer of the value, which must not keep the other values from publishing.
-                logger.LogError(exception, "An observer of the JSON property {Path} failed.", entry.Path);
+                logger.LogError(exception, "An observer of the JSON property {Path} of {Label} failed.", entry.Path, label);
             }
         }
     }
 
-    private void NotifyChanged()
+    private void NotifyChanged(string? label)
     {
         try
         {
@@ -226,13 +234,14 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         catch (Exception exception)
         {
             // Thrown by an observer of the status, which must not end the loop.
-            logger.LogError(exception, "The status of an HTTP subject could not be updated.");
+            logger.LogError(exception, "The status of {Label} could not be updated.", label);
         }
     }
 
     // The index is the one of its state. The entries are copied, as their list is the one of the subject.
-    private sealed record RunSource(int Index, string Name, Uri Url, TimeSpan Interval, ImmutableArray<JsonEntry> Entries);
+    private sealed record RunSource(int Index, string? Label, string Name, Uri Url, TimeSpan Interval, ImmutableArray<JsonEntry> Entries);
 
-    // One result per entry of the source. The error tells why the read failed, or is null.
-    private sealed record ReadResult(ImmutableArray<JsonEntryResult> Results, string? Error);
+    // One result per entry of the source. The error tells why the read failed, or is null; the stack trace is the one of an
+    // unexpected exception.
+    private sealed record ReadResult(ImmutableArray<JsonEntryResult> Results, string? Error, string? StackTrace = null);
 }

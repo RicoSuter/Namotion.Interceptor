@@ -17,14 +17,14 @@ public class HttpPollingTests
     // Bounds only the checks that something does not happen.
     private static readonly TimeSpan ShortTime = TimeSpan.FromMilliseconds(200);
 
-    private static TestHttpPolling CreatePowerAndSpeed()
+    private static TestHttpPolling CreatePowerAndSpeed(ILogger? logger = null)
     {
         var test = new TestHttpPolling(new Dictionary<string, VirtualProperty>
         {
             ["Power"] = Json("power"),
             ["Voltage"] = Json("voltage"),
             ["Speed"] = Json("speed", "Modem")
-        });
+        }, logger);
         test.Handler.Answer(MeterUrl, """{"power":1,"voltage":230}""");
         test.Handler.Answer(ModemUrl, """{"speed":100}""");
         return test;
@@ -47,17 +47,6 @@ public class HttpPollingTests
 
         // Assert
         Assert.Equal(TimeSpan.FromSeconds(expected), delay);
-    }
-
-    [Fact]
-    public void WhenTheIntervalIsLongerThanATimerCanWait_ThenTheDelayIsShorter()
-    {
-        // Act
-        var delay = HttpPolling.GetDelay(TimeSpan.MaxValue, succeeded: true);
-
-        // Assert
-        Assert.False(Task.Delay(delay, new CancellationToken(canceled: true)).IsFaulted);
-        Assert.Equal(TimeSpan.FromDays(30), delay);
     }
 
     [Fact]
@@ -189,6 +178,7 @@ public class HttpPollingTests
         Assert.Equal(new HttpSourceState("Meter", true, null, test.Time.Start + Minute), test.GetState("Meter"));
         Assert.Equal([LogLevel.Warning, LogLevel.Information], test.Logger.Entries.Select(entry => entry.Level));
         Assert.All(test.Logger.Entries, entry => Assert.Contains("Meter", entry.Message));
+        Assert.All(test.Logger.Entries, entry => Assert.Contains(Label, entry.Message));
         Assert.Contains("The server answered 500.", test.Logger.Warnings.Single());
         Assert.All(test.Logger.Entries, entry => Assert.DoesNotContain("meter.local", entry.Message));
     }
@@ -363,7 +353,33 @@ public class HttpPollingTests
         Assert.Equal(
             ["The observer failed.", "The status failed.", "The observer failed.", "The status failed."],
             test.Logger.Entries.Where(entry => entry.Level == LogLevel.Error).Select(entry => entry.Exception!.Message));
+        Assert.All(test.Logger.Entries, entry => Assert.Contains(Label, entry.Message));
         Assert.True(test.GetState("Meter").HasSucceeded);
+    }
+
+    [Fact]
+    public async Task WhenTheLoggerThrows_ThenTheValuesArePublishedAndTheLoopGoesOn()
+    {
+        // Arrange
+        using var test = CreatePowerAndSpeed(new ThrowingLogger());
+        var powers = new ConcurrentQueue<object?>();
+        using var subscription = test.Observe("Power", powers.Enqueue);
+        var changes = 0;
+        test.Polling.Changed = () => Interlocked.Increment(ref changes);
+        test.Start("Meter");
+        await test.WaitForReadsAsync(1);
+        test.Handler.Answer(MeterUrl, "", HttpStatusCode.InternalServerError);
+
+        // Act
+        test.Time.Advance(Minute);
+        await test.WaitForReadsAsync(2);
+        test.Handler.Answer(MeterUrl, """{"power":2}""");
+        test.Time.Advance(RetryDelay);
+        await test.WaitForReadsAsync(3);
+
+        // Assert
+        Assert.Equal([1m, null, 2m], powers);
+        Assert.Equal(3, Volatile.Read(ref changes));
     }
 
     [Fact]
@@ -403,7 +419,10 @@ public class HttpPollingTests
 
         // Assert
         Assert.Equal((false, "The read failed unexpectedly (InvalidOperationException)."), (failedState.HasSucceeded, failedState.Error));
-        Assert.DoesNotContain("meter.local", Assert.Single(test.Logger.Warnings));
+        var warning = Assert.Single(test.Logger.Warnings);
+        Assert.DoesNotContain("meter.local", warning);
+        Assert.Contains($"   at {typeof(HttpPollingTests).FullName}", warning);
+        Assert.All(test.Logger.Entries, entry => Assert.Null(entry.Exception));
         Assert.Equal(1m, test.Read("Power"));
     }
 
@@ -456,5 +475,15 @@ public class HttpPollingTests
 
         // Assert
         Assert.Empty(test.Polling.States);
+    }
+
+    private sealed class ThrowingLogger : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            throw new InvalidOperationException("The logger failed.");
     }
 }

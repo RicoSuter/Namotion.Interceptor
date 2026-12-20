@@ -435,6 +435,7 @@ public class VirtualPropertyValidatorTests
         { Json(source: null), "A JSON entry needs a source." },
         { Json(source: " "), "A JSON entry needs a source." },
         { Json(source: "Unknown"), "There is no source named Unknown." },
+        { Json(source: "meter"), "There is no source named meter." },
         { Valid with { Source = "Meter" }, "Only a JSON entry has a source." },
         { new() { Source = "Meter", Properties = new Dictionary<string, VirtualProperty>() }, "Only a JSON entry has a source." },
         { Json() with { Expression = "1" }, "An entry has exactly one of expression, path, integral, json or properties." },
@@ -451,6 +452,19 @@ public class VirtualPropertyValidatorTests
 
         // Assert
         Assert.Equal(message, Assert.Single(issues).Message);
+    }
+
+    [Fact]
+    public void WhenThereAreNoSources_ThenAJsonEntryIsAnIssue()
+    {
+        // Arrange
+        var entries = new VirtualEntries(new Dictionary<string, VirtualProperty> { ["A"] = Json() }, HttpRules with { SourceNames = [] });
+
+        // Act
+        var issues = VirtualPropertyValidator.Validate(entries);
+
+        // Assert
+        Assert.Equal("There is no source named Meter.", Assert.Single(issues).Message);
     }
 
     [Fact]
