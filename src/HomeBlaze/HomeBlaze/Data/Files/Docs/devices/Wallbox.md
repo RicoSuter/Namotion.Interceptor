@@ -49,8 +49,8 @@ Setting the limit does not resume a paused session. The limit is kept in the con
 | `ChargerStatus` | - | Detailed charger status (Ready, Charging, Paused, etc.) |
 | `IsPluggedIn` | - | Whether a vehicle is plugged in |
 | `IsCharging` | - | Whether actively charging |
-| `IsPaused` | - | Whether charging is paused, null when unknown, for example while the charger is locked or offline |
-| `ControlStatus` | - | Whether the charger follows commands: `Available`, `WaitingForPower` (power sharing or power boost leaves nothing), `SelfControlled` (Eco-Smart or a schedule), `Locked`, `Updating` or `Error`; null when unknown |
+| `IsPaused` | - | Whether charging is paused, null when unknown, for example while the charger is locked or offline, or the cloud cannot be reached |
+| `ControlStatus` | - | Whether the charger follows commands: `Available`, `WaitingForPower` (power sharing or power boost leaves nothing), `SelfControlled` (Eco-Smart or a schedule), `Locked`, `Updating` or `Error`; null when unknown, also while the cloud cannot be reached |
 | `ChargingPower` | Watt | Current charging power |
 | `ChargingCurrent` | Ampere | Actual charging current (estimated from power/phases) |
 | `MinimumAvailableChargingCurrent` | Ampere | Lowest current that the charger can offer a vehicle, always 6 A |

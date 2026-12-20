@@ -8,6 +8,20 @@ namespace Namotion.Devices.Wallbox.Tests;
 
 public class WallboxChargerControlStateTests
 {
+    [Fact]
+    public void WhenTheChargerIsNotConnected_ThenWhetherItIsPausedAndFollowsCommandsIsUnknown()
+    {
+        // Arrange
+        var charger = CreateCharger();
+        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 182 });
+
+        // Act: as after a poll that failed, which keeps the last status.
+        charger.IsConnected = false;
+
+        // Assert
+        Assert.Equal((null, null), (charger.IsPaused, charger.ControlStatus));
+    }
+
     [Theory]
     [InlineData(0, null, null)]
     [InlineData(999, null, null)]

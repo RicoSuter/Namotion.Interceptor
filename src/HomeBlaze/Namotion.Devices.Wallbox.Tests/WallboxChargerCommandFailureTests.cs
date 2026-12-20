@@ -24,6 +24,20 @@ public class WallboxChargerCommandFailureTests
     }
 
     [Theory]
+    [InlineData("{}")]
+    [InlineData("<html></html>")]
+    [InlineData("""{"data":{"attributes":{"token":"test-token","ttl":"soon"}}}""")]
+    public async Task WhenTheSignInAnswersWithAnUnexpectedBody_ThenTheCommandThrowsInvalidOperation(string body)
+    {
+        // Arrange
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(Status);
+        charger.SetClient(new WallboxClient(new StubHttpClientFactory(new StubHandler(_ => body)), "user@example.com", "password"));
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => charger.PauseChargingAsync(CancellationToken.None));
+    }
+
+    [Theory]
     [InlineData("pause")]
     [InlineData("resume")]
     [InlineData("current")]

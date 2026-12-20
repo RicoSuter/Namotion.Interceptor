@@ -304,7 +304,19 @@ public class WallboxClient
 
     private void ApplyAuthResponse(string responseBody)
     {
-        var jsonDocument = JsonDocument.Parse(responseBody);
+        try
+        {
+            ApplyAuthAttributes(responseBody);
+        }
+        catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            throw new InvalidOperationException("The Wallbox cloud answered the sign-in with an unexpected body.", exception);
+        }
+    }
+
+    private void ApplyAuthAttributes(string responseBody)
+    {
+        using var jsonDocument = JsonDocument.Parse(responseBody);
         var attributes = jsonDocument.RootElement.GetProperty("data").GetProperty("attributes");
 
         // Wallbox API returns TTL as an absolute Unix timestamp in milliseconds

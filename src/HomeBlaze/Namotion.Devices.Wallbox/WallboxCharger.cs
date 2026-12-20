@@ -161,7 +161,7 @@ public partial class WallboxCharger : BackgroundService,
     [Derived]
     [State("Paused", IsDiscrete = true, Position = 17)]
     [Category("Charging")]
-    public bool? IsPaused => ChargerStatus switch
+    public bool? IsPaused => !IsConnected ? null : ChargerStatus switch
     {
         WallboxChargerStatus.Paused => true,
 
@@ -174,7 +174,7 @@ public partial class WallboxCharger : BackgroundService,
     [Derived]
     [State(IsDiscrete = true, Position = 18)]
     [Category("Charging")]
-    public VehicleChargerControlStatus? ControlStatus => ChargerStatus switch
+    public VehicleChargerControlStatus? ControlStatus => !IsConnected ? null : ChargerStatus switch
     {
         WallboxChargerStatus.Unknown or WallboxChargerStatus.Disconnected => null,
 
@@ -382,7 +382,7 @@ public partial class WallboxCharger : BackgroundService,
 
         try
         {
-            await ReadStatusAsync(client, cancellationToken);
+            await ReadStatusAsync(client, serialNumber, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -398,7 +398,7 @@ public partial class WallboxCharger : BackgroundService,
         if (client is not null)
         {
             await send(client, serialNumber);
-            await ReadStatusAsync(client, cancellationToken);
+            await ReadStatusAsync(client, serialNumber, cancellationToken);
         }
     }, requiresAnswer: false, cancellationToken);
 
@@ -681,23 +681,24 @@ public partial class WallboxCharger : BackgroundService,
     {
         WallboxClient? client = null;
         ChargerStatusResponse? status = null;
+        var serialNumber = string.Empty;
         await RunRequestAsync(async current =>
         {
             client = current;
-            status = current is null ? null : await ReadStatusAsync(current, cancellationToken);
+            serialNumber = SerialNumber;
+            status = current is null ? null : await ReadStatusAsync(current, serialNumber, cancellationToken);
         }, cancellationToken);
 
         // Not while the request lock is held, because it can take long and a command must not wait for it.
         if (client is not null && status?.ConfigData is { GroupId: > 0, ChargerId: > 0 } configuration)
         {
-            await ReadSessionsAsync(client, configuration, status, cancellationToken);
+            await ReadSessionsAsync(client, serialNumber, configuration, status, cancellationToken);
         }
     }
 
     // The caller holds the request lock. Returns null when the charger was changed meanwhile.
-    private async Task<ChargerStatusResponse?> ReadStatusAsync(WallboxClient client, CancellationToken cancellationToken)
+    private async Task<ChargerStatusResponse?> ReadStatusAsync(WallboxClient client, string serialNumber, CancellationToken cancellationToken)
     {
-        var serialNumber = SerialNumber;
         lock (_requestedSerialNumberLock)
         {
             _requestedSerialNumber = serialNumber;
@@ -742,9 +743,8 @@ public partial class WallboxCharger : BackgroundService,
     // and cached for the service lifetime. Only the current year is re-fetched
     // every 30 min. Session energy values are in Wh.
     private async Task ReadSessionsAsync(
-        WallboxClient client, ChargerConfiguration configuration, ChargerStatusResponse status, CancellationToken cancellationToken)
+        WallboxClient client, string serialNumber, ChargerConfiguration configuration, ChargerStatusResponse status, CancellationToken cancellationToken)
     {
-        var serialNumber = SerialNumber;
         if (_sessionsSerialNumber != serialNumber)
         {
             _sessionsSerialNumber = serialNumber;
@@ -843,6 +843,8 @@ public partial class WallboxCharger : BackgroundService,
         _statusSerialNumber = null;
         LastUpdated = null;
         ApplyStatus(new ChargerStatusResponse());
+        ChargerStatus = WallboxChargerStatus.Unknown;
+        ChargingCurrent = null;
         StatusMessage = null;
         TotalConsumedEnergy = null;
     }

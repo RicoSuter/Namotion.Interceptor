@@ -1,3 +1,4 @@
+using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
 
@@ -122,6 +123,49 @@ public class WallboxChargerRequestOrderTests
         Assert.Equal(
             (null, false, null, null, null, null),
             (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn, charger.IsPaused, charger.ChargingCurrentLimit, charger.TotalConsumedEnergy));
+        Assert.Equal((WallboxChargerStatus.Unknown, null), (charger.ChargerStatus, charger.ChargingCurrent));
+    }
+
+    [Fact]
+    public async Task WhenTheSerialNumberChangesAndBackWhileAStatusIsRead_ThenThatStatusIsNotShown()
+    {
+        // Arrange
+        var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (charger, _) = TestCharger.Create(() => status.Task);
+        var poll = charger.PollAsync(CancellationToken.None);
+
+        // Act: the status was requested before the change, so it can be older than what was configured in between.
+        charger.SerialNumber = "670000";
+        charger.SerialNumber = TestCharger.SerialNumber;
+        status.SetResult("""{"status_id":194}""");
+        await poll;
+
+        // Assert
+        Assert.Equal((null, null), (charger.LastUpdated, charger.IsPluggedIn));
+    }
+
+    [Fact]
+    public async Task WhenTheSerialNumberChangesBeforeTheSessionsAreRead_ThenTheyStayWithTheFormerCharger()
+    {
+        // Arrange: the sessions of the first poll belong to the former charger, the later ones to the new one.
+        var years = DateTimeOffset.UtcNow.Year - 2019 + 1;
+        var sessionReads = 0;
+        var (charger, _) = TestCharger.Create(
+            () => Task.FromResult("""{"status_id":194,"config_data":{"group_id":1,"charger_id":2}}"""),
+            () => Task.FromResult(++sessionReads <= years ? """{"data":[{"attributes":{"energy":1000}}]}""" : """{"data":[{"attributes":{"energy":5000}}]}"""));
+        var serialNumberSwitch = SerialNumberSwitch.Attach(charger, "670000", read: 2);
+
+        // Act
+        await charger.PollAsync(CancellationToken.None);
+        if (!serialNumberSwitch.IsSwitched)
+        {
+            charger.SerialNumber = "670000";
+        }
+
+        await charger.PollAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(years * 5000m, charger.TotalConsumedEnergy);
     }
 
     [Theory]
