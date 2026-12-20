@@ -103,7 +103,7 @@ namespace Namotion.Devices.Tesla
     }
     [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class TeslaChargeState : HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class TeslaChargeState : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         [HomeBlaze.Abstractions.Attributes.State(Position=18, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.WattHour)]
         public decimal? AddedEnergy { get; }
@@ -177,6 +177,8 @@ namespace Namotion.Devices.Tesla
         public bool? IsSuperchargerSessionFromTripPlanner { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=36)]
         public bool? IsTripCharging { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=52)]
+        public System.DateTimeOffset? LastUpdated { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=6, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         public decimal? MaximumChargeLimit { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=51, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]

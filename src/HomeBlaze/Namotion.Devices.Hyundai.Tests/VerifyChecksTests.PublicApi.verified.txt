@@ -75,7 +75,7 @@ namespace Namotion.Devices.Hyundai
     }
     [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class BluelinkChargeState : HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingController, HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class BluelinkChargeState : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingController, HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         [HomeBlaze.Abstractions.Attributes.State(Position=1, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         public decimal? BatteryLevel { get; }
@@ -94,6 +94,8 @@ namespace Namotion.Devices.Hyundai
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=2)]
         [System.ComponentModel.Category("")]
         public bool? IsPluggedIn { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=10)]
+        public System.DateTimeOffset? LastUpdated { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=9, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("")]

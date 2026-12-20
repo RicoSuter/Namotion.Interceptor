@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices.Vehicles;
 using Namotion.Devices.Hyundai.Mapping;
 using Namotion.Interceptor;
@@ -12,7 +13,7 @@ namespace Namotion.Devices.Hyundai;
 /// <summary>The battery, range and charging of a Bluelink vehicle.</summary>
 [ExcludeFromCreation]
 [InterceptorSubject]
-public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargingController, ITitleProvider, IIconProvider
+public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargingController, ILastUpdatedProvider, ITitleProvider, IIconProvider
 {
     private readonly BluelinkVehicle _vehicle;
 
@@ -27,6 +28,7 @@ public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargi
         FastChargeLimit = null;
         RemainingChargingTime = null;
         Range = null;
+        LastUpdated = null;
     }
 
     public string Title => "Charge";
@@ -58,6 +60,9 @@ public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargi
     [Category("")]
     [State(Unit = StateUnit.Watt, Position = 9)]
     public decimal? MaximumChargingPower => null;
+
+    /// <summary>The time of the latest measurement of the battery level, also when it has not changed, and of the plug; null while no status had a time.</summary>
+    [State(Position = 10)] public partial DateTimeOffset? LastUpdated { get; internal set; }
 
     [Derived]
     [PropertyAttribute("StartCharging", KnownAttributes.IsEnabled)]
@@ -139,5 +144,12 @@ public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargi
         FastChargeLimit = status.FastChargeLimit;
         RemainingChargingTime = status.RemainingChargingTime;
         Range = status.Range;
+
+        // Last, so that a reader that reads this time first never gets an old level or plug with a new time.
+        // A status without a time can be of any age, so it confirms no level.
+        if (status is { BatteryLevel: not null, Time: { } measured })
+        {
+            LastUpdated = measured;
+        }
     }
 }

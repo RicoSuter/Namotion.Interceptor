@@ -2,6 +2,7 @@ using System.ComponentModel;
 using CarServer;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices.Vehicles;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Tesla.Client.Dto;
@@ -16,7 +17,7 @@ namespace Namotion.Devices.Tesla;
 /// </summary>
 [ExcludeFromCreation]
 [InterceptorSubject]
-public partial class TeslaChargeState : IVehicleChargingState, ITitleProvider, IIconProvider
+public partial class TeslaChargeState : IVehicleChargingState, ILastUpdatedProvider, ITitleProvider, IIconProvider
 {
     private const decimal MinimumChargerVoltage = 2m;
 
@@ -158,6 +159,9 @@ public partial class TeslaChargeState : IVehicleChargingState, ITitleProvider, I
     [State(Unit = StateUnit.Watt, Position = 51)]
     public decimal? MaximumChargingPower => ChargerVoltage * GetMaximumChargingCurrent() * GetChargingPhases();
 
+    /// <summary>The time of the latest measurement of the battery level, also when it has not changed, and of the charging state; null while the charge data had no time.</summary>
+    [State(Position = 52)] public partial DateTimeOffset? LastUpdated { get; internal set; }
+
     internal TeslaChargeState(ILogger logger)
     {
         _logger = logger;
@@ -206,6 +210,7 @@ public partial class TeslaChargeState : IVehicleChargingState, ITitleProvider, I
         OffPeakChargingDays = null;
         OffPeakChargingEndTime = null;
         PreconditioningDays = null;
+        LastUpdated = null;
     }
 
     internal void Update(TeslaChargeStateDto dto)
@@ -220,6 +225,11 @@ public partial class TeslaChargeState : IVehicleChargingState, ITitleProvider, I
         UpdatePowerFromJson(dto);
         UpdateChargerFromJson(dto);
         UpdateScheduleFromJson(dto);
+
+        if (dto.BatteryLevel is not null)
+        {
+            WriteLastUpdated(measured);
+        }
     }
 
     internal void Update(ChargeState proto)
@@ -236,6 +246,21 @@ public partial class TeslaChargeState : IVehicleChargingState, ITitleProvider, I
         UpdateChargerFromProtobuf(proto);
         UpdateScheduleFromProtobuf(proto);
         UpdateScheduleDaysFromProtobuf(proto);
+
+        // A value that the snapshot does not carry keeps its old state, which the new time would not describe.
+        if (proto.ChargingState is not null && proto.OptionalBatteryLevelCase != ChargeState.OptionalBatteryLevelOneofCase.None)
+        {
+            WriteLastUpdated(measured);
+        }
+    }
+
+    // Last, so that a reader that reads this time first never gets an old level or plug with a new time.
+    private void WriteLastUpdated(DateTimeOffset? measured)
+    {
+        if (measured > DateTimeOffset.UnixEpoch)
+        {
+            LastUpdated = measured;
+        }
     }
 
     private void UpdateBatteryFromJson(TeslaChargeStateDto dto, DateTimeOffset? measured)

@@ -83,6 +83,54 @@ public class BluelinkVehicleTests
     }
 
     [Fact]
+    public void WhenALaterStatusHasTheSameLevel_ThenLastUpdatedOfTheChargeIsTheLaterTime()
+    {
+        // Arrange
+        var (vehicle, _) = CreateTracked();
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m, Time = ReadTime.AddHours(-2) }, ReadTime);
+
+        // Act
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m, Time = ReadTime.AddHours(-1) }, ReadTime);
+
+        // Assert
+        Assert.Equal(ReadTime.AddHours(-1), vehicle.Charge.LastUpdated);
+    }
+
+    [Fact]
+    public void WhenLastUpdatedOfTheChargeChanges_ThenTheLevelAndThePlugAreAlreadyNew()
+    {
+        // Arrange
+        var (vehicle, _) = CreateTracked();
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m, IsPluggedIn = false, Time = ReadTime.AddHours(-2) }, ReadTime);
+        var seen = new List<(decimal?, bool?)>();
+        vehicle.Charge.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(BluelinkChargeState.LastUpdated)) seen.Add((vehicle.Charge.BatteryLevel, vehicle.Charge.IsPluggedIn));
+        };
+
+        // Act
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.4m, IsPluggedIn = true, Time = ReadTime.AddHours(-1) }, ReadTime);
+
+        // Assert
+        Assert.Equal([(0.4m, true)], seen);
+    }
+
+    [Fact]
+    public void WhenStatusHasNoTimeOrNoBatteryLevel_ThenLastUpdatedOfTheChargeStays()
+    {
+        // Arrange
+        var (vehicle, _) = CreateTracked();
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m, Time = ReadTime.AddHours(-2) }, ReadTime);
+
+        // Act
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m }, ReadTime);
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { Time = ReadTime.AddHours(-1) }, ReadTime);
+
+        // Assert
+        Assert.Equal(ReadTime.AddHours(-2), vehicle.Charge.LastUpdated);
+    }
+
+    [Fact]
     public void WhenStatusIsApplied_ThenVehicleAndChildrenAreUpdated()
     {
         // Arrange

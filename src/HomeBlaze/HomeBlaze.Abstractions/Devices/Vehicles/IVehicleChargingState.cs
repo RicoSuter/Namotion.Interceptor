@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices.Energy;
 
 namespace HomeBlaze.Abstractions.Devices.Vehicles;
@@ -9,6 +10,9 @@ namespace HomeBlaze.Abstractions.Devices.Vehicles;
 /// </summary>
 /// <remarks>
 /// The write timestamp of <c>BatteryLevel</c> is the time at which the vehicle first measured the current level, when the vehicle reports a time. A later reading with the same level does not change it.
+/// An implementation that knows the time of every reading also implements <see cref="ILastUpdatedProvider"/>. Its <c>LastUpdated</c> is the time of the latest
+/// measurement of the level, also when the level has not changed, and of <c>IsPluggedIn</c>. It is written after both, so read it first. The latest reading of the level has the later of
+/// the two times.
 /// </remarks>
 [SubjectAbstraction]
 [Description("Reports the charging state of a vehicle: plug, charging, power, battery level, charge limit, remaining time and range.")]

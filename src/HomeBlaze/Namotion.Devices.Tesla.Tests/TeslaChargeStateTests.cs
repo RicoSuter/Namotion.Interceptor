@@ -109,6 +109,111 @@ public class TeslaChargeStateTests
     }
 
     [Fact]
+    public void WhenALaterReadingHasTheSameLevel_ThenLastUpdatedIsTheLaterTime()
+    {
+        // Arrange
+        var charge = CreateTracked();
+        var measured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
+        charge.Update(new TeslaChargeStateDto { BatteryLevel = 65, Timestamp = FixtureLoader.FixtureTimestamp });
+
+        // Act
+        charge.Update(VehicleDataBuilder.Create(measured.AddHours(3)).ChargeState);
+
+        // Assert
+        Assert.Equal(0.65m, charge.BatteryLevel);
+        Assert.Equal(measured.AddHours(3), charge.LastUpdated);
+    }
+
+    [Fact]
+    public void WhenAnOlderSnapshotArrives_ThenLastUpdatedStays()
+    {
+        // Arrange
+        var charge = CreateTracked();
+        var measured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
+        charge.Update(new TeslaChargeStateDto { BatteryLevel = 65, Timestamp = FixtureLoader.FixtureTimestamp });
+
+        // Act
+        charge.Update(VehicleDataBuilder.Create(measured.AddHours(-3)).ChargeState);
+
+        // Assert
+        Assert.Equal(measured, charge.LastUpdated);
+    }
+
+    [Theory]
+    [InlineData(false)] // no timestamp in the snapshot
+    [InlineData(true)] // an empty timestamp, which reads as the epoch
+    public void WhenTheChargeDataHasNoTime_ThenLastUpdatedStays(bool hasEmptyTimestamp)
+    {
+        // Arrange
+        var charge = CreateTracked();
+        var snapshot = VehicleDataBuilder.Create(DateTimeOffset.UtcNow);
+        snapshot.ChargeState.Timestamp = hasEmptyTimestamp ? new Timestamp() : null;
+
+        // Act
+        charge.Update(snapshot.ChargeState);
+
+        // Assert
+        Assert.Equal(0.65m, charge.BatteryLevel);
+        Assert.Null(charge.LastUpdated);
+    }
+
+    [Fact]
+    public void WhenTheSnapshotHasNoChargingState_ThenLastUpdatedStays()
+    {
+        // Arrange
+        var charge = CreateTracked();
+        var measured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
+        charge.Update(new TeslaChargeStateDto { BatteryLevel = 65, ChargingState = "Disconnected", Timestamp = FixtureLoader.FixtureTimestamp });
+        var snapshot = VehicleDataBuilder.Create(measured.AddHours(3));
+        snapshot.ChargeState.ChargingState = null;
+
+        // Act
+        charge.Update(snapshot.ChargeState);
+
+        // Assert
+        Assert.False(charge.IsPluggedIn);
+        Assert.Equal(measured, charge.LastUpdated);
+    }
+
+    [Fact]
+    public void WhenLastUpdatedChanges_ThenTheLevelAndThePlugAreAlreadyNew()
+    {
+        // Arrange
+        var charge = CreateTracked();
+        var measured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
+        charge.Update(new TeslaChargeStateDto { BatteryLevel = 40, ChargingState = "Disconnected", Timestamp = FixtureLoader.FixtureTimestamp });
+        var seen = new List<(decimal?, bool?)>();
+        charge.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(TeslaChargeState.LastUpdated)) seen.Add((charge.BatteryLevel, charge.IsPluggedIn));
+        };
+
+        // Act
+        charge.Update(VehicleDataBuilder.Create(measured.AddHours(3)).ChargeState);
+
+        // Assert
+        Assert.Equal([(0.65m, true)], seen);
+    }
+
+    [Fact]
+    public void WhenTheChargeDataHasNoBatteryLevel_ThenLastUpdatedStays()
+    {
+        // Arrange
+        var charge = CreateTracked();
+        var measured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
+        charge.Update(new TeslaChargeStateDto { BatteryLevel = 65, Timestamp = FixtureLoader.FixtureTimestamp });
+        var snapshot = VehicleDataBuilder.Create(measured.AddHours(3));
+        snapshot.ChargeState.ClearBatteryLevel();
+
+        // Act
+        charge.Update(snapshot.ChargeState);
+
+        // Assert
+        Assert.Equal(0.65m, charge.BatteryLevel);
+        Assert.Equal(measured, charge.LastUpdated);
+    }
+
+    [Fact]
     public void WhenFixtureIsApplied_ThenValuesAreConverted()
     {
         // Act

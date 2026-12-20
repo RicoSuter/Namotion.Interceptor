@@ -102,7 +102,7 @@ All readings are `null` until the vehicle reported them. Percentages are fractio
 |---------|------------|
 | `TeslaAccount` | `IConfigurable`, `IMonitoredService`, `IAuthenticatedSubject`, `ITitleProvider`, `IIconProvider` |
 | `TeslaVehicle` | `IElectricVehicle` (with `IVehicle`), `IDeviceInfo`, `ISoftwareState`, `IConnectionState`, `ILastUpdatedProvider`, `ITitleProvider`, `IIconProvider` |
-| `TeslaChargeState` | `IVehicleChargingState` (with `IChargingState`, `IBatteryState`), `ITitleProvider`, `IIconProvider` |
+| `TeslaChargeState` | `IVehicleChargingState` (with `IChargingState`, `IBatteryState`), `ILastUpdatedProvider`, `ITitleProvider`, `IIconProvider` |
 | `TeslaClimateState` | `IVehicleClimateState`, `ITitleProvider`, `IIconProvider` |
 | `TeslaVehicleBody` | `IDoorLockState`, `ITitleProvider`, `IIconProvider` |
 | `TeslaMedia` | `IMediaTrackState`, `IVolumeState`, `ITitleProvider`, `IIconProvider` |
@@ -169,6 +169,7 @@ The title is the name set in the vehicle, else the display name of the account, 
 | `IsTripCharging`, `IsSuperchargerSessionFromTripPlanner` | | Trip charging |
 | `IsChargeEnabled`, `IsChargeEnabledByUser`, `MaximumRangeChargeCounter` | | Further flags of the charge state |
 | `EstimatedBatteryCapacity` | Wh | Derived estimate of the battery capacity from a charging session, `null` for short sessions |
+| `LastUpdated` | | Time of the latest measurement of `BatteryLevel`, also when the level has not changed. The `LastUpdated` of the vehicle can be newer, because it covers all its data. |
 
 ### Climate
 

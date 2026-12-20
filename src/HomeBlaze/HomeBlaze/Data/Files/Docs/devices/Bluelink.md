@@ -97,7 +97,7 @@ All readings are `null` until the vehicle reported them. Percentages are fractio
 |---------|------------|
 | `BluelinkAccount` | `IConfigurable`, `IMonitoredService`, `IAuthenticatedSubject`, `ITitleProvider`, `IIconProvider` |
 | `BluelinkVehicle` | `IElectricVehicle` (with `IVehicle`), `IDeviceInfo`, `ILastUpdatedProvider`, `ITitleProvider`, `IIconProvider` |
-| `BluelinkChargeState` | `IVehicleChargingState` (with `IChargingState`, `IBatteryState`), `IVehicleChargingController`, `ITitleProvider`, `IIconProvider` |
+| `BluelinkChargeState` | `IVehicleChargingState` (with `IChargingState`, `IBatteryState`), `IVehicleChargingController`, `ILastUpdatedProvider`, `ITitleProvider`, `IIconProvider` |
 | `BluelinkClimateState` | `IVehicleClimateState`, `IVehicleClimateController`, `ITitleProvider`, `IIconProvider` |
 | `BluelinkVehicleBody` | `IDoorLockState`, `ITitleProvider`, `IIconProvider` |
 
@@ -146,6 +146,7 @@ The title is the nickname, else the model (or "Hyundai" without one), a colon an
 | `RemainingChargingTime` | TimeSpan | Time until the charge limit, only while charging |
 | `Range` | km | Estimated range; a range that the vehicle reports in miles is converted, and an invalid reading or an unknown unit is `null` |
 | `MaximumChargingPower` | W | Always `null`; the API does not report it |
+| `LastUpdated` | | Time of the latest measurement of `BatteryLevel`, also when the level has not changed; a status without a time does not change it |
 
 ### Climate
 
