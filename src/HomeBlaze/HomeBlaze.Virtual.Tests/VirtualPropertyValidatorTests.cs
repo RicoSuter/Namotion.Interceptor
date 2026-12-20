@@ -38,6 +38,28 @@ public class VirtualPropertyValidatorTests
         Assert.Empty(issues);
     }
 
+    public static TheoryData<VirtualProperty?, string> NullEntries => new()
+    {
+        { null, "Power" },
+        { new VirtualProperty { Properties = new Dictionary<string, VirtualProperty> { ["Inner"] = null! } }, "Power/Inner" },
+        { Valid with { Attributes = new Dictionary<string, VirtualProperty> { ["Maximum"] = null! } }, "Power@Maximum" }
+    };
+
+    [Theory]
+    [MemberData(nameof(NullEntries))]
+    public void WhenAnEntryIsNull_ThenItIsAnIssueLikeAnEntryWithoutAKind(VirtualProperty? entry, string path)
+    {
+        // Arrange
+        var properties = new Dictionary<string, VirtualProperty> { ["Power"] = entry! };
+        var otherSubjects = new Dictionary<string, VirtualEntries> { ["/Other"] = Entries(properties) };
+
+        // Act
+        var issues = Validate(properties, "/Solar", otherSubjects);
+
+        // Assert
+        Assert.Equal(new VirtualPropertyIssue(path, "An entry has exactly one of expression, path, integral, json or properties."), Assert.Single(issues));
+    }
+
     [Theory]
     [InlineData("1abc")]
     [InlineData("a-b")]

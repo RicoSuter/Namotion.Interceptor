@@ -312,6 +312,27 @@ public class VirtualSubjectTests
     }
 
     [Fact]
+    public void WhenEntriesAreNull_ThenTheyAreSkippedAndTheOthersApply()
+    {
+        // Arrange
+        var graph = new VirtualTestGraph();
+
+        // Act
+        var solar = AddSolar(graph,
+            ("Null", null!),
+            ("Pv", new VirtualProperty { Properties = Entries(("Null", null!), ("Good", Expression("1"))) }),
+            ("Power", Expression("2") with { Attributes = Entries(("Null", null!), ("Good", Expression("3"))) }));
+
+        // Assert
+        const string message = "An entry has exactly one of expression, path, integral, json or properties.";
+        Assert.Equal(ServiceStatus.Error, solar.Status);
+        Assert.Equal($"Null: {message}; Pv/Null: {message}; Power@Null: {message}", solar.StatusMessage);
+        Assert.Null(solar.TryGetRegisteredProperty("Null"));
+        Assert.Equal(1m, VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Pv/Good", graph.Root)?.GetValue());
+        Assert.Equal(3m, VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Power@Good", graph.Root)?.GetValue());
+    }
+
+    [Fact]
     public void WhenAnEntryIsNamedAfterADeclaredProperty_ThenItIsSkippedAndTheStatusReportsIt()
     {
         // Arrange

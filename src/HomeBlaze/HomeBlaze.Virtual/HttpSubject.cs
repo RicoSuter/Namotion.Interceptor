@@ -128,9 +128,17 @@ public partial class HttpSubject :
     private void UpdateStatus()
     {
         var status = _sourceHost.GetStatus(_entryHost.Issues, _entryHost.Waiting);
-        IsConnected = status.IsConnected;
-        Status = status.Status;
-        LastUpdated = status.LastUpdated;
         StatusMessage = status.Message;
+        LastUpdated = status.LastUpdated;
+
+        // Connected is written before a better status and after a worse one, as an observer would otherwise see a subject
+        // that runs without all of its sources, such as by a yellow icon, when its only source fails.
+        if (status.IsConnected)
+        {
+            IsConnected = true;
+        }
+
+        Status = status.Status;
+        IsConnected = status.IsConnected;
     }
 }

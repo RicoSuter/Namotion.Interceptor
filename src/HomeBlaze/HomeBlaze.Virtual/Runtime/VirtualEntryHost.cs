@@ -30,7 +30,10 @@ internal sealed class VirtualEntryHost
         };
     }
 
-    /// <summary>Names the subject in logs: its path when it attached, otherwise its title. Set by <see cref="Attach"/>.</summary>
+    /// <summary>
+    /// Names the subject within a sentence of a log: its path when it attached, otherwise its title. Set by
+    /// <see cref="Attach"/>.
+    /// </summary>
     public string Label { get; private set; } = "";
 
     /// <summary>What is wrong with the entries, one issue after the other, or null when nothing is.</summary>
@@ -49,10 +52,9 @@ internal sealed class VirtualEntryHost
     public bool Attach()
     {
         var entries = _subject.GetEntries();
-        var subjectName = entries.Rules.SubjectName;
         // The registry has placed the subject by now, so its path is known.
         var ownPath = _runtime.Resolver.GetPath(_subject, PathStyle.Canonical);
-        Label = ownPath ?? (_subject as ITitleProvider)?.Title ?? "without a title";
+        Label = ownPath ?? (_subject as ITitleProvider)?.Title ?? "a subject without a title";
         // Only the subject's own entries: the editor checks cycles across subjects, and a read that closes one gets no
         // value at runtime instead of overflowing the stack.
         var issues = VirtualPropertyValidator.Validate(entries, ownPath, otherSubjects: null, out var rejected);
@@ -61,8 +63,8 @@ internal sealed class VirtualEntryHost
         _waiting = null;
         if (_subject.TryGetRegisteredSubject() is not { } registered)
         {
-            var message = $"The {subjectName} needs a context with a registry.";
-            _runtime.Logger.LogError("The {SubjectName} {Label} added no properties: {Message}", subjectName, Label, message);
+            var message = $"The {entries.Rules.SubjectName} needs a context with a registry.";
+            _runtime.Logger.LogError("No properties were added to {Label}: {Message}", Label, message);
             _issues = message;
             return false;
         }
@@ -75,7 +77,7 @@ internal sealed class VirtualEntryHost
         if (!issues.IsEmpty)
         {
             _issues = string.Join("; ", issues.Select(issue => $"{issue.Path}: {issue.Message}"));
-            _runtime.Logger.LogWarning("The {SubjectName} {Label} skipped entries: {Issues}", subjectName, Label, _issues);
+            _runtime.Logger.LogWarning("Not all entries of {Label} are used: {Issues}", Label, _issues);
         }
 
         _runtime.Integrals.Start();

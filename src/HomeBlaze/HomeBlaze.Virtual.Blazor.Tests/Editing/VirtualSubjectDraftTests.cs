@@ -48,6 +48,30 @@ public class VirtualSubjectDraftTests
     }
 
     [Fact]
+    public void WhenEntriesAreNull_ThenTheDraftHasThemAsEmptyExpressions()
+    {
+        // Arrange
+        var properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Null"] = null!,
+            ["Pv"] = new() { Properties = new Dictionary<string, VirtualProperty> { ["Null"] = null! } },
+            ["Power"] = new()
+            {
+                Expression = "1",
+                DataType = VirtualDataType.Number,
+                Attributes = new Dictionary<string, VirtualProperty> { ["Null"] = null! }
+            }
+        };
+
+        // Act
+        var draft = VirtualSubjectDraft.From("Solar", properties);
+
+        // Assert
+        Assert.All(["Null", "Pv/Null", "Power@Null"], path => Assert.Equal(VirtualEntryKind.Expression, draft.Find(path)!.Kind));
+        Assert.Equal(["Null", "Pv/Null", "Power@Null"], draft.Validate().Select(issue => issue.Path));
+    }
+
+    [Fact]
     public void WhenAPropertyIsAddedToASelectedProperty_ThenItGoesToItsSubject()
     {
         // Arrange

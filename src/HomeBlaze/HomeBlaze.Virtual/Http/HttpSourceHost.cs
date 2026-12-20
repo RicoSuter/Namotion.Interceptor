@@ -35,7 +35,7 @@ internal sealed class HttpSourceHost(HttpClient client, VirtualRuntime runtime)
         ImmutableArray<string> issues = [.. HttpSourceValidator.Validate(sources).Select(issue => $"Source {issue.Path}: {issue.Message}")];
         if (!issues.IsEmpty)
         {
-            runtime.Logger.LogWarning("The HTTP subject {Label} does not read all sources: {Issues}", label, string.Join("; ", issues));
+            runtime.Logger.LogWarning("Not all sources of {Label} are read: {Issues}", label, string.Join("; ", issues));
         }
 
         // Also without a source to read, as the start clears what an earlier attach has read.

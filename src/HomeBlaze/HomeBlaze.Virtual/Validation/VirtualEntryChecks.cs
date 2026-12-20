@@ -7,8 +7,13 @@ namespace HomeBlaze.Virtual.Validation;
 /// <summary>The rules for one entry with a valid name, not for the entries below it.</summary>
 internal static class VirtualEntryChecks
 {
-    /// <summary>Checks one entry; null when it is valid, otherwise the message of the issue.</summary>
-    public static string? Check(string name, VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
+    private const string KindMessage = "An entry has exactly one of expression, path, integral, json or properties.";
+
+    /// <summary>
+    /// Checks one entry; null when it is valid, otherwise the message of the issue. The entry is null when the
+    /// configuration has a null instead of an object.
+    /// </summary>
+    public static string? Check(string name, VirtualProperty? property, VirtualEntryRules rules, VirtualEntryPlace place)
     {
         // The generated properties of a subject type list every property it declares, so a new one is reserved too.
         if (place == VirtualEntryPlace.Root && rules.ReservedNames.Contains(name))
@@ -19,6 +24,11 @@ internal static class VirtualEntryChecks
         if (place == VirtualEntryPlace.Nested && VirtualNode.DefaultProperties.ContainsKey(name))
         {
             return $"The name {name} is taken by a property of the nested subject.";
+        }
+
+        if (property is null)
+        {
+            return KindMessage;
         }
 
         if (CheckKind(property, rules, place) is { } kindMessage)
@@ -39,7 +49,7 @@ internal static class VirtualEntryChecks
         object?[] sources = [property.Expression, property.Path, property.Integral, property.Json, property.Properties];
         if (sources.Count(source => source is not null) != 1)
         {
-            return "An entry has exactly one of expression, path, integral, json or properties.";
+            return KindMessage;
         }
 
         if (property.Source is not null && property.Json is null)

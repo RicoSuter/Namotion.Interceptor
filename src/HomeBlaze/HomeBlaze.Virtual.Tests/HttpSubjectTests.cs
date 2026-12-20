@@ -77,8 +77,9 @@ public class HttpSubjectTests
         }
     }
 
-    private bool RemoveFromAnotherThread() =>
-        DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => _graph.Remove("Device")).Wait(TestTimeouts.Default);
+    // Returns whether the action ended in time.
+    private static bool RunFromAnotherThread(Action action) =>
+        DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(action).Wait(TestTimeouts.Default);
 
     private static void AssertStatus(HttpSubject device, ServiceStatus status, bool isConnected, string? message, string iconColor) =>
         Assert.Equal((status, isConnected, message, iconColor), (device.Status, device.IsConnected, device.StatusMessage, device.IconColor));
@@ -114,7 +115,7 @@ public class HttpSubjectTests
         AssertStatus(device, ServiceStatus.Error, true, message, "Error");
         Assert.Equal(1m, Read("/Device/Power"));
         Assert.Null(Read("/Device/Other"));
-        Assert.Equal($"The HTTP subject /Device does not read all sources: {message}", Assert.Single(_logger.Warnings));
+        Assert.Equal($"Not all sources of /Device are read: {message}", Assert.Single(_logger.Warnings));
     }
 
     [Fact]
@@ -220,6 +221,33 @@ public class HttpSubjectTests
         AssertStatus(device, ServiceStatus.Running, true, null, "Default");
         Assert.Equal(58m, Read("/Device/Channels"));
         Assert.Equal(_graph.TimeProvider.Start + Minute + RetryDelay, device.LastUpdated);
+    }
+
+    [Fact]
+    public async Task WhenTheOnlySourceFailsAndRecovers_ThenTheIconIsNeverYellow()
+    {
+        // Arrange
+        var colors = new ConcurrentQueue<string?>();
+        using var subscription = _graph.Context.GetPropertyChangeObservable(ImmediateScheduler.Instance).Subscribe(change =>
+        {
+            if (change.Property.Name == nameof(HttpSubject.IconColor))
+            {
+                colors.Enqueue(change.GetNewValue<string?>());
+            }
+        });
+        AddDevice(Sources(("Meter", Meter)));
+        await WaitForReadsAsync(1);
+
+        // Act
+        _handler.Answer(MeterUrl, "", HttpStatusCode.InternalServerError);
+        _graph.TimeProvider.Advance(Minute);
+        await WaitForReadsAsync(2);
+        _handler.Answer(MeterUrl, "{}");
+        _graph.TimeProvider.Advance(RetryDelay);
+        await WaitForReadsAsync(3);
+
+        // Assert
+        Assert.Equal(["Error", "Default"], colors);
     }
 
     [Fact]
@@ -445,7 +473,7 @@ public class HttpSubjectTests
         var removal = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         // The write that goes on after the removal has the status from before it.
-        hook.RunBeforeNextWrite(() => removal.SetResult(RemoveFromAnotherThread()));
+        hook.RunBeforeNextWrite(() => removal.SetResult(RunFromAnotherThread(() => _graph.Remove("Device"))));
 
         // Act
         _graph.TimeProvider.Advance(RetryDelay);
@@ -455,6 +483,43 @@ public class HttpSubjectTests
         // The loop logs the recovery once it has written the status.
         await AsyncTestHelpers.WaitUntilAsync(() => _logger.Entries.Any(entry => entry.Level == LogLevel.Information));
         AssertStopped(device);
+    }
+
+    [Theory]
+    [InlineData(nameof(HttpSubject.StatusMessage))]
+    [InlineData(nameof(HttpSubject.LastUpdated))]
+    [InlineData(nameof(HttpSubject.IsConnected))]
+    [InlineData(nameof(HttpSubject.Status))]
+    public async Task WhenRemovedAndAddedAgainWhileALoopWritesTheStatus_ThenTheStatusOfTheNewAttachStays(string propertyName)
+    {
+        // Arrange
+        var hook = new PropertyWriteHook(propertyName);
+        _graph.Context.AddService(hook);
+        _handler.Answer(MeterUrl, "", HttpStatusCode.InternalServerError);
+        var device = AddDevice(Sources(("Meter", Meter)));
+        await WaitForReadsAsync(1);
+        _handler.Answer(MeterUrl, "{}");
+        var change = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        hook.RunBeforeNextWrite(() =>
+        {
+            // The new attach has no answer, so its status is another one than that of the loop.
+            _handler.Hold(MeterUrl);
+            change.SetResult(RunFromAnotherThread(() =>
+            {
+                _graph.Remove("Device");
+                _graph.Add("Device", device);
+            }));
+        });
+
+        // Act
+        _graph.TimeProvider.Advance(RetryDelay);
+
+        // Assert
+        Assert.True(await change.Task.WaitAsync(TestTimeouts.Default));
+        // The loop of the first attach logs the recovery once it has written the status.
+        await AsyncTestHelpers.WaitUntilAsync(() => _logger.Entries.Any(entry => entry.Level == LogLevel.Information));
+        AssertStatus(device, ServiceStatus.Starting, false, null, "Default");
+        Assert.Null(device.LastUpdated);
     }
 
     [Fact]
@@ -467,7 +532,7 @@ public class HttpSubjectTests
         _handler.Hold(MeterUrl);
         var device = AddDevice(Sources(("Meter", Meter)), ("Energy", Integral("1")));
         var wasRemoved = false;
-        hook.RunBeforeNextWrite(() => wasRemoved = RemoveFromAnotherThread());
+        hook.RunBeforeNextWrite(() => wasRemoved = RunFromAnotherThread(() => _graph.Remove("Device")));
 
         // Act: the timer runs on this thread.
         _graph.TimeProvider.Advance(TimeSpan.FromSeconds(1));
@@ -535,6 +600,7 @@ public class HttpSubjectTests
 
         // Assert
         AssertStatus(device, ServiceStatus.Error, false, "The HTTP subject needs a context with a registry.", "Error");
+        Assert.Equal("No properties were added to a subject without a title: The HTTP subject needs a context with a registry.", Assert.Single(_logger.Errors));
         Assert.Null(device.LastUpdated);
         await AssertStaysFalseAsync(() => _handler.GetRequestCount(MeterUrl) > 1);
     }

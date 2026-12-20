@@ -63,8 +63,10 @@ internal sealed class VirtualEntryDraft
         return Parent.GetPath() + separator + Name;
     }
 
-    public static VirtualEntryDraft From(string name, VirtualProperty property, bool isAttribute, VirtualEntryDraft? parent)
+    /// <summary>Creates the draft of an entry; one that is null in the configuration becomes an empty expression.</summary>
+    public static VirtualEntryDraft From(string name, VirtualProperty? property, bool isAttribute, VirtualEntryDraft? parent)
     {
+        property ??= new VirtualProperty();
         var entry = new VirtualEntryDraft(name, GetKind(property), isAttribute, parent)
         {
             Expression = property.Expression ?? property.Integral,

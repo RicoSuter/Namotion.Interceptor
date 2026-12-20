@@ -118,7 +118,7 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
         catch (Exception exception)
         {
             // Nothing awaits a tick, and the next one tries again.
-            logger.LogError(exception, "The integrals of a virtual subject could not be updated.");
+            logger.LogError(exception, "The integrals could not be updated.");
         }
         finally
         {
