@@ -23,6 +23,7 @@ internal sealed class VirtualEntryDraft
 
     public VirtualEntryDraft? Parent { get; }
 
+    /// <summary>The expression of an expression entry or of an integral, kept when the kind changes.</summary>
     public string? Expression { get; set; }
 
     public string? Path { get; set; }
@@ -65,7 +66,7 @@ internal sealed class VirtualEntryDraft
     {
         var entry = new VirtualEntryDraft(name, GetKind(property), isAttribute, parent)
         {
-            Expression = property.Expression,
+            Expression = property.Expression ?? property.Integral,
             Path = property.Path,
             DataType = property.DataType
         };
@@ -105,10 +106,27 @@ internal sealed class VirtualEntryDraft
         {
             Expression = Kind == VirtualEntryKind.Expression ? Expression ?? string.Empty : null,
             Path = Kind == VirtualEntryKind.Binding ? Path ?? string.Empty : null,
+            Integral = Kind == VirtualEntryKind.Integral ? Expression ?? string.Empty : null,
             DataType = DataType,
             State = IsState ? ToState() : null,
             Attributes = ToDictionary(Attributes)
         };
+    }
+
+    /// <summary>
+    /// Changes what the entry is. An integral gets what it needs: the data type, state that is cumulative and, unless the
+    /// entry has one, the unit of an energy.
+    /// </summary>
+    public void SetKind(VirtualEntryKind kind)
+    {
+        Kind = kind;
+        if (kind == VirtualEntryKind.Integral)
+        {
+            DataType = VirtualDataType.Number;
+            IsState = true;
+            IsCumulative = true;
+            Unit ??= StateUnit.WattHour;
+        }
     }
 
     /// <summary>
@@ -158,6 +176,11 @@ internal sealed class VirtualEntryDraft
         if (property.Properties is not null)
         {
             return VirtualEntryKind.Subject;
+        }
+
+        if (property.Integral is not null)
+        {
+            return VirtualEntryKind.Integral;
         }
 
         return property.Path is not null ? VirtualEntryKind.Binding : VirtualEntryKind.Expression;

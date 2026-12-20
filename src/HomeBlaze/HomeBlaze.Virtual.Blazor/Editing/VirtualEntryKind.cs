@@ -10,5 +10,8 @@ internal enum VirtualEntryKind
     Expression,
 
     /// <summary>A property that reads and writes another property.</summary>
-    Binding
+    Binding,
+
+    /// <summary>A read-only property that adds up an expression over time.</summary>
+    Integral
 }

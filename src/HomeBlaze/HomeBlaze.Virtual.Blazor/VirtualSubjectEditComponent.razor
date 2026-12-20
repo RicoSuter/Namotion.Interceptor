@@ -98,9 +98,13 @@
                         else
                         {
                             <MudToggleGroup T="VirtualEntryKind" Value="@selected.Kind" Color="Color.Primary" Outlined="true"
-                                            ValueChanged="@((VirtualEntryKind kind) => Edit(() => selected.Kind = kind))" data-testid="virtual-source">
+                                            ValueChanged="@((VirtualEntryKind kind) => Edit(() => selected.SetKind(kind)))" data-testid="virtual-source">
                                 <MudToggleItem Value="@VirtualEntryKind.Binding" Text="Binding" />
                                 <MudToggleItem Value="@VirtualEntryKind.Expression" Text="Expression" />
+                                @if (!selected.IsAttribute)
+                                {
+                                    <MudToggleItem Value="@VirtualEntryKind.Integral" Text="Integral" data-testid="virtual-source-integral" />
+                                }
                             </MudToggleGroup>
                             @if (selected.Kind == VirtualEntryKind.Binding)
                             {
@@ -126,6 +130,10 @@
                                                  ValueChanged="@((string? text) => Edit(() => selected.Expression = text))"
                                                  Validate="@ValidateExpression" Preview="@PrepareValuePreview"
                                                  Variables="@(ImmutableArray<string>.Empty)" TestId="virtual-expression" />
+                                @if (selected.Kind == VirtualEntryKind.Integral)
+                                {
+                                    <MudText Typo="Typo.caption">Adds up this value over time, in value times hours, such as W to Wh. Continues from its recorded history after a restart.</MudText>
+                                }
                             }
                             <MudSelect T="VirtualDataType?" Label="Data type" Variant="Variant.Outlined" Value="@selected.DataType" Clearable="true"
                                        ValueChanged="@((VirtualDataType? dataType) => Edit(() => selected.DataType = dataType))" data-testid="virtual-data-type">
@@ -380,6 +388,7 @@
     {
         VirtualEntryKind.Subject => Icons.Material.Filled.AccountTree,
         VirtualEntryKind.Binding => Icons.Material.Filled.SyncAlt,
+        VirtualEntryKind.Integral => Icons.Material.Filled.StackedLineChart,
         _ => Icons.Material.Filled.Functions
     };
 
@@ -387,6 +396,7 @@
     {
         VirtualEntryKind.Binding => Color.Info,
         VirtualEntryKind.Expression => Color.Warning,
+        VirtualEntryKind.Integral => Color.Success,
         _ => Color.Default
     };
 

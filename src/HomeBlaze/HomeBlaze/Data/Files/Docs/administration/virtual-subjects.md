@@ -5,7 +5,7 @@ navTitle: Virtual Subjects
 
 # Virtual Subjects
 
-A virtual subject has properties that come from other subjects instead of a device. Each property is either an **expression**, which is read-only and is calculated again whenever a value it reads changes, or a **binding**, which reads another property and writes through to it. Use one to gather the values of a few devices in one place, to compute a value such as a share or a sum, or to give a value a name and a unit of your own.
+A virtual subject has properties that come from other subjects instead of a device. Each property is an **expression**, which is read-only and is calculated again whenever a value it reads changes, a **binding**, which reads another property and writes through to it, or an **integral**, which adds up a value over time. Use one to gather the values of a few devices in one place, to compute a value such as a share or a sum, to turn a power into an energy, or to give a value a name and a unit of your own.
 
 ## Quick start
 
@@ -13,7 +13,7 @@ Create a subject of the type **Virtual subject**, add a property, and give it an
 
 ## The editor
 
-A virtual subject is edited in the subject edit dialog, the pencil on the subject panel in the Browser. The dialog shows a tree of the properties, nested subjects and attributes on the left and the details of the selected entry on the right. The first node of the tree is the subject itself, and selecting it adds new top-level entries. An entry is a **Binding** or an **Expression**. For a binding, a path picker chooses the target, and **Use type and unit** takes over the data type and unit of the target once, makes the entry state, and takes the title of the target when the entry has none. The **State** checkbox makes a property state, and it shows the state fields (title, unit, position and so on). Entries with issues are marked, and **Save** is disabled while there are issues.
+A virtual subject is edited in the subject edit dialog, the pencil on the subject panel in the Browser. The dialog shows a tree of the properties, nested subjects and attributes on the left and the details of the selected entry on the right. The first node of the tree is the subject itself, and selecting it adds new top-level entries. An entry is a **Binding**, an **Expression** or an **Integral**. For a binding, a path picker chooses the target, and **Use type and unit** takes over the data type and unit of the target once, makes the entry state, and takes the title of the target when the entry has none. Choosing **Integral** sets the data type, makes the entry cumulative state and sets the unit `WattHour` when it has none. The **State** checkbox makes a property state, and it shows the state fields (title, unit, position and so on). Entries with issues are marked, and **Save** is disabled while there are issues.
 
 ## The configuration
 
@@ -23,9 +23,10 @@ A virtual subject is stored as a JSON file. Its `properties` are a tree in which
 |---|---|---|
 | Expression property | `expression` and `dataType` | A read-only property, calculated again when a value it reads changes |
 | Binding property | `path` and `dataType` | A property that reads the target and writes through to it |
+| Integral property | `integral`, `dataType` and `state` | A read-only property that adds up the value of an expression over time; see [Integrals](#integrals) |
 | Nested subject | `properties` | A subject with entries of its own |
 
-An expression or binding property can also have `state` and `attributes`:
+Every property can also have `state` and `attributes`:
 
 ```json
 {
@@ -54,6 +55,34 @@ An expression or binding property can also have `state` and `attributes`:
 ```
 
 The properties of this subject are `Solar/Pv/Power`, `Solar/Pv/Share` and the attribute `Solar/Pv/Power@Maximum`. There is one way to write each thing: there are no shorthands. The unit `Percent` is a fraction from 0 to 1 that HomeBlaze shows times 100, so `Share` does not multiply by 100 itself.
+
+## Integrals
+
+An integral adds up a value over time, in value times hours: a power in W becomes an energy in Wh, and one in kW becomes kWh. Use it for a device that reports its power but has no energy counter:
+
+```json
+"TotalEnergy": {
+  "integral": "/Devices/Inverter/Power",
+  "dataType": "Number",
+  "state": { "title": "Total energy", "unit": "WattHour", "isCumulative": true }
+}
+```
+
+`integral` is an expression as described in [Paths](#paths). The data type is always `Number`, and `state` is required, because the integral reads its last recorded value from history after a restart. An attribute cannot be an integral. The attribute `IntegralSource` of the property holds the value that is added up right now.
+
+| Situation | What is added |
+|---|---|
+| The value changes | The previous value times the time it held, however irregular the changes are |
+| The value stays the same | The same, every 10 seconds, which is also when the sum is updated |
+| The value is negative | It is subtracted. Use `max(0, Power)` to count only the positive part |
+| There is no value, or HomeBlaze does not run | Nothing |
+
+After a start, the integral has no value until all storages have loaded and all history stores record, and then it continues from its last recorded value, or from 0 if there is none. What it counted in the meantime is included. The status message of the subject says what it waits for. This has a few consequences:
+
+- **It needs a history store that survives a restart**, such as the [SQLite store](../architecture/design/history.md), and every configured history store has to record. Delete a store that you do not use instead of disabling it.
+- **A restart loses a few seconds.** A shutdown loses up to 10 seconds that were not recorded yet, and a crash also what the history store had not written.
+- **A property that becomes an integral keeps its value.** It continues from the last value recorded under its path, also when that came from an expression or a binding, so it also follows a move or a rename.
+- **A counter needs a value that is never negative.** With `isCumulative`, charts such as `Delta` take a sum that goes down a little as a correction and do not subtract it.
 
 ## Data types
 
@@ -90,7 +119,8 @@ A binding cannot write a configuration property, such as the host of a device, b
 - **A change of the properties creates the subject again.** The registry cannot remove a property yet, so a saved change of `properties` replaces the subject with a new instance at the same path. Pages, automations and history follow it by its path.
 - **A binding does not take over the attributes of its target.** Its `Minimum`, `Maximum` and `IsEnabled`, and its title and unit, are not copied. Declare the attributes and the state you need. The editor offers to take over the data type and unit once, when you pick the target; see [The editor](#the-editor).
 - **No time in expressions.** Expressions have no variables such as `now`, so a value based on the current time would not be calculated again.
-- **No values over time.** An expression is calculated from the current values only and keeps nothing between calculations, so it cannot add up a power into an energy. Make the power state, so history records it, and chart its energy per day or month with the `Integral` aggregation of a [HistoryChart](widgets/history-chart.md).
+- **Expressions keep nothing.** An expression is calculated from the current values only. To add up a value over time, use an [integral](#integrals), or make the value state and chart its sum per day or month with the `Integral` aggregation of a [HistoryChart](widgets/history-chart.md).
+- **No start value or reset for an integral.** It starts from its recorded history or from 0, and the only way to begin anew is to give it another name.
 - **A change of the structure recalculates every virtual property that reads a path with `/`.** Such a property, also one that reads `./Limit`, is calculated again whenever a subject is added, removed or moved anywhere, or a property is added at run time, also when none of its paths leads through the change. A property that reads only bare names, such as `Power`, follows its own subject only. A value that stays the same is not published again, so only the calculation costs time.
 - **Entries must not read each other.** Within one virtual subject, entries that read each other, such as `A` reading `B` and `B` reading `A`, also through absolute paths that start with the path of the subject itself or relative paths that leave the subject and come back to it, are shown in the editor, which disables **Save**, and when the subject is added they are left out and reported in the status, which is then **Error**. Entries that read themselves through other virtual subjects, such as `A` of `/First` reading `/Second/B` and `B` of `/Second` reading `/First/A`, are shown in the editor with the chain, for example `A: The entry reads itself through /Second/B.`, and **Save** stays disabled, but they are not rejected when the subjects are added; see the next point. The editor of a new subject does not check cycles across virtual subjects yet, as the subject has no path before it is created. For the same reason it misses entries of the subject that read each other through the absolute path of the subject or through `../Name/...` with the name of the subject; these are left out when the subject is added.
 - **A cycle across virtual subjects that is created outside the editor is not reported.** A hand-edited file, or moving or renaming a subject, can close such a cycle. The read that closes it then gets no value, so the properties of the cycle usually have none, and their values appear once the cycle is broken, without a restart.

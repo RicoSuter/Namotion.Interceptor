@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Inputs;
 using HomeBlaze.Services;
@@ -197,5 +198,50 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         // Assert
         Assert.False(editor.Instance.IsValid);
         Assert.Contains("reads itself", editor.Find("[data-testid=virtual-errors]").TextContent);
+    }
+
+    [Fact]
+    public async Task WhenIntegralIsChosen_ThenTheEntryKeepsItsExpressionAndBecomesACumulativeNumber()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty> { ["Energy"] = new() { Expression = "/Meter/Power", DataType = VirtualDataType.Text } };
+        var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+        await editor.Find("[data-testid=virtual-entry-Energy] > .mud-treeview-item-content").ClickAsync();
+
+        // Act
+        await editor.Find("[data-testid=virtual-source-integral]").ClickAsync();
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        var expected = new VirtualProperty
+        {
+            Integral = "/Meter/Power",
+            DataType = VirtualDataType.Number,
+            State = new VirtualState { Unit = StateUnit.WattHour, IsCumulative = true }
+        };
+        Assert.Equal(expected, _subject.Properties["Energy"]);
+    }
+
+    [Fact]
+    public async Task WhenAnAttributeIsSelected_ThenIntegralIsNotOffered()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty>
+        {
+            ["A"] = new()
+            {
+                Expression = "1",
+                DataType = VirtualDataType.Number,
+                Attributes = new Dictionary<string, VirtualProperty> { ["Minimum"] = new() { Expression = "0", DataType = VirtualDataType.Number } }
+            }
+        };
+        var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+
+        // Act
+        await editor.Find("[data-testid='virtual-entry-A@Minimum'] > .mud-treeview-item-content").ClickAsync();
+
+        // Assert
+        Assert.NotEmpty(editor.FindAll("[data-testid=virtual-source]"));
+        Assert.Empty(editor.FindAll("[data-testid=virtual-source-integral]"));
     }
 }

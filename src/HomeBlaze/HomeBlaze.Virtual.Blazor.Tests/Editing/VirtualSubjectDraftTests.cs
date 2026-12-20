@@ -23,6 +23,12 @@ public class VirtualSubjectDraftTests
                         DataType = VirtualDataType.Number,
                         State = new VirtualState { Title = "PV", Unit = StateUnit.Watt, IsCumulative = true },
                         Attributes = new Dictionary<string, VirtualProperty> { ["Maximum"] = new() { Expression = "10", DataType = VirtualDataType.Number } }
+                    },
+                    ["Energy"] = new()
+                    {
+                        Integral = "Power",
+                        DataType = VirtualDataType.Number,
+                        State = new VirtualState { Unit = StateUnit.WattHour, IsCumulative = true }
                     }
                 }
             }
@@ -37,6 +43,7 @@ public class VirtualSubjectDraftTests
         Assert.Equal(VirtualDataType.Number, power.DataType);
         Assert.Equal(new VirtualState { Title = "PV", Unit = StateUnit.Watt, IsCumulative = true }, power.State);
         Assert.Equal("10", power.Attributes!["Maximum"].Expression);
+        Assert.Equal(properties["Pv"].Properties!["Energy"], result["Pv"].Properties!["Energy"]);
     }
 
     [Fact]
