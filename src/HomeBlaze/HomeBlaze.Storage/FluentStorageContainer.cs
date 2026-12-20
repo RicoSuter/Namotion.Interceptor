@@ -558,7 +558,8 @@ public partial class FluentStorageContainer :
 
                 var json = _serializer.Serialize(fileSubject);
                 var bytes = Encoding.UTF8.GetBytes(json);
-                // No applied keys: the instance holds what is written, and the serializer drops null and unknown keys.
+                // No applied keys: the instance holds what is written. The serializer drops null keys, and the unknown ones
+                // of a type without extension data.
                 // The policy compares the file subject only, so a nested subject that can need recreating is applied
                 // from the file again, which creates the nested subjects anew as a hand edit does.
                 var isNestedRecreatable = subject != fileSubject && ConfigurationUpdatePolicy.HasRecreateOnChangeProperties(subject.GetType());
