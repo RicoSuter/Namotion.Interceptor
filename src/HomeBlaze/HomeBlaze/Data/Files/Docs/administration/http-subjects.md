@@ -51,7 +51,8 @@ An HTTP subject is stored as a JSON file. Its `sources` name the URLs, and each 
       "state": { "title": "Highest power" }
     },
     "AllLocked": {
-      "expression": "./LockedChannels == ./Channels",
+      "json": "(length(upstream.channels) > `0` || null) && length(upstream.channels[?lockStatus]) == length(upstream.channels)",
+      "source": "upstream",
       "dataType": "Boolean",
       "state": { "title": "All locked" }
     }
@@ -59,7 +60,7 @@ An HTTP subject is stored as a JSON file. Its `sources` name the URLs, and each 
 }
 ```
 
-`LockedChannels` and `HighestPower` handle a channel that lacks the field as described in [Missing fields](#missing-fields).
+`AllLocked` has no value without channels, as `0 == 0` would be true. `LockedChannels` and `HighestPower` handle a channel that lacks the field as described in [Missing fields](#missing-fields).
 
 | Setting | Meaning |
 |---|---|
