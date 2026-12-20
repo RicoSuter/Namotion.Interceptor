@@ -11,39 +11,24 @@ public sealed class HttpSourceAnswer
     private const int ShownCharacters = 102_400;
     private const string CutNote = "\n(Only the first 100 KB of the answer are shown.)";
 
-    /// <summary>Creates an answer of a JSON text, or of an error.</summary>
-    /// <param name="json">The whole JSON text that was read, or null when the read failed.</param>
-    /// <param name="error">Why the read failed, or null.</param>
-    /// <exception cref="ArgumentException">Not exactly one of <paramref name="json"/> and <paramref name="error"/> is set.</exception>
-    public HttpSourceAnswer(string? json, string? error)
-        : this(json, error, json is null ? null : TryParse(json))
+    /// <summary>Creates the answer of a successful read.</summary>
+    /// <param name="root">
+    /// The parsed answer, which is kept: one that needs no disposing, such as of <c>JsonElement.Parse</c> or
+    /// <see cref="JsonElement.Clone"/>, not an element of a <see cref="JsonDocument"/> that is disposed.
+    /// </param>
+    public HttpSourceAnswer(JsonElement root)
     {
-        if ((json is null) == (error is null))
-        {
-            throw new ArgumentException("An answer has either JSON or an error.", nameof(json));
-        }
-    }
-
-    // The element of the reader, so that a query sees the same bytes as in the subject, also where they are not valid UTF-8.
-    internal HttpSourceAnswer(JsonElement root)
-        : this(Encoding.UTF8.GetString(JsonMarshal.GetRawUtf8Value(root)), null, root)
-    {
-    }
-
-    private HttpSourceAnswer(string? json, string? error, JsonElement? root)
-    {
-        Json = json;
-        Error = error;
         Root = root;
-        if (json is not null)
-        {
-            var text = JsonIndenter.Indent(json, ShownCharacters, out var isCut);
-            DisplayText = isCut ? text + CutNote : text;
-        }
+        var text = JsonIndenter.Indent(Encoding.UTF8.GetString(JsonMarshal.GetRawUtf8Value(root)), ShownCharacters, out var isCut);
+        DisplayText = isCut ? text + CutNote : text;
     }
 
-    /// <summary>The whole JSON text that was read, or null when the read failed.</summary>
-    public string? Json { get; }
+    /// <summary>Creates the answer of a failed read.</summary>
+    /// <param name="error">Why the read failed, for the user and without the URL of the source.</param>
+    public HttpSourceAnswer(string error)
+    {
+        Error = error;
+    }
 
     /// <summary>Why the read failed, for the user and without the URL of the source, or null.</summary>
     public string? Error { get; }
@@ -54,18 +39,6 @@ public sealed class HttpSourceAnswer
     /// </summary>
     public string? DisplayText { get; }
 
-    /// <summary>The parsed answer, which needs no disposing; null when the read failed or the text is not JSON.</summary>
+    /// <summary>The parsed answer; null when the read failed.</summary>
     internal JsonElement? Root { get; }
-
-    private static JsonElement? TryParse(string json)
-    {
-        try
-        {
-            return JsonElement.Parse(json);
-        }
-        catch (Exception exception) when (exception is JsonException or ArgumentException)
-        {
-            return null;
-        }
-    }
 }

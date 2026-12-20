@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Virtual.Json;
 
 namespace HomeBlaze.Virtual.Http;
 
@@ -10,34 +11,40 @@ namespace HomeBlaze.Virtual.Http;
 /// <param name="Message">Everything that needs attention, one after the other, or null.</param>
 internal sealed record HttpSubjectStatus(ServiceStatus Status, bool IsConnected, DateTimeOffset? LastUpdated, string? Message)
 {
-    /// <summary>Computes the status; without side effects, so it can be repeated when something changed meanwhile.</summary>
-    /// <param name="attachment">The attachment of the subject, or null while it is detached.</param>
+    /// <summary>Gets the status of a subject that does not read.</summary>
+    /// <param name="states">The states of the sources of the last start.</param>
+    public static HttpSubjectStatus Stopped(ImmutableArray<HttpSourceState> states) =>
+        new(ServiceStatus.Stopped, false, states.Max(state => state.LastSuccess), null);
+
+    /// <summary>Computes the status of a subject that reads; without side effects, so it can be repeated when something changed meanwhile.</summary>
     /// <param name="states">The states of the valid sources.</param>
+    /// <param name="hasSources">Whether there are sources, valid or not.</param>
+    /// <param name="sourceIssues">What is wrong with the sources.</param>
+    /// <param name="entries">The JSON entries of all sources.</param>
     /// <param name="entryIssues">What is wrong with the entries, or null.</param>
     /// <param name="waiting">What the integrals wait for, or null.</param>
     public static HttpSubjectStatus Compute(
-        HttpAttachment? attachment, ImmutableArray<HttpSourceState> states, string? entryIssues, string? waiting)
+        ImmutableArray<HttpSourceState> states,
+        bool hasSources,
+        ImmutableArray<string> sourceIssues,
+        ImmutableArray<JsonEntry> entries,
+        string? entryIssues,
+        string? waiting)
     {
-        var lastUpdated = states.Max(state => state.LastSuccess);
-        if (attachment is null)
-        {
-            return new HttpSubjectStatus(ServiceStatus.Stopped, false, lastUpdated, null);
-        }
-
-        var messages = new List<string>(attachment.SourceIssues);
+        var messages = new List<string>(sourceIssues);
         if (entryIssues is not null)
         {
             messages.Add(entryIssues);
         }
 
-        var status = GetStatus(messages.Count > 0, attachment.HasSources, states);
+        var status = GetStatus(messages.Count > 0, hasSources, states);
         if (status == ServiceStatus.Stopped)
         {
             messages.Add("No source configured");
         }
 
         messages.AddRange(states.Where(state => state.Error is not null).Select(state => $"{state.Name}: {state.Error}"));
-        foreach (var entry in attachment.Entries)
+        foreach (var entry in entries)
         {
             if (entry.Error is { } error)
             {
@@ -53,7 +60,7 @@ internal sealed record HttpSubjectStatus(ServiceStatus Status, bool IsConnected,
         return new HttpSubjectStatus(
             status,
             !states.IsEmpty && states.All(state => state.HasSucceeded is true),
-            lastUpdated,
+            states.Max(state => state.LastSuccess),
             messages.Count == 0 ? null : string.Join("; ", messages));
     }
 

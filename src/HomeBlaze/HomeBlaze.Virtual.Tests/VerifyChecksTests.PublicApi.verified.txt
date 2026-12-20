@@ -5,10 +5,10 @@ namespace HomeBlaze.Virtual.Http
 {
     public sealed class HttpSourceAnswer
     {
-        public HttpSourceAnswer(string? json, string? error) { }
+        public HttpSourceAnswer(System.Text.Json.JsonElement root) { }
+        public HttpSourceAnswer(string error) { }
         public string? DisplayText { get; }
         public string? Error { get; }
-        public string? Json { get; }
     }
     public static class HttpSourcePreview
     {
@@ -168,6 +168,7 @@ namespace HomeBlaze.Virtual.Validation
     public static class HttpSourceValidator
     {
         public static System.Collections.Immutable.ImmutableArray<HomeBlaze.Virtual.Validation.VirtualPropertyIssue> Validate(System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Virtual.Model.HttpSource>? sources) { }
+        public static string? Validate(string name, HomeBlaze.Virtual.Model.HttpSource? source) { }
     }
     public sealed class VirtualEntries : System.IEquatable<HomeBlaze.Virtual.Validation.VirtualEntries>
     {

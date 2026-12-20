@@ -36,20 +36,11 @@
         }
     }
 
-    // The host shows the exception and keeps the dialog open instead of persisting an invalid draft.
     public Task SaveAsync(CancellationToken cancellationToken)
     {
         if (Subject is VirtualSubject subject && _state is { } state)
         {
-            state.Validate();
-            if (!state.IsValid)
-            {
-                StateHasChanged();
-                throw new InvalidOperationException(VirtualEditorState.InvalidMessage);
-            }
-
-            state.Draft.ApplyTo(subject);
-            state.MarkSaved();
+            state.Save(() => state.Draft.ApplyTo(subject), StateHasChanged);
         }
 
         return Task.CompletedTask;

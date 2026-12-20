@@ -58,7 +58,7 @@ internal sealed class TestHttpPolling : IDisposable
     public void Start(params string[] sourceNames) =>
         Start(sourceNames.ToDictionary(name => name, name => new HttpSource { Url = name == "Meter" ? MeterUrl : ModemUrl }));
 
-    public void Start(IReadOnlyDictionary<string, HttpSource> sources) => Polling.Start(Label, sources, _runtime.JsonEntries);
+    public void Start(IReadOnlyDictionary<string, HttpSource> sources) => Polling.Start(Label, sources, [.. _runtime.JsonEntries], readSources: true);
 
     public JsonEntry GetEntry(string path) => _runtime.JsonEntries.Single(entry => entry.Path == path);
 

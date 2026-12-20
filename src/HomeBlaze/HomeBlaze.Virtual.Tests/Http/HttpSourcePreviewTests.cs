@@ -30,7 +30,6 @@ public class HttpSourcePreviewTests
 
         // Assert
         Assert.Null(answer.Error);
-        Assert.Equal("""{"power":57,"phases":[{"volts":230.5},{}],"empty":[],"note":"a, b: <c> \"d\""}""", answer.Json);
         Assert.Equal(
             """
             {
@@ -60,7 +59,6 @@ public class HttpSourcePreviewTests
 
         // Assert
         Assert.Equal("The server answered 500.", answer.Error);
-        Assert.Null(answer.Json);
         Assert.Null(answer.DisplayText);
         Assert.Equal("The server answered 500.", Evaluate(answer, "power", VirtualDataType.Number));
     }
@@ -116,7 +114,7 @@ public class HttpSourcePreviewTests
         var json = "\"" + new string('a', ShownCharacters - 2) + "\U0001F600 and more\"";
 
         // Act
-        var answer = new HttpSourceAnswer(json, null);
+        var answer = CreateAnswer(json);
 
         // Assert
         var displayText = answer.DisplayText!;
@@ -136,7 +134,7 @@ public class HttpSourcePreviewTests
     public void WhenAQueryIsEvaluated_ThenTheValueIsShownAsTheSubjectConvertsIt(string query, VirtualDataType dataType, bool expectedIsValue, string expected)
     {
         // Arrange
-        var answer = new HttpSourceAnswer("""{"power":57,"on":1,"name":"Meter <1>","phases":[1,2]}""", null);
+        var answer = CreateAnswer("""{"power":57,"on":1,"name":"Meter <1>","phases":[1,2]}""");
 
         // Act
         var isValue = HttpSourcePreview.TryEvaluate(answer, query, dataType, out var text);
@@ -146,20 +144,11 @@ public class HttpSourcePreviewTests
         Assert.Equal(expected, text);
     }
 
-    [Theory]
-    [InlineData(null, null)]
-    [InlineData("{}", "The server answered 500.")]
-    public void WhenAnAnswerHasNeitherOrBothOfJsonAndError_ThenItThrows(string? json, string? error)
-    {
-        // Act & Assert
-        Assert.Throws<ArgumentException>(() => new HttpSourceAnswer(json, error));
-    }
-
     [Fact]
     public void WhenTheQueryIsNotValid_ThenItsErrorIsShown()
     {
         // Arrange
-        var answer = new HttpSourceAnswer("""{"power":57}""", null);
+        var answer = CreateAnswer("""{"power":57}""");
 
         // Act
         var isValue = HttpSourcePreview.TryEvaluate(answer, "power[", VirtualDataType.Number, out var text);
@@ -169,27 +158,13 @@ public class HttpSourcePreviewTests
         Assert.StartsWith("The query is not valid:", text);
     }
 
-    [Fact]
-    public void WhenTheTextIsNoJson_ThenEvaluateSaysSo()
-    {
-        // Arrange
-        var answer = new HttpSourceAnswer("not json", null);
-
-        // Act
-        var text = Evaluate(answer, "t", VirtualDataType.Text);
-
-        // Assert
-        Assert.Equal("The answer is not JSON.", text);
-        Assert.NotNull(answer.DisplayText);
-    }
-
     [Theory]
     [InlineData("""{"t":"\ud800"}""")]
     [InlineData("{\"t\":\"\uD800\"}")]
     public void WhenATextHasAnUnpairedSurrogate_ThenEvaluateGivesWhatTheSubjectGivesAndDoesNotThrow(string json)
     {
         // Arrange
-        var answer = new HttpSourceAnswer(json, null);
+        var answer = CreateAnswer(json);
 
         // Act
         var text = Evaluate(answer, "t", VirtualDataType.Text);
@@ -215,6 +190,9 @@ public class HttpSourcePreviewTests
         Assert.Equal(EvaluateAsTheSubject(body, "t", VirtualDataType.Text), Evaluate(answer, "t", VirtualDataType.Text));
         Assert.Equal("2", Evaluate(answer, "n", VirtualDataType.Number));
     }
+
+    // An element of its own document, which needs no disposing.
+    private static HttpSourceAnswer CreateAnswer(string json) => new(JsonElement.Parse(json));
 
     private static string Evaluate(HttpSourceAnswer answer, string query, VirtualDataType dataType)
     {

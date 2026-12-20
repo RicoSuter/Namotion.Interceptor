@@ -38,7 +38,6 @@ internal sealed class HttpSubjectDraft
     /// <summary>Removes the source; its entries keep its name, which the validator then reports.</summary>
     public void RemoveSource(HttpSourceDraft source) => _sources.Remove(source);
 
-    /// <summary>Finds the source that a JSON entry reads: its own, or else one with its name; null when none has.</summary>
     /// <summary>
     /// Finds the source that a JSON entry reads: its own, or else one with its name, which the entry then refers to, so that
     /// it follows later renames. Null when no source has its name.
@@ -69,9 +68,9 @@ internal sealed class HttpSubjectDraft
             {
                 issues[source] = DuplicateNameMessage;
             }
-            else if (HttpSourceValidator.Validate(new Dictionary<string, HttpSource> { [source.Name] = source.ToSource() }) is [var issue, ..])
+            else if (HttpSourceValidator.Validate(source.Name, source.ToSource()) is { } issue)
             {
-                issues[source] = issue.Message;
+                issues[source] = issue;
             }
         }
 

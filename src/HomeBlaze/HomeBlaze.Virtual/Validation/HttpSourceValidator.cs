@@ -25,7 +25,7 @@ public static class HttpSourceValidator
 
         foreach (var (name, source) in sources)
         {
-            if (Check(name, source) is { } message)
+            if (Validate(name, source) is { } message)
             {
                 issues.Add(new VirtualPropertyIssue(name, message));
             }
@@ -34,7 +34,12 @@ public static class HttpSourceValidator
         return issues.ToImmutable();
     }
 
-    private static string? Check(string name, HttpSource? source)
+    /// <summary>
+    /// Gets the first issue of one source, or null when it is valid. The message never contains the URL or a part of it.
+    /// </summary>
+    /// <param name="name">The name of the source.</param>
+    /// <param name="source">The source; null when the configuration has a null instead of an object.</param>
+    public static string? Validate(string name, HttpSource? source)
     {
         if (!VirtualPropertyValidator.IsIdentifier(name))
         {

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Bunit;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Inputs;
@@ -44,7 +45,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         editor.Instance.Fetch = (source, cancellationToken) =>
         {
             _fetches.Add((source, cancellationToken));
-            return fetch?.Invoke(source, cancellationToken) ?? Task.FromResult(new HttpSourceAnswer(Answer, null));
+            return fetch?.Invoke(source, cancellationToken) ?? Task.FromResult(new HttpSourceAnswer(JsonElement.Parse(Answer)));
         };
         return editor;
     }
@@ -78,6 +79,25 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         Assert.Equal("meter.power", property.Json);
         Assert.Equal("Source", property.Source);
         Assert.False(editor.Instance.IsDirty);
+    }
+
+    [Fact]
+    public async Task WhenTheEditorIsSavedWithAnInvalidSource_ThenItThrowsAndShowsTheIssueAndTheSubjectIsUnchanged()
+    {
+        // Arrange
+        UseMeter();
+        var sources = _subject.Sources;
+        var editor = Render();
+        await editor.Find("[data-testid=http-add-source]").ClickAsync();
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None)));
+
+        // Assert
+        Assert.Equal("Fix the errors listed in the editor before saving.", exception.Message);
+        Assert.Same(sources, _subject.Sources);
+        Assert.True(editor.Instance.IsDirty);
+        Assert.Equal("The URL must be an absolute http or https URL.", editor.Find("[data-testid=http-source-issue]").TextContent);
     }
 
     [Fact]
@@ -130,7 +150,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
     {
         // Arrange
         UseMeter();
-        var editor = Render((_, _) => Task.FromResult(new HttpSourceAnswer(null, "The server answered 500.")));
+        var editor = Render((_, _) => Task.FromResult(new HttpSourceAnswer("The server answered 500.")));
         await editor.Find("[data-testid=http-source-meter]").ClickAsync();
 
         // Act
@@ -155,7 +175,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
 
         // Act
         await _context.DisposeComponentsAsync();
-        answer.SetResult(new HttpSourceAnswer(Answer, null));
+        answer.SetResult(new HttpSourceAnswer(JsonElement.Parse(Answer)));
         await fetch;
 
         // Assert
@@ -175,8 +195,8 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
 
         // Act
         var secondFetch = editor.Find("[data-testid=http-fetch]").ClickAsync();
-        await editor.InvokeAsync(() => pending[1].SetResult(new HttpSourceAnswer("""{"second":2}""", null)));
-        await editor.InvokeAsync(() => pending[0].SetResult(new HttpSourceAnswer("""{"first":1}""", null)));
+        await editor.InvokeAsync(() => pending[1].SetResult(new HttpSourceAnswer(JsonElement.Parse("""{"second":2}"""))));
+        await editor.InvokeAsync(() => pending[0].SetResult(new HttpSourceAnswer(JsonElement.Parse("""{"first":1}"""))));
         await Task.WhenAll(firstFetch, secondFetch);
 
         // Assert

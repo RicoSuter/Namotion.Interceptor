@@ -99,6 +99,29 @@ public class HttpSourceValidatorTests
         Assert.Empty(issues);
     }
 
+    [Theory]
+    [InlineData("Meter", "http://h/", null)]
+    [InlineData("My meter", "http://h/", "A name has letters, digits and underscores only and does not start with a digit.")]
+    [InlineData("Meter", "ftp://h/", "The URL must be an absolute http or https URL.")]
+    public void WhenOneSourceIsValidated_ThenItsIssueIsReturned(string name, string url, string? expected)
+    {
+        // Act
+        var issue = HttpSourceValidator.Validate(name, new HttpSource { Url = url });
+
+        // Assert
+        Assert.Equal(expected, issue);
+    }
+
+    [Fact]
+    public void WhenOneSourceIsNull_ThenItNeedsAUrl()
+    {
+        // Act
+        var issue = HttpSourceValidator.Validate("Meter", null);
+
+        // Assert
+        Assert.Equal("The URL must be an absolute http or https URL.", issue);
+    }
+
     [Fact]
     public void WhenTheNameIsNoIdentifier_ThenItIsAnIssue()
     {

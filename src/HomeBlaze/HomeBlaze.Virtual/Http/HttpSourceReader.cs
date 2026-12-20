@@ -32,7 +32,9 @@ internal sealed class HttpSourceReader(HttpClient client, TimeProvider timeProvi
     };
 
     /// <summary>Reads the URL once. The caller disposes the document.</summary>
-    /// <exception cref="HttpSourceException">The URL gave no JSON within the limits; the message tells the user why.</exception>
+    /// <exception cref="HttpSourceException">
+    /// The URL gave no JSON within the limits, or the read failed unexpectedly; the message tells the user why.
+    /// </exception>
     /// <exception cref="OperationCanceledException">The caller canceled, which is no failure of the source.</exception>
     public async Task<JsonDocument> ReadAsync(Uri url, CancellationToken cancellationToken)
     {
@@ -58,6 +60,11 @@ internal sealed class HttpSourceReader(HttpClient client, TimeProvider timeProvi
         catch (HttpRequestException exception)
         {
             throw new HttpSourceException(DescribeFailure(exception), exception);
+        }
+        catch (Exception exception) when (exception is not (HttpSourceException or OperationCanceledException))
+        {
+            // The message of the exception is left out, as it can contain the URL.
+            throw new HttpSourceException($"The read failed unexpectedly ({exception.GetType().Name}).", exception, isUnexpected: true);
         }
     }
 

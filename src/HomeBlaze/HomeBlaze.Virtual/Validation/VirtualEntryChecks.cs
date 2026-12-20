@@ -136,10 +136,13 @@ internal static class VirtualEntryChecks
             return "A path is required.";
         }
 
-        return property.Json is { } query ? CheckQuery(query) : CheckExpression(property.Expression ?? property.Integral);
-    }
+        if (property.Json is { } query)
+        {
+            return JsonQuery.TryParse(query, out _, out var error) ? null : error;
+        }
 
-    private static string? CheckQuery(string query) => JsonQuery.TryParse(query, out _, out var error) ? null : error;
+        return CheckExpression(property.Expression ?? property.Integral);
+    }
 
     private static string? CheckExpression(string? text)
     {

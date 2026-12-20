@@ -251,6 +251,35 @@ public class HttpSourceReaderTests
     }
 
     [Fact]
+    public async Task WhenTheReadFailsUnexpectedly_ThenTheErrorNamesTheTypeAndKeepsTheException()
+    {
+        // Arrange
+        var failure = new InvalidOperationException(Url);
+        _handler.Answer(Url, () => throw failure);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<HttpSourceException>(() => CreateReader().ReadAsync(new Uri(Url), CancellationToken.None));
+
+        // Assert
+        Assert.Equal("The read failed unexpectedly (InvalidOperationException).", exception.Message);
+        Assert.Same(failure, exception.InnerException);
+        Assert.True(exception.IsUnexpected);
+    }
+
+    [Fact]
+    public async Task WhenTheReadFailsAsExpected_ThenItIsNotUnexpected()
+    {
+        // Arrange
+        _handler.Answer(Url, "", HttpStatusCode.InternalServerError);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<HttpSourceException>(() => CreateReader().ReadAsync(new Uri(Url), CancellationToken.None));
+
+        // Assert
+        Assert.False(exception.IsUnexpected);
+    }
+
+    [Fact]
     public async Task WhenTheCallerCancels_ThenItIsNoFailure()
     {
         // Arrange

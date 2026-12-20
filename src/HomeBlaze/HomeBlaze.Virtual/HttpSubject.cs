@@ -29,8 +29,9 @@ namespace HomeBlaze.Virtual;
 public partial class HttpSubject :
     IConfigurable, IMonitoredService, IConnectionState, ILastUpdatedProvider, ITitleProvider, IIconProvider, IVirtualEntryOwner, ILifecycleHandler
 {
+    private readonly VirtualRuntime _runtime;
     private readonly VirtualEntryHost _entryHost;
-    private readonly HttpSourceHost _sourceHost;
+    private readonly HttpPolling _polling;
     private readonly StatusUpdater _statusUpdater;
 
     /// <summary>Creates an HTTP subject; the services come from dependency injection.</summary>
@@ -41,12 +42,12 @@ public partial class HttpSubject :
 
     internal HttpSubject(HttpClient client, SubjectPathResolver pathResolver, ILogger<HttpSubject> logger, TimeProvider timeProvider)
     {
-        var runtime = new VirtualRuntime(pathResolver, timeProvider, logger);
-        _entryHost = new VirtualEntryHost(this, runtime);
-        _sourceHost = new HttpSourceHost(client, runtime);
+        _runtime = new VirtualRuntime(pathResolver, timeProvider, logger);
+        _entryHost = new VirtualEntryHost(this, _runtime);
+        _polling = new HttpPolling(new HttpSourceReader(client, timeProvider), timeProvider, logger);
         _statusUpdater = new StatusUpdater(UpdateStatus);
         _entryHost.Changed = _statusUpdater.Invoke;
-        _sourceHost.Changed = _statusUpdater.Invoke;
+        _polling.Changed = _statusUpdater.Invoke;
         Status = ServiceStatus.Stopped;
     }
 
@@ -91,12 +92,13 @@ public partial class HttpSubject :
         _ => "Default"
     };
 
-    // Not initialized in place: the generated DefaultProperties is initialized after the fields of this file.
-    private static FrozenSet<string> ReservedNames => field ??= DefaultProperties.Keys.ToFrozenSet();
+    // Without sources. Not initialized in place: the generated DefaultProperties is initialized after the fields of this file.
+    private static VirtualEntryRules EntryRules => field ??= new("HTTP subject", DefaultProperties.Keys.ToFrozenSet(), FrozenSet<string>.Empty);
 
     /// <inheritdoc />
-    public VirtualEntries GetEntries() =>
-        new(Properties, new VirtualEntryRules("HTTP subject", ReservedNames, Sources?.Keys.ToFrozenSet() ?? FrozenSet<string>.Empty));
+    public VirtualEntries GetEntries() => new(
+        Properties,
+        Sources is { Count: > 0 } sources ? EntryRules with { SourceNames = new HashSet<string>(sources.Keys, StringComparer.Ordinal) } : EntryRules);
 
     /// <inheritdoc />
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -111,12 +113,13 @@ public partial class HttpSubject :
         if (change.IsContextAttach)
         {
             var hasProperties = _entryHost.Attach();
-            _sourceHost.Attach(_entryHost.Label, Sources ?? FrozenDictionary<string, HttpSource>.Empty, hasProperties);
+            // A copy of the entries, as the list is the one of the runtime.
+            _polling.Start(_entryHost.Label, Sources ?? FrozenDictionary<string, HttpSource>.Empty, [.. _runtime.JsonEntries], readSources: hasProperties);
             _statusUpdater.Invoke();
         }
         else if (change.IsContextDetach)
         {
-            _sourceHost.Detach();
+            _polling.Stop();
             _entryHost.Detach();
             _statusUpdater.Invoke();
         }
@@ -127,7 +130,7 @@ public partial class HttpSubject :
     // before it calls, so a status that was computed before a detach does not stay.
     private void UpdateStatus()
     {
-        var status = _sourceHost.GetStatus(_entryHost.Issues, _entryHost.Waiting);
+        var status = _polling.GetStatus(_entryHost.Issues, _entryHost.Waiting);
         StatusMessage = status.Message;
         LastUpdated = status.LastUpdated;
 

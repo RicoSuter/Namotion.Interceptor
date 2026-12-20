@@ -18,6 +18,7 @@ internal sealed class VirtualEditorState
 
     private readonly string? _ownPath;
     private readonly IReadOnlyDictionary<string, VirtualEntries> _otherSubjects;
+    private readonly HttpSubjectDraft? _httpDraft;
     private bool _wasValid;
 
     /// <param name="subject">The subject that is edited.</param>
@@ -31,7 +32,7 @@ internal sealed class VirtualEditorState
         Subject = subject;
         TypeName = typeName;
         Draft = draft;
-        HttpDraft = httpDraft;
+        _httpDraft = httpDraft;
         _ownPath = resolver.GetPath(subject, PathStyle.Canonical);
         _otherSubjects = VirtualPropertyValidator.GetOtherSubjects(subject, resolver);
         Validate();
@@ -43,9 +44,6 @@ internal sealed class VirtualEditorState
     public string TypeName { get; }
 
     public VirtualSubjectDraft Draft { get; }
-
-    /// <summary>The draft of an HTTP subject, whose entries are <see cref="Draft"/>; null for other subject types.</summary>
-    public HttpSubjectDraft? HttpDraft { get; }
 
     /// <summary>
     /// The selected entry; null while the root, the subject itself, or a source is selected. The draft adds to the root for
@@ -84,9 +82,9 @@ internal sealed class VirtualEditorState
     public void Validate()
     {
         Issues = Draft.Validate(_ownPath, _otherSubjects);
-        if (HttpDraft is not null)
+        if (_httpDraft is not null)
         {
-            SourceIssues = HttpDraft.ValidateSources();
+            SourceIssues = _httpDraft.ValidateSources();
         }
 
         var isValid = IsValid;
@@ -97,8 +95,25 @@ internal sealed class VirtualEditorState
         }
     }
 
-    /// <summary>Marks the draft as saved.</summary>
-    public void MarkSaved() => SetDirty(false);
+    /// <summary>
+    /// Checks the draft again and applies it when it is valid. Otherwise calls <paramref name="showIssues"/> and throws, so
+    /// that the host shows the exception and keeps the dialog open instead of persisting an invalid draft.
+    /// </summary>
+    /// <param name="apply">Writes the draft to the subject.</param>
+    /// <param name="showIssues">Renders the editor, so that it shows the issues.</param>
+    /// <exception cref="InvalidOperationException">The draft is not valid.</exception>
+    public void Save(Action apply, Action showIssues)
+    {
+        Validate();
+        if (!IsValid)
+        {
+            showIssues();
+            throw new InvalidOperationException(InvalidMessage);
+        }
+
+        apply();
+        SetDirty(false);
+    }
 
     private void SetDirty(bool isDirty)
     {
