@@ -91,7 +91,8 @@ public partial class WallboxCharger : BackgroundService,
     public partial decimal? ChargingPower { get; internal set; }
 
     // Workaround: Pulsar MAX firmware always returns charging_speed=0.
-    // Derived from power and phases assuming 230V nominal (EU/Type 2 markets).
+    // Derived from power and the phases of the installation assuming 230V nominal (EU/Type 2 markets), so a third too low
+    // for a vehicle that charges on one phase at a three-phase charger.
     [State(Unit = StateUnit.Ampere, IsEstimated = true, Position = 5)]
     [Category("Charging")]
     public partial decimal? ChargingCurrent { get; internal set; }
@@ -119,11 +120,11 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Lock")]
     public partial bool? IsLocked { get; internal set; }
 
-    // From current_mode, which Wallbox does not document. That it is the phases that the vehicle draws and not those of the supply is not confirmed
-    // for a vehicle that charges on one phase.
-    [State(Position = 11)]
+    // The cloud does not report it: current_mode is 3 at three-phase chargers also without a vehicle, so it describes the installation.
+    [Derived]
+    [State(Position = 11, IsHistorized = false)]
     [Category("Charging")]
-    public partial int? ChargingPhases { get; internal set; }
+    public int? ChargingPhases => null;
 
     // IVehicleChargerState (ChargeLevel delegated to Session, IsPaused and ControlStatus below)
 
@@ -299,7 +300,6 @@ public partial class WallboxCharger : BackgroundService,
         MaximumAvailableChargingCurrent = null;
         ChargingCurrentLimit = null;
         MaximumChargingPower = null;
-        ChargingPhases = null;
         IsLocked = null;
         TotalConsumedEnergy = null;
         EnergyPrice = null;
@@ -611,8 +611,6 @@ public partial class WallboxCharger : BackgroundService,
             : null;
 
         ChargingCurrentLimit = status.ConfigData?.MaximumChargingCurrent;
-
-        ChargingPhases = status.CurrentMode is >= 1 and <= 3 ? status.CurrentMode : null;
 
         MaximumChargingPower = status is { MaxAvailablePower: { } maximumCurrent and > 0, CurrentMode: { } currentPhases and > 0 }
             ? maximumCurrent * 230m * currentPhases

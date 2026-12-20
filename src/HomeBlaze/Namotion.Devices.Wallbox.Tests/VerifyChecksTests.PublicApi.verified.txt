@@ -64,7 +64,8 @@ namespace Namotion.Devices.Wallbox
         [HomeBlaze.Abstractions.Attributes.State(Position=8, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
         [System.ComponentModel.Category("Charging")]
         public decimal? ChargingCurrentLimit { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=11)]
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=11)]
+        [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Charging")]
         public int? ChargingPhases { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=4, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]

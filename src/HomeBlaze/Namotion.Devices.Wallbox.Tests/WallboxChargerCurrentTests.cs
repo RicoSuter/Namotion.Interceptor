@@ -7,20 +7,19 @@ namespace Namotion.Devices.Wallbox.Tests;
 public class WallboxChargerCurrentTests
 {
     [Theory]
-    [InlineData(3, 3)]
-    [InlineData(1, 1)]
-    [InlineData(0, null)]
-    [InlineData(null, null)]
-    public void WhenStatusReportsTheMode_ThenItIsTheNumberOfPhases(int? currentMode, int? expectedPhases)
+    [InlineData(3)]
+    [InlineData(1)]
+    [InlineData(null)]
+    public void WhenStatusReportsTheMode_ThenThePhasesOfTheVehicleAreUnknown(int? currentMode)
     {
-        // Arrange
+        // Arrange: the mode is 3 at three-phase chargers also without a vehicle, so it describes the installation.
         var (charger, _) = TestCharger.Create(() => Task.FromResult("{}"));
 
         // Act
         charger.ApplyStatus(new ChargerStatusResponse { StatusId = 194, CurrentMode = currentMode });
 
         // Assert
-        Assert.Equal(expectedPhases, charger.ChargingPhases);
+        Assert.Null(charger.ChargingPhases);
     }
 
     [Theory]

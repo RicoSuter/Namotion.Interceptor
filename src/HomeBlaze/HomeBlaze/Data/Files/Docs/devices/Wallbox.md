@@ -52,12 +52,12 @@ Setting the limit does not resume a paused session. The limit is kept in the con
 | `IsPaused` | - | Whether charging is paused, null when unknown, for example while the charger is locked or offline, or the cloud cannot be reached |
 | `ControlStatus` | - | Whether the charger follows commands: `Available`, `WaitingForPower` (power sharing or power boost leaves nothing), `SelfControlled` (Eco-Smart or a schedule), `Locked`, `Updating` or `Error`; null when unknown, also while the cloud cannot be reached |
 | `ChargingPower` | Watt | Current charging power |
-| `ChargingCurrent` | Ampere | Actual charging current (estimated from power/phases) |
+| `ChargingCurrent` | Ampere | Actual charging current, estimated from the power and the phases of the installation, so a third too low for a vehicle that charges on one phase at a three-phase charger |
 | `MinimumAvailableChargingCurrent` | Ampere | Lowest current that the charger can offer a vehicle, always 6 A |
 | `MaximumAvailableChargingCurrent` | Ampere | Highest current that the installation and the charger allow |
 | `ChargingCurrentLimit` | Ampere | Limit that is set at the charger, the most current that the vehicle may draw; power sharing, Eco-Smart or the ICP limit can offer less |
-| `MaximumChargingPower` | Watt | Hardware max power (current × 230V × phases) |
-| `ChargingPhases` | - | Phases the vehicle charges on (1 to 3), null when unknown. Read from a value that Wallbox does not document; that it shows one phase for a vehicle that charges on one phase is not confirmed |
+| `MaximumChargingPower` | Watt | Hardware max power (current × 230V × phases of the installation) |
+| `ChargingPhases` | - | Always null: the cloud reports the phases of the installation, not those that the vehicle charges on |
 | `ChargeLevel` | Percent | Vehicle battery level (when car reports SoC) |
 | `IsLocked` | - | Charger lock state |
 | `TotalConsumedEnergy` | WattHour | Lifetime energy of all charging sessions (finished sessions refreshed every 30 minutes, plus the current session); null until the sessions were read |
