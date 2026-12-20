@@ -38,25 +38,15 @@ internal sealed class HttpSubjectDraft
     /// <summary>Removes the source; its entries keep its name, which the validator then reports.</summary>
     public void RemoveSource(HttpSourceDraft source) => _sources.Remove(source);
 
+    /// <summary>Gets the source that a JSON entry reads; null when no source has its name.</summary>
+    public HttpSourceDraft? ResolveSource(VirtualEntryDraft entry) =>
+        entry.Source is { } source && _sources.Contains(source) ? source : null;
+
     /// <summary>
-    /// Finds the source that a JSON entry reads: its own, or else one with its name, which the entry then refers to, so that
-    /// it follows later renames. Null when no source has its name.
+    /// Lets each JSON entry whose source is in no list refer to the source with its name, if there is one, so that it
+    /// follows later renames. Called after each edit.
     /// </summary>
-    public HttpSourceDraft? ResolveSource(VirtualEntryDraft entry)
-    {
-        if (entry.Source is not { } source || _sources.Contains(source))
-        {
-            return entry.Source;
-        }
-
-        var named = _sources.Find(other => other.Name == source.Name);
-        if (named is not null)
-        {
-            entry.Source = named;
-        }
-
-        return named;
-    }
+    public void BindSources() => BindSources(Entries.Properties);
 
     /// <summary>Gets the first issue of each invalid source; a message never contains the URL.</summary>
     public IReadOnlyDictionary<HttpSourceDraft, string> ValidateSources()
@@ -83,6 +73,19 @@ internal sealed class HttpSubjectDraft
         subject.Title = string.IsNullOrWhiteSpace(Entries.Title) ? null : Entries.Title.Trim();
         subject.Sources = ToSources();
         subject.Properties = Entries.ToProperties();
+    }
+
+    private void BindSources(List<VirtualEntryDraft> entries)
+    {
+        foreach (var entry in entries)
+        {
+            if (entry.Source is { } source && !_sources.Contains(source) && _sources.Find(other => other.Name == source.Name) is { } named)
+            {
+                entry.Source = named;
+            }
+
+            BindSources(entry.Properties);
+        }
     }
 
     // The first of sources with the same name wins; the draft reports the others.

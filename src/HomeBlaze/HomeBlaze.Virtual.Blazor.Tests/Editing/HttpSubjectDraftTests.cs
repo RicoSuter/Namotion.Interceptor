@@ -8,7 +8,13 @@ namespace HomeBlaze.Virtual.Blazor.Tests.Editing;
 
 public class HttpSubjectDraftTests
 {
-    private readonly HttpSubject _subject = new(new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null), NullLogger<HttpSubject>.Instance);
+    private readonly SubjectPathResolver _resolver = new(InterceptorSubjectContext.Create(), () => null);
+    private readonly HttpSubject _subject;
+
+    public HttpSubjectDraftTests()
+    {
+        _subject = new HttpSubject(_resolver, NullLogger<HttpSubject>.Instance);
+    }
 
     private static VirtualProperty Json(string query, string source) =>
         new() { Json = query, Source = source, DataType = VirtualDataType.Number, State = new VirtualState() };
@@ -171,24 +177,24 @@ public class HttpSubjectDraftTests
     }
 
     [Fact]
-    public void WhenAnEntryReadsASourceThatIsNotConfigured_ThenItIsResolvedOnceASourceHasItsNameAndFollowsItsRenames()
+    public void WhenASourceIsNamedAfterTheMissingSourceOfAnEntry_ThenTheEditBindsTheEntryAndItFollowsLaterRenames()
     {
         // Arrange
         var draft = CreateDraft(null, new Dictionary<string, VirtualProperty> { ["Power"] = Json("power", "meter") });
+        var state = new VirtualEditorState(_subject, "HTTP subject", draft.Entries, _resolver, draft);
         var entry = draft.Entries.Find("Power")!;
-
-        // Act
         var before = draft.ResolveSource(entry);
         var source = draft.AddSource();
-        source.Name = "meter";
-        var resolved = draft.ResolveSource(entry);
-        source.Name = "meter2";
+
+        // Act: without a render in between, which would resolve the source of a selected entry.
+        state.Edit(() => source.Name = "meter");
+        state.Edit(() => source.Name = "meter2");
 
         // Assert
         Assert.Null(before);
-        Assert.Same(source, resolved);
+        Assert.Same(source, draft.ResolveSource(entry));
         Assert.Equal("meter2", draft.Entries.ToProperties()!["Power"].Source);
-        Assert.Empty(draft.Entries.Validate());
+        Assert.Empty(state.Issues);
     }
 
     [Fact]

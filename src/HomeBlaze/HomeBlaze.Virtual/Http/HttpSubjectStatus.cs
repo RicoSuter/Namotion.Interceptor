@@ -43,7 +43,7 @@ internal sealed record HttpSubjectStatus(ServiceStatus Status, bool IsConnected,
             messages.Add("No source configured");
         }
 
-        messages.AddRange(states.Where(state => state.Error is not null).Select(state => $"{state.Name}: {state.Error}"));
+        messages.AddRange(states.Where(state => state.Error is not null).Select(state => $"Source {state.Name}: {state.Error}"));
         foreach (var entry in entries)
         {
             if (entry.Error is { } error)

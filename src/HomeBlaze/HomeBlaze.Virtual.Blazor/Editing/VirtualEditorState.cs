@@ -78,9 +78,10 @@ internal sealed class VirtualEditorState
         SetDirty(true);
     }
 
-    /// <summary>Checks the draft again.</summary>
+    /// <summary>Checks the draft again, after the JSON entries of an HTTP subject refer to the sources with their names.</summary>
     public void Validate()
     {
+        _httpDraft?.BindSources();
         Issues = Draft.Validate(_ownPath, _otherSubjects);
         if (_httpDraft is not null)
         {

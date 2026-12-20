@@ -171,7 +171,7 @@ public class HttpSubjectTests
 
     [Theory]
     [InlineData(HttpStatusCode.OK, null)]
-    [InlineData(HttpStatusCode.InternalServerError, "Modem: The server answered 500.")]
+    [InlineData(HttpStatusCode.InternalServerError, "Source Modem: The server answered 500.")]
     public async Task WhenOneSourceHasNotBeenTriedYet_ThenTheStatusIsStarting(HttpStatusCode statusCodeOfTheOther, string? message)
     {
         // Arrange
@@ -211,7 +211,7 @@ public class HttpSubjectTests
         // Act & Assert
         _graph.TimeProvider.Advance(Minute);
         await WaitForReadsAsync(4);
-        AssertStatus(device, ServiceStatus.Running, false, "Modem: The server answered 500.", "Warning");
+        AssertStatus(device, ServiceStatus.Running, false, "Source Modem: The server answered 500.", "Warning");
         Assert.Equal((2m, null), (Read("/Device/Power"), Read("/Device/Channels")));
         Assert.Equal(_graph.TimeProvider.Start + Minute, device.LastUpdated);
 
@@ -262,7 +262,7 @@ public class HttpSubjectTests
         await WaitForReadsAsync(2);
 
         // Assert
-        AssertStatus(device, ServiceStatus.Error, false, "Meter: The server answered 500.; Modem: The answer is not JSON.", "Error");
+        AssertStatus(device, ServiceStatus.Error, false, "Source Meter: The server answered 500.; Source Modem: The answer is not JSON.", "Error");
         Assert.Null(device.LastUpdated);
     }
 
@@ -303,7 +303,7 @@ public class HttpSubjectTests
         [
             "Source Broken: The URL must be an absolute http or https URL.",
             "Bad: There is no source named Other.",
-            "Modem: The server answered 404.",
+            "Source Modem: The server answered 404.",
             "Power: " + NotANumber,
             "Energy: waits for a storage that has not loaded"
         ];
