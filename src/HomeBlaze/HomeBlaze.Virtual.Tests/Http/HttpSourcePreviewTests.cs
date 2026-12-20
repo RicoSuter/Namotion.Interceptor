@@ -1,0 +1,215 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using HomeBlaze.Virtual.Http;
+using HomeBlaze.Virtual.Json;
+using HomeBlaze.Virtual.Model;
+using HomeBlaze.Virtual.Tests.Testing;
+using Microsoft.Extensions.Time.Testing;
+
+namespace HomeBlaze.Virtual.Tests.Http;
+
+public class HttpSourcePreviewTests
+{
+    private const string Url = "http://meter.local/status?token=secret";
+    private const int ShownCharacters = 102_400;
+
+    private readonly TestHttpHandler _handler = new();
+
+    private Task<HttpSourceAnswer> FetchAsync(HttpSource source, CancellationToken cancellationToken = default) =>
+        HttpSourcePreview.FetchAsync(new HttpSourceReader(new HttpClient(_handler) { Timeout = Timeout.InfiniteTimeSpan }, new FakeTimeProvider()), source, cancellationToken);
+
+    [Fact]
+    public async Task WhenTheSourceAnswersJson_ThenTheAnswerShowsItIndented()
+    {
+        // Arrange
+        _handler.Answer(Url, """{"power":57,"phases":[{"volts":230.5},{}],"empty":[],"note":"a, b: <c> \"d\""}""");
+
+        // Act
+        var answer = await FetchAsync(new HttpSource { Url = Url });
+
+        // Assert
+        Assert.Null(answer.Error);
+        Assert.Equal("""{"power":57,"phases":[{"volts":230.5},{}],"empty":[],"note":"a, b: <c> \"d\""}""", answer.Json);
+        Assert.Equal(
+            """
+            {
+              "power": 57,
+              "phases": [
+                {
+                  "volts": 230.5
+                },
+                {}
+              ],
+              "empty": [],
+              "note": "a, b: <c> \"d\""
+            }
+            """.ReplaceLineEndings("\n"),
+            answer.DisplayText);
+        Assert.Equal("57", HttpSourcePreview.Evaluate(answer, "power", VirtualDataType.Number));
+    }
+
+    [Fact]
+    public async Task WhenTheSourceFails_ThenTheAnswerHasTheErrorWithoutTheUrl()
+    {
+        // Arrange
+        _handler.Answer(Url, "{}", HttpStatusCode.InternalServerError);
+
+        // Act
+        var answer = await FetchAsync(new HttpSource { Url = Url });
+
+        // Assert
+        Assert.Equal("The server answered 500.", answer.Error);
+        Assert.Null(answer.Json);
+        Assert.Null(answer.DisplayText);
+        Assert.Equal("The server answered 500.", HttpSourcePreview.Evaluate(answer, "power", VirtualDataType.Number));
+    }
+
+    [Theory]
+    [InlineData("ftp://meter.local/status", "The URL must be an absolute http or https URL.")]
+    [InlineData("http://user:secret@meter.local/status", "The URL must not contain credentials.")]
+    public async Task WhenTheSourceIsInvalid_ThenTheAnswerHasTheIssueAndNothingIsRequested(string url, string expected)
+    {
+        // Act
+        var answer = await FetchAsync(new HttpSource { Url = url });
+
+        // Assert
+        Assert.Equal(expected, answer.Error);
+        Assert.Equal(0, _handler.GetRequestCount(url));
+    }
+
+    [Fact]
+    public async Task WhenTheFetchIsCanceled_ThenItThrowsOperationCanceledException()
+    {
+        // Arrange
+        _handler.Hold(Url);
+        using var cancellation = new CancellationTokenSource();
+        var fetch = FetchAsync(new HttpSource { Url = Url }, cancellation.Token);
+
+        // Act
+        await cancellation.CancelAsync();
+
+        // Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fetch);
+    }
+
+    [Fact]
+    public async Task WhenTheAnswerIsLargerThanTheShownPart_ThenTheTextIsCutWithANoteAndTheWholeAnswerIsEvaluated()
+    {
+        // Arrange
+        var filler = new string('x', 200_000);
+        _handler.Answer(Url, $$"""{"filler":"{{filler}}","last":1}""");
+
+        // Act
+        var answer = await FetchAsync(new HttpSource { Url = Url });
+
+        // Assert
+        Assert.EndsWith("\n(Only the first 100 KB of the answer are shown.)", answer.DisplayText);
+        Assert.Equal(ShownCharacters + "\n(Only the first 100 KB of the answer are shown.)".Length, answer.DisplayText!.Length);
+        Assert.Equal("1", HttpSourcePreview.Evaluate(answer, "last", VirtualDataType.Number));
+    }
+
+    [Fact]
+    public void WhenTheCutFallsBetweenASurrogatePair_ThenThePairIsLeftOut()
+    {
+        // Arrange: the opening quote and the letters fill all but the last shown character, where the pair begins.
+        var json = "\"" + new string('a', ShownCharacters - 2) + "\U0001F600 and more\"";
+
+        // Act
+        var answer = new HttpSourceAnswer(json, null);
+
+        // Assert
+        var displayText = answer.DisplayText!;
+        var shown = displayText[..displayText.IndexOf('\n')];
+        Assert.Equal(ShownCharacters - 1, shown.Length);
+        Assert.False(char.IsSurrogate(shown[^1]));
+    }
+
+    [Theory]
+    [InlineData("power", VirtualDataType.Number, "57")]
+    [InlineData("missing", VirtualDataType.Number, "No value")]
+    [InlineData("power", VirtualDataType.Duration, "00:00:57")]
+    [InlineData("on", VirtualDataType.Boolean, "True")]
+    [InlineData("name", VirtualDataType.Text, "Meter <1>")]
+    [InlineData("phases", VirtualDataType.Number, "The result is a list, not a number. Append \" | [0]\" to the query to take the first item.")]
+    [InlineData("power", (VirtualDataType)99, "The data type is not known.")]
+    public void WhenAQueryIsEvaluated_ThenTheValueIsShownAsTheSubjectConvertsIt(string query, VirtualDataType dataType, string expected)
+    {
+        // Arrange
+        var answer = new HttpSourceAnswer("""{"power":57,"on":1,"name":"Meter <1>","phases":[1,2]}""", null);
+
+        // Act
+        var text = HttpSourcePreview.Evaluate(answer, query, dataType);
+
+        // Assert
+        Assert.Equal(expected, text);
+    }
+
+    [Fact]
+    public void WhenTheQueryIsNotValid_ThenItsErrorIsShown()
+    {
+        // Arrange
+        var answer = new HttpSourceAnswer("""{"power":57}""", null);
+
+        // Act
+        var text = HttpSourcePreview.Evaluate(answer, "power[", VirtualDataType.Number);
+
+        // Assert
+        Assert.StartsWith("The query is not valid:", text);
+    }
+
+    [Fact]
+    public void WhenTheTextIsNoJson_ThenEvaluateSaysSo()
+    {
+        // Arrange
+        var answer = new HttpSourceAnswer("not json", null);
+
+        // Act
+        var text = HttpSourcePreview.Evaluate(answer, "t", VirtualDataType.Text);
+
+        // Assert
+        Assert.Equal("The answer is not JSON.", text);
+        Assert.NotNull(answer.DisplayText);
+    }
+
+    [Theory]
+    [InlineData("""{"t":"\ud800"}""")]
+    [InlineData("{\"t\":\"\uD800\"}")]
+    public void WhenATextHasAnUnpairedSurrogate_ThenEvaluateGivesWhatTheSubjectGivesAndDoesNotThrow(string json)
+    {
+        // Arrange
+        var answer = new HttpSourceAnswer(json, null);
+
+        // Act
+        var text = HttpSourcePreview.Evaluate(answer, "t", VirtualDataType.Text);
+
+        // Assert
+        Assert.Equal(EvaluateAsTheSubject(Encoding.UTF8.GetBytes(json), "t", VirtualDataType.Text), text);
+        Assert.NotNull(answer.DisplayText);
+    }
+
+    [Fact]
+    public async Task WhenATextHasInvalidUtf8_ThenTheAnswerIsShownAndEvaluateGivesTheErrorOfTheSubject()
+    {
+        // Arrange
+        byte[] body = [.. "{\"t\":\"a"u8, 0xFF, .. "\",\"n\":2}"u8];
+        _handler.Answer(Url, () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) });
+
+        // Act
+        var answer = await FetchAsync(new HttpSource { Url = Url });
+
+        // Assert
+        Assert.Null(answer.Error);
+        Assert.Contains("\"a\uFFFD\"", answer.DisplayText);
+        Assert.Equal(EvaluateAsTheSubject(body, "t", VirtualDataType.Text), HttpSourcePreview.Evaluate(answer, "t", VirtualDataType.Text));
+        Assert.Equal("2", HttpSourcePreview.Evaluate(answer, "n", VirtualDataType.Number));
+    }
+
+    // As HttpPolling evaluates the bytes it reads.
+    private static string EvaluateAsTheSubject(byte[] body, string query, VirtualDataType dataType)
+    {
+        using var document = JsonDocument.Parse(body);
+        Assert.True(JsonQuery.TryParse(query, out var parsed, out _));
+        return parsed.TryEvaluate(document.RootElement, dataType, out var value, out var error) ? (string)value! : error;
+    }
+}

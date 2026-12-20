@@ -29,6 +29,12 @@ internal sealed class VirtualEntryDraft
 
     public string? Path { get; set; }
 
+    /// <summary>The query of a JSON entry, kept when the kind changes.</summary>
+    public string? Json { get; set; }
+
+    /// <summary>The source of a JSON entry, kept when the kind changes; see <see cref="HttpSourceDraft"/>.</summary>
+    public HttpSourceDraft? Source { get; set; }
+
     public VirtualDataType? DataType { get; set; }
 
     public bool IsState { get; set; }
@@ -64,13 +70,23 @@ internal sealed class VirtualEntryDraft
     }
 
     /// <summary>Creates the draft of an entry; one that is null in the configuration becomes an empty expression.</summary>
-    public static VirtualEntryDraft From(string name, VirtualProperty? property, bool isAttribute, VirtualEntryDraft? parent)
+    /// <param name="name">The name of the entry.</param>
+    /// <param name="property">The entry in the configuration.</param>
+    /// <param name="isAttribute">Whether the entry is an attribute of <paramref name="parent"/>.</param>
+    /// <param name="parent">The entry that holds it, or null at the root.</param>
+    /// <param name="sources">The sources that a JSON entry refers to by name; a name that none has gets a draft of its own.</param>
+    public static VirtualEntryDraft From(
+        string name, VirtualProperty? property, bool isAttribute, VirtualEntryDraft? parent, IReadOnlyList<HttpSourceDraft>? sources = null)
     {
         property ??= new VirtualProperty();
         var entry = new VirtualEntryDraft(name, GetKind(property), isAttribute, parent)
         {
             Expression = property.Expression ?? property.Integral,
             Path = property.Path,
+            Json = property.Json,
+            Source = property.Source is { } sourceName
+                ? sources?.FirstOrDefault(source => source.Name == sourceName) ?? new HttpSourceDraft(sourceName)
+                : null,
             DataType = property.DataType
         };
 
@@ -83,7 +99,7 @@ internal sealed class VirtualEntryDraft
         {
             foreach (var (childName, child) in children)
             {
-                entry.Properties.Add(From(childName, child, isAttribute: false, entry));
+                entry.Properties.Add(From(childName, child, isAttribute: false, entry, sources));
             }
         }
 
@@ -91,7 +107,7 @@ internal sealed class VirtualEntryDraft
         {
             foreach (var (attributeName, attribute) in attributes)
             {
-                entry.Attributes.Add(From(attributeName, attribute, isAttribute: true, entry));
+                entry.Attributes.Add(From(attributeName, attribute, isAttribute: true, entry, sources));
             }
         }
 
@@ -105,24 +121,39 @@ internal sealed class VirtualEntryDraft
             return new VirtualProperty { Properties = ToDictionary(Properties) ?? new Dictionary<string, VirtualProperty>() };
         }
 
-        return new VirtualProperty
+        return WithValueSource(new VirtualProperty
         {
-            Expression = Kind == VirtualEntryKind.Expression ? Expression ?? string.Empty : null,
-            Path = Kind == VirtualEntryKind.Binding ? Path ?? string.Empty : null,
-            Integral = Kind == VirtualEntryKind.Integral ? Expression ?? string.Empty : null,
             DataType = DataType,
             State = IsState ? ToState() : null,
             Attributes = ToDictionary(Attributes)
+        });
+    }
+
+    // Sets where the value comes from, by the kind; the fields of the other kinds stay in the draft only.
+    private VirtualProperty WithValueSource(VirtualProperty property)
+    {
+        return Kind switch
+        {
+            VirtualEntryKind.Expression => property with { Expression = Expression ?? string.Empty },
+            VirtualEntryKind.Binding => property with { Path = Path ?? string.Empty },
+            VirtualEntryKind.Integral => property with { Integral = Expression ?? string.Empty },
+            _ => property with { Json = Json ?? string.Empty, Source = Source?.Name }
         };
     }
 
     /// <summary>
     /// Changes what the entry is. An integral gets what it needs: the data type, cumulative state and a unit, which is the
     /// one of a power added up over time, such as <c>WattHour</c> for <c>Watt</c>, and <c>WattHour</c> when there is none.
+    /// A JSON entry without a source gets the only one of <paramref name="sources"/>, when there is exactly one.
     /// </summary>
-    public void SetKind(VirtualEntryKind kind)
+    public void SetKind(VirtualEntryKind kind, IReadOnlyList<HttpSourceDraft>? sources = null)
     {
         Kind = kind;
+        if (kind == VirtualEntryKind.Json && Source is null && sources is [var onlySource])
+        {
+            Source = onlySource;
+        }
+
         if (kind == VirtualEntryKind.Integral)
         {
             DataType = VirtualDataType.Number;
@@ -184,6 +215,11 @@ internal sealed class VirtualEntryDraft
         if (property.Integral is not null)
         {
             return VirtualEntryKind.Integral;
+        }
+
+        if (property.Json is not null)
+        {
+            return VirtualEntryKind.Json;
         }
 
         return property.Path is not null ? VirtualEntryKind.Binding : VirtualEntryKind.Expression;

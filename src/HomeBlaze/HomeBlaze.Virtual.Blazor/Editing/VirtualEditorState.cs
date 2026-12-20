@@ -24,11 +24,14 @@ internal sealed class VirtualEditorState
     /// <param name="typeName">The name of the subject type in texts, such as "Virtual subject".</param>
     /// <param name="draft">The draft of the title and the entries.</param>
     /// <param name="resolver">The resolver of the paths of the subjects whose entries are checked for cycles.</param>
-    public VirtualEditorState(IVirtualEntryOwner subject, string typeName, VirtualSubjectDraft draft, SubjectPathResolver resolver)
+    /// <param name="httpDraft">The draft of an HTTP subject, whose sources are checked as well, or null.</param>
+    public VirtualEditorState(
+        IVirtualEntryOwner subject, string typeName, VirtualSubjectDraft draft, SubjectPathResolver resolver, HttpSubjectDraft? httpDraft = null)
     {
         Subject = subject;
         TypeName = typeName;
         Draft = draft;
+        HttpDraft = httpDraft;
         _ownPath = resolver.GetPath(subject, PathStyle.Canonical);
         _otherSubjects = VirtualPropertyValidator.GetOtherSubjects(subject, resolver);
         Validate();
@@ -41,14 +44,26 @@ internal sealed class VirtualEditorState
 
     public VirtualSubjectDraft Draft { get; }
 
-    /// <summary>The selected entry; null while the root, the subject itself, is selected.</summary>
+    /// <summary>The draft of an HTTP subject, whose entries are <see cref="Draft"/>; null for other subject types.</summary>
+    public HttpSubjectDraft? HttpDraft { get; }
+
+    /// <summary>
+    /// The selected entry; null while the root, the subject itself, or a source is selected. The draft adds to the root for
+    /// a null selection.
+    /// </summary>
     public VirtualEntryDraft? SelectedEntry { get; set; }
+
+    /// <summary>The selected source of an HTTP subject, or null.</summary>
+    public HttpSourceDraft? SelectedSource { get; set; }
 
     /// <summary>The issues of the entries as of the last edit.</summary>
     public ImmutableArray<VirtualPropertyIssue> Issues { get; private set; } = [];
 
+    /// <summary>The issues of the sources of an HTTP subject as of the last edit.</summary>
+    public IReadOnlyDictionary<HttpSourceDraft, string> SourceIssues { get; private set; } = new Dictionary<HttpSourceDraft, string>();
+
     /// <summary>Whether the draft had no issue at the last edit; not checked on each read, as the host reads it on every input event.</summary>
-    public bool IsValid => Issues.Length == 0;
+    public bool IsValid => Issues.Length == 0 && SourceIssues.Count == 0;
 
     public bool IsDirty { get; private set; }
 
@@ -69,6 +84,11 @@ internal sealed class VirtualEditorState
     public void Validate()
     {
         Issues = Draft.Validate(_ownPath, _otherSubjects);
+        if (HttpDraft is not null)
+        {
+            SourceIssues = HttpDraft.ValidateSources();
+        }
+
         var isValid = IsValid;
         if (isValid != _wasValid)
         {

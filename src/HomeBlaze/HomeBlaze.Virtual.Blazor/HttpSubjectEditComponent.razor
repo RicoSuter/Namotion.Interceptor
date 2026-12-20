@@ -1,0 +1,293 @@
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(HttpSubject))]
+@implements ISubjectEditComponent
+@implements IDisposable
+@inject SubjectPathResolver PathResolver
+
+@if (_state is { } state)
+{
+    <CascadingValue Value="state">
+        <VirtualEntriesEditor SourceList="@SourceList" SourceDetail="@SourceDetail" JsonFields="@JsonFields" />
+    </CascadingValue>
+}
+
+@code {
+    private const string DefaultIntervalText = "60";
+
+    private readonly Dictionary<HttpSourceDraft, HttpSourceAnswer> _answers = [];
+    private readonly Dictionary<HttpSourceDraft, CancellationTokenSource> _fetches = [];
+    private VirtualEditorState? _state;
+    private HttpSubjectDraft? _draft;
+
+    [Parameter] public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter] public bool IsCreating { get; set; }
+
+    /// <summary>Reads a source once; <see cref="HttpSourcePreview.FetchAsync"/> unless a test replaces it.</summary>
+    internal Func<HttpSource, CancellationToken, Task<HttpSourceAnswer>> Fetch { get; set; } = HttpSourcePreview.FetchAsync;
+
+    public event Action<bool>? IsValidChanged;
+
+    public event Action<bool>? IsDirtyChanged;
+
+    public string PreferredDialogSize => "Large";
+
+    public bool IsDirty => _state?.IsDirty == true;
+
+    public bool IsValid => _state?.IsValid == true;
+
+    protected override void OnInitialized()
+    {
+        if (Subject is HttpSubject subject)
+        {
+            _draft = HttpSubjectDraft.From(subject);
+            _state = new VirtualEditorState(subject, "HTTP subject", _draft.Entries, PathResolver, _draft);
+            _state.IsValidChanged += isValid => IsValidChanged?.Invoke(isValid);
+            _state.IsDirtyChanged += isDirty => IsDirtyChanged?.Invoke(isDirty);
+        }
+    }
+
+    // The host shows the exception and keeps the dialog open instead of persisting an invalid draft.
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Subject is HttpSubject subject && _state is { } state && _draft is { } draft)
+        {
+            state.Validate();
+            if (!state.IsValid)
+            {
+                StateHasChanged();
+                throw new InvalidOperationException(VirtualEditorState.InvalidMessage);
+            }
+
+            draft.ApplyTo(subject);
+            state.MarkSaved();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+        foreach (var fetch in _fetches.Values)
+        {
+            fetch.Cancel();
+        }
+
+        _fetches.Clear();
+        _answers.Clear();
+    }
+
+    private RenderFragment SourceList => @<MudStack Spacing="1">
+        <MudStack Row="true" AlignItems="AlignItems.Center">
+            <MudText Typo="Typo.subtitle2" Class="flex-grow-1">Sources</MudText>
+            <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="AddSource" data-testid="http-add-source">Source</MudButton>
+        </MudStack>
+        <div class="http-source-list">
+            <MudPaper Outlined="true" Class="pa-1">
+                @if (_draft!.Sources.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="pa-3" Align="Align.Center">No sources yet. Add a URL that answers JSON.</MudText>
+                }
+                else
+                {
+                    <MudList T="HttpSourceDraft" Dense="true" SelectionMode="SelectionMode.SingleSelection"
+                             SelectedValue="@_state!.SelectedSource" SelectedValueChanged="SelectSource">
+                        @foreach (var source in _draft.Sources)
+                        {
+                            var issue = _state.SourceIssues.GetValueOrDefault(source);
+                            <MudListItem T="HttpSourceDraft" Value="@source" Icon="@Icons.Material.Filled.Http"
+                                         IconColor="@(issue is null ? Color.Default : Color.Error)" data-testid="@($"http-source-{source.Name}")">
+                                <div class="http-source-item">
+                                    <div class="http-source-text">
+                                        <MudText Typo="Typo.body2">@source.Name</MudText>
+                                        <div class="http-source-url"><MudText Typo="Typo.caption">@source.Url</MudText></div>
+                                        @if (issue is not null)
+                                        {
+                                            <MudText Typo="Typo.caption" Color="Color.Error" data-testid="http-source-issue">@issue</MudText>
+                                        }
+                                    </div>
+                                    <div class="http-source-interval"><MudText Typo="Typo.caption">@GetIntervalText(source)</MudText></div>
+                                </div>
+                            </MudListItem>
+                        }
+                    </MudList>
+                }
+            </MudPaper>
+        </div>
+    </MudStack>;
+
+    private RenderFragment SourceDetail => @<text>
+        @if (_state?.SelectedSource is { } source)
+        {
+            <MudStack Spacing="3" data-testid="http-source-detail">
+                <MudStack Row="true" AlignItems="AlignItems.Center">
+                    <MudStack Spacing="0" Class="flex-grow-1">
+                        <MudText Typo="Typo.caption">Source</MudText>
+                        <MudText Typo="Typo.subtitle1">@source.Name</MudText>
+                    </MudStack>
+                    <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
+                               OnClick="@(() => RemoveSource(source))" data-testid="http-source-delete">Delete</MudButton>
+                </MudStack>
+                @if (_state.SourceIssues.GetValueOrDefault(source) is { } issue)
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true">@issue</MudAlert>
+                }
+                <MudTextField T="string" Label="Name" Variant="Variant.Outlined" Value="@source.Name" Immediate="true"
+                              HelperText="JSON properties name the source they read."
+                              ValueChanged="@((string? name) => Edit(() => source.Name = name ?? string.Empty))" data-testid="http-source-name" />
+                <MudTextField T="string" Label="URL" Variant="Variant.Outlined" Value="@source.Url" Immediate="true" Placeholder="http://device.local/status"
+                              HelperText="An http or https address that answers JSON. A token in it is stored as plain text."
+                              ValueChanged="@((string? url) => SetUrl(source, url))" data-testid="http-source-url" />
+                <MudNumericField T="decimal?" Label="Interval in seconds" Variant="Variant.Outlined" Value="@source.IntervalSeconds" Immediate="true"
+                                 Placeholder="@DefaultIntervalText" HelperText="How often the URL is read. Empty for the default of 60 seconds."
+                                 HideSpinButtons="true" ValueChanged="@((decimal? seconds) => Edit(() => source.IntervalSeconds = seconds))"
+                                 data-testid="http-source-interval" />
+                @AnswerView(source)
+            </MudStack>
+        }
+    </text>;
+
+    private RenderFragment JsonFields => @<text>
+        @if (_state?.SelectedEntry is { } entry)
+        {
+            var source = _draft!.FindSource(entry);
+            <MudSelect T="HttpSourceDraft" Label="Source" Variant="Variant.Outlined" Value="@source" ToStringFunc="@(item => item?.Name)"
+                       ValueChanged="@((HttpSourceDraft? selected) => Edit(() => entry.Source = selected))" data-testid="http-json-source">
+                @foreach (var item in _draft.Sources)
+                {
+                    <MudSelectItem T="HttpSourceDraft" Value="@item">@item.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudTextField T="string" Label="Query" Variant="Variant.Outlined" Value="@entry.Json" Immediate="true"
+                          ValueChanged="@((string? query) => Edit(() => entry.Json = query))" data-testid="http-json-query" />
+            <MudText Typo="Typo.caption">
+                A <MudLink Href="https://jmespath.org" Target="_blank" rel="noopener noreferrer" Typo="Typo.caption">JMESPath</MudLink>
+                query on the answer of the source, such as meter.power or channels[0].power.
+            </MudText>
+            @if (source is not null)
+            {
+                @if (GetValueText(source, entry) is { } valueText)
+                {
+                    <MudText Typo="Typo.body2" data-testid="http-json-value">Value: @valueText</MudText>
+                }
+                @AnswerView(source)
+            }
+        }
+    </text>;
+
+    private RenderFragment AnswerView(HttpSourceDraft source) => @<MudStack Spacing="1">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Download"
+                       OnClick="@(() => FetchAsync(source))" data-testid="http-fetch">Fetch</MudButton>
+            @if (_fetches.ContainsKey(source))
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+            }
+            else if (!_answers.ContainsKey(source))
+            {
+                <MudText Typo="Typo.caption">Reads the URL once and shows its answer.</MudText>
+            }
+        </MudStack>
+        @if (_answers.GetValueOrDefault(source) is { } answer)
+        {
+            @if (answer.Error is { } error)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error" data-testid="http-fetch-error">@error</MudText>
+            }
+            else
+            {
+                <pre class="http-answer" tabindex="0" aria-label="Answer of the source" data-testid="http-answer">@answer.DisplayText</pre>
+            }
+        }
+    </MudStack>;
+
+    private void Edit(Action edit) => _state!.Edit(edit);
+
+    private void AddSource() => Edit(() =>
+    {
+        _state!.SelectedSource = _draft!.AddSource();
+        _state.SelectedEntry = null;
+    });
+
+    private void SelectSource(HttpSourceDraft? source)
+    {
+        if (source is not null)
+        {
+            _state!.SelectedSource = source;
+            _state.SelectedEntry = null;
+        }
+    }
+
+    private void RemoveSource(HttpSourceDraft source)
+    {
+        DropAnswer(source);
+        Edit(() =>
+        {
+            _draft!.RemoveSource(source);
+            _state!.SelectedSource = null;
+        });
+    }
+
+    // An answer belongs to the URL it was read from.
+    private void SetUrl(HttpSourceDraft source, string? url)
+    {
+        if (url != source.Url)
+        {
+            DropAnswer(source);
+            Edit(() => source.Url = url);
+        }
+    }
+
+    // A second fetch of the same source cancels the first, whose answer is then not kept.
+    private async Task FetchAsync(HttpSourceDraft source)
+    {
+        DropAnswer(source);
+        using var fetch = new CancellationTokenSource();
+        _fetches[source] = fetch;
+        try
+        {
+            var answer = await Fetch(source.ToSource(), fetch.Token);
+            if (IsCurrent(source, fetch))
+            {
+                _answers[source] = answer;
+            }
+        }
+        catch (OperationCanceledException) when (fetch.IsCancellationRequested)
+        {
+            // Fetched again, the URL changed, the source was removed or the editor was closed.
+        }
+        finally
+        {
+            if (IsCurrent(source, fetch))
+            {
+                _fetches.Remove(source);
+            }
+        }
+    }
+
+    private bool IsCurrent(HttpSourceDraft source, CancellationTokenSource fetch) =>
+        _fetches.TryGetValue(source, out var current) && ReferenceEquals(current, fetch);
+
+    private void DropAnswer(HttpSourceDraft source)
+    {
+        _answers.Remove(source);
+        if (_fetches.Remove(source, out var fetch))
+        {
+            fetch.Cancel();
+        }
+    }
+
+    // Null while there is nothing to show: no answer yet, a failed read, which the answer shows, or no query or data type.
+    private string? GetValueText(HttpSourceDraft source, VirtualEntryDraft entry)
+    {
+        if (_answers.GetValueOrDefault(source) is not { Error: null } answer || entry.DataType is not { } dataType || string.IsNullOrWhiteSpace(entry.Json))
+        {
+            return null;
+        }
+
+        return HttpSourcePreview.Evaluate(answer, entry.Json, dataType);
+    }
+
+    private static string GetIntervalText(HttpSourceDraft source) =>
+        $"every {source.IntervalSeconds?.ToString("0.###", CultureInfo.InvariantCulture) ?? DefaultIntervalText} s";
+}

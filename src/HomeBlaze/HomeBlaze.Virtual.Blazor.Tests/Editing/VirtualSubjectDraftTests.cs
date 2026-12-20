@@ -240,4 +240,41 @@ public class VirtualSubjectDraftTests
         // Assert
         Assert.Equal(expected, entry.Unit);
     }
+
+    [Fact]
+    public void WhenADraftWithAJsonEntryIsConvertedBack_ThenTheEntryIsTheSameAndReportedAsAnIssue()
+    {
+        // Arrange
+        var json = new VirtualProperty { Json = "power", Source = "meter", DataType = VirtualDataType.Number, State = new VirtualState() };
+        var properties = new Dictionary<string, VirtualProperty> { ["Power"] = json };
+
+        // Act
+        var draft = VirtualSubjectDraft.From("Solar", properties);
+
+        // Assert: a virtual subject cannot read JSON, so Save stays disabled, and the entry is not lost.
+        Assert.Equal(VirtualEntryKind.Json, draft.Find("Power")!.Kind);
+        Assert.Equal(json, draft.ToProperties()!["Power"]);
+        Assert.Contains(draft.Validate(), issue => issue.Path == "Power" && issue.Message == "A virtual subject cannot read JSON; use an HTTP subject.");
+    }
+
+    [Fact]
+    public void WhenAJsonEntryBecomesAnExpressionAndBack_ThenItKeepsItsQueryAndSource()
+    {
+        // Arrange
+        var draft = VirtualSubjectDraft.From(null, new Dictionary<string, VirtualProperty>
+        {
+            ["Power"] = new() { Json = "power", Source = "meter", DataType = VirtualDataType.Number }
+        });
+        var entry = draft.Find("Power")!;
+
+        // Act
+        entry.SetKind(VirtualEntryKind.Expression);
+        var asExpression = draft.ToProperties()!["Power"];
+        entry.SetKind(VirtualEntryKind.Json);
+
+        // Assert
+        Assert.Null(asExpression.Json);
+        Assert.Null(asExpression.Source);
+        Assert.Equal(new VirtualProperty { Json = "power", Source = "meter", DataType = VirtualDataType.Number }, draft.ToProperties()!["Power"]);
+    }
 }

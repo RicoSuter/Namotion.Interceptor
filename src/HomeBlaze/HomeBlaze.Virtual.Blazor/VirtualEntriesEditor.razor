@@ -12,6 +12,7 @@
         <MudGrid Spacing="3" Class="virtual-grid">
             <MudItem xs="12" md="5" Class="virtual-tree-column">
                 <MudStack Spacing="1" Class="virtual-tree-stack">
+                    @SourceList
                     <MudStack Row="true" AlignItems="AlignItems.Center">
                         <MudText Typo="Typo.subtitle2" Class="flex-grow-1">Properties</MudText>
                         <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
@@ -23,7 +24,7 @@
                     <div class="virtual-tree-scroll">
                     <MudPaper Outlined="true" Class="pa-1" Style="min-height: 320px">
                         <MudTreeView T="TreeNode" Items="@_items" SelectionMode="SelectionMode.SingleSelection"
-                                     SelectedValue="@(new TreeNode(Selected))" SelectedValueChanged="@((TreeNode? node) => Select(node?.Entry))" Hover="true" Dense="true">
+                                     SelectedValue="@(State.SelectedSource is null ? new TreeNode(Selected) : null)" SelectedValueChanged="@SelectNode" Hover="true" Dense="true">
                             <ItemTemplate>
                                 @* Selected as well as SelectedValue: the tree applies a SelectedValue only to the items it has, not to one an edit adds. *@
                                 @if (context.Value!.Entry is { } entry)
@@ -38,7 +39,7 @@
                                 else
                                 {
                                     <MudTreeViewItem T="TreeNode" Value="@context.Value" Items="@context.Children" @bind-Expanded="@context.Expanded"
-                                                     Selected="@(Selected is null)" Text="@GetTitleText(draft, State.TypeName)" Icon="@Icons.Material.Filled.AccountTree"
+                                                     Selected="@(Selected is null && State.SelectedSource is null)" Text="@GetTitleText(draft, State.TypeName)" Icon="@Icons.Material.Filled.AccountTree"
                                                      data-testid="virtual-entry-root" />
                                 }
                             </ItemTemplate>
@@ -62,7 +63,11 @@
                 </MudStack>
             </MudItem>
             <MudItem xs="12" md="7" Class="virtual-detail-column">
-                @if (Selected is not { } selected)
+                @if (State.SelectedSource is not null)
+                {
+                    @SourceDetail
+                }
+                else if (Selected is not { } selected)
                 {
                     <MudStack Spacing="3" data-testid="virtual-root-detail">
                         <MudStack Spacing="0">
@@ -97,13 +102,17 @@
                         }
                         else
                         {
-                            <MudToggleGroup T="VirtualEntryKind" Value="@selected.Kind" Color="Color.Primary" Outlined="true"
-                                            ValueChanged="@((VirtualEntryKind kind) => Edit(() => selected.SetKind(kind)))" data-testid="virtual-source">
+                            <MudToggleGroup T="VirtualEntryKind" Value="@selected.Kind" Color="Color.Primary" Outlined="true" Class="virtual-kind"
+                                            ValueChanged="@((VirtualEntryKind kind) => Edit(() => selected.SetKind(kind, draft.Sources)))" data-testid="virtual-source">
                                 <MudToggleItem Value="@VirtualEntryKind.Binding" Text="Binding" />
                                 <MudToggleItem Value="@VirtualEntryKind.Expression" Text="Expression" />
                                 @if (!selected.IsAttribute)
                                 {
                                     <MudToggleItem Value="@VirtualEntryKind.Integral" Text="Integral" data-testid="virtual-source-integral" />
+                                }
+                                @if (draft.Sources is not null && !selected.IsAttribute)
+                                {
+                                    <MudToggleItem Value="@VirtualEntryKind.Json" Text="JSON" data-testid="virtual-source-json" />
                                 }
                             </MudToggleGroup>
                             @if (selected.Kind == VirtualEntryKind.Binding)
@@ -122,6 +131,11 @@
                                 {
                                     <MudAlert Severity="Severity.Warning" Dense="true">The path does not resolve right now. The value stays empty until it does, and writes are rejected.</MudAlert>
                                 }
+                            }
+                            else if (selected.Kind == VirtualEntryKind.Json)
+                            {
+                                @* Only an HTTP subject edits a JSON entry; for another subject type its issue says so, and the entry is kept as it is. *@
+                                @JsonFields
                             }
                             else
                             {
@@ -210,7 +224,15 @@
 
     [CascadingParameter] private VirtualEditorState? State { get; set; }
 
-    // Null while the root, the subject itself, is selected: the draft adds to the root for a null selection.
+    /// <summary>Shown above the properties, such as the sources of an HTTP subject; nothing when null.</summary>
+    [Parameter] public RenderFragment? SourceList { get; set; }
+
+    /// <summary>Shown in place of the details of an entry while a source is selected.</summary>
+    [Parameter] public RenderFragment? SourceDetail { get; set; }
+
+    /// <summary>The fields of the selected JSON entry; nothing when null.</summary>
+    [Parameter] public RenderFragment? JsonFields { get; set; }
+
     private VirtualEntryDraft? Selected => State?.SelectedEntry;
 
     private ImmutableArray<VirtualPropertyIssue> Issues => State?.Issues ?? [];
@@ -219,16 +241,31 @@
 
     protected override void OnInitialized() => Refresh();
 
+    // A node is the root or an entry; no node, as the tree may report while a source is selected, selects nothing.
+    private void SelectNode(TreeNode? node)
+    {
+        if (node is not null)
+        {
+            Select(node.Entry);
+        }
+    }
+
     private void Select(VirtualEntryDraft? entry)
     {
-        State!.SelectedEntry = entry;
+        State!.SelectedSource = null;
+        State.SelectedEntry = entry;
         Refresh();
     }
 
     private void Add(Func<VirtualEntryDraft> add)
     {
         VirtualEntryDraft? entry = null;
-        State!.Edit(() => State.SelectedEntry = entry = add());
+        State!.Edit(() =>
+        {
+            entry = add();
+            State.SelectedEntry = entry;
+            State.SelectedSource = null;
+        });
         Refresh(reveal: entry);
     }
 
@@ -343,6 +380,7 @@
         VirtualEntryKind.Subject => Icons.Material.Filled.AccountTree,
         VirtualEntryKind.Binding => Icons.Material.Filled.SyncAlt,
         VirtualEntryKind.Integral => Icons.Material.Filled.StackedLineChart,
+        VirtualEntryKind.Json => Icons.Material.Filled.DataObject,
         _ => Icons.Material.Filled.Functions
     };
 
@@ -351,6 +389,7 @@
         VirtualEntryKind.Binding => Color.Info,
         VirtualEntryKind.Expression => Color.Warning,
         VirtualEntryKind.Integral => Color.Success,
+        VirtualEntryKind.Json => Color.Primary,
         _ => Color.Default
     };
 

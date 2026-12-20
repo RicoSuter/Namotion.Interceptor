@@ -1,6 +1,21 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Virtual.Tests")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace HomeBlaze.Virtual.Http
+{
+    public sealed class HttpSourceAnswer
+    {
+        public HttpSourceAnswer(string? json, string? error) { }
+        public string? DisplayText { get; }
+        public string? Error { get; }
+        public string? Json { get; }
+    }
+    public static class HttpSourcePreview
+    {
+        public static string Evaluate(HomeBlaze.Virtual.Http.HttpSourceAnswer answer, string query, HomeBlaze.Virtual.Model.VirtualDataType dataType) { }
+        public static System.Threading.Tasks.Task<HomeBlaze.Virtual.Http.HttpSourceAnswer> FetchAsync(HomeBlaze.Virtual.Model.HttpSource source, System.Threading.CancellationToken cancellationToken) { }
+    }
+}
 namespace HomeBlaze.Virtual
 {
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("Http")]

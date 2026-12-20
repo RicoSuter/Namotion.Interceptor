@@ -1,0 +1,40 @@
+/* Many sources would push the properties out of view, so their list scrolls on its own. */
+.http-source-list {
+    max-height: 30vh;
+    overflow-y: auto;
+}
+
+.http-source-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.http-source-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.http-source-url {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.http-source-interval {
+    flex: none;
+    white-space: nowrap;
+}
+
+.http-answer {
+    max-height: 320px;
+    overflow: auto;
+    margin: 0;
+    padding: 8px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.75rem;
+    white-space: pre;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+    background-color: var(--mud-palette-background-gray);
+}
