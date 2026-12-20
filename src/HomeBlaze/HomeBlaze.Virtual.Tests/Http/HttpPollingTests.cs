@@ -427,6 +427,30 @@ public class HttpPollingTests
     }
 
     [Fact]
+    public async Task WhenEvaluatingAnAnswerFailsUnexpectedly_ThenTheReadCountsAsFailedAndTheLoopGoesOn()
+    {
+        // Arrange: an unknown data type makes the converter throw for a value, but not for a missing field.
+        using var test = CreatePowerAndSpeed();
+        var entry = test.CreateEntry("Power", "power", (VirtualDataType)99);
+
+        // Act
+        test.Start(new Dictionary<string, HttpSource> { ["Meter"] = new() { Url = MeterUrl } }, [entry]);
+        await test.WaitForReadsAsync(1);
+        var failedState = test.GetState("Meter");
+        test.Handler.Answer(MeterUrl, """{"voltage":230}""");
+        test.Time.Advance(RetryDelay);
+        await test.WaitForReadsAsync(2);
+
+        // Assert
+        Assert.Equal((false, "The read failed unexpectedly (ArgumentOutOfRangeException)."), (failedState.HasSucceeded, failedState.Error));
+        Assert.True(test.GetState("Meter").HasSucceeded);
+        var warning = Assert.Single(test.Logger.Warnings);
+        Assert.Contains("   at ", warning);
+        Assert.DoesNotContain("Actual value was 99", warning);
+        Assert.All(test.Logger.Entries, entry => Assert.Null(entry.Exception));
+    }
+
+    [Fact]
     public async Task WhenASourceIsNotValid_ThenItIsNotReadAndHasNoState()
     {
         // Arrange

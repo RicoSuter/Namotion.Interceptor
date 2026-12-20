@@ -9,4 +9,8 @@ internal sealed class HttpSourceException(string message, Exception? innerExcept
     /// that was thrown, whose message can contain the URL.
     /// </summary>
     public bool IsUnexpected { get; } = isUnexpected;
+
+    /// <summary>Creates the exception of a read that failed unexpectedly, which names only the type of the exception.</summary>
+    public static HttpSourceException Unexpected(Exception exception) =>
+        new($"The read failed unexpectedly ({exception.GetType().Name}).", exception, isUnexpected: true);
 }

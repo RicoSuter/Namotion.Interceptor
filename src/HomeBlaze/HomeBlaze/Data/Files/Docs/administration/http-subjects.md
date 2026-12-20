@@ -59,7 +59,7 @@ An HTTP subject is stored as a JSON file. Its `sources` name the URLs, and each 
 }
 ```
 
-`LockedChannels` counts a channel without `lockStatus` as not locked, so `AllLocked` turns false when the modem leaves the field out, and `HighestPower` skips a channel without `power`. See [Missing fields](#missing-fields) for queries that give no value instead.
+`LockedChannels` and `HighestPower` handle a channel that lacks the field as described in [Missing fields](#missing-fields).
 
 | Setting | Meaning |
 |---|---|
@@ -91,7 +91,7 @@ JMESPath has no arithmetic. To scale or combine values, add an expression entry 
 
 ### Missing fields
 
-A filter, an aggregate and a comparison turn a field that the device leaves out into a value instead of no value: `length(channels[?lockStatus])` counts the item as not matching, `sum(channels[*].power)` skips it and gives 0 when no item has the field, and `` missing == `1` `` is `false`. That 0 or "off" is recorded in history like a real value. Query the field itself, as in `channels[0].lockStatus`, or check first that every item has the field, when a missing field should show as no value:
+A filter, an aggregate and a comparison turn a field that the device leaves out into a value instead of no value, as the recipes above show, and `` missing == `1` `` is `false`. That 0 or "off" is recorded in history like a real value. Query the field itself, as in `channels[0].lockStatus`, or check first that every item has the field, when a missing field should show as no value:
 
 | Instead of | Query that gives no value when the field is missing |
 |---|---|
@@ -99,7 +99,7 @@ A filter, an aggregate and a comparison turn a field that the device leaves out 
 | `sum(channels[*].power)` | `` length(channels[*].power) == length(channels) && sum(channels[*].power) || `null` `` |
 | `` mode == `3` `` | `` mode && mode == `3` `` |
 
-The first two compare the number of items that have the field with the number of items and give `null`, no value, when they differ. The last one gives no value when `mode` is missing, as `&&` stops at a missing value.
+The first two compare the number of items that have the field with the number of items and give `null`, no value, when they differ. The last one gives no value when `mode` is missing or null, as `&&` stops there.
 
 ## Values
 
@@ -169,4 +169,4 @@ HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads o
 - **No self-signed HTTPS.** A certificate that the system does not trust fails the read with `The connection failed, as it could not be secured.` Use `http` on a trusted network instead.
 - **Only JSON.** Other formats such as XML or HTML are not parsed.
 - **Read only.** An HTTP subject does not write to the device.
-- **The limitations of virtual subjects apply too.** See [Virtual Subjects](virtual-subjects.md#limitations). For example, store an HTTP subject in a storage, as one in the root configuration file takes a change of its sources or properties only after a restart.
+- **The [limitations of virtual subjects](virtual-subjects.md#limitations) apply too.**

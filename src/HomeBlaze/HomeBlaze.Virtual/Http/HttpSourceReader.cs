@@ -63,8 +63,7 @@ internal sealed class HttpSourceReader(HttpClient client, TimeProvider timeProvi
         }
         catch (Exception exception) when (exception is not (HttpSourceException or OperationCanceledException))
         {
-            // The message of the exception is left out, as it can contain the URL.
-            throw new HttpSourceException($"The read failed unexpectedly ({exception.GetType().Name}).", exception, isUnexpected: true);
+            throw HttpSourceException.Unexpected(exception);
         }
     }
 

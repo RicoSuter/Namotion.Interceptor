@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using HomeBlaze.Virtual.Http;
 using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
@@ -59,6 +60,17 @@ internal sealed class TestHttpPolling : IDisposable
         Start(sourceNames.ToDictionary(name => name, name => new HttpSource { Url = name == "Meter" ? MeterUrl : ModemUrl }));
 
     public void Start(IReadOnlyDictionary<string, HttpSource> sources) => Polling.Start(Label, sources, [.. _runtime.JsonEntries], readSources: true);
+
+    /// <summary>Starts reading the sources into the entries instead of those of the subject.</summary>
+    public void Start(IReadOnlyDictionary<string, HttpSource> sources, ImmutableArray<JsonEntry> entries) =>
+        Polling.Start(Label, sources, entries, readSources: true);
+
+    /// <summary>Creates an entry of the property with any data type, also one that the validator would reject.</summary>
+    public JsonEntry CreateEntry(string name, string query, VirtualDataType dataType, string source = "Meter")
+    {
+        Assert.True(JsonQuery.TryParse(query, out var parsed, out _));
+        return new JsonEntry(GetProperty(name), name, source, parsed, dataType);
+    }
 
     public JsonEntry GetEntry(string path) => _runtime.JsonEntries.Single(entry => entry.Path == path);
 

@@ -176,10 +176,12 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
             var root = document.RootElement;
             return new ReadResult([.. source.Entries.Select(entry => entry.Evaluate(root))], null, null);
         }
-        catch (HttpSourceException exception)
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            // Only the stack trace of an unexpected exception, as its message can contain the URL.
-            return new ReadResult(default, exception.Message, exception.IsUnexpected ? exception.InnerException?.StackTrace : null);
+            // Also one of the evaluation, as nothing awaits the loop. Only the stack trace of an unexpected exception, as its
+            // message can contain the URL.
+            var failure = exception as HttpSourceException ?? HttpSourceException.Unexpected(exception);
+            return new ReadResult(default, failure.Message, failure.IsUnexpected ? failure.InnerException?.StackTrace : null);
         }
     }
 
