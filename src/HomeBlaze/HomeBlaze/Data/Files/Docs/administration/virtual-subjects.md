@@ -5,7 +5,7 @@ navTitle: Virtual Subjects
 
 # Virtual Subjects
 
-A virtual subject has properties that come from other subjects instead of a device. Each property is an **expression**, which is read-only and is calculated again whenever a value it reads changes, a **binding**, which reads another property and writes through to it, or an **integral**, which adds up a value over time. Use one to gather the values of a few devices in one place, to compute a value such as a share or a sum, to turn a power into an energy, or to give a value a name and a unit of your own.
+A virtual subject has properties that come from other subjects instead of a device. Each property is an **expression**, which is read-only and is calculated again whenever a value it reads changes, a **binding**, which reads another property and writes through to it, or an **integral**, which adds up a value over time. To read values from a URL that answers JSON, use an [HTTP subject](http-subjects.md), which has the same entries plus JSON properties. Use a virtual subject to gather the values of a few devices in one place, to compute a value such as a share or a sum, to turn a power into an energy, or to give a value a name and a unit of your own.
 
 ## Quick start
 
@@ -17,13 +17,14 @@ A virtual subject is edited in the subject edit dialog, the pencil on the subjec
 
 ## The configuration
 
-A virtual subject is stored as a JSON file. Its `properties` are a tree in which each entry is exactly one of these:
+A virtual subject is stored as a JSON file. Its `properties` are a tree in which each entry is exactly one of these (an entry has exactly one of `expression`, `path`, `integral`, `json` or `properties`):
 
 | Entry | Has | Becomes |
 |---|---|---|
 | Expression property | `expression` and `dataType` | A read-only property, calculated again when a value it reads changes |
 | Binding property | `path` and `dataType` | A property that reads the target and writes through to it |
 | Integral property | `integral`, `dataType` and `state` | A read-only property that adds up the value of an expression over time; see [Integrals](#integrals) |
+| JSON property | `json`, `source` and `dataType` | A read-only property that takes its value from the JSON answer of a URL. Only an [HTTP subject](http-subjects.md) has these; a virtual subject reports an issue |
 | Nested subject | `properties` | A subject with entries of its own |
 
 Every property can also have `state` and `attributes`:
