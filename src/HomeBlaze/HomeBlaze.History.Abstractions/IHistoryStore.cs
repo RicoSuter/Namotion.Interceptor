@@ -70,7 +70,9 @@ public interface IHistoryStore
     /// <exception cref="IOException">Data that can hold a newer number cannot be read.</exception>
     /// <exception cref="InvalidOperationException">The store is persistent and not running.</exception>
     ValueTask<HistoryPoint?> GetLastRecordedNumberAsync(string propertyPath, CancellationToken cancellationToken) =>
-        GetLastNumericSampleBeforeAsync(propertyPath, DateTimeOffset.MaxValue, cancellationToken);
+        IsPersistent && CoverageRanges.IsEmpty
+            ? throw new InvalidOperationException("The history store is not running.")
+            : GetLastNumericSampleBeforeAsync(propertyPath, DateTimeOffset.MaxValue, cancellationToken);
 }
 
 /// <summary>

@@ -8,8 +8,9 @@ namespace HomeBlaze.Virtual.Runtime;
 internal static class HistoryRestore
 {
     /// <summary>
-    /// Gets the newest number that the history stores recorded for the path. Not ready until every store can answer and
-    /// one of them knows earlier runs, so that a value that is recorded is never taken for one that is not.
+    /// Gets the newest number that the history stores recorded for the path. Not ready until every storage has loaded and
+    /// one store knows earlier runs. Throws when a store cannot answer, so that a value that is recorded is never taken
+    /// for one that is not.
     /// </summary>
     public static async ValueTask<HistoryRestoreResult> TryGetLastNumberAsync(
         ISubjectRegistry registry, string propertyPath, CancellationToken cancellationToken)
