@@ -91,7 +91,7 @@ public class WallboxChargerCommandFailureTests
         });
 
         // Act
-        await charger.SetMaximumChargingCurrentAsync(10, CancellationToken.None);
+        await charger.SetChargingCurrentLimitAsync(10, CancellationToken.None);
 
         // Assert
         Assert.Equal(1, statusReads);
@@ -106,14 +106,14 @@ public class WallboxChargerCommandFailureTests
 
         // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => charger.SetMaximumChargingCurrentAsync(10, cancellation.Token));
+            () => charger.SetChargingCurrentLimitAsync(10, cancellation.Token));
     }
 
     private static Task SendAsync(WallboxCharger charger, string command, CancellationToken cancellationToken) => command switch
     {
         "pause" => charger.PauseChargingAsync(cancellationToken),
         "resume" => charger.ResumeChargingAsync(cancellationToken),
-        _ => charger.SetMaximumChargingCurrentAsync(10, cancellationToken)
+        _ => charger.SetChargingCurrentLimitAsync(10, cancellationToken)
     };
 
     private static void Cancel(CancellationTokenSource cancellation)

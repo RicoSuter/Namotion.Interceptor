@@ -25,7 +25,7 @@ public class WallboxChargerRequestOrderTests
         var sending = command switch
         {
             "pause" => charger.PauseChargingAsync(CancellationToken.None),
-            "current" => charger.SetMaximumChargingCurrentAsync(10, CancellationToken.None),
+            "current" => charger.SetChargingCurrentLimitAsync(10, CancellationToken.None),
             "lock" => charger.LockAsync(CancellationToken.None),
             _ => charger.RebootAsync(CancellationToken.None)
         };
@@ -107,7 +107,7 @@ public class WallboxChargerRequestOrderTests
         var (charger, _) = CreateCharger(
             () => Task.FromResult("""{"status_id":182,"max_available_power":16,"config_data":{"group_id":1,"charger_id":2,"max_charging_current":6}}"""));
         await charger.PollAsync(CancellationToken.None);
-        Assert.Equal((true, 6m), (charger.IsPaused, charger.MaximumChargingCurrent));
+        Assert.Equal((true, 6m), (charger.IsPaused, charger.ChargingCurrentLimit));
 
         // Act
         charger.SerialNumber = "670000";
@@ -115,7 +115,7 @@ public class WallboxChargerRequestOrderTests
         // Assert
         Assert.Equal(
             (null, false, null, null, null, null),
-            (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn, charger.IsPaused, charger.MaximumChargingCurrent, charger.TotalConsumedEnergy));
+            (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn, charger.IsPaused, charger.ChargingCurrentLimit, charger.TotalConsumedEnergy));
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public class WallboxChargerRequestOrderTests
         {
             "pause" => charger.PauseChargingAsync(CancellationToken.None),
             "resume" => charger.ResumeChargingAsync(CancellationToken.None),
-            "current" => charger.SetMaximumChargingCurrentAsync(16, CancellationToken.None),
+            "current" => charger.SetChargingCurrentLimitAsync(16, CancellationToken.None),
             "lock" => charger.LockAsync(CancellationToken.None),
             "price" => charger.SetEnergyPriceAsync(0.3m, CancellationToken.None),
             _ => charger.RebootAsync(CancellationToken.None)
@@ -192,7 +192,7 @@ public class WallboxChargerRequestOrderTests
         {
             "pause" => () => charger.PauseChargingAsync(CancellationToken.None),
             "resume" => () => charger.ResumeChargingAsync(CancellationToken.None),
-            _ => () => charger.SetMaximumChargingCurrentAsync(16, CancellationToken.None)
+            _ => () => charger.SetChargingCurrentLimitAsync(16, CancellationToken.None)
         };
 
         // Act

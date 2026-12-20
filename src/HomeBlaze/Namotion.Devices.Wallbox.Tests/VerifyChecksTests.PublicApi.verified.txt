@@ -47,7 +47,7 @@ namespace Namotion.Devices.Wallbox
     [System.ComponentModel.Category("Energy")]
     [System.ComponentModel.Description("Wallbox EV charger (Pulsar, Commander, Quasar) via cloud API")]
     [System.ComponentModel.DisplayName("Wallbox charger")]
-    public class WallboxCharger : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Energy.IVehicleCharger, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerControlState, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerController, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerCurrentController, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerCurrentState, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Sensors.IPowerSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class WallboxCharger : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Energy.IVehicleCharger, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerController, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerLimitController, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerLimitState, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Sensors.IPowerSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public WallboxCharger(System.Net.Http.IHttpClientFactory httpClientFactory, Microsoft.Extensions.Logging.ILogger<Namotion.Devices.Wallbox.WallboxCharger> logger) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=26)]
@@ -61,6 +61,9 @@ namespace Namotion.Devices.Wallbox
         [HomeBlaze.Abstractions.Attributes.State(IsEstimated=true, Position=5, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
         [System.ComponentModel.Category("Charging")]
         public decimal? ChargingCurrent { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=8, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
+        [System.ComponentModel.Category("Charging")]
+        public decimal? ChargingCurrentLimit { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=11)]
         [System.ComponentModel.Category("Charging")]
         public int? ChargingPhases { get; }
@@ -112,15 +115,16 @@ namespace Namotion.Devices.Wallbox
         [HomeBlaze.Abstractions.Attributes.State(Position=19)]
         [Namotion.Interceptor.Attributes.Derived]
         public string Manufacturer { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=6, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
-        [System.ComponentModel.Category("Charging")]
-        public decimal? MaximumAvailableChargingCurrent { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=7, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
         [System.ComponentModel.Category("Charging")]
-        public decimal? MaximumChargingCurrent { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=8, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
+        public decimal? MaximumAvailableChargingCurrent { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=9, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
         [System.ComponentModel.Category("Charging")]
         public decimal? MaximumChargingPower { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=6, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
+        [Namotion.Interceptor.Attributes.Derived]
+        [System.ComponentModel.Category("Charging")]
+        public decimal? MinimumAvailableChargingCurrent { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=20)]
         public string? Model { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -182,6 +186,9 @@ namespace Namotion.Devices.Wallbox
         public System.Threading.Tasks.Task RebootAsync(System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Icon="PlayArrow", Title="Resume Charging")]
         public System.Threading.Tasks.Task ResumeChargingAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Title="Set Charging Current Limit")]
+        [System.ComponentModel.Category("Charging")]
+        public System.Threading.Tasks.Task SetChargingCurrentLimitAsync(int amperes, System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Title="Set Eco-Smart Mode")]
         [System.ComponentModel.Category("Energy")]
         public System.Threading.Tasks.Task SetEcoSmartAsync(Namotion.Devices.Wallbox.Model.WallboxEcoSmartMode mode, System.Threading.CancellationToken cancellationToken) { }
@@ -191,9 +198,6 @@ namespace Namotion.Devices.Wallbox
         [HomeBlaze.Abstractions.Attributes.Operation(RequiresConfirmation=true, Title="Set ICP Max Current")]
         [System.ComponentModel.Category("Charging")]
         public System.Threading.Tasks.Task SetIcpMaxCurrentAsync(int amperes, System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Title="Set Maximum Charging Current")]
-        [System.ComponentModel.Category("Charging")]
-        public System.Threading.Tasks.Task SetMaximumChargingCurrentAsync(int amperes, System.Threading.CancellationToken cancellationToken) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         [HomeBlaze.Abstractions.Attributes.Operation(RequiresConfirmation=true, Title="Toggle Charge Port Lock")]
         [System.ComponentModel.Category("Lock")]

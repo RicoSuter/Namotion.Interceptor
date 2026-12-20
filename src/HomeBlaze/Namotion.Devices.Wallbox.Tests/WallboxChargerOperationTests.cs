@@ -21,10 +21,10 @@ public class WallboxChargerOperationTests
     }
 
     [Fact]
-    public void WhenSettingTheMaximumChargingCurrent_ThenNoConfirmationIsRequired()
+    public void WhenSettingTheChargingCurrentLimit_ThenNoConfirmationIsRequired()
     {
         // Act
-        var attribute = typeof(WallboxCharger).GetMethod(nameof(WallboxCharger.SetMaximumChargingCurrentAsync))!.GetCustomAttribute<OperationAttribute>();
+        var attribute = typeof(WallboxCharger).GetMethod(nameof(WallboxCharger.SetChargingCurrentLimitAsync))!.GetCustomAttribute<OperationAttribute>();
 
         // Assert
         Assert.NotNull(attribute);

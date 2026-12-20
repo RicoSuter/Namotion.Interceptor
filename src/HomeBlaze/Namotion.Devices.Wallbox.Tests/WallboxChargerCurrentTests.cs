@@ -1,4 +1,3 @@
-using HomeBlaze.Abstractions.Devices.Energy;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
@@ -39,7 +38,7 @@ public class WallboxChargerCurrentTests
 
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => charger.SetMaximumChargingCurrentAsync(amperes, CancellationToken.None));
+            () => charger.SetChargingCurrentLimitAsync(amperes, CancellationToken.None));
         Assert.Empty(handler.Requests);
     }
 
@@ -51,12 +50,12 @@ public class WallboxChargerCurrentTests
         await charger.AnswerOnceAsync(CreateClient(handler));
 
         // Act
-        await charger.SetMaximumChargingCurrentAsync(32, CancellationToken.None);
+        await charger.SetChargingCurrentLimitAsync(32, CancellationToken.None);
 
         // Assert
         Assert.Contains(handler.Requests, request => request.EndsWith("{\"maxChargingCurrent\":32}"));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => charger.SetMaximumChargingCurrentAsync(33, CancellationToken.None));
+            () => charger.SetChargingCurrentLimitAsync(33, CancellationToken.None));
     }
 
     [Fact]
@@ -67,7 +66,7 @@ public class WallboxChargerCurrentTests
         await charger.AnswerOnceAsync(CreateClient(handler));
 
         // Act
-        await charger.SetMaximumChargingCurrentAsync(10, CancellationToken.None);
+        await charger.SetChargingCurrentLimitAsync(10, CancellationToken.None);
 
         // Assert
         var requests = handler.Requests.Where(request => !request.Contains("signin")).ToArray();
@@ -80,10 +79,19 @@ public class WallboxChargerCurrentTests
     }
 
     [Fact]
-    public void WhenTheLowestCurrentIsRead_ThenItIsSixAmperes()
+    public async Task WhenTheMinimumAvailableCurrentIsSet_ThenItIsAccepted()
     {
-        // Act & Assert
-        Assert.Equal(6, IVehicleChargerCurrentState.LowestChargingCurrent);
+        // Arrange: it is known before the first status.
+        var charger = CreateCharger(out var handler);
+        var minimum = charger.MinimumAvailableChargingCurrent;
+        await charger.AnswerOnceAsync(CreateClient(handler));
+
+        // Act
+        await charger.SetChargingCurrentLimitAsync((int)minimum!.Value, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(6m, minimum);
+        Assert.Contains(handler.Requests, request => request.EndsWith("{\"maxChargingCurrent\":6}"));
     }
 
     [Theory]
@@ -101,7 +109,7 @@ public class WallboxChargerCurrentTests
         {
             "pause" => charger.PauseChargingAsync(CancellationToken.None),
             "resume" => charger.ResumeChargingAsync(CancellationToken.None),
-            _ => charger.SetMaximumChargingCurrentAsync(10, CancellationToken.None)
+            _ => charger.SetChargingCurrentLimitAsync(10, CancellationToken.None)
         });
 
         // Assert

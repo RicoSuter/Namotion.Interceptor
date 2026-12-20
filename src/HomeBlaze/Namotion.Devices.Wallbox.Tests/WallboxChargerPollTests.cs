@@ -241,10 +241,10 @@ public class WallboxChargerPollTests
         Assert.Null(charger.MaximumAvailableChargingCurrent);
     }
 
-    // MaximumChargingCurrent (from config)
+    // ChargingCurrentLimit (from config)
 
     [Fact]
-    public void WhenConfigMaxChargingCurrent_ThenSetsValue()
+    public void WhenConfigMaxChargingCurrent_ThenSetsTheLimit()
     {
         // Arrange
         var charger = CreateCharger();
@@ -258,7 +258,7 @@ public class WallboxChargerPollTests
         charger.ApplyStatus(status);
 
         // Assert
-        Assert.Equal(12m, charger.MaximumChargingCurrent);
+        Assert.Equal(12m, charger.ChargingCurrentLimit);
     }
 
     // IsLocked

@@ -21,9 +21,8 @@ namespace Namotion.Devices.Wallbox;
 [InterceptorSubject]
 public partial class WallboxCharger : BackgroundService,
     IVehicleCharger,
-    IVehicleChargerCurrentState,
-    IVehicleChargerCurrentController,
-    IVehicleChargerControlState,
+    IVehicleChargerLimitState,
+    IVehicleChargerLimitController,
     IConnectionState,
     ISoftwareState,
     IDeviceInfo,
@@ -97,16 +96,22 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Charging")]
     public partial decimal? ChargingCurrent { get; internal set; }
 
+    // The cloud does not report it. It is the lowest current of the standard IEC 61851. Never changes, so there is nothing to record.
+    [Derived]
+    [State(Unit = StateUnit.Ampere, Position = 6, IsHistorized = false)]
+    [Category("Charging")]
+    public decimal? MinimumAvailableChargingCurrent => 6m;
+
     // max_available_power from the API is actually the hardware max current in amps
-    [State(Unit = StateUnit.Ampere, Position = 6)]
+    [State(Unit = StateUnit.Ampere, Position = 7)]
     [Category("Charging")]
     public partial decimal? MaximumAvailableChargingCurrent { get; internal set; }
 
-    [State(Unit = StateUnit.Ampere, Position = 7)]
+    [State(Unit = StateUnit.Ampere, Position = 8)]
     [Category("Charging")]
-    public partial decimal? MaximumChargingCurrent { get; internal set; }
+    public partial decimal? ChargingCurrentLimit { get; internal set; }
 
-    [State(Unit = StateUnit.Watt, Position = 8)]
+    [State(Unit = StateUnit.Watt, Position = 9)]
     [Category("Charging")]
     public partial decimal? MaximumChargingPower { get; internal set; }
 
@@ -119,7 +124,7 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Charging")]
     public partial int? ChargingPhases { get; internal set; }
 
-    // IVehicleChargerState (ChargeLevel delegated to Session)
+    // IVehicleChargerState (ChargeLevel delegated to Session, IsPaused and ControlStatus below)
 
     [Derived]
     [State(Unit = StateUnit.Percent, Position = 10)]
@@ -150,7 +155,7 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Energy")]
     public partial WallboxEcoSmartMode? EcoSmartMode { get; internal set; }
 
-    // IVehicleChargerControlState
+    // Control
 
     [Derived]
     [State("Paused", IsDiscrete = true, Position = 17)]
@@ -291,7 +296,7 @@ public partial class WallboxCharger : BackgroundService,
         ChargingPower = null;
         ChargingCurrent = null;
         MaximumAvailableChargingCurrent = null;
-        MaximumChargingCurrent = null;
+        ChargingCurrentLimit = null;
         MaximumChargingPower = null;
         ChargingPhases = null;
         IsLocked = null;
@@ -418,15 +423,15 @@ public partial class WallboxCharger : BackgroundService,
     public Task UnlockAsync(CancellationToken cancellationToken) =>
         SendAndPollAsync((client, serialNumber) => client.UnlockAsync(serialNumber, cancellationToken), cancellationToken);
 
-    [Operation(Title = "Set Maximum Charging Current")]
+    [Operation(Title = "Set Charging Current Limit")]
     [Category("Charging")]
-    public async Task SetMaximumChargingCurrentAsync(int amperes, CancellationToken cancellationToken)
+    public async Task SetChargingCurrentLimitAsync(int amperes, CancellationToken cancellationToken)
     {
         var highestCurrent = MaximumAvailableChargingCurrent ?? FallbackHighestChargingCurrent;
-        if (amperes < IVehicleChargerCurrentState.LowestChargingCurrent || amperes > highestCurrent)
+        if (amperes < MinimumAvailableChargingCurrent || amperes > highestCurrent)
         {
             throw new ArgumentOutOfRangeException(nameof(amperes), amperes,
-                $"The current must be from {IVehicleChargerCurrentState.LowestChargingCurrent} A to {highestCurrent} A.");
+                $"The current must be from {MinimumAvailableChargingCurrent} A to {highestCurrent} A.");
         }
 
         await SendCommandAsync((client, serialNumber) => client.SetMaximumChargingCurrentAsync(serialNumber, amperes, cancellationToken), cancellationToken);
@@ -619,7 +624,7 @@ public partial class WallboxCharger : BackgroundService,
             ? status.MaxAvailablePower
             : null;
 
-        MaximumChargingCurrent = status.ConfigData?.MaximumChargingCurrent;
+        ChargingCurrentLimit = status.ConfigData?.MaximumChargingCurrent;
 
         ChargingPhases = status.CurrentMode is >= 1 and <= 3 ? status.CurrentMode : null;
 
