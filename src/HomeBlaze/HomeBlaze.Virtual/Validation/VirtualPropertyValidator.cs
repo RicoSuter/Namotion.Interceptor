@@ -9,6 +9,7 @@ namespace HomeBlaze.Virtual.Validation;
 public static class VirtualPropertyValidator
 {
     private const string CycleMessage = "The entry reads itself through other entries.";
+    private const string SourceMessage = "An entry has exactly one of expression, path, integral or properties.";
     private const string NameMessage = "A name has letters, digits and underscores only and does not start with a digit.";
 
     // A much longer chain can overflow a small thread stack when a source changes, as each entry recalculates the
@@ -93,6 +94,27 @@ public static class VirtualPropertyValidator
     /// </summary>
     private static string? Check(string name, VirtualProperty property, VirtualEntryPlace place)
     {
+        if (CheckTakenName(name, place) is { } message)
+        {
+            return message;
+        }
+
+        var sourceCount = new[] { property.Expression, property.Path, property.Integral }.Count(source => source is not null);
+        if (property.Properties is not null)
+        {
+            return sourceCount == 0 ? CheckNestedEntry(property, place) : SourceMessage;
+        }
+
+        if (sourceCount != 1)
+        {
+            return SourceMessage;
+        }
+
+        return (property.Integral is null ? null : CheckIntegralEntry(property, place)) ?? CheckValueEntry(property);
+    }
+
+    private static string? CheckTakenName(string name, VirtualEntryPlace place)
+    {
         // The generated properties of a subject type list every property it declares, so a new one is reserved too.
         if (place == VirtualEntryPlace.Root && VirtualSubject.DefaultProperties.ContainsKey(name))
         {
@@ -104,13 +126,7 @@ public static class VirtualPropertyValidator
             return $"The name {name} is taken by a property of the nested subject.";
         }
 
-        var sourceCount = (property.Expression is null ? 0 : 1) + (property.Path is null ? 0 : 1) + (property.Properties is null ? 0 : 1);
-        if (sourceCount != 1)
-        {
-            return "An entry has exactly one of expression, path or properties.";
-        }
-
-        return property.Properties is null ? CheckValueEntry(property) : CheckNestedEntry(property, place);
+        return null;
     }
 
     private static string? CheckNestedEntry(VirtualProperty property, VirtualEntryPlace place)
@@ -123,6 +139,28 @@ public static class VirtualPropertyValidator
         return property.DataType is null && property.State is null && property.Attributes is null
             ? null
             : "A nested subject has no data type, state or attributes.";
+    }
+
+    private static string? CheckIntegralEntry(VirtualProperty property, VirtualEntryPlace place)
+    {
+        if (place == VirtualEntryPlace.Attribute)
+        {
+            return "An attribute cannot be an integral.";
+        }
+
+        if (property.DataType != VirtualDataType.Number)
+        {
+            return "An integral needs the data type Number.";
+        }
+
+        if (property.State is null)
+        {
+            return "An integral needs state, as it continues from its recorded history.";
+        }
+
+        return property.Attributes?.ContainsKey(VirtualPropertyMaterializer.IntegralSourceName) == true
+            ? $"The attribute name {VirtualPropertyMaterializer.IntegralSourceName} is taken by the integral."
+            : null;
     }
 
     private static string? CheckValueEntry(VirtualProperty property)
@@ -142,7 +180,7 @@ public static class VirtualPropertyValidator
             return "A path is required.";
         }
 
-        if (property.Expression is not { } text)
+        if ((property.Expression ?? property.Integral) is not { } text)
         {
             return null;
         }
@@ -155,7 +193,7 @@ public static class VirtualPropertyValidator
         return VirtualExpression.TryParse(text, out _, out var error) ? null : error;
     }
 
-    // Collects the issues of the entries and the valid expression and binding entries by their path in the tree; an
+    // Collects the issues of the entries and the valid expression, binding and integral entries by their path in the tree; an
     // attribute's path joins its property's path with '@', as the registry names attribute properties.
     private static void Walk(
         IReadOnlyDictionary<string, VirtualProperty>? entries,
@@ -207,7 +245,7 @@ public static class VirtualPropertyValidator
             return [path];
         }
 
-        return property.Expression is { } text && VirtualExpression.TryParse(text, out var expression, out _) ? [.. expression.Paths] : [];
+        return (property.Expression ?? property.Integral) is { } text && VirtualExpression.TryParse(text, out var expression, out _) ? [.. expression.Paths] : [];
     }
 
     private static void AddEntries(Dictionary<string, GraphEntry> graph, string? subjectPath, Dictionary<string, ComputedEntry> computed)
@@ -378,7 +416,7 @@ public static class VirtualPropertyValidator
         return true;
     }
 
-    // An expression or binding entry: the level of the subject it is on, as path segments, and the paths it reads.
+    // An expression, binding or integral entry: the level of the subject it is on, as path segments, and the paths it reads.
     private sealed record ComputedEntry(string[] Level, string[] ReadPaths);
 
     // An entry in the graph of absolute paths: the canonical path of its subject and the entry.

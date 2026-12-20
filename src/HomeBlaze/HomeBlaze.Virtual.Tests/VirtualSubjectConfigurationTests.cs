@@ -50,6 +50,25 @@ public class VirtualSubjectConfigurationTests
     }
 
     [Fact]
+    public void WhenAnIntegralIsSerializedAndDeserialized_ThenItIsTheSame()
+    {
+        // Arrange
+        var graph = new VirtualTestGraph();
+        var integral = new VirtualProperty { Integral = "Power", DataType = VirtualDataType.Number, State = new VirtualState { IsCumulative = true } };
+        var solar = graph.CreateVirtualSubject(new Dictionary<string, VirtualProperty> { ["Energy"] = integral });
+        graph.Add("Solar", solar);
+        var serializer = CreateSerializer(graph);
+
+        // Act
+        var json = serializer.Serialize(solar);
+        var deserialized = Assert.IsType<VirtualSubject>(serializer.Deserialize(json));
+
+        // Assert
+        Assert.Contains("\"integral\": \"Power\"", json);
+        Assert.Equal(integral, deserialized.Properties!["Energy"]);
+    }
+
+    [Fact]
     public void WhenThePropertiesChange_ThenTheVirtualSubjectIsRecreated()
     {
         // Arrange

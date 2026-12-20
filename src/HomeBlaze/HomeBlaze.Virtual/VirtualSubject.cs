@@ -15,7 +15,7 @@ using Namotion.Interceptor.Tracking.Lifecycle;
 namespace HomeBlaze.Virtual;
 
 /// <summary>
-/// A subject whose properties are computed from other subjects or bound to them, as configured in
+/// A subject whose properties are computed from other subjects, bound to them or added up over time, as configured in
 /// <see cref="Properties"/>. The properties are added when the subject attaches; a change of them creates the subject
 /// again.
 /// </summary>
@@ -29,11 +29,18 @@ public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitlePr
     private const string MissingRegistryMessage = "A virtual subject needs a context with a registry.";
 
     private readonly VirtualRuntime _runtime;
+    private string? _issues;
+    private volatile string? _waiting;
 
     /// <summary>Creates a virtual subject; the services come from dependency injection.</summary>
-    public VirtualSubject(SubjectPathResolver pathResolver, ILogger<VirtualSubject> logger)
+    public VirtualSubject(SubjectPathResolver pathResolver, ILogger<VirtualSubject> logger, TimeProvider? timeProvider = null)
     {
-        _runtime = new VirtualRuntime(pathResolver, logger);
+        _runtime = new VirtualRuntime(pathResolver, timeProvider ?? TimeProvider.System, logger);
+        _runtime.Integrals.WaitingChanged = waiting =>
+        {
+            _waiting = waiting;
+            UpdateStatusMessage();
+        };
         Status = ServiceStatus.Stopped;
     }
 
@@ -112,22 +119,43 @@ public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitlePr
             VirtualPropertyMaterializer.Apply(registered, properties, prefix: null, rejected, _runtime);
             issues = issues.AddRange(_runtime.TakenNames);
 
+            _issues = null;
+            _waiting = null;
             if (issues.IsEmpty)
             {
                 Status = ServiceStatus.Running;
-                StatusMessage = null;
             }
             else
             {
-                var message = string.Join("; ", issues.Select(issue => $"{issue.Path}: {issue.Message}"));
-                _runtime.Logger.LogWarning("The virtual subject {Path} skipped entries: {Issues}", ownPath ?? Title, message);
+                _issues = string.Join("; ", issues.Select(issue => $"{issue.Path}: {issue.Message}"));
+                _runtime.Logger.LogWarning("The virtual subject {Path} skipped entries: {Issues}", ownPath ?? Title, _issues);
                 Status = ServiceStatus.Error;
-                StatusMessage = message;
             }
+
+            UpdateStatusMessage();
+            _runtime.Integrals.Start();
         }
         else if (change.IsContextDetach)
         {
+            _runtime.Integrals.Stop();
             Status = ServiceStatus.Stopped;
+            StatusMessage = null;
+        }
+    }
+
+    // Called by the lifecycle and by the timer of the integrals.
+    private void UpdateStatusMessage()
+    {
+        StatusMessage = (_issues, _waiting) switch
+        {
+            (null, _) => _waiting,
+            (_, null) => _issues,
+            _ => $"{_issues}; {_waiting}"
+        };
+
+        // Detached while the timer was running.
+        if (Status == ServiceStatus.Stopped)
+        {
             StatusMessage = null;
         }
     }

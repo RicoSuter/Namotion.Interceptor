@@ -1,0 +1,254 @@
+using HomeBlaze.History;
+using HomeBlaze.Services;
+using Microsoft.Extensions.Logging;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Change;
+using Namotion.Interceptor.Tracking.Derived;
+
+namespace HomeBlaze.Virtual.Runtime;
+
+/// <summary>
+/// The integrals of a virtual subject and its nested subjects. While started, each adds up its source on every change of
+/// it and on a timer, so that a value that stays the same is added up too, and continues from its last recorded sum.
+/// Publishing is left to the timer, so that a source that changes often does not record the sum as often.
+/// </summary>
+internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvider timeProvider, ILogger logger)
+{
+    private static readonly TimeSpan PublishInterval = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan RestoreInterval = TimeSpan.FromSeconds(1);
+
+    private readonly Lock _lock = new();
+    private readonly Dictionary<PropertyReference, Entry> _entries = [];
+    private ITimer? _timer;
+    private bool _isStarted;
+    private int _isTicking;
+
+    /// <summary>Called with what the integrals wait for to continue from their recorded sum, or with null when nothing is left.</summary>
+    public Action<string?>? WaitingChanged { get; set; }
+
+    /// <summary>
+    /// Adds the integral behind <paramref name="property"/> that adds up <paramref name="source"/>;
+    /// <paramref name="path"/> names it in messages.
+    /// </summary>
+    public void Add(PropertyReference property, PropertyReference source, VirtualIntegral integral, string path)
+    {
+        lock (_lock)
+        {
+            var entry = new Entry(property, source, integral, path);
+            if (_entries.Remove(property, out var previous))
+            {
+                previous.Stop();
+            }
+
+            _entries.Add(property, entry);
+            if (_isStarted)
+            {
+                entry.Start();
+                Schedule(RestoreInterval);
+            }
+        }
+    }
+
+    /// <summary>Begins anew: every integral has no value until it is restored.</summary>
+    public void Start()
+    {
+        lock (_lock)
+        {
+            _isStarted = true;
+            foreach (var entry in _entries.Values)
+            {
+                entry.Start();
+            }
+
+            if (_entries.Count > 0)
+            {
+                Schedule(RestoreInterval);
+            }
+        }
+    }
+
+    public void Stop()
+    {
+        lock (_lock)
+        {
+            _isStarted = false;
+            _timer?.Dispose();
+            _timer = null;
+            foreach (var entry in _entries.Values)
+            {
+                entry.Stop();
+            }
+        }
+    }
+
+    // Called under the lock.
+    private void Schedule(TimeSpan interval)
+    {
+        if (_timer is null)
+        {
+            _timer = timeProvider.CreateTimer(state => _ = TickAsync(), null, interval, interval);
+        }
+        else
+        {
+            _timer.Change(interval, interval);
+        }
+    }
+
+    private async Task TickAsync()
+    {
+        // A slow history store must not let the ticks pile up; the next one adds up what this one misses.
+        if (Interlocked.Exchange(ref _isTicking, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            Entry[] entries;
+            lock (_lock)
+            {
+                entries = _isStarted ? [.. _entries.Values] : [];
+            }
+
+            await RestoreAsync(entries).ConfigureAwait(false);
+            foreach (var entry in entries)
+            {
+                entry.AddUpAndPublish();
+            }
+        }
+        catch (Exception exception)
+        {
+            // Nothing awaits a tick, and the next one tries again.
+            logger.LogError(exception, "The integrals of a virtual subject could not be updated.");
+        }
+        finally
+        {
+            Volatile.Write(ref _isTicking, 0);
+        }
+    }
+
+    private async Task RestoreAsync(Entry[] entries)
+    {
+        var waiting = new List<string>();
+        var hasRestored = false;
+        foreach (var entry in entries)
+        {
+            if (entry.Integral.IsRestored)
+            {
+                continue;
+            }
+
+            if (await TryRestoreAsync(entry).ConfigureAwait(false) is { } reason)
+            {
+                waiting.Add($"{entry.Path}: waits for {reason}");
+            }
+            else
+            {
+                hasRestored = true;
+            }
+        }
+
+        if (waiting.Count > 0)
+        {
+            WaitingChanged?.Invoke(string.Join("; ", waiting));
+        }
+        else if (hasRestored)
+        {
+            WaitingChanged?.Invoke(null);
+            lock (_lock)
+            {
+                // Started again meanwhile, an integral waits again.
+                if (_isStarted && _entries.Values.All(entry => entry.Integral.IsRestored))
+                {
+                    Schedule(PublishInterval);
+                }
+            }
+        }
+    }
+
+    // Returns what the integral waits for, or null when it is restored.
+    private async ValueTask<string?> TryRestoreAsync(Entry entry)
+    {
+        var registry = entry.Property.Subject.Context.TryGetService<ISubjectRegistry>();
+        if (registry is null || entry.Property.TryGetRegisteredProperty()?.GetHistoryPath(resolver) is not { } historyPath)
+        {
+            return "its path in the graph";
+        }
+
+        try
+        {
+            var result = await HistoryRestore.TryGetLastNumberAsync(registry, historyPath, timeProvider.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
+            if (result.IsReady)
+            {
+                entry.Integral.Restore(result.Value);
+            }
+
+            return result.WaitingFor;
+        }
+        catch (Exception exception)
+        {
+            // Repeats every second while it fails; the status message shows it.
+            logger.LogDebug(exception, "The last sum of {Path} could not be read from history.", historyPath);
+            return $"a history store that fails: {exception.Message}";
+        }
+    }
+
+    private sealed class Entry(PropertyReference property, PropertyReference source, VirtualIntegral integral, string path) : IPropertyChangeObserver
+    {
+        private IDisposable? _subscription;
+
+        public PropertyReference Property => property;
+
+        public VirtualIntegral Integral => integral;
+
+        public string Path => path;
+
+        // Start and Stop are called under the lock of the integrals.
+        public void Start()
+        {
+            Stop();
+            integral.Start(value: null);
+            property.RecalculateDerivedProperty();
+
+            // Subscribed before the first read, so that no change is missed in between.
+            _subscription = source.SubscribeInline(this);
+            AddUp();
+        }
+
+        public void Stop()
+        {
+            _subscription?.Dispose();
+            _subscription = null;
+        }
+
+        public void AddUpAndPublish()
+        {
+            AddUp();
+            if (integral.Publish())
+            {
+                property.RecalculateDerivedProperty();
+            }
+        }
+
+        // On the thread that wrote the source.
+        void IPropertyChangeObserver.OnChange(in SubjectPropertyChange change) => AddUp();
+
+        // The source is read instead of the change, as changes can arrive out of order. It is read again after it was
+        // added, as another thread can have added a newer value in between, which the older one would replace.
+        private void AddUp()
+        {
+            decimal? value;
+            do
+            {
+                value = ReadSource();
+                integral.Advance(value);
+            }
+            while (ReadSource() != value);
+        }
+
+        private decimal? ReadSource() => (decimal?)source.Metadata.GetValue?.Invoke(source.Subject);
+    }
+}

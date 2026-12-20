@@ -2,6 +2,7 @@ using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
 using HomeBlaze.Virtual.Model;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
@@ -31,8 +32,11 @@ internal sealed class VirtualTestGraph
 
     public SubjectPathResolver Resolver { get; }
 
+    // Later than the samples a real history store records during the test, which get the time of the system.
+    public FakeTimeProvider TimeProvider { get; } = new(DateTimeOffset.UtcNow.AddMinutes(1));
+
     public VirtualSubject CreateVirtualSubject(IReadOnlyDictionary<string, VirtualProperty> properties) =>
-        new(Resolver, NullLogger<VirtualSubject>.Instance) { Properties = properties };
+        new(Resolver, NullLogger<VirtualSubject>.Instance, TimeProvider) { Properties = properties };
 
     /// <summary>Attaches the subject under <c>/name</c>, replacing the subject that had the name.</summary>
     public void Add(string name, IInterceptorSubject subject) =>

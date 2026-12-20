@@ -92,7 +92,16 @@ public class VirtualPropertyValidatorTests
 
     public static TheoryData<VirtualProperty, string> MalformedEntries() => new()
     {
-        { new() { Expression = "1", Path = "/x/y", DataType = VirtualDataType.Number }, "An entry has exactly one of expression, path or properties." },
+        { new() { Expression = "1", Path = "/x/y", DataType = VirtualDataType.Number }, "An entry has exactly one of expression, path, integral or properties." },
+        { new() { Expression = "1", Integral = "1", DataType = VirtualDataType.Number }, "An entry has exactly one of expression, path, integral or properties." },
+        { new() { Integral = "Power", DataType = VirtualDataType.Text, State = new VirtualState() }, "An integral needs the data type Number." },
+        { new() { Integral = "Power", DataType = VirtualDataType.Number }, "An integral needs state, as it continues from its recorded history." },
+        { new() { Integral = " ", DataType = VirtualDataType.Number, State = new VirtualState() }, "An expression is required." },
+        {
+            new() { Integral = "Power", DataType = VirtualDataType.Number, State = new VirtualState(),
+                Attributes = new Dictionary<string, VirtualProperty> { ["IntegralSource"] = Valid } },
+            "The attribute name IntegralSource is taken by the integral."
+        },
         { new() { Expression = "1" }, "A data type is required." },
         { new() { Properties = new Dictionary<string, VirtualProperty>(), DataType = VirtualDataType.Number }, "A nested subject has no data type, state or attributes." },
         { Expression(""), "An expression is required." },
@@ -318,5 +327,32 @@ public class VirtualPropertyValidatorTests
 
         // Assert
         Assert.Empty(issues);
+    }
+
+    [Fact]
+    public void WhenAnAttributeIsAnIntegral_ThenItIsAnIssue()
+    {
+        // Arrange
+        var integral = new VirtualProperty { Integral = "Power", DataType = VirtualDataType.Number, State = new VirtualState() };
+        var owner = Valid with { Attributes = new Dictionary<string, VirtualProperty> { ["Total"] = integral } };
+
+        // Act
+        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty> { ["Owner"] = owner });
+
+        // Assert
+        Assert.Equal(new VirtualPropertyIssue("Owner@Total", "An attribute cannot be an integral."), Assert.Single(issues));
+    }
+
+    [Fact]
+    public void WhenAnIntegralReadsItself_ThenItIsACycle()
+    {
+        // Arrange
+        var integral = new VirtualProperty { Integral = "Double", DataType = VirtualDataType.Number, State = new VirtualState() };
+
+        // Act
+        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty> { ["Total"] = integral, ["Double"] = Expression("Total * 2") });
+
+        // Assert
+        Assert.Equal(["Total", "Double"], issues.Select(issue => issue.Path));
     }
 }
