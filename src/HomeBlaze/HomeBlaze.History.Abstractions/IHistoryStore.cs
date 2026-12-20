@@ -31,6 +31,12 @@ public interface IHistoryStore
     IReadOnlySet<string> SupportedAggregations { get; }
 
     /// <summary>
+    /// Whether the store records, so that its <see cref="CoverageRanges"/> can still grow. False for one whose history is
+    /// finished, such as an import, and for one that is disabled or has failed. Whoever waits until all stores have recorded a time must not wait for it.
+    /// </summary>
+    bool IsRecording => true;
+
+    /// <summary>
     /// Queries the store for raw samples (when <see cref="HistoryQuery.Bucket"/> is null)
     /// or bucketed aggregates. Returns at most <see cref="HistoryQuery.MaxPoints"/> points,
     /// ascending by timestamp.

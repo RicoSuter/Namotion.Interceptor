@@ -107,6 +107,32 @@ public class InMemoryHistoryStoreRecordingTests
             CancellationToken.None).GetAwaiter().GetResult();
 
     [Fact]
+    public async Task WhenTheStoreCannotStart_ThenNobodyHasToWaitForItsRecording()
+    {
+        // Arrange: nothing resolves the paths.
+        var store = new InMemoryHistoryStoreSubject(NullLogger<InMemoryHistoryStoreSubject>.Instance);
+
+        // Act
+        await ((IHostedService)store).StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => store.Status == "Error");
+
+        // Assert
+        Assert.False(store.IsRecording);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenTheStoreIsDisabled_ThenNobodyHasToWaitForItsRecording(bool isEnabled)
+    {
+        // Arrange
+        var store = new InMemoryHistoryStoreSubject(NullLogger<InMemoryHistoryStoreSubject>.Instance) { IsEnabled = isEnabled };
+
+        // Act & Assert
+        Assert.Equal(isEnabled, ((IHistoryStore)store).IsRecording);
+    }
+
+    [Fact]
     public void WhenConstructed_ThenTitleIsRenderedForInMemoryHistory()
     {
         // Arrange

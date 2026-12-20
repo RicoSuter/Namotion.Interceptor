@@ -136,6 +136,41 @@ public class SqliteHistoryStoreRecordingTests
     }
 
     [Fact]
+    public async Task WhenTheStoreCannotOpen_ThenNobodyHasToWaitForItsRecording()
+    {
+        // Arrange: the directory of the databases is a file.
+        var (context, _, _) = CreateGraph();
+        var (store, databasePath) = CreateStore(context);
+        await File.WriteAllTextAsync(databasePath, string.Empty);
+        try
+        {
+            // Act
+            await ((IHostedService)store).StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(() => store.Status == "Error");
+
+            // Assert
+            Assert.False(store.IsRecording);
+        }
+        finally
+        {
+            await ((IHostedService)store).StopAsync(CancellationToken.None);
+            File.Delete(databasePath);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenTheStoreIsDisabled_ThenNobodyHasToWaitForItsRecording(bool isEnabled)
+    {
+        // Arrange
+        var store = new SqliteHistoryStoreSubject(NullLogger<SqliteHistoryStoreSubject>.Instance) { IsEnabled = isEnabled };
+
+        // Act & Assert
+        Assert.Equal(isEnabled, ((IHistoryStore)store).IsRecording);
+    }
+
+    [Fact]
     public void WhenConstructed_ThenTitleIsRenderedForSQLiteHistory()
     {
         // Arrange
