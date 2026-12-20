@@ -1,8 +1,8 @@
 using System.Text.Json;
-using HomeBlaze.Virtual.Http;
+using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
 
-namespace HomeBlaze.Virtual.Tests.Http;
+namespace HomeBlaze.Virtual.Tests.Json;
 
 public class JsonValueConverterTests
 {

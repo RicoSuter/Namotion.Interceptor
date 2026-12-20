@@ -1,9 +1,10 @@
 using System.Text.Json;
+using HomeBlaze.Virtual.Http;
 using HomeBlaze.Virtual.Model;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Tracking.Derived;
 
-namespace HomeBlaze.Virtual.Http;
+namespace HomeBlaze.Virtual.Json;
 
 /// <summary>
 /// The value of a JSON property: the result of its query on the latest answer of its source. <see cref="HttpPolling"/>

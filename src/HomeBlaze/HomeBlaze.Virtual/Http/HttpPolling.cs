@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Validation;
 using Microsoft.Extensions.Logging;

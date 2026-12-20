@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.ComponentModel;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Services;
-using HomeBlaze.Virtual.Http;
+using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Validation;
 using Microsoft.Extensions.Logging;

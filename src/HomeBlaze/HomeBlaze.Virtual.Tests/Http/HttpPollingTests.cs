@@ -21,9 +21,9 @@ public class HttpPollingTests
     {
         var test = new TestHttpPolling(new Dictionary<string, VirtualProperty>
         {
-            ["Power"] = Json("power"),
-            ["Voltage"] = Json("voltage"),
-            ["Speed"] = Json("speed", "Modem")
+            ["Power"] = JsonNumber("power"),
+            ["Voltage"] = JsonNumber("voltage"),
+            ["Speed"] = JsonNumber("speed", "Modem")
         }, logger);
         test.Handler.Answer(MeterUrl, """{"power":1,"voltage":230}""");
         test.Handler.Answer(ModemUrl, """{"speed":100}""");
@@ -115,8 +115,8 @@ public class HttpPollingTests
         // Arrange
         using var test = new TestHttpPolling(new Dictionary<string, VirtualProperty>
         {
-            ["Errors"] = Json("errors"),
-            ["Total"] = Json("total"),
+            ["Errors"] = JsonNumber("errors"),
+            ["Total"] = JsonNumber("total"),
             ["Ratio"] = new() { Expression = "./Errors / ./Total", DataType = VirtualDataType.Number }
         });
         var ratios = new ConcurrentQueue<object?>();

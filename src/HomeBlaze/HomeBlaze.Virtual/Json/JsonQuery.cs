@@ -3,7 +3,7 @@ using System.Text.Json;
 using JsonCons.JmesPath;
 using HomeBlaze.Virtual.Model;
 
-namespace HomeBlaze.Virtual.Http;
+namespace HomeBlaze.Virtual.Json;
 
 /// <summary>A parsed JMESPath query. The only place that uses the JMESPath package. Can be used by several threads.</summary>
 internal sealed class JsonQuery

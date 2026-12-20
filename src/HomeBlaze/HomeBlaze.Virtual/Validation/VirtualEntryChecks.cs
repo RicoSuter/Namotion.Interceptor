@@ -1,4 +1,4 @@
-using HomeBlaze.Virtual.Http;
+using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
 

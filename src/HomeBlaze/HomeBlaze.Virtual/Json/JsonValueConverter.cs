@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using HomeBlaze.Virtual.Model;
 
-namespace HomeBlaze.Virtual.Http;
+namespace HomeBlaze.Virtual.Json;
 
 /// <summary>Turns a JSON element into the CLR value of a data type. Null is no value and no error. The value never refers to the element.</summary>
 internal static class JsonValueConverter

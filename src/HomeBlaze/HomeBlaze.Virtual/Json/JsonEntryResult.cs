@@ -1,4 +1,4 @@
-namespace HomeBlaze.Virtual.Http;
+namespace HomeBlaze.Virtual.Json;
 
 /// <summary>What the query of a JSON entry gives for one answer.</summary>
 /// <param name="Value">The value, or null when the field is missing, null or not usable.</param>

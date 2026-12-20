@@ -1,4 +1,5 @@
 using HomeBlaze.Virtual.Http;
+using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
 using HomeBlaze.Virtual.Validation;
@@ -50,7 +51,7 @@ internal sealed class TestHttpPolling : IDisposable
     /// <summary>How long the loops wait after each read, in the order in which they began to wait.</summary>
     public IReadOnlyList<TimeSpan> Delays => _time.DueTimes.Where(dueTime => dueTime != RequestTimeout).ToArray();
 
-    public static VirtualProperty Json(string query, string source = "Meter") =>
+    public static VirtualProperty JsonNumber(string query, string source = "Meter") =>
         new() { Json = query, Source = source, DataType = VirtualDataType.Number };
 
     /// <summary>Starts reading the sources, with the URL that belongs to each name.</summary>

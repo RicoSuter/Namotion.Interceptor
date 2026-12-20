@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using HomeBlaze.Virtual.Json;
 
 namespace HomeBlaze.Virtual.Http;
 
