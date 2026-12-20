@@ -111,33 +111,19 @@ public class TeslaChargeStateTests
         Assert.Equal(measured.AddHours(3), charge.LastUpdated);
     }
 
-    [Fact]
-    public void WhenAnOlderSnapshotArrives_ThenLastUpdatedStays()
-    {
-        // Arrange
-        var charge = CreateTracked();
-        var measured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
-        charge.Update(new TeslaChargeStateDto { BatteryLevel = 65, Timestamp = FixtureLoader.FixtureTimestamp });
-
-        // Act
-        charge.Update(VehicleDataBuilder.Create(measured.AddHours(-3)).ChargeState);
-
-        // Assert
-        Assert.Equal(measured, charge.LastUpdated);
-    }
-
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void WhenTheSnapshotHasNoChargingStateOrNoBatteryLevel_ThenLastUpdatedStays(bool hasBatteryLevel)
+    [InlineData("older")]
+    [InlineData("without charging state")]
+    [InlineData("without battery level")]
+    public void WhenASnapshotIsOlderOrLacksTheChargingStateOrTheLevel_ThenLastUpdatedStays(string snapshotKind)
     {
         // Arrange
         var charge = CreateTracked();
         var measured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
         charge.Update(new TeslaChargeStateDto { BatteryLevel = 65, ChargingState = "Disconnected", Timestamp = FixtureLoader.FixtureTimestamp });
-        var snapshot = VehicleDataBuilder.Create(measured.AddHours(3));
-        if (hasBatteryLevel) snapshot.ChargeState.ChargingState = null;
-        else snapshot.ChargeState.ClearBatteryLevel();
+        var snapshot = VehicleDataBuilder.Create(measured.AddHours(snapshotKind == "older" ? -3 : 3));
+        if (snapshotKind == "without charging state") snapshot.ChargeState.ChargingState = null;
+        if (snapshotKind == "without battery level") snapshot.ChargeState.ClearBatteryLevel();
 
         // Act
         charge.Update(snapshot.ChargeState);

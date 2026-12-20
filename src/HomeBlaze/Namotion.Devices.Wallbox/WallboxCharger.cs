@@ -316,9 +316,7 @@ public partial class WallboxCharger : BackgroundService,
 
     internal void SetClient(WallboxClient client) => _client = client;
 
-    /// <summary>
-    /// Runs a request after the running one, with the client or null when there is none yet.
-    /// </summary>
+    // Runs a request after the running one, with the client or null when there is none yet.
     private async Task RunRequestAsync(Func<WallboxClient?, Task> request, CancellationToken cancellationToken)
     {
         await _requestLock.WaitAsync(cancellationToken);
@@ -332,15 +330,8 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
-    /// <summary>
-    /// Runs a command after the running request, for the charger that was configured when it was called.
-    /// </summary>
-    /// <param name="command">Sends the command with the client, or null when there is none yet, and the serial number.</param>
-    /// <param name="requiresAnswer">Whether the charger must have answered to its serial number before.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <exception cref="InvalidOperationException">
-    /// Another charger was configured while the command waited, or the charger has not answered yet although it must.
-    /// </exception>
+    // Runs a command after the running request, for the charger that was configured when it was called. Throws InvalidOperationException when another
+    // charger was configured while it waited, or when the charger must have answered to its serial number and has not.
     private async Task RunCommandAsync(Func<WallboxClient?, string, Task> command, bool requiresAnswer, CancellationToken cancellationToken)
     {
         var serialNumber = SerialNumber;
@@ -358,13 +349,8 @@ public partial class WallboxCharger : BackgroundService,
             cancellationToken);
     }
 
-    /// <summary>
-    /// Sends a command and reads the status once. Once the cloud accepted the command, a failing status read is logged
-    /// and does not fail the command.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">
-    /// There is no client yet, the charger has not answered yet, another one was configured while the command waited, or the cloud did not confirm the command.
-    /// </exception>
+    // Sends a command and reads the status once. Once the cloud accepted the command, a failing status read is logged and does not fail the command,
+    // unless the caller canceled.
     private Task SendCommandAsync(Func<WallboxClient, string, Task> send, CancellationToken cancellationToken) => RunCommandAsync(async (current, serialNumber) =>
     {
         // Not refused while IsConnected is false: it stays false until the next successful poll, also when the cloud is reachable again.
@@ -390,9 +376,7 @@ public partial class WallboxCharger : BackgroundService,
         }
     }, requiresAnswer: true, cancellationToken);
 
-    /// <summary>
-    /// Sends something of which the caller gets every failure, and reads the status. Does nothing without a client.
-    /// </summary>
+    // Sends something of which the caller gets every failure, and reads the status. Does nothing without a client.
     private Task SendAndPollAsync(Func<WallboxClient, string, Task> send, CancellationToken cancellationToken) => RunCommandAsync(async (client, serialNumber) =>
     {
         if (client is not null)

@@ -131,7 +131,6 @@ public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargi
 
     internal void Apply(BluelinkVehicleStatus status, DateTimeOffset time)
     {
-        // Stamped with the time of the measurement, because the vehicle can report late. An equal level is not written, so the time of its first measurement stays.
         using (SubjectChangeContext.WithChangedTimestamp(time))
         {
             BatteryLevel = status.BatteryLevel;

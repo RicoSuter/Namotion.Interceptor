@@ -6,13 +6,16 @@ namespace Namotion.Devices.Wallbox.Tests;
 public class WallboxChargerCommandFailureTests
 {
     [Theory]
-    [InlineData("pause")]
-    [InlineData("resume")]
-    [InlineData("current")]
-    public async Task WhenTheCloudIsUnreachable_ThenTheCommandThrowsInvalidOperation(string command)
+    [InlineData("pause", false)]
+    [InlineData("resume", false)]
+    [InlineData("current", false)]
+    [InlineData("pause", true)]
+    [InlineData("resume", true)]
+    [InlineData("current", true)]
+    public async Task WhenTheCloudIsUnreachableOrTimesOut_ThenTheCommandThrowsInvalidOperation(string command, bool timesOut)
     {
         // Arrange
-        var failure = new HttpRequestException("No route to host.");
+        Exception failure = timesOut ? new TaskCanceledException("The request timed out.") : new HttpRequestException("No route to host.");
         var (charger, _) = await TestCharger.CreateAnsweredAsync(Status, sendCommand: () => throw failure);
 
         // Act
@@ -41,23 +44,6 @@ public class WallboxChargerCommandFailureTests
     [InlineData("pause")]
     [InlineData("resume")]
     [InlineData("current")]
-    public async Task WhenTheCommandTimesOut_ThenItThrowsInvalidOperation(string command)
-    {
-        // Arrange
-        var (charger, _) = await TestCharger.CreateAnsweredAsync(Status, sendCommand: () => throw new TaskCanceledException("The request timed out."));
-
-        // Act
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => SendAsync(charger, command, CancellationToken.None));
-
-        // Assert
-        Assert.IsType<TaskCanceledException>(exception.InnerException);
-    }
-
-    [Theory]
-    [InlineData("pause")]
-    [InlineData("resume")]
-    [InlineData("current")]
     public async Task WhenTheCallerCancelsTheCommand_ThenItThrowsOperationCanceled(string command)
     {
         // Arrange
@@ -70,39 +56,22 @@ public class WallboxChargerCommandFailureTests
     }
 
     [Theory]
-    [InlineData("pause")]
-    [InlineData("resume")]
-    [InlineData("current")]
-    public async Task WhenTheStatusReadAfterTheCommandFails_ThenTheCommandSucceeds(string command)
+    [InlineData("pause", false)]
+    [InlineData("resume", false)]
+    [InlineData("current", false)]
+    [InlineData("current", true)]
+    public async Task WhenTheStatusReadAfterTheCommandFailsOrTimesOut_ThenTheCommandSucceeds(string command, bool timesOut)
     {
         // Arrange
         var statusReads = 0;
         var (charger, _) = await TestCharger.CreateAnsweredAsync(() =>
         {
             statusReads++;
-            throw new HttpRequestException("No route to host.");
+            throw timesOut ? new TaskCanceledException("The request timed out.") : new HttpRequestException("No route to host.");
         });
 
         // Act
         await SendAsync(charger, command, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(1, statusReads);
-    }
-
-    [Fact]
-    public async Task WhenTheStatusReadAfterTheCommandTimesOut_ThenTheCommandSucceeds()
-    {
-        // Arrange
-        var statusReads = 0;
-        var (charger, _) = await TestCharger.CreateAnsweredAsync(() =>
-        {
-            statusReads++;
-            throw new TaskCanceledException("The request timed out.");
-        });
-
-        // Act
-        await charger.SetChargingCurrentLimitAsync(10, CancellationToken.None);
 
         // Assert
         Assert.Equal(1, statusReads);

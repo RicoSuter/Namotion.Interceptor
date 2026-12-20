@@ -252,22 +252,6 @@ public class WallboxChargerRequestOrderTests
         Assert.Contains("chargers/100001/remote-action", Assert.Single(handler.Requests, request => request.StartsWith("POST", StringComparison.Ordinal)));
     }
 
-    [Fact]
-    public async Task WhenRequestsAreSent_ThenEachHasAShortTimeout()
-    {
-        // Arrange
-        var handler = new StubHandler(request => request.RequestUri!.AbsoluteUri.Contains("signin") ? TestCharger.SignIn : "{}");
-        var clientFactory = new StubHttpClientFactory(handler);
-        var client = new WallboxClient(clientFactory, "user@example.com", "password");
-
-        // Act
-        await client.PauseAsync(TestCharger.SerialNumber, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(2, clientFactory.Clients.Count);
-        Assert.All(clientFactory.Clients, created => Assert.Equal(TimeSpan.FromSeconds(20), created.Timeout));
-    }
-
     // Without the sign in, only the methods of the requests.
     private static string[] GetRequests(StubHandler handler) =>
         [.. handler.Requests.Where(request => !request.Contains("signin")).Select(request => request.Split(' ')[0])];

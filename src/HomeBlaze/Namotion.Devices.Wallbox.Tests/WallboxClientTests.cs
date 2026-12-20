@@ -69,6 +69,22 @@ public class WallboxClientTests
         Assert.Null(status.DepotPrice);
     }
 
+    [Fact]
+    public async Task WhenRequestsAreSent_ThenEachHasAShortTimeout()
+    {
+        // Arrange
+        var handler = new StubHandler(request => request.RequestUri!.AbsoluteUri.Contains("signin") ? TestCharger.SignIn : "{}");
+        var clientFactory = new StubHttpClientFactory(handler);
+        var client = new WallboxClient(clientFactory, "user@example.com", "password");
+
+        // Act
+        await client.PauseAsync(TestCharger.SerialNumber, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(2, clientFactory.Clients.Count);
+        Assert.All(clientFactory.Clients, created => Assert.Equal(TimeSpan.FromSeconds(20), created.Timeout));
+    }
+
     private static WallboxClient CreateClient(string statusJson)
     {
         var tokenExpiration = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds();
