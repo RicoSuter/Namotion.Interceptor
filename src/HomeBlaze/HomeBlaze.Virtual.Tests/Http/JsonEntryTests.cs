@@ -59,7 +59,7 @@ public class JsonEntryTests
     }
 
     [Fact]
-    public void WhenAValueIsStoredAndPublished_ThenThePropertyChanges()
+    public void WhenAValueIsKeptAndPublished_ThenThePropertyChanges()
     {
         // Arrange
         var (graph, subject, runtime) = Create();
@@ -74,7 +74,7 @@ public class JsonEntryTests
         var entry = runtime.JsonEntries[0];
 
         // Act
-        var changed = entry.Store(Document("""{"power":52.5}"""));
+        var changed = entry.Keep(entry.Evaluate(Document("""{"power":52.5}""")));
         var changesBeforePublish = changes.Count;
         entry.Publish();
 
@@ -86,29 +86,44 @@ public class JsonEntryTests
     }
 
     [Fact]
-    public void WhenTheSameValueIsStoredAgain_ThenItIsNoChange()
+    public void WhenADocumentIsEvaluated_ThenTheEntryDoesNotChange()
     {
         // Arrange
         var (_, _, runtime) = Create();
         var entry = runtime.JsonEntries[0];
-        entry.Store(Document("""{"power":1}"""));
 
-        // Act & Assert
-        Assert.False(entry.Store(Document("""{"power":1.0}""")));
-        Assert.True(entry.Store(Document("""{"power":2}""")));
+        // Act
+        var result = entry.Evaluate(Document("""{"power":52.5}"""));
+
+        // Assert
+        Assert.Equal(new JsonEntryResult(52.5m, null), result);
+        Assert.Null(entry.Value);
     }
 
     [Fact]
-    public void WhenAFieldIsMissingOrNullIsStored_ThenThereIsNoValueAndNoError()
+    public void WhenTheSameValueIsKeptAgain_ThenItIsNoChange()
+    {
+        // Arrange
+        var (_, _, runtime) = Create();
+        var entry = runtime.JsonEntries[0];
+        entry.Keep(entry.Evaluate(Document("""{"power":1}""")));
+
+        // Act & Assert
+        Assert.False(entry.Keep(entry.Evaluate(Document("""{"power":1.0}"""))));
+        Assert.True(entry.Keep(entry.Evaluate(Document("""{"power":2}"""))));
+    }
+
+    [Fact]
+    public void WhenAFieldIsMissing_ThenThereIsNoValueAndNoError()
     {
         // Arrange
         var (_, subject, runtime) = Create();
         var entry = runtime.JsonEntries[0];
-        entry.Store(Document("""{"power":1}"""));
+        entry.Keep(entry.Evaluate(Document("""{"power":1}""")));
         entry.Publish();
 
         // Act
-        var changed = entry.Store(Document("""{"other":1}"""));
+        var changed = entry.Keep(entry.Evaluate(Document("""{"other":1}""")));
         entry.Publish();
 
         // Assert
@@ -124,10 +139,10 @@ public class JsonEntryTests
         // Arrange
         var (_, _, runtime) = Create();
         var entry = runtime.JsonEntries[0];
-        entry.Store(Document("""{"power":1}"""));
+        entry.Keep(entry.Evaluate(Document("""{"power":1}""")));
 
         // Act
-        var changed = entry.Store(Document("""{"power":"high"}"""));
+        var changed = entry.Keep(entry.Evaluate(Document("""{"power":"high"}""")));
 
         // Assert
         Assert.True(changed);
@@ -136,15 +151,15 @@ public class JsonEntryTests
     }
 
     [Fact]
-    public void WhenNullIsStored_ThenValueAndErrorAreCleared()
+    public void WhenTheEmptyResultIsKept_ThenValueAndErrorAreCleared()
     {
         // Arrange
         var (_, _, runtime) = Create();
         var entry = runtime.JsonEntries[0];
-        entry.Store(Document("""{"power":"high"}"""));
+        entry.Keep(entry.Evaluate(Document("""{"power":"high"}""")));
 
         // Act
-        entry.Store(null);
+        entry.Keep(JsonEntryResult.Empty);
 
         // Assert
         Assert.Null(entry.Value);

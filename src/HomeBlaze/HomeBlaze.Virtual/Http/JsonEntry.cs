@@ -6,13 +6,13 @@ using Namotion.Interceptor.Tracking.Derived;
 namespace HomeBlaze.Virtual.Http;
 
 /// <summary>
-/// The value of a JSON property: the result of its query on the latest answer of its source. One reading loop at a time
-/// calls <see cref="Store"/> and <see cref="Publish"/>; the getter of the property reads <see cref="Value"/> from any thread.
+/// The value of a JSON property: the result of its query on the latest answer of its source. <see cref="HttpPolling"/>
+/// calls <see cref="Keep"/> under its lock; the getter of the property reads <see cref="Value"/> from any thread.
 /// </summary>
 internal sealed class JsonEntry(PropertyReference property, string path, string source, JsonQuery query, VirtualDataType dataType)
 {
     // One object, so a reader never sees the value of one answer with the error of another.
-    private volatile Result _result = Result.Empty;
+    private volatile JsonEntryResult _result = JsonEntryResult.Empty;
 
     /// <summary>The path of the entry in the tree of its subject.</summary>
     public string Path { get; } = path;
@@ -26,28 +26,21 @@ internal sealed class JsonEntry(PropertyReference property, string path, string 
     /// <summary>Why the answer gives no usable value, or null.</summary>
     public string? Error => _result.Error;
 
-    /// <summary>
-    /// Evaluates the query on the document and keeps value and error; null clears both. Does not publish. Returns whether the
-    /// value changed.
-    /// </summary>
-    public bool Store(JsonElement? document)
-    {
-        var result = Result.Empty;
-        if (document is { } element)
-        {
-            result = query.TryEvaluate(element, dataType, out var value, out var error) ? new Result(value, null) : new Result(null, error);
-        }
+    /// <summary>Evaluates the query on the document, without keeping the result. Can be called from any thread.</summary>
+    public JsonEntryResult Evaluate(JsonElement document) =>
+        query.TryEvaluate(document, dataType, out var value, out var error) ? new JsonEntryResult(value, null) : new JsonEntryResult(null, error);
 
+    /// <summary>
+    /// Keeps the result as the current one, without publishing it. Returns whether the value changed, which says nothing
+    /// about a changed error. Not to be called by two threads at once.
+    /// </summary>
+    public bool Keep(JsonEntryResult result)
+    {
         var previous = _result;
         _result = result;
         return !Equals(previous.Value, result.Value);
     }
 
-    /// <summary>Recalculates the property, so its subscribers see the value that <see cref="Store"/> kept.</summary>
+    /// <summary>Recalculates the property, so its subscribers see the value that <see cref="Keep"/> kept.</summary>
     public void Publish() => property.RecalculateDerivedProperty();
-
-    private sealed record Result(object? Value, string? Error)
-    {
-        public static readonly Result Empty = new(null, null);
-    }
 }
