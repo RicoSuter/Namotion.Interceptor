@@ -164,14 +164,14 @@ public sealed class VirtualIntegralPropertyTests : IDisposable
         Wait(1);
         var messageWhileFailing = solar.StatusMessage;
         store.Failure = null;
-        Wait(1);
+        Wait(10);
 
         // Assert
         Assert.EndsWith("; Energy: waits for a history store that fails: Broken.", messageWhileFailing);
         Assert.StartsWith("Bad: ", messageWhileFailing);
         Assert.StartsWith("Bad: ", solar.StatusMessage);
         Assert.DoesNotContain("waits", solar.StatusMessage);
-        AssertValue(1002, solar);
+        AssertValue(1011, solar);
     }
 
     [Fact]

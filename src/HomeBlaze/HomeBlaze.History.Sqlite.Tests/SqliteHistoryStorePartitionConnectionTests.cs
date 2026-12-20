@@ -1,6 +1,7 @@
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Sqlite;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.History.Sqlite.Tests;
@@ -548,6 +549,38 @@ public sealed class SqliteHistoryStorePartitionConnectionTests : IDisposable
         await Assert.ThrowsAsync<IOException>(async () => await core.GetLastRecordedNumberAsync(path, CancellationToken.None));
         await Assert.ThrowsAsync<IOException>(async () => await core.GetLastRecordedNumberAsync(path, CancellationToken.None));
         Assert.Equal(5000d, core.GetLastNumericSampleBefore("/a/Value", DateTimeOffset.MaxValue)?.Number);
+    }
+
+    [Fact]
+    public async Task WhenAPartitionCanBeReadAgain_ThenTheLastNumberIsFound()
+    {
+        // Arrange
+        using var core = NewCore(() => Base);
+        core.Record("/a/Value", Base.AddSeconds(1), 5000d, typeof(double));
+        await core.FlushAsync(CancellationToken.None);
+        WriteForeignPartition(Base.AddDays(7));
+        await Assert.ThrowsAsync<IOException>(async () => await core.GetLastRecordedNumberAsync("/a/Value", CancellationToken.None));
+        File.Delete(Path.Combine(_directory, SqlitePartition.PartitionKey(Base.AddDays(7), PartitionInterval.Weekly) + ".db"));
+        core.Record("/a/Value", Base.AddDays(7).AddSeconds(1), 6000d, typeof(double));
+
+        // Act
+        var sample = await core.GetLastRecordedNumberAsync("/a/Value", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(6000d, sample?.Number);
+    }
+
+    [Fact]
+    public async Task WhenTheStoreIsNotRunning_ThenTheLastNumberIsNotGuessed()
+    {
+        // Arrange
+        var store = new SqliteHistoryStoreSubject(NullLogger<SqliteHistoryStoreSubject>.Instance);
+        var core = NewCore(() => Base);
+        core.Dispose();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await store.GetLastRecordedNumberAsync("/a/Value", CancellationToken.None));
+        await Assert.ThrowsAsync<ObjectDisposedException>(async () => await core.GetLastRecordedNumberAsync("/a/Value", CancellationToken.None));
     }
 
     [Fact]

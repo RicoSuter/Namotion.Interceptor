@@ -23,6 +23,11 @@ public partial class TestHistoryStore : IHistoryStore
     /// <summary>What a lookup waits for before it answers.</summary>
     public TaskCompletionSource? Delay { get; set; }
 
+    public int LookupCount { get; private set; }
+
+    /// <summary>Runs in a lookup, before it answers.</summary>
+    public Action? AfterLookup { get; set; }
+
     /// <summary>The path of the last lookup.</summary>
     public string? RequestedPath { get; private set; }
 
@@ -52,6 +57,8 @@ public partial class TestHistoryStore : IHistoryStore
             throw Failure;
         }
 
+        LookupCount++;
+        AfterLookup?.Invoke();
         if (Delay is not null)
         {
             await Delay.Task;

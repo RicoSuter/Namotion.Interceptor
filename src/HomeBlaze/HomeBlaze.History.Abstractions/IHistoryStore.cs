@@ -68,6 +68,7 @@ public interface IHistoryStore
     /// yet, ignores the current time, and fails when a newer number could be in data that cannot be read.
     /// </summary>
     /// <exception cref="IOException">Data that can hold a newer number cannot be read.</exception>
+    /// <exception cref="InvalidOperationException">The store is not running.</exception>
     ValueTask<HistoryPoint?> GetLastRecordedNumberAsync(string propertyPath, CancellationToken cancellationToken) =>
         GetLastNumericSampleBeforeAsync(propertyPath, DateTimeOffset.MaxValue, cancellationToken);
 }

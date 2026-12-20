@@ -156,6 +156,7 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
     {
         var waiting = new List<string>();
         var hasRestored = false;
+        var hasFailed = false;
         foreach (var entry in entries)
         {
             if (entry.Integral.IsRestored)
@@ -163,9 +164,11 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
                 continue;
             }
 
-            if (await TryRestoreAsync(entry).ConfigureAwait(false) is { } reason)
+            var (waitingFor, isFailure) = await TryRestoreAsync(entry).ConfigureAwait(false);
+            if (waitingFor is not null)
             {
-                waiting.Add($"{entry.Path}: waits for {reason}");
+                waiting.Add($"{entry.Path}: waits for {waitingFor}");
+                hasFailed |= isFailure;
             }
             else
             {
@@ -176,28 +179,38 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
         if (waiting.Count > 0)
         {
             WaitingChanged?.Invoke(string.Join("; ", waiting));
+            if (hasFailed)
+            {
+                // A lookup makes a store write what is pending, which must not repeat every second for as long as it fails.
+                SlowDown(entries);
+            }
         }
         else if (hasRestored)
         {
             WaitingChanged?.Invoke(null);
-            lock (_lock)
+            SlowDown(entries);
+        }
+    }
+
+    private void SlowDown(Entry[] entries)
+    {
+        lock (_lock)
+        {
+            // An integral that was added meanwhile has not been looked up yet, so the next lookup stays soon.
+            if (_isStarted && _entries.Count == entries.Length)
             {
-                // Started again meanwhile, an integral waits again.
-                if (_isStarted && _entries.Values.All(entry => entry.Integral.IsRestored))
-                {
-                    Schedule(PublishInterval);
-                }
+                Schedule(PublishInterval);
             }
         }
     }
 
-    // Returns what the integral waits for, or null when it is restored.
-    private async ValueTask<string?> TryRestoreAsync(Entry entry)
+    // Returns what the integral waits for, or null when it is restored, and whether the lookup failed.
+    private async ValueTask<(string? WaitingFor, bool IsFailure)> TryRestoreAsync(Entry entry)
     {
         var registry = entry.Property.Subject.Context.TryGetService<ISubjectRegistry>();
         if (registry is null || entry.Property.TryGetRegisteredProperty()?.GetHistoryPath(resolver) is not { } historyPath)
         {
-            return "its path in the graph";
+            return ("its path in the graph", false);
         }
 
         try
@@ -216,13 +229,13 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
                 entry.Integral.Restore(result.Value);
             }
 
-            return result.WaitingFor;
+            return (result.WaitingFor, false);
         }
         catch (Exception exception)
         {
-            // Repeats every second while it fails; the status message shows it.
+            // Repeats while it fails; the status message shows it.
             logger.LogDebug(exception, "The last sum of {Path} could not be read from history.", historyPath);
-            return $"a history store that fails: {exception.Message}";
+            return ($"a history store that fails: {exception.Message}", true);
         }
     }
 

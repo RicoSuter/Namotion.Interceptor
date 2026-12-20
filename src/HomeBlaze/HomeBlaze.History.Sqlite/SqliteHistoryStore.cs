@@ -103,6 +103,9 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
     // Partitions this build refused to open, so a read skips them without retrying and logging per query.
     private readonly HashSet<string> _unreadablePartitions = new(StringComparer.Ordinal);
 
+    // The unreadable partitions that were logged, kept when a lookup tries them again.
+    private readonly HashSet<string> _reportedPartitions = new(StringComparer.Ordinal);
+
     // How long a partition connection stays cached without use before the sweep closes it (see the SQLite
     // section of the history design document).
     internal static readonly TimeSpan IdlePartitionConnectionTimeout = TimeSpan.FromMinutes(5);
@@ -647,9 +650,11 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
         await FlushAsync(cancellationToken).ConfigureAwait(false);
         lock (_connectionLock)
         {
-            return _disposed
-                ? null
-                : SqliteHistoryReader.GetLastNumericSampleBefore(_readContext, propertyPath, DateTimeOffset.MaxValue, isComplete: true);
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            // Tried again, as the caller waits until every partition can be read, which a failure that passed would prevent.
+            _unreadablePartitions.Clear();
+            return SqliteHistoryReader.GetLastNumericSampleBefore(_readContext, propertyPath, DateTimeOffset.MaxValue, isComplete: true);
         }
     }
 
@@ -978,18 +983,24 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
         }
         catch (Exception exception)
         {
+            bool isFirstFailure;
             lock (_connectionLock)
             {
                 _unreadablePartitions.Add(key);
+                isFirstFailure = _reportedPartitions.Add(key);
             }
 
             // Also on LastError, not only in the log: a query that quietly returns less than it was asked
             // for is its own hazard, and this is the store's one channel that reaches the UI.
             _lastError = exception.Message;
 
-            _logger?.LogWarning(exception,
-                "History partition '{PartitionKey}' cannot be read by this build and is skipped; " +
-                "queries covering it return what the other partitions hold.", key);
+            if (isFirstFailure)
+            {
+                _logger?.LogWarning(exception,
+                    "History partition '{PartitionKey}' cannot be read by this build and is skipped; " +
+                    "queries covering it return what the other partitions hold.", key);
+            }
+
             return null;
         }
     }
