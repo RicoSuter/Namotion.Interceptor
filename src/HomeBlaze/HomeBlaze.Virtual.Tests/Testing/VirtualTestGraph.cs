@@ -42,6 +42,10 @@ internal sealed class VirtualTestGraph
     public void Add(string name, IInterceptorSubject subject) =>
         Root.Children = new Dictionary<string, IInterceptorSubject>(Root.Children) { [name] = subject };
 
+    /// <summary>Moves the subject to <c>/newName</c> without detaching it, as a storage does when its folder is renamed.</summary>
+    public void Rename(string name, string newName) =>
+        Root.Children = Root.Children.ToDictionary(child => child.Key == name ? newName : child.Key, child => child.Value);
+
     public void Remove(string name)
     {
         var children = new Dictionary<string, IInterceptorSubject>(Root.Children);

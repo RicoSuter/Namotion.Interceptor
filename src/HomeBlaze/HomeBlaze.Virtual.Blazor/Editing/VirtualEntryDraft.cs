@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.History;
 using HomeBlaze.Virtual.Model;
 
 namespace HomeBlaze.Virtual.Blazor.Editing;
@@ -114,8 +115,8 @@ internal sealed class VirtualEntryDraft
     }
 
     /// <summary>
-    /// Changes what the entry is. An integral gets what it needs: the data type, state that is cumulative and, unless the
-    /// entry has one, the unit of an energy.
+    /// Changes what the entry is. An integral gets what it needs: the data type, cumulative state and a unit, which is the
+    /// one of a power added up over time, such as <c>WattHour</c> for <c>Watt</c>, and <c>WattHour</c> when there is none.
     /// </summary>
     public void SetKind(VirtualEntryKind kind)
     {
@@ -125,7 +126,7 @@ internal sealed class VirtualEntryDraft
             DataType = VirtualDataType.Number;
             IsState = true;
             IsCumulative = true;
-            Unit ??= StateUnit.WattHour;
+            Unit = HistoryIntegralUnits.TryGetIntegralUnit(Unit ?? StateUnit.Watt, out var integralUnit) ? integralUnit : Unit;
         }
     }
 

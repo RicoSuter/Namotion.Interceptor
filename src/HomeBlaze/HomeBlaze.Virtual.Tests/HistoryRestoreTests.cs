@@ -18,7 +18,7 @@ public class HistoryRestoreTests
             graph.Add("Subject" + index, subjects[index]);
         }
 
-        return HistoryRestore.TryGetLastNumberAsync(graph.Context.GetService<ISubjectRegistry>(), "/Solar/Energy", Now, CancellationToken.None);
+        return HistoryRestore.TryGetLastNumberAsync(graph.Context.GetService<ISubjectRegistry>(), "/Solar/Energy", CancellationToken.None);
     }
 
     [Theory]
@@ -35,15 +35,20 @@ public class HistoryRestoreTests
         Assert.Equal("a storage that has not loaded", result.WaitingFor);
     }
 
-    [Fact]
-    public async Task WhenThereIsNoStore_ThenItIsNotReady()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenNoStoreKeepsItsData_ThenItIsNotReady(bool hasStoreInMemory)
     {
-        // Act
-        var result = await TryRestoreAsync(new TestStorage { Status = StorageStatus.Connected });
+        // Act: the store in memory alone knows nothing after a restart, also when the file of another one is broken.
+        var storage = new TestStorage { Status = StorageStatus.Connected };
+        var result = hasStoreInMemory
+            ? await TryRestoreAsync(storage, TestHistoryStore.CreateRecording(isPersistent: false))
+            : await TryRestoreAsync(storage);
 
         // Assert
         Assert.False(result.IsReady);
-        Assert.Equal("a history store", result.WaitingFor);
+        Assert.Equal("a history store that keeps its data after a restart", result.WaitingFor);
     }
 
     [Fact]

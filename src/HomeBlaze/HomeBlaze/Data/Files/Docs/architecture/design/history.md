@@ -68,6 +68,12 @@ public interface IHistoryStore
         string propertyPath,
         DateTimeOffset before,
         CancellationToken cancellationToken);
+
+    bool IsPersistent { get; }
+
+    ValueTask<HistoryPoint?> GetLastRecordedNumberAsync(
+        string propertyPath,
+        CancellationToken cancellationToken);
 }
 
 public readonly record struct HistoryCoverage(
@@ -105,7 +111,7 @@ public record HistorySeries(
 
 Queries require a non-empty path and aggregation, `From < To`, an optional bucket that is either a positive fixed size or a defined calendar unit, and a positive `MaxPoints`. Every entry point validates these invariants and honors cancellation.
 
-`GetSampleAtOrBeforeAsync` is coverage-scoped: it returns null when `asOf` is not covered and never a sample older than the start of the coverage range containing it. `GetLastNumericSampleBeforeAsync` returns the newest finite numeric reading strictly before an instant regardless of coverage, for `Delta`, whose counter reading bridges coverage gaps.
+`GetSampleAtOrBeforeAsync` is coverage-scoped: it returns null when `asOf` is not covered and never a sample older than the start of the coverage range containing it. `GetLastNumericSampleBeforeAsync` returns the newest finite numeric reading strictly before an instant regardless of coverage, for `Delta`, whose counter reading bridges coverage gaps. Both answer from what can be read. `GetLastRecordedNumberAsync` is for continuing from the newest number instead of showing it, as the integrals of [virtual subjects](../../administration/virtual-subjects.md#integrals) do: it includes what is not flushed yet and fails when a newer number could be in a partition that cannot be read. `IsPersistent` says whether the store knows earlier runs, so that its answer that nothing is recorded counts.
 
 Stores return the newest `MaxPoints` results in ascending timestamp order. `IsTruncated` is true when older results were omitted. `HistorySeries.CoverageRanges` describes effective coverage within the requested range. A bucketed merger result reports it from the start of its first bucket instead, see [Query semantics](#query-semantics).
 

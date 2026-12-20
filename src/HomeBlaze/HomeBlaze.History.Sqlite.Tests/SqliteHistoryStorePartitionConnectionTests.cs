@@ -480,6 +480,92 @@ public sealed class SqliteHistoryStorePartitionConnectionTests : IDisposable
         Assert.Equal(0, core.OpenConnectionCount);
     }
 
+    [Fact]
+    public async Task WhenTheLastNumberIsNotFlushed_ThenItIsFound()
+    {
+        // Arrange
+        using var core = NewCore(() => Base);
+        core.Record("/a/Value", Base.AddSeconds(1), 5000d, typeof(double));
+        await core.FlushAsync(CancellationToken.None);
+        core.Record("/a/Value", Base.AddSeconds(2), 6000d, typeof(double));
+
+        // Act
+        var sample = await core.GetLastRecordedNumberAsync("/a/Value", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(6000d, sample?.Number);
+    }
+
+    [Fact]
+    public async Task WhenTheMoveIsNotFlushed_ThenTheLastNumberOfTheOldPathIsFound()
+    {
+        // Arrange
+        using var core = NewCore(() => Base);
+        core.Record("/a/Value", Base.AddSeconds(1), 5000d, typeof(double));
+        await core.FlushAsync(CancellationToken.None);
+        core.RecordMove(Base.AddSeconds(2), "/a/Value", "/b/Value");
+
+        // Act
+        var sample = await core.GetLastRecordedNumberAsync("/b/Value", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(5000d, sample?.Number);
+    }
+
+    [Fact]
+    public async Task WhenTheClockIsBehindTheRecording_ThenTheLastNumberIsFound()
+    {
+        // Arrange - as on a device without a clock of its own, before it has the time from the network
+        var now = Base;
+        using (var before = NewCore(() => now))
+        {
+            before.Record("/a/Value", Base.AddSeconds(1), 5000d, typeof(double));
+            await before.FlushAsync(CancellationToken.None);
+        }
+
+        now = Base.AddDays(-400);
+        using var core = NewCore(() => now);
+
+        // Act
+        var sample = await core.GetLastRecordedNumberAsync("/a/Value", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(5000d, sample?.Number);
+    }
+
+    [Theory]
+    [InlineData("/a/Value")]
+    [InlineData("/never/Recorded")]
+    public async Task WhenANewerPartitionCannotBeRead_ThenTheLastNumberIsNotGuessed(string path)
+    {
+        // Arrange
+        using var core = NewCore(() => Base);
+        core.Record("/a/Value", Base.AddSeconds(1), 5000d, typeof(double));
+        await core.FlushAsync(CancellationToken.None);
+        WriteForeignPartition(Base.AddDays(7));
+
+        // Act & Assert - twice, as the store remembers the partition after the first
+        await Assert.ThrowsAsync<IOException>(async () => await core.GetLastRecordedNumberAsync(path, CancellationToken.None));
+        await Assert.ThrowsAsync<IOException>(async () => await core.GetLastRecordedNumberAsync(path, CancellationToken.None));
+        Assert.Equal(5000d, core.GetLastNumericSampleBefore("/a/Value", DateTimeOffset.MaxValue)?.Number);
+    }
+
+    [Fact]
+    public async Task WhenAnOlderPartitionCannotBeRead_ThenTheLastNumberIsFound()
+    {
+        // Arrange
+        using var core = NewCore(() => Base);
+        core.Record("/a/Value", Base.AddSeconds(1), 5000d, typeof(double));
+        await core.FlushAsync(CancellationToken.None);
+        WriteForeignPartition(Base.AddDays(-30));
+
+        // Act
+        var sample = await core.GetLastRecordedNumberAsync("/a/Value", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(5000d, sample?.Number);
+    }
+
     // A SQLite file under a partition-shaped name that this build refuses to read, as in SqliteHistorySchemaTests.
     private void WriteForeignPartition(DateTimeOffset timestamp)
     {

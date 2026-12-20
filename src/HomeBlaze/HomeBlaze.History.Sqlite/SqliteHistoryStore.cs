@@ -637,6 +637,22 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
         }
     }
 
+    /// <inheritdoc />
+    public bool IsPersistent => true;
+
+    /// <inheritdoc />
+    public async ValueTask<HistoryPoint?> GetLastRecordedNumberAsync(string propertyPath, CancellationToken cancellationToken)
+    {
+        // The files are all that is searched, so the pending samples and moves have to be in them.
+        await FlushAsync(cancellationToken).ConfigureAwait(false);
+        lock (_connectionLock)
+        {
+            return _disposed
+                ? null
+                : SqliteHistoryReader.GetLastNumericSampleBefore(_readContext, propertyPath, DateTimeOffset.MaxValue, isComplete: true);
+        }
+    }
+
     private HistoryPoint? GetSampleAtOrBeforeCore(
         string propertyPath,
         DateTimeOffset asOf,

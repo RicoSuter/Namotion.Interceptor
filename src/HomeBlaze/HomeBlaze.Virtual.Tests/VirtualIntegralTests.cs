@@ -11,7 +11,8 @@ public class VirtualIntegralTests
     private VirtualIntegral CreateStarted(decimal? value)
     {
         var integral = new VirtualIntegral(_timeProvider);
-        integral.Start(value);
+        integral.Start();
+        integral.Advance(value);
         return integral;
     }
 
@@ -165,7 +166,8 @@ public class VirtualIntegralTests
         _timeProvider.Advance(TimeSpan.FromSeconds(20));
 
         // Act
-        integral.Start(3600);
+        integral.Start();
+        integral.Advance(3600);
         var valueAfterStart = integral.Value;
         Advance(integral, 10, 3600);
         integral.Restore(2000);

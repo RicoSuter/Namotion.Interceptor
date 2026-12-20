@@ -20,6 +20,9 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
     private static readonly TimeSpan PublishInterval = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan RestoreInterval = TimeSpan.FromSeconds(1);
 
+    // A source that changes faster than it is read is added up again by the next change or tick.
+    private const int MaximumReadsPerChange = 10;
+
     private readonly Lock _lock = new();
     private readonly Dictionary<PropertyReference, Entry> _entries = [];
     private ITimer? _timer;
@@ -99,7 +102,19 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
 
     private async Task TickAsync()
     {
-        // A slow history store must not let the ticks pile up; the next one adds up what this one misses.
+        Entry[] entries;
+        lock (_lock)
+        {
+            entries = _isStarted ? [.. _entries.Values] : [];
+        }
+
+        // On every tick, as a pause that is too long is not counted, also while a history store takes its time.
+        foreach (var entry in entries)
+        {
+            entry.AddUp();
+        }
+
+        // A slow history store must not let the lookups pile up.
         if (Interlocked.Exchange(ref _isTicking, 1) == 1)
         {
             return;
@@ -107,16 +122,10 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
 
         try
         {
-            Entry[] entries;
-            lock (_lock)
-            {
-                entries = _isStarted ? [.. _entries.Values] : [];
-            }
-
             await RestoreAsync(entries).ConfigureAwait(false);
             foreach (var entry in entries)
             {
-                entry.AddUpAndPublish();
+                Publish(entry);
             }
         }
         catch (Exception exception)
@@ -127,6 +136,19 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
         finally
         {
             Volatile.Write(ref _isTicking, 0);
+        }
+    }
+
+    private void Publish(Entry entry)
+    {
+        try
+        {
+            entry.Publish();
+        }
+        catch (Exception exception)
+        {
+            // Thrown by an observer of the sum, which must not keep the other integrals from publishing.
+            logger.LogError(exception, "An observer of the integral {Path} failed.", entry.Path);
         }
     }
 
@@ -180,9 +202,17 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
 
         try
         {
-            var result = await HistoryRestore.TryGetLastNumberAsync(registry, historyPath, timeProvider.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
+            var result = await HistoryRestore.TryGetLastNumberAsync(registry, historyPath, CancellationToken.None).ConfigureAwait(false);
             if (result.IsReady)
             {
+                if (result.Value is null)
+                {
+                    // Right for a new integral, but a lost sum cannot be told from it, and later restarts continue from here.
+                    logger.LogWarning(
+                        "The integral {Path} starts at 0, as history has no value for it. A property or subject that was renamed has a new path and starts anew.",
+                        historyPath);
+                }
+
                 entry.Integral.Restore(result.Value);
             }
 
@@ -210,7 +240,7 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
         public void Start()
         {
             Stop();
-            integral.Start(value: null);
+            integral.Start();
             property.RecalculateDerivedProperty();
 
             // Subscribed before the first read, so that no change is missed in between.
@@ -224,9 +254,8 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
             _subscription = null;
         }
 
-        public void AddUpAndPublish()
+        public void Publish()
         {
-            AddUp();
             if (integral.Publish())
             {
                 property.RecalculateDerivedProperty();
@@ -238,15 +267,22 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
 
         // The source is read instead of the change, as changes can arrive out of order. It is read again after it was
         // added, as another thread can have added a newer value in between, which the older one would replace.
-        private void AddUp()
+        public void AddUp()
         {
-            decimal? value;
-            do
+            var value = ReadSource();
+            for (var read = 1; read < MaximumReadsPerChange; read++)
             {
-                value = ReadSource();
                 integral.Advance(value);
+                var current = ReadSource();
+                if (current == value)
+                {
+                    return;
+                }
+
+                value = current;
             }
-            while (ReadSource() != value);
+
+            integral.Advance(value);
         }
 
         private decimal? ReadSource() => (decimal?)source.Metadata.GetValue?.Invoke(source.Subject);

@@ -10,6 +10,7 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Change;
 
 namespace HomeBlaze.Virtual.Tests;
 
@@ -119,7 +120,7 @@ public sealed class VirtualIntegralPropertyTests : IDisposable
             }
         });
         _storage.Status = StorageStatus.Initializing;
-        _graph.Add("Memory", TestHistoryStore.CreateRecording());
+        _graph.Add("Memory", TestHistoryStore.CreateRecording(isPersistent: false));
 
         // Act
         var solar = AddSolar(("Energy", Integral("/Meter/Power")));
@@ -239,31 +240,39 @@ public sealed class VirtualIntegralPropertyTests : IDisposable
     {
         // Arrange
         var store = await StartSqliteStoreAsync();
-        _meter.Power = 5000;
         AddSolar(("Energy", new VirtualProperty { Expression = "/Meter/Power", DataType = VirtualDataType.Number, State = new VirtualState() }));
-        await AsyncTestHelpers.WaitUntilAsync(() =>
-        {
-            // Changed until the store, which subscribes while it starts, has one of them.
-            _meter.Power++;
-            return store.RecordedCount > 0;
-        });
-        var recorded = (double)_meter.Power.Value;
+        _meter.Power = 5000;
+        await WaitUntilRecordedAsync(store, "/Solar/Energy", 5000);
         _graph.Remove("Solar");
         await store.StopAsync(CancellationToken.None);
         _graph.Remove("History");
         _meter.Power = 3600;
 
         // Act
-        await StartSqliteStoreAsync();
+        store = await StartSqliteStoreAsync();
         var solar = AddSolar(("Energy", Integral("/Meter/Power")));
+        await WaitUntilRestoredAsync(solar);
 
-        // Assert: a little more than recorded, not from 0.
-        await AsyncTestHelpers.WaitUntilAsync(() =>
+        // Assert
+        AssertValue(5001, solar);
+        await store.StopAsync(CancellationToken.None);
+    }
+
+    private static async Task WaitUntilRecordedAsync(SqliteHistoryStoreSubject store, string path, double value)
+    {
+        var deadline = DateTime.UtcNow + TestTimeouts.Default;
+        while ((await store.GetLastRecordedNumberAsync(path, CancellationToken.None))?.Number is not { } number || Math.Abs(number - value) > 0.0001)
         {
-            Wait(1);
-            return GetValue(solar, "Energy") is not null;
-        });
-        Assert.InRange((double)GetValue(solar, "Energy")!.Value, recorded, recorded + 1000);
+            Assert.True(DateTime.UtcNow < deadline, $"The store did not record {value} at {path}");
+            await Task.Yield();
+        }
+    }
+
+    // One tick, which restores on another thread when the store answers later.
+    private async Task WaitUntilRestoredAsync(VirtualSubject subject)
+    {
+        Wait(1);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetValue(subject, "Energy") is not null);
     }
 
     private async Task<SqliteHistoryStoreSubject> StartSqliteStoreAsync()
@@ -276,6 +285,83 @@ public sealed class VirtualIntegralPropertyTests : IDisposable
         };
         _graph.Add("History", store);
         await store.StartAsync(CancellationToken.None);
+
+        // It records from then on.
+        await AsyncTestHelpers.WaitUntilAsync(() => !store.CoverageRanges.IsEmpty);
         return store;
+    }
+
+    [Fact]
+    public async Task WhenAnObserverOfOneIntegralThrows_ThenTheOthersStillCount()
+    {
+        // Arrange
+        _graph.Add("History", TestHistoryStore.CreateRecording());
+        var solar = AddSolar(("First", Integral("/Meter/Power")), ("Second", Integral("/Meter/Power")));
+        var first = solar.TryGetRegisteredSubject()!.TryGetProperty("First")!.Reference;
+        using var subscription = first.SubscribeInline((in SubjectPropertyChange _) => throw new InvalidOperationException("Broken observer."));
+
+        // Act
+        Wait(1);
+        await Task.Yield();
+
+        // Assert
+        AssertValue(1, solar, "Second");
+    }
+
+    [Fact]
+    public async Task WhenEveryReadOfTheSourceGivesAnotherValue_ThenAddingTheSubjectFinishes()
+    {
+        // Arrange
+        _graph.Add("History", TestHistoryStore.CreateRecording());
+        _graph.Add("Counter", new TestReadCounter());
+
+        // Act
+        var add = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => AddSolar(("Energy", Integral("/Counter/Reads"))));
+
+        // Assert
+        Assert.Same(add, await Task.WhenAny(add, Task.Delay(TestTimeouts.Default)));
+    }
+
+    [Fact]
+    public async Task WhenAHistoryStoreIsSlow_ThenTheTimeItTakesIsCounted()
+    {
+        // Arrange
+        var store = TestHistoryStore.CreateRecording(1000);
+        store.Delay = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _graph.Add("History", store);
+        var solar = AddSolar(("Energy", Integral("/Meter/Power")));
+
+        // Act
+        WaitInSteps(60);
+        store.Delay.SetResult();
+        await AsyncTestHelpers.WaitUntilAsync(() => GetValue(solar, "Energy") is not null);
+
+        // Assert
+        AssertValue(1060, solar);
+    }
+
+    [Fact]
+    public async Task WhenTheFolderOfTheSubjectIsRenamedWhileItCounts_ThenAnEditContinuesFromTheSum()
+    {
+        // Arrange: history finds a move by the instance, at the next value it records.
+        var store = await StartSqliteStoreAsync();
+        var solar = AddSolar(("Energy", Integral("/Meter/Power")));
+        await WaitUntilRestoredAsync(solar);
+        WaitInSteps(60);
+        await WaitUntilRecordedAsync(store, "/Solar/Energy", (double)GetValue(solar, "Energy")!.Value);
+        _graph.Rename("Solar", "Pv");
+        WaitInSteps(60);
+        var sum = (double)GetValue(solar, "Energy")!.Value;
+        await WaitUntilRecordedAsync(store, "/Pv/Energy", sum);
+
+        // Act: an edit creates the subject again at its path.
+        var edited = _graph.CreateVirtualSubject(new Dictionary<string, VirtualProperty> { ["Energy"] = Integral("/Meter/Power") });
+        _graph.Add("Pv", edited);
+        await WaitUntilRestoredAsync(edited);
+
+        // Assert
+        Assert.True(sum > 60);
+        Assert.Equal(sum + 1, (double)GetValue(edited, "Energy")!.Value, 0.0001);
+        await store.StopAsync(CancellationToken.None);
     }
 }

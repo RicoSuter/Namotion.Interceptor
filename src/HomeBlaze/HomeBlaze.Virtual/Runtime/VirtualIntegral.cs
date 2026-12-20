@@ -36,15 +36,15 @@ internal sealed class VirtualIntegral(TimeProvider timeProvider)
         }
     }
 
-    /// <summary>Begins anew with the value, without a sum, until <see cref="Restore"/>.</summary>
-    public void Start(decimal? value)
+    /// <summary>Begins anew without a value to add up and without a sum, until <see cref="Restore"/>.</summary>
+    public void Start()
     {
         lock (_lock)
         {
             _sum = 0;
             _isRestored = false;
             _published = null;
-            Hold(value, timeProvider.GetTimestamp());
+            Hold(null, timeProvider.GetTimestamp());
         }
     }
 

@@ -198,4 +198,21 @@ public class VirtualSubjectDraftTests
         Assert.Equal("A", issue.Path);
         Assert.Equal("The entry reads itself through /Second/B.", issue.Message);
     }
+
+    [Theory]
+    [InlineData(null, StateUnit.WattHour)]
+    [InlineData(StateUnit.Watt, StateUnit.WattHour)]
+    [InlineData(StateUnit.Kilowatt, StateUnit.KilowattHour)]
+    [InlineData(StateUnit.KilowattHour, StateUnit.KilowattHour)]
+    public void WhenAnEntryBecomesAnIntegral_ThenItHasTheUnitOfTheSum(StateUnit? unit, StateUnit expected)
+    {
+        // Arrange
+        var entry = new VirtualEntryDraft("Energy", VirtualEntryKind.Expression, isAttribute: false, parent: null) { Unit = unit };
+
+        // Act
+        entry.SetKind(VirtualEntryKind.Integral);
+
+        // Assert
+        Assert.Equal(expected, entry.Unit);
+    }
 }
