@@ -1,5 +1,6 @@
 using CarServer;
 using Google.Protobuf.WellKnownTypes;
+using HomeBlaze.Abstractions.Devices.Vehicles;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Tesla.Client.Dto;
 using Namotion.Devices.Tesla.Tests.Testing;
@@ -301,6 +302,7 @@ public class TeslaChargeStateTests
         // Assert
         var expected = 230.45m / 0.69m / 166.5m * 36640m;
         Assert.Equal(expected, charge.EstimatedBatteryCapacity!.Value, 0);
+        Assert.Equal(charge.EstimatedBatteryCapacity, Assert.IsType<IVehicleBatteryCapacityState>(charge, exactMatch: false).EstimatedBatteryCapacity);
     }
 
     [Fact]
