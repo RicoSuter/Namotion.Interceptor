@@ -168,7 +168,7 @@ public sealed class VirtualIntegralPropertyTests : IDisposable
 
         // Assert
         Assert.Equal("Energy: waits for a storage that has not loaded", messageWhileWaiting);
-        Assert.Equal("A virtual subject needs a context with a registry.", solar.StatusMessage);
+        Assert.Equal("The virtual subject needs a context with a registry.", solar.StatusMessage);
     }
 
     [Fact]

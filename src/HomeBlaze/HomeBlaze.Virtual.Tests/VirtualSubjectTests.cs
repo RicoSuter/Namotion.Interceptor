@@ -590,7 +590,7 @@ public class VirtualSubjectTests
 
         // Assert
         Assert.Equal(ServiceStatus.Error, solar.Status);
-        Assert.Equal("A virtual subject needs a context with a registry.", solar.StatusMessage);
+        Assert.Equal("The virtual subject needs a context with a registry.", solar.StatusMessage);
     }
 
     [Fact]

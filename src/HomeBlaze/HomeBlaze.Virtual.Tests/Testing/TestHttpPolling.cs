@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using HomeBlaze.Virtual.Http;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
@@ -26,11 +25,12 @@ internal sealed class TestHttpPolling : IDisposable
 
     private readonly JsonEntryTestSubject _subject;
     private readonly VirtualRuntime _runtime;
-    private readonly RecordingTimeProvider _time = new();
+    private readonly RecordingTimeProvider _time;
 
     public TestHttpPolling(IReadOnlyDictionary<string, VirtualProperty> properties, ILogger? logger = null)
     {
         var graph = new VirtualTestGraph();
+        _time = graph.TimeProvider;
         _runtime = new VirtualRuntime(graph.Resolver, _time, Logger);
         _subject = new JsonEntryTestSubject(properties, _runtime, new VirtualEntryRules("test subject", [], ["Meter", "Modem"]));
         graph.Add("Test", _subject);
@@ -80,19 +80,4 @@ internal sealed class TestHttpPolling : IDisposable
     public void Dispose() => Polling.Stop();
 
     private PropertyReference GetProperty(string name) => _subject.TryGetRegisteredSubject()!.TryGetProperty(name)!.Reference;
-
-    private sealed class RecordingTimeProvider : FakeTimeProvider
-    {
-        private readonly ConcurrentQueue<TimeSpan> _dueTimes = new();
-
-        public IReadOnlyList<TimeSpan> DueTimes => _dueTimes.ToArray();
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            // Recorded once the timer exists, as advancing the time before does not fire it.
-            var timer = base.CreateTimer(callback, state, dueTime, period);
-            _dueTimes.Enqueue(dueTime);
-            return timer;
-        }
-    }
 }
