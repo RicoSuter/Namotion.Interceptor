@@ -3,6 +3,14 @@
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace HomeBlaze.Virtual.Model
 {
+    public sealed class HttpSource : System.IEquatable<HomeBlaze.Virtual.Model.HttpSource>
+    {
+        public HttpSource() { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan? Interval { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Url { get; init; }
+    }
     public interface IVirtualEntryOwner : Namotion.Interceptor.IInterceptorSubject
     {
         HomeBlaze.Virtual.Validation.VirtualEntries GetEntries();
@@ -31,9 +39,13 @@ namespace HomeBlaze.Virtual.Model
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Integral { get; init; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Json { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Path { get; init; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Virtual.Model.VirtualProperty>? Properties { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Source { get; init; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public HomeBlaze.Virtual.Model.VirtualState? State { get; init; }
     }
@@ -68,6 +80,10 @@ namespace HomeBlaze.Virtual.Runtime
 }
 namespace HomeBlaze.Virtual.Validation
 {
+    public static class HttpSourceValidator
+    {
+        public static System.Collections.Immutable.ImmutableArray<HomeBlaze.Virtual.Validation.VirtualPropertyIssue> Validate(System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Virtual.Model.HttpSource>? sources) { }
+    }
     public sealed class VirtualEntries : System.IEquatable<HomeBlaze.Virtual.Validation.VirtualEntries>
     {
         public VirtualEntries(System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Virtual.Model.VirtualProperty>? Properties, HomeBlaze.Virtual.Validation.VirtualEntryRules Rules) { }
@@ -76,8 +92,9 @@ namespace HomeBlaze.Virtual.Validation
     }
     public sealed class VirtualEntryRules : System.IEquatable<HomeBlaze.Virtual.Validation.VirtualEntryRules>
     {
-        public VirtualEntryRules(string SubjectName, System.Collections.Generic.IReadOnlyCollection<string> ReservedNames) { }
+        public VirtualEntryRules(string SubjectName, System.Collections.Generic.IReadOnlyCollection<string> ReservedNames, System.Collections.Generic.IReadOnlyCollection<string>? SourceNames = null) { }
         public System.Collections.Generic.IReadOnlyCollection<string> ReservedNames { get; init; }
+        public System.Collections.Generic.IReadOnlyCollection<string>? SourceNames { get; init; }
         public string SubjectName { get; init; }
     }
     public sealed class VirtualPropertyIssue : System.IEquatable<HomeBlaze.Virtual.Validation.VirtualPropertyIssue>

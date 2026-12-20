@@ -1,0 +1,15 @@
+using HomeBlaze.Abstractions.Attributes;
+
+namespace HomeBlaze.Virtual.Model;
+
+/// <summary>A URL that an HTTP subject reads JSON from, and how often.</summary>
+public sealed record HttpSource
+{
+    /// <summary>The absolute http or https URL, without credentials; it can hold a secret, so messages never show it.</summary>
+    [Configuration]
+    public string? Url { get; init; }
+
+    /// <summary>The time between two reads, at least one second; the default is one minute when null.</summary>
+    [Configuration]
+    public TimeSpan? Interval { get; init; }
+}

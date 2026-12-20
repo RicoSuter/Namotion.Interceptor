@@ -1,4 +1,5 @@
 using HomeBlaze.Services;
+using HomeBlaze.Virtual.Http;
 using HomeBlaze.Virtual.Validation;
 using Microsoft.Extensions.Logging;
 
@@ -13,6 +14,12 @@ internal sealed record VirtualRuntime(SubjectPathResolver Resolver, TimeProvider
     /// lifecycle lock.
     /// </summary>
     public List<VirtualPropertyIssue> TakenNames { get; } = [];
+
+    /// <summary>
+    /// The JSON entries in the order of the entries, nested subjects included. The materializer adds an entry once, when it
+    /// creates the property; used under the lifecycle lock.
+    /// </summary>
+    public List<JsonEntry> JsonEntries { get; } = [];
 
     /// <summary>The integrals, nested subjects included; the virtual subject starts and stops them.</summary>
     public VirtualIntegrals Integrals { get; } = new(Resolver, TimeProvider, Logger);

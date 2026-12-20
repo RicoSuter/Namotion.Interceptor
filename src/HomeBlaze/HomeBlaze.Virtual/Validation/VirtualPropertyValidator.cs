@@ -14,7 +14,7 @@ namespace HomeBlaze.Virtual.Validation;
 public static class VirtualPropertyValidator
 {
     private const string CycleMessage = "The entry reads itself through other entries.";
-    private const string NameMessage = "A name has letters, digits and underscores only and does not start with a digit.";
+    internal const string NameMessage = "A name has letters, digits and underscores only and does not start with a digit.";
 
     // A much longer chain can overflow a small thread stack when a source changes, as each entry recalculates the
     // entries that read it; 64 leaves a wide margin.
@@ -166,6 +166,7 @@ public static class VirtualPropertyValidator
             return [path];
         }
 
+        // A JSON entry reads no other entry.
         return (property.Expression ?? property.Integral) is { } text && VirtualExpression.TryParse(text, out var expression, out _) ? [.. expression.Paths] : [];
     }
 

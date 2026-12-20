@@ -1,3 +1,4 @@
+using HomeBlaze.Virtual.Http;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
 
@@ -23,10 +24,9 @@ internal static class VirtualEntryChecks
             return $"The name {name} is taken by a property of the nested subject.";
         }
 
-        object?[] sources = [property.Expression, property.Path, property.Integral, property.Properties];
-        if (sources.Count(source => source is not null) != 1)
+        if (CheckKind(property, rules, place) is { } kindMessage)
         {
-            return "An entry has exactly one of expression, path, integral or properties.";
+            return kindMessage;
         }
 
         if (property.Properties is not null)
@@ -35,6 +35,47 @@ internal static class VirtualEntryChecks
         }
 
         return (property.Integral is null ? null : CheckIntegralEntry(property, place)) ?? CheckValueEntry(property);
+    }
+
+    private static string? CheckKind(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
+    {
+        object?[] sources = [property.Expression, property.Path, property.Integral, property.Json, property.Properties];
+        if (sources.Count(source => source is not null) != 1)
+        {
+            return "An entry has exactly one of expression, path, integral, json or properties.";
+        }
+
+        if (property.Source is not null && property.Json is null)
+        {
+            return "Only a JSON entry has a source.";
+        }
+
+        if (property.Json is not null && CheckJsonEntry(property, rules, place) is { } jsonMessage)
+        {
+            return jsonMessage;
+        }
+
+        return null;
+    }
+
+    private static string? CheckJsonEntry(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
+    {
+        if (rules.SourceNames is not { } sourceNames)
+        {
+            return $"A {rules.SubjectName} cannot read JSON; use an HTTP subject.";
+        }
+
+        if (place == VirtualEntryPlace.Attribute)
+        {
+            return "An attribute cannot be a JSON entry.";
+        }
+
+        if (string.IsNullOrWhiteSpace(property.Source))
+        {
+            return "A JSON entry needs a source.";
+        }
+
+        return sourceNames.Contains(property.Source) ? null : $"There is no source named {property.Source}.";
     }
 
     private static string? CheckNestedEntry(VirtualProperty property, VirtualEntryPlace place)
@@ -88,7 +129,14 @@ internal static class VirtualEntryChecks
             return "A path is required.";
         }
 
-        if ((property.Expression ?? property.Integral) is not { } text)
+        return property.Json is { } query ? CheckQuery(query) : CheckExpression(property.Expression ?? property.Integral);
+    }
+
+    private static string? CheckQuery(string query) => JsonQuery.TryParse(query, out _, out var error) ? null : error;
+
+    private static string? CheckExpression(string? text)
+    {
+        if (text is null)
         {
             return null;
         }

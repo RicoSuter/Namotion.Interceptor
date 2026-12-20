@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.ComponentModel;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Services;
+using HomeBlaze.Virtual.Http;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Validation;
 using Microsoft.Extensions.Logging;
@@ -145,10 +146,35 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
         return false;
     }
 
-    private RegisteredSubjectProperty AddProperty(RegisteredSubject subject, string name, VirtualProperty entry, string path) =>
-        entry.Integral is not null
-            ? AddIntegral(subject, name, entry, path)
+    private RegisteredSubjectProperty AddProperty(RegisteredSubject subject, string name, VirtualProperty entry, string path)
+    {
+        if (entry.Integral is not null)
+        {
+            return AddIntegral(subject, name, entry, path);
+        }
+
+        return entry.Json is not null
+            ? AddJson(subject, name, entry, path)
             : AddValue(entry, subject.Subject, (type, read, write, attributes) => subject.AddDerivedProperty(name, type, read, write, attributes));
+    }
+
+    // The property reads the entry, which needs the property to publish, so the entry is created after it.
+    private RegisteredSubjectProperty AddJson(RegisteredSubject subject, string name, VirtualProperty entry, string path)
+    {
+        // The validator has checked that the entry has a data type, a source and a query that parses.
+        if (entry.Json is not { } text || entry.Source is not { } source || entry.DataType is not { } dataType ||
+            !JsonQuery.TryParse(text, out var query, out _))
+        {
+            throw new InvalidOperationException("The entry has no valid JSON query, source and data type.");
+        }
+
+        JsonEntry? jsonEntry = null;
+        var property = subject.AddDerivedProperty(
+            name, VirtualDataTypes.GetClrType(dataType), _ => jsonEntry?.Value, null, CreateAttributes(entry.State));
+        jsonEntry = new JsonEntry(property.Reference, path, source, query, dataType);
+        runtime.JsonEntries.Add(jsonEntry);
+        return property;
+    }
 
     private RegisteredSubjectProperty AddValue(
         VirtualProperty entry,

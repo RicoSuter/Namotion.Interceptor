@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using HomeBlaze.Virtual.Http;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Validation;
 
@@ -99,8 +100,8 @@ public class VirtualPropertyValidatorTests
 
     public static TheoryData<VirtualProperty, string> MalformedEntries() => new()
     {
-        { new() { Expression = "1", Path = "/x/y", DataType = VirtualDataType.Number }, "An entry has exactly one of expression, path, integral or properties." },
-        { new() { Expression = "1", Integral = "1", DataType = VirtualDataType.Number }, "An entry has exactly one of expression, path, integral or properties." },
+        { new() { Expression = "1", Path = "/x/y", DataType = VirtualDataType.Number }, "An entry has exactly one of expression, path, integral, json or properties." },
+        { new() { Expression = "1", Integral = "1", DataType = VirtualDataType.Number }, "An entry has exactly one of expression, path, integral, json or properties." },
         { new() { Integral = "Power", DataType = VirtualDataType.Text, State = new VirtualState() }, "An integral needs the data type Number." },
         { new() { Integral = "Power", DataType = VirtualDataType.Number }, "An integral needs state, as it continues from its recorded history." },
         { new() { Integral = " ", DataType = VirtualDataType.Number, State = new VirtualState() }, "An expression is required." },
@@ -395,5 +396,100 @@ public class VirtualPropertyValidatorTests
 
         // Assert
         Assert.Equal(["Total", "Double"], issues.Select(issue => issue.Path));
+    }
+
+    private static readonly VirtualEntryRules HttpRules = new("HTTP subject", ["Title"], ["Meter", "Grid"]);
+
+    private static ImmutableArray<VirtualPropertyIssue> ValidateHttp(IReadOnlyDictionary<string, VirtualProperty> properties) =>
+        VirtualPropertyValidator.Validate(new VirtualEntries(properties, HttpRules));
+
+    private static VirtualProperty Json(string query = "power", string? source = "Meter", VirtualDataType dataType = VirtualDataType.Number) =>
+        new() { Json = query, Source = source, DataType = dataType };
+
+    [Fact]
+    public void WhenAJsonEntryIsInAnHttpSubject_ThenThereIsNoIssue()
+    {
+        // Act
+        var issues = ValidateHttp(new Dictionary<string, VirtualProperty>
+        {
+            ["Power"] = Json() with { Attributes = new Dictionary<string, VirtualProperty> { ["Maximum"] = Valid } },
+            ["Nested"] = new() { Properties = new Dictionary<string, VirtualProperty> { ["Grid"] = Json("grid.w", "Grid") } }
+        });
+
+        // Assert
+        Assert.Empty(issues);
+    }
+
+    [Fact]
+    public void WhenAJsonEntryIsInAVirtualSubject_ThenItIsAnIssue()
+    {
+        // Act
+        var issues = Validate(new Dictionary<string, VirtualProperty> { ["Power"] = Json() });
+
+        // Assert
+        Assert.Equal(new VirtualPropertyIssue("Power", "A virtual subject cannot read JSON; use an HTTP subject."), Assert.Single(issues));
+    }
+
+    public static TheoryData<VirtualProperty, string> MalformedJsonEntries() => new()
+    {
+        { Json(source: null), "A JSON entry needs a source." },
+        { Json(source: " "), "A JSON entry needs a source." },
+        { Json(source: "Unknown"), "There is no source named Unknown." },
+        { Valid with { Source = "Meter" }, "Only a JSON entry has a source." },
+        { new() { Source = "Meter", Properties = new Dictionary<string, VirtualProperty>() }, "Only a JSON entry has a source." },
+        { Json() with { Expression = "1" }, "An entry has exactly one of expression, path, integral, json or properties." },
+        { Json() with { DataType = null }, "A data type is required." },
+        { Json(" "), "The query is empty." }
+    };
+
+    [Theory]
+    [MemberData(nameof(MalformedJsonEntries))]
+    public void WhenAJsonEntryIsMalformed_ThenTheIssueSaysWhy(VirtualProperty entry, string message)
+    {
+        // Act
+        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["A"] = entry });
+
+        // Assert
+        Assert.Equal(message, Assert.Single(issues).Message);
+    }
+
+    [Fact]
+    public void WhenTheQueryDoesNotParse_ThenTheIssueHasTheMessageOfTheParser()
+    {
+        // Arrange
+        JsonQuery.TryParse("a[", out _, out var expected);
+
+        // Act
+        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["A"] = Json("a[") });
+
+        // Assert
+        Assert.Equal(expected, Assert.Single(issues).Message);
+    }
+
+    [Fact]
+    public void WhenAJsonEntryIsAnAttribute_ThenItIsAnIssueAtItsPath()
+    {
+        // Act
+        var issues = ValidateHttp(new Dictionary<string, VirtualProperty>
+        {
+            ["A"] = Json() with { Attributes = new Dictionary<string, VirtualProperty> { ["Max"] = Json() } }
+        });
+
+        // Assert
+        Assert.Equal(new VirtualPropertyIssue("A@Max", "An attribute cannot be a JSON entry."), Assert.Single(issues));
+    }
+
+    [Fact]
+    public void WhenAnExpressionReadsAJsonEntry_ThenItIsNoCycle()
+    {
+        // Act
+        var issues = ValidateHttp(new Dictionary<string, VirtualProperty>
+        {
+            ["Power"] = Json(),
+            ["Double"] = Expression("Power * 2"),
+        });
+
+        // Assert
+        Assert.Empty(issues);
     }
 }

@@ -4,8 +4,8 @@ namespace HomeBlaze.Virtual.Model;
 
 /// <summary>
 /// An entry of the properties of a virtual subject: an expression property with <see cref="Expression"/>, a binding
-/// property with <see cref="Path"/>, an integral with <see cref="Integral"/>, or a nested subject with
-/// <see cref="Properties"/>, exactly one of them.
+/// property with <see cref="Path"/>, an integral with <see cref="Integral"/>, a JSON property with <see cref="Json"/>, or a
+/// nested subject with <see cref="Properties"/>, exactly one of them.
 /// </summary>
 public sealed record VirtualProperty
 {
@@ -23,6 +23,17 @@ public sealed record VirtualProperty
     /// </summary>
     [Configuration]
     public string? Integral { get; init; }
+
+    /// <summary>
+    /// The JMESPath query of a read-only property that takes its value from the JSON answer of <see cref="Source"/>; only
+    /// an HTTP subject has such entries.
+    /// </summary>
+    [Configuration]
+    public string? Json { get; init; }
+
+    /// <summary>The name of the source whose answer a JSON entry queries; only a JSON entry has one.</summary>
+    [Configuration]
+    public string? Source { get; init; }
 
     /// <summary>The type of the value of the property; <see cref="VirtualDataType.Number"/> for an integral.</summary>
     [Configuration]
