@@ -78,6 +78,25 @@ public class JsonQueryTests
         Assert.False(string.IsNullOrWhiteSpace(error));
     }
 
+    [Theory]
+    [InlineData(VirtualDataType.Number)]
+    [InlineData(VirtualDataType.Text)]
+    [InlineData(VirtualDataType.DateTime)]
+    public void WhenResultIsNotValidUtf16_ThenEvaluateGivesAnErrorAndDoesNotThrow(VirtualDataType dataType)
+    {
+        // Arrange
+        Assert.True(JsonQuery.TryParse("t", out var query, out _));
+        using var document = JsonDocument.Parse("{\"t\":\"\\ud800\"}");
+
+        // Act
+        var success = query.TryEvaluate(document.RootElement, dataType, out var value, out var error);
+
+        // Assert
+        Assert.False(success);
+        Assert.Null(value);
+        Assert.False(string.IsNullOrWhiteSpace(error));
+    }
+
     [Fact]
     public void WhenQueryIsEvaluatedManyTimes_ThenValuesDoNotDependOnDisposedResults()
     {

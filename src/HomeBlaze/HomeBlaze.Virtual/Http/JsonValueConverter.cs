@@ -9,6 +9,8 @@ namespace HomeBlaze.Virtual.Http;
 internal static class JsonValueConverter
 {
     private const NumberStyles TextNumberStyles = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
+    private const decimal MaxSeconds = 922337203685.4775807m;
+    private const decimal MinSeconds = -922337203685.4775808m;
     private const string FirstItemHint = " Append \" | [0]\" to the query to take the first item.";
 
     public static bool TryConvert(JsonElement element, VirtualDataType dataType, out object? value, [NotNullWhen(false)] out string? error)
@@ -64,7 +66,12 @@ internal static class JsonValueConverter
 
         if (element.ValueKind == JsonValueKind.String)
         {
-            if (decimal.TryParse(element.GetString(), TextNumberStyles, CultureInfo.InvariantCulture, out var parsed))
+            if (!TryGetText(element, out var text, out error))
+            {
+                return false;
+            }
+
+            if (decimal.TryParse(text, TextNumberStyles, CultureInfo.InvariantCulture, out var parsed))
             {
                 value = parsed;
                 return true;
@@ -105,8 +112,20 @@ internal static class JsonValueConverter
 
     private static bool TryConvertText(JsonElement element, out object? value, [NotNullWhen(false)] out string? error)
     {
+        value = null;
         error = null;
-        value = element.ValueKind == JsonValueKind.String ? element.GetString() : element.GetRawText();
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            value = element.GetRawText();
+            return true;
+        }
+
+        if (!TryGetText(element, out var text, out error))
+        {
+            return false;
+        }
+
+        value = text;
         return true;
     }
 
@@ -121,7 +140,7 @@ internal static class JsonValueConverter
             return false;
         }
 
-        if (element.TryGetDecimal(out var seconds) && Math.Abs(seconds) <= (decimal)TimeSpan.MaxValue.TotalSeconds)
+        if (element.TryGetDecimal(out var seconds) && seconds >= MinSeconds && seconds <= MaxSeconds)
         {
             value = TimeSpan.FromTicks((long)(seconds * TimeSpan.TicksPerSecond));
             return true;
@@ -142,8 +161,12 @@ internal static class JsonValueConverter
             return false;
         }
 
-        var text = element.GetString();
-        if (text is not null && HasOffset(text) && element.TryGetDateTimeOffset(out var dateTime))
+        if (!TryGetText(element, out var text, out error))
+        {
+            return false;
+        }
+
+        if ( HasOffset(text) && element.TryGetDateTimeOffset(out var dateTime))
         {
             value = dateTime;
             return true;
@@ -151,6 +174,22 @@ internal static class JsonValueConverter
 
         error = "The text is not a date and time in ISO 8601 with Z or an offset, such as 2026-12-20T14:00:00Z.";
         return false;
+    }
+
+    private static bool TryGetText(JsonElement element, [NotNullWhen(true)] out string? text, [NotNullWhen(false)] out string? error)
+    {
+        try
+        {
+            text = element.GetString()!;
+            error = null;
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            text = null;
+            error = "The text is not valid.";
+            return false;
+        }
     }
 
     private static bool HasOffset(string text)

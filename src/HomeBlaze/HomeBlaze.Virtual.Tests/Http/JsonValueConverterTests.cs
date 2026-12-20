@@ -101,6 +101,9 @@ public class JsonValueConverterTests
 
     [Theory]
     [InlineData("1e30")]
+    [InlineData("7e28")]
+    [InlineData("922337203685.4776")]
+    [InlineData("-922337203685.4776")]
     [InlineData("\"00:01:00\"")]
     public void WhenDurationDoesNotFit_ThenItIsAnError(string json)
     {
@@ -178,6 +181,32 @@ public class JsonValueConverterTests
     {
         // Act & Assert
         AssertError("{}", dataType);
+    }
+
+    [Theory]
+    [InlineData("922337203685.4775807", long.MaxValue)]
+    [InlineData("-922337203685.4775808", long.MinValue)]
+    public void WhenDurationIsAtTheLimit_ThenItIsAccepted(string json, long ticks)
+    {
+        // Arrange
+        using var document = JsonDocument.Parse(json);
+
+        // Act
+        var success = JsonValueConverter.TryConvert(document.RootElement, VirtualDataType.Duration, out var value, out _);
+
+        // Assert
+        Assert.True(success);
+        Assert.Equal(TimeSpan.FromTicks(ticks), value);
+    }
+
+    [Theory]
+    [InlineData(VirtualDataType.Number)]
+    [InlineData(VirtualDataType.Text)]
+    [InlineData(VirtualDataType.DateTime)]
+    public void WhenTextIsNotValidUtf16_ThenItIsAnErrorAndDoesNotThrow(VirtualDataType dataType)
+    {
+        // Act & Assert
+        AssertError("\"\\ud800\"", dataType);
     }
 
     [Fact]

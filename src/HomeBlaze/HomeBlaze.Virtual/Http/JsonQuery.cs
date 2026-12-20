@@ -32,7 +32,7 @@ internal sealed class JsonQuery
             error = null;
             return true;
         }
-        catch (JmesPathParseException exception)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             error = $"The query is not valid: {exception.Message}";
             return false;
