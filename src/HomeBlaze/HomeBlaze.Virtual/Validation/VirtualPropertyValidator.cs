@@ -9,7 +9,6 @@ namespace HomeBlaze.Virtual.Validation;
 public static class VirtualPropertyValidator
 {
     private const string CycleMessage = "The entry reads itself through other entries.";
-    private const string SourceMessage = "An entry has exactly one of expression, path, integral or properties.";
     private const string NameMessage = "A name has letters, digits and underscores only and does not start with a digit.";
 
     // A much longer chain can overflow a small thread stack when a source changes, as each entry recalculates the
@@ -94,27 +93,6 @@ public static class VirtualPropertyValidator
     /// </summary>
     private static string? Check(string name, VirtualProperty property, VirtualEntryPlace place)
     {
-        if (CheckTakenName(name, place) is { } message)
-        {
-            return message;
-        }
-
-        var sourceCount = new[] { property.Expression, property.Path, property.Integral }.Count(source => source is not null);
-        if (property.Properties is not null)
-        {
-            return sourceCount == 0 ? CheckNestedEntry(property, place) : SourceMessage;
-        }
-
-        if (sourceCount != 1)
-        {
-            return SourceMessage;
-        }
-
-        return (property.Integral is null ? null : CheckIntegralEntry(property, place)) ?? CheckValueEntry(property);
-    }
-
-    private static string? CheckTakenName(string name, VirtualEntryPlace place)
-    {
         // The generated properties of a subject type list every property it declares, so a new one is reserved too.
         if (place == VirtualEntryPlace.Root && VirtualSubject.DefaultProperties.ContainsKey(name))
         {
@@ -126,7 +104,18 @@ public static class VirtualPropertyValidator
             return $"The name {name} is taken by a property of the nested subject.";
         }
 
-        return null;
+        object?[] sources = [property.Expression, property.Path, property.Integral, property.Properties];
+        if (sources.Count(source => source is not null) != 1)
+        {
+            return "An entry has exactly one of expression, path, integral or properties.";
+        }
+
+        if (property.Properties is not null)
+        {
+            return CheckNestedEntry(property, place);
+        }
+
+        return (property.Integral is null ? null : CheckIntegralEntry(property, place)) ?? CheckValueEntry(property);
     }
 
     private static string? CheckNestedEntry(VirtualProperty property, VirtualEntryPlace place)

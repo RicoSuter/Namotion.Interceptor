@@ -206,9 +206,7 @@ internal static class SqliteHistoryReader
         return null;
     }
 
-    // With isComplete, a partition that cannot be read and can hold a newer sample fails the lookup instead of being skipped.
-    public static HistoryPoint? GetLastNumericSampleBefore(
-        SqliteReadContext context, string propertyPath, DateTimeOffset before, bool isComplete = false)
+    public static HistoryPoint? GetLastNumericSampleBefore(SqliteReadContext context, string propertyPath, DateTimeOffset before)
     {
         // Newest leg first, like GetSampleAtOrBefore; each leg only answers inside its own validity.
         foreach (var leg in ResolveChain(context, propertyPath))
@@ -219,7 +217,7 @@ internal static class SqliteHistoryReader
             }
 
             var ceiling = before < leg.ValidTo ? before : leg.ValidTo;
-            var found = GetLegNumericSampleBefore(context, leg.Path, ceiling, ResolveIsUlong(context, leg.Path), isComplete);
+            var found = GetLegNumericSampleBefore(context, leg.Path, ceiling, ResolveIsUlong(context, leg.Path));
             if (found is { } point && point.Timestamp >= leg.ValidFrom)
             {
                 return point;
@@ -336,11 +334,9 @@ internal static class SqliteHistoryReader
         " ORDER BY ts DESC LIMIT 1;";
 
     // Newest row with a finite numeric value strictly before the given instant for a single path across its partitions.
-    private static HistoryPoint? GetLegNumericSampleBefore(
-        SqliteReadContext context, string path, DateTimeOffset before, bool isUlong, bool isComplete)
+    private static HistoryPoint? GetLegNumericSampleBefore(SqliteReadContext context, string path, DateTimeOffset before, bool isUlong)
     {
-        // A path is also remembered as absent when a partition that could not be read was skipped.
-        if (!isComplete && context.IsPathAbsent(path))
+        if (context.IsPathAbsent(path))
         {
             return null;
         }
@@ -362,11 +358,6 @@ internal static class SqliteHistoryReader
             }
 
             var connection = context.OpenPartition(key);
-            if (connection is null && isComplete)
-            {
-                throw new IOException($"The history partition {key} cannot be read.");
-            }
-
             if (connection is null || ResolvePathId(connection, path) is not { } pathId)
             {
                 continue; // unreadable partition, or one that never saw the path

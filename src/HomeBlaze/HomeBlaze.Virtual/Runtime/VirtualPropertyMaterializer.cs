@@ -146,8 +146,8 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
     }
 
     private RegisteredSubjectProperty AddProperty(RegisteredSubject subject, string name, VirtualProperty entry, string path) =>
-        entry.Integral is { } integral
-            ? AddIntegral(subject, name, entry.State, integral, path)
+        entry.Integral is not null
+            ? AddIntegral(subject, name, entry, path)
             : AddValue(entry, subject.Subject, (type, read, write, attributes) => subject.AddDerivedProperty(name, type, read, write, attributes));
 
     private RegisteredSubjectProperty AddValue(
@@ -176,18 +176,14 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
 
     // The value to add up is a derived attribute of the sum, so it is recalculated like any other expression, and its
     // changes can be observed on their own.
-    private RegisteredSubjectProperty AddIntegral(RegisteredSubject subject, string name, VirtualState? state, string text, string path)
+    private RegisteredSubjectProperty AddIntegral(RegisteredSubject subject, string name, VirtualProperty entry, string path)
     {
-        if (!VirtualExpression.TryParse(text, out var expression, out var error))
-        {
-            throw new InvalidOperationException(error);
-        }
-
-        var type = VirtualDataTypes.GetClrType(VirtualDataType.Number);
         var integral = new VirtualIntegral(runtime.TimeProvider);
-        var evaluator = new VirtualExpressionEvaluator(expression, VirtualDataType.Number, subject.Subject, runtime);
-        var property = subject.AddDerivedProperty(name, type, _ => integral.Value, null, CreateAttributes(state));
-        var source = property.AddDerivedAttribute(IntegralSourceName, type, evaluator.Evaluate, null, EntryMarkerOnly);
+        var property = subject.AddDerivedProperty(
+            name, VirtualDataTypes.GetClrType(VirtualDataType.Number), _ => integral.Value, null, CreateAttributes(entry.State));
+        var source = AddValue(
+            new VirtualProperty { Expression = entry.Integral, DataType = VirtualDataType.Number }, subject.Subject,
+            (type, read, write, attributes) => property.AddDerivedAttribute(IntegralSourceName, type, read, write, attributes));
         runtime.Integrals.Add(property.Reference, source.Reference, integral, path);
         return property;
     }

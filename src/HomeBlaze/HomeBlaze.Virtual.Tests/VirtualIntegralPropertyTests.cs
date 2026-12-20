@@ -131,22 +131,22 @@ public sealed class VirtualIntegralPropertyTests : IDisposable
         var file = new TestHistoryStore();
         _graph.Add("File", file);
         _storage.Status = StorageStatus.Connected;
-        WaitInSteps(5);
+        WaitInSteps(10);
         var messageWhileStarting = solar.StatusMessage;
         var valueWhileStarting = GetValue(solar, "Energy");
 
         file.LastSample = TestHistoryStore.CreateRecording(1000).LastSample;
-        file.StartRecording();
-        WaitInSteps(1);
+        file.IsRunning = true;
+        WaitInSteps(10);
 
         // Assert
         Assert.Equal("Energy: waits for a storage that has not loaded", messageWhileLoading);
-        Assert.Equal("Energy: waits for a history store that is not recording", messageWhileStarting);
+        Assert.Equal("Energy: waits for a history store that fails: The history store is not running.", messageWhileStarting);
         Assert.Null(valueWhileLoading);
         Assert.Null(valueWhileStarting);
         Assert.Equal(ServiceStatus.Running, solar.Status);
         Assert.Null(solar.StatusMessage);
-        AssertValue(1011, solar);
+        AssertValue(1021, solar);
         Assert.DoesNotContain(changes, value => value is < 1000m);
         Assert.Contains(changes, value => value is > 1000m);
     }
@@ -337,7 +337,7 @@ public sealed class VirtualIntegralPropertyTests : IDisposable
         await AsyncTestHelpers.WaitUntilAsync(() => GetValue(solar, "Energy") is not null);
 
         // Assert
-        AssertValue(1060, solar);
+        AssertValue(1051, solar);
     }
 
     [Fact]

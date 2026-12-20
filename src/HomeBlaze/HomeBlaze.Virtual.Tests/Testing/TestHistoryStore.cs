@@ -4,13 +4,15 @@ using Namotion.Interceptor.Attributes;
 
 namespace HomeBlaze.Virtual.Tests.Testing;
 
-/// <summary>A history store with one recorded number for every path; without coverage it is not recording. Persistent unless set otherwise.</summary>
+/// <summary>A history store with one recorded number for every path; persistent unless set otherwise.</summary>
 [InterceptorSubject]
 public partial class TestHistoryStore : IHistoryStore
 {
     public int Priority => 0;
 
-    public ImmutableArray<HistoryCoverage> CoverageRanges { get; set; } = [];
+    public ImmutableArray<HistoryCoverage> CoverageRanges => [];
+
+    public bool IsRunning { get; set; }
 
     public IReadOnlySet<string> SupportedAggregations { get; } = new HashSet<string>();
 
@@ -23,24 +25,18 @@ public partial class TestHistoryStore : IHistoryStore
     /// <summary>What a lookup waits for before it answers.</summary>
     public TaskCompletionSource? Delay { get; set; }
 
-    public int LookupCount { get; private set; }
-
-    /// <summary>Runs in a lookup, before it answers.</summary>
-    public Action? AfterLookup { get; set; }
-
     /// <summary>The path of the last lookup.</summary>
     public string? RequestedPath { get; private set; }
 
     public static TestHistoryStore CreateRecording(double? value = null, DateTimeOffset? timestamp = null, bool isPersistent = true)
     {
-        var store = new TestHistoryStore { IsPersistent = isPersistent };
-        store.StartRecording();
-        store.LastSample = value is null ? null : new HistoryPoint(timestamp ?? DateTimeOffset.UnixEpoch, value, null);
-        return store;
+        return new TestHistoryStore
+        {
+            IsPersistent = isPersistent,
+            IsRunning = true,
+            LastSample = value is null ? null : new HistoryPoint(timestamp ?? DateTimeOffset.UnixEpoch, value, null)
+        };
     }
-
-    public void StartRecording() =>
-        CoverageRanges = [new HistoryCoverage(DateTimeOffset.UnixEpoch, DateTimeOffset.MaxValue)];
 
     public Task<HistorySeries> QueryAsync(HistoryQuery query, CancellationToken cancellationToken) => throw new NotSupportedException();
 
@@ -57,8 +53,11 @@ public partial class TestHistoryStore : IHistoryStore
             throw Failure;
         }
 
-        LookupCount++;
-        AfterLookup?.Invoke();
+        if (!IsRunning)
+        {
+            throw new InvalidOperationException("The history store is not running.");
+        }
+
         if (Delay is not null)
         {
             await Delay.Task;

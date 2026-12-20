@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-
 namespace HomeBlaze.Virtual.Runtime;
 
 /// <summary>
@@ -17,12 +15,19 @@ internal sealed class VirtualIntegral(TimeProvider timeProvider)
     private double? _heldValue;
     private long _heldSince;
     private bool _isRestored;
-
-    // A decimal is not written atomically, so the value is boxed for the getters, which read it without the lock.
-    private volatile object? _published;
+    private decimal? _published;
 
     /// <summary>The sum as it was published last; null before it is restored and published.</summary>
-    public decimal? Value => (decimal?)_published;
+    public decimal? Value
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _published;
+            }
+        }
+    }
 
     /// <summary>Whether the sum continues from a restored one already.</summary>
     public bool IsRestored
@@ -44,7 +49,7 @@ internal sealed class VirtualIntegral(TimeProvider timeProvider)
             _sum = 0;
             _isRestored = false;
             _published = null;
-            Hold(null, timeProvider.GetTimestamp());
+            _heldValue = null;
         }
     }
 
@@ -61,7 +66,8 @@ internal sealed class VirtualIntegral(TimeProvider timeProvider)
                 _sum += heldValue * elapsed.TotalHours;
             }
 
-            Hold(value, now);
+            _heldValue = (double?)value;
+            _heldSince = now;
         }
     }
 
@@ -83,26 +89,14 @@ internal sealed class VirtualIntegral(TimeProvider timeProvider)
     {
         lock (_lock)
         {
-            if (!_isRestored || !TryGetDecimal(_sum, out var sum) || sum == Value)
+            // The largest decimal rounds up as a double, which then is beyond the range.
+            if (!_isRestored || !(Math.Abs(_sum) < (double)decimal.MaxValue) || (decimal)_sum == _published)
             {
                 return false;
             }
 
-            _published = sum;
+            _published = (decimal)_sum;
             return true;
         }
-    }
-
-    private void Hold(decimal? value, long since)
-    {
-        _heldValue = (double?)value;
-        _heldSince = since;
-    }
-
-    private static bool TryGetDecimal(double value, [NotNullWhen(true)] out decimal? result)
-    {
-        // The largest decimal rounds up as a double, which then is beyond the range.
-        result = Math.Abs(value) < (double)decimal.MaxValue ? (decimal)value : null;
-        return result is not null;
     }
 }

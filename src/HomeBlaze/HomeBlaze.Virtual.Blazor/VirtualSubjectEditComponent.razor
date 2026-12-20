@@ -132,7 +132,7 @@
                                                  Variables="@(ImmutableArray<string>.Empty)" TestId="virtual-expression" />
                                 @if (selected.Kind == VirtualEntryKind.Integral)
                                 {
-                                    <MudText Typo="Typo.caption">Adds up this value over time, in value times hours, such as W to Wh. Continues from its recorded history after a restart.</MudText>
+                                    <MudText Typo="Typo.caption">Adds up this value over time, in value times hours, such as W to Wh. Continues from what was recorded under its name, so give it a new name if that was not a total, such as a power.</MudText>
                                 }
                             }
                             <MudSelect T="VirtualDataType?" Label="Data type" Variant="Variant.Outlined" Value="@selected.DataType" Clearable="true"

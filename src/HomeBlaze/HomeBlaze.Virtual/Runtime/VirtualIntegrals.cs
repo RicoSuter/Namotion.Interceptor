@@ -17,59 +17,53 @@ namespace HomeBlaze.Virtual.Runtime;
 /// </summary>
 internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvider timeProvider, ILogger logger)
 {
-    private static readonly TimeSpan PublishInterval = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan RestoreInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan FirstInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
 
     // A source that changes faster than it is read is added up again by the next change or tick.
     private const int MaximumReadsPerChange = 10;
 
     private readonly Lock _lock = new();
-    private readonly Dictionary<PropertyReference, Entry> _entries = [];
+    private readonly List<Entry> _entries = [];
     private ITimer? _timer;
-    private bool _isStarted;
     private int _isTicking;
 
-    /// <summary>Called with what the integrals wait for to continue from their recorded sum, or with null when nothing is left.</summary>
+    /// <summary>Called on every tick with what the integrals wait for to continue from their recorded sum, or with null.</summary>
     public Action<string?>? WaitingChanged { get; set; }
 
     /// <summary>
     /// Adds the integral behind <paramref name="property"/> that adds up <paramref name="source"/>;
-    /// <paramref name="path"/> names it in messages.
+    /// <paramref name="path"/> names it in messages. Called once per property, before <see cref="Start"/>.
     /// </summary>
     public void Add(PropertyReference property, PropertyReference source, VirtualIntegral integral, string path)
     {
         lock (_lock)
         {
-            var entry = new Entry(property, source, integral, path);
-            if (_entries.Remove(property, out var previous))
+            if (_timer is not null)
             {
-                previous.Stop();
+                throw new InvalidOperationException("An integral cannot be added while the integrals are started.");
             }
 
-            _entries.Add(property, entry);
-            if (_isStarted)
-            {
-                entry.Start();
-                Schedule(RestoreInterval);
-            }
+            _entries.Add(new Entry(property, source, integral, path));
         }
     }
 
-    /// <summary>Begins anew: every integral has no value until it is restored.</summary>
+    /// <summary>Begins anew, so that every integral has no value until it is restored. Does nothing while started.</summary>
     public void Start()
     {
         lock (_lock)
         {
-            _isStarted = true;
-            foreach (var entry in _entries.Values)
+            if (_timer is not null || _entries.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var entry in _entries)
             {
                 entry.Start();
             }
 
-            if (_entries.Count > 0)
-            {
-                Schedule(RestoreInterval);
-            }
+            _timer = timeProvider.CreateTimer(state => _ = TickAsync(), null, FirstInterval, Interval);
         }
     }
 
@@ -77,26 +71,12 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
     {
         lock (_lock)
         {
-            _isStarted = false;
             _timer?.Dispose();
             _timer = null;
-            foreach (var entry in _entries.Values)
+            foreach (var entry in _entries)
             {
                 entry.Stop();
             }
-        }
-    }
-
-    // Called under the lock.
-    private void Schedule(TimeSpan interval)
-    {
-        if (_timer is null)
-        {
-            _timer = timeProvider.CreateTimer(state => _ = TickAsync(), null, interval, interval);
-        }
-        else
-        {
-            _timer.Change(interval, interval);
         }
     }
 
@@ -105,7 +85,7 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
         Entry[] entries;
         lock (_lock)
         {
-            entries = _isStarted ? [.. _entries.Values] : [];
+            entries = _timer is null ? [] : [.. _entries];
         }
 
         // On every tick, as a pause that is too long is not counted, also while a history store takes its time.
@@ -122,11 +102,18 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
 
         try
         {
-            await RestoreAsync(entries).ConfigureAwait(false);
+            var waiting = new List<string>();
             foreach (var entry in entries)
             {
+                if (!entry.Integral.IsRestored && await TryRestoreAsync(entry).ConfigureAwait(false) is { } waitingFor)
+                {
+                    waiting.Add($"{entry.Path}: waits for {waitingFor}");
+                }
+
                 Publish(entry);
             }
+
+            WaitingChanged?.Invoke(waiting.Count == 0 ? null : string.Join("; ", waiting));
         }
         catch (Exception exception)
         {
@@ -152,65 +139,13 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
         }
     }
 
-    private async Task RestoreAsync(Entry[] entries)
-    {
-        var waiting = new List<string>();
-        var hasRestored = false;
-        var hasFailed = false;
-        foreach (var entry in entries)
-        {
-            if (entry.Integral.IsRestored)
-            {
-                continue;
-            }
-
-            var (waitingFor, isFailure) = await TryRestoreAsync(entry).ConfigureAwait(false);
-            if (waitingFor is not null)
-            {
-                waiting.Add($"{entry.Path}: waits for {waitingFor}");
-                hasFailed |= isFailure;
-            }
-            else
-            {
-                hasRestored = true;
-            }
-        }
-
-        if (waiting.Count > 0)
-        {
-            WaitingChanged?.Invoke(string.Join("; ", waiting));
-            if (hasFailed)
-            {
-                // A lookup makes a store write what is pending, which must not repeat every second for as long as it fails.
-                SlowDown(entries);
-            }
-        }
-        else if (hasRestored)
-        {
-            WaitingChanged?.Invoke(null);
-            SlowDown(entries);
-        }
-    }
-
-    private void SlowDown(Entry[] entries)
-    {
-        lock (_lock)
-        {
-            // An integral that was added meanwhile has not been looked up yet, so the next lookup stays soon.
-            if (_isStarted && _entries.Count == entries.Length)
-            {
-                Schedule(PublishInterval);
-            }
-        }
-    }
-
-    // Returns what the integral waits for, or null when it is restored, and whether the lookup failed.
-    private async ValueTask<(string? WaitingFor, bool IsFailure)> TryRestoreAsync(Entry entry)
+    // Returns what the integral waits for, or null when it is restored.
+    private async ValueTask<string?> TryRestoreAsync(Entry entry)
     {
         var registry = entry.Property.Subject.Context.TryGetService<ISubjectRegistry>();
         if (registry is null || entry.Property.TryGetRegisteredProperty()?.GetHistoryPath(resolver) is not { } historyPath)
         {
-            return ("its path in the graph", false);
+            return "its path in the graph";
         }
 
         try
@@ -229,13 +164,13 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
                 entry.Integral.Restore(result.Value);
             }
 
-            return (result.WaitingFor, false);
+            return result.WaitingFor;
         }
         catch (Exception exception)
         {
             // Repeats while it fails; the status message shows it.
             logger.LogDebug(exception, "The last sum of {Path} could not be read from history.", historyPath);
-            return ($"a history store that fails: {exception.Message}", true);
+            return $"a history store that fails: {exception.Message}";
         }
     }
 
@@ -252,7 +187,6 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
         // Start and Stop are called under the lock of the integrals.
         public void Start()
         {
-            Stop();
             integral.Start();
             property.RecalculateDerivedProperty();
 
@@ -282,20 +216,15 @@ internal sealed class VirtualIntegrals(SubjectPathResolver resolver, TimeProvide
         // added, as another thread can have added a newer value in between, which the older one would replace.
         public void AddUp()
         {
-            var value = ReadSource();
-            for (var read = 1; read < MaximumReadsPerChange; read++)
+            for (var read = 0; read < MaximumReadsPerChange; read++)
             {
+                var value = ReadSource();
                 integral.Advance(value);
-                var current = ReadSource();
-                if (current == value)
+                if (ReadSource() == value)
                 {
                     return;
                 }
-
-                value = current;
             }
-
-            integral.Advance(value);
         }
 
         private decimal? ReadSource() => (decimal?)source.Metadata.GetValue?.Invoke(source.Subject);

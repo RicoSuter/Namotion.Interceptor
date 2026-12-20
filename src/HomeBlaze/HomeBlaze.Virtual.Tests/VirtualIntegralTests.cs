@@ -46,23 +46,6 @@ public class VirtualIntegralTests
     }
 
     [Fact]
-    public void WhenTheValueIsConstant_ThenRepeatedAdvancesAddItUp()
-    {
-        // Arrange
-        var integral = CreateStarted(3600);
-        integral.Restore(null);
-
-        // Act
-        for (var index = 0; index < 10; index++)
-        {
-            Advance(integral, 10, 3600);
-        }
-
-        // Assert
-        AssertPublishes(100, integral);
-    }
-
-    [Fact]
     public void WhenTheValueIsMissing_ThenTheTimeIsNotCounted()
     {
         // Arrange

@@ -52,56 +52,10 @@ public class HistoryRestoreTests
     }
 
     [Fact]
-    public async Task WhenOneOfTwoStoresIsNotRecording_ThenItIsNotReady()
+    public async Task WhenOneOfTwoStoresIsNotRunning_ThenItFails()
     {
-        // Act
-        var result = await TryRestoreAsync(TestHistoryStore.CreateRecording(10), new TestHistoryStore());
-
-        // Assert
-        Assert.False(result.IsReady);
-        Assert.Null(result.Value);
-        Assert.Equal("a history store that is not recording", result.WaitingFor);
-    }
-
-    [Fact]
-    public async Task WhenAStoreStartsDuringTheLookup_ThenItIsNotReady()
-    {
-        // Arrange: it answered before it could know the sum.
-        var store = new TestHistoryStore();
-        store.AfterLookup = store.StartRecording;
-
-        // Act
-        var result = await TryRestoreAsync(store);
-
-        // Assert
-        Assert.False(result.IsReady);
-    }
-
-    [Fact]
-    public async Task WhenAStoreIsNotRecording_ThenNoStoreIsAsked()
-    {
-        // Arrange: a lookup makes a store save what is pending, which must not repeat while another one is disabled.
-        var recording = TestHistoryStore.CreateRecording(10);
-
-        // Act
-        await TryRestoreAsync(recording, new TestHistoryStore());
-
-        // Assert
-        Assert.Equal(0, recording.LookupCount);
-    }
-
-    [Fact]
-    public async Task WhenAStoreStopsDuringTheLookup_ThenItIsNotReady()
-    {
-        // Arrange
-        var store = TestHistoryStore.CreateRecording();
-        store.AfterLookup = () => store.CoverageRanges = [];
-
-        // Act
-        var result = await TryRestoreAsync(store);
-
-        // Assert
-        Assert.False(result.IsReady);
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await TryRestoreAsync(TestHistoryStore.CreateRecording(10), new TestHistoryStore()));
     }
 
     [Fact]
