@@ -11,11 +11,14 @@
 }
 
 @code {
-    private const string DefaultIntervalText = "60";
+    private static readonly string DefaultIntervalText = HttpSource.DefaultInterval.TotalSeconds.ToString(CultureInfo.InvariantCulture);
 
     private readonly Dictionary<HttpSourceDraft, HttpSourceAnswer> _answers = [];
     private readonly Dictionary<HttpSourceDraft, CancellationTokenSource> _fetches = [];
     private VirtualEditorState? _state;
+
+    // The preview shown last, so that a render without a change does not run the query again.
+    private Preview? _preview;
     private HttpSubjectDraft? _draft;
 
     [Parameter] public IInterceptorSubject? Subject { get; set; }
@@ -139,7 +142,7 @@
                               HelperText="An http or https address that answers JSON. A token in it is stored as plain text."
                               ValueChanged="@((string? url) => SetUrl(source, url))" data-testid="http-source-url" />
                 <MudNumericField T="decimal?" Label="Interval in seconds" Variant="Variant.Outlined" Value="@source.IntervalSeconds" Immediate="true"
-                                 Placeholder="@DefaultIntervalText" HelperText="How often the URL is read. Empty for the default of 60 seconds."
+                                 Placeholder="@DefaultIntervalText" HelperText="@($"How often the URL is read. Empty for the default of {DefaultIntervalText} seconds.")"
                                  HideSpinButtons="true" ValueChanged="@((decimal? seconds) => Edit(() => source.IntervalSeconds = seconds))"
                                  data-testid="http-source-interval" />
                 @AnswerView(source)
@@ -150,7 +153,7 @@
     private RenderFragment JsonFields => @<text>
         @if (_state?.SelectedEntry is { } entry)
         {
-            var source = _draft!.FindSource(entry);
+            var source = _draft!.ResolveSource(entry);
             <MudSelect T="HttpSourceDraft" Label="Source" Variant="Variant.Outlined" Value="@source" ToStringFunc="@(item => item?.Name)"
                        ValueChanged="@((HttpSourceDraft? selected) => Edit(() => entry.Source = selected))" data-testid="http-json-source">
                 @foreach (var item in _draft.Sources)
@@ -166,9 +169,16 @@
             </MudText>
             @if (source is not null)
             {
-                @if (GetValueText(source, entry) is { } valueText)
+                @if (GetPreview(source, entry) is { } preview)
                 {
-                    <MudText Typo="Typo.body2" data-testid="http-json-value">Value: @valueText</MudText>
+                    @if (preview.IsValue)
+                    {
+                        <MudText Typo="Typo.body2" data-testid="http-json-value">Value: @preview.Text</MudText>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Error" data-testid="http-json-error">@preview.Text</MudText>
+                    }
                 }
                 @AnswerView(source)
             }
@@ -181,23 +191,23 @@
                        OnClick="@(() => FetchAsync(source))" data-testid="http-fetch">Fetch</MudButton>
             @if (_fetches.ContainsKey(source))
             {
-                <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="Reading the source" />
             }
             else if (!_answers.ContainsKey(source))
             {
                 <MudText Typo="Typo.caption">Reads the URL once and shows its answer.</MudText>
             }
         </MudStack>
-        @if (_answers.GetValueOrDefault(source) is { } answer)
-        {
-            @if (answer.Error is { } error)
+        @* Present before an answer arrives, so that a screen reader announces a failed read. *@
+        <div aria-live="polite">
+            @if (_answers.GetValueOrDefault(source)?.Error is { } error)
             {
                 <MudText Typo="Typo.body2" Color="Color.Error" data-testid="http-fetch-error">@error</MudText>
             }
-            else
-            {
-                <pre class="http-answer" tabindex="0" aria-label="Answer of the source" data-testid="http-answer">@answer.DisplayText</pre>
-            }
+        </div>
+        @if (_answers.GetValueOrDefault(source) is { Error: null } answer)
+        {
+            <pre class="http-answer" tabindex="0" role="region" aria-label="Answer of the source" data-testid="http-answer">@answer.DisplayText</pre>
         }
     </MudStack>;
 
@@ -278,16 +288,25 @@
     }
 
     // Null while there is nothing to show: no answer yet, a failed read, which the answer shows, or no query or data type.
-    private string? GetValueText(HttpSourceDraft source, VirtualEntryDraft entry)
+    private Preview? GetPreview(HttpSourceDraft source, VirtualEntryDraft entry)
     {
         if (_answers.GetValueOrDefault(source) is not { Error: null } answer || entry.DataType is not { } dataType || string.IsNullOrWhiteSpace(entry.Json))
         {
             return null;
         }
 
-        return HttpSourcePreview.Evaluate(answer, entry.Json, dataType);
+        if (_preview is not { } preview || !ReferenceEquals(preview.Answer, answer) || preview.Query != entry.Json || preview.DataType != dataType)
+        {
+            var isValue = HttpSourcePreview.TryEvaluate(answer, entry.Json, dataType, out var text);
+            _preview = preview = new Preview(answer, entry.Json, dataType, isValue, text);
+        }
+
+        return preview;
     }
 
     private static string GetIntervalText(HttpSourceDraft source) =>
         $"every {source.IntervalSeconds?.ToString("0.###", CultureInfo.InvariantCulture) ?? DefaultIntervalText} s";
+
+    // What the query of an entry gives for an answer: the value as text, or the error.
+    private sealed record Preview(HttpSourceAnswer Answer, string Query, VirtualDataType DataType, bool IsValue, string Text);
 }

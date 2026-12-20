@@ -171,20 +171,23 @@ public class HttpSubjectDraftTests
     }
 
     [Fact]
-    public void WhenAnEntryReadsASourceThatIsNotConfigured_ThenItIsFoundAgainOnceASourceHasItsName()
+    public void WhenAnEntryReadsASourceThatIsNotConfigured_ThenItIsResolvedOnceASourceHasItsNameAndFollowsItsRenames()
     {
         // Arrange
         var draft = CreateDraft(null, new Dictionary<string, VirtualProperty> { ["Power"] = Json("power", "meter") });
         var entry = draft.Entries.Find("Power")!;
 
         // Act
-        var before = draft.FindSource(entry);
+        var before = draft.ResolveSource(entry);
         var source = draft.AddSource();
         source.Name = "meter";
+        var resolved = draft.ResolveSource(entry);
+        source.Name = "meter2";
 
         // Assert
         Assert.Null(before);
-        Assert.Same(source, draft.FindSource(entry));
+        Assert.Same(source, resolved);
+        Assert.Equal("meter2", draft.Entries.ToProperties()!["Power"].Source);
         Assert.Empty(draft.Entries.Validate());
     }
 

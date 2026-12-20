@@ -12,7 +12,6 @@ namespace HomeBlaze.Virtual.Http;
 /// </summary>
 internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProvider, ILogger logger)
 {
-    private static readonly TimeSpan DefaultInterval = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan LongestRetryDelay = TimeSpan.FromSeconds(30);
 
     // Guards the fields below and the results of the entries. Start and Stop take it under the lifecycle lock, so nothing is
@@ -107,7 +106,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
                     label,
                     source.Key,
                     new Uri(source.Value.Url!, UriKind.Absolute),
-                    source.Value.Interval ?? DefaultInterval,
+                    source.Value.Interval ?? HttpSource.DefaultInterval,
                     [.. entries.Where(entry => entry.Source == source.Key)]))
         ];
     }

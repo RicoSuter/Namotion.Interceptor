@@ -49,10 +49,18 @@ internal sealed class LoopbackJsonServer : IAsyncDisposable
                 return;
             }
 
-            context.Response.ContentType = "application/json";
-            context.Response.ContentLength64 = _body.Length;
-            await context.Response.OutputStream.WriteAsync(_body);
-            context.Response.Close();
+            try
+            {
+                context.Response.ContentType = "application/json";
+                context.Response.ContentLength64 = _body.Length;
+                await context.Response.OutputStream.WriteAsync(_body);
+                context.Response.Close();
+            }
+            catch (Exception exception) when (exception is HttpListenerException or IOException or ObjectDisposedException)
+            {
+                // The client went away; the next one is served all the same.
+                context.Response.Abort();
+            }
         }
     }
 }

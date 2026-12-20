@@ -39,14 +39,24 @@ internal sealed class HttpSubjectDraft
     public void RemoveSource(HttpSourceDraft source) => _sources.Remove(source);
 
     /// <summary>Finds the source that a JSON entry reads: its own, or else one with its name; null when none has.</summary>
-    public HttpSourceDraft? FindSource(VirtualEntryDraft entry)
+    /// <summary>
+    /// Finds the source that a JSON entry reads: its own, or else one with its name, which the entry then refers to, so that
+    /// it follows later renames. Null when no source has its name.
+    /// </summary>
+    public HttpSourceDraft? ResolveSource(VirtualEntryDraft entry)
     {
-        if (entry.Source is not { } source)
+        if (entry.Source is not { } source || _sources.Contains(source))
         {
-            return null;
+            return entry.Source;
         }
 
-        return _sources.Contains(source) ? source : _sources.Find(other => other.Name == source.Name);
+        var named = _sources.Find(other => other.Name == source.Name);
+        if (named is not null)
+        {
+            entry.Source = named;
+        }
+
+        return named;
     }
 
     /// <summary>Gets the first issue of each invalid source; a message never contains the URL.</summary>

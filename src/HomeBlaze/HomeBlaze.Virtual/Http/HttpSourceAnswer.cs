@@ -14,9 +14,14 @@ public sealed class HttpSourceAnswer
     /// <summary>Creates an answer of a JSON text, or of an error.</summary>
     /// <param name="json">The whole JSON text that was read, or null when the read failed.</param>
     /// <param name="error">Why the read failed, or null.</param>
+    /// <exception cref="ArgumentException">Not exactly one of <paramref name="json"/> and <paramref name="error"/> is set.</exception>
     public HttpSourceAnswer(string? json, string? error)
         : this(json, error, json is null ? null : TryParse(json))
     {
+        if ((json is null) == (error is null))
+        {
+            throw new ArgumentException("An answer has either JSON or an error.", nameof(json));
+        }
     }
 
     // The element of the reader, so that a query sees the same bytes as in the subject, also where they are not valid UTF-8.

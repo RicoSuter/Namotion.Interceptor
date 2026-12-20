@@ -34,7 +34,7 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.75rem;
     white-space: pre;
-    border: 1px solid var(--mud-palette-lines-default);
+    border: 1px solid var(--mud-palette-lines-inputs);
     border-radius: var(--mud-default-borderradius);
-    background-color: var(--mud-palette-background-gray);
+    background-color: var(--mud-palette-surface);
 }

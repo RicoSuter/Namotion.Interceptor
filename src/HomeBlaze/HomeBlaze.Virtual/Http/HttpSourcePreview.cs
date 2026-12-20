@@ -47,11 +47,36 @@ public static class HttpSourcePreview
     }
 
     /// <summary>
-    /// Evaluates a query on the answer. Gives the value as text, as the subject converts it to the data type, with invariant
-    /// formatting; "No value" when there is none, such as for a field that is missing or null; or the error of the query or
-    /// of the answer. Never throws.
+    /// Evaluates a query on the answer. True with the value as text, as the subject converts it to the data type, with
+    /// invariant formatting, or "No value" when there is none, such as for a field that is missing or null; false with the
+    /// error of the query or of the answer. Never throws.
     /// </summary>
-    public static string Evaluate(HttpSourceAnswer answer, string query, VirtualDataType dataType)
+    public static bool TryEvaluate(HttpSourceAnswer answer, string query, VirtualDataType dataType, out string text)
+    {
+        text = GetError(answer, dataType) ?? string.Empty;
+        if (text.Length > 0)
+        {
+            return false;
+        }
+
+        if (!JsonQuery.TryParse(query, out var parsed, out var parseError))
+        {
+            text = parseError;
+            return false;
+        }
+
+        if (!parsed.TryEvaluate(answer.Root!.Value, dataType, out var value, out var evaluateError))
+        {
+            text = evaluateError;
+            return false;
+        }
+
+        text = value is null ? NoValueText : RawValueFormatter.Format(value);
+        return true;
+    }
+
+    // Why no query can be evaluated on the answer, or null.
+    private static string? GetError(HttpSourceAnswer answer, VirtualDataType dataType)
     {
         if (answer.Error is { } error)
         {
@@ -63,21 +88,6 @@ public static class HttpSourcePreview
             return "The data type is not known.";
         }
 
-        if (answer.Root is not { } root)
-        {
-            return "The answer is not JSON.";
-        }
-
-        if (!JsonQuery.TryParse(query, out var parsed, out var parseError))
-        {
-            return parseError;
-        }
-
-        if (!parsed.TryEvaluate(root, dataType, out var value, out var evaluateError))
-        {
-            return evaluateError;
-        }
-
-        return value is null ? NoValueText : RawValueFormatter.Format(value);
+        return answer.Root is null ? "The answer is not JSON." : null;
     }
 }

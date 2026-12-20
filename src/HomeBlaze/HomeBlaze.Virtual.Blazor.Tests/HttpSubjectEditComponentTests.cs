@@ -93,6 +93,8 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
 
         // Assert
         var answer = editor.Find("[data-testid=http-answer]");
+        Assert.Equal("region", answer.GetAttribute("role"));
+        Assert.Equal("Answer of the source", answer.GetAttribute("aria-label"));
         Assert.Contains("\"note\": \"<b>bold</b>\"", answer.TextContent);
         Assert.Empty(answer.QuerySelectorAll("b"));
         Assert.Equal(new HttpSource { Url = Url }, Assert.Single(_fetches).Source);
@@ -113,12 +115,14 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         await query.InputAsync("meter.missing");
         var missing = editor.Find("[data-testid=http-json-value]").TextContent;
         await editor.Find("[data-testid=http-json-query]").InputAsync("meter.[");
-        var invalid = editor.Find("[data-testid=http-json-value]").TextContent;
 
         // Assert
         Assert.Equal("Value: 57", value);
         Assert.Equal("Value: No value", missing);
-        Assert.StartsWith("Value: The query is not valid:", invalid);
+        Assert.Empty(editor.FindAll("[data-testid=http-json-value]"));
+        var error = editor.Find("[data-testid=http-json-error]");
+        Assert.StartsWith("The query is not valid:", error.TextContent);
+        Assert.Contains("mud-error-text", error.ClassList);
     }
 
     [Fact]
@@ -133,7 +137,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         await editor.Find("[data-testid=http-fetch]").ClickAsync();
 
         // Assert
-        Assert.Equal("The server answered 500.", editor.Find("[data-testid=http-fetch-error]").TextContent);
+        Assert.Equal("The server answered 500.", editor.Find("[aria-live=polite] [data-testid=http-fetch-error]").TextContent);
         Assert.Empty(editor.FindAll("[data-testid=http-answer]"));
     }
 
@@ -147,6 +151,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         await editor.Find("[data-testid=http-source-meter]").ClickAsync();
         var fetch = editor.Find("[data-testid=http-fetch]").ClickAsync();
         var cancellationToken = Assert.Single(_fetches).CancellationToken;
+        Assert.Equal("Reading the source", editor.Find("[role=progressbar]").GetAttribute("aria-label"));
 
         // Act
         await _context.DisposeComponentsAsync();
@@ -305,5 +310,41 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         Assert.Empty(editor.FindAll("[data-testid=http-source-detail]"));
         Assert.Contains("become properties of the subject", editor.Find("[data-testid=virtual-root-detail]").TextContent);
         Assert.Equal("false", editor.Find("[data-testid=http-source-meter]").GetAttribute("aria-selected"));
+    }
+
+    [Fact]
+    public async Task WhenAJsonAttributeIsSelected_ThenItsIssueIsShownWithoutJsonFields()
+    {
+        // Arrange
+        var property = Json("meter.power") with
+        {
+            Attributes = new Dictionary<string, VirtualProperty> { ["Maximum"] = Json("meter.maximum") with { State = null } }
+        };
+        UseMeter(("Power", property));
+        var editor = Render();
+
+        // Act
+        await editor.Find("[data-testid='virtual-entry-Power@Maximum'] > .mud-treeview-item-content").ClickAsync();
+
+        // Assert
+        Assert.Empty(editor.FindAll("[data-testid=http-json-query]"));
+        Assert.Contains("An attribute cannot be a JSON entry.", editor.Find(".virtual-detail-column").TextContent);
+    }
+
+    [Fact]
+    public async Task WhenASourceHasAnIssue_ThenTheListOfIssuesLinksToIt()
+    {
+        // Arrange
+        _subject.Sources = new Dictionary<string, HttpSource> { ["modem"] = new() { Url = "ftp://modem.local/status" } };
+        var editor = Render();
+        var link = editor.FindAll("[data-testid=virtual-errors] a").Single(element => element.TextContent.StartsWith("Source modem:"));
+        var text = link.TextContent;
+
+        // Act
+        await link.ClickAsync();
+
+        // Assert
+        Assert.Equal("Source modem: The URL must be an absolute http or https URL.", text);
+        Assert.Equal("modem", editor.Find("[data-testid=http-source-name]").GetAttribute("value"));
     }
 }

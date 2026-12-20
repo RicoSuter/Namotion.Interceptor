@@ -49,10 +49,14 @@
                             <MudText Typo="Typo.body2" Class="pa-6" Align="Align.Center">No properties yet. Add a property or a subject.</MudText>
                         }
                     </MudPaper>
-                    @if (Issues.Length > 0)
+                    @if (Issues.Length > 0 || State.SourceIssues.Count > 0)
                     {
                         <MudAlert Severity="Severity.Error" Dense="true" Class="mt-1" data-testid="virtual-errors">
                             <MudText Typo="Typo.body2">Fix these before saving:</MudText>
+                            @foreach (var (source, message) in State.SourceIssues)
+                            {
+                                <MudLink Typo="Typo.body2" OnClick="@(() => SelectSource(source))">Source @source.Name: @message</MudLink><br />
+                            }
                             @foreach (var issue in Issues)
                             {
                                 <MudLink Typo="Typo.body2" OnClick="@(() => Select(draft.Find(issue.Path)))">@issue.Path: @issue.Message</MudLink><br />
@@ -102,7 +106,7 @@
                         }
                         else
                         {
-                            <MudToggleGroup T="VirtualEntryKind" Value="@selected.Kind" Color="Color.Primary" Outlined="true" Class="virtual-kind"
+                            <MudToggleGroup T="VirtualEntryKind" Value="@selected.Kind" Color="Color.Primary" Outlined="true" Class="@(OffersJson(draft, selected) ? "virtual-kind virtual-kind-wrap" : "virtual-kind")"
                                             ValueChanged="@((VirtualEntryKind kind) => Edit(() => selected.SetKind(kind, draft.Sources)))" data-testid="virtual-source">
                                 <MudToggleItem Value="@VirtualEntryKind.Binding" Text="Binding" />
                                 <MudToggleItem Value="@VirtualEntryKind.Expression" Text="Expression" />
@@ -110,7 +114,7 @@
                                 {
                                     <MudToggleItem Value="@VirtualEntryKind.Integral" Text="Integral" data-testid="virtual-source-integral" />
                                 }
-                                @if (draft.Sources is not null && !selected.IsAttribute)
+                                @if (OffersJson(draft, selected))
                                 {
                                     <MudToggleItem Value="@VirtualEntryKind.Json" Text="JSON" data-testid="virtual-source-json" />
                                 }
@@ -134,8 +138,11 @@
                             }
                             else if (selected.Kind == VirtualEntryKind.Json)
                             {
-                                @* Only an HTTP subject edits a JSON entry; for another subject type its issue says so, and the entry is kept as it is. *@
-                                @JsonFields
+                                @* Only the property of an HTTP subject is a JSON entry; for anything else its issue says so, and the entry is kept as it is. *@
+                                @if (OffersJson(draft, selected))
+                                {
+                                    @JsonFields
+                                }
                             }
                             else
                             {
@@ -248,6 +255,12 @@
         {
             Select(node.Entry);
         }
+    }
+
+    private void SelectSource(HttpSourceDraft source)
+    {
+        State!.SelectedSource = source;
+        State.SelectedEntry = null;
     }
 
     private void Select(VirtualEntryDraft? entry)
@@ -372,6 +385,9 @@
             <MudChip T="string" Icon="@GetIcon(entry)" IconColor="@GetIconColor(entry)" OnClick="@(() => Select(entry))">@GetTreeText(entry)</MudChip>
         }
     </div>;
+
+    // JSON is offered for the properties of a subject type with sources, not for attributes.
+    private static bool OffersJson(VirtualSubjectDraft draft, VirtualEntryDraft entry) => draft.Sources is not null && !entry.IsAttribute;
 
     private static string GetTreeText(VirtualEntryDraft entry) => entry.IsAttribute ? "@" + entry.Name : entry.Name;
 

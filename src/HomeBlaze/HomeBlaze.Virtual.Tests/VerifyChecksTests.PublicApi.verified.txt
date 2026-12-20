@@ -12,8 +12,8 @@ namespace HomeBlaze.Virtual.Http
     }
     public static class HttpSourcePreview
     {
-        public static string Evaluate(HomeBlaze.Virtual.Http.HttpSourceAnswer answer, string query, HomeBlaze.Virtual.Model.VirtualDataType dataType) { }
         public static System.Threading.Tasks.Task<HomeBlaze.Virtual.Http.HttpSourceAnswer> FetchAsync(HomeBlaze.Virtual.Model.HttpSource source, System.Threading.CancellationToken cancellationToken) { }
+        public static bool TryEvaluate(HomeBlaze.Virtual.Http.HttpSourceAnswer answer, string query, HomeBlaze.Virtual.Model.VirtualDataType dataType, out string text) { }
     }
 }
 namespace HomeBlaze.Virtual
@@ -94,6 +94,7 @@ namespace HomeBlaze.Virtual.Model
         public System.TimeSpan? Interval { get; init; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Url { get; init; }
+        public static System.TimeSpan DefaultInterval { get; }
     }
     public interface IVirtualEntryOwner : Namotion.Interceptor.IInterceptorSubject
     {

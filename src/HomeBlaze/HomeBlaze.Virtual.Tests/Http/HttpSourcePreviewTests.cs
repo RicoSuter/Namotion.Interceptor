@@ -46,7 +46,7 @@ public class HttpSourcePreviewTests
             }
             """.ReplaceLineEndings("\n"),
             answer.DisplayText);
-        Assert.Equal("57", HttpSourcePreview.Evaluate(answer, "power", VirtualDataType.Number));
+        Assert.Equal("57", Evaluate(answer, "power", VirtualDataType.Number));
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class HttpSourcePreviewTests
         Assert.Equal("The server answered 500.", answer.Error);
         Assert.Null(answer.Json);
         Assert.Null(answer.DisplayText);
-        Assert.Equal("The server answered 500.", HttpSourcePreview.Evaluate(answer, "power", VirtualDataType.Number));
+        Assert.Equal("The server answered 500.", Evaluate(answer, "power", VirtualDataType.Number));
     }
 
     [Theory]
@@ -106,7 +106,7 @@ public class HttpSourcePreviewTests
         // Assert
         Assert.EndsWith("\n(Only the first 100 KB of the answer are shown.)", answer.DisplayText);
         Assert.Equal(ShownCharacters + "\n(Only the first 100 KB of the answer are shown.)".Length, answer.DisplayText!.Length);
-        Assert.Equal("1", HttpSourcePreview.Evaluate(answer, "last", VirtualDataType.Number));
+        Assert.Equal("1", Evaluate(answer, "last", VirtualDataType.Number));
     }
 
     [Fact]
@@ -126,23 +126,33 @@ public class HttpSourcePreviewTests
     }
 
     [Theory]
-    [InlineData("power", VirtualDataType.Number, "57")]
-    [InlineData("missing", VirtualDataType.Number, "No value")]
-    [InlineData("power", VirtualDataType.Duration, "00:00:57")]
-    [InlineData("on", VirtualDataType.Boolean, "True")]
-    [InlineData("name", VirtualDataType.Text, "Meter <1>")]
-    [InlineData("phases", VirtualDataType.Number, "The result is a list, not a number. Append \" | [0]\" to the query to take the first item.")]
-    [InlineData("power", (VirtualDataType)99, "The data type is not known.")]
-    public void WhenAQueryIsEvaluated_ThenTheValueIsShownAsTheSubjectConvertsIt(string query, VirtualDataType dataType, string expected)
+    [InlineData("power", VirtualDataType.Number, true, "57")]
+    [InlineData("missing", VirtualDataType.Number, true, "No value")]
+    [InlineData("power", VirtualDataType.Duration, true, "00:00:57")]
+    [InlineData("on", VirtualDataType.Boolean, true, "True")]
+    [InlineData("name", VirtualDataType.Text, true, "Meter <1>")]
+    [InlineData("phases", VirtualDataType.Number, false, "The result is a list, not a number. Append \" | [0]\" to the query to take the first item.")]
+    [InlineData("power", (VirtualDataType)99, false, "The data type is not known.")]
+    public void WhenAQueryIsEvaluated_ThenTheValueIsShownAsTheSubjectConvertsIt(string query, VirtualDataType dataType, bool expectedIsValue, string expected)
     {
         // Arrange
         var answer = new HttpSourceAnswer("""{"power":57,"on":1,"name":"Meter <1>","phases":[1,2]}""", null);
 
         // Act
-        var text = HttpSourcePreview.Evaluate(answer, query, dataType);
+        var isValue = HttpSourcePreview.TryEvaluate(answer, query, dataType, out var text);
 
         // Assert
+        Assert.Equal(expectedIsValue, isValue);
         Assert.Equal(expected, text);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("{}", "The server answered 500.")]
+    public void WhenAnAnswerHasNeitherOrBothOfJsonAndError_ThenItThrows(string? json, string? error)
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => new HttpSourceAnswer(json, error));
     }
 
     [Fact]
@@ -152,9 +162,10 @@ public class HttpSourcePreviewTests
         var answer = new HttpSourceAnswer("""{"power":57}""", null);
 
         // Act
-        var text = HttpSourcePreview.Evaluate(answer, "power[", VirtualDataType.Number);
+        var isValue = HttpSourcePreview.TryEvaluate(answer, "power[", VirtualDataType.Number, out var text);
 
         // Assert
+        Assert.False(isValue);
         Assert.StartsWith("The query is not valid:", text);
     }
 
@@ -165,7 +176,7 @@ public class HttpSourcePreviewTests
         var answer = new HttpSourceAnswer("not json", null);
 
         // Act
-        var text = HttpSourcePreview.Evaluate(answer, "t", VirtualDataType.Text);
+        var text = Evaluate(answer, "t", VirtualDataType.Text);
 
         // Assert
         Assert.Equal("The answer is not JSON.", text);
@@ -181,7 +192,7 @@ public class HttpSourcePreviewTests
         var answer = new HttpSourceAnswer(json, null);
 
         // Act
-        var text = HttpSourcePreview.Evaluate(answer, "t", VirtualDataType.Text);
+        var text = Evaluate(answer, "t", VirtualDataType.Text);
 
         // Assert
         Assert.Equal(EvaluateAsTheSubject(Encoding.UTF8.GetBytes(json), "t", VirtualDataType.Text), text);
@@ -201,8 +212,14 @@ public class HttpSourcePreviewTests
         // Assert
         Assert.Null(answer.Error);
         Assert.Contains("\"a\uFFFD\"", answer.DisplayText);
-        Assert.Equal(EvaluateAsTheSubject(body, "t", VirtualDataType.Text), HttpSourcePreview.Evaluate(answer, "t", VirtualDataType.Text));
-        Assert.Equal("2", HttpSourcePreview.Evaluate(answer, "n", VirtualDataType.Number));
+        Assert.Equal(EvaluateAsTheSubject(body, "t", VirtualDataType.Text), Evaluate(answer, "t", VirtualDataType.Text));
+        Assert.Equal("2", Evaluate(answer, "n", VirtualDataType.Number));
+    }
+
+    private static string Evaluate(HttpSourceAnswer answer, string query, VirtualDataType dataType)
+    {
+        HttpSourcePreview.TryEvaluate(answer, query, dataType, out var text);
+        return text;
     }
 
     // As HttpPolling evaluates the bytes it reads.
