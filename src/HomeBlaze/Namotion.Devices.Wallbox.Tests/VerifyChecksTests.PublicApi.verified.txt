@@ -178,16 +178,12 @@ namespace Namotion.Devices.Wallbox
         [HomeBlaze.Abstractions.Attributes.Operation(Title="Lock Charge Port")]
         [System.ComponentModel.Category("Lock")]
         public System.Threading.Tasks.Task LockChargePortAsync(System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Icon="Pause", Title="Pause Charging")]
         public System.Threading.Tasks.Task PauseChargingAsync(System.Threading.CancellationToken cancellationToken) { }
         protected void RaisePropertyChanged(string propertyName) { }
         [HomeBlaze.Abstractions.Attributes.Operation(RequiresConfirmation=true, Title="Reboot")]
         [System.ComponentModel.Category("Device")]
         public System.Threading.Tasks.Task RebootAsync(System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Icon="PlayArrow", Title="Resume Charging")]
         public System.Threading.Tasks.Task ResumeChargingAsync(System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Title="Set Charging Current Limit")]
-        [System.ComponentModel.Category("Charging")]
         public System.Threading.Tasks.Task SetChargingCurrentLimitAsync(decimal amperes, System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Title="Set Eco-Smart Mode")]
         [System.ComponentModel.Category("Energy")]

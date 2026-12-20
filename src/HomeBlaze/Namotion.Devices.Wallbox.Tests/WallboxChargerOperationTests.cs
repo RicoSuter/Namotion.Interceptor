@@ -1,5 +1,6 @@
 using System.Reflection;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Devices.Energy;
 using Xunit;
 
 namespace Namotion.Devices.Wallbox.Tests;
@@ -24,7 +25,7 @@ public class WallboxChargerOperationTests
     public void WhenSettingTheChargingCurrentLimit_ThenNoConfirmationIsRequired()
     {
         // Act
-        var attribute = typeof(WallboxCharger).GetMethod(nameof(WallboxCharger.SetChargingCurrentLimitAsync))!.GetCustomAttribute<OperationAttribute>();
+        var attribute = typeof(IVehicleChargerCurrentLimitController).GetMethod(nameof(IVehicleChargerCurrentLimitController.SetChargingCurrentLimitAsync))!.GetCustomAttribute<OperationAttribute>();
 
         // Assert
         Assert.NotNull(attribute);

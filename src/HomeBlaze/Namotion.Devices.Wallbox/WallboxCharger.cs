@@ -386,13 +386,11 @@ public partial class WallboxCharger : BackgroundService,
         }
     }, requiresAnswer: false, cancellationToken);
 
-    // IVehicleChargerController
+    // IVehicleChargerController: title, icon and units of the operations come from the interfaces.
 
-    [Operation(Title = "Pause Charging", Icon = "Pause")]
     public Task PauseChargingAsync(CancellationToken cancellationToken) =>
         SendCommandAsync((client, serialNumber) => client.PauseAsync(serialNumber, cancellationToken), cancellationToken);
 
-    [Operation(Title = "Resume Charging", Icon = "PlayArrow")]
     public Task ResumeChargingAsync(CancellationToken cancellationToken) =>
         SendCommandAsync((client, serialNumber) => client.ResumeAsync(serialNumber, cancellationToken), cancellationToken);
 
@@ -408,8 +406,6 @@ public partial class WallboxCharger : BackgroundService,
     public Task UnlockAsync(CancellationToken cancellationToken) =>
         SendAndPollAsync((client, serialNumber) => client.UnlockAsync(serialNumber, cancellationToken), cancellationToken);
 
-    [Operation(Title = "Set Charging Current Limit")]
-    [Category("Charging")]
     public async Task SetChargingCurrentLimitAsync(decimal amperes, CancellationToken cancellationToken)
     {
         var highestCurrent = MaximumAvailableChargingCurrent ?? FallbackHighestChargingCurrent;

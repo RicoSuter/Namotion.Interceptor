@@ -7,6 +7,7 @@ namespace HomeBlaze.Abstractions.Devices.Energy;
 /// <summary>
 /// Pauses and resumes the charging of an electric vehicle charger. A command without effect, such as pausing a paused charger or one without a vehicle, or
 /// resuming one that charges, changes nothing. It succeeds, or throws <see cref="InvalidOperationException"/> when the charger refuses it.
+/// So a controller decides from <see cref="IVehicleChargerState.IsPaused"/> and <see cref="IChargingState.IsPluggedIn"/>, not from the outcome of a command.
 /// </summary>
 [SubjectAbstraction]
 [Description("Pauses and resumes the charging of a vehicle charger.")]

@@ -1,3 +1,5 @@
+using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -44,6 +46,27 @@ public class WallboxChargerOperationEnabledTests
         var registered = charger.TryGetRegisteredSubject()!;
         Assert.True(registered.TryGetProperty("Lock")!.IsMethodEnabled());
         Assert.False(registered.TryGetProperty("Unlock")!.IsMethodEnabled());
+    }
+
+    [Theory]
+    [InlineData("PauseCharging", "Pause Charging", "Pause", new StateUnit[0])]
+    [InlineData("ResumeCharging", "Resume Charging", "PlayArrow", new StateUnit[0])]
+    [InlineData("SetChargingCurrentLimit", "Set Charging Current Limit", null, new[] { StateUnit.Ampere })]
+    public void WhenAChargingOperationIsRegistered_ThenItHasTheTitleIconAndUnitsOfItsInterface(
+        string operation, string expectedTitle, string? expectedIcon, StateUnit[] expectedUnits)
+    {
+        // Arrange
+        var charger = CreateRegisteredCharger();
+
+        // Act
+        var metadata = charger.TryGetRegisteredSubject()!.TryGetProperty(operation)?.TryGetMethodMetadata();
+
+        // Assert
+        Assert.NotNull(metadata);
+        Assert.Equal((expectedTitle, expectedIcon, "Charging"), (metadata.Title, metadata.Icon, metadata.Category));
+        Assert.Equal(
+            expectedUnits.Cast<StateUnit?>(),
+            metadata.Parameters.Where(parameter => !parameter.IsRuntimeProvided).Select(parameter => parameter.Unit));
     }
 
     private static WallboxCharger CreateRegisteredCharger()
