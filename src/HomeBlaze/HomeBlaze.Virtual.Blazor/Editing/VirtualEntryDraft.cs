@@ -20,7 +20,7 @@ internal sealed class VirtualEntryDraft
 
     public VirtualEntryKind Kind { get; set; }
 
-    /// <summary>The query of the key of a list, kept when the kind changes; the item entries of a list are its <see cref="Properties"/>.</summary>
+    /// <summary>The query of the key of a list; the item entries of a list are its <see cref="Properties"/>.</summary>
     public string? Key { get; set; }
 
     public bool IsAttribute { get; }

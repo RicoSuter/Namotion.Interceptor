@@ -33,6 +33,6 @@ internal sealed class VirtualListProperty
     public static VirtualListProperty Add(RegisteredSubject subject, string name, Attribute[] attributes) =>
         new(subject, name, attributes);
 
-    /// <summary>Replaces the dictionary through the interceptors. Never call it under the polling lock.</summary>
+    /// <summary>Replaces the dictionary through the interceptors, which takes the lifecycle lock.</summary>
     public void Assign(IReadOnlyDictionary<string, VirtualNode> children) => Property.SetValue(children);
 }

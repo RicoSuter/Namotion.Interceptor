@@ -48,7 +48,9 @@ internal sealed class JsonListItem
     /// </summary>
     public ImmutableArray<JsonEntry?> Entries => ImmutableCollectionsMarshal.AsImmutableArray(_entries);
 
-    /// <summary>The index of the item entry with the name, or -1 when the list has none, such as when it was rejected.</summary>
+    /// <summary>
+    /// The index of the item entry with the name, or -1 when the list has none, such as when it was rejected.
+    /// </summary>
     public int IndexOf(string name)
     {
         for (var index = 0; index < ItemEntries.Length; index++)

@@ -19,7 +19,9 @@ internal sealed class JsonListItemErrors(int itemEntryCount)
         itemEntryErrors.Count++;
     }
 
-    /// <summary>One line per item entry with an error, in item entry order, such as Channels[*]/Snr: error (2 items).</summary>
+    /// <summary>
+    /// One line per item entry with an error, in item entry order, such as Channels[*]/Snr: error (2 items).
+    /// </summary>
     public ImmutableArray<string> Describe(string path, ImmutableArray<JsonListItemEntry> itemEntries)
     {
         if (_errors is null)

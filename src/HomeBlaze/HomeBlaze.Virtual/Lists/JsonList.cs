@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using HomeBlaze.Virtual.Http;
 using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Runtime;
 
@@ -9,8 +8,6 @@ namespace HomeBlaze.Virtual.Lists;
 
 /// <summary>
 /// A list of an HTTP subject: a dictionary property with one child per key of the latest answer of its source.
-/// <see cref="HttpPolling"/> calls <see cref="Keep"/> and <see cref="GetMessages"/> under its lock and
-/// <see cref="Reconcile"/> after it, never under it, as assigning the children takes the lifecycle lock.
 /// </summary>
 internal sealed class JsonList
 {
@@ -33,8 +30,8 @@ internal sealed class JsonList
     // Read and written under the polling lock only.
     private JsonListResult _kept = JsonListResult.Empty;
 
-    /// <param name="path">The path of the list in the tree of its subject.</param>
-    /// <param name="source">The name of the source whose answer the list queries.</param>
+    /// <param name="path">See <see cref="Path"/>.</param>
+    /// <param name="source">See <see cref="Source"/>.</param>
     /// <param name="query">The query of the list on the answer.</param>
     /// <param name="key">The query of the key on an item.</param>
     /// <param name="itemEntries">The JSON item entries that were not rejected, in their order.</param>
@@ -112,9 +109,13 @@ internal sealed class JsonList
     /// <summary>
     /// Makes the children follow the keys of the result: adds a child for a new key, with the values of the result, and
     /// removes the child of a missing key. Assigns the property only when its keys change. Does nothing when the result
-    /// has no list. Never under the polling lock. Throws when assigning the property throws, such as by an observer of
-    /// it; the children then follow the next result.
+    /// has no list. Never under the polling lock, as assigning the children takes the lifecycle lock. Throws when assigning
+    /// the property throws, such as by an observer of it; the children then follow the next result.
     /// </summary>
+    /// <remarks>
+    /// A result of an ended run that is reconciled after one of the current run can add a child with the ended run's
+    /// values; the next answer of the current run corrects them.
+    /// </remarks>
     public void Reconcile(JsonListResult result)
     {
         if (!result.IsList)

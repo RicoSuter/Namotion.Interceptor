@@ -88,7 +88,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
 
     /// <summary>
     /// Ends reading without waiting for a request. An answer that arrives later changes neither entries nor states; what was
-    /// kept before may still be published. The states stay.
+    /// kept before may still be published and reconciled. The states stay.
     /// </summary>
     public void Stop()
     {
@@ -251,7 +251,6 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         }
     }
 
-    // Never in TryKeep: assigning the children takes the lifecycle lock, which must not be taken under the polling lock.
     private void Reconcile(RunSource source, HttpSourceRead result)
     {
         for (var index = 0; index < source.Lists.Length; index++)
