@@ -8,7 +8,9 @@ namespace HomeBlaze.Virtual.Runtime;
 /// </summary>
 internal sealed class VirtualListProperty
 {
-    private IReadOnlyDictionary<string, VirtualNode> _children = new Dictionary<string, VirtualNode>(StringComparer.Ordinal);
+    private static readonly IReadOnlyDictionary<string, VirtualNode> NoChildren = new Dictionary<string, VirtualNode>(StringComparer.Ordinal);
+
+    private IReadOnlyDictionary<string, VirtualNode> _children = NoChildren;
 
     private VirtualListProperty(RegisteredSubject subject, string name, Attribute[] attributes)
     {
@@ -16,7 +18,7 @@ internal sealed class VirtualListProperty
             name,
             typeof(IReadOnlyDictionary<string, VirtualNode>),
             _ => Children,
-            (_, value) => _children = (IReadOnlyDictionary<string, VirtualNode>)value!,
+            (_, value) => Volatile.Write(ref _children, (IReadOnlyDictionary<string, VirtualNode>)value!),
             attributes);
     }
 

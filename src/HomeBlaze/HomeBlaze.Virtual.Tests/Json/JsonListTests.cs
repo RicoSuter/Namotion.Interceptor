@@ -1,0 +1,356 @@
+using System.Reactive.Concurrency;
+using System.Text.Json;
+using HomeBlaze.Virtual.Json;
+using HomeBlaze.Virtual.Model;
+using HomeBlaze.Virtual.Runtime;
+using HomeBlaze.Virtual.Tests.Testing;
+using HomeBlaze.Virtual.Validation;
+using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Change;
+
+namespace HomeBlaze.Virtual.Tests.Json;
+
+public class JsonListTests
+{
+    private static readonly VirtualEntryRules Rules = new("test subject", [], ["Meter", "Modem"]);
+
+    private readonly VirtualTestGraph _graph = new();
+    private VirtualRuntime _runtime = null!;
+    private JsonEntryTestSubject _subject = null!;
+
+    private JsonList List => _runtime.JsonLists.Single();
+
+    private static IReadOnlyDictionary<string, VirtualProperty> Entries(IReadOnlyDictionary<string, VirtualProperty>? extraItems = null)
+    {
+        var items = new Dictionary<string, VirtualProperty>
+        {
+            ["Snr"] = new() { Json = "snr", DataType = VirtualDataType.Number },
+            ["Double"] = new() { Expression = "./Snr * 2", DataType = VirtualDataType.Number }
+        };
+        foreach (var (name, item) in extraItems ?? new Dictionary<string, VirtualProperty>())
+        {
+            items[name] = item;
+        }
+
+        return new Dictionary<string, VirtualProperty>
+        {
+            ["Channels"] = new() { Json = "channels", Source = "Modem", Key = "id", Items = items }
+        };
+    }
+
+    private void Create(IReadOnlyDictionary<string, VirtualProperty>? extraItems = null)
+    {
+        _runtime = new VirtualRuntime(_graph.Resolver, _graph.TimeProvider, NullLogger.Instance);
+        _subject = new JsonEntryTestSubject(Entries(extraItems), _runtime, Rules);
+        _graph.Add("Test", _subject);
+    }
+
+    // As the polling does it: keeps and publishes the values of the existing children, then reconciles the key set.
+    private void Answer(string json)
+    {
+        var result = Evaluate(json);
+        Keep(result);
+        List.Reconcile(result);
+    }
+
+    private JsonListResult Evaluate(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return List.Evaluate(document.RootElement);
+    }
+
+    private void Keep(JsonListResult result)
+    {
+        List<JsonEntry>? changedEntries = null;
+        List.Keep(result, ref changedEntries);
+        foreach (var entry in changedEntries ?? [])
+        {
+            entry.Publish();
+        }
+    }
+
+    private IReadOnlyDictionary<string, VirtualNode> Children() =>
+        (IReadOnlyDictionary<string, VirtualNode>)_subject.TryGetRegisteredSubject()!.TryGetProperty("Channels")!.GetValue()!;
+
+    private object? Read(string path) => VirtualExpression.ResolveProperty(_graph.Resolver, path, _graph.Root)!.GetValue();
+
+    [Fact]
+    public void WhenAnAnswerHasItems_ThenEachKeyBecomesAChildWithItsValues()
+    {
+        // Arrange
+        Create();
+
+        // Act
+        Answer("""{"channels":[{"id":1,"snr":40},{"id":15,"snr":38}]}""");
+
+        // Assert
+        Assert.Equal(["1", "15"], Children().Keys);
+        Assert.Equal(40m, Read("/Test/Channels[1]/Snr"));
+        Assert.Equal(80m, Read("/Test/Channels[1]/Double"));
+        Assert.Equal(38m, Read("/Test/Channels[15]/Snr"));
+    }
+
+    [Fact]
+    public void WhenAKeyDisappearsAndAnotherAppears_ThenOnlyThoseChildrenChange()
+    {
+        // Arrange
+        Create();
+        Answer("""{"channels":[{"id":1,"snr":40},{"id":15,"snr":38}]}""");
+        var first = Children()["1"];
+
+        // Act
+        Answer("""{"channels":[{"id":1,"snr":41},{"id":7,"snr":30}]}""");
+
+        // Assert
+        Assert.Equal(["1", "7"], Children().Keys);
+        Assert.Same(first, Children()["1"]);
+        Assert.Equal(41m, Read("/Test/Channels[1]/Snr"));
+        Assert.Equal(30m, Read("/Test/Channels[7]/Snr"));
+        Assert.Null(VirtualExpression.ResolveProperty(_graph.Resolver, "/Test/Channels[15]/Snr", _graph.Root));
+    }
+
+    [Fact]
+    public void WhenTheKeysAreTheSameInAnotherOrder_ThenTheDictionaryIsNotAssignedAgain()
+    {
+        // Arrange
+        Create();
+        Answer("""{"channels":[{"id":1,"snr":40},{"id":15,"snr":38}]}""");
+        var children = Children();
+        var writes = 0;
+        using var subscription = _graph.Context.GetPropertyChangeObservable(ImmediateScheduler.Instance).Subscribe(change =>
+        {
+            if (change.Property.Name == "Channels")
+            {
+                writes++;
+            }
+        });
+
+        // Act
+        Answer("""{"channels":[{"id":15,"snr":38},{"id":1,"snr":40}]}""");
+        Answer("""{"channels":[{"id":15,"snr":20},{"id":1,"snr":21}]}""");
+
+        // Assert
+        Assert.Equal(0, writes);
+        Assert.Same(children, Children());
+        Assert.Equal(21m, Read("/Test/Channels[1]/Snr"));
+        Assert.Equal(20m, Read("/Test/Channels[15]/Snr"));
+    }
+
+    [Fact]
+    public void WhenAChildIsAdded_ThenItsValuesAreThereWhenTheDictionaryChangeIsObserved()
+    {
+        // Arrange
+        Create();
+        Answer("""{"channels":[{"id":1,"snr":40}]}""");
+        var observed = new List<object?>();
+        using var subscription = _graph.Context.GetPropertyChangeObservable(ImmediateScheduler.Instance).Subscribe(change =>
+        {
+            if (change.Property.Name == "Channels" &&
+                change.GetNewValue<IReadOnlyDictionary<string, VirtualNode>>() is { } children &&
+                children.TryGetValue("7", out var added))
+            {
+                observed.Add(added.TryGetRegisteredSubject()?.TryGetProperty("Snr")?.GetValue());
+            }
+        });
+
+        // Act
+        Answer("""{"channels":[{"id":1,"snr":40},{"id":7,"snr":38}]}""");
+
+        // Assert
+        Assert.Equal([38m], observed);
+    }
+
+    [Fact]
+    public void WhenAChildIsAdded_ThenItsFirstValueIsPublishedOnceAndNotAgainForTheSameValue()
+    {
+        // Arrange
+        Create();
+        Answer("""{"channels":[{"id":1,"snr":40}]}""");
+        var changes = new List<object?>();
+        using var subscription = _graph.Context.GetPropertyChangeObservable(ImmediateScheduler.Instance).Subscribe(change =>
+        {
+            if (change.Property.Name == "Snr" && change.Property.Subject is VirtualNode { Title: "7" })
+            {
+                changes.Add(change.GetNewValue<object?>());
+            }
+        });
+
+        // Act
+        Answer("""{"channels":[{"id":1,"snr":40},{"id":7,"snr":38}]}""");
+        var changesOfTheFirstAnswer = changes.ToArray();
+        Answer("""{"channels":[{"id":1,"snr":40},{"id":7,"snr":38}]}""");
+
+        // Assert
+        Assert.Equal([38m], changesOfTheFirstAnswer);
+        Assert.Equal([38m], changes);
+    }
+
+    [Fact]
+    public void WhenAChildAttachesAfterItWasHandedOver_ThenItStartsEmpty()
+    {
+        // Arrange
+        Create();
+        Answer("""{"channels":[{"id":1,"snr":40}]}""");
+        _graph.Remove("Test");
+        var result = Evaluate("""{"channels":[{"id":1,"snr":40},{"id":7,"snr":38}]}""");
+        List.Reconcile(result);
+
+        // Act
+        _graph.Add("Test", _subject);
+        var beforeKeep = Read("/Test/Channels[7]/Snr");
+        Keep(result);
+
+        // Assert
+        Assert.Null(beforeKeep);
+        Assert.Equal(38m, Read("/Test/Channels[7]/Snr"));
+        Assert.Equal(76m, Read("/Test/Channels[7]/Double"));
+    }
+
+    [Fact]
+    public void WhenTheResultIsNotAList_ThenTheChildrenStayWithoutValuesAndTheMessageSaysWhy()
+    {
+        // Arrange
+        Create();
+        Answer("""{"channels":[{"id":1,"snr":40},{"id":15,"snr":38}]}""");
+        var children = Children();
+
+        // Act
+        Answer("""{"channels":{}}""");
+
+        // Assert
+        Assert.Same(children, Children());
+        Assert.Null(Read("/Test/Channels[1]/Snr"));
+        Assert.Null(Read("/Test/Channels[15]/Snr"));
+        Assert.Contains("Channels: The result is an object, not a list. Append \".*\" to the query to take its values.", List.GetMessages());
+    }
+
+    [Fact]
+    public void WhenTheEmptyResultIsKept_ThenTheChildrenStayWithoutValuesAndTheMessagesAreCleared()
+    {
+        // Arrange
+        Create();
+        Answer("""{"channels":[{"id":1,"snr":40}]}""");
+        Answer("""{"channels":{}}""");
+
+        // Act
+        Keep(JsonListResult.Empty);
+        List.Reconcile(JsonListResult.Empty);
+
+        // Assert
+        Assert.Equal(["1"], Children().Keys);
+        Assert.Null(Read("/Test/Channels[1]/Snr"));
+        Assert.Empty(List.GetMessages());
+    }
+
+    [Fact]
+    public void WhenTheListIsEmpty_ThenAllChildrenAreRemoved()
+    {
+        // Arrange
+        Create();
+        Answer("""{"channels":[{"id":1,"snr":40},{"id":15,"snr":38}]}""");
+
+        // Act
+        Answer("""{"channels":[]}""");
+
+        // Assert
+        Assert.Empty(Children());
+        Assert.Null(VirtualExpression.ResolveProperty(_graph.Resolver, "/Test/Channels[1]/Snr", _graph.Root));
+    }
+
+    [Fact]
+    public void WhenItemEntriesFail_ThenTheMessageCountsTheItems()
+    {
+        // Arrange
+        Create();
+        Assert.True(JsonQuery.TryParse("snr", out var query, out _));
+        using var text = JsonDocument.Parse("""{"snr":"x"}""");
+        Assert.False(query.TryEvaluate(text.RootElement, VirtualDataType.Number, out _, out var error));
+
+        // Act
+        Answer("""{"channels":[{"id":1,"snr":"x"},{"id":2,"snr":3},{"id":15,"snr":"x"}]}""");
+
+        // Assert
+        Assert.Equal([$"Channels[*]/Snr: {error} (2 items)"], List.GetMessages());
+        Assert.Equal(3m, Read("/Test/Channels[2]/Snr"));
+        Assert.Null(Read("/Test/Channels[1]/Snr"));
+    }
+
+    [Fact]
+    public void WhenOneItemEntryFails_ThenTheMessageSaysOneItem()
+    {
+        // Arrange
+        Create();
+
+        // Act
+        Answer("""{"channels":[{"id":1,"snr":"x"},{"id":2,"snr":3}]}""");
+
+        // Assert
+        Assert.EndsWith(" (1 item)", Assert.Single(List.GetMessages()));
+    }
+
+    [Fact]
+    public void WhenItemsAreSkipped_ThenTheMessageCountsThem()
+    {
+        // Arrange
+        Create();
+
+        // Act
+        Answer("""{"channels":[{"id":1,"snr":40},{"snr":38}]}""");
+
+        // Assert
+        Assert.Equal(["Channels: 1 item without a usable key"], List.GetMessages());
+        Assert.Equal(["1"], Children().Keys);
+    }
+
+    [Fact]
+    public void WhenAnItemEntryIsRejected_ThenTheOtherItemEntriesStillWork()
+    {
+        // Arrange
+        Create(new Dictionary<string, VirtualProperty> { ["Bad"] = new() { Json = "bad" } });
+
+        // Act
+        Answer("""{"channels":[{"id":1,"snr":40,"bad":1}]}""");
+
+        // Assert
+        var child = Children()["1"].TryGetRegisteredSubject()!;
+        Assert.Null(child.TryGetProperty("Bad"));
+        Assert.Equal(40m, child.TryGetProperty("Snr")!.GetValue());
+    }
+
+    [Fact]
+    public void WhenAChildIsAdded_ThenItsEntryIsNamedWithItsKey()
+    {
+        // Arrange
+        Create();
+
+        // Act
+        Answer("""{"channels":[{"id":1,"snr":40}]}""");
+
+        // Assert
+        var entry = Assert.Single(Children()["1"].Item!.Entries);
+        Assert.Equal("Channels[1]/Snr", entry!.Path);
+        Assert.Equal("Modem", entry.Source);
+        Assert.Equal("Channels", List.Path);
+        Assert.Equal("Modem", List.Source);
+        Assert.Empty(_runtime.JsonEntries);
+    }
+
+    [Fact]
+    public void WhenTheSubjectAttachesAgain_ThenTheListIsNotAddedTwice()
+    {
+        // Arrange
+        Create();
+        Answer("""{"channels":[{"id":1,"snr":40}]}""");
+
+        // Act
+        _graph.Remove("Test");
+        _graph.Add("Test", _subject);
+
+        // Assert
+        Assert.Single(_runtime.JsonLists);
+        Assert.Single(Children()["1"].Item!.Entries);
+        Assert.Equal(40m, Read("/Test/Channels[1]/Snr"));
+    }
+}

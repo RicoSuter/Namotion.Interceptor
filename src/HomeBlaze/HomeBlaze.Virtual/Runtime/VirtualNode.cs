@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
@@ -8,8 +9,8 @@ using Namotion.Interceptor.Tracking.Lifecycle;
 namespace HomeBlaze.Virtual.Runtime;
 
 /// <summary>
-/// A nested subject of a virtual subject, created from an entry with properties. Not configurable: it is edited and
-/// saved with the virtual subject it belongs to.
+/// A nested subject of a virtual subject, created from an entry with properties or as a child of a list. Not
+/// configurable: it is edited and saved with the virtual subject it belongs to.
 /// </summary>
 [InterceptorSubject]
 internal partial class VirtualNode : ITitleProvider, ILifecycleHandler
@@ -19,17 +20,27 @@ internal partial class VirtualNode : ITitleProvider, ILifecycleHandler
     private readonly ImmutableHashSet<string> _rejected;
     private readonly VirtualRuntime _runtime;
 
-    internal VirtualNode(string name, IReadOnlyDictionary<string, VirtualProperty> entries, string path, ImmutableHashSet<string> rejected, VirtualRuntime runtime)
+    internal VirtualNode(
+        string name,
+        IReadOnlyDictionary<string, VirtualProperty> entries,
+        string path,
+        ImmutableHashSet<string> rejected,
+        VirtualRuntime runtime,
+        JsonListItem? item = null)
     {
         Title = name;
         _entries = entries;
         _path = path;
         _rejected = rejected;
         _runtime = runtime;
+        Item = item;
     }
 
-    /// <summary>The name of the entry the subject was created from.</summary>
+    /// <summary>The name of the entry the subject was created from, or the key of the child of a list.</summary>
     public string Title { get; }
+
+    /// <summary>The JSON entries of the child of a list, or null for a nested subject.</summary>
+    internal JsonListItem? Item { get; }
 
     void ILifecycleHandler.HandleLifecycleChange(SubjectLifecycleChange change)
     {
@@ -41,7 +52,7 @@ internal partial class VirtualNode : ITitleProvider, ILifecycleHandler
         // A node is added only to a registered subject, so the registry, a lifecycle handler of the context, has placed it.
         if (change.IsContextAttach)
         {
-            VirtualPropertyMaterializer.Apply(this.TryGetRegisteredSubject()!, _entries, _path, _rejected, _runtime);
+            VirtualPropertyMaterializer.Apply(this.TryGetRegisteredSubject()!, _entries, _path, _rejected, _runtime, Item);
         }
     }
 }

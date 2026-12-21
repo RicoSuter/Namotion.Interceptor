@@ -21,6 +21,12 @@ internal sealed record VirtualRuntime(SubjectPathResolver Resolver, TimeProvider
     /// </summary>
     public List<JsonEntry> JsonEntries { get; } = [];
 
+    /// <summary>
+    /// The lists in the order of the entries, nested subjects included. The materializer adds a list once, when it creates
+    /// the property; used under the lifecycle lock. The JSON entries of their children are not in <see cref="JsonEntries"/>.
+    /// </summary>
+    public List<JsonList> JsonLists { get; } = [];
+
     /// <summary>The integrals, nested subjects included; the virtual subject starts and stops them.</summary>
     public VirtualIntegrals Integrals { get; } = new(Resolver, TimeProvider, Logger);
 }

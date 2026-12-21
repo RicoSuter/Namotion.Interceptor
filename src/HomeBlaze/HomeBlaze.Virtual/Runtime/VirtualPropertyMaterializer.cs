@@ -16,7 +16,7 @@ namespace HomeBlaze.Virtual.Runtime;
 /// missing, so it can run on every attach: a subject that attaches again may keep its dynamic properties. Called by the
 /// lifecycle handler of the subject of the level, under the lifecycle lock.
 /// </summary>
-internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
+internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime, JsonListItem? item)
 {
     /// <summary>The attribute of an integral that holds the value it adds up.</summary>
     public const string IntegralSourceName = "IntegralSource";
@@ -31,15 +31,17 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
     /// Adds the valid entries that are not in <paramref name="rejected"/>. An invalid or rejected entry is skipped with
     /// the entries below it; the validator reports it. An entry whose name is taken by a property this materializer did
     /// not add is skipped with the entries below it and added to <see cref="VirtualRuntime.TakenNames"/>.
-    /// <paramref name="prefix"/> is the path in the tree of the level, null for the virtual subject.
+    /// <paramref name="prefix"/> is the path in the tree of the level, null for the virtual subject. <paramref name="item"/>
+    /// is the item of the child of a list, whose JSON entries it owns, or null.
     /// </summary>
     public static void Apply(
         RegisteredSubject subject,
         IReadOnlyDictionary<string, VirtualProperty>? entries,
         string? prefix,
         ImmutableHashSet<string> rejected,
-        VirtualRuntime runtime) =>
-        new VirtualPropertyMaterializer(runtime).Apply(subject, entries, prefix, rejected);
+        VirtualRuntime runtime,
+        JsonListItem? item = null) =>
+        new VirtualPropertyMaterializer(runtime, item).Apply(subject, entries, prefix, rejected);
 
     private void Apply(
         RegisteredSubject subject,
@@ -62,26 +64,7 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
 
             try
             {
-                var existing = subject.TryGetProperty(name);
-                if (existing is not null && !IsEntry(existing, path))
-                {
-                    continue;
-                }
-
-                if (entry.Properties is { } children)
-                {
-                    if (existing is null)
-                    {
-                        // The node applies its entries when this assignment attaches it.
-                        var node = new VirtualNode(name, children, path, rejected, runtime);
-                        subject.AddProperty(name, typeof(VirtualNode), _ => node, null, EntryMarkerOnly);
-                    }
-
-                    continue;
-                }
-
-                var property = existing ?? AddProperty(subject, name, entry, path);
-                ApplyAttributes(property, entry.Attributes, subject.Subject, path, rejected);
+                ApplyEntry(subject, name, entry, path, rejected);
             }
             catch (Exception exception)
             {
@@ -89,6 +72,40 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
                 runtime.Logger.LogError(exception, "The virtual property {Path} could not be added.", path);
             }
         }
+    }
+
+    private void ApplyEntry(RegisteredSubject subject, string name, VirtualProperty entry, string path, ImmutableHashSet<string> rejected)
+    {
+        var existing = subject.TryGetProperty(name);
+        if (existing is not null && !IsEntry(existing, path))
+        {
+            return;
+        }
+
+        if (entry.Properties is { } children)
+        {
+            if (existing is null)
+            {
+                // The node applies its entries when this assignment attaches it.
+                var node = new VirtualNode(name, children, path, rejected, runtime);
+                subject.AddProperty(name, typeof(VirtualNode), _ => node, null, EntryMarkerOnly);
+            }
+
+            return;
+        }
+
+        if (entry.Items is not null)
+        {
+            if (existing is null)
+            {
+                VirtualListMaterializer.AddList(subject, name, entry, path, rejected, runtime, EntryMarkerOnly);
+            }
+
+            return;
+        }
+
+        var property = existing ?? AddProperty(subject, name, entry, path);
+        ApplyAttributes(property, entry.Attributes, subject.Subject, path, rejected);
     }
 
     private void ApplyAttributes(
@@ -153,9 +170,14 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
             return AddIntegral(subject, name, entry, path);
         }
 
-        return entry.Json is not null
-            ? AddJson(subject, name, entry, path)
-            : AddValue(entry, subject.Subject, (type, read, write, attributes) => subject.AddDerivedProperty(name, type, read, write, attributes));
+        if (entry.Json is not null)
+        {
+            return item is null
+                ? AddJson(subject, name, entry, path)
+                : VirtualListMaterializer.AddItemJson(subject, name, path, item, CreateAttributes(entry.State));
+        }
+
+        return AddValue(entry, subject.Subject, (type, read, write, attributes) => subject.AddDerivedProperty(name, type, read, write, attributes));
     }
 
     // The property reads the entry, which needs the property to publish, so the entry is created after it.

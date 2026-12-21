@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
+using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
 using Namotion.Interceptor;
@@ -156,7 +157,7 @@ public static class VirtualPropertyValidator
             if (property.Items is { } items)
             {
                 // The runtime creates the children with this path prefix; one level segment, so '..' leads to the subject holding the list.
-                Walk(items, VirtualEntryPlace.Item, path + "[*]", [.. level, name + "[*]"], findings);
+                Walk(items, VirtualEntryPlace.Item, path + JsonList.ItemPathSuffix, [.. level, name + JsonList.ItemPathSuffix], findings);
                 continue;
             }
 
