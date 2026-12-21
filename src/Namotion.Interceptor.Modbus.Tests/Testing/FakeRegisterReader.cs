@@ -37,21 +37,21 @@ internal sealed class FakeRegisterReader : IModbusRegisterReader
     public void Accept(int address, ModbusAddressSpace space = ModbusAddressSpace.HoldingRegister, byte unitId = 1)
         => _rejected.Remove((unitId, space, address));
 
-    public Task<ReadOnlyMemory<byte>> ReadAsync(
+    public ValueTask<ReadOnlyMemory<byte>> ReadAsync(
         byte unitId, ModbusAddressSpace space, int address, int count, CancellationToken cancellationToken)
     {
         Requests.Add((unitId, space, address, count));
         RequestReceived?.Invoke(Requests.Count - 1);
         if (ConnectionFailure is not null && Requests.Count > ConnectionFailureFromRequest)
         {
-            return Task.FromException<ReadOnlyMemory<byte>>(ConnectionFailure);
+            return ValueTask.FromException<ReadOnlyMemory<byte>>(ConnectionFailure);
         }
 
         for (var index = 0; index < count; index++)
         {
             if (_rejected.TryGetValue((unitId, space, address + index), out var exceptionCode))
             {
-                return Task.FromException<ReadOnlyMemory<byte>>(
+                return ValueTask.FromException<ReadOnlyMemory<byte>>(
                     new ModbusResponseException(exceptionCode, $"Exception code {exceptionCode}"));
             }
         }
@@ -67,7 +67,7 @@ internal sealed class FakeRegisterReader : IModbusRegisterReader
                 }
             }
 
-            return Task.FromResult<ReadOnlyMemory<byte>>(bits);
+            return new ValueTask<ReadOnlyMemory<byte>>(bits);
         }
 
         var registers = new byte[count * 2];
@@ -76,6 +76,6 @@ internal sealed class FakeRegisterReader : IModbusRegisterReader
             BinaryPrimitives.WriteUInt16BigEndian(registers.AsSpan(index * 2), _registers.GetValueOrDefault((unitId, space, address + index)));
         }
 
-        return Task.FromResult<ReadOnlyMemory<byte>>(registers);
+        return new ValueTask<ReadOnlyMemory<byte>>(registers);
     }
 }

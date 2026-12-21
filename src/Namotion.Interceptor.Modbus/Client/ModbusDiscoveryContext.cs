@@ -76,7 +76,7 @@ public sealed class ModbusDiscoveryContext
 
     internal void Invalidate() => _isInvalidated = true;
 
-    private Task<ReadOnlyMemory<byte>> ReadAsync(
+    private ValueTask<ReadOnlyMemory<byte>> ReadAsync(
         ModbusAddressSpace space, int address, int count, int maximumCount, byte? unitId, CancellationToken cancellationToken)
     {
         ThrowIfInvalidated();

@@ -7,12 +7,19 @@ namespace Namotion.Devices.UniFi.Client;
 /// builder for a modifying endpoint is called, never requests the details of a Wi-Fi network, which contain its
 /// passphrase, and fails a redirect answer, which the generated client would otherwise treat as an empty success.
 /// Reads every response body completely before returning it, within the token the caller passes, and fails a body
-/// larger than <see cref="MaxBodySize"/> with a <see cref="UniFiResponseException"/>.
+/// larger than <see cref="MaxBodySize"/> with a <see cref="UniFiResponseException"/>. A request with
+/// <see cref="IsBodyStreamed"/> gets its body unread instead: the caller opens it with <see cref="OpenBodyAsync"/> and
+/// reads it within its own timeout.
 /// </summary>
 internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : DelegatingHandler(innerHandler)
 {
     /// <summary>The size in bytes of the largest response body that is read.</summary>
     internal const int MaxBodySize = 32 * 1024 * 1024;
+
+    /// <summary>
+    /// Set on a request whose body the caller opens with <see cref="OpenBodyAsync"/>, so the handler does not buffer it.
+    /// </summary>
+    internal static readonly HttpRequestOptionsKey<bool> IsBodyStreamed = new(nameof(IsBodyStreamed));
 
     private const string WifiBroadcastsSegment = "/wifi/broadcasts/";
 
@@ -30,6 +37,25 @@ internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : Delegati
 
         return SendCoreAsync(request, cancellationToken);
     }
+
+    /// <summary>
+    /// Opens the body of a response to a request with <see cref="IsBodyStreamed"/>. Reading past <see cref="MaxBodySize"/>
+    /// fails with a <see cref="UniFiResponseException"/>; the caller bounds the time the read takes.
+    /// </summary>
+    /// <exception cref="UniFiResponseException">The response states a length larger than <see cref="MaxBodySize"/>.</exception>
+    internal static async Task<Stream> OpenBodyAsync(HttpResponseMessage response, string endpoint, CancellationToken cancellationToken)
+    {
+        if (response.Content.Headers.ContentLength > MaxBodySize)
+        {
+            throw CreateOversizedException(endpoint, null);
+        }
+
+        var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        return new BoundedReadStream(stream, MaxBodySize, () => CreateOversizedException(endpoint, null));
+    }
+
+    private static UniFiResponseException CreateOversizedException(string endpoint, Exception? innerException) =>
+        new(endpoint, null, null, innerException, $"The body is larger than {MaxBodySize / (1024 * 1024)} MB.");
 
     /// <returns>Whether the path has a segment after <c>wifi/broadcasts/</c>, as <c>/v1/sites/{id}/wifi/broadcasts/{id}</c> has.</returns>
     private static bool IsWifiBroadcastDetail(Uri uri)
@@ -56,6 +82,11 @@ internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : Delegati
             throw new UniFiResponseException(GetEndpoint(request.RequestUri!), statusCode, null);
         }
 
+        if (request.Options.TryGetValue(IsBodyStreamed, out var isBodyStreamed) && isBodyStreamed)
+        {
+            return response;
+        }
+
         // HttpClient bounds a body read as a stream (ResponseHeadersRead) by nothing but the caller's token; its
         // timeout covers this call, so buffering here keeps a stalled body within the request timeout.
         try
@@ -65,8 +96,7 @@ internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : Delegati
         catch (HttpRequestException exception) when (exception.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
         {
             response.Dispose();
-            throw new UniFiResponseException(GetEndpoint(request.RequestUri!), null, null, exception,
-                $"The body is larger than {MaxBodySize / (1024 * 1024)} MB.");
+            throw CreateOversizedException(GetEndpoint(request.RequestUri!), exception);
         }
         catch
         {

@@ -7,6 +7,4 @@ namespace Namotion.Interceptor.Tracking.Change.Performance;
 internal interface IBoxedValueHolder
 {
     bool TryGetValue<TValue>(out TValue value);
-
-    object? GetValueBoxed();
 }
