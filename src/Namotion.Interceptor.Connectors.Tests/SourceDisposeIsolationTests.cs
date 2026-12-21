@@ -43,10 +43,8 @@ public class SourceDisposeIsolationTests
 
         ArmThrowingUnregister(monitors[0], child);
 
-        // Act
-        Assert.ThrowsAny<Exception>(source.Dispose);
-
-        // Assert
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(source.Dispose);
         foreach (var monitor in monitors)
         {
             Assert.DoesNotContain(source, monitor.Sources);
@@ -66,10 +64,8 @@ public class SourceDisposeIsolationTests
 
         ArmThrowingUnregister(monitor, context);
 
-        // Act
-        Assert.ThrowsAny<Exception>(source.Dispose);
-
-        // Assert
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(source.Dispose);
         Assert.NotNull(source.ExecuteTask);
         await source.ExecuteTask.WaitAsync(TestTimeouts.Default);
     }
@@ -95,6 +91,6 @@ public class SourceDisposeIsolationTests
         var poisonWait = monitor.WaitForSynchronizationAsync(new PoisonAnchor(context), CancellationToken.None);
         Assert.False(poisonWait.IsCompleted);
 
-        Assert.ThrowsAny<Exception>(hold.Dispose);
+        Assert.Throws<InvalidOperationException>(hold.Dispose);
     }
 }

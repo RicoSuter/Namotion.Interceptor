@@ -654,6 +654,11 @@ public abstract class SubjectSourceBase : SubjectConnectorBase, ISubjectSource
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Disposal always completes: every monitor is unregistered and the pump is canceled. A monitor whose
+    /// unregister threw is reported afterwards, a single failure as it was thrown, several as an
+    /// <see cref="AggregateException"/>.
+    /// </remarks>
     public override void Dispose()
     {
         // Close outbound admission before publishing the final Stopped, so an observer blocked inside
