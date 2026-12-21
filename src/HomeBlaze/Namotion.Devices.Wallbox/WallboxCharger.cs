@@ -354,6 +354,12 @@ public partial class WallboxCharger : BackgroundService,
                 throw new InvalidOperationException($"The command was not sent, because it was for the charger {serialNumber} and another one is configured now.");
             }
 
+            // The number can have changed and back while the command waited, which clears the answer of the charger.
+            if (_statusSerialNumber != serialNumber)
+            {
+                throw new InvalidOperationException($"The command was not sent, because the charger {serialNumber} has not answered yet.");
+            }
+
             // Not refused while IsConnected is false: it stays false until the next successful poll, also when the cloud is reachable again.
             var client = _client ?? throw new InvalidOperationException("The charger is not connected.");
             try
@@ -683,14 +689,24 @@ public partial class WallboxCharger : BackgroundService,
             return null;
         }
 
-        _statusSerialNumber = serialNumber;
-        ApplyStatus(status);
-        ApplyTotalConsumedEnergy();
-
-        // After the values, so that nobody takes the old values for new ones.
-        if (TrySetLastUpdated(serialNumber, requestedAt))
+        try
         {
-            return status;
+            _statusSerialNumber = serialNumber;
+            ApplyStatus(status);
+            ApplyTotalConsumedEnergy();
+
+            // After the values, so that nobody takes the old values for new ones.
+            if (TrySetLastUpdated(serialNumber, requestedAt))
+            {
+                return status;
+            }
+        }
+        catch
+        {
+            // The values are now partly from this status and partly from the former one, which must not be shown as a status of this charger.
+            _statusSerialNumber = null;
+            ClearValues();
+            throw;
         }
 
         _statusSerialNumber = null;
@@ -815,7 +831,12 @@ public partial class WallboxCharger : BackgroundService,
         bool hasFormerStatus;
         lock (_requestedSerialNumberLock)
         {
-            _requestedSerialNumber = null;
+            // A read for the new number can have started since the setter wrote it, and its status is not one of the former charger.
+            if (_requestedSerialNumber != newValue)
+            {
+                _requestedSerialNumber = null;
+            }
+
             hasFormerStatus = _statusSerialNumber is not null && _statusSerialNumber != newValue;
             if (hasFormerStatus)
             {
@@ -857,6 +878,9 @@ public partial class WallboxCharger : BackgroundService,
     {
         if (string.IsNullOrEmpty(partNumber))
             return null;
+
+        if (partNumber.Length < 3)
+            return partNumber;
 
         return partNumber[..3] switch
         {

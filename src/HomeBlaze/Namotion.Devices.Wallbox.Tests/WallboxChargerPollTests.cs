@@ -494,4 +494,26 @@ public class WallboxChargerPollTests
         Assert.Equal("5.6.0", charger.SoftwareVersion);
         Assert.Null(charger.AvailableSoftwareUpdate);
     }
+
+    // Failure
+
+    [Fact]
+    public async Task WhenApplyingAStatusFails_ThenNoValueOfItStaysAndTheChargerCountsAsNotAnswered()
+    {
+        // Arrange
+        var (charger, _) = TestCharger.Create(() => Task.FromResult("""{"status_id":194,"config_data":{"max_charging_current":16,"part_number":"PLP1-0-2-4-9-002"}}"""));
+        var modelWrite = PropertyWriteHook.Attach(charger, nameof(WallboxCharger.Model));
+        modelWrite.RunAfterNextWrite(() => throw new InvalidOperationException("Write failed."));
+
+        // Act
+        var pollException = await Record.ExceptionAsync(() => charger.PollAsync(CancellationToken.None));
+        var sendException = await Record.ExceptionAsync(() => charger.PauseChargingAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal("Write failed.", Assert.IsType<InvalidOperationException>(pollException).Message);
+        Assert.Equal(
+            (null, false, null, null, null, WallboxChargerStatus.Unknown),
+            (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn, charger.ChargingCurrentLimit, charger.Model, charger.ChargerStatus));
+        Assert.Contains($"{TestCharger.SerialNumber} has not answered yet", Assert.IsType<InvalidOperationException>(sendException).Message);
+    }
 }

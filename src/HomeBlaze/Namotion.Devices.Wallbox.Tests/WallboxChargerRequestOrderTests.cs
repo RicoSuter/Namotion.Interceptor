@@ -373,6 +373,59 @@ public class WallboxChargerRequestOrderTests
         Assert.Equal((null, null), (charger.LastUpdated, charger.IsPluggedIn));
     }
 
+    [Fact]
+    public async Task WhenTheSerialNumberChangesAndBackWhileACommandWaits_ThenTheCommandIsRefused()
+    {
+        // Arrange
+        var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => status.Task);
+        var poll = charger.PollAsync(CancellationToken.None);
+        var sending = charger.PauseChargingAsync(CancellationToken.None);
+
+        // Act: the status of the poll was requested before the change, so the charger has not answered since then.
+        charger.SerialNumber = "670000";
+        charger.SerialNumber = TestCharger.SerialNumber;
+        status.SetResult("""{"status_id":194}""");
+        await poll.WaitAsync(TestTimeouts.Default);
+        var exception = await Record.ExceptionAsync(() => sending.WaitAsync(TestTimeouts.Default));
+
+        // Assert
+        Assert.Contains($"{TestCharger.SerialNumber} has not answered yet", Assert.IsType<InvalidOperationException>(exception).Message);
+        Assert.Equal(["GET"], GetRequests(handler));
+    }
+
+    [Fact]
+    public async Task WhenAStatusOfTheNewChargerIsRequestedBeforeTheChangeCompletes_ThenItIsShown()
+    {
+        // Arrange
+        var statusRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (charger, _) = TestCharger.Create(() =>
+        {
+            statusRequested.TrySetResult();
+            return status.Task;
+        });
+        var serialNumberWrite = PropertyWriteHook.Attach(charger, nameof(WallboxCharger.SerialNumber));
+
+        // Act: the poll reads the new number, which the setter has written, and requests its status before the change completes.
+        Task? poll = null;
+        var hasStatusBeenRequested = false;
+        serialNumberWrite.RunAfterNextWrite(() =>
+        {
+            poll = charger.PollAsync(CancellationToken.None);
+            hasStatusBeenRequested = statusRequested.Task.Wait(TestTimeouts.Default);
+        });
+        await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => charger.SerialNumber = "670000", "serial number change")
+            .WaitAsync(TestTimeouts.Default);
+        status.SetResult("""{"status_id":194}""");
+        await (poll ?? Task.CompletedTask).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(hasStatusBeenRequested, "The poll did not request the status during the change.");
+        Assert.NotNull(charger.LastUpdated);
+        Assert.Equal((true, true), (charger.IsConnected, charger.IsPluggedIn));
+    }
+
     [Theory]
     [InlineData("pause", false)]
     [InlineData("resume", false)]

@@ -51,6 +51,20 @@ public class WallboxChargerPartNumberTests
     }
 
     [Fact]
+    public async Task WhenPartNumberIsShorterThanAModelPrefix_ThenTheStatusIsAppliedAndTheModelIsThePartNumber()
+    {
+        // Arrange
+        var (charger, _) = TestCharger.Create(() => Task.FromResult("""{"status_id":194,"config_data":{"part_number":"PL"}}"""));
+
+        // Act
+        await charger.PollAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(("PL", "PL"), (charger.Model, charger.ProductCode));
+        Assert.NotNull(charger.LastUpdated);
+    }
+
+    [Fact]
     public void WhenPartNumberNull_ThenModelNull()
     {
         // Arrange
@@ -87,25 +101,5 @@ public class WallboxChargerPartNumberTests
         return TestCharger.CreateWithoutCloud();
     }
 
-    private static void ApplyPartNumber(WallboxCharger charger, ChargerStatusResponse status)
-    {
-        charger.ProductCode = status.ConfigData?.PartNumber;
-        // MapPartNumberToModel is private static, so we test it through the same logic path
-        var partNumber = status.ConfigData?.PartNumber;
-        charger.Model = string.IsNullOrEmpty(partNumber)
-            ? null
-            : partNumber[..3] switch
-            {
-                "PLP" => "Pulsar MAX",
-                "PLM" => "Pulsar MAX",
-                "PLS" => "Pulsar Plus",
-                "CPB" => "Commander 2",
-                "CPC" => "Commander 2",
-                "QSA" => "Quasar",
-                "QSB" => "Quasar 2",
-                "SPB" => "Supernova",
-                "CMX" => "Copper SB",
-                _ => partNumber
-            };
-    }
+    private static void ApplyPartNumber(WallboxCharger charger, ChargerStatusResponse status) => charger.ApplyStatus(status);
 }
