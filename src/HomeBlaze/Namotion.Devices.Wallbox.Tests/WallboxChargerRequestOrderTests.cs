@@ -99,6 +99,34 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
+    public async Task WhenACommandReadsAStatusWhileTheSessionsAreRead_ThenTheTotalEnergyTakesTheCurrentSessionFromTheNewerStatus()
+    {
+        // Arrange
+        var sessionsRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sessions = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var status = """{"status_id":194,"added_energy":10,"config_data":{"group_id":1,"charger_id":2}}""";
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(
+            () => Task.FromResult(status),
+            () =>
+            {
+                sessionsRequested.TrySetResult();
+                return sessions.Task;
+            });
+        var poll = charger.PollAsync(CancellationToken.None);
+        await sessionsRequested.Task;
+        status = """{"status_id":194,"added_energy":0.2,"config_data":{"group_id":1,"charger_id":2}}""";
+
+        // Act
+        await charger.PauseChargingAsync(CancellationToken.None);
+        sessions.SetResult("""{"data":[{"attributes":{"energy":2000}}]}""");
+        await poll;
+
+        // Assert
+        var years = DateTimeOffset.UtcNow.Year - 2019 + 1;
+        Assert.Equal(years * 2000m + 200m, charger.TotalConsumedEnergy);
+    }
+
+    [Fact]
     public async Task WhenTheSerialNumberChanges_ThenTheValuesOfTheFormerChargerAreGoneBeforeTheNewOneIsVisible()
     {
         // Arrange

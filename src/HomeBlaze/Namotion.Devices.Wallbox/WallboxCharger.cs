@@ -662,7 +662,7 @@ public partial class WallboxCharger : BackgroundService,
         // Not while the request lock is held, because it can take long and a command must not wait for it.
         if (client is not null && status?.ConfigData is { GroupId: > 0, ChargerId: > 0 } configuration)
         {
-            await ReadSessionsAsync(client, serialNumber, configuration, status, cancellationToken);
+            await ReadSessionsAsync(client, serialNumber, configuration, cancellationToken);
         }
     }
 
@@ -683,7 +683,7 @@ public partial class WallboxCharger : BackgroundService,
 
         _statusSerialNumber = serialNumber;
         ApplyStatus(status);
-        ApplyTotalConsumedEnergy(status);
+        ApplyTotalConsumedEnergy();
 
         // After the values, so that nobody takes the old values for new ones.
         if (TrySetLastUpdated(serialNumber, requestedAt) && serialNumber == SerialNumber)
@@ -713,7 +713,7 @@ public partial class WallboxCharger : BackgroundService,
     // and cached for the service lifetime. Only the current year is re-fetched
     // every 30 min. Session energy values are in Wh.
     private async Task ReadSessionsAsync(
-        WallboxClient client, string serialNumber, ChargerConfiguration configuration, ChargerStatusResponse status, CancellationToken cancellationToken)
+        WallboxClient client, string serialNumber, ChargerConfiguration configuration, CancellationToken cancellationToken)
     {
         if (_sessionsSerialNumber != serialNumber)
         {
@@ -758,7 +758,7 @@ public partial class WallboxCharger : BackgroundService,
             {
                 if (_statusSerialNumber == serialNumber)
                 {
-                    ApplyTotalConsumedEnergy(status);
+                    ApplyTotalConsumedEnergy();
                 }
 
                 return Task.CompletedTask;
@@ -770,14 +770,15 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
-    // The caller holds the request lock. AddedEnergy from status API is in kWh; add current session energy (not yet in sessions API).
-    private void ApplyTotalConsumedEnergy(ChargerStatusResponse status)
+    // The caller holds the request lock, so the current session comes from the last applied status. Adds the energy of the current session,
+    // which is not yet in the sessions.
+    private void ApplyTotalConsumedEnergy()
     {
         var sessions = _sessionEnergy;
         TotalConsumedEnergy = GetTotalConsumedEnergy(
             TotalConsumedEnergy,
             sessions?.SerialNumber == _statusSerialNumber ? sessions?.Energy : null,
-            IsPluggedIn == true ? (status.AddedEnergy ?? 0) * 1000m : 0);
+            IsPluggedIn == true ? Session.AddedEnergy ?? 0 : 0);
     }
 
     // Before the new number is visible, so that nobody takes the values of the former charger for those of the new one.
