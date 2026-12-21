@@ -17,12 +17,12 @@ title: History Chart Bars
 ::: Series Path=barmotor/Energy Label="Daily energy"
 ::
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=7d Bucket=day Aggregation=Delta Kind=Bar Height=200
+:: HomeBlaze.History.Blazor.HistoryChart Range=7d Bucket=day Aggregation=Delta Kind=Bar Height=200 ShowLegendValues=true
 ::: Series Path=barmotor/Energy Label="Taken"
 ::: Series Path=barmotor/Energy Label="Fed in" Negate=true
 ::
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=1h Bucket=10s Height=200
+:: HomeBlaze.History.Blazor.HistoryChart Range=1h Bucket=10s Height=200 ShowLegendValues=true
 ::: Series Path=barmotor/Power Label="Integrated power" Aggregation=Integral
 ::: Series Path=barmotor/Energy Label="Counted energy" Aggregation=Delta
 ::

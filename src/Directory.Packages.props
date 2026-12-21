@@ -11,7 +11,7 @@
     <PackageVersion Include="Bogus" Version="35.6.5" />
     <PackageVersion Include="bunit" Version="2.15.2" />
     <PackageVersion Include="Castle.Core" Version="5.2.1" />
-    <PackageVersion Include="CodeBeam.MudBlazor.Extensions" Version="9.2.0" />
+    <PackageVersion Include="CodeBeam.MudBlazor.Extensions" Version="9.14.0" />
     <PackageVersion Include="coverlet.collector" Version="6.0.4" />
     <PackageVersion Include="Excubo.Blazor.Diagrams" Version="4.1.136" />
     <PackageVersion Include="FluentModbus" Version="5.3.2" />
@@ -52,7 +52,7 @@
     <PackageVersion Include="Moq" Version="4.20.72" />
     <PackageVersion Include="MQTTnet" Version="5.2.0.1603" />
     <PackageVersion Include="MQTTnet.Server" Version="5.2.0.1603" />
-    <PackageVersion Include="MudBlazor" Version="9.15.0" />
+    <PackageVersion Include="MudBlazor" Version="9.16.0" />
     <PackageVersion Include="NaCl.Core" Version="2.2.0" />
     <PackageVersion Include="NBench" Version="2.0.1" />
     <PackageVersion Include="NSwag.AspNetCore" Version="14.6.1" />

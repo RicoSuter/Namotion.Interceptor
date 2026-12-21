@@ -147,7 +147,7 @@ internal static partial class HistoryChartSeriesResolver
 
     /// <summary>
     /// Gets the widget argument error of a chart, or null: an unknown range, bucket, aggregation or kind, a fixed bucket that
-    /// divides the range into more than <see cref="PropertyHistoryChartModel.MaxPoints"/> intervals, a height that is
+    /// divides the range into <see cref="PropertyHistoryChartModel.MaxPoints"/> intervals or more, a height that is
     /// not positive, a refresh interval above <see cref="HistoryRefreshThrottle.MaximumInterval"/>, or a recorded line
     /// whose unit differs from that of the first recorded line. A line that counts samples has no unit, and the integral of a
     /// line has the hour-based unit, such as Wh for W, see <see cref="PropertyHistoryChartModel.GetPointUnit"/>. An aggregation
@@ -171,8 +171,7 @@ internal static partial class HistoryChartSeriesResolver
     {
         if (!PropertyHistoryChartModel.TryGetRange(range, out var rangeSpan))
         {
-            var choices = string.Join(", ", PropertyHistoryChartModel.RangePresets.Select(preset => preset.ShortName));
-            return $"Unknown range '{range}': use one of {choices}";
+            return $"Unknown range '{range}': use a number of minutes, hours or days up to 365d, such as 30m, 48h or 7d";
         }
 
         if (!PropertyHistoryChartModel.TryGetPeriod(bucket, out var period))
@@ -416,6 +415,62 @@ internal static partial class HistoryChartSeriesResolver
 
         return $"{PropertyHistoryChartModel.GetAggregationLabel(requested)} not available, " +
             $"shows {PropertyHistoryChartModel.GetAggregationLabel(chosen)}";
+    }
+
+    /// <summary>The text of a legend value that is not known, such as the newest bucket before the query returned.</summary>
+    internal const string MissingValue = "–";
+
+    /// <summary>
+    /// Gets whether the legend shows the newest bucket of a series in place of its live value, as far as it is known before
+    /// the query chose the aggregation: a recorded line of bucketed lines that asks for an aggregation other than
+    /// <see cref="HistoryAggregations.Last"/>. See <see cref="ShowsNewestBucket"/> for the answer after the query.
+    /// </summary>
+    /// <param name="series">The series.</param>
+    /// <param name="isRaw">Whether the lines are queried as raw samples.</param>
+    public static bool RequestsNewestBucket(HistoryChartSeriesInfo series, bool isRaw) =>
+        series is { Kind: HistoryChartSeriesKind.Line, HasHistory: true } && !isRaw &&
+        PropertyHistoryChartModel.TryGetAggregation(series.Aggregation, out var requested) &&
+        requested != HistoryAggregations.Last;
+
+    /// <summary>
+    /// Gets whether the legend shows the newest bucket of a series in place of its live value: the series
+    /// <see cref="RequestsNewestBucket"/>, and the <paramref name="chosen"/> aggregation, which differs from the requested
+    /// one when the property or the stores do not offer it, is not <see cref="HistoryAggregations.Last"/> either.
+    /// </summary>
+    /// <param name="series">The series.</param>
+    /// <param name="isRaw">Whether the lines are queried as raw samples.</param>
+    /// <param name="chosen">The aggregation <see cref="ChooseAggregation"/> chose for the series.</param>
+    public static bool ShowsNewestBucket(HistoryChartSeriesInfo series, bool isRaw, string chosen) =>
+        RequestsNewestBucket(series, isRaw) && chosen != HistoryAggregations.Last;
+
+    /// <summary>
+    /// Formats the value of a bucket for the legend as the value of a property in the unit of the points of
+    /// <paramref name="aggregation"/> is shown, see <see cref="PropertyHistoryChartModel.GetPointUnit"/>: for example 12.5 kWh
+    /// for 12500 of an integral of W, and a count without a unit. <see cref="MissingValue"/> for null and a value that is not finite.
+    /// </summary>
+    /// <param name="value">The value as recorded.</param>
+    /// <param name="unit">The unit of the property.</param>
+    /// <param name="aggregation">The aggregation of the value.</param>
+    public static string FormatBucketValue(double? value, StateUnit unit, string aggregation)
+    {
+        if (value is not { } number || !double.IsFinite(number))
+        {
+            return MissingValue;
+        }
+
+        var pointUnit = PropertyHistoryChartModel.GetPointUnit(unit, aggregation);
+        if (pointUnit == StateUnit.Default || Math.Abs(number) >= (double)decimal.MaxValue / 100)
+        {
+            return StateUnitExtensions.FormatDisplayValue(number);
+        }
+
+        var decimalValue = (decimal)number;
+        return pointUnit switch
+        {
+            StateUnit.Percent => StateUnitExtensions.FormatPercent(decimalValue),
+            StateUnit.Currency => decimalValue.ToString("C", CultureInfo.CurrentCulture),
+            _ => StateUnitExtensions.FormatWithUnit(decimalValue, pointUnit)
+        };
     }
 
     /// <summary>

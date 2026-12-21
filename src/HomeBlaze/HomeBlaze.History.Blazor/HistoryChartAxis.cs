@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services.Display;
 
 namespace HomeBlaze.History.Blazor;
@@ -198,6 +199,18 @@ internal static class HistoryChartAxis
         "MM-dd HH:mm" => "yyyy-MM-dd HH:mm",
         _ => null
     };
+
+    /// <summary>
+    /// Gets the time span the time labels are spaced for: from <paramref name="from"/> to <paramref name="to"/>, or from
+    /// the start of the first bucket when a fixed bucket is longer than that, since its point sits at that start.
+    /// </summary>
+    /// <param name="from">The start of the queried window.</param>
+    /// <param name="to">The end of the queried window.</param>
+    /// <param name="bucket">The bucket of the query, or null for raw samples.</param>
+    public static TimeSpan GetDrawnRange(DateTimeOffset from, DateTimeOffset to, HistoryBucket? bucket) =>
+        bucket is { FixedSize: { } size } fixedBucket && size > to - from
+            ? to - BucketAlignment.Start(from, fixedBucket)
+            : to - from;
 
     /// <summary>
     /// Gets the time between two time labels: the smallest round step of <see cref="TimeLabelSteps"/> that splits the

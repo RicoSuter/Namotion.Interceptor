@@ -18,10 +18,11 @@ public class CanvasDiagram : Diagram, IDisposable
         {
             await base.OnAfterRenderAsync(firstRender);
         }
-        catch (JSException) when (_isDisposed)
+        catch (Exception exception) when (_isDisposed && exception is (JSException or ObjectDisposedException))
         {
             // The diagram measures its element over several round trips after its first renders (checked for
-            // Excubo.Blazor.Diagrams 4.1.136), and a measurement after a render removed the element fails in the browser.
+            // Excubo.Blazor.Diagrams 4.1.136). A measurement after a render removed the element fails in the browser, and
+            // observing the element fails because Dispose already disposed the reference that the diagram passes to it.
             // Only a failure of a disposed diagram is ignored, so that any other one still surfaces.
         }
     }

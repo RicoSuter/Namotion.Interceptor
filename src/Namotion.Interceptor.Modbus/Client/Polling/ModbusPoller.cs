@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.Modbus.Client.Transport;
@@ -74,7 +75,8 @@ internal sealed class ModbusPoller
     /// Reads every batch into the bindings' current raw buffers. Modbus exception responses are handled here;
     /// any other exception means the connection is lost and propagates.
     /// </summary>
-    public async Task ReadAsync(IModbusRegisterReader reader, CancellationToken cancellationToken)
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+    public async ValueTask ReadAsync(IModbusRegisterReader reader, CancellationToken cancellationToken)
     {
         var startTimestamp = Stopwatch.GetTimestamp();
         foreach (var binding in _bindings)

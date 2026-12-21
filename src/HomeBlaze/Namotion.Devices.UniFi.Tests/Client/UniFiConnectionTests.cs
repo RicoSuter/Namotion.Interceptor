@@ -280,22 +280,14 @@ public class UniFiConnectionTests
     }
 
     [Fact]
-    public async Task WhenSitesAreReadWithASmallerPageCap_ThenTheNextOffsetIsSentOnTheWire()
+    public async Task WhenSiteClientsAreReadWithASmallerPageCap_ThenOffsetAndLimitAreSentOnTheWire()
     {
         // Arrange
         var handler = Fixtures.CreateHandler(maxPageSize: 1);
         using var connection = Fixtures.CreateConnection(handler);
 
         // Act
-        var clients = await connection.ReadAllPagesAsync<ClientOverview>("clients", async (offset, limit, token) =>
-        {
-            var page = await connection.Api.V1.Sites[SiteId].Clients.GetAsync(configuration =>
-            {
-                configuration.QueryParameters.Offset = offset;
-                configuration.QueryParameters.Limit = limit;
-            }, token);
-            return (page!.Data!, page.Offset, page.TotalCount);
-        }, CancellationToken.None);
+        var clients = await UniFiSiteLists.ReadClientsAsync(connection, UniFiSiteLists.GetSiteUrl(connection, SiteId), CancellationToken.None);
 
         // Assert
         Assert.True(clients.Count > 1);

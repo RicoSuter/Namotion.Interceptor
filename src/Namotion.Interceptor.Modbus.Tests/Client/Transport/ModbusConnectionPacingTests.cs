@@ -16,7 +16,7 @@ public class ModbusConnectionPacingTests
         => ModbusConnection.ConnectAsync("127.0.0.1", server.Port, TimeSpan.FromSeconds(30), clock, CancellationToken.None);
 
     private static Task ReadAsync(ModbusConnection connection, int address = 0, CancellationToken cancellationToken = default)
-        => connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, address, 1, cancellationToken);
+        => connection.ReadAsync(1, ModbusAddressSpace.HoldingRegister, address, 1, cancellationToken).AsTask();
 
     [Fact]
     public async Task WhenRequestDelayIsSet_ThenTheNextRequestWaitsUntilTheDelayPassedSinceTheLastReply()

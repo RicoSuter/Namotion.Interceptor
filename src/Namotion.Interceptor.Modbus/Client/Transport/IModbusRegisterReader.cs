@@ -12,6 +12,6 @@ internal interface IModbusRegisterReader
     /// <see cref="ModbusProtocolException"/> for a reply that does not fit the request; any other exception means
     /// the connection is lost.
     /// </remarks>
-    Task<ReadOnlyMemory<byte>> ReadAsync(
+    ValueTask<ReadOnlyMemory<byte>> ReadAsync(
         byte unitId, ModbusAddressSpace space, int address, int count, CancellationToken cancellationToken);
 }

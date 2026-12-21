@@ -30,7 +30,15 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
     // Taken by UpdateDiagnostics and by the reset in StopClientAsync, so a stopped client is never given diagnostics again.
     private readonly Lock _diagnosticsLock = new();
 
+    // Wakes the loop of ExecuteAsync. Never disposed, because a connector may still signal it during the disposal.
+    private readonly SemaphoreSlim _diagnosticsUpdateRequested = new(0, 1);
+
     private IOpcUaSubjectClientSource? _clientSource;
+
+    /// <summary>
+    /// Gets how often the diagnostics without a change signal are read, such as the throughput rates. Only tests replace it.
+    /// </summary>
+    internal TimeSpan DiagnosticsSampleInterval { get; init; } = TimeSpan.FromSeconds(10);
 
     // Configuration properties
 
@@ -217,7 +225,8 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken);
+                // The connector signals its liveness and errors; the rates and counts have no signal and are sampled.
+                await _diagnosticsUpdateRequested.WaitAsync(DiagnosticsSampleInterval, stoppingToken);
                 UpdateDiagnostics();
             }
         }
@@ -232,6 +241,18 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
     {
         await StopClientAsync(cancellationToken);
         await StartClientAsync(cancellationToken);
+    }
+
+    private void RequestDiagnosticsUpdate()
+    {
+        try
+        {
+            _diagnosticsUpdateRequested.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // Already requested and not yet consumed, which covers this one.
+        }
     }
 
     private void UpdateDiagnostics()
@@ -303,9 +324,13 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
             }
 
             _clientSource = root.CreateOpcUaClientSource(configuration, _logger);
+            _clientSource.Diagnostics.Changed += RequestDiagnosticsUpdate;
             await this.AttachHostedServiceAsync(_clientSource, cancellationToken);
 
             Status = ServiceStatus.Running;
+
+            // The status message follows the diagnostics only while the status is Running, so a signal raised before was ignored.
+            RequestDiagnosticsUpdate();
             _logger.LogInformation("OPC UA client started for server: {ServerUrl}", ServerUrl);
         }
         catch (Exception ex)
@@ -333,6 +358,8 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
             }
             finally
             {
+                clientSource.Diagnostics.Changed -= RequestDiagnosticsUpdate;
+
                 // Detaching only stops the hosted service; the source also owns a lifecycle
                 // subscription and a SemaphoreSlim that are released only on dispose. Without
                 // this, every start/stop cycle leaks one of each (a new source is created on

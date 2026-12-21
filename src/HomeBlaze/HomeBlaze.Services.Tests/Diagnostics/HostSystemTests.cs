@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
@@ -207,14 +208,23 @@ public class HostSystemTests
     [Fact]
     public async Task WhenWokenEarly_ThenKeepsPreviousCpuUsage()
     {
-        // Arrange: the third reading would give 100 % if it were used. The fourth repeats the second, so the
-        // poll that follows the early one once the rate window passed computes nothing new.
+        // Arrange: the third reading would give 100 % if it were used. The clock passes the rate window once, during
+        // the first reading, so the second reading computes 50 % and every later poll is inside the window.
+        var timeProvider = new FakeTimeProvider();
         var reader = new FakeSystemMetricsReader(
             new SystemMetricsReading(0, 0, 1000, 500),
             new SystemMetricsReading(50, 100, 1000, 500),
-            new SystemMetricsReading(150, 200, 1000, 500),
-            new SystemMetricsReading(50, 100, 1000, 500));
-        var host = CreateHost(reader);
+            new SystemMetricsReading(150, 200, 1000, 500))
+        {
+            OnRead = readCount =>
+            {
+                if (readCount == 1)
+                {
+                    timeProvider.Advance(TimeSpan.FromSeconds(1));
+                }
+            }
+        };
+        var host = CreateHost(reader, timeProvider: timeProvider);
 
         await RunAsync(host, async () =>
         {
@@ -358,9 +368,9 @@ public class HostSystemTests
         Assert.Equal(ServiceStatus.Stopped, host.Status);
     }
 
-    private static HostSystem CreateHost(FakeSystemMetricsReader reader, Action? collectGarbage = null)
+    private static HostSystem CreateHost(FakeSystemMetricsReader reader, Action? collectGarbage = null, TimeProvider? timeProvider = null)
     {
-        return new HostSystem(reader, collectGarbage ?? (() => { }), NullLogger.Instance)
+        return new HostSystem(reader, collectGarbage ?? (() => { }), NullLogger.Instance, timeProvider: timeProvider)
         {
             PollingInterval = TimeSpan.FromHours(1)
         };
@@ -397,9 +407,13 @@ public class HostSystemTests
 
         public int ReadCount => Volatile.Read(ref _readCount);
 
+        /// <summary>Called with the count of reads so far, this one included, before the reading is returned.</summary>
+        public Action<int>? OnRead { get; init; }
+
         public SystemMetricsReading Read()
         {
             var index = Interlocked.Increment(ref _readCount) - 1;
+            OnRead?.Invoke(index + 1);
             if (readings.Length == 0)
             {
                 throw new InvalidOperationException("No reading");

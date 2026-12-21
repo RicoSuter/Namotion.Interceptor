@@ -88,39 +88,57 @@ public static class PropertyHistoryChartModel
     };
 
     /// <summary>
-    /// A range preset: the time span that ends now.
+    /// A range preset of the history dialog: the time span that ends now.
     /// </summary>
-    /// <param name="ShortName">The name a page writes, for example "24h".</param>
     /// <param name="Label">The text of the range select.</param>
     /// <param name="Range">The time span.</param>
-    internal readonly record struct RangePreset(string ShortName, string Label, TimeSpan Range);
+    internal readonly record struct RangePreset(string Label, TimeSpan Range);
 
     /// <summary>The range presets in display order, from the shortest to the longest.</summary>
     internal static readonly IReadOnlyList<RangePreset> RangePresets = new[]
     {
-        new RangePreset("1h", "Last hour", TimeSpan.FromHours(1)),
-        new RangePreset("6h", "Last 6 hours", TimeSpan.FromHours(6)),
-        new RangePreset("24h", "Last 24 hours", TimeSpan.FromHours(24)),
-        new RangePreset("7d", "Last 7 days", TimeSpan.FromDays(7)),
-        new RangePreset("30d", "Last 30 days", TimeSpan.FromDays(30)),
-        new RangePreset("90d", "Last 90 days", TimeSpan.FromDays(90)),
-        new RangePreset("1y", "Last year", TimeSpan.FromDays(365)),
+        new RangePreset("Last hour", TimeSpan.FromHours(1)),
+        new RangePreset("Last 6 hours", TimeSpan.FromHours(6)),
+        new RangePreset("Last 24 hours", TimeSpan.FromHours(24)),
+        new RangePreset("Last 7 days", TimeSpan.FromDays(7)),
+        new RangePreset("Last 30 days", TimeSpan.FromDays(30)),
+        new RangePreset("Last 90 days", TimeSpan.FromDays(90)),
+        new RangePreset("Last year", TimeSpan.FromDays(365)),
     };
 
-    /// <summary>Finds the span of a range preset by its short name, ignoring case.</summary>
-    internal static bool TryGetRange(string? shortName, out TimeSpan range)
+    /// <summary>The longest range <see cref="TryGetRange"/> takes.</summary>
+    private static readonly TimeSpan MaximumRange = TimeSpan.FromDays(365);
+
+    /// <summary>
+    /// Gets the span of a range as a page writes it: a whole number above 0 with the unit m (minutes), h (hours), d (days)
+    /// or y (365 days), ignoring case, for example "48h". Fails for anything else and for more than 365 days.
+    /// </summary>
+    internal static bool TryGetRange(string? text, out TimeSpan range)
     {
-        foreach (var preset in RangePresets)
+        range = default;
+        if (string.IsNullOrEmpty(text) ||
+            !int.TryParse(text.AsSpan(0, text.Length - 1), NumberStyles.None, CultureInfo.InvariantCulture, out var count))
         {
-            if (string.Equals(preset.ShortName, shortName, StringComparison.OrdinalIgnoreCase))
-            {
-                range = preset.Range;
-                return true;
-            }
+            return false;
         }
 
-        range = default;
-        return false;
+        TimeSpan? unit = char.ToLowerInvariant(text[^1]) switch
+        {
+            'm' => TimeSpan.FromMinutes(1),
+            'h' => TimeSpan.FromHours(1),
+            'd' => TimeSpan.FromDays(1),
+            'y' => TimeSpan.FromDays(365),
+            _ => null
+        };
+
+        // Compared before multiplying, which would overflow for a large count.
+        if (unit is not { } length || count == 0 || count > MaximumRange / length)
+        {
+            return false;
+        }
+
+        range = count * length;
+        return true;
     }
 
     /// <summary>Finds a period by its short name, ignoring case.</summary>
@@ -186,7 +204,8 @@ public static class PropertyHistoryChartModel
     /// <summary>
     /// Gets the selections the history dialog opens with: those of <paramref name="settings"/> that it can show, otherwise
     /// the last hour, the first offered aggregation, and the Auto period, or raw samples when <paramref name="opensOnRawSamples"/>. A range
-    /// that is no preset selects the shortest preset at least as long, or the longest preset for a longer range.
+    /// that is no preset selects the shortest preset at least as long, or the longest preset for a longer range, and a fixed
+    /// period that divides the preset into too many buckets counts as none, see <see cref="FitsMaxPoints"/>.
     /// </summary>
     /// <param name="settings">The selections asked for, or null.</param>
     /// <param name="offeredAggregations">The aggregations the dialog offers for the property, see <see cref="GateAggregations"/>.</param>
@@ -211,7 +230,8 @@ public static class PropertyHistoryChartModel
         // A discrete or JSON property defaults to raw samples: its transitions are the data, and bucketing would only
         // round them to the bucket edge, or carry the held value into every bucket.
         var periodIndex = opensOnRawSamples ? FindRawPeriodIndex() : 0;
-        if (settings?.Period is { } period)
+        if (settings?.Period is { } period &&
+            (period.Bucket is not { } size || FitsMaxPoints(RangePresets[rangeIndex].Range, size)))
         {
             for (var index = 0; index < Periods.Count; index++)
             {
@@ -290,7 +310,7 @@ public static class PropertyHistoryChartModel
     /// <summary>
     /// Gets the start of the window of a range that ends at <paramref name="to"/>: <paramref name="to"/> minus
     /// <paramref name="range"/>, except for a calendar bucket, whose window holds as many whole periods as the range lasts
-    /// on average, at least one, the newest ending at <paramref name="to"/>. A range of seven days in days then shows
+    /// on average, rounded and at least one, the newest ending at <paramref name="to"/>. A range of seven days in days then shows
     /// today and the six days before it, and a year in months this month and the eleven before it.
     /// </summary>
     /// <param name="to">The end of the window.</param>
@@ -312,7 +332,7 @@ public static class PropertyHistoryChartModel
             HistoryCalendarUnit.Month => TimeSpan.FromDays(365.2425 / 12),
             _ => TimeSpan.FromDays(365.2425)
         };
-        var count = Math.Max(1, (int)Math.Round(range / averageLength));
+        var count = Math.Max(1, (int)Math.Round(range / averageLength, MidpointRounding.AwayFromZero));
         var start = BucketAlignment.Start(to.AddTicks(-1), calendar);
         for (var period = 1; period < count; period++)
         {

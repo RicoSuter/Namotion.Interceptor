@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.E2E.Tests.Models;
 using HomeBlaze.History;
@@ -42,6 +43,8 @@ public class HistoryChartWidgetTests
     private const int PhoneWidth = 400;
     private const int DesktopWidth = 1400;
     private const string MissingText = "–";
+
+    private static readonly Regex EnergyText = new(@"^\d[\d.]* k?Wh$");
 
     private static readonly TimeSpan RecordingTimeout = TimeSpan.FromSeconds(20);
 
@@ -633,6 +636,30 @@ public class HistoryChartWidgetTests
     }
 
     [Fact]
+    public async Task WhenAChartDoesNotShowItsLegendValues_ThenItsEntriesHaveLabelsButNoValues()
+    {
+        // Arrange & Act
+        var page = await OpenPageAsync(DesktopWidth);
+        var chart = GetChart(page, "Pair speed");
+
+        // Assert - the click on an entry still opens the history, see WhenTheLegendEntryOfALineAfterTheFirstIsClicked_ThenTheHistoryDialogOfThatLineOpens.
+        await Assertions.Expect(chart.GetByTestId("history-chart-legend-entry")).ToHaveCountAsync(2, new() { Timeout = Timeout });
+        await Assertions.Expect(chart.GetByTestId("history-chart-legend-entry").Last).ToHaveTextAsync("Pair target");
+        await Assertions.Expect(chart.GetByTestId("history-chart-legend-value")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+    }
+
+    [Fact]
+    public async Task WhenAChartDoesNotShowItsLegendValues_ThenItsBandHeaderIsTheLabelAlone()
+    {
+        // Arrange & Act
+        var page = await OpenPageAsync(DesktopWidth);
+        var header = GetChart(page, "Band status").GetByTestId("history-chart-band-header");
+
+        // Assert - no colon is left without a value after it.
+        await Assertions.Expect(header.GetByTestId("history-chart-legend-entry")).ToHaveTextAsync("Band status", new() { Timeout = Timeout });
+    }
+
+    [Fact]
     public async Task WhenTheLegendEntryOfALineAfterTheFirstIsClicked_ThenTheHistoryDialogOfThatLineOpens()
     {
         // Arrange
@@ -815,9 +842,10 @@ public class HistoryChartWidgetTests
         var ends = await bars.Last.EvaluateAsync<double[]>(
             "path => path.getAttribute('d').match(/-?[\\d.]+/g).map(Number)");
         Assert.True(ends[3] > ends[1], $"The bar of today does not reach down from the axis: {string.Join(", ", ends)}");
+        // The legend shows the increase of today as recorded, without the sign of the bar.
         var legendValue = view.GetByTestId("history-chart-legend-entry").Filter(new() { HasText = "Fed in" })
             .GetByTestId("history-chart-legend-value");
-        await Assertions.Expect(legendValue).Not.ToHaveTextAsync(new System.Text.RegularExpressions.Regex("^-"), new() { Timeout = AssertionTimeouts.Absence });
+        await Assertions.Expect(legendValue).ToHaveTextAsync(EnergyText, new() { Timeout = Timeout });
     }
 
     [Fact]
@@ -851,6 +879,11 @@ public class HistoryChartWidgetTests
 
         // Integral is offered for a power in W, so the chart shows it rather than falling back to the average.
         await Assertions.Expect(view.GetByTestId("history-chart-legend-note")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+
+        // The legend shows the energy of the newest bucket in Wh, where the property is a power in W.
+        var legendValue = view.GetByTestId("history-chart-legend-entry").Filter(new() { HasText = "Integrated power" })
+            .GetByTestId("history-chart-legend-value");
+        await Assertions.Expect(legendValue).ToHaveTextAsync(EnergyText, new() { Timeout = Timeout });
     }
 
     [Theory]
@@ -884,6 +917,60 @@ public class HistoryChartWidgetTests
         // Assert
         Assert.InRange(edges[2], edges[0] - 1, edges[0] + 1);
         Assert.Equal(edges[4], edges[3]);
+    }
+
+    [Fact]
+    public async Task WhenTheBoxOfABarChartIsResizedWhileTheBrowserIsBusy_ThenTheBarsAreDrawnAtTheSizeOfTheBox()
+    {
+        // Arrange
+        var page = await OpenBarsPageAsync();
+        var widget = GetChart(page, BarsLabel);
+        var view = widget.GetByTestId("history-chart-view");
+        await Assertions.Expect(view).ToHaveAttributeAsync("data-plot-ready", "", new() { Timeout = Timeout });
+
+        // Act - MudChart reports the size of its box at once, and a second size within 200 ms only after them. The browser
+        // is kept busy past that delayed report and the box is resized again in the same task, so the resize is reported
+        // at once and the delayed report comes last, with the earlier width. Returns the widths of the box of the bars.
+        var widths = await widget.EvaluateAsync<double[]>(
+            """
+            async widget => {
+                const chart = () => widget.querySelector('[data-testid=history-chart-lines] svg');
+                const width = () => parseFloat(getComputedStyle(chart()).width);
+                const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                widget.style.width = '600px';
+                await frame();
+                widget.style.width = '500px';
+                const earlier = width();
+                await frame();
+                const start = performance.now();
+                while (performance.now() - start < 300) { }
+                widget.style.width = '400px';
+                return [earlier, width()];
+            }
+            """);
+
+        // Assert - the bars are drawn at the earlier width once MudChart got its delayed report, and then at their box.
+        var viewHandle = await view.ElementHandleAsync();
+        const string IsDrawnAt =
+            """
+            ([view, width]) => {
+                const chart = view.querySelector('[data-testid=history-chart-lines] svg');
+                return Math.abs(chart.viewBox.baseVal.width - width) <= 1;
+            }
+            """;
+        try
+        {
+            await page.WaitForFunctionAsync(IsDrawnAt, new object[] { viewHandle, widths[0] }, new() { Timeout = Timeout });
+        }
+        catch (TimeoutException)
+        {
+            Assert.Fail(
+                "The bars were never drawn at the earlier width. If MudBlazor was just updated, it probably contains the fix of " +
+                "https://github.com/MudBlazor/MudBlazor/pull/14615 and the workaround for it can go: OnDrawnSizeOutdated and Reference " +
+                "of HistoryChartPlot, and the outdated size check in HistoryChartView.razor.js. Then drop this wait, the next one stays.");
+        }
+
+        await page.WaitForFunctionAsync(IsDrawnAt, new object[] { viewHandle, widths[1] }, new() { Timeout = Timeout });
     }
 
     [Fact]
