@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Virtual.Json;
+using HomeBlaze.Virtual.Lists;
 using HomeBlaze.Virtual.Model;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;

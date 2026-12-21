@@ -3,11 +3,12 @@ using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Services;
 using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
+using HomeBlaze.Virtual.Runtime;
 using HomeBlaze.Virtual.Validation;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry.Abstractions;
 
-namespace HomeBlaze.Virtual.Runtime;
+namespace HomeBlaze.Virtual.Lists;
 
 /// <summary>
 /// Adds the lists of a virtual subject and the JSON entries of their children as dynamic properties. Called by

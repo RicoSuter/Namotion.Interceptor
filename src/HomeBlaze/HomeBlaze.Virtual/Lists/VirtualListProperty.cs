@@ -1,6 +1,7 @@
+using HomeBlaze.Virtual.Runtime;
 using Namotion.Interceptor.Registry.Abstractions;
 
-namespace HomeBlaze.Virtual.Runtime;
+namespace HomeBlaze.Virtual.Lists;
 
 /// <summary>
 /// A dynamic property of a subject that holds the nodes of a list by key. Assigning the dictionary writes through the

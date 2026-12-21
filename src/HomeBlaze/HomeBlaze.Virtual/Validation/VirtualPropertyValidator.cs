@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
-using HomeBlaze.Virtual.Json;
+using HomeBlaze.Virtual.Lists;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
 using Namotion.Interceptor;

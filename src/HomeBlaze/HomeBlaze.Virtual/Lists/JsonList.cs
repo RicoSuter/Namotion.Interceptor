@@ -2,9 +2,10 @@ using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using HomeBlaze.Virtual.Http;
+using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Runtime;
 
-namespace HomeBlaze.Virtual.Json;
+namespace HomeBlaze.Virtual.Lists;
 
 /// <summary>
 /// A list of an HTTP subject: a dictionary property with one child per key of the latest answer of its source.

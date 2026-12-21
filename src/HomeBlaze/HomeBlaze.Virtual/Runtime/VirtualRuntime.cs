@@ -1,5 +1,6 @@
 using HomeBlaze.Services;
 using HomeBlaze.Virtual.Json;
+using HomeBlaze.Virtual.Lists;
 using HomeBlaze.Virtual.Validation;
 using Microsoft.Extensions.Logging;
 

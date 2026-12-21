@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace HomeBlaze.Virtual.Json;
+namespace HomeBlaze.Virtual.Lists;
 
 /// <summary>
 /// The errors of the item entries of a list over the items of one answer: the first error of each item entry in answer

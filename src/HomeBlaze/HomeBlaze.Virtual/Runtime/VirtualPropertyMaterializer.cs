@@ -3,6 +3,7 @@ using System.ComponentModel;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Services;
 using HomeBlaze.Virtual.Json;
+using HomeBlaze.Virtual.Lists;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Validation;
 using Microsoft.Extensions.Logging;

@@ -1,7 +1,8 @@
 using System.Text.Json;
 using HomeBlaze.Virtual.Json;
+using HomeBlaze.Virtual.Lists;
 
-namespace HomeBlaze.Virtual.Tests.Json;
+namespace HomeBlaze.Virtual.Tests.Lists;
 
 public class JsonListReadTests
 {

@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Virtual.Lists;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
 using HomeBlaze.Virtual.Tests.Testing;
@@ -9,7 +10,7 @@ using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
-namespace HomeBlaze.Virtual.Tests;
+namespace HomeBlaze.Virtual.Tests.Lists;
 
 public class VirtualListPropertyTests
 {

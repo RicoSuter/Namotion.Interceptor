@@ -1,6 +1,7 @@
 using System.Reactive.Concurrency;
 using System.Text.Json;
 using HomeBlaze.Virtual.Json;
+using HomeBlaze.Virtual.Lists;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
 using HomeBlaze.Virtual.Tests.Testing;
@@ -10,7 +11,7 @@ using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Change;
 
-namespace HomeBlaze.Virtual.Tests.Json;
+namespace HomeBlaze.Virtual.Tests.Lists;
 
 public class JsonListTests
 {

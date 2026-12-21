@@ -1,7 +1,8 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using HomeBlaze.Virtual.Json;
 
-namespace HomeBlaze.Virtual.Json;
+namespace HomeBlaze.Virtual.Lists;
 
 /// <summary>What the query of a list gives for one answer.</summary>
 /// <param name="Items">

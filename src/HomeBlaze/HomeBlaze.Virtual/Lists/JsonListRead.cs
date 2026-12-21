@@ -1,8 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
+using HomeBlaze.Virtual.Json;
 
-namespace HomeBlaze.Virtual.Json;
+namespace HomeBlaze.Virtual.Lists;
 
 /// <summary>
 /// The items of a list read from an answer, in answer order, with the items that were skipped. Owns the transformed

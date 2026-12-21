@@ -1,8 +1,9 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using HomeBlaze.Services;
+using HomeBlaze.Virtual.Json;
 
-namespace HomeBlaze.Virtual.Json;
+namespace HomeBlaze.Virtual.Lists;
 
 /// <summary>
 /// The JSON entries of one child of a list, with the values of the answer that added the child. The materializer adds
