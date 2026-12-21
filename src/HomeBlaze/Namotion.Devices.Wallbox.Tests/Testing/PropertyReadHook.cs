@@ -4,7 +4,7 @@ using Namotion.Interceptor.Interceptors;
 namespace Namotion.Devices.Wallbox.Tests.Testing;
 
 /// <summary>
-/// Runs an action at the next read of a property of the charger, as another thread that runs right at that moment.
+/// Runs an action at the next read of a property of the charger, on the thread that reads it.
 /// </summary>
 internal sealed class PropertyReadHook : IReadInterceptor
 {

@@ -269,7 +269,7 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
-    public async Task WhenTheSerialNumberChangesWhileTheTotalEnergyIsWritten_ThenTheTotalIsCleared()
+    public async Task WhenTheSerialNumberChangesWhileTheTotalEnergyIsWritten_ThenTheChangeWaitsForItAndClearsTheTotal()
     {
         // Arrange
         var sessionsRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -285,14 +285,35 @@ public class WallboxChargerRequestOrderTests
         var poll = charger.PollAsync(CancellationToken.None);
         await sessionsRequested.Task.WaitAsync(TestTimeouts.Default);
 
-        // Act: the sessions read has checked the serial number and reads the total to write the new one.
-        totalEnergyRead.RunAtNextRead(() => charger.SerialNumber = "670000");
+        // Act: the sessions read has checked the serial number and reads the total to write the new one, when another thread changes the
+        // serial number. The read goes on only once that thread waits for the lock the read holds.
+        Task? changing = null;
+        var hasChangeWaitedForTheLock = false;
+        totalEnergyRead.RunAtNextRead(() =>
+        {
+            Thread? changingThread = null;
+            var contentionBefore = Monitor.LockContentionCount;
+            changing = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
+            {
+                Volatile.Write(ref changingThread, Thread.CurrentThread);
+                charger.SerialNumber = "670000";
+            }, "serial number change");
+
+            hasChangeWaitedForTheLock = SpinWait.SpinUntil(
+                () => Volatile.Read(ref changingThread) is { } running &&
+                      (running.ThreadState & ThreadState.WaitSleepJoin) != 0 &&
+                      Monitor.LockContentionCount > contentionBefore,
+                TestTimeouts.Default);
+        });
         sessions.SetResult("""{"data":[{"attributes":{"energy":1000}}]}""");
         await poll.WaitAsync(TestTimeouts.Default);
+        Assert.NotNull(changing);
+        await changing.WaitAsync(TestTimeouts.Default);
 
         // Assert
+        Assert.True(hasChangeWaitedForTheLock, "The serial number change did not wait for the lock of the sessions read.");
         Assert.Equal("670000", charger.SerialNumber);
-        Assert.Null(charger.TotalConsumedEnergy);
+        Assert.Equal((null, null), (charger.TotalConsumedEnergy, charger.LastUpdated));
     }
 
     [Theory]
