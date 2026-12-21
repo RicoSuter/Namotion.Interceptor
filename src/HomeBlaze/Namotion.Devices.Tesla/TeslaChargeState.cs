@@ -324,12 +324,15 @@ public partial class TeslaChargeState : IVehicleChargingState, ILastUpdatedProvi
         PreconditioningDays = TeslaValues.Enum<TeslaScheduleDays>(dto.PreconditioningTimes, _logger);
     }
 
-    // Without a measurement time (an unset protobuf timestamp reads as the epoch) the time of the write, because a null scope would stamp nothing.
+    // Without a measurement time (an unset protobuf timestamp reads as the epoch) the level can be of any age, and its write timestamp would claim it fresh.
     private void WriteBatteryLevel(decimal? batteryLevel, DateTimeOffset? measured)
     {
-        using (SubjectChangeContext.WithChangedTimestamp(measured > DateTimeOffset.UnixEpoch ? measured : SubjectChangeContext.GetTimestampFunction()))
+        if (measured > DateTimeOffset.UnixEpoch)
         {
-            BatteryLevel = batteryLevel;
+            using (SubjectChangeContext.WithChangedTimestamp(measured))
+            {
+                BatteryLevel = batteryLevel;
+            }
         }
     }
 
