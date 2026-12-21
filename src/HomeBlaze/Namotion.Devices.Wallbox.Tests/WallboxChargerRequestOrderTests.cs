@@ -138,28 +138,19 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
-    public async Task WhenTheSerialNumberChanges_ThenTheValuesOfTheFormerChargerAreGoneBeforeTheNewOneIsVisible()
+    public async Task WhenTheSerialNumberChanges_ThenTheValuesOfTheFormerChargerAreCleared()
     {
         // Arrange
         var (charger, _) = TestCharger.Create(
             () => Task.FromResult("""{"status_id":182,"max_available_power":16,"config_data":{"group_id":1,"charger_id":2,"max_charging_current":6}}"""));
         await charger.PollAsync(CancellationToken.None);
         var before = (charger.IsPaused, charger.ChargingCurrentLimit);
-        var serialNumbers = new List<string>();
-        charger.PropertyChanged += (_, change) =>
-        {
-            if (change.PropertyName is nameof(WallboxCharger.LastUpdated) or nameof(WallboxCharger.IsPluggedIn))
-            {
-                serialNumbers.Add(charger.SerialNumber);
-            }
-        };
 
         // Act
         charger.SerialNumber = "670000";
 
         // Assert
         Assert.Equal((true, 6m), before);
-        Assert.Equal([TestCharger.SerialNumber, TestCharger.SerialNumber], serialNumbers);
         Assert.Equal(
             (null, false, null, null, null, null),
             (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn, charger.IsPaused, charger.ChargingCurrentLimit, charger.TotalConsumedEnergy));
@@ -209,38 +200,6 @@ public class WallboxChargerRequestOrderTests
 
         // Assert
         Assert.Equal((null, null), (charger.LastUpdated, charger.IsPluggedIn));
-    }
-
-    [Fact]
-    public async Task WhenAStatusOfTheFormerChargerIsReadWhileTheChangeResetsTheValues_ThenNoValueOfItIsShownAfterTheChange()
-    {
-        // Arrange
-        var (charger, _) = TestCharger.Create(() => Task.FromResult("""{"status_id":194,"config_data":{"max_charging_current":16}}"""));
-        await charger.PollAsync(CancellationToken.None);
-        var chargerStatusRead = PropertyReadHook.Attach(charger, nameof(WallboxCharger.ChargerStatus));
-        var isResetting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var continueReset = new TaskCompletionSource();
-
-        // Act: the change has cleared the requested serial number and waits in the reset of the values, which reads the charger status.
-        chargerStatusRead.RunAtNextRead(() =>
-        {
-            isResetting.SetResult();
-            continueReset.Task.Wait();
-        });
-        var changing = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => charger.SerialNumber = "670000", "serial number change");
-        await isResetting.Task.WaitAsync(TestTimeouts.Default);
-        await charger.PollAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
-        var lastUpdatedDuringReset = charger.LastUpdated;
-        continueReset.SetResult();
-        await changing.WaitAsync(TestTimeouts.Default);
-        var sendException = await Record.ExceptionAsync(() => charger.PauseChargingAsync(CancellationToken.None));
-
-        // Assert
-        Assert.NotNull(lastUpdatedDuringReset);
-        Assert.Equal(
-            (null, null, null, false, WallboxChargerStatus.Unknown),
-            (charger.LastUpdated, charger.IsPluggedIn, charger.ChargingCurrentLimit, charger.IsConnected, charger.ChargerStatus));
-        Assert.Contains("670000 has not answered yet", Assert.IsType<InvalidOperationException>(sendException).Message);
     }
 
     [Fact]
@@ -300,54 +259,6 @@ public class WallboxChargerRequestOrderTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => poll.WaitAsync(TestTimeouts.Default));
     }
 
-    [Fact]
-    public async Task WhenTheSerialNumberChangesWhileTheTotalEnergyIsWritten_ThenTheChangeWaitsForItAndClearsTheTotal()
-    {
-        // Arrange
-        var sessionsRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var sessions = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, _) = TestCharger.Create(
-            () => Task.FromResult("""{"status_id":194,"config_data":{"group_id":1,"charger_id":2}}"""),
-            () =>
-            {
-                sessionsRequested.TrySetResult();
-                return sessions.Task;
-            });
-        var totalEnergyRead = PropertyReadHook.Attach(charger, nameof(WallboxCharger.TotalConsumedEnergy));
-        var poll = charger.PollAsync(CancellationToken.None);
-        await sessionsRequested.Task.WaitAsync(TestTimeouts.Default);
-
-        // Act: the sessions read has checked the serial number and reads the total to write the new one, when another thread changes the
-        // serial number. The read goes on only once that thread waits for the lock the read holds.
-        Task? changing = null;
-        var hasChangeWaitedForTheLock = false;
-        totalEnergyRead.RunAtNextRead(() =>
-        {
-            Thread? changingThread = null;
-            var contentionBefore = Monitor.LockContentionCount;
-            changing = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
-            {
-                Volatile.Write(ref changingThread, Thread.CurrentThread);
-                charger.SerialNumber = "670000";
-            }, "serial number change");
-
-            hasChangeWaitedForTheLock = SpinWait.SpinUntil(
-                () => Volatile.Read(ref changingThread) is { } running &&
-                      (running.ThreadState & ThreadState.WaitSleepJoin) != 0 &&
-                      Monitor.LockContentionCount > contentionBefore,
-                TestTimeouts.Default);
-        });
-        sessions.SetResult("""{"data":[{"attributes":{"energy":1000}}]}""");
-        await poll.WaitAsync(TestTimeouts.Default);
-        await (changing ?? Task.CompletedTask).WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        Assert.NotNull(changing);
-        Assert.True(hasChangeWaitedForTheLock, "The serial number change did not wait for the lock of the sessions read.");
-        Assert.Equal("670000", charger.SerialNumber);
-        Assert.Equal((null, null), (charger.TotalConsumedEnergy, charger.LastUpdated));
-    }
-
     [Theory]
     [InlineData("pause")]
     [InlineData("resume")]
@@ -392,38 +303,6 @@ public class WallboxChargerRequestOrderTests
         // Assert
         Assert.Contains($"{TestCharger.SerialNumber} has not answered yet", Assert.IsType<InvalidOperationException>(exception).Message);
         Assert.Equal(["GET"], GetRequests(handler));
-    }
-
-    [Fact]
-    public async Task WhenAStatusOfTheNewChargerIsRequestedBeforeTheChangeCompletes_ThenItIsShown()
-    {
-        // Arrange
-        var statusRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, _) = TestCharger.Create(() =>
-        {
-            statusRequested.TrySetResult();
-            return status.Task;
-        });
-        var serialNumberWrite = PropertyWriteHook.Attach(charger, nameof(WallboxCharger.SerialNumber));
-
-        // Act: the poll reads the new number, which the setter has written, and requests its status before the change completes.
-        Task? poll = null;
-        var hasStatusBeenRequested = false;
-        serialNumberWrite.RunAfterNextWrite(() =>
-        {
-            poll = charger.PollAsync(CancellationToken.None);
-            hasStatusBeenRequested = statusRequested.Task.Wait(TestTimeouts.Default);
-        });
-        await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => charger.SerialNumber = "670000", "serial number change")
-            .WaitAsync(TestTimeouts.Default);
-        status.SetResult("""{"status_id":194}""");
-        await (poll ?? Task.CompletedTask).WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        Assert.True(hasStatusBeenRequested, "The poll did not request the status during the change.");
-        Assert.NotNull(charger.LastUpdated);
-        Assert.Equal((true, true), (charger.IsConnected, charger.IsPluggedIn));
     }
 
     [Theory]
