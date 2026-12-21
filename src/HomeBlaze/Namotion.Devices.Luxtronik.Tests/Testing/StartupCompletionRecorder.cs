@@ -3,8 +3,8 @@ using Namotion.Interceptor.Tracking;
 namespace Namotion.Devices.Luxtronik.Tests.Testing;
 
 /// <summary>
-/// A startup completion that records how many completion deferrals had been taken when all of them had
-/// first been released, which is the moment a startup completion wait would have passed.
+/// A startup completion that counts the completion deferrals taken and records what a probe read when all
+/// of them had first been released, which is the moment a startup completion wait would have passed.
 /// </summary>
 internal sealed class StartupCompletionRecorder : IStartupCompletion
 {
@@ -13,7 +13,7 @@ internal sealed class StartupCompletionRecorder : IStartupCompletion
 
     private int _outstanding;
     private int _deferralCount;
-    private int? _deferralCountWhenFirstSettled;
+    private bool _hasSettled;
     private bool? _probeWhenFirstSettled;
 
     /// <summary>Read once, when no deferral is outstanding for the first time.</summary>
@@ -53,18 +53,6 @@ internal sealed class StartupCompletionRecorder : IStartupCompletion
         }
     }
 
-    /// <summary>How many completion deferrals had been taken when none was outstanding for the first time, or null before that.</summary>
-    public int? DeferralCountWhenFirstSettled
-    {
-        get
-        {
-            lock (_lock)
-            {
-                return _deferralCountWhenFirstSettled;
-            }
-        }
-    }
-
     public IDisposable Defer()
     {
         lock (_lock)
@@ -81,9 +69,9 @@ internal sealed class StartupCompletionRecorder : IStartupCompletion
         lock (_lock)
         {
             _outstanding--;
-            if (_outstanding == 0 && _deferralCountWhenFirstSettled is null)
+            if (_outstanding == 0 && !_hasSettled)
             {
-                _deferralCountWhenFirstSettled = _deferralCount;
+                _hasSettled = true;
                 _probeWhenFirstSettled = Probe?.Invoke();
             }
         }

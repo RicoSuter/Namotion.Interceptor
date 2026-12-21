@@ -569,6 +569,9 @@ public partial class SunSpecDevice :
             var hostAddress = HostAddress;
             if (string.IsNullOrWhiteSpace(hostAddress))
             {
+                // An edit can clear the address after the start read it, so the start's source may still run.
+                Interlocked.Exchange(ref _startFailure, null);
+                await StopSourceAsync(isConnectionStateKept: false, stoppingToken).ConfigureAwait(false);
                 Status = ServiceStatus.Stopped;
                 StatusMessage = "No host address configured";
                 await WaitWithoutSourceAsync(Timeout.InfiniteTimeSpan, GetValueExpiry(GetEffectivePollingInterval(), MinimumValueExpiry), stoppingToken).ConfigureAwait(false);

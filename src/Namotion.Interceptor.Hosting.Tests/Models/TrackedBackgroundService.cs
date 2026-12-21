@@ -9,6 +9,9 @@ public sealed class TrackedBackgroundService : IHostedService, IAsyncDisposable
 
     public bool ThrowOnStart { get; init; }
 
+    /// <summary>Throws from <see cref="StopAsync"/>, after the stop has run.</summary>
+    public Exception? StopFailure { get; init; }
+
     /// <summary>
     /// Throws from <see cref="DisposeAsync"/>. The handler disposes from a transition body, on the
     /// stop path and on the cleanup after a failed start, and only the second of those is a path where
@@ -48,7 +51,7 @@ public sealed class TrackedBackgroundService : IHostedService, IAsyncDisposable
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        // Honours the token like any real hosted service, which is what makes a canceled stop
+        // Honors the token like any real hosted service, which is what makes a canceled stop
         // observable: the handler still has to dispose an instance whose stop was cut short.
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -58,6 +61,11 @@ public sealed class TrackedBackgroundService : IHostedService, IAsyncDisposable
         }
 
         IsStopped = true;
+
+        if (StopFailure is { } stopFailure)
+        {
+            throw stopFailure;
+        }
     }
 
     public ValueTask DisposeAsync()

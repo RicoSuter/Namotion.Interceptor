@@ -42,7 +42,7 @@ internal sealed class HostedServiceHandler : IHostedService, ILifecycleHandler, 
 
     /// <summary>
     /// Transitions this handler enqueued that have not finished. Polled by the drain rather than
-    /// signalled: docs/design/hosting-service-ownership.md#why-the-count-is-re-read-rather-than-signalled.
+    /// signaled: docs/design/hosting-service-ownership.md#why-the-count-is-re-read-rather-than-signaled.
     /// </summary>
     private int _inFlight;
 
@@ -265,7 +265,8 @@ internal sealed class HostedServiceHandler : IHostedService, ILifecycleHandler, 
                 // must report the state it leaves behind rather than a start window it never entered.
                 slot.BeginStart();
 
-                var instance = slot.Subject ?? slot.Factory!();
+                var instance = slot.Subject ?? slot.Factory!()
+                    ?? throw new InvalidOperationException("The hosted service factory returned null.");
                 if (slot.IsFactoryAttachment && !slot.TryRecordFactoryInstance(instance))
                 {
                     // Refused for every factory attachment, whatever the instance is. Why it fails

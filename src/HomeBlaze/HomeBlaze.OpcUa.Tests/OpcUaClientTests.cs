@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.OpcUa.Tests.Models;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Connectors;
@@ -475,7 +476,7 @@ public class OpcUaClientTests
             await factoryReached.Task.WaitAsync(TestTimeouts.Default);
 
             // Nothing is observed while the gate is held. What this pins is liveness: a start parked in
-            // its factory and a sample running against it both still finish.
+            // its factory still finishes, and the diagnostics loop it held back runs afterwards.
         }
         finally
         {
@@ -546,7 +547,7 @@ public class OpcUaClientTests
     }
 
     [Fact]
-    public async Task WhenTheSubjectLeavesTheGraphWhileAStartIsInItsFactory_ThenNoConnectorOutlivesTheStop()
+    public async Task WhenTheWrappersStopGivesUpWhileAStartIsInItsFactory_ThenNoConnectorOutlivesTheStop()
     {
         // Arrange
         await using var testHost = await OpcUaTestHost.StartAsync(context => context.WithSourceMonitoring());
@@ -557,8 +558,8 @@ public class OpcUaClientTests
         testHost.Container.Client = client;
         await OpcUaTestHost.WaitForWrapperStartedAsync(client);
 
-        // Holding the factory keeps the start inside the gate while the wrapper's own stop begins, and
-        // the factory then returns a source the stop can no longer have seen.
+        // Holding the factory keeps the start inside the gate while the wrapper's own stop runs into its
+        // deadline and gives up on the gate, so only the start itself can still clean up its source.
         var rootWritten = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseFactory = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var held = 0;
@@ -584,13 +585,7 @@ public class OpcUaClientTests
             await rootWritten.Task.WaitAsync(TestTimeouts.Default);
 
             // Act
-            testHost.Container.Client = null;
-
-            // The run loop ends only once the wrapper's stop has canceled the run, so the source the
-            // factory returns below is built after the stop began.
-            await AsyncTestHelpers.WaitUntilAsync(
-                () => client.ExecuteTask is { IsCompleted: true },
-                message: "The wrapper's stop did not begin.");
+            await client.StopAsync(new CancellationToken(canceled: true)).WaitAsync(TestTimeouts.Default);
         }
         finally
         {

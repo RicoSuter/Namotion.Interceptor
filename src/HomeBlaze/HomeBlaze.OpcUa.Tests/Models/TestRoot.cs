@@ -2,7 +2,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 
-namespace HomeBlaze.OpcUa.Tests;
+namespace HomeBlaze.OpcUa.Tests.Models;
 
 /// <summary>
 /// What the root configuration file deserializes into, so the real <see cref="HomeBlaze.Services.RootManager"/>
