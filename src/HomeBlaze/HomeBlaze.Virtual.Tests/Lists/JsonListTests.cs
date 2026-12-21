@@ -211,7 +211,7 @@ public class JsonListTests
     public void WhenAnEndedRunReconcilesAfterTheCurrentRun_ThenTheNextAnswerOfTheCurrentRunCorrectsTheChildren()
     {
         // Arrange: the current run has reconciled its keys; the answer of an ended run adds a key and is reconciled late.
-        // Its observer fails after the write, so the property holds the late keys and the map of the list does not.
+        // An observer fails after its write, so the property keeps the late keys although the reconciliation threw.
         Create();
         var endedRunResult = Evaluate("""{"channels":[{"id":1,"snr":40},{"id":15,"snr":38},{"id":7,"snr":30}]}""");
         Answer("""{"channels":[{"id":1,"snr":41},{"id":15,"snr":39}]}""");

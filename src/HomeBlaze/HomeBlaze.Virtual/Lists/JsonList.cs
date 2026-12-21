@@ -110,7 +110,8 @@ internal sealed class JsonList
     /// Makes the children follow the keys of the result: adds a child for a new key, with the values of the result, and
     /// removes the child of a missing key. Assigns the property only when its keys change. Does nothing when the result
     /// has no list. Never under the polling lock, as assigning the children takes the lifecycle lock. Throws when assigning
-    /// the property throws, such as by an observer of it; the children then follow the keys of the next result.
+    /// the property throws, such as by an observer of it; the values of the next result then reach the children the property
+    /// holds.
     /// </summary>
     /// <remarks>
     /// A result of an ended run that is reconciled after one of the current run can add a child with the ended run's
@@ -143,8 +144,15 @@ internal sealed class JsonList
                 newChildren.Add(itemKey, children.TryGetValue(itemKey, out var existing) ? existing : CreateNode(itemKey, values));
             }
 
-            _property.Assign(newChildren);
-            SetMap(newChildren);
+            try
+            {
+                _property.Assign(newChildren);
+            }
+            finally
+            {
+                // Also when the write failed or an observer of it threw, so that Keep reaches the children the property holds.
+                SetMap(_property.Children);
+            }
         }
     }
 
