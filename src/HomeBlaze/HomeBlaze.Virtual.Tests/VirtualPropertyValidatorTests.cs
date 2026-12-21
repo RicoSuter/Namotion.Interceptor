@@ -557,6 +557,7 @@ public class VirtualPropertyValidatorTests
         { List() with { State = new VirtualState() }, "Channels", "A list has no data type, state or attributes." },
         { List() with { Attributes = Attributes(Valid) }, "Channels", "A list has no data type, state or attributes." },
         { List() with { Expression = "1" }, "Channels", "An entry has exactly one of expression, path, integral, json or properties." },
+        { List() with { Json = "a[" }, "Channels", "The query is not valid: " },
         { List(key: null), "Channels", "A list needs a key." },
         { List(key: " "), "Channels", "A list needs a key." },
         { List(key: "a["), "Channels", "Key: The query is not valid: " },

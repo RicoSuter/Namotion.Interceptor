@@ -26,9 +26,14 @@ internal static class VirtualEntryChecks
             return KindMessage;
         }
 
-        if (CheckList(property, rules, place) is { } listMessage)
+        if (property.Items is not null)
         {
-            return listMessage == string.Empty ? null : listMessage;
+            return CheckList(property, rules, place);
+        }
+
+        if (CheckNoList(property, place) is { } noListMessage)
+        {
+            return noListMessage;
         }
 
         if (CheckKind(property, rules, place) is { } kindMessage)
@@ -57,14 +62,9 @@ internal static class VirtualEntryChecks
             : null;
     }
 
-    // Null when the entry is no list and has nothing against the list and item rules; an empty text when it is a valid list.
+    // The message of the issue of a list; null when it is valid.
     private static string? CheckList(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
     {
-        if (property.Items is null)
-        {
-            return CheckNoList(property, place);
-        }
-
         if (rules.SourceNames is null)
         {
             return $"A {rules.SubjectName} cannot have lists; use an HTTP subject.";
@@ -115,7 +115,7 @@ internal static class VirtualEntryChecks
             return "Key: " + keyError;
         }
 
-        return property.Items!.Count == 0 ? "A list needs at least one item entry." : string.Empty;
+        return property.Items!.Count == 0 ? "A list needs at least one item entry." : null;
     }
 
     private static string? CheckNoList(VirtualProperty property, VirtualEntryPlace place)
