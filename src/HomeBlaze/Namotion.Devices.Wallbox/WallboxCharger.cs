@@ -769,7 +769,7 @@ public partial class WallboxCharger : BackgroundService,
                 return Task.CompletedTask;
             }, cancellationToken);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(exception, "Failed to retrieve charging sessions");
         }

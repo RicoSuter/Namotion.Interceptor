@@ -241,6 +241,31 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
+    public async Task WhenThePollIsCanceledWhileTheSessionsAreRead_ThenItIsCanceled()
+    {
+        // Arrange
+        var sessionsRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sessions = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (charger, _) = TestCharger.Create(
+            () => Task.FromResult("""{"status_id":194,"config_data":{"group_id":1,"charger_id":2}}"""),
+            () =>
+            {
+                sessionsRequested.TrySetResult();
+                return sessions.Task;
+            });
+        using var cancellation = new CancellationTokenSource();
+        var poll = charger.PollAsync(cancellation.Token);
+        await sessionsRequested.Task.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        await cancellation.CancelAsync();
+        sessions.SetResult("""{"data":[{"attributes":{"energy":1000}}]}""");
+
+        // Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => poll.WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
     public async Task WhenTheSerialNumberChangesWhileTheTotalEnergyIsWritten_ThenTheTotalIsCleared()
     {
         // Arrange
