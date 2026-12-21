@@ -108,7 +108,7 @@ internal sealed class VirtualSubjectDraft
             IsState = true
         };
         // An item entry reads its item, so it is a JSON entry without a source also while there are no sources.
-        if (Sources is { Count: > 0 } || owner?.Kind == VirtualEntryKind.List)
+        if (Sources is { Count: > 0 } || entry.IsItemEntry)
         {
             entry.SetKind(VirtualEntryKind.Json, Sources);
         }

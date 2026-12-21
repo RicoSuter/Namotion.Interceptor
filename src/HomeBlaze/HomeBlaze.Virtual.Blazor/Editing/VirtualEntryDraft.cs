@@ -27,6 +27,9 @@ internal sealed class VirtualEntryDraft
 
     public VirtualEntryDraft? Parent { get; }
 
+    /// <summary>Whether the entry is an item entry of a list, and not an attribute of one.</summary>
+    public bool IsItemEntry => Parent?.Kind == VirtualEntryKind.List;
+
     /// <summary>The expression of an expression entry or of an integral, kept when the kind changes.</summary>
     public string? Expression { get; set; }
 
@@ -73,7 +76,7 @@ internal sealed class VirtualEntryDraft
             return Parent.GetPath() + '@' + Name;
         }
 
-        return Parent.GetPath() + (Parent.Kind == VirtualEntryKind.List ? "[*]/" : "/") + Name;
+        return Parent.GetPath() + (IsItemEntry ? "[*]/" : "/") + Name;
     }
 
     /// <summary>Creates the draft of an entry; one that is null in the configuration becomes an empty expression.</summary>
@@ -169,7 +172,7 @@ internal sealed class VirtualEntryDraft
     public void SetKind(VirtualEntryKind kind, IReadOnlyList<HttpSourceDraft>? sources = null)
     {
         Kind = kind;
-        if (kind == VirtualEntryKind.Json && Source is null && Parent?.Kind != VirtualEntryKind.List && sources is [var onlySource])
+        if (kind == VirtualEntryKind.Json && Source is null && !IsItemEntry && sources is [var onlySource])
         {
             Source = onlySource;
         }

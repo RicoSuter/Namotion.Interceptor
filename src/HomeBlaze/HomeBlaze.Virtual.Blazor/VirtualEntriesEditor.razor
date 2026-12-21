@@ -437,7 +437,7 @@
         { Kind: VirtualEntryKind.Subject } => "Subject",
         { Kind: VirtualEntryKind.List } => "List",
         { IsAttribute: true } => $"Attribute of {entry.Parent?.Name}",
-        { Parent.Kind: VirtualEntryKind.List } => "Property of each item",
+        { IsItemEntry: true } => "Property of each item",
         _ => "Property"
     };
 

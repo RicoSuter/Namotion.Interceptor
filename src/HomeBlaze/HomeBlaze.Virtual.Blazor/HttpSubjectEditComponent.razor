@@ -146,7 +146,7 @@
     private RenderFragment JsonFields => @<text>
         @if (_state?.SelectedEntry is { } entry)
         {
-            var list = entry.Kind != VirtualEntryKind.List && entry.Parent is { Kind: VirtualEntryKind.List } parent ? parent : null;
+            var list = entry.IsItemEntry && entry.Kind != VirtualEntryKind.List ? entry.Parent : null;
             var source = _draft!.ResolveSource(list ?? entry);
             @if (list is null)
             {
