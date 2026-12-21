@@ -1,5 +1,5 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Wallbox.Model;
+using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Wallbox.Tests;
@@ -8,8 +8,7 @@ public class WallboxChargerPollTests
 {
     private static WallboxCharger CreateCharger()
     {
-        var httpClientFactory = new TestHttpClientFactory();
-        return new WallboxCharger(httpClientFactory, NullLogger<WallboxCharger>.Instance);
+        return TestCharger.CreateWithoutCloud();
     }
 
     // Connection
@@ -494,11 +493,5 @@ public class WallboxChargerPollTests
         // Assert
         Assert.Equal("5.6.0", charger.SoftwareVersion);
         Assert.Null(charger.AvailableSoftwareUpdate);
-    }
-
-
-    private class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
     }
 }

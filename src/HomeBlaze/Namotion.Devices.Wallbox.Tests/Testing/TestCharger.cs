@@ -30,6 +30,13 @@ internal static class TestCharger
         new(new StubHttpClientFactory(handler), "user@example.com", "password");
 
     /// <summary>
+    /// Creates a charger without a client, for a test that sets its values directly. A request fails.
+    /// </summary>
+    public static WallboxCharger CreateWithoutCloud() =>
+        new(new StubHttpClientFactory(new StubHandler(string (request) => throw new InvalidOperationException($"Unexpected request to {request.RequestUri}."))),
+            NullLogger<WallboxCharger>.Instance);
+
+    /// <summary>
     /// Creates a charger whose cloud answers with the given functions. A command is answered with an empty object by default.
     /// </summary>
     public static (WallboxCharger Charger, StubHandler Handler) Create(
