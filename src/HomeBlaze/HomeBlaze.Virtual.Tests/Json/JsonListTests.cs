@@ -272,7 +272,7 @@ public class JsonListTests
         Answer("""{"channels":[{"id":1,"snr":"x"},{"id":2,"snr":3},{"id":15,"snr":"x"}]}""");
 
         // Assert
-        Assert.Equal([$"Channels[*]/Snr: {error} (2 items)"], List.GetMessages());
+        Assert.Equal<string>([$"Channels[*]/Snr: {error} (2 items)"], List.GetMessages());
         Assert.Equal(3m, Read("/Test/Channels[2]/Snr"));
         Assert.Null(Read("/Test/Channels[1]/Snr"));
     }
@@ -300,7 +300,7 @@ public class JsonListTests
         Answer("""{"channels":[{"id":1,"snr":40},{"snr":38}]}""");
 
         // Assert
-        Assert.Equal(["Channels: 1 item without a usable key"], List.GetMessages());
+        Assert.Equal<string>(["Channels: 1 item without a usable key"], List.GetMessages());
         Assert.Equal(["1"], Children().Keys);
     }
 

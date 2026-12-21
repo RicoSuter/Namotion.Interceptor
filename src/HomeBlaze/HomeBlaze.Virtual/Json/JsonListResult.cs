@@ -1,23 +1,22 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 
 namespace HomeBlaze.Virtual.Json;
 
 /// <summary>What the query of a list gives for one answer.</summary>
-/// <param name="Items">The items in answer order, default when the answer has no list.</param>
-/// <param name="ItemsByKey">The items by key, null when the answer has no list.</param>
-/// <param name="Error">Why the answer has no list, or null.</param>
-/// <param name="Skipped">Which items were skipped, or null.</param>
-/// <param name="ItemErrors">One line per item entry that has an error in any item, in item entry order.</param>
-internal sealed record JsonListResult(
-    ImmutableArray<JsonListItemResult> Items,
-    IReadOnlyDictionary<string, JsonListItemResult>? ItemsByKey,
-    string? Error,
-    string? Skipped,
-    ImmutableArray<string> ItemErrors)
+/// <param name="Items">
+/// The results of the item entries by key, in answer order, each indexed like the item entries of the list; null when the
+/// answer has no list. Never changed.
+/// </param>
+/// <param name="Messages">
+/// Why the answer has no list, which items were skipped and the errors of the item entries, each with the path of the list.
+/// </param>
+internal sealed record JsonListResult(OrderedDictionary<string, ImmutableArray<JsonEntryResult>>? Items, ImmutableArray<string> Messages)
 {
-    /// <summary>The result without an answer: no list, no error and nothing skipped.</summary>
-    public static readonly JsonListResult Empty = new(default, null, null, null, []);
+    /// <summary>The result without an answer: no list and no messages.</summary>
+    public static readonly JsonListResult Empty = new(null, []);
 
     /// <summary>Whether the answer has a list, which then sets the keys of the children.</summary>
-    public bool IsList => !Items.IsDefault;
+    [MemberNotNullWhen(true, nameof(Items))]
+    public bool IsList => Items is not null;
 }

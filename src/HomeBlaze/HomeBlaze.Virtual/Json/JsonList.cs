@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using HomeBlaze.Virtual.Http;
 using HomeBlaze.Virtual.Runtime;
@@ -70,20 +71,18 @@ internal sealed class JsonList
         using var read = JsonListRead.Read(document, _query, _key);
         if (read.Error is { } error)
         {
-            return new JsonListResult(default, null, error, null, []);
+            return new JsonListResult(null, [$"{Path}: {error}"]);
         }
 
-        var items = ImmutableArray.CreateBuilder<JsonListItemResult>(read.Items!.Count);
-        var itemsByKey = new Dictionary<string, JsonListItemResult>(read.Items.Count, StringComparer.Ordinal);
+        var items = new OrderedDictionary<string, ImmutableArray<JsonEntryResult>>(read.Items!.Count, StringComparer.Ordinal);
         var itemErrors = new JsonListItemErrors(_itemEntries.Length);
         foreach (var (itemKey, element) in read.Items)
         {
-            var item = new JsonListItemResult(itemKey, EvaluateItem(element, itemErrors));
-            items.Add(item);
-            itemsByKey.Add(itemKey, item);
+            items.Add(itemKey, EvaluateItem(element, itemErrors));
         }
 
-        return new JsonListResult(items.MoveToImmutable(), itemsByKey, null, read.Skipped, itemErrors.Describe(Path, _itemEntries));
+        var errorLines = itemErrors.Describe(Path, _itemEntries);
+        return new JsonListResult(items, read.Skipped is { } skipped ? [$"{Path}: {skipped}", .. errorLines] : errorLines);
     }
 
     /// <summary>
@@ -96,7 +95,7 @@ internal sealed class JsonList
         _kept = result;
         foreach (var (key, item) in _map)
         {
-            var values = result.IsList && result.ItemsByKey!.TryGetValue(key, out var itemResult) ? itemResult.Values : default;
+            var values = result.IsList && result.Items.TryGetValue(key, out var itemValues) ? itemValues : default;
             var entries = item.Entries;
             for (var index = 0; index < entries.Length; index++)
             {
@@ -135,10 +134,10 @@ internal sealed class JsonList
                 return;
             }
 
-            var newChildren = new Dictionary<string, VirtualNode>(result.Items.Length, StringComparer.Ordinal);
-            foreach (var item in result.Items)
+            var newChildren = new Dictionary<string, VirtualNode>(result.Items.Count, StringComparer.Ordinal);
+            foreach (var (itemKey, values) in result.Items)
             {
-                newChildren.Add(item.Key, children.TryGetValue(item.Key, out var existing) ? existing : CreateNode(item));
+                newChildren.Add(itemKey, children.TryGetValue(itemKey, out var existing) ? existing : CreateNode(itemKey, values));
             }
 
             _property.Assign(newChildren);
@@ -146,59 +145,39 @@ internal sealed class JsonList
         }
     }
 
-    /// <summary>The errors and skipped items of the last result that was kept, then those of the item entries. Only under the polling lock.</summary>
-    public IEnumerable<string> GetMessages() => DescribeMessages(_kept);
-
-    // Takes the result as an argument, as an iterator reads fields only when it is enumerated, maybe after the lock.
-    private IEnumerable<string> DescribeMessages(JsonListResult kept)
-    {
-        if (kept.Error is { } error)
-        {
-            yield return $"{Path}: {error}";
-        }
-
-        if (kept.Skipped is { } skipped)
-        {
-            yield return $"{Path}: {skipped}";
-        }
-
-        foreach (var itemError in kept.ItemErrors)
-        {
-            yield return itemError;
-        }
-    }
+    /// <summary>The messages of the last result that was kept. Only under the polling lock.</summary>
+    public ImmutableArray<string> GetMessages() => _kept.Messages;
 
     private ImmutableArray<JsonEntryResult> EvaluateItem(JsonElement element, JsonListItemErrors itemErrors)
     {
-        var values = ImmutableArray.CreateBuilder<JsonEntryResult>(_itemEntries.Length);
-        for (var index = 0; index < _itemEntries.Length; index++)
+        var values = new JsonEntryResult[_itemEntries.Length];
+        for (var index = 0; index < values.Length; index++)
         {
             var itemEntry = _itemEntries[index];
             if (itemEntry.Query.TryEvaluate(element, itemEntry.DataType, out var value, out var error))
             {
-                values.Add(value is null ? JsonEntryResult.Empty : new JsonEntryResult(value, null));
+                values[index] = value is null ? JsonEntryResult.Empty : new JsonEntryResult(value, null);
             }
             else
             {
                 itemErrors.Add(index, error);
-                values.Add(new JsonEntryResult(null, error));
+                values[index] = new JsonEntryResult(null, error);
             }
         }
 
-        return values.MoveToImmutable();
+        return ImmutableCollectionsMarshal.AsImmutableArray(values);
     }
 
-    private static bool HasKeys(IReadOnlyDictionary<string, VirtualNode> children, ImmutableArray<JsonListItemResult> items)
+    private static bool HasKeys(IReadOnlyDictionary<string, VirtualNode> children, OrderedDictionary<string, ImmutableArray<JsonEntryResult>> items)
     {
-        // The keys of a result are distinct.
-        if (children.Count != items.Length)
+        if (children.Count != items.Count)
         {
             return false;
         }
 
-        foreach (var item in items)
+        foreach (var key in items.Keys)
         {
-            if (!children.ContainsKey(item.Key))
+            if (!children.ContainsKey(key))
             {
                 return false;
             }
@@ -242,5 +221,6 @@ internal sealed class JsonList
         _map = builder.ToImmutable();
     }
 
-    private VirtualNode CreateNode(JsonListItemResult item) => _createNode(new JsonListItem(item.Key, Source, _itemEntries, item.Values));
+    private VirtualNode CreateNode(string key, ImmutableArray<JsonEntryResult> values) =>
+        _createNode(new JsonListItem(key, Source, _itemEntries, values));
 }
