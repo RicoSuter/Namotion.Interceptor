@@ -1,6 +1,6 @@
 using Namotion.Interceptor.Attributes;
 
-namespace HomeBlaze.OpcUa.Tests;
+namespace HomeBlaze.OpcUa.Tests.Models;
 
 /// <summary>
 /// The graph node the wrappers hang off. Assigning one of these properties puts the wrapper into the

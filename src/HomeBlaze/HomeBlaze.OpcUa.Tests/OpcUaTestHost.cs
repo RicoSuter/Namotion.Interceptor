@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.OpcUa.Tests.Models;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Messaging;
 using Microsoft.Extensions.Configuration;
@@ -29,7 +30,6 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
     private readonly IHost _host;
     private readonly ServiceProvider _serializerServices;
     private readonly string _dataDirectory;
-    private readonly string _rootConfigurationPath;
     private bool _hostStopped;
 
     private OpcUaTestHost(IHost host, ServiceProvider serializerServices, string dataDirectory)
@@ -37,7 +37,6 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
         _host = host;
         _serializerServices = serializerServices;
         _dataDirectory = dataDirectory;
-        _rootConfigurationPath = GetRootConfigurationPath(dataDirectory);
     }
 
     public required IInterceptorSubjectContext Context { get; init; }
@@ -79,29 +78,6 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
     }
 
     /// <summary>
-    /// Faults <see cref="RootManager.RootLoaded"/> the way the application can: by running the manager
-    /// over a configuration file that is not there.
-    /// </summary>
-    public async Task FailRootLoadAsync()
-    {
-        File.Delete(_rootConfigurationPath);
-
-        // Whether the manager's own start surfaces the failure depends on the runtime, so either await
-        // may be the one that throws.
-        try
-        {
-            await RootManager.StartAsync(CancellationToken.None);
-            await RootManager.RootLoaded;
-        }
-        catch (FileNotFoundException)
-        {
-            return;
-        }
-
-        throw new InvalidOperationException("The root load did not fault on the missing configuration file.");
-    }
-
-    /// <summary>
     /// A client whose diagnostics sample can be made fast enough to observe. Null takes
     /// <see cref="DiagnosticsSampleInterval"/>.
     /// </summary>
@@ -123,7 +99,8 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
     /// <summary>
     /// A server whose address is deliberately not the 4840 default unless a test passes its own: the
     /// OPC UA integration suite hardcodes that port, and a stray listener there fails that suite in a way
-    /// that looks like everything except a port conflict. Null takes <see cref="DiagnosticsSampleInterval"/>.
+    /// that looks like everything except a port conflict. Null takes <see cref="DiagnosticsSampleInterval"/>,
+    /// and a start without a <paramref name="rootLoadWaitTimeout"/> waits for the root without limit.
     /// </summary>
     public OpcUaServer CreateServer(
         string path,
@@ -132,12 +109,13 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
         TimeSpan? rootLoadWaitTimeout = null,
         string baseAddress = "opc.tcp://127.0.0.1:14842/")
     {
-        return new OpcUaServer(RootManager, PathResolver, NullLogger<OpcUaServer>.Instance, rootLoadWaitTimeout)
+        return new OpcUaServer(RootManager, PathResolver, NullLogger<OpcUaServer>.Instance)
         {
             Name = "Test server",
             Path = path,
             IsEnabled = isEnabled,
             BaseAddress = baseAddress,
+            RootLoadWaitTimeout = rootLoadWaitTimeout ?? Timeout.InfiniteTimeSpan,
             DiagnosticsSampleInterval = diagnosticsSampleInterval ?? DiagnosticsSampleInterval
         };
     }
@@ -217,7 +195,6 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
     {
         // Before the host stop: anything still armed on the seam would hold or fail a write the
         // shutdown is waiting for.
-        WriteSeam.ArmBeforeWrite(null);
         WriteSeam.ArmAfterWrite(null);
 
         await StopHostAsync();

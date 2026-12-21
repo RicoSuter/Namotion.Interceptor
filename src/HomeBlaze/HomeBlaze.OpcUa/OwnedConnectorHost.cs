@@ -154,19 +154,30 @@ internal sealed class OwnedConnectorHost<TService>
     }
 
     /// <summary>
-    /// Applies a configuration edit by stopping the instance and starting a new one from the edited
-    /// configuration.
+    /// Applies a configuration edit by stopping the instance and, while the wrapper is enabled and runs,
+    /// starting a new one from the edited configuration.
     /// </summary>
     public async Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
-        await StopAsync(cancellationToken);
-
-        // Guarded here as in StartRunAsync rather than left to the caller: without it an edit that
-        // disables the wrapper stops it and starts it again in the same call. An edit landing while the
-        // wrapper itself stops leaves it stopped rather than reporting that nothing could start.
-        if (_owner.IsEnabled && Volatile.Read(ref _run) is { IsCancellationRequested: false })
+        if (!await TryEnterGateAsync(cancellationToken))
         {
-            await StartAsync(cancellationToken);
+            return;
+        }
+
+        try
+        {
+            await StopAndReportAsync(cancellationToken);
+
+            // Read under the gate the stop above holds: a stop request that lands after this read then
+            // runs behind the start and stops it, instead of being undone by it.
+            if (_owner.IsEnabled && _run is { IsCancellationRequested: false })
+            {
+                await StartInstanceAsync(cancellationToken);
+            }
+        }
+        finally
+        {
+            ReleaseGate();
         }
     }
 
@@ -196,22 +207,31 @@ internal sealed class OwnedConnectorHost<TService>
 
         try
         {
-            if (_instance is not null)
-            {
-                CommitStatus(ServiceStatus.Stopping, message: null);
-                await StopInstanceAsync(cancellationToken);
-                _logger.LogInformation("{Service} stopped", _owner.LogName);
-            }
-
-            // Also with nothing running: a wrapper whose start failed sits at Error, and a stop is what
-            // takes it out of there.
-            _owner.DropInstanceState();
-            ReportStopped();
+            await StopAndReportAsync(cancellationToken);
         }
         finally
         {
             ReleaseGate();
         }
+    }
+
+    /// <summary>
+    /// Stops the running instance, if any, and reports the wrapper stopped. Must be called with
+    /// <see cref="_gate"/> held.
+    /// </summary>
+    private async Task StopAndReportAsync(CancellationToken cancellationToken)
+    {
+        if (_instance is not null)
+        {
+            CommitStatus(ServiceStatus.Stopping, message: null);
+            await StopInstanceAsync(cancellationToken);
+            _logger.LogInformation("{Service} stopped", _owner.LogName);
+        }
+
+        // Also with nothing running: a wrapper whose start failed sits at Error, and a stop is what
+        // takes it out of there.
+        _owner.DropInstanceState();
+        ReportStopped();
     }
 
     /// <summary>Creates and starts an instance, unless one is running. Must be called with <see cref="_gate"/> held.</summary>
