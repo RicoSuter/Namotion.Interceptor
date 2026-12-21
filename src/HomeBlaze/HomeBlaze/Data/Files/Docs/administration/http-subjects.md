@@ -128,7 +128,7 @@ A list turns a JSON array into one nested subject per item, keyed by a field of 
 | `json` | A query on the answer of the source that returns a list |
 | `source` | The name of the source, as for a JSON entry |
 | `key` | A query on an item that gives its key, usually a field name. The result must be text or a number; a number becomes its invariant text, `1` and not `1.0` |
-| `items` | The entries of every item: JSON entries without `source`, whose query reads the item, and expressions, where `./` is the subject of the item |
+| `items` | The entries of every item: JSON entries without `source`, whose query reads the item, and expressions, where `./` is the subject of the item and `../` the subject that holds the list |
 
 The values of an item have paths such as `Downstream/Channels[1]/Snr`, which always means the item with the key 1, so its history stays with it.
 
