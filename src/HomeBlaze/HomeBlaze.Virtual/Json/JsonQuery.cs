@@ -39,17 +39,27 @@ internal sealed class JsonQuery
         }
     }
 
+    /// <summary>Evaluates the query on the document and returns the raw result, which the caller disposes. False when the query could not be applied.</summary>
+    public bool TryTransform(JsonElement document, [NotNullWhen(true)] out JsonDocument? result)
+    {
+        try
+        {
+            result = _transformer.Transform(document);
+            return true;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            result = null;
+            return false;
+        }
+    }
+
     /// <summary>Evaluates the query on the document and converts the result. Never throws. A null result is no value and no error.</summary>
     public bool TryEvaluate(JsonElement document, VirtualDataType dataType, out object? value, [NotNullWhen(false)] out string? error)
     {
         value = null;
 
-        JsonDocument result;
-        try
-        {
-            result = _transformer.Transform(document);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
+        if (!TryTransform(document, out var result))
         {
             error = "The query could not be applied to the answer.";
             return false;
