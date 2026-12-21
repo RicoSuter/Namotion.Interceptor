@@ -155,6 +155,34 @@ public class WallboxChargerStateWriteTests
         await AsyncTestHelpers.WaitUntilAsync(() => charger is { ChargerStatus: WallboxChargerStatus.Paused, IsPaused: true });
     }
 
+    [Fact]
+    public async Task WhenAnObserverHoldsTheLockOfTheChargerWhileItWaitsForACommand_ThenTheCommandCompletes()
+    {
+        // Arrange: with a context, a read of a property of the charger takes its lock.
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":182}"""));
+        var subject = (IInterceptorSubject)charger;
+        _ = subject.Context;
+        bool? hasCompleted = null;
+        charger.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(WallboxCharger.Name))
+            {
+                // Bounded, so that the lock is released also when the command waits for it.
+                lock (subject.SyncRoot)
+                {
+                    hasCompleted = charger.PauseChargingAsync(CancellationToken.None).Wait(TestTimeouts.Default);
+                }
+            }
+        };
+
+        // Act
+        await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => charger.Name = "Garage", "holder of the lock");
+
+        // Assert
+        Assert.True(hasCompleted);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger is { ChargerStatus: WallboxChargerStatus.Paused, IsPaused: true });
+    }
+
     [Theory]
     [InlineData("pause", 194)]
     [InlineData("current", 194)]

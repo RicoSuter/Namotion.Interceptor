@@ -9,6 +9,7 @@ using HomeBlaze.Abstractions.Sensors;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Wallbox.Model;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 
@@ -46,9 +47,10 @@ public partial class WallboxCharger : BackgroundService,
     // touched only there.
     private readonly StateWriteQueue _stateWrites;
 
-    // Counts the changes of the serial number. A request reads it before the number, so that a status that was requested for a former number
-    // has an earlier count and is dropped.
-    private long _generation;
+    // The serial number with the count of its changes, so that a status that was requested for a former number has an earlier count and is
+    // dropped. The requests read it instead of SerialNumber, which takes the lock of the subject that a caller can hold while it waits for a
+    // command.
+    private volatile ConfiguredCharger _configuredCharger = new(0, string.Empty);
 
     private WallboxClient? _client;
     private DateTimeOffset _lastSessionsRetrieval = DateTimeOffset.MinValue;
@@ -355,12 +357,12 @@ public partial class WallboxCharger : BackgroundService,
     private async Task SendCommandAsync(Func<WallboxClient, string, Task> send, CancellationToken cancellationToken)
     {
         // The caller can have decided the command for the former charger a moment ago, and cannot know that the number has changed since then.
-        var charger = GetConfiguredCharger();
+        var charger = _configuredCharger;
         ThrowIfNotAnswered(charger);
 
         await RunRequestAsync(async () =>
         {
-            if (charger.SerialNumber != SerialNumber)
+            if (charger.SerialNumber != _configuredCharger.SerialNumber)
             {
                 throw new InvalidOperationException($"The command was not sent, because it was for the charger {charger.SerialNumber} and another one is configured now.");
             }
@@ -394,18 +396,11 @@ public partial class WallboxCharger : BackgroundService,
         _ = Task.Run(_stateWrites.Drain, CancellationToken.None);
     }
 
-    // The generation first, see its field.
-    private ConfiguredCharger GetConfiguredCharger()
-    {
-        var generation = Volatile.Read(ref _generation);
-        return new ConfiguredCharger(generation, SerialNumber);
-    }
-
-    // The generation is also compared with the current one, because the write that clears the answered charger after a change of the serial
+    // The charger is also compared with the configured one, because the write that clears the answered charger after a change of the serial
     // number can still be queued.
     private void ThrowIfNotAnswered(ConfiguredCharger charger)
     {
-        if (charger.Generation != Volatile.Read(ref _generation) || _answeredCharger != charger)
+        if (charger != _configuredCharger || _answeredCharger != charger)
         {
             throw new InvalidOperationException($"The command was not sent, because the charger {charger.SerialNumber} has not answered yet.");
         }
@@ -704,7 +699,7 @@ public partial class WallboxCharger : BackgroundService,
         var applied = new TaskCompletionSource<ChargerStatusResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
         await RunRequestAsync(async () =>
         {
-            var charger = GetConfiguredCharger();
+            var charger = _configuredCharger;
             serialNumber = charger.SerialNumber;
             await ReadStatusAsync(client, charger, applied, cancellationToken);
         }, cancellationToken);
@@ -734,7 +729,7 @@ public partial class WallboxCharger : BackgroundService,
     private void WriteStatus(
         ConfiguredCharger charger, DateTimeOffset requestedAt, ChargerStatusResponse status, TaskCompletionSource<ChargerStatusResponse?>? applied)
     {
-        if (charger.Generation != Volatile.Read(ref _generation))
+        if (charger.Generation != _configuredCharger.Generation)
         {
             applied?.SetResult(null);
             return;
@@ -848,11 +843,18 @@ public partial class WallboxCharger : BackgroundService,
     // Setting the same number changes nothing, also in a context without an equality check.
     partial void OnSerialNumberChanging(ref string newValue, ref bool cancel) => cancel = newValue == SerialNumber;
 
-    // After the new number is written, so that a request that reads the new generation also reads the new number.
     partial void OnSerialNumberChanged(string newValue)
     {
-        var generation = Interlocked.Increment(ref _generation);
-        _stateWrites.Post(() => WriteSerialNumberChange(generation));
+        // Under the lock that the writes of the number take, so that concurrent changes count up in turn and the last one holds the number
+        // that was written last.
+        ConfiguredCharger charger;
+        lock (((IInterceptorSubject)this).SyncRoot)
+        {
+            charger = new ConfiguredCharger(_configuredCharger.Generation + 1, SerialNumber);
+            _configuredCharger = charger;
+        }
+
+        _stateWrites.Post(() => WriteSerialNumberChange(charger.Generation));
     }
 
     // A state write.
