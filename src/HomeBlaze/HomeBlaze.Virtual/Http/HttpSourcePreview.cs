@@ -80,14 +80,14 @@ public static class HttpSourcePreview
             return false;
         }
 
-        using var read = JsonListReader.Read(answer.Root!.Value, parsedQuery, parsedKey);
+        using var read = JsonListRead.Read(answer.Root!.Value, parsedQuery, parsedKey);
         if (read.Error is { } readError)
         {
             error = readError;
             return false;
         }
 
-        preview = new HttpListPreview([.. read.Items.Select(item => item.Key)], read.DescribeSkipped());
+        preview = new HttpListPreview(read.Items!.Keys.ToArray(), read.Skipped);
         return true;
     }
 
@@ -110,20 +110,20 @@ public static class HttpSourcePreview
             return false;
         }
 
-        using var read = JsonListReader.Read(answer.Root!.Value, parsedQuery, parsedKey);
+        using var read = JsonListRead.Read(answer.Root!.Value, parsedQuery, parsedKey);
         if (read.Error is { } readError)
         {
             text = readError;
             return false;
         }
 
-        if (read.Items.IsDefaultOrEmpty)
+        if (read.Items!.Count == 0)
         {
             text = "The list has no usable item.";
             return false;
         }
 
-        return EvaluateOn(read.Items[0].Value, itemQuery, dataType, out text);
+        return EvaluateOn(read.Items.GetAt(0).Value, itemQuery, dataType, out text);
     }
 
     private static bool TryParseListQueries(

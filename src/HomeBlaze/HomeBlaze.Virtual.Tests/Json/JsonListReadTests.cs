@@ -3,7 +3,7 @@ using HomeBlaze.Virtual.Json;
 
 namespace HomeBlaze.Virtual.Tests.Json;
 
-public class JsonListReaderTests
+public class JsonListReadTests
 {
     [Fact]
     public void WhenTheItemsHaveKeys_ThenTheyAreReadInOrder()
@@ -13,8 +13,8 @@ public class JsonListReaderTests
 
         // Assert
         Assert.Null(read.Error);
-        Assert.Equal(["3", "1"], read.Items.Select(item => item.Key));
-        Assert.Null(read.DescribeSkipped());
+        Assert.Equal(["3", "1"], read.Items!.Keys);
+        Assert.Null(read.Skipped);
     }
 
     [Theory]
@@ -34,7 +34,7 @@ public class JsonListReaderTests
 
         // Assert
         Assert.Null(read.Error);
-        Assert.Equal(expected, Assert.Single(read.Items).Key);
+        Assert.Equal(expected, Assert.Single(read.Items!).Key);
     }
 
     [Fact]
@@ -44,14 +44,14 @@ public class JsonListReaderTests
         var json = JsonDocument.Parse("""{"c":[{"id":3,"v":"a"},{"id":1,"v":"b"}]}""");
         Assert.True(JsonQuery.TryParse("c", out var query, out _));
         Assert.True(JsonQuery.TryParse("id", out var key, out _));
-        using var read = JsonListReader.Read(json.RootElement, query, key);
+        using var read = JsonListRead.Read(json.RootElement, query, key);
 
         // Act
         json.Dispose();
 
         // Assert
-        Assert.Equal(["3", "1"], read.Items.Select(item => item.Key));
-        Assert.Equal("b", read.Items[1].Value.GetProperty("v").GetString());
+        Assert.Equal(["3", "1"], read.Items!.Keys);
+        Assert.Equal("b", read.Items["1"].GetProperty("v").GetString());
     }
 
     [Fact]
@@ -61,8 +61,8 @@ public class JsonListReaderTests
         using var read = Read("""{"c":[{"id":1e40}]}""", "c", "id");
 
         // Assert
-        Assert.Empty(read.Items);
-        Assert.Equal(1, read.WithoutKey);
+        Assert.Empty(read.Items!);
+        Assert.Equal("1 item without a usable key", read.Skipped);
     }
 
     [Theory]
@@ -88,9 +88,8 @@ public class JsonListReaderTests
 
         // Assert
         Assert.Null(read.Error);
-        Assert.Empty(read.Items);
-        Assert.Equal(1, read.WithoutKey);
-        Assert.Equal("1 item without a usable key", read.DescribeSkipped());
+        Assert.Empty(read.Items!);
+        Assert.Equal("1 item without a usable key", read.Skipped);
     }
 
     [Fact]
@@ -100,10 +99,9 @@ public class JsonListReaderTests
         using var read = Read("""{"c":[{"id":1,"v":"a"},{"id":1,"v":"b"}]}""", "c", "id");
 
         // Assert
-        var item = Assert.Single(read.Items);
+        var item = Assert.Single(read.Items!);
         Assert.Equal("a", item.Value.GetProperty("v").GetString());
-        Assert.Equal(1, read.Duplicates);
-        Assert.Equal("1 item with a key used before", read.DescribeSkipped());
+        Assert.Equal("1 item with a key used before", read.Skipped);
     }
 
     [Fact]
@@ -116,9 +114,8 @@ public class JsonListReaderTests
         using var read = Read($$"""{"c":[{{items}}]}""", "c", "id");
 
         // Assert
-        Assert.Equal(500, read.Items.Length);
-        Assert.Equal(2, read.OverLimit);
-        Assert.Equal("2 items over the limit of 500", read.DescribeSkipped());
+        Assert.Equal(500, read.Items!.Count);
+        Assert.Equal("2 items over the limit of 500", read.Skipped);
     }
 
     [Fact]
@@ -128,7 +125,7 @@ public class JsonListReaderTests
         using var read = Read("""{"c":[{"id":1},{"id":1},{},{}]}""", "c", "id");
 
         // Assert
-        Assert.Equal("2 items without a usable key, 1 item with a key used before", read.DescribeSkipped());
+        Assert.Equal("2 items without a usable key, 1 item with a key used before", read.Skipped);
     }
 
     [Theory]
@@ -144,7 +141,7 @@ public class JsonListReaderTests
 
         // Assert
         Assert.Equal(expected, read.Error);
-        Assert.True(read.Items.IsDefault);
+        Assert.Null(read.Items);
     }
 
     [Fact]
@@ -155,7 +152,7 @@ public class JsonListReaderTests
 
         // Assert
         Assert.Null(read.Error);
-        Assert.False(read.Items.IsDefault);
+        Assert.NotNull(read.Items);
         Assert.Empty(read.Items);
     }
 
@@ -164,6 +161,6 @@ public class JsonListReaderTests
         Assert.True(JsonQuery.TryParse(query, out var parsedQuery, out _));
         Assert.True(JsonQuery.TryParse(key, out var parsedKey, out _));
         using var json = JsonDocument.Parse(document);
-        return JsonListReader.Read(json.RootElement, parsedQuery, parsedKey);
+        return JsonListRead.Read(json.RootElement, parsedQuery, parsedKey);
     }
 }

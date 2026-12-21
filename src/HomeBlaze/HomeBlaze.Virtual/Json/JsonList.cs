@@ -67,14 +67,14 @@ internal sealed class JsonList
     /// </summary>
     public JsonListResult Evaluate(JsonElement document)
     {
-        using var read = JsonListReader.Read(document, _query, _key);
+        using var read = JsonListRead.Read(document, _query, _key);
         if (read.Error is { } error)
         {
             return new JsonListResult(default, null, error, null, []);
         }
 
-        var items = ImmutableArray.CreateBuilder<JsonListItemResult>(read.Items.Length);
-        var itemsByKey = new Dictionary<string, JsonListItemResult>(read.Items.Length, StringComparer.Ordinal);
+        var items = ImmutableArray.CreateBuilder<JsonListItemResult>(read.Items!.Count);
+        var itemsByKey = new Dictionary<string, JsonListItemResult>(read.Items.Count, StringComparer.Ordinal);
         var itemErrors = new JsonListItemErrors(_itemEntries.Length);
         foreach (var (itemKey, element) in read.Items)
         {
@@ -83,7 +83,7 @@ internal sealed class JsonList
             itemsByKey.Add(itemKey, item);
         }
 
-        return new JsonListResult(items.MoveToImmutable(), itemsByKey, null, read.DescribeSkipped(), itemErrors.Describe(Path, _itemEntries));
+        return new JsonListResult(items.MoveToImmutable(), itemsByKey, null, read.Skipped, itemErrors.Describe(Path, _itemEntries));
     }
 
     /// <summary>
