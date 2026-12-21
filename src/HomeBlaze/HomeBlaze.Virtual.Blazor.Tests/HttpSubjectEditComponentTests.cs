@@ -17,6 +17,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
 {
     private const string Url = "http://meter.local/status";
     private const string Answer = """{"meter":{"power":57},"note":"<b>bold</b>"}""";
+    private const string ModemAnswer = """{"channels":[{"channelId":1,"snr":40},{"channelId":15,"snr":38}]}""";
 
     private readonly BunitContext _context = new();
     private readonly HttpSubject _subject;
@@ -366,5 +367,121 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Assert
         Assert.Equal("Source modem: The URL must be an absolute http or https URL.", text);
         Assert.Equal("modem", editor.Find("[data-testid=http-source-name]").GetAttribute("value"));
+    }
+
+    private static VirtualProperty List(params (string Name, VirtualProperty Item)[] items) => new()
+    {
+        Json = "channels",
+        Source = "meter",
+        Key = "channelId",
+        Items = items.ToDictionary(item => item.Name, item => item.Item)
+    };
+
+    [Fact]
+    public async Task WhenAListIsAddedFetchedAndSaved_ThenTheSubjectHasTheList()
+    {
+        // Arrange
+        var editor = Render((_, _) => Task.FromResult(new HttpSourceAnswer(JsonElement.Parse(ModemAnswer))));
+        await editor.Find("[data-testid=http-add-source]").ClickAsync();
+        await editor.Find("[data-testid=http-source-url]").InputAsync(Url);
+
+        // Act
+        await editor.Find("[data-testid=virtual-add-list]").ClickAsync();
+        var addTarget = editor.Find("[data-testid=virtual-add-target]").TextContent;
+        await editor.Find("[data-testid=http-json-query]").InputAsync("channels");
+        await editor.Find("[data-testid=http-list-key]").InputAsync("channelId");
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+        var listPreview = editor.Find("[data-testid=http-list-preview]").TextContent;
+        await editor.Find("[data-testid='virtual-entry-List[*]/Value'] > .mud-treeview-item-content").ClickAsync();
+        var hasItemSourceSelect = editor.FindAll("[data-testid=http-json-source]").Count > 0;
+        await editor.Find("[data-testid=http-json-query]").InputAsync("snr");
+        var itemPreview = editor.Find("[data-testid=http-json-value]").TextContent;
+        var isValid = editor.Instance.IsValid;
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal("New properties go into the items of List, subjects and lists into the subject", addTarget);
+        Assert.Contains("2 items: 1, 15", listPreview);
+        Assert.False(hasItemSourceSelect);
+        Assert.Equal("Value: 40", itemPreview);
+        Assert.True(isValid);
+        var list = _subject.Properties!["List"];
+        Assert.Equal("channels", list.Json);
+        Assert.Equal("Source", list.Source);
+        Assert.Equal("channelId", list.Key);
+        var (itemName, item) = Assert.Single(list.Items!);
+        Assert.Equal("Value", itemName);
+        Assert.Equal("snr", item.Json);
+        Assert.Null(item.Source);
+    }
+
+    [Fact]
+    public async Task WhenAListFindsMoreThanTenKeysAndSkipsItems_ThenThePreviewShowsTheFirstTenAndWhatWasSkipped()
+    {
+        // Arrange
+        var channels = string.Join(",", Enumerable.Range(1, 12).Select(id => $$"""{"channelId":{{id}}}""").Append("""{"channelId":"a/b"}"""));
+        UseMeter(("Channels", List(("Snr", new VirtualProperty { Json = "snr", DataType = VirtualDataType.Number }))));
+        var editor = Render((_, _) => Task.FromResult(new HttpSourceAnswer(JsonElement.Parse($$"""{"channels":[{{channels}}]}"""))));
+        await editor.Find("[data-testid=virtual-entry-Channels] > .mud-treeview-item-content").ClickAsync();
+
+        // Act
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+
+        // Assert
+        var preview = editor.Find("[data-testid=http-list-preview]").TextContent;
+        Assert.StartsWith("12 items: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, ...", preview);
+        Assert.Contains("1 item without a usable key", preview);
+    }
+
+    [Fact]
+    public async Task WhenTheKeyOfAListIsNotAValidQuery_ThenThePreviewShowsTheError()
+    {
+        // Arrange
+        UseMeter(("Channels", List(("Snr", new VirtualProperty { Json = "snr", DataType = VirtualDataType.Number }))));
+        var editor = Render((_, _) => Task.FromResult(new HttpSourceAnswer(JsonElement.Parse(ModemAnswer))));
+        await editor.Find("[data-testid=virtual-entry-Channels] > .mud-treeview-item-content").ClickAsync();
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+
+        // Act
+        await editor.Find("[data-testid=http-list-key]").InputAsync("channelId[");
+
+        // Assert
+        Assert.Empty(editor.FindAll("[data-testid=http-list-preview]"));
+        Assert.StartsWith("Key: ", editor.Find("[data-testid=http-json-error]").TextContent);
+    }
+
+    [Fact]
+    public async Task WhenAnItemEntryHasAnIssue_ThenItsRowShowsIt()
+    {
+        // Arrange
+        UseMeter(("Channels", List(("Snr", new VirtualProperty { Json = "snr[", DataType = VirtualDataType.Number }))));
+
+        // Act
+        var editor = Render();
+        await editor.Find("[data-testid='virtual-entry-Channels[*]/Snr'] > .mud-treeview-item-content").ClickAsync();
+
+        // Assert
+        Assert.False(editor.Instance.IsValid);
+        Assert.Contains("Channels[*]/Snr: ", editor.Find("[data-testid=virtual-errors]").TextContent);
+        Assert.NotEmpty(editor.FindAll("[data-testid='virtual-entry-Channels[*]/Snr'] > .mud-treeview-item-content .mud-error-text"));
+        Assert.Empty(editor.FindAll("[data-testid=virtual-entry-Channels] > .mud-treeview-item-content .mud-error-text"));
+        Assert.NotEmpty(editor.FindAll(".virtual-detail-column .mud-alert-text-error"));
+    }
+
+    [Fact]
+    public async Task WhenAnItemEntryIsSelected_ThenOnlyExpressionAndJsonAreOffered()
+    {
+        // Arrange
+        UseMeter(("Channels", List(("Snr", new VirtualProperty { Json = "snr", DataType = VirtualDataType.Number }))));
+        var editor = Render();
+
+        // Act
+        await editor.Find("[data-testid='virtual-entry-Channels[*]/Snr'] > .mud-treeview-item-content").ClickAsync();
+
+        // Assert
+        var kinds = editor.FindAll("[data-testid=virtual-source] .mud-toggle-item").Select(item => item.TextContent.Trim());
+        Assert.Equal(["Expression", "JSON"], kinds);
+        var captions = editor.FindAll(".virtual-detail-column .mud-typography-caption").Select(caption => string.Join(' ', caption.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+        Assert.Contains("A JMESPath query on one item of the list, such as snr.", captions);
     }
 }

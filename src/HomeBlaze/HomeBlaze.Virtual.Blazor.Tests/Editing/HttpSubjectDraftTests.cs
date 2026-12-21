@@ -371,7 +371,23 @@ public class HttpSubjectDraftTests
     }
 
     [Fact]
-    public void WhenAPropertyIsAddedWithAListSelected_ThenItIsAnItemExpression()
+    public void WhenAListIsAddedWithoutSources_ThenItsItemIsAJsonEntryWithoutSource()
+    {
+        // Arrange
+        var draft = CreateDraft(null, null);
+
+        // Act
+        var list = draft.Entries.AddList(null);
+
+        // Assert
+        Assert.Null(list.Source);
+        var item = Assert.Single(list.Properties);
+        Assert.Equal(VirtualEntryKind.Json, item.Kind);
+        Assert.Null(item.Source);
+    }
+
+    [Fact]
+    public void WhenAPropertyIsAddedWithAListSelected_ThenItIsAJsonItemEntryWithoutSource()
     {
         // Arrange
         var draft = CreateDraft(CreateDownstreamSources(), CreateListProperties());

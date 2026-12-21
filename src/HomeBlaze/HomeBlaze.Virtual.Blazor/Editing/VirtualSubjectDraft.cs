@@ -69,8 +69,8 @@ internal sealed class VirtualSubjectDraft
     }
 
     /// <summary>
-    /// Adds a property to the subject that holds <paramref name="selected"/>, or to the root: a JSON entry when there are
-    /// sources, otherwise an expression.
+    /// Adds a property to the list that <paramref name="selected"/> is or is in, as a JSON item entry without a source;
+    /// otherwise to the subject that holds it, or to the root: a JSON entry when there are sources, otherwise an expression.
     /// </summary>
     public VirtualEntryDraft AddProperty(VirtualEntryDraft? selected)
     {
@@ -107,7 +107,8 @@ internal sealed class VirtualSubjectDraft
             DataType = VirtualDataType.Number,
             IsState = true
         };
-        if (Sources is { Count: > 0 })
+        // An item entry reads its item, so it is a JSON entry without a source also while there are no sources.
+        if (Sources is { Count: > 0 } || owner?.Kind == VirtualEntryKind.List)
         {
             entry.SetKind(VirtualEntryKind.Json, Sources);
         }

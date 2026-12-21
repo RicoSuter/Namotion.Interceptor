@@ -11,6 +11,8 @@
 }
 
 @code {
+    private const int MaximumPreviewKeys = 10;
+
     private static readonly string DefaultIntervalText = HttpSource.DefaultInterval.TotalSeconds.ToString(CultureInfo.InvariantCulture);
 
     private readonly Dictionary<HttpSourceDraft, HttpSourceAnswer> _answers = [];
@@ -141,34 +143,50 @@
         }
     </text>;
 
+    // The fields of a JSON entry, of a list, which adds its key, or of an item entry of a list, which queries the item of
+    // the answer of the source of its list and so has no source of its own.
     private RenderFragment JsonFields => @<text>
         @if (_state?.SelectedEntry is { } entry)
         {
-            var source = _draft!.ResolveSource(entry);
-            <MudSelect T="HttpSourceDraft" Label="Source" Variant="Variant.Outlined" Value="@source" ToStringFunc="@(item => item?.Name)"
-                       ValueChanged="@((HttpSourceDraft? selected) => Edit(() => entry.Source = selected))" data-testid="http-json-source">
-                @foreach (var item in _draft.Sources)
-                {
-                    <MudSelectItem T="HttpSourceDraft" Value="@item">@item.Name</MudSelectItem>
-                }
-            </MudSelect>
+            var list = entry.Kind != VirtualEntryKind.List && entry.Parent is { Kind: VirtualEntryKind.List } parent ? parent : null;
+            var source = _draft!.ResolveSource(list ?? entry);
+            @if (list is null)
+            {
+                <MudSelect T="HttpSourceDraft" Label="Source" Variant="Variant.Outlined" Value="@source" ToStringFunc="@(item => item?.Name)"
+                           ValueChanged="@((HttpSourceDraft? selected) => Edit(() => entry.Source = selected))" data-testid="http-json-source">
+                    @foreach (var item in _draft.Sources)
+                    {
+                        <MudSelectItem T="HttpSourceDraft" Value="@item">@item.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
             <MudTextField T="string" Label="Query" Variant="Variant.Outlined" Value="@entry.Json" Immediate="true"
                           ValueChanged="@((string? query) => Edit(() => entry.Json = query))" data-testid="http-json-query" />
             <MudText Typo="Typo.caption">
                 A <MudLink Href="https://jmespath.org" Target="_blank" rel="noopener noreferrer" Typo="Typo.caption">JMESPath</MudLink>
-                query on the answer of the source, such as meter.power or channels[0].power.
+                @GetQueryText(entry, list)
             </MudText>
+            @if (entry.Kind == VirtualEntryKind.List)
+            {
+                <MudTextField T="string" Label="Key" Variant="Variant.Outlined" Value="@entry.Key" Immediate="true"
+                              HelperText="A JMESPath query on one item that gives its key, such as id. Each key names the subject of its item."
+                              ValueChanged="@((string? key) => Edit(() => entry.Key = key))" data-testid="http-list-key" />
+            }
             @if (source is not null)
             {
-                @if (GetPreview(source, entry) is { } preview)
+                @if (GetPreview(source, entry, list) is { } preview)
                 {
-                    @if (preview.IsValue)
+                    @if (!preview.IsValue)
                     {
-                        <MudText Typo="Typo.body2" data-testid="http-json-value">Value: @preview.Text</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Error" data-testid="http-json-error">@preview.Text</MudText>
+                    }
+                    else if (entry.Kind == VirtualEntryKind.List)
+                    {
+                        <MudText Typo="Typo.body2" data-testid="http-list-preview">@preview.Text</MudText>
                     }
                     else
                     {
-                        <MudText Typo="Typo.body2" Color="Color.Error" data-testid="http-json-error">@preview.Text</MudText>
+                        <MudText Typo="Typo.body2" data-testid="http-json-value">Value: @preview.Text</MudText>
                     }
                 }
                 @AnswerView(source)
@@ -278,26 +296,88 @@
         }
     }
 
-    // Null while there is nothing to show: no answer yet, a failed read, which the answer shows, or no query or data type.
-    private Preview? GetPreview(HttpSourceDraft source, VirtualEntryDraft entry)
+    // Null while there is nothing to show: no answer yet, a failed read, which the answer shows, or no query, key or data
+    // type. The list of an item entry is given, as its query and key find the item.
+    private Preview? GetPreview(HttpSourceDraft source, VirtualEntryDraft entry, VirtualEntryDraft? list)
     {
-        if (_answers.GetValueOrDefault(source) is not { Error: null } answer || entry.DataType is not { } dataType || string.IsNullOrWhiteSpace(entry.Json))
+        if (_answers.GetValueOrDefault(source) is not { Error: null } answer || string.IsNullOrWhiteSpace(entry.Json))
         {
             return null;
         }
 
-        if (_preview is not { } preview || !ReferenceEquals(preview.Answer, answer) || preview.Query != entry.Json || preview.DataType != dataType)
+        PreviewQuery query;
+        if (entry.Kind == VirtualEntryKind.List)
         {
-            var isValue = HttpSourcePreview.TryEvaluate(answer, entry.Json, dataType, out var text);
-            _preview = preview = new Preview(answer, entry.Json, dataType, isValue, text);
+            if (string.IsNullOrWhiteSpace(entry.Key))
+            {
+                return null;
+            }
+
+            query = new PreviewQuery(entry.Json, entry.Key, null, null);
+        }
+        else if (entry.DataType is not { } dataType || list is not null && (string.IsNullOrWhiteSpace(list.Json) || string.IsNullOrWhiteSpace(list.Key)))
+        {
+            return null;
+        }
+        else
+        {
+            query = list is null ? new PreviewQuery(entry.Json, null, null, dataType) : new PreviewQuery(list.Json!, list.Key, entry.Json, dataType);
+        }
+
+        if (_preview is not { } preview || !ReferenceEquals(preview.Answer, answer) || preview.Query != query)
+        {
+            var isValue = Evaluate(answer, query, out var text);
+            _preview = preview = new Preview(answer, query, isValue, text);
         }
 
         return preview;
     }
 
+    private static bool Evaluate(HttpSourceAnswer answer, PreviewQuery query, out string text)
+    {
+        switch (query)
+        {
+            case { Key: null, DataType: { } dataType }:
+                return HttpSourcePreview.TryEvaluate(answer, query.Query, dataType, out text);
+            case { Key: { } key, ItemQuery: { } itemQuery, DataType: { } dataType }:
+                return HttpSourcePreview.TryEvaluateItem(answer, query.Query, key, itemQuery, dataType, out text);
+            default:
+                var isList = HttpSourcePreview.TryEvaluateList(answer, query.Query, query.Key!, out var list, out var error);
+                text = isList ? GetListText(list!) : error!;
+                return isList;
+        }
+    }
+
+    // Such as "2 items: 1, 15", with the first keys only.
+    private static string GetListText(HttpListPreview list)
+    {
+        var count = list.Keys.Count;
+        var text = count == 1 ? "1 item" : $"{count} items";
+        if (count > 0)
+        {
+            text += ": " + string.Join(", ", list.Keys.Take(MaximumPreviewKeys)) + (count > MaximumPreviewKeys ? ", ..." : string.Empty);
+        }
+
+        return list.Skipped is { } skipped ? $"{text}; skipped {skipped}" : text;
+    }
+
+    private static string GetQueryText(VirtualEntryDraft entry, VirtualEntryDraft? list)
+    {
+        if (entry.Kind == VirtualEntryKind.List)
+        {
+            return "query on the answer of the source that finds the list, such as channels.";
+        }
+
+        return list is null ? "query on the answer of the source, such as meter.power or channels[0].power." : "query on one item of the list, such as snr.";
+    }
+
     private static string GetIntervalText(HttpSourceDraft source) =>
         $"every {source.IntervalSeconds?.ToString("0.###", CultureInfo.InvariantCulture) ?? DefaultIntervalText} s";
 
-    // What the query of an entry gives for an answer: the value as text, or the error.
-    private sealed record Preview(HttpSourceAnswer Answer, string Query, VirtualDataType DataType, bool IsValue, string Text);
+    // What a preview evaluates: a query with a data type; a list query with a key; or an item query with a data type on
+    // the first item of a list.
+    private sealed record PreviewQuery(string Query, string? Key, string? ItemQuery, VirtualDataType? DataType);
+
+    // What a query gives for an answer: the value or the list as text, or the error.
+    private sealed record Preview(HttpSourceAnswer Answer, PreviewQuery Query, bool IsValue, string Text);
 }
