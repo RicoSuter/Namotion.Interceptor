@@ -26,17 +26,18 @@ internal sealed class TestHttpPolling : IDisposable
 
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
+    private readonly VirtualTestGraph _graph;
     private readonly JsonEntryTestSubject _subject;
     private readonly VirtualRuntime _runtime;
     private readonly RecordingTimeProvider _time;
 
     public TestHttpPolling(IReadOnlyDictionary<string, VirtualProperty> properties, ILogger? logger = null)
     {
-        var graph = new VirtualTestGraph();
-        _time = graph.TimeProvider;
-        _runtime = new VirtualRuntime(graph.Resolver, _time, Logger);
+        _graph = new VirtualTestGraph();
+        _time = _graph.TimeProvider;
+        _runtime = new VirtualRuntime(_graph.Resolver, _time, Logger);
         _subject = new JsonEntryTestSubject(properties, _runtime, new VirtualEntryRules("test subject", [], ["Meter", "Modem"]));
-        graph.Add("Test", _subject);
+        _graph.Add("Test", _subject);
 
         var client = new HttpClient(Handler) { Timeout = Timeout.InfiniteTimeSpan };
         Polling = new HttpPolling(new HttpSourceReader(client, _time), _time, logger ?? Logger);
@@ -77,6 +78,9 @@ internal sealed class TestHttpPolling : IDisposable
     public JsonEntry GetEntry(string path) => _runtime.JsonEntries.Single(entry => entry.Path == path);
 
     public object? Read(string name) => GetProperty(name).Metadata.GetValue!(_subject);
+
+    /// <summary>Reads the property at the path below the subject, such as Channels[1]/Snr; null also while it does not resolve.</summary>
+    public object? TryReadPath(string path) => _graph.TryRead("/Test/" + path);
 
     public HttpSourceState GetState(string sourceName) => Polling.States.Single(state => state.Name == sourceName);
 

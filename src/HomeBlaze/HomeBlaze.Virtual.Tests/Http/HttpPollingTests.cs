@@ -380,12 +380,21 @@ public class HttpPollingTests
         test.Handler.Answer(ModemUrl, """{"channels":[{"id":1,"snr":40},{"id":7,"snr":30}]}""");
         test.Time.Advance(Minute);
         await test.WaitForReadsAsync(2);
+        // The keys of the third answer are those the property holds, so it takes the children over without assigning;
+        // their values follow from the answer after it.
+        test.Handler.Answer(ModemUrl, """{"channels":[{"id":1,"snr":41},{"id":7,"snr":31}]}""");
+        test.Time.Advance(Minute);
+        await test.WaitForReadsAsync(3);
+        test.Handler.Answer(ModemUrl, """{"channels":[{"id":1,"snr":42},{"id":7,"snr":32}]}""");
+        test.Time.Advance(Minute);
+        await test.WaitForReadsAsync(4);
 
         // Assert
         Assert.Equal(
             [("The list Channels of /Devices/Test could not be updated.", "The observer failed."), ("The list Channels of /Devices/Test could not be updated.", "The observer failed.")],
             test.Logger.Entries.Where(entry => entry.Level == LogLevel.Error).Select(entry => (entry.Message, entry.Exception!.Message)));
         Assert.True(test.GetState("Modem").HasSucceeded);
+        Assert.Equal((42m, 32m), (test.TryReadPath("Channels[1]/Snr"), test.TryReadPath("Channels[7]/Snr")));
     }
 
     [Fact]
