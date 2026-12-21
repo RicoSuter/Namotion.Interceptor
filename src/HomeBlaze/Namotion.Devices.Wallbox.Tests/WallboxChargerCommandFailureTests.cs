@@ -43,7 +43,7 @@ public class WallboxChargerCommandFailureTests
     {
         // Arrange
         var (charger, handler) = await TestCharger.CreateAnsweredAsync(Status);
-        charger.SetClient(null!);
+        charger.SetClient(null);
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(

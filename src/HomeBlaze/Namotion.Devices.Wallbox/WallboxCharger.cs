@@ -317,7 +317,7 @@ public partial class WallboxCharger : BackgroundService,
         Session = new WallboxChargingSession();
     }
 
-    internal void SetClient(WallboxClient client) => _client = client;
+    internal void SetClient(WallboxClient? client) => _client = client;
 
     // Runs a request after the running one.
     private async Task RunRequestAsync(Func<Task> request, CancellationToken cancellationToken)
