@@ -127,6 +127,32 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
+    public async Task WhenTheSerialNumberChanges_ThenNoOfflineStateIsPublishedMeanwhile()
+    {
+        // Arrange
+        var (charger, _) = TestCharger.Create(() => Task.FromResult("""{"status_id":194,"charging_power":2.3,"current_mode":1}"""));
+        await charger.PollAsync(CancellationToken.None);
+        Assert.Equal(10m, charger.ChargingCurrent);
+        var changes = new List<(string? PropertyName, object? Value)>();
+        charger.PropertyChanged += (_, change) => changes.Add(change.PropertyName switch
+        {
+            nameof(WallboxCharger.ChargerStatus) => (change.PropertyName, charger.ChargerStatus),
+            nameof(WallboxCharger.StatusMessage) => (change.PropertyName, charger.StatusMessage),
+            nameof(WallboxCharger.ChargingCurrent) => (change.PropertyName, charger.ChargingCurrent),
+            _ => (change.PropertyName, null)
+        });
+
+        // Act
+        charger.SerialNumber = "670000";
+
+        // Assert
+        Assert.Contains((nameof(WallboxCharger.ChargerStatus), (object?)WallboxChargerStatus.Unknown), changes);
+        Assert.DoesNotContain((nameof(WallboxCharger.ChargerStatus), (object?)WallboxChargerStatus.Disconnected), changes);
+        Assert.DoesNotContain((nameof(WallboxCharger.StatusMessage), (object?)"Charger is offline"), changes);
+        Assert.DoesNotContain((nameof(WallboxCharger.ChargingCurrent), (object?)0m), changes);
+    }
+
+    [Fact]
     public async Task WhenTheSerialNumberChangesAndBackWhileAStatusIsRead_ThenThatStatusIsNotShown()
     {
         // Arrange

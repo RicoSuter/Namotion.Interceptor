@@ -570,42 +570,45 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
-    internal void ApplyStatus(ChargerStatusResponse status)
+    // Null means that there is no status, as before the first one: every value is then unknown and the charger is not connected.
+    internal void ApplyStatus(ChargerStatusResponse? status)
     {
         // Charger status
-        ChargerStatus = status.Status;
+        ChargerStatus = status?.Status ?? WallboxChargerStatus.Unknown;
 
         // Disconnected means the charger itself has no connection to the cloud (power or network loss);
         // a charger without a car reports Ready. The other values are then the last ones it sent.
-        var isOnline = ChargerStatus is not WallboxChargerStatus.Disconnected;
+        var isOnline = status is not null && ChargerStatus is not WallboxChargerStatus.Disconnected;
         IsConnected = isOnline;
-        StatusMessage = isOnline ? null : "Charger is offline";
+        StatusMessage = ChargerStatus is WallboxChargerStatus.Disconnected ? "Charger is offline" : null;
 
         // Ready overrides the Finished flag; all other statuses (including future ones) fall back to it.
-        IsPluggedIn = isOnline ? ChargerStatus is not WallboxChargerStatus.Ready && status.IsFinished != true : null;
+        IsPluggedIn = isOnline ? ChargerStatus is not WallboxChargerStatus.Ready && status?.IsFinished != true : null;
         IsCharging = isOnline ? ChargerStatus is WallboxChargerStatus.Charging or WallboxChargerStatus.Discharging : null;
-        ChargingPower = status.ChargingPowerInKw * 1000m;
+        ChargingPower = status?.ChargingPowerInKw * 1000m;
 
         // Workaround: Pulsar MAX firmware always returns charging_speed=0.
         // Derive current from power and phases assuming 230V nominal (EU/Type 2 markets).
-        ChargingCurrent = status.ChargingCurrent > 0
-            ? status.ChargingCurrent
-            : status is { CurrentMode: { } phases and > 0, ChargingPowerInKw: { } powerInKw and > 0 }
-                ? Math.Round(powerInKw * 1000m / (230m * phases), 1)
-                : 0;
+        ChargingCurrent = status is null
+            ? null
+            : status.ChargingCurrent > 0
+                ? status.ChargingCurrent
+                : status is { CurrentMode: { } phases and > 0, ChargingPowerInKw: { } powerInKw and > 0 }
+                    ? Math.Round(powerInKw * 1000m / (230m * phases), 1)
+                    : 0;
 
         // max_available_power from the API is actually the hardware max current in amps
-        MaximumAvailableChargingCurrent = status.MaxAvailablePower > 0
+        MaximumAvailableChargingCurrent = status?.MaxAvailablePower > 0
             ? status.MaxAvailablePower
             : null;
 
-        ChargingCurrentLimit = status.ConfigData?.MaximumChargingCurrent;
+        ChargingCurrentLimit = status?.ConfigData?.MaximumChargingCurrent;
 
         MaximumChargingPower = status is { MaxAvailablePower: { } maximumCurrent and > 0, CurrentMode: { } currentPhases and > 0 }
             ? maximumCurrent * 230m * currentPhases
             : null;
 
-        IsLocked = status.ConfigData?.Locked switch
+        IsLocked = status?.ConfigData?.Locked switch
         {
             1 => true,
             0 => false,
@@ -614,32 +617,32 @@ public partial class WallboxCharger : BackgroundService,
 
         // Current session
         Session.IsCharging = IsCharging == true;
-        Session.ChargeLevel = status.StateOfCharge / 100m;
-        Session.AddedEnergy = status.AddedEnergy * 1000m;
-        Session.AddedGreenEnergy = status.AddedGreenEnergy * 1000m;
-        Session.AddedGridEnergy = status.AddedGridEnergy * 1000m;
-        Session.AddedRange = status.AddedRange;
-        Session.ChargingTime = status.ChargingTime is { } chargingSeconds ? TimeSpan.FromSeconds(chargingSeconds) : null;
-        Session.SessionCost = status is { AddedEnergy: > 0, Cost: 0 } ? null : status.Cost;
+        Session.ChargeLevel = status?.StateOfCharge / 100m;
+        Session.AddedEnergy = status?.AddedEnergy * 1000m;
+        Session.AddedGreenEnergy = status?.AddedGreenEnergy * 1000m;
+        Session.AddedGridEnergy = status?.AddedGridEnergy * 1000m;
+        Session.AddedRange = status?.AddedRange;
+        Session.ChargingTime = status?.ChargingTime is { } chargingSeconds ? TimeSpan.FromSeconds(chargingSeconds) : null;
+        Session.SessionCost = status is { AddedEnergy: > 0, Cost: 0 } ? null : status?.Cost;
 
         // Energy pricing
-        EnergyPrice = status.ConfigData?.EnergyPrice;
-        Currency = status.ConfigData?.Currency?.Symbol;
+        EnergyPrice = status?.ConfigData?.EnergyPrice;
+        Currency = status?.ConfigData?.Currency?.Symbol;
 
         // Eco-Smart
-        IsEcoSmartEnabled = status.ConfigData?.Ecosmart?.IsEnabled;
-        EcoSmartMode = status.ConfigData?.Ecosmart is { } eco
+        IsEcoSmartEnabled = status?.ConfigData?.Ecosmart?.IsEnabled;
+        EcoSmartMode = status?.ConfigData?.Ecosmart is { } eco
             ? eco.IsEnabled ? (WallboxEcoSmartMode)eco.Mode : WallboxEcoSmartMode.Disabled
             : null;
 
         // Device info
-        ProductCode = status.ConfigData?.PartNumber;
-        Model = MapPartNumberToModel(status.ConfigData?.PartNumber);
+        ProductCode = status?.ConfigData?.PartNumber;
+        Model = MapPartNumberToModel(status?.ConfigData?.PartNumber);
         HardwareRevision = null; // Not available from API
 
         // Software
-        SoftwareVersion = status.ConfigData?.Software?.CurrentVersion;
-        AvailableSoftwareUpdate = status.ConfigData?.Software?.IsUpdateAvailable == true
+        SoftwareVersion = status?.ConfigData?.Software?.CurrentVersion;
+        AvailableSoftwareUpdate = status?.ConfigData?.Software?.IsUpdateAvailable == true
             ? status.ConfigData.Software.LatestVersion
             : null;
     }
@@ -809,10 +812,7 @@ public partial class WallboxCharger : BackgroundService,
     {
         _statusSerialNumber = null;
         LastUpdated = null;
-        ApplyStatus(new ChargerStatusResponse());
-        ChargerStatus = WallboxChargerStatus.Unknown;
-        ChargingCurrent = null;
-        StatusMessage = null;
+        ApplyStatus(null);
         TotalConsumedEnergy = null;
     }
 
