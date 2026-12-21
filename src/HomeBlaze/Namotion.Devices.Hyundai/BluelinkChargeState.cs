@@ -129,11 +129,16 @@ public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargi
         return _vehicle.Commands.SetChargeLimitsAsync(_vehicle, acPercent, dcPercent, cancellationToken);
     }
 
-    internal void Apply(BluelinkVehicleStatus status, DateTimeOffset time)
+    /// <summary>Applies the charge values of a status; a status without a time leaves <see cref="BatteryLevel"/> as it is.</summary>
+    internal void Apply(BluelinkVehicleStatus status)
     {
-        using (SubjectChangeContext.WithChangedTimestamp(time))
+        // Without the time of the measurement, the level can be hours old and its write timestamp would claim it fresh.
+        if (status.Time is { } time)
         {
-            BatteryLevel = status.BatteryLevel;
+            using (SubjectChangeContext.WithChangedTimestamp(time))
+            {
+                BatteryLevel = status.BatteryLevel;
+            }
         }
 
         IsPluggedIn = status.IsPluggedIn;

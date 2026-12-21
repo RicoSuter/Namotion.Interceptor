@@ -55,16 +55,38 @@ public class BluelinkVehicleTests
     }
 
     [Fact]
-    public void WhenStatusHasNoTime_ThenBatteryLevelIsStampedWithTheReadTime()
+    public void WhenStatusHasNoTime_ThenBatteryLevelStays()
     {
         // Arrange
         var (vehicle, _) = CreateTracked();
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m, Time = ReadTime.AddHours(-2) }, ReadTime.AddHours(-1));
 
         // Act
-        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m }, ReadTime);
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.6m }, ReadTime);
 
         // Assert
-        Assert.Equal(ReadTime, BatteryLevelWriteTime(vehicle));
+        Assert.Equal(0.5m, vehicle.Charge.BatteryLevel);
+        Assert.Equal(ReadTime.AddHours(-2), BatteryLevelWriteTime(vehicle));
+    }
+
+    [Fact]
+    public void WhenAnUntimedStatusIsFollowedByAnOlderTimedStatus_ThenTheBatteryLevelTimestampNeverDecreases()
+    {
+        // Arrange
+        var (vehicle, _) = CreateTracked();
+        var nine = new DateTimeOffset(2026, 11, 22, 9, 0, 0, TimeSpan.Zero);
+        var stamps = new List<(decimal? Level, DateTimeOffset? Time)>();
+
+        // Act
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.70m, Time = nine }, nine);
+        stamps.Add((vehicle.Charge.BatteryLevel, BatteryLevelWriteTime(vehicle)));
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.80m }, nine.AddHours(1));
+        stamps.Add((vehicle.Charge.BatteryLevel, BatteryLevelWriteTime(vehicle)));
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.79m, Time = nine.AddMinutes(55) }, nine.AddHours(1));
+        stamps.Add((vehicle.Charge.BatteryLevel, BatteryLevelWriteTime(vehicle)));
+
+        // Assert
+        Assert.Equal([(0.70m, nine), (0.70m, nine), (0.79m, nine.AddMinutes(55))], stamps);
     }
 
     [Fact]
