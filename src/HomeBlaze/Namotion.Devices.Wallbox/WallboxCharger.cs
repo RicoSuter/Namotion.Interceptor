@@ -774,11 +774,19 @@ public partial class WallboxCharger : BackgroundService,
     // which is not yet in the sessions.
     private void ApplyTotalConsumedEnergy()
     {
+        var serialNumber = _statusSerialNumber;
         var sessions = _sessionEnergy;
         TotalConsumedEnergy = GetTotalConsumedEnergy(
             TotalConsumedEnergy,
-            sessions?.SerialNumber == _statusSerialNumber ? sessions?.Energy : null,
+            sessions?.SerialNumber == serialNumber ? sessions?.Energy : null,
             IsPluggedIn == true ? Session.AddedEnergy ?? 0 : 0);
+
+        // A change of the serial number resets the status without the request lock, so it can have cleared the total before this write.
+        Interlocked.MemoryBarrier();
+        if (_statusSerialNumber != serialNumber)
+        {
+            TotalConsumedEnergy = null;
+        }
     }
 
     // Before the new number is visible, so that nobody takes the values of the former charger for those of the new one.
@@ -811,7 +819,8 @@ public partial class WallboxCharger : BackgroundService,
 
     private void ResetStatus()
     {
-        _statusSerialNumber = null;
+        // The number first and the total last, so that ApplyTotalConsumedEnergy sees the reset when it wrote the total in between.
+        Interlocked.Exchange(ref _statusSerialNumber, null);
         LastUpdated = null;
         ApplyStatus(null);
         TotalConsumedEnergy = null;

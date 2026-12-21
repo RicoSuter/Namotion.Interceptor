@@ -240,6 +240,33 @@ public class WallboxChargerRequestOrderTests
         Assert.Equal(years * 5000m, charger.TotalConsumedEnergy);
     }
 
+    [Fact]
+    public async Task WhenTheSerialNumberChangesWhileTheTotalEnergyIsWritten_ThenTheTotalIsCleared()
+    {
+        // Arrange
+        var sessionsRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sessions = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (charger, _) = TestCharger.Create(
+            () => Task.FromResult("""{"status_id":194,"config_data":{"group_id":1,"charger_id":2}}"""),
+            () =>
+            {
+                sessionsRequested.TrySetResult();
+                return sessions.Task;
+            });
+        var totalEnergyRead = PropertyReadHook.Attach(charger, nameof(WallboxCharger.TotalConsumedEnergy));
+        var poll = charger.PollAsync(CancellationToken.None);
+        await sessionsRequested.Task.WaitAsync(TestTimeouts.Default);
+
+        // Act: the sessions read has checked the serial number and reads the total to write the new one.
+        totalEnergyRead.RunAtNextRead(() => charger.SerialNumber = "670000");
+        sessions.SetResult("""{"data":[{"attributes":{"energy":1000}}]}""");
+        await poll.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal("670000", charger.SerialNumber);
+        Assert.Null(charger.TotalConsumedEnergy);
+    }
+
     [Theory]
     [InlineData("pause")]
     [InlineData("resume")]
