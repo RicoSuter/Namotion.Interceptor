@@ -8,7 +8,8 @@ namespace HomeBlaze.Virtual.Json;
 
 /// <summary>
 /// The value of a JSON property: the result of its query on the latest answer of its source. <see cref="HttpPolling"/>
-/// calls <see cref="Keep"/> under its lock; the getter of the property reads <see cref="Value"/> from any thread.
+/// calls <see cref="Keep"/> under its lock; the entry of a list item is also kept once by <c>JsonListItem.Add</c> before
+/// polling can reach it, so never on two threads at once. The getter of the property reads <see cref="Value"/> from any thread.
 /// </summary>
 internal sealed class JsonEntry(PropertyReference property, string path, string source, JsonQuery query, VirtualDataType dataType)
 {
