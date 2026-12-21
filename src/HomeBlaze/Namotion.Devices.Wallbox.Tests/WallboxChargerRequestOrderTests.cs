@@ -5,7 +5,10 @@ using Xunit;
 
 namespace Namotion.Devices.Wallbox.Tests;
 
-/// <summary>A status that was requested before a command must not look like its result.</summary>
+/// <summary>
+/// The order of the requests of a charger: a status that was requested before a command must not look like its result, the sessions read holds
+/// back no command, and a change of the serial number shows no value of the former charger and sends it no command.
+/// </summary>
 public class WallboxChargerRequestOrderTests
 {
     [Theory]
@@ -66,13 +69,15 @@ public class WallboxChargerRequestOrderTests
         var (charger, _) = await TestCharger.CreateAnsweredAsync(() => isFailing ? throw new HttpRequestException("No route to host.") : Task.FromResult("""{"status_id":194}"""));
 
         // Act
+        var before = DateTimeOffset.UtcNow;
         await charger.PauseChargingAsync(CancellationToken.None);
+        var after = DateTimeOffset.UtcNow;
         var first = charger.LastUpdated;
         isFailing = true;
         await charger.ResumeChargingAsync(CancellationToken.None);
 
         // Assert
-        Assert.NotNull(first);
+        Assert.InRange(first!.Value, before, after);
         Assert.Equal(first, charger.LastUpdated);
     }
 
@@ -102,8 +107,7 @@ public class WallboxChargerRequestOrderTests
         // Assert
         Assert.True(isPolling);
         Assert.Equal(["GET", "GET", "POST", "GET"], requests);
-        var years = DateTimeOffset.UtcNow.Year - 2019 + 1;
-        Assert.Equal(years * 2000m + 1500m, charger.TotalConsumedEnergy);
+        Assert.Equal(CountSessionsReads(handler) * 2000m + 1500m, charger.TotalConsumedEnergy);
     }
 
     [Fact]
@@ -113,7 +117,7 @@ public class WallboxChargerRequestOrderTests
         var sessionsRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var sessions = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var status = """{"status_id":194,"added_energy":10,"config_data":{"group_id":1,"charger_id":2}}""";
-        var (charger, _) = await TestCharger.CreateAnsweredAsync(
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(
             () => Task.FromResult(status),
             () =>
             {
@@ -130,8 +134,7 @@ public class WallboxChargerRequestOrderTests
         await poll.WaitAsync(TestTimeouts.Default);
 
         // Assert
-        var years = DateTimeOffset.UtcNow.Year - 2019 + 1;
-        Assert.Equal(years * 2000m + 200m, charger.TotalConsumedEnergy);
+        Assert.Equal(CountSessionsReads(handler) * 2000m + 200m, charger.TotalConsumedEnergy);
     }
 
     [Fact]
@@ -212,11 +215,10 @@ public class WallboxChargerRequestOrderTests
     public async Task WhenTheSerialNumberChangesWhileTheSessionsAreRead_ThenTheyStayWithTheFormerCharger()
     {
         // Arrange
-        var years = DateTimeOffset.UtcNow.Year - 2019 + 1;
         var sessionsRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var formerSessions = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var sessions = formerSessions.Task;
-        var (charger, _) = TestCharger.Create(
+        var (charger, handler) = TestCharger.Create(
             () => Task.FromResult("""{"status_id":194,"config_data":{"group_id":1,"charger_id":2}}"""),
             () =>
             {
@@ -231,13 +233,14 @@ public class WallboxChargerRequestOrderTests
         formerSessions.SetResult("""{"data":[{"attributes":{"energy":1000}}]}""");
         await poll.WaitAsync(TestTimeouts.Default);
         var totalAfterFormerSessions = charger.TotalConsumedEnergy;
+        var formerSessionsReads = CountSessionsReads(handler);
 
         sessions = Task.FromResult("""{"data":[{"attributes":{"energy":5000}}]}""");
         await charger.PollAsync(CancellationToken.None);
 
         // Assert
         Assert.Null(totalAfterFormerSessions);
-        Assert.Equal(years * 5000m, charger.TotalConsumedEnergy);
+        Assert.Equal((CountSessionsReads(handler) - formerSessionsReads) * 5000m, charger.TotalConsumedEnergy);
     }
 
     [Fact]
@@ -326,7 +329,7 @@ public class WallboxChargerRequestOrderTests
     [InlineData("resume", true)]
     [InlineData("current", true)]
     [InlineData("reboot", true)]
-    public async Task WhenTheChargerHasNotAnsweredToItsSerialNumber_ThenTheCommandIsRefused(string command, bool hasFormerAnswered)
+    public async Task WhenTheChargerHasNotAnsweredToItsSerialNumber_ThenTheCommandIsRefusedUntilItAnswers(string command, bool hasFormerAnswered)
     {
         // Arrange: whoever sends the command can have decided it for the former charger a moment ago.
         Func<Task<string>> readStatus = () => Task.FromResult("""{"status_id":194}""");
@@ -359,6 +362,10 @@ public class WallboxChargerRequestOrderTests
         // Assert
         Assert.Contains($"chargers/{TestCharger.SerialNumber}/remote-action", Assert.Single(handler.Requests, request => request.StartsWith("POST", StringComparison.Ordinal)));
     }
+
+    // The sessions read sends one request per year, so an expected total from the requests holds also when the year changes during the test.
+    private static int CountSessionsReads(StubHandler handler) =>
+        handler.Requests.Count(request => request.Contains("/charger-charging-sessions", StringComparison.Ordinal));
 
     // Without the sign in, only the methods of the requests.
     private static string[] GetRequests(StubHandler handler) =>
