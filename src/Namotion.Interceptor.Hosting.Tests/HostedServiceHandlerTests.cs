@@ -47,6 +47,29 @@ public class HostedServiceHandlerTests
     }
 
     [Fact]
+    public async Task WhenAReplacementsStartAwaitsTheStopOfTheSubjectItReplaces_ThenBothComplete()
+    {
+        await HostingTestHost.RunAsync(async context =>
+        {
+            // Arrange
+            var container = new HandOverContainer(context);
+            var previous = new HandOverSubject { Name = "previous" };
+            container.Previous = previous;
+            await previous.Started.Task.WaitAsync(TestTimeouts.Default);
+            var replacement = new HandOverSubject { Name = "replacement", StartPrecondition = previous.Stopped.Task };
+
+            // Act - the replacement enters the graph before its predecessor leaves, so its start is
+            // enqueued, and waiting, ahead of the stop it waits for.
+            container.Replacement = replacement;
+            container.Previous = null;
+
+            // Assert
+            await replacement.Started.Task.WaitAsync(TestTimeouts.Default);
+            Assert.True(previous.Stopped.Task.IsCompletedSuccessfully);
+        });
+    }
+
+    [Fact]
     public async Task WhenSubjectImplementsIHostedService_ThenItIsStartedAndStopped()
     {
         // Arrange
