@@ -344,6 +344,9 @@ public partial class LuxtronikHeatPump :
             var hostAddress = HostAddress;
             if (string.IsNullOrWhiteSpace(hostAddress))
             {
+                // An edit can clear the address after the start read it, so the start's source may still run.
+                Interlocked.Exchange(ref _startFailure, null);
+                await StopSourceAsync(stoppingToken).ConfigureAwait(false);
                 Status = ServiceStatus.Stopped;
                 StatusMessage = "No host address configured";
                 await WaitForConfigurationChangeAsync(Timeout.InfiniteTimeSpan, stoppingToken).ConfigureAwait(false);
@@ -425,7 +428,7 @@ public partial class LuxtronikHeatPump :
 
         if (failure is null && Volatile.Read(ref _source) is { } source)
         {
-            await MirrorSourceAsync(source, hostAddress, stoppingToken).ConfigureAwait(false);
+            failure = await MirrorSourceAsync(source, hostAddress, stoppingToken).ConfigureAwait(false);
         }
 
         if (stoppingToken.IsCancellationRequested)
@@ -447,9 +450,9 @@ public partial class LuxtronikHeatPump :
     /// <summary>
     /// Mirrors the source diagnostics, which are not tracked properties, into this device's state on every status check
     /// the source or a configuration edit requests, until the subject stops, a function change or a configuration edit
-    /// asks for a new source.
+    /// asks for a new source. Returns what made the mirroring fail, or null.
     /// </summary>
-    private async Task MirrorSourceAsync(ModbusSubjectClientSource source, string hostAddress, CancellationToken stoppingToken)
+    private async Task<Exception?> MirrorSourceAsync(ModbusSubjectClientSource source, string hostAddress, CancellationToken stoppingToken)
     {
         try
         {
@@ -459,7 +462,7 @@ public partial class LuxtronikHeatPump :
                 if (HaveFunctionsChanged(hostAddress) ||
                     await WaitForConfigurationChangeAsync(TimeSpan.Zero, stoppingToken).ConfigureAwait(false))
                 {
-                    return;
+                    return null;
                 }
 
                 await _statusCheckRequested.WaitAsync(stoppingToken).ConfigureAwait(false);
@@ -469,6 +472,12 @@ public partial class LuxtronikHeatPump :
         {
             // Stopping: the subject's own stop stops the source.
         }
+        catch (Exception exception)
+        {
+            return exception;
+        }
+
+        return null;
     }
 
     /// <summary>Creates and starts a source, and returns why it failed, having stopped and disposed it, or null.</summary>

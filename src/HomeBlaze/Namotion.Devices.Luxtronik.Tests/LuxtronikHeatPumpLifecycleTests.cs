@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using FluentModbus;
 using HomeBlaze.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
