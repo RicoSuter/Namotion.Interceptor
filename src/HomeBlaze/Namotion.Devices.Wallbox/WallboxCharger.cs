@@ -591,7 +591,6 @@ public partial class WallboxCharger : BackgroundService,
         ChargingPower = status?.ChargingPowerInKw * 1000m;
 
         // Workaround: Pulsar MAX firmware always returns charging_speed=0.
-        // Derive current from power and phases assuming 230V nominal (EU/Type 2 markets).
         ChargingCurrent = status is null
             ? null
             : status.ChargingCurrent > 0
