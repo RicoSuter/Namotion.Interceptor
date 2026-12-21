@@ -53,7 +53,8 @@ public partial class WallboxCharger : BackgroundService,
 
     // The charger whose status was requested last, or null when another one was configured since then. LastUpdated is then not set for it.
     // The lock orders a read against a change of the serial number: a read keeps its values only when it sees its number still requested
-    // inside the lock, and a change clears the number and then reads _statusSerialNumber inside the lock, so it resets what a check let through before.
+    // inside the lock, and a change clears the requested number and reads and clears _statusSerialNumber in one section of the lock, so it
+    // resets what a check let through before and cannot clear the number of a read that sets it afterwards.
     private readonly Lock _requestedSerialNumberLock = new();
     private string? _requestedSerialNumber;
 
@@ -693,7 +694,8 @@ public partial class WallboxCharger : BackgroundService,
             return status;
         }
 
-        ResetStatus();
+        _statusSerialNumber = null;
+        ClearValues();
         return null;
     }
 
@@ -794,36 +796,44 @@ public partial class WallboxCharger : BackgroundService,
             return;
         }
 
+        bool hasStatus;
         lock (_requestedSerialNumberLock)
         {
             _requestedSerialNumber = null;
+            hasStatus = _statusSerialNumber is not null;
+            _statusSerialNumber = null;
         }
 
-        if (_statusSerialNumber is not null)
+        if (hasStatus)
         {
-            ResetStatus();
+            ClearValues();
         }
     }
 
     // A status of the former charger can have arrived since then.
     partial void OnSerialNumberChanged(string newValue)
     {
-        string? statusSerialNumber;
+        bool hasFormerStatus;
         lock (_requestedSerialNumberLock)
         {
             _requestedSerialNumber = null;
-            statusSerialNumber = _statusSerialNumber;
+            hasFormerStatus = _statusSerialNumber is not null && _statusSerialNumber != newValue;
+            if (hasFormerStatus)
+            {
+                _statusSerialNumber = null;
+            }
         }
 
-        if (statusSerialNumber is not null && statusSerialNumber != newValue)
+        if (hasFormerStatus)
         {
-            ResetStatus();
+            ClearValues();
         }
     }
 
-    private void ResetStatus()
+    // Leaves _statusSerialNumber to the caller: a change of the serial number clears it inside the lock, where a read of the former charger
+    // that sets it afterwards is ordered against it.
+    private void ClearValues()
     {
-        _statusSerialNumber = null;
         LastUpdated = null;
         ApplyStatus(null);
         TotalConsumedEnergy = null;

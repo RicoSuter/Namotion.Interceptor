@@ -212,6 +212,38 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
+    public async Task WhenAStatusOfTheFormerChargerIsReadWhileTheChangeResetsTheValues_ThenNoValueOfItIsShownAfterTheChange()
+    {
+        // Arrange
+        var (charger, _) = TestCharger.Create(() => Task.FromResult("""{"status_id":194,"config_data":{"max_charging_current":16}}"""));
+        await charger.PollAsync(CancellationToken.None);
+        var chargerStatusRead = PropertyReadHook.Attach(charger, nameof(WallboxCharger.ChargerStatus));
+        var isResetting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var continueReset = new TaskCompletionSource();
+
+        // Act: the change has cleared the requested serial number and waits in the reset of the values, which reads the charger status.
+        chargerStatusRead.RunAtNextRead(() =>
+        {
+            isResetting.SetResult();
+            continueReset.Task.Wait();
+        });
+        var changing = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => charger.SerialNumber = "670000", "serial number change");
+        await isResetting.Task.WaitAsync(TestTimeouts.Default);
+        await charger.PollAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        var lastUpdatedDuringReset = charger.LastUpdated;
+        continueReset.SetResult();
+        await changing.WaitAsync(TestTimeouts.Default);
+        var sendException = await Record.ExceptionAsync(() => charger.PauseChargingAsync(CancellationToken.None));
+
+        // Assert
+        Assert.NotNull(lastUpdatedDuringReset);
+        Assert.Equal(
+            (null, null, null, false, WallboxChargerStatus.Unknown),
+            (charger.LastUpdated, charger.IsPluggedIn, charger.ChargingCurrentLimit, charger.IsConnected, charger.ChargerStatus));
+        Assert.Contains("670000 has not answered yet", Assert.IsType<InvalidOperationException>(sendException).Message);
+    }
+
+    [Fact]
     public async Task WhenTheSerialNumberChangesWhileTheSessionsAreRead_ThenTheyStayWithTheFormerCharger()
     {
         // Arrange
