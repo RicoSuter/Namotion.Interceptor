@@ -152,6 +152,11 @@ internal sealed class ActionExecutor(
             return $"{path} requires confirmation by a person and cannot be called by an automation";
         }
 
+        if (method.RequiresUserInterface)
+        {
+            return $"{path} can only be completed by a person at a user interface and cannot be called by an automation";
+        }
+
         return property.IsMethodEnabled() ? GetOperationDenial(path, property, automation, cancellationToken) : $"{path} is disabled";
     }
 

@@ -51,7 +51,7 @@ Docs (folder)                        HomeBlaze:Metadata             = { title, o
 ## Search [Implemented]
 
 - **`MetadataSearch`.** One static search serves `SearchMetadata`, the tag filter and the suggested tags. It walks the tree below a subject on each call and keeps nothing. A subject that the caller excludes is skipped with everything below it.
-- **Tag filter.** A click on a tag opens `MetadataTagFilterDialog`. It and the tag field of the **Metadata** dialog leave out subjects excluded from user interfaces, what is below them, and properties that the browser does not show.
+- **Tag filter.** A click on a tag opens `MetadataTagFilterDialog`. It and the tag field of the **Metadata** dialog leave out subjects of types that are not browsable, what is below them, and properties that the browser does not show.
 - **Notes in `search_markdown`.** `MarkdownSearchSourceFinder` gives `search_markdown` the pages and the notes of metadata in one list in path order, see [Markdown Tools](ai.md#markdown-tools).
 
 ## Agent Access [Implemented]

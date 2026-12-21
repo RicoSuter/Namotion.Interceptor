@@ -117,12 +117,16 @@ namespace Namotion.Devices.Luxtronik
     [System.ComponentModel.DisplayName("Luxtronik heat pump")]
     public class LuxtronikHeatPump : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkHost, HomeBlaze.Abstractions.Sensors.IPowerSensor, HomeBlaze.Abstractions.Sensors.IThermalPowerSensor, Namotion.Interceptor.Hosting.IPrivateContextConfigurator, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.Client.IModbusDiscovery, System.ComponentModel.INotifyPropertyChanged
     {
+        public const int MaximumConnectRequestDelayMilliseconds = 1000;
         public const int MaximumPollingIntervalSeconds = 3600;
+        public const int MinimumConnectRequestDelayMilliseconds = 0;
         public const int MinimumPollingIntervalSeconds = 10;
         public LuxtronikHeatPump(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.Luxtronik.LuxtronikHeatPump> logger) { }
         [HomeBlaze.Abstractions.Attributes.State]
         [Namotion.Interceptor.Attributes.Derived]
         public string? AvailableSoftwareUpdate { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan ConnectRequestDelay { get; set; }
         [HomeBlaze.Abstractions.Attributes.State(Position=22)]
         public Namotion.Devices.Luxtronik.Model.LuxtronikCooling? Cooling { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=12)]
@@ -192,7 +196,6 @@ namespace Namotion.Devices.Luxtronik
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task DiscoverAsync(Namotion.Interceptor.Modbus.Client.ModbusDiscoveryContext context, System.Threading.CancellationToken cancellationToken) { }
-        public override void Dispose() { }
         protected override System.Threading.Tasks.Task ExecuteAsync(System.Threading.CancellationToken stoppingToken) { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }

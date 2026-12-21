@@ -1,7 +1,6 @@
 using System.Text.Json;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
-using HomeBlaze.Services;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Mcp.Models;
@@ -121,7 +120,7 @@ public class HomeBlazeMcpToolProvider : IMcpToolProvider
             return Task.FromResult(error);
         }
 
-        var methods = subject.GetAllMethods(ExclusionTarget.Agents).Select(method => new
+        var methods = ToolMethods.Get(subject).Select(method => new
         {
             name = method.PropertyName,
             kind = method.Kind.ToString().ToLowerInvariant(),

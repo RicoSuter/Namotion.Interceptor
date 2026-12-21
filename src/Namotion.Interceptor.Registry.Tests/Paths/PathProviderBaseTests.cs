@@ -237,6 +237,24 @@ public class PathProviderBaseTests
         Assert.Null(resolved);
     }
 
+    [Fact]
+    public void WhenAPlainPropertyIsChecked_ThenItsEffectivelyIncludedSegmentIsItsName()
+    {
+        // Arrange
+        var context = CreateContext();
+        var container = new TestInlineContainer(context);
+        var registered = container.TryGetRegisteredSubject()!;
+        var name = registered.TryGetProperty(nameof(TestInlineContainer.Name))!;
+        var pathProvider = DefaultPathProvider.Instance;
+
+        // Act
+        var isIncluded = pathProvider.TryGetEffectivelyIncludedSegment(name, out var segment);
+
+        // Assert
+        Assert.True(isIncluded);
+        Assert.Equal(nameof(TestInlineContainer.Name), segment);
+    }
+
     private static (List<RegisteredSubjectProperty> Properties, List<RegisteredSubject> Subjects) CreateProperties()
     {
         var context = CreateContext();

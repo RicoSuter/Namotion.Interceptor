@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Connectors.Diagnostics;
 using Namotion.Interceptor.Dynamic;
 using Namotion.Interceptor.OpcUa;
 using Namotion.Interceptor.OpcUa.Client;
@@ -196,14 +197,10 @@ public partial class OpcUaClient
     [Derived]
     public string? IconColor => Status == ServiceStatus.Running && IsConnected == true ? "Success" : null;
 
-    /// <remarks>
-    /// <paramref name="diagnosticsPollInterval"/> is how often the running client's diagnostics are
-    /// refreshed, and null takes the default.
-    /// </remarks>
-    public OpcUaClient(ILogger<OpcUaClient> logger, TimeSpan? diagnosticsPollInterval = null)
+    public OpcUaClient(ILogger<OpcUaClient> logger)
     {
         _logger = logger;
-        _connectorHost = new OwnedConnectorHost<IOpcUaSubjectClientSource>(this, logger, diagnosticsPollInterval);
+        _connectorHost = new OwnedConnectorHost<IOpcUaSubjectClientSource>(this, logger);
 
         Name = string.Empty;
         ServerUrl = string.Empty;
@@ -230,6 +227,15 @@ public partial class OpcUaClient
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
         return _connectorHost.ApplyConfigurationAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets how often the diagnostics without a change signal are read, such as the throughput rates. Only tests replace it.
+    /// </summary>
+    internal TimeSpan DiagnosticsSampleInterval
+    {
+        get => _connectorHost.DiagnosticsSampleInterval;
+        init => _connectorHost.DiagnosticsSampleInterval = value;
     }
 
     /// <summary>The running client source, or null. Test only.</summary>
@@ -272,6 +278,11 @@ public partial class OpcUaClient
         }
 
         return root.CreateOpcUaClientSource(configuration, _logger);
+    }
+
+    ConnectorDiagnostics IConnectorOwner<IOpcUaSubjectClientSource>.GetDiagnostics(IOpcUaSubjectClientSource source)
+    {
+        return source.Diagnostics;
     }
 
     void IConnectorOwner<IOpcUaSubjectClientSource>.ApplyDiagnostics(IOpcUaSubjectClientSource source)

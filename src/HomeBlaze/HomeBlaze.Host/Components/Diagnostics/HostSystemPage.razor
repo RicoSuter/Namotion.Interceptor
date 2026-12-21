@@ -1,0 +1,115 @@
+@attribute [SubjectComponent(SubjectComponentType.Page, typeof(HostSystem))]
+@implements ISubjectComponent
+@implements IDisposable
+@using System.Globalization
+@using HomeBlaze.Components.Abstractions.TimeZones
+@using HomeBlaze.Services.Diagnostics
+
+@if (Subject is HostSystem hostSystem)
+{
+    @* Fills the viewport below the app bar, so the header, the tabs and the filters stay in view and only the body of a table scrolls. *@
+    <div class="d-flex flex-column gap-2 pt-2 pt-sm-4 pb-2" data-testid="host-system-page"
+         style="height: calc(100vh - var(--mud-appbar-height)); height: calc(100dvh - var(--mud-appbar-height)); max-height: 100%;">
+        @* The right padding keeps the title clear of the page's edit mode menu, which floats over the top right corner. *@
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="pr-12 flex-shrink-0">
+            <MudIcon Icon="@Icons.Material.Filled.Computer" />
+            <MudText Typo="Typo.h5" Style="overflow-wrap: anywhere;">@hostSystem.Title</MudText>
+        </MudStack>
+        @* Panels stay alive, so the filters and the pause of a tab survive switching tabs. *@
+        <MudTabs Elevation="0" Border="true" MinimumTabWidth="0px" TabHeaderClass="mud-background" TabButtonsClass="px-2 px-sm-4"
+                 Class="flex-grow-1 overflow-hidden" TabPanelsClass="flex-grow-1 mt-5 d-flex flex-column overflow-hidden" KeepPanelsAlive="true"
+                 ActivePanelIndex="_activeTabIndex" ActivePanelIndexChanged="OnActiveTabChanged">
+            @* MudTabPanel does not pass its attributes to the tab, so the test ids are on its content. *@
+            <MudTabPanel Text="Logs">
+                <TabContent><span data-testid="host-system-tab-logs">Logs</span></TabContent>
+                <ChildContent>
+                    <RecentLogsTab @ref="_logsTab" HostSystem="hostSystem" />
+                </ChildContent>
+            </MudTabPanel>
+            <MudTabPanel Text="Events">
+                <TabContent><span data-testid="host-system-tab-events">Events</span></TabContent>
+                <ChildContent>
+                    <RecentEventsTab @ref="_eventsTab" HostSystem="hostSystem" />
+                </ChildContent>
+            </MudTabPanel>
+        </MudTabs>
+    </div>
+}
+
+@code {
+    private const int LogsTabIndex = 0;
+    private const int EventsTabIndex = 1;
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(250);
+
+    private readonly PeriodicTimer _refreshTimer = new(RefreshInterval);
+    private RecentLogsTab? _logsTab;
+    private RecentEventsTab? _eventsTab;
+    private int _activeTabIndex;
+    private bool _isDisposed;
+
+    [Parameter] public IInterceptorSubject? Subject { get; set; }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // Only once the circuit is interactive: a prerender is disposed right after it renders.
+        if (firstRender)
+        {
+            _ = RefreshLoopAsync();
+        }
+    }
+
+    private async Task RefreshLoopAsync()
+    {
+        try
+        {
+            // Disposing the timer ends the loop.
+            while (await _refreshTimer.WaitForNextTickAsync())
+            {
+                await InvokeAsync(RefreshVisibleTab);
+            }
+        }
+        catch (Exception exception) when ((exception is ObjectDisposedException or OperationCanceledException) && _isDisposed)
+        {
+            // The page was closed during a tick.
+        }
+        catch (Exception exception)
+        {
+            // The loop runs unobserved, so a failure goes to the circuit rather than silently stopping the refresh.
+            await DispatchExceptionAsync(exception);
+        }
+    }
+
+    private void RefreshVisibleTab()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        switch (_activeTabIndex)
+        {
+            case LogsTabIndex:
+                _logsTab?.Refresh();
+                break;
+            case EventsTabIndex:
+                _eventsTab?.Refresh();
+                break;
+        }
+    }
+
+    private void OnActiveTabChanged(int index)
+    {
+        _activeTabIndex = index;
+        RefreshVisibleTab();
+    }
+
+    /// <summary>The time of a recent entry with milliseconds, in the zone of the user.</summary>
+    internal static string FormatTime(ITimeZoneDisplay timeZone, DateTimeOffset timestamp) =>
+        timeZone.IsResolved ? timeZone.ToZoned(timestamp).ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) : timeZone.Placeholder;
+
+    public void Dispose()
+    {
+        _isDisposed = true;
+        _refreshTimer.Dispose();
+    }
+}

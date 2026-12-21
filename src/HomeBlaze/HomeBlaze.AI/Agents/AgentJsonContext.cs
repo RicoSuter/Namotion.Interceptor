@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HomeBlaze.AI.Agents.ClaudeCli;
 
 namespace HomeBlaze.AI.Agents;
 
@@ -10,7 +9,6 @@ namespace HomeBlaze.AI.Agents;
 /// </summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(AgentTimelineEntry))]
-[JsonSerializable(typeof(ClaudeCliSessionFile))]
 [JsonSerializable(typeof(AgentMemoryFile))]
 [JsonSerializable(typeof(AgentStats))]
 [JsonSerializable(typeof(AgentBrowseInput))]

@@ -14,7 +14,7 @@ namespace Namotion.Interceptor.OpcUa.Client.ReadAfterWrite;
 /// </summary>
 internal sealed class ReadAfterWriteManager : IAsyncDisposable
 {
-    private readonly Func<ISession?> _sessionProvider;
+    private readonly Func<(ISession? Session, CancellationToken Lifetime)> _sessionProvider;
     private readonly ISubjectSource _source;
     private readonly OpcUaClientConfiguration _configuration;
     private readonly ILogger _logger;
@@ -47,14 +47,14 @@ internal sealed class ReadAfterWriteManager : IAsyncDisposable
     /// <summary>
     /// Creates a new read-after-write manager.
     /// </summary>
-    /// <param name="sessionProvider">Function to get current session.</param>
+    /// <param name="sessionProvider">Returns the current session with a token that is canceled once it stops being current.</param>
     /// <param name="source">The subject source for applying read values.</param>
     /// <param name="configuration">OPC UA client configuration.</param>
     /// <param name="metrics">The counters to report into.</param>
     /// <param name="reportError">Reports genuine background failures to the owning source.</param>
     /// <param name="logger">Logger instance.</param>
     public ReadAfterWriteManager(
-        Func<ISession?> sessionProvider,
+        Func<(ISession? Session, CancellationToken Lifetime)> sessionProvider,
         ISubjectSource source,
         OpcUaClientConfiguration configuration,
         ReadAfterWriteMetrics metrics,
@@ -165,7 +165,7 @@ internal sealed class ReadAfterWriteManager : IAsyncDisposable
         }
 
         // Get session outside lock to avoid calling external code while holding lock
-        var currentSession = _sessionProvider();
+        var currentSession = _sessionProvider().Session;
         lock (_lock)
         {
             if (Volatile.Read(ref _disposed) == 1)
@@ -323,7 +323,7 @@ internal sealed class ReadAfterWriteManager : IAsyncDisposable
             return;
         }
 
-        var session = _sessionProvider();
+        var (session, sessionLifetime) = _sessionProvider();
         if (session is null || !session.Connected)
         {
             _logger.LogDebug("Skipping read-after-writes - session not connected.");
@@ -332,84 +332,91 @@ internal sealed class ReadAfterWriteManager : IAsyncDisposable
         }
 
         var successCount = 0;
-        var failedCount = 0;
         var skippedCount = 0;
 
         try
         {
             try
             {
-                var readValues = new ReadValueIdCollection(dueCount);
-                for (var i = 0; i < dueCount; i++)
+                var chunkSize = OpcUaValueReader.GetNodesPerRead(session, dueCount);
+                var readValues = new ReadValueIdCollection(chunkSize);
+                for (var offset = 0; offset < dueCount; offset += chunkSize)
                 {
-                    readValues.Add(new ReadValueId
+                    var count = Math.Min(chunkSize, dueCount - offset);
+
+                    // Reused across chunks: the previous read has completed, so the SDK no longer holds it.
+                    readValues.Clear();
+                    for (var i = 0; i < count; i++)
                     {
-                        NodeId = _dueReadsList[i].NodeId,
-                        AttributeId = Opc.Ua.Attributes.Value
-                    });
-                }
-
-                ReadResponse response;
-                try
-                {
-                    response = await session.ReadAsync(
-                        requestHeader: null,
-                        maxAge: 0,
-                        timestampsToReturn: TimestampsToReturn.Source,
-                        readValues,
-                        _cts.Token).ConfigureAwait(false);
-                }
-                catch (Exception) when (_cts.IsCancellationRequested)
-                {
-                    return;
-                }
-
-                var receivedTimestamp = DateTimeOffset.UtcNow;
-
-                for (var i = 0; i < response.Results.Count && i < dueCount; i++)
-                {
-                    var result = response.Results[i];
-                    if (!StatusCode.IsGood(result.StatusCode))
-                    {
-                        failedCount++;
-                        continue;
+                        readValues.Add(new ReadValueId
+                        {
+                            NodeId = _dueReadsList[offset + i].NodeId,
+                            AttributeId = Opc.Ua.Attributes.Value
+                        });
                     }
 
-                    var (_, property, applyLock) = _dueReadsList[i];
-                    var sourceTimestamp = (DateTimeOffset)result.SourceTimestamp;
-
-                    // Skips a result that is already stale without converting it; the check under the lock decides.
-                    if (IsStale(property, sourceTimestamp))
+                    DataValueCollection results;
+                    try
                     {
-                        skippedCount++;
-                        continue;
+                        results = await OpcUaValueReader.ReadAsync(
+                            session, sessionLifetime, readValues, TimestampsToReturn.Source, _cts.Token).ConfigureAwait(false);
+                    }
+                    catch (Exception exception) when (_cts.IsCancellationRequested && exception is not OpcUaResponseMismatchException)
+                    {
+                        return;
+                    }
+                    catch (Exception exception) when (sessionLifetime.IsCancellationRequested && exception is not OpcUaResponseMismatchException)
+                    {
+                        // Not a read failure: every session change is followed by a full state read.
+                        _logger.LogDebug(exception, "Skipped {Count} read-after-writes because their session is no longer current.", dueCount - offset);
+                        return;
                     }
 
-                    var value = _configuration.ValueConverter.ConvertToPropertyValue(result.Value, property);
+                    var receivedTimestamp = DateTimeOffset.UtcNow;
 
-                    // Checked and applied under the notifications' lock: a notification landing between a separate
-                    // check and apply would be overwritten by this older read until the value next changes on the server.
-                    lock (applyLock)
+                    for (var i = 0; i < results.Count; i++)
                     {
+                        var result = results[i];
+                        if (!StatusCode.IsGood(result.StatusCode))
+                        {
+                            continue;
+                        }
+
+                        var (_, property, applyLock) = _dueReadsList[offset + i];
+                        var sourceTimestamp = (DateTimeOffset)result.SourceTimestamp;
+
+                        // Skips a result that is already stale without converting it; the check under the lock decides.
                         if (IsStale(property, sourceTimestamp))
                         {
                             skippedCount++;
                             continue;
                         }
 
-                        property.SetValueFromSource(_source, sourceTimestamp, receivedTimestamp, value);
-                    }
+                        var value = _configuration.ValueConverter.ConvertToPropertyValue(result.Value, property);
 
-                    successCount++;
+                        // Checked and applied under the notifications' lock: a notification landing between a separate
+                        // check and apply would be overwritten by this older read until the value next changes on the server.
+                        lock (applyLock)
+                        {
+                            if (IsStale(property, sourceTimestamp))
+                            {
+                                skippedCount++;
+                                continue;
+                            }
+
+                            property.SetValueFromSource(_source, sourceTimestamp, receivedTimestamp, value);
+                        }
+
+                        successCount++;
+                    }
                 }
             }
             catch (Exception ex)
             {
                 // Every due read that did not succeed or get skipped failed, including those a
                 // thrown batch never processed.
-                failedCount = dueCount - successCount - skippedCount;
                 _metrics.RecordExecuted(successCount);
-                _metrics.RecordFailed(failedCount);
+                _metrics.RecordFailed(dueCount - successCount - skippedCount);
                 ReportErrorIfRunning(ex);
                 if (_circuitBreaker.RecordFailure())
                 {
@@ -424,9 +431,8 @@ internal sealed class ReadAfterWriteManager : IAsyncDisposable
             }
 
             // A response can carry fewer results than requested; the unanswered remainder failed.
-            failedCount = dueCount - successCount - skippedCount;
             _metrics.RecordExecuted(successCount);
-            _metrics.RecordFailed(failedCount);
+            _metrics.RecordFailed(dueCount - successCount - skippedCount);
             _circuitBreaker.RecordSuccess();
 
             // Logging provider failures are not read failures. Let them propagate to the timer callback's

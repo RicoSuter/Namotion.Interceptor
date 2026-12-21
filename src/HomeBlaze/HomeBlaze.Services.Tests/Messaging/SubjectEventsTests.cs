@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Messaging;
 using HomeBlaze.Services.Messaging;
 
@@ -61,7 +62,30 @@ public class SubjectEventsTests
         // Act & Assert
         Assert.Throws<ArgumentException>(() => SubjectEvents.Subscribe(new TestButton(), typeof(string), _ => { }));
     }
+
+    [Fact]
+    public void WhenPayloadHasSecretMember_ThenPayloadMembersOmitIt()
+    {
+        // Act
+        var members = SubjectEvents.GetPayloadMembers(typeof(TestSecretEvent));
+
+        // Assert
+        Assert.Equal(["Name", "Timestamp"], members.Keys.Order(StringComparer.Ordinal).ToArray());
+    }
+
+    [Fact]
+    public void WhenPayloadMembersAreReadTwice_ThenTheSameInstanceIsReturned()
+    {
+        // Act
+        var first = SubjectEvents.GetPayloadMembers(typeof(TestPressEvent));
+        var second = SubjectEvents.GetPayloadMembers(typeof(TestPressEvent));
+
+        // Assert
+        Assert.Same(first, second);
+    }
 }
+
+public sealed record TestSecretEvent(DateTimeOffset Timestamp, string Name, [property: Configuration(IsSecret = true)] string Token) : IEvent;
 
 public sealed record TestPressEvent(DateTimeOffset Timestamp, string Gesture) : IEvent;
 

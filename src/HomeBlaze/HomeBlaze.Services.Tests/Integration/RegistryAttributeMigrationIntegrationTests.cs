@@ -68,7 +68,7 @@ public class RegistryAttributeMigrationIntegrationTests
         var configProperties = subject.GetConfigurationProperties().ToList();
         Assert.Contains(configProperties, p => p.Name == nameof(FullIntegrationSubject.ApiKey));
 
-        var allMethods = registered.GetAllMethods(ExclusionTarget.UserInterface);
+        var allMethods = registered.GetAllMethods(browsableOnly: true);
         Assert.Equal(2, allMethods.Count);
     }
 

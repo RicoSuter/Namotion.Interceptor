@@ -16,12 +16,12 @@ public class OpcUaClientTests
     private const string FactoryFailureMessage = "The factory could not build a client source.";
 
     /// <summary>
-    /// A diagnostics poll fast enough to observe. The production interval of ten seconds puts the poll
-    /// out of reach of a suite that runs in seconds.
+    /// A diagnostics sample fast enough to observe. The production interval of ten seconds puts the
+    /// sample out of reach of a suite that runs in seconds.
     /// </summary>
-    private static readonly TimeSpan FastPoll = TimeSpan.FromMilliseconds(20);
+    private static readonly TimeSpan FastSample = TimeSpan.FromMilliseconds(20);
 
-    /// <summary>A diagnostics value no poll produces, so the poll replacing it is visible.</summary>
+    /// <summary>A diagnostics value no sample produces, so the sample replacing it is visible.</summary>
     private const int SentinelItemCount = -1;
 
     [Fact]
@@ -41,7 +41,6 @@ public class OpcUaClientTests
         Assert.NotNull(firstRoot);
         Assert.NotNull(client.PendingWriteCount);
         Assert.NotNull(client.TotalReconnections);
-        Assert.Null(client.StatusMessage);
         Assert.True(client.Stop_IsEnabled);
 
         // Act
@@ -213,8 +212,9 @@ public class OpcUaClientTests
 
         // Assert
         // A failed start keeps no source, so the next start builds one rather than finding a failed one.
+        // The failure is gone, though the message may already carry the error of connecting to the dead server.
         Assert.Equal(ServiceStatus.Running, client.Status);
-        Assert.Null(client.StatusMessage);
+        Assert.NotEqual(FactoryFailureMessage, client.StatusMessage);
         Assert.NotNull(client.Connector);
         Assert.NotNull(client.Root);
     }
@@ -439,11 +439,11 @@ public class OpcUaClientTests
     }
 
     [Fact]
-    public async Task WhenAStartHoldsTheGate_ThenTheStartAndThePollBothStillFinish()
+    public async Task WhenAStartHoldsTheGate_ThenTheStartAndTheSampleBothStillFinish()
     {
         // Arrange
         await using var testHost = await OpcUaTestHost.StartAsync();
-        var client = testHost.CreateClient(diagnosticsPollInterval: FastPoll);
+        var client = testHost.CreateClient(diagnosticsSampleInterval: FastSample);
 
         // The factory's first act is publishing the tree it is about to bind a source to, and the start
         // holds the gate across the whole start, so holding it there holds the gate.
@@ -475,7 +475,7 @@ public class OpcUaClientTests
             await factoryReached.Task.WaitAsync(TestTimeouts.Default);
 
             // Nothing is observed while the gate is held. What this pins is liveness: a start parked in
-            // its factory and a poll running against it both still finish.
+            // its factory and a sample running against it both still finish.
         }
         finally
         {
@@ -485,7 +485,7 @@ public class OpcUaClientTests
         // Assert
         // The diagnostics as well as the status, because the start writes Running before it publishes
         // them: the sentinel below has to go in after that write, or the start replacing it would stand
-        // in for the poll that is what this waits for.
+        // in for the sample that is what this waits for.
         await OpcUaTestHost.WaitForRunningClientAsync(client);
         Assert.NotNull(client.Connector);
         Assert.NotNull(client.Root);
@@ -493,7 +493,7 @@ public class OpcUaClientTests
         client.PollingItemCount = SentinelItemCount;
         await AsyncTestHelpers.WaitUntilAsync(
             () => client.PollingItemCount != SentinelItemCount,
-            message: "The diagnostics poll did not resume once the start released the gate.");
+            message: "The diagnostics sample did not resume once the start released the gate.");
     }
 
     [Fact]
@@ -579,7 +579,8 @@ public class OpcUaClientTests
         Task start;
         try
         {
-            start = client.StartAsync();
+            // On its own thread, because the start reaches the held factory without yielding.
+            start = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => client.StartAsync());
             await rootWritten.Task.WaitAsync(TestTimeouts.Default);
 
             // Act

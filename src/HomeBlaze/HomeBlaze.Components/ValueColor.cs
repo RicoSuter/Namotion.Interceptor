@@ -116,6 +116,10 @@ public sealed partial class ValueColor
         _ => null
     };
 
+    /// <summary>Gets the CSS value that fills with a color, or null for one that draws on the surface.</summary>
+    internal static string? GetFill(ValueColor color) =>
+        color.Css ?? (GetPaletteName(color.Theme) is { } name ? $"var(--mud-palette-{name})" : null);
+
     /// <summary>Gets the color of a theme color. A value that <see cref="Color"/> does not define is <see cref="Default"/>.</summary>
     internal static ValueColor FromTheme(Color color) =>
         (uint)color < (uint)ThemeColors.Length ? ThemeColors[(int)color] : Default;

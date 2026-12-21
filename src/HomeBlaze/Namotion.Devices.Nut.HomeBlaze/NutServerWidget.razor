@@ -1,0 +1,72 @@
+@using Namotion.Interceptor
+
+@attribute [SubjectComponent(SubjectComponentType.Widget, typeof(NutServer))]
+@implements ISubjectComponent
+
+<MudPaper Class="pa-4">
+    <MudStack Spacing="2">
+        <MudStack Row="true" AlignItems="AlignItems.Center">
+            <MudIcon Icon="@Icons.Material.Filled.BatteryChargingFull" Class="mr-2" />
+            <MudText Typo="Typo.h6">@(ServerSubject?.Title ?? NutServer.DefaultName)</MudText>
+            <MudSpacer />
+            <MudChip T="string"
+                     Size="Size.Small"
+                     Color="@(ServerSubject?.IsConnected == true ? Color.Success : Color.Error)"
+                     Variant="Variant.Filled">
+                @(ServerSubject?.IsConnected == true ? "Connected" : "Disconnected")
+            </MudChip>
+        </MudStack>
+
+        <MudDivider />
+
+        @foreach (var ups in UpsList)
+        {
+            <MudStack Row="true" Spacing="4" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                <MudText Typo="Typo.subtitle1">@ups.Title</MudText>
+                <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(ups)" Variant="Variant.Filled">
+                    @GetStatusText(ups)
+                </MudChip>
+                <MudStack>
+                    <MudText Typo="Typo.caption">Battery</MudText>
+                    <MudText Typo="Typo.h6">@(ups.BatteryLevel?.ToString("P0") ?? "—")</MudText>
+                </MudStack>
+                <MudStack>
+                    <MudText Typo="Typo.caption">Runtime</MudText>
+                    <MudText Typo="Typo.h6">@FormatRuntime(ups.RemainingBatteryRuntime)</MudText>
+                </MudStack>
+                <MudStack>
+                    <MudText Typo="Typo.caption">Power</MudText>
+                    <MudText Typo="Typo.h6">@(ups.Power?.ToString("F0") ?? "—") W</MudText>
+                </MudStack>
+            </MudStack>
+        }
+    </MudStack>
+</MudPaper>
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    private NutServer? ServerSubject => Subject as NutServer;
+
+    private IEnumerable<NutUps> UpsList => ServerSubject?.Devices
+        .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+        .Select(pair => pair.Value) ?? [];
+
+    private static string FormatRuntime(TimeSpan? runtime) =>
+        runtime is { } value ? $"{(int)value.TotalHours}:{value:mm\\:ss}" : "—";
+
+    private static string GetStatusText(NutUps ups) => (ups.IsRunningOnBattery, ups.IsOnline) switch
+    {
+        (true, _) => "On battery",
+        (_, true) => "Online",
+        _ => "Offline"
+    };
+
+    private static Color GetStatusColor(NutUps ups) => (ups.IsRunningOnBattery, ups.IsOnline) switch
+    {
+        (true, _) => Color.Warning,
+        (_, true) => Color.Success,
+        _ => Color.Default
+    };
+}

@@ -56,6 +56,7 @@ var child = garage.TryGetRegisteredProperty(g => g.Cars)!.Children[0]; // Subjec
 ```
 
 - Both entries follow the assigned value, and paths built afterwards use the new index. The rules, including a subject held more than once and a value mutated in place, are in [Child Index Changes](tracking.md#child-index-changes).
+- Every property in the `Parents` of a `RegisteredSubject` the registry holds belongs to a `RegisteredSubject` the registry holds too, the one `TryGetRegisteredSubject` returns for its subject: before the registry unregisters a subject, it removes the subject's properties from the parents of its children. A reader that validates its reads with the [structure version](#structure-version) can therefore check only the instance it starts from, since every instance it reaches through `Parents` is held too. An instance the registry no longer holds can still list parents.
 - `Children` of a collection is in position order. A property declared as a dictionary is not reordered by key, so its children stay in the order they were attached, also when its value enumerates as positions. A property declared more broadly, such as `object`, that holds a dictionary with `int` keys has its children ordered by key.
 
 ### Structure version
@@ -136,6 +137,26 @@ registered.AddDerivedProperty("Status", typeof(string),
 ```
 
 Derived properties automatically participate in change tracking and will update when their dependencies change.
+
+#### Locking
+
+Reads and writes of every dynamic property pass the interceptors. Which lock their delegates run under depends on the kind of property:
+
+| Kind | `getValue` and `setValue` run | The delegates must |
+|---|---|---|
+| With backing data: `AddProperty` without `[Derived]` | under the subject's lock, `getValue` when the property is read and `setValue` when it is written, like the field access of a generated partial property | access only the backing data. Reading or writing another subject takes its lock inside this one's, and two subjects that do so concurrently can deadlock |
+| Derived: `AddDerivedProperty`, `AddDerivedAttribute`, `AddProperty` with `[Derived]` | without the subject's lock unless the caller already holds it, like a `[Derived]` property of a generated subject | synchronize state of their own, such as a captured field that the setter writes and the getter reads |
+
+- Derived properties of subjects that read or write each other cannot deadlock: each property they access takes and releases the lock of its own subject.
+- A caller that already holds the subject's lock, such as code that locks `SyncRoot` to take a snapshot, keeps it through the getter or setter, so the deadlock above is possible again.
+- A derived getter that reads several properties of its own subject can see some of them before and some after a concurrent write. The recalculation after the write brings the derived value back in line, as for a generated `[Derived]` property.
+- A derived setter's writes are not atomic with the setter's own commit.
+
+#### Cycles
+
+- A read of a dynamic derived property during its own evaluation gives `default(T)` for that read, so a cycle in such getters does not end the process. A trace warning is reported once per property.
+- A side effect of the getter that reads the same property synchronously, for example a change handler triggered by a write inside the getter, also gets the default. This is not supported.
+- A host that lets users define getters should detect cycles itself and report them. [Dependency cycles](design/tracking-derived-properties.md#dependency-cycles) describes the mechanism and the values a cycle settles to.
 
 ### Lifecycle tracking for dynamic properties
 
