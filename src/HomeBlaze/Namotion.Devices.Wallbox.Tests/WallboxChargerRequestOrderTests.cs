@@ -339,10 +339,10 @@ public class WallboxChargerRequestOrderTests
         });
         sessions.SetResult("""{"data":[{"attributes":{"energy":1000}}]}""");
         await poll.WaitAsync(TestTimeouts.Default);
-        Assert.NotNull(changing);
-        await changing.WaitAsync(TestTimeouts.Default);
+        await (changing ?? Task.CompletedTask).WaitAsync(TestTimeouts.Default);
 
         // Assert
+        Assert.NotNull(changing);
         Assert.True(hasChangeWaitedForTheLock, "The serial number change did not wait for the lock of the sessions read.");
         Assert.Equal("670000", charger.SerialNumber);
         Assert.Equal((null, null), (charger.TotalConsumedEnergy, charger.LastUpdated));
@@ -389,13 +389,15 @@ public class WallboxChargerRequestOrderTests
         var (charger, handler) = hasFormerAnswered ? await TestCharger.CreateAnsweredAsync(readStatus) : TestCharger.Create(readStatus);
         charger.SerialNumber = "670000";
 
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => TestCharger.SendAsync(charger, command, CancellationToken.None));
-        Assert.Contains("670000 has not answered yet", exception.Message);
-        Assert.Empty(GetRequests(handler));
-
+        // Act
+        var refusal = await Record.ExceptionAsync(() => TestCharger.SendAsync(charger, command, CancellationToken.None));
+        var requestsOfRefusal = GetRequests(handler);
         await charger.PollAsync(CancellationToken.None);
         await TestCharger.SendAsync(charger, command, CancellationToken.None);
+
+        // Assert
+        Assert.Contains("670000 has not answered yet", Assert.IsType<InvalidOperationException>(refusal).Message);
+        Assert.Empty(requestsOfRefusal);
         Assert.Equal(3, GetRequests(handler).Length);
     }
 
