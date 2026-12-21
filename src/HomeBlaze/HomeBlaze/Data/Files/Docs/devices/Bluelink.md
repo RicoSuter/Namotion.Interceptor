@@ -146,7 +146,7 @@ The title is the nickname, else the model (or "Hyundai" without one), a colon an
 | `RemainingChargingTime` | TimeSpan | Time until the charge limit, only while charging |
 | `Range` | km | Estimated range; a range that the vehicle reports in miles is converted, and an invalid reading or an unknown unit is `null` |
 | `MaximumChargingPower` | W | Always `null`; the API does not report it |
-| `LastUpdated` | | Time of the latest measurement of `BatteryLevel` and `IsPluggedIn`, also when they have not changed; a status without a time does not change it |
+| `LastUpdated` | | Measurement time of the latest status with a time that carried `BatteryLevel`, also when it has not changed; `BatteryLevel` and `IsPluggedIn` of that status are written before it, so read it first. A status without a time does not change it, but can change `IsPluggedIn` |
 
 ### Climate
 

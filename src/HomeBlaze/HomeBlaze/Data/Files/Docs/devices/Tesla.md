@@ -169,7 +169,7 @@ The title is the name set in the vehicle, else the display name of the account, 
 | `IsTripCharging`, `IsSuperchargerSessionFromTripPlanner` | | Trip charging |
 | `IsChargeEnabled`, `IsChargeEnabledByUser`, `MaximumRangeChargeCounter` | | Further flags of the charge state |
 | `EstimatedBatteryCapacity` | Wh | Derived estimate of the battery capacity from a charging session, `null` for short sessions |
-| `LastUpdated` | | Time of the latest measurement of `BatteryLevel` and `IsPluggedIn`, also when they have not changed; data without a time does not change it. The `LastUpdated` of the vehicle can be newer, because it covers all its data. |
+| `LastUpdated` | | Measurement time of the latest data with a time that carried `BatteryLevel` and wrote `ChargingState`, also when neither has changed; both are written before it, so read it first. Data without a time does not change it. The `LastUpdated` of the vehicle can be newer, because it covers all its data. |
 
 ### Climate
 
