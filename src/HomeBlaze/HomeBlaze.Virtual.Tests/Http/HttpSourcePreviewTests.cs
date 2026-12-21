@@ -223,9 +223,8 @@ public class HttpSourcePreviewTests
 
     [Theory]
     [InlineData("missing", "id", "The query finds no list.")]
-    [InlineData("items[", "id", null)]
-    [InlineData("items", "id[", "Key: ")]
-    public void WhenAListCannotBePreviewed_ThenTheErrorSaysWhy(string query, string key, string? expected)
+    [InlineData("items", "id[", "Key: The query is not valid: ")]
+    public void WhenAListCannotBePreviewed_ThenTheErrorSaysWhy(string query, string key, string expected)
     {
         // Act
         var result = HttpSourcePreview.TryEvaluateList(CreateAnswer(ListAnswer), query, key, out var preview, out var error);
@@ -233,11 +232,22 @@ public class HttpSourcePreviewTests
         // Assert
         Assert.False(result);
         Assert.Null(preview);
-        Assert.False(string.IsNullOrEmpty(error));
-        if (expected is not null)
-        {
-            Assert.StartsWith(expected, error);
-        }
+        Assert.StartsWith(expected, error);
+    }
+
+    [Fact]
+    public void WhenTheQueryOfAListIsNotValid_ThenTheErrorIsTheOneOfTheQuery()
+    {
+        // Arrange
+        Assert.False(JsonQuery.TryParse("items[", out _, out var expected));
+
+        // Act
+        var result = HttpSourcePreview.TryEvaluateList(CreateAnswer(ListAnswer), "items[", "id", out var preview, out var error);
+
+        // Assert
+        Assert.False(result);
+        Assert.Null(preview);
+        Assert.Equal(expected, error);
     }
 
     [Fact]

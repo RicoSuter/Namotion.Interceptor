@@ -57,8 +57,6 @@ public class HttpSubjectTests
     private HttpSubject AddMeterAndModem() =>
         AddDevice(Sources(("Meter", Meter), ("Modem", Modem)), ("Power", Json("power", "Meter")), ("Channels", Json("channels", "Modem")));
 
-    private object? Read(string path) => VirtualExpression.ResolveProperty(_graph.Resolver, path, _graph.Root)!.GetValue();
-
     // Waits until that many reads were kept, published and shown in the status, and the timers for the next ones exist. The
     // timeout of a request and the integrals wait for a shorter time than any source of these tests.
     private Task WaitForReadsAsync(int count) => AsyncTestHelpers.WaitUntilAsync(
@@ -123,12 +121,9 @@ public class HttpSubjectTests
     }
 
     private IReadOnlyDictionary<string, VirtualNode> ReadChannels(string path = ChannelsPath) =>
-        (IReadOnlyDictionary<string, VirtualNode>)Read(path)!;
+        (IReadOnlyDictionary<string, VirtualNode>)_graph.Read(path)!;
 
     private string ReadChannelKeys() => string.Join(",", ReadChannels().Keys.Order(StringComparer.Ordinal));
-
-    // Null also while the path does not resolve.
-    private object? TryRead(string path) => VirtualExpression.ResolveProperty(_graph.Resolver, path, _graph.Root)?.GetValue();
 
     [Fact]
     public async Task WhenAnEntryIsNotValid_ThenTheStatusIsErrorAndTheOtherEntriesAreRead()
@@ -139,7 +134,7 @@ public class HttpSubjectTests
 
         // Assert
         AssertStatus(device, ServiceStatus.Error, true, "Bad: An entry has exactly one of expression, path, integral, json or properties.", "Error");
-        Assert.Equal(1m, Read("/Device/Power"));
+        Assert.Equal(1m, _graph.Read("/Device/Power"));
     }
 
     [Fact]
@@ -154,8 +149,8 @@ public class HttpSubjectTests
         // Assert
         const string message = "Source Broken: The URL must be an absolute http or https URL.";
         AssertStatus(device, ServiceStatus.Error, true, message, "Error");
-        Assert.Equal(1m, Read("/Device/Power"));
-        Assert.Null(Read("/Device/Other"));
+        Assert.Equal(1m, _graph.Read("/Device/Power"));
+        Assert.Null(_graph.Read("/Device/Other"));
         Assert.Equal($"Not all sources of /Device are read: {message}", Assert.Single(_logger.Warnings));
     }
 
@@ -180,7 +175,7 @@ public class HttpSubjectTests
 
         // Assert
         AssertStatus(device, ServiceStatus.Stopped, false, "No source configured", "Default");
-        Assert.Equal(1m, Read("/Device/One"));
+        Assert.Equal(1m, _graph.Read("/Device/One"));
     }
 
     [Theory]
@@ -237,7 +232,7 @@ public class HttpSubjectTests
         // Assert
         AssertStatus(device, ServiceStatus.Running, true, null, "Default");
         Assert.Equal(_graph.TimeProvider.Start, device.LastUpdated);
-        Assert.Equal((1m, 57m), (Read("/Device/Power"), Read("/Device/Channels")));
+        Assert.Equal((1m, 57m), (_graph.Read("/Device/Power"), _graph.Read("/Device/Channels")));
     }
 
     [Fact]
@@ -253,14 +248,14 @@ public class HttpSubjectTests
         _graph.TimeProvider.Advance(Minute);
         await WaitForReadsAsync(4);
         AssertStatus(device, ServiceStatus.Running, false, "Source Modem: The server answered 500.", "Warning");
-        Assert.Equal((2m, null), (Read("/Device/Power"), Read("/Device/Channels")));
+        Assert.Equal((2m, null), (_graph.Read("/Device/Power"), _graph.Read("/Device/Channels")));
         Assert.Equal(_graph.TimeProvider.Start + Minute, device.LastUpdated);
 
         _handler.Answer(ModemUrl, """{"channels":58}""");
         _graph.TimeProvider.Advance(RetryDelay);
         await WaitForReadsAsync(5);
         AssertStatus(device, ServiceStatus.Running, true, null, "Default");
-        Assert.Equal(58m, Read("/Device/Channels"));
+        Assert.Equal(58m, _graph.Read("/Device/Channels"));
         Assert.Equal(_graph.TimeProvider.Start + Minute + RetryDelay, device.LastUpdated);
     }
 
@@ -366,7 +361,7 @@ public class HttpSubjectTests
 
         // Assert
         AssertStatus(device, ServiceStatus.Running, true, null, "Default");
-        Assert.Equal(2m, Read("/Device/Power"));
+        Assert.Equal(2m, _graph.Read("/Device/Power"));
     }
 
     [Fact]
@@ -398,7 +393,7 @@ public class HttpSubjectTests
 
         // Assert
         Assert.Equal([21m, 42m], changes.Cast<decimal>().Order());
-        Assert.Equal((21m, 42m), (Read("/Device/Pv/Power"), Read("/Device/Pv/Double")));
+        Assert.Equal((21m, 42m), (_graph.Read("/Device/Pv/Power"), _graph.Read("/Device/Pv/Double")));
     }
 
     [Fact]
@@ -417,7 +412,7 @@ public class HttpSubjectTests
         WaitInSteps(20);
         await WaitForReadsAsync(2);
         WaitInSteps(19);
-        var sumWhileFailing = Read("/Device/Energy");
+        var sumWhileFailing = _graph.Read("/Device/Energy");
         _handler.Answer(MeterUrl, """{"power":3600}""");
         WaitInSteps(1);
         await WaitForReadsAsync(3);
@@ -427,7 +422,7 @@ public class HttpSubjectTests
 
         // Assert
         Assert.Equal(20d, (double)Assert.IsType<decimal>(sumWhileFailing), 0.0001);
-        Assert.Equal(41d, (double)Assert.IsType<decimal>(Read("/Device/Energy")), 0.0001);
+        Assert.Equal(41d, (double)Assert.IsType<decimal>(_graph.Read("/Device/Energy")), 0.0001);
     }
 
     [Fact]
@@ -618,13 +613,13 @@ public class HttpSubjectTests
         await WaitForRequestsAsync(MeterUrl, 2);
         AssertStatus(device, ServiceStatus.Starting, false, null, "Default");
         Assert.Null(device.LastUpdated);
-        Assert.Null(Read("/Device/Power"));
+        Assert.Null(_graph.Read("/Device/Power"));
 
         answer.SetResult(new HttpResponseMessage { Content = new StringContent("""{"power":2}""") });
         await WaitForReadsAsync(2);
         AssertStatus(device, ServiceStatus.Running, true, null, "Default");
         Assert.Equal(_graph.TimeProvider.Start, device.LastUpdated);
-        Assert.Equal(2m, Read("/Device/Power"));
+        Assert.Equal(2m, _graph.Read("/Device/Power"));
     }
 
     [Fact]
@@ -670,8 +665,8 @@ public class HttpSubjectTests
         // Assert
         AssertStatus(device, ServiceStatus.Running, true, null, "Default");
         Assert.Equal("1,15", ReadChannelKeys());
-        Assert.Equal((40m, 122m), (Read(ChannelsPath + "[1]/Snr"), Read(ChannelsPath + "[1]/Frequency")));
-        Assert.Equal((38m, 130m), (Read(ChannelsPath + "[15]/Snr"), Read(ChannelsPath + "[15]/Frequency")));
+        Assert.Equal((40m, 122m), (_graph.Read(ChannelsPath + "[1]/Snr"), _graph.Read(ChannelsPath + "[1]/Frequency")));
+        Assert.Equal((38m, 130m), (_graph.Read(ChannelsPath + "[15]/Snr"), _graph.Read(ChannelsPath + "[15]/Frequency")));
     }
 
     [Fact]
@@ -691,7 +686,7 @@ public class HttpSubjectTests
         Assert.Equal("1,15,7", ReadChannelKeys());
         Assert.Same(children["1"], ReadChannels()["1"]);
         Assert.Same(children["15"], ReadChannels()["15"]);
-        Assert.Equal((41m, 30m, 38m), (Read(ChannelsPath + "[1]/Snr"), Read(ChannelsPath + "[7]/Snr"), Read(ChannelsPath + "[15]/Snr")));
+        Assert.Equal((41m, 30m, 38m), (_graph.Read(ChannelsPath + "[1]/Snr"), _graph.Read(ChannelsPath + "[7]/Snr"), _graph.Read(ChannelsPath + "[15]/Snr")));
     }
 
     [Fact]
@@ -710,8 +705,8 @@ public class HttpSubjectTests
         // Assert
         AssertStatus(device, ServiceStatus.Error, false, "Source Modem: The server answered 500.", "Error");
         Assert.Same(children, ReadChannels());
-        Assert.Equal((null, null), (Read(ChannelsPath + "[1]/Snr"), Read(ChannelsPath + "[15]/Snr")));
-        Assert.Null(Read(ChannelsPath + "[1]/FrequencyHz"));
+        Assert.Equal((null, null), (_graph.Read(ChannelsPath + "[1]/Snr"), _graph.Read(ChannelsPath + "[15]/Snr")));
+        Assert.Null(_graph.Read(ChannelsPath + "[1]/FrequencyHz"));
     }
 
     [Theory]
@@ -732,7 +727,7 @@ public class HttpSubjectTests
         // Assert
         AssertStatus(device, ServiceStatus.Running, true, "Downstream/Channels: The query finds no list.", "Default");
         Assert.Same(children, ReadChannels());
-        Assert.Equal((null, null), (Read(ChannelsPath + "[1]/Snr"), Read(ChannelsPath + "[15]/Snr")));
+        Assert.Equal((null, null), (_graph.Read(ChannelsPath + "[1]/Snr"), _graph.Read(ChannelsPath + "[15]/Snr")));
     }
 
     [Fact]
@@ -749,7 +744,7 @@ public class HttpSubjectTests
         const string message = "Downstream/Channels: 1 item without a usable key; Downstream/Channels[*]/Snr: " + NotANumber + " (2 items)";
         AssertStatus(device, ServiceStatus.Running, true, message, "Default");
         Assert.Equal("1,15", ReadChannelKeys());
-        Assert.Null(Read(ChannelsPath + "[1]/Snr"));
+        Assert.Null(_graph.Read(ChannelsPath + "[1]/Snr"));
     }
 
     [Fact]
@@ -763,7 +758,7 @@ public class HttpSubjectTests
         // Act & Assert: a move does not detach, so nothing starts over.
         _graph.Rename("Device", "Moved");
         Assert.Same(children, ReadChannels("/Moved/Downstream/Channels"));
-        Assert.Equal(40m, Read("/Moved/Downstream/Channels[1]/Snr"));
+        Assert.Equal(40m, _graph.Read("/Moved/Downstream/Channels[1]/Snr"));
 
         // Act & Assert: a new attach empties the values of the children until the first answer.
         var answer = _handler.Hold(ModemUrl);
@@ -771,13 +766,13 @@ public class HttpSubjectTests
         _graph.Add("Device", device);
         await WaitForRequestsAsync(ModemUrl, 2);
         Assert.Same(children, ReadChannels());
-        Assert.Equal((null, null), (Read(ChannelsPath + "[1]/Snr"), Read(ChannelsPath + "[15]/Snr")));
+        Assert.Equal((null, null), (_graph.Read(ChannelsPath + "[1]/Snr"), _graph.Read(ChannelsPath + "[15]/Snr")));
 
         answer.SetResult(new HttpResponseMessage { Content = new StringContent(ModemAnswer((1, 41), (7, 30))) });
         await WaitForReadsAsync(2);
         Assert.Equal("1,7", ReadChannelKeys());
         Assert.Same(children["1"], ReadChannels()["1"]);
-        Assert.Equal((41m, 30m), (Read(ChannelsPath + "[1]/Snr"), Read(ChannelsPath + "[7]/Snr")));
+        Assert.Equal((41m, 30m), (_graph.Read(ChannelsPath + "[1]/Snr"), _graph.Read(ChannelsPath + "[7]/Snr")));
     }
 
     [Fact]
@@ -818,7 +813,7 @@ public class HttpSubjectTests
             _graph.Remove("Device");
             _graph.Add("Device", device);
         }).WaitAsync(TestTimeouts.Default);
-        await AsyncTestHelpers.WaitUntilAsync(() => Equals(50m, TryRead(ChannelsPath + "[1]/Snr")));
+        await AsyncTestHelpers.WaitUntilAsync(() => Equals(50m, _graph.TryRead(ChannelsPath + "[1]/Snr")));
         release.SetResult();
         await oldRead.WaitAsync(TestTimeouts.Default);
 
@@ -827,14 +822,14 @@ public class HttpSubjectTests
         await AsyncTestHelpers.WaitUntilAsync(() => assignments.Count == 2);
         Assert.Equal(["1,15,7", "1,20"], assignments);
         Assert.Equal("1,20", ReadChannelKeys());
-        Assert.Equal((50m, 25m), (Read(ChannelsPath + "[1]/Snr"), Read(ChannelsPath + "[20]/Snr")));
+        Assert.Equal((50m, 25m), (_graph.Read(ChannelsPath + "[1]/Snr"), _graph.Read(ChannelsPath + "[20]/Snr")));
 
         // Assert: the new run goes on. The old run ended without a timer, so this is the timer of the new run's first read.
         await WaitForReadsAsync(2);
         _handler.Answer(ModemUrl, ModemAnswer((1, 51), (20, 26)));
         _graph.TimeProvider.Advance(Minute);
-        await AsyncTestHelpers.WaitUntilAsync(() => Equals(51m, Read(ChannelsPath + "[1]/Snr")));
-        Assert.Equal((26m, "1,20"), (Read(ChannelsPath + "[20]/Snr"), ReadChannelKeys()));
+        await AsyncTestHelpers.WaitUntilAsync(() => Equals(51m, _graph.Read(ChannelsPath + "[1]/Snr")));
+        Assert.Equal((26m, "1,20"), (_graph.Read(ChannelsPath + "[20]/Snr"), ReadChannelKeys()));
         Assert.Equal(["1,15,7", "1,20"], assignments);
     }
 }

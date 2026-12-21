@@ -41,8 +41,8 @@ public class VirtualListPropertyTests
         _list.Assign(Children(first, second));
 
         // Assert
-        Assert.Equal(40m, Read("/Device/Channels[1]/Snr"));
-        Assert.Equal(40m, Read("/Device/Channels[15]/Snr"));
+        Assert.Equal(40m, _graph.Read("/Device/Channels[1]/Snr"));
+        Assert.Equal(40m, _graph.Read("/Device/Channels[15]/Snr"));
         Assert.Equal("/Device/Channels[1]", _graph.Resolver.GetPath(first, PathStyle.Canonical));
     }
 
@@ -94,10 +94,8 @@ public class VirtualListPropertyTests
         _list.Assign(Children(child));
 
         // Assert
-        Assert.Equal(5m, Read("/Device/Channels[1]/Shifted"));
+        Assert.Equal(5m, _graph.Read("/Device/Channels[1]/Shifted"));
     }
-
-    private object? Read(string path) => VirtualExpression.ResolveProperty(_graph.Resolver, path, _graph.Root)!.GetValue();
 
     private VirtualNode Node(string key) =>
         new(key, new Dictionary<string, VirtualProperty> { ["Snr"] = Expression("40") }, "Channels[*]", [], _runtime);

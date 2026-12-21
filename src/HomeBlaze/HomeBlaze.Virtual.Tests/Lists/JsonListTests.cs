@@ -75,8 +75,6 @@ public class JsonListTests
     private IReadOnlyDictionary<string, VirtualNode> Children() =>
         (IReadOnlyDictionary<string, VirtualNode>)_subject.TryGetRegisteredSubject()!.TryGetProperty("Channels")!.GetValue()!;
 
-    private object? Read(string path) => VirtualExpression.ResolveProperty(_graph.Resolver, path, _graph.Root)!.GetValue();
-
     [Fact]
     public void WhenAnAnswerHasItems_ThenEachKeyBecomesAChildWithItsValues()
     {
@@ -88,9 +86,9 @@ public class JsonListTests
 
         // Assert
         Assert.Equal(["1", "15"], Children().Keys);
-        Assert.Equal(40m, Read("/Test/Channels[1]/Snr"));
-        Assert.Equal(80m, Read("/Test/Channels[1]/Double"));
-        Assert.Equal(38m, Read("/Test/Channels[15]/Snr"));
+        Assert.Equal(40m, _graph.Read("/Test/Channels[1]/Snr"));
+        Assert.Equal(80m, _graph.Read("/Test/Channels[1]/Double"));
+        Assert.Equal(38m, _graph.Read("/Test/Channels[15]/Snr"));
     }
 
     [Fact]
@@ -107,8 +105,8 @@ public class JsonListTests
         // Assert
         Assert.Equal(["1", "7"], Children().Keys);
         Assert.Same(first, Children()["1"]);
-        Assert.Equal(41m, Read("/Test/Channels[1]/Snr"));
-        Assert.Equal(30m, Read("/Test/Channels[7]/Snr"));
+        Assert.Equal(41m, _graph.Read("/Test/Channels[1]/Snr"));
+        Assert.Equal(30m, _graph.Read("/Test/Channels[7]/Snr"));
         Assert.Null(VirtualExpression.ResolveProperty(_graph.Resolver, "/Test/Channels[15]/Snr", _graph.Root));
     }
 
@@ -135,8 +133,8 @@ public class JsonListTests
         // Assert
         Assert.Equal(0, writes);
         Assert.Same(children, Children());
-        Assert.Equal(21m, Read("/Test/Channels[1]/Snr"));
-        Assert.Equal(20m, Read("/Test/Channels[15]/Snr"));
+        Assert.Equal(21m, _graph.Read("/Test/Channels[1]/Snr"));
+        Assert.Equal(20m, _graph.Read("/Test/Channels[15]/Snr"));
     }
 
     [Fact]
@@ -200,13 +198,13 @@ public class JsonListTests
 
         // Act
         _graph.Add("Test", _subject);
-        var beforeKeep = Read("/Test/Channels[7]/Snr");
+        var beforeKeep = _graph.Read("/Test/Channels[7]/Snr");
         Keep(result);
 
         // Assert
         Assert.Null(beforeKeep);
-        Assert.Equal(38m, Read("/Test/Channels[7]/Snr"));
-        Assert.Equal(76m, Read("/Test/Channels[7]/Double"));
+        Assert.Equal(38m, _graph.Read("/Test/Channels[7]/Snr"));
+        Assert.Equal(76m, _graph.Read("/Test/Channels[7]/Double"));
     }
 
     [Fact]
@@ -222,8 +220,8 @@ public class JsonListTests
 
         // Assert
         Assert.Same(children, Children());
-        Assert.Null(Read("/Test/Channels[1]/Snr"));
-        Assert.Null(Read("/Test/Channels[15]/Snr"));
+        Assert.Null(_graph.Read("/Test/Channels[1]/Snr"));
+        Assert.Null(_graph.Read("/Test/Channels[15]/Snr"));
         Assert.Contains("Channels: The result is an object, not a list. Append \".*\" to the query to take its values.", List.GetMessages());
     }
 
@@ -241,7 +239,7 @@ public class JsonListTests
 
         // Assert
         Assert.Equal(["1"], Children().Keys);
-        Assert.Null(Read("/Test/Channels[1]/Snr"));
+        Assert.Null(_graph.Read("/Test/Channels[1]/Snr"));
         Assert.Empty(List.GetMessages());
     }
 
@@ -274,8 +272,8 @@ public class JsonListTests
 
         // Assert
         Assert.Equal<string>([$"Channels[*]/Snr: {error} (2 items)"], List.GetMessages());
-        Assert.Equal(3m, Read("/Test/Channels[2]/Snr"));
-        Assert.Null(Read("/Test/Channels[1]/Snr"));
+        Assert.Equal(3m, _graph.Read("/Test/Channels[2]/Snr"));
+        Assert.Null(_graph.Read("/Test/Channels[1]/Snr"));
     }
 
     [Fact]
@@ -352,6 +350,6 @@ public class JsonListTests
         // Assert
         Assert.Single(_runtime.JsonLists);
         Assert.Single(Children()["1"].Item!.Entries);
-        Assert.Equal(40m, Read("/Test/Channels[1]/Snr"));
+        Assert.Equal(40m, _graph.Read("/Test/Channels[1]/Snr"));
     }
 }
