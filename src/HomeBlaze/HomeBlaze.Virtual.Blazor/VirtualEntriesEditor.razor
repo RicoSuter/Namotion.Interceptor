@@ -432,20 +432,14 @@
         _ => Color.Default
     };
 
-    private static string GetHeading(VirtualEntryDraft entry)
+    private static string GetHeading(VirtualEntryDraft entry) => entry switch
     {
-        if (entry.Kind is VirtualEntryKind.Subject or VirtualEntryKind.List)
-        {
-            return entry.Kind.ToString();
-        }
-
-        if (entry.IsAttribute)
-        {
-            return $"Attribute of {entry.Parent?.Name}";
-        }
-
-        return entry.Parent?.Kind == VirtualEntryKind.List ? "Property of each item" : "Property";
-    }
+        { Kind: VirtualEntryKind.Subject } => "Subject",
+        { Kind: VirtualEntryKind.List } => "List",
+        { IsAttribute: true } => $"Attribute of {entry.Parent?.Name}",
+        { Parent.Kind: VirtualEntryKind.List } => "Property of each item",
+        _ => "Property"
+    };
 
     // The live value of an entry that is saved already; entries added in this edit have none yet, and a list and its
     // entries have one per item.
