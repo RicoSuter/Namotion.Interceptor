@@ -38,7 +38,7 @@ public partial class WallboxCharger : BackgroundService,
     private readonly SemaphoreSlim _configChangedSignal = new(0, 1);
 
     // Held by a command with its status read and by a poll while they read the status, which they queue as a write before they release it,
-    // so that no status that was requested before a command is applied after it. Nothing is written while it is held: a change observer runs
+    // so that no status that was requested before a command is applied after it. Its holder writes nothing: a change observer runs
     // on the writing thread and may wait for a command.
     private readonly SemaphoreSlim _requestLock = new(1, 1);
 
@@ -46,7 +46,8 @@ public partial class WallboxCharger : BackgroundService,
     // touched only there.
     private readonly StateWriteQueue _stateWrites;
 
-    // Counts the changes of the serial number. A request reads it before the number, and a write drops what a request of an earlier count read.
+    // Counts the changes of the serial number. A request reads it before the number, so that a status that was requested for a former number
+    // has an earlier count and is dropped.
     private long _generation;
 
     private WallboxClient? _client;
@@ -58,10 +59,9 @@ public partial class WallboxCharger : BackgroundService,
 
     // State writes only.
     private SessionEnergy? _sessionEnergy;
-    private long _statusGeneration;
 
     // The charger that the values come from, or null without a status. Written by the state writes only.
-    private volatile string? _statusSerialNumber;
+    private volatile ConfiguredCharger? _answeredCharger;
 
     // Configuration
 
@@ -341,38 +341,29 @@ public partial class WallboxCharger : BackgroundService,
     }
 
     // Sends a command after the running request, for the charger that was configured when it was called, and reads the status once, without
-    // waiting until it is applied. Throws InvalidOperationException when the charger has not answered to its serial number, when another
-    // charger was configured while the command waited, when there is no client, or when the cloud did not confirm the command. Once the cloud
-    // accepted the command, a failing status read is logged and does not fail the command, unless the caller canceled.
+    // waiting until it is applied. Throws InvalidOperationException when the charger has not answered since its serial number was set, when
+    // another charger was configured while the command waited, when there is no client, or when the cloud did not confirm the command. Once the
+    // cloud accepted the command, a failing status read is logged and does not fail the command, unless the caller canceled.
     private async Task SendCommandAsync(Func<WallboxClient, string, Task> send, CancellationToken cancellationToken)
     {
-        var generation = Volatile.Read(ref _generation);
-        var serialNumber = SerialNumber;
-
         // The caller can have decided the command for the former charger a moment ago, and cannot know that the number has changed since then.
-        if (_statusSerialNumber != serialNumber)
-        {
-            throw CreateNotAnsweredException(serialNumber);
-        }
+        var charger = GetConfiguredCharger();
+        ThrowIfNotAnswered(charger);
 
         await RunRequestAsync(async () =>
         {
-            if (serialNumber != SerialNumber)
+            if (charger.SerialNumber != SerialNumber)
             {
-                throw new InvalidOperationException($"The command was not sent, because it was for the charger {serialNumber} and another one is configured now.");
+                throw new InvalidOperationException($"The command was not sent, because it was for the charger {charger.SerialNumber} and another one is configured now.");
             }
 
-            // The number can have changed and back while the command waited, and the charger has not answered since then.
-            if (generation != Volatile.Read(ref _generation) || _statusSerialNumber != serialNumber)
-            {
-                throw CreateNotAnsweredException(serialNumber);
-            }
+            ThrowIfNotAnswered(charger);
 
             // Not refused while IsConnected is false: it stays false until the next successful poll, also when the cloud is reachable again.
             var client = _client ?? throw new InvalidOperationException("The charger is not connected.");
             try
             {
-                await send(client, serialNumber);
+                await send(client, charger.SerialNumber);
             }
             catch (Exception exception) when (
                 exception is HttpRequestException ||
@@ -383,17 +374,31 @@ public partial class WallboxCharger : BackgroundService,
 
             try
             {
-                await ReadStatusAsync(client, generation, serialNumber, applied: null, cancellationToken);
+                await ReadStatusAsync(client, charger, applied: null, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                _logger.LogWarning(exception, "Wallbox {SerialNumber} accepted a command, but reading its status afterwards failed", serialNumber);
+                _logger.LogWarning(exception, "Wallbox {SerialNumber} accepted a command, but reading its status afterwards failed", charger.SerialNumber);
             }
         }, cancellationToken);
     }
 
-    private static InvalidOperationException CreateNotAnsweredException(string serialNumber) =>
-        new($"The command was not sent, because the charger {serialNumber} has not answered yet.");
+    // The generation first, see its field.
+    private ConfiguredCharger GetConfiguredCharger()
+    {
+        var generation = Volatile.Read(ref _generation);
+        return new ConfiguredCharger(generation, SerialNumber);
+    }
+
+    // The generation is also compared with the current one, because the write that clears the answered charger after a change of the serial
+    // number can still be queued.
+    private void ThrowIfNotAnswered(ConfiguredCharger charger)
+    {
+        if (charger.Generation != Volatile.Read(ref _generation) || _answeredCharger != charger)
+        {
+            throw new InvalidOperationException($"The command was not sent, because the charger {charger.SerialNumber} has not answered yet.");
+        }
+    }
 
     // IVehicleChargerController: title, icon and units of the operations come from the interfaces.
 
@@ -678,63 +683,57 @@ public partial class WallboxCharger : BackgroundService,
     // Returns once the status is applied, or dropped because the serial number changed, and throws when applying it failed.
     internal async Task PollAsync(CancellationToken cancellationToken)
     {
-        WallboxClient? client = null;
-        ChargerStatusResponse? status = null;
-        TaskCompletionSource<bool>? applied = null;
-        var generation = 0L;
-        var serialNumber = string.Empty;
-        await RunRequestAsync(async () =>
-        {
-            client = _client;
-            generation = Volatile.Read(ref _generation);
-            serialNumber = SerialNumber;
-            if (client is not null)
-            {
-                applied = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                status = await ReadStatusAsync(client, generation, serialNumber, applied, cancellationToken);
-            }
-        }, cancellationToken);
-
-        // Also waits while another thread applies the writes, so that the caller sees the status.
-        if (applied is null || !await applied.Task.WaitAsync(cancellationToken))
+        if (_client is not { } client)
         {
             return;
         }
 
-        // Not while the request lock is held, because it can take long and a command must not wait for it.
-        if (client is not null && status?.ConfigData is { GroupId: > 0, ChargerId: > 0 } configuration)
+        var serialNumber = string.Empty;
+        var applied = new TaskCompletionSource<ChargerStatusResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await RunRequestAsync(async () =>
         {
-            await ReadSessionsAsync(client, generation, serialNumber, configuration, cancellationToken);
+            var charger = GetConfiguredCharger();
+            serialNumber = charger.SerialNumber;
+            await ReadStatusAsync(client, charger, applied, cancellationToken);
+        }, cancellationToken);
+
+        // Another thread can be applying the writes, and the caller expects to see the status.
+        var status = await applied.Task.WaitAsync(cancellationToken);
+
+        // Not while the request lock is held, because it can take long and a command must not wait for it.
+        if (status?.ConfigData is { GroupId: > 0, ChargerId: > 0 } configuration)
+        {
+            await ReadSessionsAsync(client, serialNumber, configuration, cancellationToken);
         }
     }
 
-    // The caller holds the request lock, so that the statuses are queued in the order of their requests. Completes applied with true once the
-    // status is applied, with false when it is dropped and with the exception when applying it failed.
-    private async Task<ChargerStatusResponse> ReadStatusAsync(
-        WallboxClient client, long generation, string serialNumber, TaskCompletionSource<bool>? applied, CancellationToken cancellationToken)
+    // The caller holds the request lock, so that the statuses are queued in the order of their requests. Completes applied with the status once
+    // it is applied, with null when it is dropped and with the exception when applying it failed.
+    private async Task ReadStatusAsync(
+        WallboxClient client, ConfiguredCharger charger, TaskCompletionSource<ChargerStatusResponse?>? applied, CancellationToken cancellationToken)
     {
         var requestedAt = DateTimeOffset.UtcNow;
-        var status = await client.GetChargerStatusAsync(serialNumber, cancellationToken);
-        _stateWrites.Enqueue(() => WriteStatus(generation, serialNumber, requestedAt, status, applied));
-        return status;
+        var status = await client.GetChargerStatusAsync(charger.SerialNumber, cancellationToken);
+        _stateWrites.Enqueue(() => WriteStatus(charger, requestedAt, status, applied));
     }
 
     // A state write.
     private void WriteStatus(
-        long generation, string serialNumber, DateTimeOffset requestedAt, ChargerStatusResponse status, TaskCompletionSource<bool>? applied)
+        ConfiguredCharger charger, DateTimeOffset requestedAt, ChargerStatusResponse status, TaskCompletionSource<ChargerStatusResponse?>? applied)
     {
-        if (generation != Volatile.Read(ref _generation))
+        if (charger.Generation != Volatile.Read(ref _generation))
         {
-            applied?.SetResult(false);
+            applied?.SetResult(null);
             return;
         }
 
         try
         {
-            _statusSerialNumber = serialNumber;
-            _statusGeneration = generation;
+            _answeredCharger = charger;
             ApplyStatus(status);
             ApplyTotalConsumedEnergy();
+
+            // Last, and cleared first in ClearValues, so that nobody takes old values for those of the new time.
             LastUpdated = requestedAt;
         }
         catch (Exception exception)
@@ -748,7 +747,7 @@ public partial class WallboxCharger : BackgroundService,
             {
                 if (applied is null)
                 {
-                    _logger.LogWarning(exception, "Applying the status of Wallbox {SerialNumber} failed", serialNumber);
+                    _logger.LogWarning(exception, "Applying the status of Wallbox {SerialNumber} failed", charger.SerialNumber);
                 }
                 else
                 {
@@ -759,14 +758,14 @@ public partial class WallboxCharger : BackgroundService,
             return;
         }
 
-        applied?.SetResult(true);
+        applied?.SetResult(status);
     }
 
     // Session energy aggregation per year. Completed years are fetched once
     // and cached for the service lifetime. Only the current year is re-fetched
     // every 30 min. Session energy values are in Wh.
     private async Task ReadSessionsAsync(
-        WallboxClient client, long generation, string serialNumber, ChargerConfiguration configuration, CancellationToken cancellationToken)
+        WallboxClient client, string serialNumber, ChargerConfiguration configuration, CancellationToken cancellationToken)
     {
         if (_sessionsSerialNumber != serialNumber)
         {
@@ -810,7 +809,11 @@ public partial class WallboxCharger : BackgroundService,
 
             _lastSessionsRetrieval = DateTimeOffset.UtcNow;
             var energy = _yearlySessionEnergy.Values.Sum();
-            _stateWrites.Post(() => WriteSessionsEnergy(generation, serialNumber, energy));
+            _stateWrites.Post(() =>
+            {
+                _sessionEnergy = new SessionEnergy(serialNumber, energy);
+                ApplyTotalConsumedEnergy();
+            });
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -818,29 +821,14 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
-    // A state write.
-    private void WriteSessionsEnergy(long generation, string serialNumber, decimal energy)
-    {
-        if (generation != Volatile.Read(ref _generation))
-        {
-            return;
-        }
-
-        _sessionEnergy = new SessionEnergy(serialNumber, energy);
-        if (_statusSerialNumber == serialNumber)
-        {
-            ApplyTotalConsumedEnergy();
-        }
-    }
-
     // A state write, so the current session comes from the last applied status. Adds the energy of the current session, which is not yet in
-    // the sessions.
+    // the sessions. The sessions can have been read for a former charger, whose energy must not be shown.
     private void ApplyTotalConsumedEnergy()
     {
         var sessions = _sessionEnergy;
         TotalConsumedEnergy = GetTotalConsumedEnergy(
             TotalConsumedEnergy,
-            sessions?.SerialNumber == _statusSerialNumber ? sessions?.Energy : null,
+            sessions?.SerialNumber == _answeredCharger?.SerialNumber ? sessions?.Energy : null,
             IsPluggedIn == true ? Session.AddedEnergy ?? 0 : 0);
     }
 
@@ -859,7 +847,7 @@ public partial class WallboxCharger : BackgroundService,
     {
         // Without a status there is nothing to clear, also while the constructor sets the first number before Session exists. A status that
         // was requested for the new number can have been applied before the change queued this.
-        if (_statusSerialNumber is null || _statusGeneration >= generation)
+        if (_answeredCharger is not { } charger || charger.Generation >= generation)
         {
             return;
         }
@@ -870,11 +858,14 @@ public partial class WallboxCharger : BackgroundService,
     // A state write.
     private void ClearValues()
     {
-        _statusSerialNumber = null;
+        _answeredCharger = null;
         LastUpdated = null;
         ApplyStatus(null);
         TotalConsumedEnergy = null;
     }
+
+    // A serial number and the count of its changes, so that a former charger differs from the same one configured again.
+    private sealed record ConfiguredCharger(long Generation, string SerialNumber);
 
     private sealed record SessionEnergy(string SerialNumber, decimal Energy);
 

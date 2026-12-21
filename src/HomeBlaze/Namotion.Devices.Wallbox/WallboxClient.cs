@@ -15,7 +15,7 @@ public class WallboxClient
     // drops only that one with CompareExchange, never a newer one that another request got meanwhile.
     private volatile SignIn? _signIn;
 
-    // Held while checking and renewing the sign-in, so that concurrent requests share one sign-in. Never held during a request.
+    // Held while checking and renewing the sign-in, so that concurrent requests share one sign-in. Not held while the request itself runs.
     private readonly SemaphoreSlim _signInLock = new(1, 1);
 
     /// <summary>

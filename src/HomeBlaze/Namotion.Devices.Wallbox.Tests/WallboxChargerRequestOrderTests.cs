@@ -256,6 +256,32 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
+    public async Task WhenTheSerialNumberChangesAndBackWhileTheSessionsAreRead_ThenTheirEnergyIsShownWithTheNextStatus()
+    {
+        // Arrange
+        var sessions = new PendingAnswer();
+        var (charger, handler) = TestCharger.Create(
+            () => Task.FromResult("""{"status_id":194,"config_data":{"group_id":1,"charger_id":2}}"""),
+            sessions.RequestAsync);
+        var poll = charger.PollAsync(CancellationToken.None);
+        await sessions.Requested.WaitAsync(TestTimeouts.Default);
+
+        // Act: the next poll does not read the sessions again, because they were read just before.
+        charger.SerialNumber = "670000";
+        charger.SerialNumber = TestCharger.SerialNumber;
+        sessions.Set("""{"data":[{"attributes":{"energy":1000}}]}""");
+        await poll.WaitAsync(TestTimeouts.Default);
+        var totalBeforeStatus = charger.TotalConsumedEnergy;
+        var sessionsReads = CountSessionsReads(handler);
+        await charger.PollAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Null(totalBeforeStatus);
+        Assert.Equal(sessionsReads, CountSessionsReads(handler));
+        Assert.Equal(sessionsReads * 1000m, charger.TotalConsumedEnergy);
+    }
+
+    [Fact]
     public async Task WhenTheSerialNumberChangesWhileTheTotalEnergyIsWritten_ThenTheTotalIsClearedAfterIt()
     {
         // Arrange
