@@ -56,34 +56,17 @@ public partial class HueGroup :
 
     [Derived]
     [State]
-    public string? Color =>
-        Lights.Values
-            .GroupBy(light => light.Color)
-            .OrderBy(group => group.Count())
-            .FirstOrDefault(group => group.Count() == Lights.Count)?
-            .FirstOrDefault()?
-            .Color;
+    public string? Color => GetUniformColorLight().Color;
 
     [Derived]
     [State]
-    public decimal? ColorTemperature =>
-        Lights.Values
-            .GroupBy(light => light.Color)
-            .OrderBy(group => group.Count())
-            .FirstOrDefault(group => group.Count() == Lights.Count)?
-            .FirstOrDefault()?
-            .ColorTemperature;
+    public decimal? ColorTemperature => GetUniformColorLight().Light?.ColorTemperature;
 
     [Derived]
     [State]
     public decimal? Brightness =>
         (decimal?)GroupedLight?.Dimming?.Brightness / 100m ??
-        Lights.Values
-            .GroupBy(light => light.Color)
-            .OrderBy(group => group.Count())
-            .FirstOrDefault(group => group.Count() == Lights.Count)?
-            .FirstOrDefault()?
-            .Brightness;
+        GetUniformColorLight().Light?.Brightness;
 
     public HueGroup(HueResource group, GroupedLight? groupedLight, HueLightbulb[] lights, HueBridge bridge)
     {
@@ -98,9 +81,62 @@ public partial class HueGroup :
     {
         Group = group;
         GroupedLight = groupedLight;
-        Lights = lights.ToDictionary(l => l.ResourceId.ToString());
+
+        // A new dictionary of the same lights is a structural write that recalculates the light aggregates.
+        // The order counts because Color, ColorTemperature and Brightness report the first light.
+        if (!HasSameLights(Lights, lights))
+        {
+            Lights = lights.ToDictionary(l => l.ResourceId.ToString());
+        }
+
         LastUpdated = DateTimeOffset.Now;
         return this;
+    }
+
+    private static bool HasSameLights(Dictionary<string, HueLightbulb> existingLights, HueLightbulb[] lights)
+    {
+        if (existingLights.Count != lights.Length)
+        {
+            return false;
+        }
+
+        var index = 0;
+        foreach (var light in existingLights.Values)
+        {
+            if (light != lights[index++])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Gets the first light and its color when all lights have the same color, else a null light and color.
+    /// </summary>
+    private (HueLightbulb? Light, string? Color) GetUniformColorLight()
+    {
+        HueLightbulb? first = null;
+        string? color = null;
+
+        // Stopping at the first mismatch is safe: the dependencies are recorded again on every recalculation,
+        // and the result only changes when one of the lights read so far changes.
+        foreach (var light in Lights.Values)
+        {
+            var lightColor = light.Color;
+            if (first is null)
+            {
+                first = light;
+                color = lightColor;
+            }
+            else if (lightColor != color)
+            {
+                return (null, null);
+            }
+        }
+
+        return (first, color);
     }
 
     [Operation]
