@@ -92,6 +92,46 @@ public class JsonListTests
     }
 
     [Fact]
+    public void WhenAnAnswerListsTheKeysOutOfOrder_ThenTheChildrenAreOrderedByKey()
+    {
+        // Arrange
+        Create();
+
+        // Act
+        Answer("""{"channels":[{"id":15,"snr":1},{"id":2,"snr":2},{"id":10,"snr":3},{"id":1,"snr":4}]}""");
+
+        // Assert
+        Assert.Equal(["1", "2", "10", "15"], Children().Keys);
+    }
+
+    [Fact]
+    public void WhenKeysMixNumbersAndText_ThenNumbersComeFirstByValueAndTextFollowsOrdinally()
+    {
+        // Arrange
+        Create();
+
+        // Act
+        Answer("""{"channels":[{"id":"b"},{"id":"10"},{"id":"B"},{"id":"1"},{"id":"-1"},{"id":"1.5"},{"id":"01"},{"id":"a"}]}""");
+
+        // Assert
+        Assert.Equal(["-1", "01", "1", "1.5", "10", "B", "a", "b"], Children().Keys);
+    }
+
+    [Fact]
+    public void WhenAKeyIsAddedByAReorderedAnswer_ThenTheChildrenStayOrderedByKey()
+    {
+        // Arrange
+        Create();
+        Answer("""{"channels":[{"id":31,"snr":40},{"id":1,"snr":38}]}""");
+
+        // Act
+        Answer("""{"channels":[{"id":31,"snr":40},{"id":2,"snr":39},{"id":1,"snr":38}]}""");
+
+        // Assert
+        Assert.Equal(["1", "2", "31"], Children().Keys);
+    }
+
+    [Fact]
     public void WhenAKeyDisappearsAndAnotherAppears_ThenOnlyThoseChildrenChange()
     {
         // Arrange
@@ -227,7 +267,7 @@ public class JsonListTests
                 }
             });
         Assert.Throws<InvalidOperationException>(() => List.Reconcile(endedRunResult));
-        Assert.Equal(["1", "15", "7"], Children().Keys);
+        Assert.Equal(["1", "7", "15"], Children().Keys);
 
         // Act
         Answer("""{"channels":[{"id":1,"snr":42},{"id":15,"snr":36}]}""");

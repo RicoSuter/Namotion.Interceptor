@@ -133,6 +133,7 @@ A list turns a JSON array into one nested subject per item, keyed by a field of 
 The values of an item have paths such as `Downstream/Channels[1]/Snr`, which always means the item with the key 1, so its history stays with it.
 
 - **Each answer sets the items.** A new key adds a subject, a missing key removes it, and the others stay with their history. An empty list removes all of them.
+- **The items are ordered by key**, whatever order the answer has: keys that are numbers by their value (1, 2, 10), then the other keys ordinally.
 - **An item is skipped** when its key is missing, is not text or a number, is a number too large to be exact, or has other characters than letters, digits, `_`, `-`, `.` and `:` (or is `.` or `..`), when an earlier item has the same key, and after the first 500 items. The status counts them, such as `Downstream/Channels: 2 items without a usable key`.
 - **A failed read keeps the items** and empties their values, as for other entries. So does an answer whose query gives no list, and the status says why, such as `Downstream/Channels: The query finds no list.`
 - **An error of an item entry is shown once** for all items, such as `Downstream/Channels[*]/Snr: The text is not a number. ... (2 items)`.

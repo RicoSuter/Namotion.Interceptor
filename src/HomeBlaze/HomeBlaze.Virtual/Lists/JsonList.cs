@@ -129,7 +129,8 @@ internal sealed class JsonList
 
     /// <summary>
     /// Makes the children follow the keys of the result: adds a child for a new key, with the values of the result, and
-    /// removes the child of a missing key. Assigns the property only when its keys change. Does nothing when the result
+    /// removes the child of a missing key. Assigns the property only when its keys change, with the children ordered by
+    /// <see cref="JsonListKeyComparer"/>, so the order never depends on the answer. Does nothing when the result
     /// has no list. Never under the polling lock, as assigning the children takes the lifecycle lock. Throws when assigning
     /// the property throws, such as by an observer of it; the values of the next result then reach the children the property
     /// holds.
@@ -159,10 +160,14 @@ internal sealed class JsonList
                 return;
             }
 
-            var newChildren = new Dictionary<string, VirtualNode>(result.Items.Count, StringComparer.Ordinal);
-            foreach (var (itemKey, values) in result.Items)
+            var keys = new string[result.Items.Count];
+            result.Items.Keys.CopyTo(keys, 0);
+            Array.Sort(keys, JsonListKeyComparer.Instance);
+            var newChildren = new OrderedDictionary<string, VirtualNode>(keys.Length, StringComparer.Ordinal);
+            foreach (var itemKey in keys)
             {
-                newChildren.Add(itemKey, children.TryGetValue(itemKey, out var existing) ? existing : CreateNode(itemKey, values));
+                newChildren.Add(
+                    itemKey, children.TryGetValue(itemKey, out var existing) ? existing : CreateNode(itemKey, result.Items[itemKey]));
             }
 
             try
