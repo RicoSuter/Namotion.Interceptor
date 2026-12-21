@@ -22,6 +22,9 @@ public class JsonListReaderTests
     [InlineData("1", "1")]
     [InlineData("1e2", "100")]
     [InlineData("1.5", "1.5")]
+    [InlineData("1.50", "1.5")]
+    [InlineData("0.10", "0.1")]
+    [InlineData("1E-3", "0.001")]
     [InlineData("9007199254740993", "9007199254740993")]
     [InlineData("\"a-b.c:d_e\"", "a-b.c:d_e")]
     public void WhenAKeyIsANumberOrText_ThenItIsItsInvariantText(string json, string expected)
@@ -32,6 +35,23 @@ public class JsonListReaderTests
         // Assert
         Assert.Null(read.Error);
         Assert.Equal(expected, Assert.Single(read.Items).Key);
+    }
+
+    [Fact]
+    public void WhenTheSourceIsDisposed_ThenTheItemsStayValid()
+    {
+        // Arrange
+        var json = JsonDocument.Parse("""{"c":[{"id":3,"v":"a"},{"id":1,"v":"b"}]}""");
+        Assert.True(JsonQuery.TryParse("c", out var query, out _));
+        Assert.True(JsonQuery.TryParse("id", out var key, out _));
+        using var read = JsonListReader.Read(json.RootElement, query, key);
+
+        // Act
+        json.Dispose();
+
+        // Assert
+        Assert.Equal(["3", "1"], read.Items.Select(item => item.Key));
+        Assert.Equal("b", read.Items[1].Value.GetProperty("v").GetString());
     }
 
     [Fact]
@@ -143,7 +163,7 @@ public class JsonListReaderTests
     {
         Assert.True(JsonQuery.TryParse(query, out var parsedQuery, out _));
         Assert.True(JsonQuery.TryParse(key, out var parsedKey, out _));
-        var json = JsonDocument.Parse(document); // not disposed: the read may reference it, and the GC frees a test document
+        using var json = JsonDocument.Parse(document);
         return JsonListReader.Read(json.RootElement, parsedQuery, parsedKey);
     }
 }
