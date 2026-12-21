@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 
@@ -29,6 +30,29 @@ internal sealed class JsonListRead : IDisposable
 
     /// <summary>What was skipped, such as "2 items without a usable key", or null when nothing was.</summary>
     public string? Skipped { get; }
+
+    /// <summary>Parses the query of a list and its key. The error of the key starts with "Key: ".</summary>
+    public static bool TryParseQueries(
+        string query,
+        string key,
+        [NotNullWhen(true)] out JsonQuery? parsedQuery,
+        [NotNullWhen(true)] out JsonQuery? parsedKey,
+        [NotNullWhen(false)] out string? error)
+    {
+        parsedKey = null;
+        if (!JsonQuery.TryParse(query, out parsedQuery, out error))
+        {
+            return false;
+        }
+
+        if (!JsonQuery.TryParse(key, out parsedKey, out var keyError))
+        {
+            error = "Key: " + keyError;
+            return false;
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// Evaluates the list query on the document and the key query on each item. Does not throw for an answer the queries

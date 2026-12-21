@@ -100,19 +100,14 @@ internal static class VirtualEntryChecks
             return kindMessage;
         }
 
-        if (!JsonQuery.TryParse(property.Json!, out _, out var queryError))
-        {
-            return queryError;
-        }
-
         if (string.IsNullOrWhiteSpace(property.Key))
         {
             return "A list needs a key.";
         }
 
-        if (!JsonQuery.TryParse(property.Key, out _, out var keyError))
+        if (!JsonListRead.TryParseQueries(property.Json!, property.Key, out _, out _, out var queryError))
         {
-            return "Key: " + keyError;
+            return queryError;
         }
 
         return property.Items!.Count == 0 ? "A list needs at least one item entry." : null;

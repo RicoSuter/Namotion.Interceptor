@@ -69,26 +69,16 @@ public static class HttpSourcePreview
     public static bool TryEvaluateList(HttpSourceAnswer answer, string query, string key, out HttpListPreview? preview, out string? error)
     {
         preview = null;
-        error = answer.Error;
-        if (error is not null)
+        if (!TryReadList(answer, query, key, out var read, out error))
         {
             return false;
         }
 
-        if (!TryParseListQueries(query, key, out var parsedQuery, out var parsedKey, out error))
+        using (read)
         {
-            return false;
+            preview = new HttpListPreview(read.Items!.Keys.ToArray(), read.Skipped);
+            return true;
         }
-
-        using var read = JsonListRead.Read(answer.Root!.Value, parsedQuery, parsedKey);
-        if (read.Error is { } readError)
-        {
-            error = readError;
-            return false;
-        }
-
-        preview = new HttpListPreview(read.Items!.Keys.ToArray(), read.Skipped);
-        return true;
     }
 
     /// <summary>
@@ -98,49 +88,44 @@ public static class HttpSourcePreview
     public static bool TryEvaluateItem(
         HttpSourceAnswer answer, string query, string key, string itemQuery, VirtualDataType dataType, out string text)
     {
-        if (answer.Error is { } answerError)
+        if (!TryReadList(answer, query, key, out var read, out var error))
         {
-            text = answerError;
+            text = error;
             return false;
         }
 
-        if (!TryParseListQueries(query, key, out var parsedQuery, out var parsedKey, out var queryError))
+        using (read)
         {
-            text = queryError;
-            return false;
-        }
+            if (read.Items!.Count == 0)
+            {
+                text = "The list has no usable item.";
+                return false;
+            }
 
-        using var read = JsonListRead.Read(answer.Root!.Value, parsedQuery, parsedKey);
-        if (read.Error is { } readError)
-        {
-            text = readError;
-            return false;
+            return EvaluateOn(read.Items.GetAt(0).Value, itemQuery, dataType, out text);
         }
-
-        if (read.Items!.Count == 0)
-        {
-            text = "The list has no usable item.";
-            return false;
-        }
-
-        return EvaluateOn(read.Items.GetAt(0).Value, itemQuery, dataType, out text);
     }
 
-    private static bool TryParseListQueries(
-        string query, string key, [NotNullWhen(true)] out JsonQuery? parsedQuery, [NotNullWhen(true)] out JsonQuery? parsedKey, [NotNullWhen(false)] out string? error)
+    // A list read without an error, which the caller disposes, or the error of the answer, of a query or of the list.
+    private static bool TryReadList(
+        HttpSourceAnswer answer, string query, string key, [NotNullWhen(true)] out JsonListRead? read, [NotNullWhen(false)] out string? error)
     {
-        parsedKey = null;
-        if (!JsonQuery.TryParse(query, out parsedQuery, out error))
+        read = null;
+        error = answer.Error;
+        if (error is not null || !JsonListRead.TryParseQueries(query, key, out var parsedQuery, out var parsedKey, out error))
         {
             return false;
         }
 
-        if (!JsonQuery.TryParse(key, out parsedKey, out var keyError))
+        var listRead = JsonListRead.Read(answer.Root!.Value, parsedQuery, parsedKey);
+        error = listRead.Error;
+        if (error is not null)
         {
-            error = "Key: " + keyError;
+            listRead.Dispose();
             return false;
         }
 
+        read = listRead;
         return true;
     }
 

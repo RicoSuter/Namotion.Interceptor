@@ -29,7 +29,8 @@ internal static class VirtualListMaterializer
         Attribute[] attributes)
     {
         // The validator has checked that the list has a source, items and queries that parse.
-        if (entry.Source is not { } source || entry.Items is not { } items || !TryParse(entry.Json, out var query) || !TryParse(entry.Key, out var key))
+        if (entry.Source is not { } source || entry.Items is not { } items ||
+            !JsonListRead.TryParseQueries(entry.Json ?? string.Empty, entry.Key ?? string.Empty, out var query, out var key, out _))
         {
             throw new InvalidOperationException("The list has no valid JSON query, source, key and items.");
         }
