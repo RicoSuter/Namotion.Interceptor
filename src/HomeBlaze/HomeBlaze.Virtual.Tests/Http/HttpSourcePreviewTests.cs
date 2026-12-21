@@ -264,12 +264,15 @@ public class HttpSourcePreviewTests
     [Fact]
     public void WhenAnItemQueryIsPreviewed_ThenItIsEvaluatedOnTheFirstUsableItem()
     {
+        // Arrange
+        var answer = CreateAnswer("""{"items":[{"v":1},{"id":"x/y","v":2},{"id":"b","v":3}]}""");
+
         // Act
-        var result = HttpSourcePreview.TryEvaluateItem(CreateAnswer(ListAnswer), "items", "id", "v", VirtualDataType.Number, out var text);
+        var result = HttpSourcePreview.TryEvaluateItem(answer, "items", "id", "v", VirtualDataType.Number, out var text);
 
         // Assert
         Assert.True(result);
-        Assert.Equal("1", text);
+        Assert.Equal("3", text);
     }
 
     [Fact]
