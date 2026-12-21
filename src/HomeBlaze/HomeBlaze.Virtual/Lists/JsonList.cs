@@ -110,7 +110,7 @@ internal sealed class JsonList
     /// Makes the children follow the keys of the result: adds a child for a new key, with the values of the result, and
     /// removes the child of a missing key. Assigns the property only when its keys change. Does nothing when the result
     /// has no list. Never under the polling lock, as assigning the children takes the lifecycle lock. Throws when assigning
-    /// the property throws, such as by an observer of it; the children then follow the next result.
+    /// the property throws, such as by an observer of it; the children then follow the keys of the next result.
     /// </summary>
     /// <remarks>
     /// A result of an ended run that is reconciled after one of the current run can add a child with the ended run's
