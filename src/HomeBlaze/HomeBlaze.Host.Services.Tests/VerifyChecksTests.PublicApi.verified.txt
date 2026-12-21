@@ -71,6 +71,20 @@ namespace HomeBlaze.Host.Services.Navigation
         public Namotion.Interceptor.IInterceptorSubject? Root { get; }
         public static HomeBlaze.Host.Services.Navigation.NavigationTree Empty { get; }
     }
+    public sealed class NavigationTreeOptions
+    {
+        public NavigationTreeOptions() { }
+        public System.TimeSpan Debounce { get; set; }
+        public int MaximumAttempts { get; set; }
+        public System.TimeSpan MaximumDelay { get; set; }
+        public System.TimeSpan MinimumGap { get; set; }
+    }
+    public sealed class NavigationTreeService : System.IDisposable
+    {
+        public NavigationTreeService(HomeBlaze.Services.Components.SubjectComponentRegistry componentRegistry, HomeBlaze.Services.SubjectPathResolver pathResolver, System.TimeProvider timeProvider, HomeBlaze.Host.Services.Navigation.NavigationTreeOptions? options = null, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Host.Services.Navigation.NavigationTreeService>? logger = null) { }
+        public void Dispose() { }
+        public HomeBlaze.Host.Services.Navigation.NavigationTree GetTree(Namotion.Interceptor.IInterceptorSubject root) { }
+    }
 }
 namespace HomeBlaze.Host.Services
 {

@@ -31,6 +31,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<SubjectDiscoveryRegistry>();
         services.AddSingleton<SubjectDiscoveryService>();
         services.AddSingleton<NavigationItemResolver>();
+        services.TryAddSingleton<NavigationTreeOptions>();
+        services.AddSingleton<NavigationTreeService>();
         services.AddSingleton<MetadataLinkResolver>();
         services.AddScoped<PropertyRowLayoutService>();
 
