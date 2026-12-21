@@ -1,3 +1,4 @@
+using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
 
@@ -9,9 +10,13 @@ public class WallboxChargerCommandFailureTests
     [InlineData("pause", false)]
     [InlineData("resume", false)]
     [InlineData("current", false)]
+    [InlineData("lock", false)]
+    [InlineData("reboot", false)]
     [InlineData("pause", true)]
     [InlineData("resume", true)]
     [InlineData("current", true)]
+    [InlineData("lock", true)]
+    [InlineData("reboot", true)]
     public async Task WhenTheCloudIsUnreachableOrTimesOut_ThenTheCommandThrowsInvalidOperation(string command, bool timesOut)
     {
         // Arrange
@@ -24,6 +29,32 @@ public class WallboxChargerCommandFailureTests
 
         // Assert
         Assert.Same(failure, exception.InnerException);
+    }
+
+    [Theory]
+    [InlineData("pause")]
+    [InlineData("resume")]
+    [InlineData("current")]
+    [InlineData("lock")]
+    [InlineData("unlock")]
+    [InlineData("price")]
+    [InlineData("icp")]
+    [InlineData("ecosmart")]
+    [InlineData("reboot")]
+    [InlineData("firmware")]
+    public async Task WhenTheChargerHasNoClient_ThenTheCommandThrowsInvalidOperationAndSendsNothing(string command)
+    {
+        // Arrange
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(Status);
+        charger.SetClient(null!);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => SendAsync(charger, command, CancellationToken.None));
+
+        // Assert
+        Assert.Equal("The charger is not connected.", exception.Message);
+        Assert.Empty(handler.Requests);
     }
 
     [Theory]
@@ -61,6 +92,8 @@ public class WallboxChargerCommandFailureTests
     [InlineData("pause", false)]
     [InlineData("resume", false)]
     [InlineData("current", false)]
+    [InlineData("lock", false)]
+    [InlineData("reboot", false)]
     [InlineData("current", true)]
     public async Task WhenTheStatusReadAfterTheCommandFailsOrTimesOut_ThenTheCommandSucceeds(string command, bool timesOut)
     {
@@ -95,7 +128,15 @@ public class WallboxChargerCommandFailureTests
     {
         "pause" => charger.PauseChargingAsync(cancellationToken),
         "resume" => charger.ResumeChargingAsync(cancellationToken),
-        _ => charger.SetChargingCurrentLimitAsync(10, cancellationToken)
+        "current" => charger.SetChargingCurrentLimitAsync(10, cancellationToken),
+        "lock" => charger.LockAsync(cancellationToken),
+        "unlock" => charger.UnlockAsync(cancellationToken),
+        "price" => charger.SetEnergyPriceAsync(0.3m, cancellationToken),
+        "icp" => charger.SetIcpMaxCurrentAsync(16, cancellationToken),
+        "ecosmart" => charger.SetEcoSmartAsync(WallboxEcoSmartMode.FullSolar, cancellationToken),
+        "reboot" => charger.RebootAsync(cancellationToken),
+        "firmware" => charger.UpdateFirmwareAsync(cancellationToken),
+        _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
     };
 
     private static Task<string> Status() => Task.FromResult("""{"status_id":194}""");

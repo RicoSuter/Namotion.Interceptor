@@ -34,7 +34,7 @@ public class WallboxChargerRequestOrderTests
 
         // Assert
         Assert.Equal(["GET"], requestsDuringPoll);
-        Assert.Equal(command == "reboot" ? 2 : 3, GetRequests(handler).Length);
+        Assert.Equal(3, GetRequests(handler).Length);
     }
 
     [Fact]
@@ -207,9 +207,11 @@ public class WallboxChargerRequestOrderTests
     [InlineData("pause", false)]
     [InlineData("resume", false)]
     [InlineData("current", false)]
+    [InlineData("lock", false)]
     [InlineData("pause", true)]
     [InlineData("resume", true)]
     [InlineData("current", true)]
+    [InlineData("reboot", true)]
     public async Task WhenTheChargerHasNotAnsweredToItsSerialNumber_ThenTheCommandIsRefused(string command, bool hasFormerAnswered)
     {
         // Arrange: whoever sends the command can have decided it for the former charger a moment ago.
@@ -220,7 +222,9 @@ public class WallboxChargerRequestOrderTests
         {
             "pause" => () => charger.PauseChargingAsync(CancellationToken.None),
             "resume" => () => charger.ResumeChargingAsync(CancellationToken.None),
-            _ => () => charger.SetChargingCurrentLimitAsync(16, CancellationToken.None)
+            "current" => () => charger.SetChargingCurrentLimitAsync(16, CancellationToken.None),
+            "lock" => () => charger.LockAsync(CancellationToken.None),
+            _ => () => charger.RebootAsync(CancellationToken.None)
         };
 
         // Act

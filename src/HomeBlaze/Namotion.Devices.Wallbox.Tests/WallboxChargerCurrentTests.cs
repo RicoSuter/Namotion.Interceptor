@@ -85,28 +85,6 @@ public class WallboxChargerCurrentTests
             requests);
     }
 
-    [Theory]
-    [InlineData("pause")]
-    [InlineData("resume")]
-    [InlineData("current")]
-    public async Task WhenChargerIsNotConnected_ThenTheCommandThrows(string command)
-    {
-        // Arrange
-        var (charger, _) = await CreateAnsweredAsync();
-        charger.SetClient(null!);
-
-        // Act
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => command switch
-        {
-            "pause" => charger.PauseChargingAsync(CancellationToken.None),
-            "resume" => charger.ResumeChargingAsync(CancellationToken.None),
-            _ => charger.SetChargingCurrentLimitAsync(10, CancellationToken.None)
-        });
-
-        // Assert
-        Assert.Contains("not connected", exception.Message);
-    }
-
     private static Task<(WallboxCharger Charger, StubHandler Handler)> CreateAnsweredAsync() =>
         TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194,"max_available_power":16,"current_mode":3}"""));
 }

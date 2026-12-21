@@ -330,61 +330,50 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
-    // Runs a command after the running request, for the charger that was configured when it was called. Throws InvalidOperationException when another
-    // charger was configured while it waited, or when the charger must have answered to its serial number and has not.
-    private async Task RunCommandAsync(Func<WallboxClient?, string, Task> command, bool requiresAnswer, CancellationToken cancellationToken)
+    // Sends a command after the running request, for the charger that was configured when it was called, and reads the status once. Throws
+    // InvalidOperationException when the charger has not answered to its serial number, when another charger was configured while the command
+    // waited, when there is no client, or when the cloud did not confirm the command. Once the cloud accepted the command, a failing status read
+    // is logged and does not fail the command, unless the caller canceled.
+    private async Task SendCommandAsync(Func<WallboxClient, string, Task> send, CancellationToken cancellationToken)
     {
         var serialNumber = SerialNumber;
 
         // The caller can have decided the command for the former charger a moment ago, and cannot know that the number has changed since then.
-        if (requiresAnswer && _statusSerialNumber != serialNumber)
+        if (_statusSerialNumber != serialNumber)
         {
             throw new InvalidOperationException($"The command was not sent, because the charger {serialNumber} has not answered yet.");
         }
 
-        await RunRequestAsync(
-            client => serialNumber == SerialNumber
-                ? command(client, serialNumber)
-                : throw new InvalidOperationException($"The command was not sent, because it was for the charger {serialNumber} and another one is configured now."),
-            cancellationToken);
+        await RunRequestAsync(async current =>
+        {
+            if (serialNumber != SerialNumber)
+            {
+                throw new InvalidOperationException($"The command was not sent, because it was for the charger {serialNumber} and another one is configured now.");
+            }
+
+            // Not refused while IsConnected is false: it stays false until the next successful poll, also when the cloud is reachable again.
+            var client = current ?? throw new InvalidOperationException("The charger is not connected.");
+            try
+            {
+                await send(client, serialNumber);
+            }
+            catch (Exception exception) when (
+                exception is HttpRequestException ||
+                (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                throw new InvalidOperationException($"The Wallbox cloud did not confirm the command: {exception.Message}", exception);
+            }
+
+            try
+            {
+                await ReadStatusAsync(client, serialNumber, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogWarning(exception, "Wallbox {SerialNumber} accepted a command, but reading its status afterwards failed", serialNumber);
+            }
+        }, cancellationToken);
     }
-
-    // Sends a command and reads the status once. Once the cloud accepted the command, a failing status read is logged and does not fail the command,
-    // unless the caller canceled.
-    private Task SendCommandAsync(Func<WallboxClient, string, Task> send, CancellationToken cancellationToken) => RunCommandAsync(async (current, serialNumber) =>
-    {
-        // Not refused while IsConnected is false: it stays false until the next successful poll, also when the cloud is reachable again.
-        var client = current ?? throw new InvalidOperationException("The charger is not connected.");
-        try
-        {
-            await send(client, serialNumber);
-        }
-        catch (Exception exception) when (
-            exception is HttpRequestException ||
-            (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
-        {
-            throw new InvalidOperationException($"The Wallbox cloud did not confirm the command: {exception.Message}", exception);
-        }
-
-        try
-        {
-            await ReadStatusAsync(client, serialNumber, cancellationToken);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-        {
-            _logger.LogWarning(exception, "Wallbox {SerialNumber} accepted a command, but reading its status afterwards failed", serialNumber);
-        }
-    }, requiresAnswer: true, cancellationToken);
-
-    // Sends something of which the caller gets every failure, and reads the status. Does nothing without a client.
-    private Task SendAndPollAsync(Func<WallboxClient, string, Task> send, CancellationToken cancellationToken) => RunCommandAsync(async (client, serialNumber) =>
-    {
-        if (client is not null)
-        {
-            await send(client, serialNumber);
-            await ReadStatusAsync(client, serialNumber, cancellationToken);
-        }
-    }, requiresAnswer: false, cancellationToken);
 
     // IVehicleChargerController: title, icon and units of the operations come from the interfaces.
 
@@ -399,12 +388,12 @@ public partial class WallboxCharger : BackgroundService,
     [Operation(Title = "Lock", Icon = "Lock")]
     [Category("Lock")]
     public Task LockAsync(CancellationToken cancellationToken) =>
-        SendAndPollAsync((client, serialNumber) => client.LockAsync(serialNumber, cancellationToken), cancellationToken);
+        SendCommandAsync((client, serialNumber) => client.LockAsync(serialNumber, cancellationToken), cancellationToken);
 
     [Operation(Title = "Unlock", Icon = "LockOpen", RequiresConfirmation = true)]
     [Category("Lock")]
     public Task UnlockAsync(CancellationToken cancellationToken) =>
-        SendAndPollAsync((client, serialNumber) => client.UnlockAsync(serialNumber, cancellationToken), cancellationToken);
+        SendCommandAsync((client, serialNumber) => client.UnlockAsync(serialNumber, cancellationToken), cancellationToken);
 
     public async Task SetChargingCurrentLimitAsync(decimal amperes, CancellationToken cancellationToken)
     {
@@ -426,27 +415,27 @@ public partial class WallboxCharger : BackgroundService,
     [Operation(Title = "Set Energy Price")]
     [Category("Energy")]
     public Task SetEnergyPriceAsync(decimal pricePerKwh, CancellationToken cancellationToken) =>
-        SendAndPollAsync((client, serialNumber) => client.SetEnergyPriceAsync(serialNumber, pricePerKwh, cancellationToken), cancellationToken);
+        SendCommandAsync((client, serialNumber) => client.SetEnergyPriceAsync(serialNumber, pricePerKwh, cancellationToken), cancellationToken);
 
     [Operation(Title = "Set ICP Max Current", RequiresConfirmation = true)]
     [Category("Charging")]
     public Task SetIcpMaxCurrentAsync(int amperes, CancellationToken cancellationToken) =>
-        SendAndPollAsync((client, serialNumber) => client.SetIcpMaxCurrentAsync(serialNumber, amperes, cancellationToken), cancellationToken);
+        SendCommandAsync((client, serialNumber) => client.SetIcpMaxCurrentAsync(serialNumber, amperes, cancellationToken), cancellationToken);
 
     [Operation(Title = "Set Eco-Smart Mode")]
     [Category("Energy")]
     public Task SetEcoSmartAsync(WallboxEcoSmartMode mode, CancellationToken cancellationToken) =>
-        SendAndPollAsync((client, serialNumber) => client.SetEcoSmartAsync(serialNumber, mode, cancellationToken), cancellationToken);
+        SendCommandAsync((client, serialNumber) => client.SetEcoSmartAsync(serialNumber, mode, cancellationToken), cancellationToken);
 
     [Operation(Title = "Reboot", RequiresConfirmation = true)]
     [Category("Device")]
     public Task RebootAsync(CancellationToken cancellationToken) =>
-        RunCommandAsync((client, serialNumber) => client?.RebootAsync(serialNumber, cancellationToken) ?? Task.CompletedTask, requiresAnswer: false, cancellationToken);
+        SendCommandAsync((client, serialNumber) => client.RebootAsync(serialNumber, cancellationToken), cancellationToken);
 
     [Operation(Title = "Update Firmware", RequiresConfirmation = true)]
     [Category("Device")]
     public Task UpdateFirmwareAsync(CancellationToken cancellationToken) =>
-        RunCommandAsync((client, serialNumber) => client?.UpdateFirmwareAsync(serialNumber, cancellationToken) ?? Task.CompletedTask, requiresAnswer: false, cancellationToken);
+        SendCommandAsync((client, serialNumber) => client.UpdateFirmwareAsync(serialNumber, cancellationToken), cancellationToken);
 
     // Charge port lock operations (v1 parity)
     // Wallbox has no dedicated charge port lock API. The Type 2 connector locks
