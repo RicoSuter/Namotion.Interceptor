@@ -7,6 +7,9 @@ namespace HomeBlaze.Abstractions.Devices.Energy;
 /// <summary>
 /// Sets the limit of the charging current of an electric vehicle charger, see <see cref="IVehicleChargerCurrentLimitState"/>.
 /// </summary>
+/// <remarks>
+/// A command can complete before the state shows its effect.
+/// </remarks>
 [SubjectAbstraction]
 [Description("Sets the limit of the charging current of a vehicle charger.")]
 public interface IVehicleChargerCurrentLimitController

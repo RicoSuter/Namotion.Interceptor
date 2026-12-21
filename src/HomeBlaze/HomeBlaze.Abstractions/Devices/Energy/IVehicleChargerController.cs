@@ -10,6 +10,7 @@ namespace HomeBlaze.Abstractions.Devices.Energy;
 /// </summary>
 /// <remarks>
 /// A controller decides from <see cref="IVehicleChargerState.IsPaused"/> and <see cref="IChargingState.IsPluggedIn"/>, not from the outcome of a command.
+/// A command can complete before the state shows its effect.
 /// </remarks>
 [SubjectAbstraction]
 [Description("Pauses and resumes the charging of a vehicle charger.")]
