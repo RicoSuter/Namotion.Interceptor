@@ -75,7 +75,7 @@ internal sealed class JsonList
 
         var items = ImmutableArray.CreateBuilder<JsonListItemResult>(read.Items.Length);
         var itemsByKey = new Dictionary<string, JsonListItemResult>(read.Items.Length, StringComparer.Ordinal);
-        var itemErrors = new ItemErrors(_itemEntries.Length);
+        var itemErrors = new JsonListItemErrors(_itemEntries.Length);
         foreach (var (itemKey, element) in read.Items)
         {
             var item = new JsonListItemResult(itemKey, EvaluateItem(element, itemErrors));
@@ -111,7 +111,8 @@ internal sealed class JsonList
     /// <summary>
     /// Makes the children follow the keys of the result: adds a child for a new key, with the values of the result, and
     /// removes the child of a missing key. Assigns the property only when its keys change. Does nothing when the result
-    /// has no list. Never under the polling lock.
+    /// has no list. Never under the polling lock. Throws when assigning the property throws, such as by an observer of
+    /// it; the children then follow the next result.
     /// </summary>
     public void Reconcile(JsonListResult result)
     {
@@ -167,7 +168,7 @@ internal sealed class JsonList
         }
     }
 
-    private ImmutableArray<JsonEntryResult> EvaluateItem(JsonElement element, ItemErrors itemErrors)
+    private ImmutableArray<JsonEntryResult> EvaluateItem(JsonElement element, JsonListItemErrors itemErrors)
     {
         var values = ImmutableArray.CreateBuilder<JsonEntryResult>(_itemEntries.Length);
         for (var index = 0; index < _itemEntries.Length; index++)
@@ -242,39 +243,4 @@ internal sealed class JsonList
     }
 
     private VirtualNode CreateNode(JsonListItemResult item) => _createNode(new JsonListItem(item.Key, Source, _itemEntries, item.Values));
-
-    // The first error of each item entry in answer order and the number of items with one.
-    private sealed class ItemErrors(int itemEntryCount)
-    {
-        private string?[]? _firstErrors;
-        private int[]? _counts;
-
-        public void Add(int index, string error)
-        {
-            _firstErrors ??= new string?[itemEntryCount];
-            _counts ??= new int[itemEntryCount];
-            _firstErrors[index] ??= error;
-            _counts[index]++;
-        }
-
-        public ImmutableArray<string> Describe(string path, ImmutableArray<JsonListItemEntry> itemEntries)
-        {
-            if (_firstErrors is null || _counts is null)
-            {
-                return [];
-            }
-
-            var lines = ImmutableArray.CreateBuilder<string>();
-            for (var index = 0; index < itemEntries.Length; index++)
-            {
-                if (_firstErrors[index] is { } error)
-                {
-                    var count = _counts[index] == 1 ? "1 item" : $"{_counts[index]} items";
-                    lines.Add($"{path}{ItemPathSuffix}/{itemEntries[index].Name}: {error} ({count})");
-                }
-            }
-
-            return lines.ToImmutable();
-        }
-    }
 }
