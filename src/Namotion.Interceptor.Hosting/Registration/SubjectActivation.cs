@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Hosting;
+using Namotion.Interceptor.Hosting.Handler;
 
-namespace Namotion.Interceptor.Hosting;
+namespace Namotion.Interceptor.Hosting.Registration;
 
 /// <summary>
 /// Forces construction of a DI registered subject at host start and runs it. A singleton nobody

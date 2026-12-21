@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Namotion.Interceptor.Hosting;
+namespace Namotion.Interceptor.Hosting.Registration;
 
 /// <summary>
 /// One <c>AddSubject</c> or <c>AddKeyedSubject</c> call: how to construct the subject, which context

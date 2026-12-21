@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Hosting;
 
-namespace Namotion.Interceptor.Hosting;
+namespace Namotion.Interceptor.Hosting.Handler;
 
 /// <summary>
 /// One managed thing: a subject implementing <see cref="IHostedService"/>, or a factory attachment.

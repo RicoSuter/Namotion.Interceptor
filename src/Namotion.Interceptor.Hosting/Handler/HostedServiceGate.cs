@@ -1,11 +1,4 @@
-namespace Namotion.Interceptor.Hosting;
-
-internal enum HostedServiceGateState
-{
-    Closed,
-    Open,
-    Draining
-}
+namespace Namotion.Interceptor.Hosting.Handler;
 
 /// <summary>
 /// Startup and shutdown gate for hosted service transitions. The state only ever moves forward:

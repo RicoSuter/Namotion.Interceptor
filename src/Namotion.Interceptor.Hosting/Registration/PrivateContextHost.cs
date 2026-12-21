@@ -1,10 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Hosting.Handler;
 using Namotion.Interceptor.Tracking.Lifecycle;
+using Namotion.Interceptor.Tracking;
 
-namespace Namotion.Interceptor.Hosting;
+namespace Namotion.Interceptor.Hosting.Registration;
 
 /// <summary>
 /// Runs one subject in a private context, with property tracking, lifecycle, a hosting handler

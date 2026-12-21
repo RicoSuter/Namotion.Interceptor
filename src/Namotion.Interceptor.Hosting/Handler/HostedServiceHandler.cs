@@ -6,7 +6,7 @@ using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
-namespace Namotion.Interceptor.Hosting;
+namespace Namotion.Interceptor.Hosting.Handler;
 
 [RunsAfter(typeof(ContextInheritanceHandler))]
 internal sealed class HostedServiceHandler : IHostedService, ILifecycleHandler, IAsyncDisposable, IDisposable
