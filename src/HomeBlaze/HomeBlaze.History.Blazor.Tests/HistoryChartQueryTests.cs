@@ -661,4 +661,97 @@ public class HistoryChartQueryTests
         Assert.True(isBars);
         Assert.Equal(HistoryBucket.Calendar(HistoryCalendarUnit.Day, zone), bucket);
     }
+
+    [Fact]
+    public async Task WhenLinesAreBucketed_ThenTheResultCarriesTheValueOfTheNewestBucketOfEach()
+    {
+        // Arrange
+        var store = CreateStore()
+            .Add("/battery/Level", At(0), 0.5)
+            .Add("/battery/Level", At(60), 0.6)
+            .Add("/battery/Other", At(0), 0.2);
+        HistoryChartSeriesRequest[] requests =
+        [
+            new("/battery/Level", "Highest", typeof(double), IsBand: false, HistoryAggregations.Maximum),
+            new("/battery/Other", "Other", typeof(double), IsBand: false, HistoryAggregations.Maximum)
+        ];
+
+        // Act
+        var result = await HistoryChartQuery.QueryAsync(
+            [store], requests, At(0), At(90), TimeSpan.FromHours(1), isBars: false, CancellationToken.None);
+
+        // Assert - the second line has no point in the newest bucket.
+        Assert.Equal([0.6, null], result.NewestBucketValues);
+    }
+
+    [Fact]
+    public async Task WhenTheWindowEndsOnABucketStart_ThenTheNewestBucketIsTheOneBeforeIt()
+    {
+        // Arrange
+        var store = CreateStore()
+            .Add("/battery/Level", At(0), 1)
+            .Add("/battery/Level", At(60), 2);
+        var request = new HistoryChartSeriesRequest("/battery/Level", "Highest", typeof(double), IsBand: false, HistoryAggregations.Maximum);
+
+        // Act
+        var result = await HistoryChartQuery.QueryAsync(
+            [store], [request], At(0), At(60), TimeSpan.FromHours(1), isBars: false, CancellationToken.None);
+
+        // Assert
+        Assert.Equal([1d], result.NewestBucketValues);
+    }
+
+    [Fact]
+    public async Task WhenTheNewestIntegralIsKnownForTooLittleOfItsBucket_ThenItsValueIsNull()
+    {
+        // Arrange - half a day has passed, and the power was known for one hour of it.
+        var (bucket, day) = ZurichDays();
+        var store = new TestHistoryStore(new HistoryCoverage(day, day.AddDays(1)))
+            .Add("/grid/ImportPower", new HistoryIntegralPoint(day, 500, TimeSpan.FromHours(1)));
+        var request = new HistoryChartSeriesRequest(
+            "/grid/ImportPower", "Import", typeof(double), IsBand: false, HistoryAggregations.Integral, Unit: StateUnit.Watt);
+
+        // Act
+        var result = await HistoryChartQuery.QueryAsync(
+            [store], [request], day, day.AddHours(12), bucket, isBars: true, CancellationToken.None);
+
+        // Assert - the bar is hidden, and so is the value.
+        Assert.Equal([(double?)null], result.NewestBucketValues);
+    }
+
+    [Fact]
+    public async Task WhenALineIsNegated_ThenItsNewestValueIsAsRecorded()
+    {
+        // Arrange
+        var store = CreateStore().Add("/meter/Exported", At(0), 4_000);
+        var request = new HistoryChartSeriesRequest(
+            "/meter/Exported", "Exported", typeof(double), IsBand: false, HistoryAggregations.Delta, IsNegated: true);
+
+        // Act
+        var result = await HistoryChartQuery.QueryAsync(
+            [store], [request], At(0), At(30), TimeSpan.FromHours(1), isBars: true, CancellationToken.None);
+
+        // Assert
+        Assert.Equal([4_000d], result.NewestBucketValues);
+    }
+
+    [Fact]
+    public async Task WhenSeriesAreQueriedRawOrAreBands_ThenTheyHaveNoNewestValue()
+    {
+        // Arrange
+        var store = CreateStore()
+            .Add("/pump/CurrentSpeed", At(10), 100)
+            .Add("/pump/IsOn", At(10), 1);
+        HistoryChartSeriesRequest[] requests =
+        [
+            new("/pump/CurrentSpeed", "Speed", typeof(int), IsBand: false, HistoryAggregations.Last),
+            new("/pump/IsOn", "On", typeof(bool), IsBand: true, HistoryAggregations.Last)
+        ];
+
+        // Act
+        var result = await HistoryChartQuery.QueryAsync([store], requests, At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
+
+        // Assert
+        Assert.Equal([null, null], result.NewestBucketValues);
+    }
 }

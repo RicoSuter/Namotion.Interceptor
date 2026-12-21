@@ -4,13 +4,20 @@ using Namotion.Interceptor.Tracking.Change.Performance;
 
 namespace Namotion.Interceptor.Tracking.Change;
 
+/// <summary>
+/// A committed change of one property's value, with its old and new value.
+/// </summary>
+/// <remarks>
+/// A struct of several fields: pass it between threads only through synchronization, such as a lock or a
+/// concurrent collection. A copy that races with a write can combine fields of two changes.
+/// </remarks>
 public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
 {
     // Discriminated union: either inline storage OR boxed holder (per value)
     private readonly InlineValueStorage _oldValueStorage;
     private readonly InlineValueStorage _newValueStorage;
-    private readonly object? _oldBoxedHolder; // IBoxedValueHolder or null
-    private readonly object? _newBoxedHolder; // IBoxedValueHolder or null
+    private readonly object? _oldBoxedHolder; // IBoxedValueHolder, string or null
+    private readonly object? _newBoxedHolder; // IBoxedValueHolder, string or null
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S107", Justification = "The private constructor explicitly initializes the complete immutable change state, including both inline and boxed value representations.")]
     private SubjectPropertyChange(
@@ -60,12 +67,8 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
         TValue newValue,
         long revision = 0)
     {
-        // Fast path: small ref-free value types stored inline - zero allocations. Structs containing
-        // references (e.g. ImmutableArray<T>) must be excluded: inline storage is not GC-scanned, so a
-        // contained reference could dangle. All checks fold to JIT-time constants (zero-cost guard).
-        if (typeof(TValue).IsValueType &&
-            !RuntimeHelpers.IsReferenceOrContainsReferences<TValue>() &&
-            Unsafe.SizeOf<TValue>() <= InlineValueStorage.MaxSize)
+        // Fast path: inline storage, zero allocations.
+        if (InlineValueStorage.CanStore<TValue>())
         {
             return new SubjectPropertyChange(
                 property,
@@ -107,6 +110,18 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
             revision);
     }
 
+    /// <summary>
+    /// Reads the value the property had before this change.
+    /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item>A value reads as the type the change was created with and as <see cref="object"/>.</item>
+    /// <item>A value of a reference type other than <see cref="string"/>, such as a subject read as <see cref="IInterceptorSubject"/>, also reads as any type it is assignable to, and so does a nullable value type that does not fit inline (larger than 16 bytes or containing references), such as <see cref="Int128"/>?. Their null reads as null for any type that admits null.</item>
+    /// <item>A value of <see cref="DateTime"/>, <see cref="TimeSpan"/>, <see cref="decimal"/>, <see cref="DateTimeOffset"/>, <see cref="Guid"/> or a primitive type other than <see cref="IntPtr"/> and <see cref="UIntPtr"/> also reads as its nullable form, and a non-null nullable of these types as its underlying type. A <see cref="decimal"/>, <see cref="DateTimeOffset"/> or <see cref="Guid"/>, nullable or not, also reads as any type it is assignable to, as when boxed, and a null one as null for any type that admits null.</item>
+    /// </list>
+    /// Any other read throws, such as an <see cref="int"/> read as an interface it implements: read the value as <see cref="object"/> and cast.
+    /// </remarks>
+    /// <exception cref="InvalidCastException">The value does not read as <typeparamref name="TValue"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public TValue GetOldValue<TValue>()
     {
@@ -118,6 +133,10 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
         return value;
     }
 
+    /// <summary>
+    /// Reads the value this change wrote, by the rules of <see cref="GetOldValue{TValue}"/>.
+    /// </summary>
+    /// <exception cref="InvalidCastException">The value does not read as <typeparamref name="TValue"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public TValue GetNewValue<TValue>()
     {
@@ -168,10 +187,18 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
             $"and cannot be cast to '{typeof(TValue).FullName}'.");
     }
 
+    /// <summary>
+    /// Reads the value the property had before this change, by the rules of <see cref="GetOldValue{TValue}"/>.
+    /// </summary>
+    /// <returns><c>false</c> where <see cref="GetOldValue{TValue}"/> would throw.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetOldValue<TValue>(out TValue value) =>
         TryGetValue(_oldValueStorage, _oldBoxedHolder, out value);
 
+    /// <summary>
+    /// Reads the value this change wrote, by the rules of <see cref="GetOldValue{TValue}"/>.
+    /// </summary>
+    /// <returns><c>false</c> where <see cref="GetNewValue{TValue}"/> would throw.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetNewValue<TValue>(out TValue value) =>
         TryGetValue(_newValueStorage, _newBoxedHolder, out value);
@@ -193,20 +220,9 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
         }
 
         // Fast path: boxed holder with interface dispatch (no reflection)
-        if (boxedHolder is IBoxedValueHolder holder)
+        if (boxedHolder is IBoxedValueHolder holder && holder.TryGetValue(out value))
         {
-            // Fast path: try direct type match first
-            if (holder.TryGetValue(out value))
-            {
-                return true;
-            }
-
-            // Fallback: box for object cast (supports custom structs)
-            if (typeof(TValue) == typeof(object))
-            {
-                value = (TValue)holder.GetValueBoxed()!;
-                return true;
-            }
+            return true;
         }
 
         // Support casting stored strings to object
@@ -231,25 +247,26 @@ public readonly struct SubjectPropertyChange : IEquatable<SubjectPropertyChange>
         // Support casting to object (will box the value)
         if (typeof(TValue) == typeof(object))
         {
-            // If no inline storage was used, this was a null string/reference
-            if (storage.StoredType == null)
-            {
-                value = default!;
-                return true;
-            }
             value = (TValue)storage.GetValueBoxed()!;
             return true;
         }
 
-        // Handle null strings: no inline storage was used
-        if (typeof(TValue) == typeof(string) && storage.StoredType == null)
+        // An empty storage is a null string or a default change; any other null is a null decimal?,
+        // DateTimeOffset? or Guid?. The type check first lets the JIT drop the block for value-typed reads.
+        if (default(TValue) is null && storage.StoredType == null)
         {
             value = default!;
-            return true;
+            return typeof(TValue) == typeof(string) || storage.IsNullWideValue;
         }
 
-        value = default!;
-        return false;
+        if (InlineValueStorage.IsReferenceTarget<TValue>() &&
+            storage.HoldsWideValue &&
+            InlineValueStorage.IsAssignableFromWideValue<TValue>())
+        {
+            return InlineValueStorage.TryGetWideValueAsImplementedType(storage, out value);
+        }
+
+        return storage.TryGetNullableCounterpart(out value);
     }
 
     /// <summary>

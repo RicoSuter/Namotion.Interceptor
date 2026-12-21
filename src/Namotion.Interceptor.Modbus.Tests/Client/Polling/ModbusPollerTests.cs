@@ -603,7 +603,7 @@ public partial class ModbusPollerTests
         reader.ConnectionFailure = new IOException("Connection reset");
 
         // Act & Assert
-        await Assert.ThrowsAsync<IOException>(() => poller.ReadAsync(reader, CancellationToken.None));
+        await Assert.ThrowsAsync<IOException>(() => poller.ReadAsync(reader, CancellationToken.None).AsTask());
     }
 
     [Fact]
@@ -616,7 +616,7 @@ public partial class ModbusPollerTests
         reader.ConnectionFailureFromRequest = 2;
 
         // Act & Assert
-        await Assert.ThrowsAsync<IOException>(() => poller.ReadAsync(reader, CancellationToken.None));
+        await Assert.ThrowsAsync<IOException>(() => poller.ReadAsync(reader, CancellationToken.None).AsTask());
         Assert.Equal(0, metrics.UnavailablePropertyCount);
     }
 
@@ -837,7 +837,7 @@ public partial class ModbusPollerTests
         reader.ConnectionFailureFromRequest = 1;
 
         // Act
-        await Assert.ThrowsAsync<IOException>(() => poller.ReadAsync(reader, CancellationToken.None));
+        await Assert.ThrowsAsync<IOException>(() => poller.ReadAsync(reader, CancellationToken.None).AsTask());
         var applied = Apply(poller);
 
         // Assert

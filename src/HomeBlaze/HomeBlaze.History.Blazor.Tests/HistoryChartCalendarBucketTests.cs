@@ -102,6 +102,22 @@ public class HistoryChartCalendarBucketTests
     }
 
     [Theory]
+    [InlineData(35, 1)]
+    [InlineData(36, 2)]
+    [InlineData(60, 3)]
+    public void WhenTheRangeIsNoWholeNumberOfDays_ThenTheWindowHoldsTheNearestNumberAndRoundsHalvesUp(int rangeHours, int expectedDays)
+    {
+        // Arrange
+        var to = Local(2026, 11, 10, 9);
+
+        // Act
+        var from = PropertyHistoryChartModel.GetWindowStart(to, TimeSpan.FromHours(rangeHours), Day);
+
+        // Assert
+        Assert.Equal(expectedDays, PropertyHistoryChartModel.GetBucketStarts(from, to, Day).Count);
+    }
+
+    [Theory]
     [InlineData(2026, 10, 19, 2025, 11)]
     [InlineData(2028, 2, 29, 2027, 3)]
     [InlineData(2028, 3, 31, 2027, 4)]
