@@ -52,6 +52,8 @@ public partial class WallboxCharger : BackgroundService,
     private volatile string? _statusSerialNumber;
 
     // The charger whose status was requested last, or null when another one was configured since then. LastUpdated is then not set for it.
+    // The lock orders a read against a change of the serial number: a read keeps its values only when it sees its number still requested
+    // inside the lock, and a change clears the number and then reads _statusSerialNumber inside the lock, so it resets what a check let through before.
     private readonly Lock _requestedSerialNumberLock = new();
     private string? _requestedSerialNumber;
 
@@ -686,7 +688,7 @@ public partial class WallboxCharger : BackgroundService,
         ApplyTotalConsumedEnergy();
 
         // After the values, so that nobody takes the old values for new ones.
-        if (TrySetLastUpdated(serialNumber, requestedAt) && serialNumber == SerialNumber)
+        if (TrySetLastUpdated(serialNumber, requestedAt))
         {
             return status;
         }
@@ -699,7 +701,7 @@ public partial class WallboxCharger : BackgroundService,
     {
         lock (_requestedSerialNumberLock)
         {
-            if (_requestedSerialNumber != serialNumber)
+            if (_requestedSerialNumber != serialNumber || serialNumber != SerialNumber)
             {
                 return false;
             }
@@ -756,9 +758,12 @@ public partial class WallboxCharger : BackgroundService,
             _sessionEnergy = new SessionEnergy(serialNumber, _yearlySessionEnergy.Values.Sum());
             await RunRequestAsync(() =>
             {
-                if (_statusSerialNumber == serialNumber)
+                lock (_requestedSerialNumberLock)
                 {
-                    ApplyTotalConsumedEnergy();
+                    if (_requestedSerialNumber == serialNumber && _statusSerialNumber == serialNumber)
+                    {
+                        ApplyTotalConsumedEnergy();
+                    }
                 }
 
                 return Task.CompletedTask;
@@ -774,19 +779,11 @@ public partial class WallboxCharger : BackgroundService,
     // which is not yet in the sessions.
     private void ApplyTotalConsumedEnergy()
     {
-        var serialNumber = _statusSerialNumber;
         var sessions = _sessionEnergy;
         TotalConsumedEnergy = GetTotalConsumedEnergy(
             TotalConsumedEnergy,
-            sessions?.SerialNumber == serialNumber ? sessions?.Energy : null,
+            sessions?.SerialNumber == _statusSerialNumber ? sessions?.Energy : null,
             IsPluggedIn == true ? Session.AddedEnergy ?? 0 : 0);
-
-        // A change of the serial number resets the status without the request lock, so it can have cleared the total before this write.
-        Interlocked.MemoryBarrier();
-        if (_statusSerialNumber != serialNumber)
-        {
-            TotalConsumedEnergy = null;
-        }
     }
 
     // Before the new number is visible, so that nobody takes the values of the former charger for those of the new one.
@@ -811,7 +808,14 @@ public partial class WallboxCharger : BackgroundService,
     // A status of the former charger can have arrived since then.
     partial void OnSerialNumberChanged(string newValue)
     {
-        if (_statusSerialNumber is not null && _statusSerialNumber != newValue)
+        string? statusSerialNumber;
+        lock (_requestedSerialNumberLock)
+        {
+            _requestedSerialNumber = null;
+            statusSerialNumber = _statusSerialNumber;
+        }
+
+        if (statusSerialNumber is not null && statusSerialNumber != newValue)
         {
             ResetStatus();
         }
@@ -819,8 +823,7 @@ public partial class WallboxCharger : BackgroundService,
 
     private void ResetStatus()
     {
-        // The number first and the total last, so that ApplyTotalConsumedEnergy sees the reset when it wrote the total in between.
-        Interlocked.Exchange(ref _statusSerialNumber, null);
+        _statusSerialNumber = null;
         LastUpdated = null;
         ApplyStatus(null);
         TotalConsumedEnergy = null;
