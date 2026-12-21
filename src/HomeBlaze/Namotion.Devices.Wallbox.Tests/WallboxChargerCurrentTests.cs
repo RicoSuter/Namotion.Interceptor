@@ -10,7 +10,7 @@ public class WallboxChargerCurrentTests
     public void WhenStatusReportsTheMode_ThenThePhasesOfTheVehicleAreUnknown()
     {
         // Arrange: the mode is 3 at three-phase chargers also without a vehicle, so it describes the installation.
-        var (charger, _) = TestCharger.Create(() => Task.FromResult("{}"));
+        var charger = TestCharger.CreateWithoutCloud();
 
         // Act
         charger.ApplyStatus(new ChargerStatusResponse { StatusId = 194, CurrentMode = 3 });
@@ -40,7 +40,7 @@ public class WallboxChargerCurrentTests
     [InlineData(33, false)]
     public async Task WhenMaximumAvailableCurrentIsUnknown_ThenFrom6To32AmperesAreAccepted(int amperes, bool isAccepted)
     {
-        // Arrange: the minimum is known before the first status.
+        // Arrange: the answered status reports no maximum.
         var (charger, handler) = await CreateAnsweredAsync();
 
         // Act

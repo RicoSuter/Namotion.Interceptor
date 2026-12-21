@@ -1,5 +1,4 @@
 using HomeBlaze.Abstractions.Devices.Energy;
-using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
@@ -12,7 +11,7 @@ public class WallboxChargerControlStateTests
     public void WhenTheChargerIsNotConnected_ThenWhetherItIsPausedAndFollowsCommandsIsUnknown()
     {
         // Arrange
-        var charger = CreateCharger();
+        var charger = TestCharger.CreateWithoutCloud();
         charger.ApplyStatus(new ChargerStatusResponse { StatusId = 182 });
 
         // Act: as after a poll that failed, which keeps the last status.
@@ -43,7 +42,7 @@ public class WallboxChargerControlStateTests
     public void WhenAStatusIsReported_ThenItTellsWhetherTheChargerFollowsCommands(int statusId, bool? isPaused, VehicleChargerControlStatus? expected)
     {
         // Arrange
-        var charger = CreateCharger();
+        var charger = TestCharger.CreateWithoutCloud();
 
         // Act
         charger.ApplyStatus(new ChargerStatusResponse { StatusId = statusId });
@@ -63,7 +62,7 @@ public class WallboxChargerControlStateTests
         int statusId, int locked, bool isEcoSmartEnabled, VehicleChargerControlStatus expected)
     {
         // Arrange
-        var charger = CreateCharger();
+        var charger = TestCharger.CreateWithoutCloud();
 
         // Act
         charger.ApplyStatus(new ChargerStatusResponse
@@ -75,7 +74,4 @@ public class WallboxChargerControlStateTests
         // Assert
         Assert.Equal(expected, charger.ControlStatus);
     }
-
-    private static WallboxCharger CreateCharger() =>
-        new(new StubHttpClientFactory(new StubHandler(_ => "{}")), NullLogger<WallboxCharger>.Instance);
 }
