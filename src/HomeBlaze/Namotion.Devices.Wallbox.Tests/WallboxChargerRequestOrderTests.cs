@@ -156,6 +156,27 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
+    public async Task WhenTheSameSerialNumberIsSet_ThenTheValuesStay()
+    {
+        // Arrange
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""));
+        var before = (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn, charger.ChargerStatus);
+        var changes = new ConcurrentQueue<string?>();
+        charger.PropertyChanged += (_, change) => changes.Enqueue(change.PropertyName);
+
+        // Act
+        charger.SerialNumber = TestCharger.SerialNumber;
+        var changesOfTheNumber = changes.ToArray();
+        await charger.PauseChargingAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert: the charger also still counts as answered.
+        Assert.NotNull(before.LastUpdated);
+        Assert.Equal((true, true, WallboxChargerStatus.Charging), (before.IsConnected, before.IsPluggedIn, before.ChargerStatus));
+        Assert.Empty(changesOfTheNumber);
+        Assert.Equal(["POST", "GET"], GetRequests(handler));
+    }
+
+    [Fact]
     public async Task WhenTheSerialNumberChanges_ThenNoOfflineStateIsPublishedMeanwhile()
     {
         // Arrange

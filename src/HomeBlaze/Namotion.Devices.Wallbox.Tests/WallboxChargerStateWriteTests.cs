@@ -262,4 +262,26 @@ public class WallboxChargerStateWriteTests
         Assert.DoesNotContain(handler.Requests, request => request.StartsWith("POST", StringComparison.Ordinal));
         Assert.Null(charger.LastUpdated);
     }
+
+    [Fact]
+    public async Task WhenAStatusIsAppliedAndCleared_ThenLastUpdatedIsWrittenLastAndClearedFirst()
+    {
+        // Arrange
+        var (charger, _) = TestCharger.Create(() => Task.FromResult("""{"status_id":194}"""));
+        var changes = new List<string?>();
+        charger.PropertyChanged += (_, change) => changes.Add(change.PropertyName);
+
+        // Act
+        await charger.PollAsync(CancellationToken.None);
+        var changesOfTheStatus = changes.ToArray();
+        changes.Clear();
+        charger.SerialNumber = "670000";
+        var changesOfTheClear = changes.Where(propertyName => propertyName != nameof(WallboxCharger.SerialNumber)).ToArray();
+
+        // Assert
+        Assert.Contains(nameof(WallboxCharger.TotalConsumedEnergy), changesOfTheStatus);
+        Assert.Equal(nameof(WallboxCharger.LastUpdated), changesOfTheStatus.Last());
+        Assert.Contains(nameof(WallboxCharger.TotalConsumedEnergy), changesOfTheClear);
+        Assert.Equal(nameof(WallboxCharger.LastUpdated), changesOfTheClear.First());
+    }
 }

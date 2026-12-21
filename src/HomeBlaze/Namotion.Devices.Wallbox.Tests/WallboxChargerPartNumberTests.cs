@@ -26,7 +26,7 @@ public class WallboxChargerPartNumberTests
         };
 
         // Act
-        ApplyPartNumber(charger, status);
+        charger.ApplyStatus(status);
 
         // Assert
         Assert.Equal(expectedModel, charger.Model);
@@ -44,7 +44,7 @@ public class WallboxChargerPartNumberTests
         };
 
         // Act
-        ApplyPartNumber(charger, status);
+        charger.ApplyStatus(status);
 
         // Assert
         Assert.Equal("XYZ1-0-0-0-0-001", charger.Model);
@@ -75,7 +75,7 @@ public class WallboxChargerPartNumberTests
         };
 
         // Act
-        ApplyPartNumber(charger, status);
+        charger.ApplyStatus(status);
 
         // Assert
         Assert.Null(charger.Model);
@@ -90,7 +90,7 @@ public class WallboxChargerPartNumberTests
         var status = new ChargerStatusResponse();
 
         // Act
-        ApplyPartNumber(charger, status);
+        charger.ApplyStatus(status);
 
         // Assert
         Assert.Null(charger.Model);
@@ -100,6 +100,4 @@ public class WallboxChargerPartNumberTests
     {
         return TestCharger.CreateWithoutCloud();
     }
-
-    private static void ApplyPartNumber(WallboxCharger charger, ChargerStatusResponse status) => charger.ApplyStatus(status);
 }
