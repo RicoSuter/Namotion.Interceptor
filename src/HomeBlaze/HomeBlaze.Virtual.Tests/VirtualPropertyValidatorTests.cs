@@ -691,4 +691,79 @@ public class VirtualPropertyValidatorTests
         // Assert
         Assert.Empty(issues);
     }
+
+    [Fact]
+    public void WhenAnEntryReadsAChildOfAListWhoseItemExpressionReadsIt_ThenBothAreACycle()
+    {
+        // Arrange
+        var properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Total"] = Expression("./Downstream/Channels[1]/Double"),
+            ["Downstream"] = new()
+            {
+                Properties = new Dictionary<string, VirtualProperty>
+                {
+                    ["Channels"] = List(Items(("Snr", Item()), ("Double", Expression("../../Total * 2"))))
+                }
+            }
+        };
+
+        // Act
+        var issues = ValidateHttp(properties);
+
+        // Assert
+        Assert.Equal(["Downstream/Channels[*]/Double", "Total"], issues.Select(issue => issue.Path).Order());
+        Assert.All(issues, issue => Assert.StartsWith("The entry reads itself", issue.Message));
+    }
+
+    [Fact]
+    public void WhenASubjectInACollectionReadsAChildOfItsListWhoseItemExpressionReadsIt_ThenBothAreACycle()
+    {
+        // Arrange
+        var properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Total"] = Expression("/Items[0]/Channels[1]/Double"),
+            ["Channels"] = List(Items(("Snr", Item()), ("Double", Expression("../Total * 2"))))
+        };
+
+        // Act
+        var issues = VirtualPropertyValidator.Validate(new VirtualEntries(properties, HttpRules), "/Items[0]");
+
+        // Assert
+        Assert.Equal(["Channels[*]/Double", "Total"], issues.Select(issue => issue.Path).Order());
+        Assert.All(issues, issue => Assert.StartsWith("The entry reads itself", issue.Message));
+    }
+
+    [Fact]
+    public void WhenAnEntryReadsAChildOfAListWithoutACycle_ThenItHasNoIssue()
+    {
+        // Arrange
+        var properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Total"] = Expression("./Channels[1]/Double + 1"),
+            ["Channels"] = List(Items(("Snr", Item()), ("Double", Expression("./Snr * 2"))))
+        };
+
+        // Act
+        var issues = ValidateHttp(properties);
+
+        // Assert
+        Assert.Empty(issues);
+    }
+
+    [Fact]
+    public void WhenAChainReadsThroughAChildOfAList_ThenTheItemEntryCountsInItsLength()
+    {
+        // Arrange
+        // E0 reads through E1 to E64 and the item entry A of the child: 65 entries.
+        var properties = Enumerable.Range(0, 65)
+            .ToDictionary(index => $"E{index}", index => Expression(index == 64 ? "./Channels[1]/A" : $"E{index + 1} + 1"));
+        properties["Channels"] = List(Items(("Snr", Item()), ("A", Expression("1"))));
+
+        // Act
+        var issues = ValidateHttp(properties);
+
+        // Assert
+        Assert.Equal(new VirtualPropertyIssue("E0", "The entry reads through more than 64 other entries in a row."), Assert.Single(issues));
+    }
 }
