@@ -755,21 +755,28 @@ public class HttpSubjectTests
         await WaitForReadsAsync(1);
         var children = ReadChannels();
 
-        // Act & Assert: a move does not detach, so nothing starts over.
+        // Act: a move does not detach, so nothing starts over.
         _graph.Rename("Device", "Moved");
+
+        // Assert
         Assert.Same(children, ReadChannels("/Moved/Downstream/Channels"));
         Assert.Equal(40m, _graph.Read("/Moved/Downstream/Channels[1]/Snr"));
 
-        // Act & Assert: a new attach empties the values of the children until the first answer.
+        // Act: a new attach empties the values of the children until the first answer.
         var answer = _handler.Hold(ModemUrl);
         _graph.Remove("Moved");
         _graph.Add("Device", device);
         await WaitForRequestsAsync(ModemUrl, 2);
+
+        // Assert
         Assert.Same(children, ReadChannels());
         Assert.Equal((null, null), (_graph.Read(ChannelsPath + "[1]/Snr"), _graph.Read(ChannelsPath + "[15]/Snr")));
 
+        // Act
         answer.SetResult(new HttpResponseMessage { Content = new StringContent(ModemAnswer((1, 41), (7, 30))) });
         await WaitForReadsAsync(2);
+
+        // Assert
         Assert.Equal("1,7", ReadChannelKeys());
         Assert.Same(children["1"], ReadChannels()["1"]);
         Assert.Equal((41m, 30m), (_graph.Read(ChannelsPath + "[1]/Snr"), _graph.Read(ChannelsPath + "[7]/Snr")));
@@ -795,30 +802,40 @@ public class HttpSubjectTests
         // The old run's next answer adds a channel; its assignment waits in the hook, outside the polling and lifecycle locks.
         var isAssigning = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var wasReleased = false;
+        // Set by the hook's thread when it goes on, which can be after the advancing thread returns.
+        var wasReleased = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         hook.RunBeforeNextWrite(() =>
         {
             isAssigning.SetResult();
-            wasReleased = release.Task.Wait(TestTimeouts.Default);
+            wasReleased.SetResult(release.Task.Wait(TestTimeouts.Default));
         });
         _handler.Answer(ModemUrl, ModemAnswer((1, 41), (7, 30), (15, 38)));
         // The timer may run the old run's loop on the advancing thread, which then waits in the hook.
         var oldRead = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => _graph.TimeProvider.Advance(Minute));
-        await isAssigning.Task.WaitAsync(TestTimeouts.Default);
-
-        // Act: the device attaches again, which starts a new run under the lifecycle lock, and the new run keeps its answer.
-        _handler.Answer(ModemUrl, ModemAnswer((1, 50), (20, 25)));
-        await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
+        try
         {
-            _graph.Remove("Device");
-            _graph.Add("Device", device);
-        }).WaitAsync(TestTimeouts.Default);
-        await AsyncTestHelpers.WaitUntilAsync(() => Equals(50m, _graph.TryRead(ChannelsPath + "[1]/Snr")));
-        release.SetResult();
+            await isAssigning.Task.WaitAsync(TestTimeouts.Default);
+
+            // Act: the device attaches again, which starts a new run under the lifecycle lock, and the new run keeps its
+            // answer.
+            _handler.Answer(ModemUrl, ModemAnswer((1, 50), (20, 25)));
+            await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
+            {
+                _graph.Remove("Device");
+                _graph.Add("Device", device);
+            }).WaitAsync(TestTimeouts.Default);
+            await AsyncTestHelpers.WaitUntilAsync(() => Equals(50m, _graph.TryRead(ChannelsPath + "[1]/Snr")));
+        }
+        finally
+        {
+            // Also when a wait failed, so that the hook's thread is not left waiting.
+            release.TrySetResult();
+        }
+
         await oldRead.WaitAsync(TestTimeouts.Default);
 
         // Assert: the old run assigns its keys late, then the new run assigns its own.
-        Assert.True(wasReleased);
+        Assert.True(await wasReleased.Task.WaitAsync(TestTimeouts.Default));
         await AsyncTestHelpers.WaitUntilAsync(() => assignments.Count == 2);
         Assert.Equal(["1,15,7", "1,20"], assignments);
         Assert.Equal("1,20", ReadChannelKeys());
