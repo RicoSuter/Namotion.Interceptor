@@ -313,7 +313,11 @@
 
             query = new PreviewQuery(entry.Json, entry.Key, null, null);
         }
-        else if (entry.DataType is not { } dataType || list is not null && (string.IsNullOrWhiteSpace(list.Json) || string.IsNullOrWhiteSpace(list.Key)))
+        else if (list is not null && (string.IsNullOrWhiteSpace(list.Json) || string.IsNullOrWhiteSpace(list.Key)))
+        {
+            return null;
+        }
+        else if (entry.DataType is not { } dataType)
         {
             return null;
         }
