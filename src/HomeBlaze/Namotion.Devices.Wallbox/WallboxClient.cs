@@ -48,11 +48,11 @@ public class WallboxClient
         {
             using var request = CreateRequest(HttpMethod.Get, $"{BaseUrl}v3/chargers/groups", accessToken);
 
-            var response = await SendAsync(request, cancellationToken);
+            using var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
 
             var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
-            var jsonDocument = JsonDocument.Parse(responseBody);
+            using var jsonDocument = JsonDocument.Parse(responseBody);
 
             var chargers = new List<ChargerInformation>();
             foreach (var group in jsonDocument.RootElement.GetProperty("result").GetProperty("groups").EnumerateArray())
@@ -80,7 +80,7 @@ public class WallboxClient
         {
             using var request = CreateRequest(HttpMethod.Get, $"{BaseUrl}chargers/status/{chargerId}", accessToken);
 
-            var response = await SendAsync(request, cancellationToken);
+            using var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
 
             var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -104,7 +104,7 @@ public class WallboxClient
 
             using var request = CreateRequest(HttpMethod.Get, url, accessToken);
 
-            var response = await SendAsync(request, cancellationToken);
+            using var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
 
             var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -178,7 +178,7 @@ public class WallboxClient
             };
             request.Content = new StringContent(JsonSerializer.Serialize(data), Encoding.UTF8, "application/json");
 
-            var response = await SendAsync(request, cancellationToken);
+            using var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
         }, cancellationToken);
     }
@@ -192,7 +192,7 @@ public class WallboxClient
                 JsonSerializer.Serialize(new Dictionary<string, object> { [key] = value }),
                 Encoding.UTF8, "application/json");
 
-            var response = await SendAsync(request, cancellationToken);
+            using var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
         }, cancellationToken);
     }
@@ -204,7 +204,7 @@ public class WallboxClient
             using var request = CreateRequest(HttpMethod.Post, $"{BaseUrl}chargers/config/{chargerId}", accessToken);
             request.Content = new StringContent(JsonSerializer.Serialize(data), Encoding.UTF8, "application/json");
 
-            var response = await SendAsync(request, cancellationToken);
+            using var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
         }, cancellationToken);
     }
@@ -222,7 +222,7 @@ public class WallboxClient
                 JsonSerializer.Serialize(new Dictionary<string, object> { ["action"] = action }),
                 Encoding.UTF8, "application/json");
 
-            var response = await SendAsync(request, cancellationToken);
+            using var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
         }, cancellationToken);
     }
@@ -287,7 +287,7 @@ public class WallboxClient
                 using var refreshRequest = CreateRequest(HttpMethod.Get, RefreshUrl, last.RefreshToken!);
                 refreshRequest.Headers.Add("Partner", "wallbox");
 
-                var refreshResponse = await SendAsync(refreshRequest, cancellationToken);
+                using var refreshResponse = await SendAsync(refreshRequest, cancellationToken);
                 if (refreshResponse.IsSuccessStatusCode)
                 {
                     return _signIn = ParseSignIn(await refreshResponse.Content.ReadAsStringAsync(cancellationToken), last);
@@ -304,7 +304,7 @@ public class WallboxClient
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             request.Headers.Add("Partner", "wallbox");
 
-            var response = await SendAsync(request, cancellationToken);
+            using var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
 
             return _signIn = ParseSignIn(await response.Content.ReadAsStringAsync(cancellationToken), last);
