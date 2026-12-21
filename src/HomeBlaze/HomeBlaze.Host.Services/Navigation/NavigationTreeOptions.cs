@@ -11,7 +11,8 @@ public sealed class NavigationTreeOptions
     public TimeSpan Debounce { get; set; } = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
-    /// Gets or sets the shortest time from the end of a build to the start of the next one.
+    /// Gets or sets the shortest time from the end of a build to the start of the next one. A build that throws is
+    /// retried after this time, which doubles with each further consecutive failure up to 30 seconds.
     /// </summary>
     public TimeSpan MinimumGap { get; set; } = TimeSpan.FromSeconds(1);
 

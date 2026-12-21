@@ -18,13 +18,18 @@ namespace HomeBlaze.Host.Services.Navigation;
 /// <remarks>
 /// Follows the intercepted properties a build reads, and the structure of the graph through
 /// <see cref="SubjectPathResolver.PathsVersion"/>. Not followed: whether a type is browsable or has a page component,
-/// and titles or icons computed from state that is not intercepted.
+/// and titles or icons computed from state that is not intercepted. A build that throws keeps the previous tree and is
+/// retried, see <see cref="NavigationTreeOptions.MinimumGap"/>.
 /// </remarks>
 public sealed class NavigationTreeService : IDisposable
 {
+    private static readonly TimeSpan MaximumBackOff = TimeSpan.FromSeconds(30);
+
     private readonly SubjectPathResolver _pathResolver;
     private readonly NavigationTreeOptions _options;
     private readonly ILogger _logger;
+    private readonly TimeProvider _timeProvider;
+    private readonly long _startTimestamp;
     private readonly NavigationTreeBuilder _builder;
     private readonly ChangeFollower _follower;
     private readonly ITimer _timer;
@@ -40,10 +45,15 @@ public sealed class NavigationTreeService : IDisposable
     private NavigationTree _tree = NavigationTree.Empty;
     private int _buildNumber;
     private long _builtGeneration;
+    private bool _isBuildRequired;
+    private long _lastBuildEndTicks;
+    private TimeSpan _backOff;
 
-    // Written by change callbacks without a lock.
+    // Written by change callbacks without a lock. The times are ticks since the service was created.
     private long _generation;
     private int _isScheduled;
+    private long _firstChangeTicks;
+    private long _lastChangeTicks;
 
     private volatile bool _isDisposed;
     private int _buildCount;
@@ -61,10 +71,14 @@ public sealed class NavigationTreeService : IDisposable
     {
         _pathResolver = pathResolver;
         _options = options ?? new NavigationTreeOptions();
-        ArgumentOutOfRangeException.ThrowIfLessThan(_options.Debounce, TimeSpan.Zero, nameof(options));
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(_options.Debounce, TimeSpan.Zero, nameof(options));
+        ArgumentOutOfRangeException.ThrowIfLessThan(_options.MinimumGap, TimeSpan.Zero, nameof(options));
+        ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaximumDelay, TimeSpan.Zero, nameof(options));
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaximumAttempts, 1, nameof(options));
 
         _logger = logger ?? (ILogger)NullLogger.Instance;
+        _timeProvider = timeProvider;
+        _startTimestamp = timeProvider.GetTimestamp();
         _builder = new NavigationTreeBuilder(componentRegistry, pathResolver);
         _follower = new ChangeFollower(this);
 
@@ -99,28 +113,28 @@ public sealed class NavigationTreeService : IDisposable
 
     /// <summary>
     /// Gets the tree of <paramref name="root"/>. A render that reads it renders again when a new tree is published.
-    /// Builds the tree on the calling thread when the last tree is not of this root, and from then on follows this root.
+    /// Builds the tree on the calling thread when this root is not followed yet, and from then on follows this root.
+    /// Returns the last published tree, which can be of another root, while the build of this root fails or after
+    /// the service is disposed.
     /// </summary>
-    /// <exception cref="ObjectDisposedException">The service is disposed.</exception>
     public NavigationTree GetTree(IInterceptorSubject root)
     {
         ArgumentNullException.ThrowIfNull(root);
-        ObjectDisposedException.ThrowIf(_isDisposed, this);
 
         // Read through the holder, so that a render that calls this records the tree.
         var tree = _holder.Tree;
-        if (ReferenceEquals(tree.Root, root))
+        if (ReferenceEquals(tree.Root, root) || _isDisposed)
         {
             return tree;
         }
 
         lock (_buildLock)
         {
-            ObjectDisposedException.ThrowIf(_isDisposed, this);
-            if (!ReferenceEquals(_tree.Root, root))
+            if (!_isDisposed && !ReferenceEquals(_root, root))
             {
                 _root = root;
-                Rebuild(isRequired: true);
+                _isBuildRequired = true;
+                Build();
             }
 
             return _tree;
@@ -160,42 +174,73 @@ public sealed class NavigationTreeService : IDisposable
                 return;
             }
 
-            try
+            var now = GetNowTicks();
+            var dueTicks = GetDueTicks();
+            if (now < dueTicks)
             {
-                Rebuild(isRequired: false);
+                Arm(TimeSpan.FromTicks(dueTicks - now));
+                return;
             }
-            catch (Exception exception)
-            {
-                // The previous tree stays published.
-                _logger.LogError(exception, "Failed to build the navigation tree.");
-            }
+
+            Build();
         }
     }
 
-    // Under the build lock. Builds the tree of _root, unless it is not required and nothing changed since the last build.
-    private void Rebuild(bool isRequired)
+    // Under the build lock. The debounce after the last change, at most the maximum delay after the first, and not
+    // before the gap, or the back-off of a failed build, after the end of the last build.
+    private long GetDueTicks()
+    {
+        var debounceDue = Math.Min(
+            Volatile.Read(ref _lastChangeTicks) + _options.Debounce.Ticks,
+            Volatile.Read(ref _firstChangeTicks) + _options.MaximumDelay.Ticks);
+
+        return Math.Max(debounceDue, _lastBuildEndTicks + Math.Max(_options.MinimumGap.Ticks, _backOff.Ticks));
+    }
+
+    // Under the build lock. Builds the tree of _root, unless it is not required and nothing changed since the last
+    // build. A build that throws keeps the previous tree and is retried with back-off.
+    private void Build()
     {
         // A full fence before the generation is read: a change whose increment this read misses arms the timer again.
         Interlocked.Exchange(ref _isScheduled, 0);
         var generation = Volatile.Read(ref _generation);
-        if (!isRequired && generation == _builtGeneration)
+        if (!_isBuildRequired && generation == _builtGeneration)
         {
             return;
         }
 
-        var root = _root!;
-        var tree = BuildConsistent(root);
-        _builtGeneration = generation;
-        ReleaseUnread();
-
-        if (!ReferenceEquals(tree, _tree))
+        try
         {
-            _tree = tree;
-            Interlocked.Increment(ref _publishCount);
+            var tree = BuildConsistent(_root!);
+            _builtGeneration = generation;
+            _isBuildRequired = false;
+            _backOff = TimeSpan.Zero;
+            ReleaseUnread();
 
-            // Outside the recording of the build, so that the service does not follow its own holder.
-            _holder.Tree = tree;
+            if (!ReferenceEquals(tree, _tree))
+            {
+                _tree = tree;
+                Interlocked.Increment(ref _publishCount);
+
+                // Outside the recording of the build, so that the service does not follow its own holder.
+                _holder.Tree = tree;
+            }
         }
+        catch (Exception exception)
+        {
+            // The subscriptions stay, so that a change still schedules a build, which waits for the back-off.
+            _isBuildRequired = true;
+            _backOff = _backOff == TimeSpan.Zero
+                ? TimeSpan.FromTicks(Math.Max(_options.MinimumGap.Ticks, _options.Debounce.Ticks))
+                : TimeSpan.FromTicks(Math.Min(_backOff.Ticks * 2, MaximumBackOff.Ticks));
+
+            _logger.LogError(exception, "Failed to build the navigation tree, retrying in {BackOff}.",
+                TimeSpan.FromTicks(Math.Max(_options.MinimumGap.Ticks, _backOff.Ticks)));
+
+            Schedule(GetNowTicks());
+        }
+
+        _lastBuildEndTicks = GetNowTicks();
     }
 
     // A seqlock reader of the registry's structure version (docs/registry.md): a build counts only when it started on an
@@ -203,15 +248,16 @@ public sealed class NavigationTreeService : IDisposable
     private NavigationTree BuildConsistent(IInterceptorSubject root)
     {
         var registry = root.Context.TryGetService<ISubjectRegistry>();
-        var spinWait = new SpinWait();
         for (var attempt = 1; ; attempt++)
         {
-            var isLastAttempt = attempt >= _options.MaximumAttempts;
             var structureVersion = registry?.StructureVersion ?? 0;
-            if ((structureVersion & 1) != 0 && !isLastAttempt)
+
+            // Waits briefly for a structure change to end; a build that starts during one is repeated.
+            var spinWait = new SpinWait();
+            while ((structureVersion & 1) != 0 && !spinWait.NextSpinWillYield)
             {
                 spinWait.SpinOnce();
-                continue;
+                structureVersion = registry!.StructureVersion;
             }
 
             var tree = BuildOnce(root);
@@ -223,7 +269,7 @@ public sealed class NavigationTreeService : IDisposable
                 return tree;
             }
 
-            if (isLastAttempt)
+            if (attempt >= _options.MaximumAttempts)
             {
                 MarkChanged();
                 return tree;
@@ -256,7 +302,8 @@ public sealed class NavigationTreeService : IDisposable
             }
             catch (Exception exception)
             {
-                // Runs inside the read, which must not fail because its property cannot be followed.
+                // Runs inside the read, which must not fail because its property cannot be followed. The entry stays
+                // without a handle, so the property stays unfollowed and is not logged again while builds read it.
                 _logger.LogWarning(exception, "Property {Property} of {Subject} cannot be followed by the navigation.",
                     property.Name, property.Subject.GetType().Name);
             }
@@ -279,23 +326,38 @@ public sealed class NavigationTreeService : IDisposable
         }
     }
 
-    // On the writing thread, possibly under locks of the graph: no lock of the service and no allocation. Arms the timer
-    // once per batch of changes.
+    // On the writing thread, possibly under locks of the graph: no lock of the service, no allocation and no build.
     private void MarkChanged()
     {
         Interlocked.Increment(ref _generation);
+        var now = GetNowTicks();
+        Volatile.Write(ref _lastChangeTicks, now);
+        Schedule(now);
+    }
+
+    // Arms the timer once per batch of changes, until a build takes the batch.
+    private void Schedule(long now)
+    {
         if (Interlocked.CompareExchange(ref _isScheduled, 1, 0) == 0)
         {
-            try
-            {
-                _timer.Change(_options.Debounce, Timeout.InfiniteTimeSpan);
-            }
-            catch (ObjectDisposedException)
-            {
-                // Disposed: nothing is built anymore.
-            }
+            Volatile.Write(ref _firstChangeTicks, now);
+            Arm(_options.Debounce);
         }
     }
+
+    private void Arm(TimeSpan delay)
+    {
+        try
+        {
+            _timer.Change(delay, Timeout.InfiniteTimeSpan);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Disposed: nothing is built anymore.
+        }
+    }
+
+    private long GetNowTicks() => _timeProvider.GetElapsedTime(_startTimestamp).Ticks;
 
     // Receives the reads of a build and the changes of what it read, without exposing either on the service.
     private sealed class ChangeFollower(NavigationTreeService service) : IReadPropertyRecorderTarget, IPropertyChangeObserver
