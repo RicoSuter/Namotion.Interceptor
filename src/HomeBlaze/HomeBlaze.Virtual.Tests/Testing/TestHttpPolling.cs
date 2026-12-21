@@ -59,11 +59,12 @@ internal sealed class TestHttpPolling : IDisposable
     public void Start(params string[] sourceNames) =>
         Start(sourceNames.ToDictionary(name => name, name => new HttpSource { Url = name == "Meter" ? MeterUrl : ModemUrl }));
 
-    public void Start(IReadOnlyDictionary<string, HttpSource> sources) => Polling.Start(Label, sources, [.. _runtime.JsonEntries], readSources: true);
+    public void Start(IReadOnlyDictionary<string, HttpSource> sources) =>
+        Polling.Start(Label, sources, [.. _runtime.JsonEntries], [.. _runtime.JsonLists], readSources: true);
 
-    /// <summary>Starts reading the sources into the entries instead of those of the subject.</summary>
-    public void Start(IReadOnlyDictionary<string, HttpSource> sources, ImmutableArray<JsonEntry> entries) =>
-        Polling.Start(Label, sources, entries, readSources: true);
+    /// <summary>Starts reading the sources into the entries and lists instead of those of the subject.</summary>
+    public void Start(IReadOnlyDictionary<string, HttpSource> sources, ImmutableArray<JsonEntry> entries, ImmutableArray<JsonList> lists) =>
+        Polling.Start(Label, sources, entries, lists, readSources: true);
 
     /// <summary>Creates an entry of the property with any data type, also one that the validator would reject.</summary>
     public JsonEntry CreateEntry(string name, string query, VirtualDataType dataType, string source = "Meter")

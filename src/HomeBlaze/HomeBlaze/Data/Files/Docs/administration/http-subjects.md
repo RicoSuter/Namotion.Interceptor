@@ -102,6 +102,43 @@ A filter, an aggregate and a comparison turn a field that the device leaves out 
 
 The first two compare the number of items that have the field with the number of items and give `null`, no value, when they differ. The last one gives no value when `mode` is missing or null, as `&&` stops there.
 
+## Lists
+
+A list turns a JSON array into one nested subject per item, keyed by a field of the item, such as one subject per channel of a cable modem. Every item gets the same entries, configured once under `items`:
+
+```json
+"Downstream": {
+  "properties": {
+    "Channels": {
+      "json": "downstream.channels",
+      "source": "downstream",
+      "key": "channelId",
+      "items": {
+        "FrequencyHz": { "json": "frequency", "dataType": "Number" },
+        "Frequency": { "expression": "./FrequencyHz / 1000000", "dataType": "Number", "state": { "title": "Frequency", "unit": "Megahertz" } },
+        "Snr": { "json": "snr", "dataType": "Number", "state": { "title": "SNR (dB)" } }
+      }
+    }
+  }
+}
+```
+
+| Setting | Meaning |
+|---|---|
+| `json` | A query on the answer of the source that returns a list |
+| `source` | The name of the source, as for a JSON entry |
+| `key` | A query on an item that gives its key, usually a field name. The result must be text or a number; a number becomes its invariant text, `1` and not `1.0` |
+| `items` | The entries of every item: JSON entries without `source`, whose query reads the item, and expressions, where `./` is the subject of the item |
+
+The values of an item have paths such as `Downstream/Channels[1]/Snr`, which always means the item with the key 1, so its history stays with it.
+
+- **Each answer sets the items.** A new key adds a subject, a missing key removes it, and the others stay with their history. An empty list removes all of them.
+- **An item is skipped** when its key is missing, is not text or a number, or has other characters than letters, digits, `_`, `-`, `.` and `:` (or is `.` or `..`), when an earlier item has the same key, and after the first 500 items. The status counts them, such as `Downstream/Channels: 2 items without a usable key`.
+- **A failed read keeps the items** and empties their values, as for other entries. So does an answer whose query gives no list, and the status says why, such as `Downstream/Channels: The query finds no list.`
+- **An error of an item entry is shown once** for all items, such as `Downstream/Channels[*]/Snr: The text is not a number. ... (2 items)`.
+
+A list is allowed in an HTTP subject only, also in its nested subjects. It needs a `key`, and its `items` have no bindings, integrals, nested subjects or lists.
+
 ## Values
 
 A JSON value is converted to the data type of the entry:
@@ -130,6 +167,7 @@ The status describes the reads of all sources.
 | All sources failed | Error | No | Each source with its reason |
 | A source or an entry is not valid | Error | By the last reads | What is wrong, such as an unknown source name |
 | A result does not fit its data type | Unchanged | Unchanged | The path of the entry and why |
+| A list finds no list or skips items | Unchanged | Unchanged | The path of the list and why |
 
 The icon is red for an error, yellow when only some sources fail, and neutral otherwise, also while the subject starts. `LastUpdated` is the time of the last successful read of any source.
 
@@ -165,7 +203,7 @@ HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads o
 
 ## Limitations
 
-- **No list items as subjects.** A list in the answer cannot become one nested subject per item. Add an entry for each item you need, such as `channels[0].power`, or query an item by its key.
+- **Lists need a key.** A [list](#lists) whose items have no field to key them by, keyed by position instead, is not supported. Add an entry for each item you need, such as `channels[0].power`.
 - **No headers, no login, no POST.** An HTTP subject sends a plain GET request, without cookies and without a proxy. A device that needs a login or a header is not supported yet.
 - **No self-signed HTTPS.** A certificate that the system does not trust fails the read with `The connection failed, as it could not be secured.` Use `http` on a trusted network instead.
 - **Only JSON.** Other formats such as XML or HTML are not parsed.

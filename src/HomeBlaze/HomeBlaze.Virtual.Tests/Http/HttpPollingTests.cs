@@ -358,6 +358,37 @@ public class HttpPollingTests
     }
 
     [Fact]
+    public async Task WhenAssigningTheChildrenOfAListThrows_ThenItIsLoggedAndTheLoopGoesOn()
+    {
+        // Arrange
+        using var test = new TestHttpPolling(new Dictionary<string, VirtualProperty>
+        {
+            ["Channels"] = new()
+            {
+                Json = "channels",
+                Source = "Modem",
+                Key = "id",
+                Items = new Dictionary<string, VirtualProperty> { ["Snr"] = JsonNumber("snr") with { Source = null } }
+            }
+        });
+        test.Handler.Answer(ModemUrl, """{"channels":[{"id":1,"snr":40}]}""");
+        using var subscription = test.Observe("Channels", _ => throw new InvalidOperationException("The observer failed."));
+
+        // Act
+        test.Start("Modem");
+        await test.WaitForReadsAsync(1);
+        test.Handler.Answer(ModemUrl, """{"channels":[{"id":1,"snr":40},{"id":7,"snr":30}]}""");
+        test.Time.Advance(Minute);
+        await test.WaitForReadsAsync(2);
+
+        // Assert
+        Assert.Equal(
+            [("The list Channels of /Devices/Test could not be updated.", "The observer failed."), ("The list Channels of /Devices/Test could not be updated.", "The observer failed.")],
+            test.Logger.Entries.Where(entry => entry.Level == LogLevel.Error).Select(entry => (entry.Message, entry.Exception!.Message)));
+        Assert.True(test.GetState("Modem").HasSucceeded);
+    }
+
+    [Fact]
     public async Task WhenTheLoggerThrows_ThenTheValuesArePublishedAndTheLoopGoesOn()
     {
         // Arrange
@@ -434,7 +465,7 @@ public class HttpPollingTests
         var entry = test.CreateEntry("Power", "power", (VirtualDataType)99);
 
         // Act
-        test.Start(new Dictionary<string, HttpSource> { ["Meter"] = new() { Url = MeterUrl } }, [entry]);
+        test.Start(new Dictionary<string, HttpSource> { ["Meter"] = new() { Url = MeterUrl } }, [entry], []);
         await test.WaitForReadsAsync(1);
         var failedState = test.GetState("Meter");
         test.Handler.Answer(MeterUrl, """{"voltage":230}""");

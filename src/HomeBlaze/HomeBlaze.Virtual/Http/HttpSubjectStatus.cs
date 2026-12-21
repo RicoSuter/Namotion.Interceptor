@@ -21,6 +21,7 @@ internal sealed record HttpSubjectStatus(ServiceStatus Status, bool IsConnected,
     /// <param name="hasSources">Whether there are sources, valid or not.</param>
     /// <param name="sourceIssues">What is wrong with the sources.</param>
     /// <param name="entries">The JSON entries of all sources.</param>
+    /// <param name="lists">The lists of all sources; only under the polling lock, which guards their messages.</param>
     /// <param name="entryIssues">What is wrong with the entries, or null.</param>
     /// <param name="waiting">What the integrals wait for, or null.</param>
     public static HttpSubjectStatus Compute(
@@ -28,6 +29,7 @@ internal sealed record HttpSubjectStatus(ServiceStatus Status, bool IsConnected,
         bool hasSources,
         ImmutableArray<string> sourceIssues,
         ImmutableArray<JsonEntry> entries,
+        ImmutableArray<JsonList> lists,
         string? entryIssues,
         string? waiting)
     {
@@ -50,6 +52,11 @@ internal sealed record HttpSubjectStatus(ServiceStatus Status, bool IsConnected,
             {
                 messages.Add($"{entry.Path}: {error}");
             }
+        }
+
+        foreach (var list in lists)
+        {
+            messages.AddRange(list.GetMessages());
         }
 
         if (waiting is not null)

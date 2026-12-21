@@ -20,6 +20,7 @@ public class HttpSubjectTests
     private const string MeterUrl = "http://meter.local/status?token=secret";
     private const string ModemUrl = "http://modem.local/status";
     private const string NotANumber = "The text is not a number. Only digits, a sign, a decimal point and an exponent are accepted.";
+    private const string ChannelsPath = "/Device/Downstream/Channels";
 
     private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
@@ -88,6 +89,46 @@ public class HttpSubjectTests
 
     private static Task AssertStaysFalseAsync(Func<bool> condition) => Assert.ThrowsAsync<TimeoutException>(
         () => AsyncTestHelpers.WaitUntilAsync(condition, TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(5)));
+
+    // The spec's example, trimmed to the entries the tests read.
+    private static VirtualProperty Downstream() => new()
+    {
+        Properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Channels"] = new()
+            {
+                Json = "downstream.channels",
+                Source = "Modem",
+                Key = "channelId",
+                Items = new Dictionary<string, VirtualProperty>
+                {
+                    ["FrequencyHz"] = new() { Json = "frequency", DataType = VirtualDataType.Number },
+                    ["Frequency"] = Expression("./FrequencyHz / 1000000"),
+                    ["Snr"] = new() { Json = "snr", DataType = VirtualDataType.Number }
+                }
+            }
+        }
+    };
+
+    private static string ModemAnswer(params (int ChannelId, int Snr)[] channels)
+    {
+        var items = channels.Select(channel => $$"""{"channelId":{{channel.ChannelId}},"snr":{{channel.Snr}},"frequency":122000000}""");
+        return """{"downstream":{"channels":[""" + string.Join(",", items) + "]}}";
+    }
+
+    private HttpSubject AddModem()
+    {
+        _handler.Answer(ModemUrl, """{"downstream":{"channels":[{"channelId":1,"snr":40,"frequency":122000000},{"channelId":15,"snr":38,"frequency":130000000}]}}""");
+        return AddDevice(Sources(("Modem", Modem)), ("Downstream", Downstream()));
+    }
+
+    private IReadOnlyDictionary<string, VirtualNode> ReadChannels(string path = ChannelsPath) =>
+        (IReadOnlyDictionary<string, VirtualNode>)Read(path)!;
+
+    private string ReadChannelKeys() => string.Join(",", ReadChannels().Keys.Order(StringComparer.Ordinal));
+
+    // Null also while the path does not resolve.
+    private object? TryRead(string path) => VirtualExpression.ResolveProperty(_graph.Resolver, path, _graph.Root)?.GetValue();
 
     [Fact]
     public async Task WhenAnEntryIsNotValid_ThenTheStatusIsErrorAndTheOtherEntriesAreRead()
@@ -617,5 +658,183 @@ public class HttpSubjectTests
 
         // Assert
         Assert.Equal("The source Meter of /Device could not be read: The server answered 500.", Assert.Single(_logger.Entries).Message);
+    }
+
+    [Fact]
+    public async Task WhenAListIsRead_ThenEachChannelIsAChildWithItsValues()
+    {
+        // Act
+        var device = AddModem();
+        await WaitForReadsAsync(1);
+
+        // Assert
+        AssertStatus(device, ServiceStatus.Running, true, null, "Default");
+        Assert.Equal("1,15", ReadChannelKeys());
+        Assert.Equal((40m, 122m), (Read(ChannelsPath + "[1]/Snr"), Read(ChannelsPath + "[1]/Frequency")));
+        Assert.Equal((38m, 130m), (Read(ChannelsPath + "[15]/Snr"), Read(ChannelsPath + "[15]/Frequency")));
+    }
+
+    [Fact]
+    public async Task WhenTheNextAnswerAddsAChannel_ThenItAppearsAndTheOthersKeepTheirIdentity()
+    {
+        // Arrange
+        AddModem();
+        await WaitForReadsAsync(1);
+        var children = ReadChannels();
+        _handler.Answer(ModemUrl, ModemAnswer((1, 41), (7, 30), (15, 38)));
+
+        // Act
+        _graph.TimeProvider.Advance(Minute);
+        await WaitForReadsAsync(2);
+
+        // Assert
+        Assert.Equal("1,15,7", ReadChannelKeys());
+        Assert.Same(children["1"], ReadChannels()["1"]);
+        Assert.Same(children["15"], ReadChannels()["15"]);
+        Assert.Equal((41m, 30m, 38m), (Read(ChannelsPath + "[1]/Snr"), Read(ChannelsPath + "[7]/Snr"), Read(ChannelsPath + "[15]/Snr")));
+    }
+
+    [Fact]
+    public async Task WhenTheSourceFailsAfterAnAnswer_ThenTheChildrenStayWithoutValues()
+    {
+        // Arrange
+        var device = AddModem();
+        await WaitForReadsAsync(1);
+        var children = ReadChannels();
+        _handler.Answer(ModemUrl, "", HttpStatusCode.InternalServerError);
+
+        // Act
+        _graph.TimeProvider.Advance(Minute);
+        await WaitForReadsAsync(2);
+
+        // Assert
+        AssertStatus(device, ServiceStatus.Error, false, "Source Modem: The server answered 500.", "Error");
+        Assert.Same(children, ReadChannels());
+        Assert.Equal((null, null), (Read(ChannelsPath + "[1]/Snr"), Read(ChannelsPath + "[15]/Snr")));
+        Assert.Null(Read(ChannelsPath + "[1]/FrequencyHz"));
+    }
+
+    [Theory]
+    [InlineData("""{"downstream":{"channels":null}}""")]
+    [InlineData("""{"downstream":{}}""")]
+    public async Task WhenTheQueryStopsReturningAList_ThenTheChildrenStayAndTheStatusSaysWhy(string answer)
+    {
+        // Arrange
+        var device = AddModem();
+        await WaitForReadsAsync(1);
+        var children = ReadChannels();
+        _handler.Answer(ModemUrl, answer);
+
+        // Act
+        _graph.TimeProvider.Advance(Minute);
+        await WaitForReadsAsync(2);
+
+        // Assert
+        AssertStatus(device, ServiceStatus.Running, true, "Downstream/Channels: The query finds no list.", "Default");
+        Assert.Same(children, ReadChannels());
+        Assert.Equal((null, null), (Read(ChannelsPath + "[1]/Snr"), Read(ChannelsPath + "[15]/Snr")));
+    }
+
+    [Fact]
+    public async Task WhenItemsAreSkippedOrFail_ThenTheStatusSaysSo()
+    {
+        // Arrange
+        _handler.Answer(ModemUrl, """{"downstream":{"channels":[{"snr":1},{"channelId":1,"snr":"high"},{"channelId":15,"snr":"low"}]}}""");
+
+        // Act
+        var device = AddDevice(Sources(("Modem", Modem)), ("Downstream", Downstream()));
+        await WaitForReadsAsync(1);
+
+        // Assert
+        const string message = "Downstream/Channels: 1 item without a usable key; Downstream/Channels[*]/Snr: " + NotANumber + " (2 items)";
+        AssertStatus(device, ServiceStatus.Running, true, message, "Default");
+        Assert.Equal("1,15", ReadChannelKeys());
+        Assert.Null(Read(ChannelsPath + "[1]/Snr"));
+    }
+
+    [Fact]
+    public async Task WhenTheSubjectAttachesAgain_ThenTheChildrenStayAndFollowTheNextAnswer()
+    {
+        // Arrange
+        var device = AddModem();
+        await WaitForReadsAsync(1);
+        var children = ReadChannels();
+
+        // Act & Assert: a move does not detach, so nothing starts over.
+        _graph.Rename("Device", "Moved");
+        Assert.Same(children, ReadChannels("/Moved/Downstream/Channels"));
+        Assert.Equal(40m, Read("/Moved/Downstream/Channels[1]/Snr"));
+
+        // Act & Assert: a new attach empties the values of the children until the first answer.
+        var answer = _handler.Hold(ModemUrl);
+        _graph.Remove("Moved");
+        _graph.Add("Device", device);
+        await WaitForRequestsAsync(ModemUrl, 2);
+        Assert.Same(children, ReadChannels());
+        Assert.Equal((null, null), (Read(ChannelsPath + "[1]/Snr"), Read(ChannelsPath + "[15]/Snr")));
+
+        answer.SetResult(new HttpResponseMessage { Content = new StringContent(ModemAnswer((1, 41), (7, 30))) });
+        await WaitForReadsAsync(2);
+        Assert.Equal("1,7", ReadChannelKeys());
+        Assert.Same(children["1"], ReadChannels()["1"]);
+        Assert.Equal((41m, 30m), (Read(ChannelsPath + "[1]/Snr"), Read(ChannelsPath + "[7]/Snr")));
+    }
+
+    [Fact]
+    public async Task WhenAnOldRunReconcilesDuringANewRun_ThenTheListEndsAsTheNewRunsAnswer()
+    {
+        // Arrange
+        var hook = new PropertyWriteHook("Channels");
+        _graph.Context.AddService(hook);
+        var device = AddModem();
+        await WaitForReadsAsync(1);
+        var assignments = new ConcurrentQueue<string>();
+        using var subscription = _graph.Context.GetPropertyChangeObservable(ImmediateScheduler.Instance).Subscribe(change =>
+        {
+            if (change.Property.Name == "Channels")
+            {
+                assignments.Enqueue(string.Join(",", change.GetNewValue<IReadOnlyDictionary<string, VirtualNode>>().Keys.Order(StringComparer.Ordinal)));
+            }
+        });
+
+        // The old run's next answer adds a channel; its assignment waits in the hook, outside the polling and lifecycle locks.
+        var isAssigning = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var wasReleased = false;
+        hook.RunBeforeNextWrite(() =>
+        {
+            isAssigning.SetResult();
+            wasReleased = release.Task.Wait(TestTimeouts.Default);
+        });
+        _handler.Answer(ModemUrl, ModemAnswer((1, 41), (7, 30), (15, 38)));
+        // The timer may run the old run's loop on the advancing thread, which then waits in the hook.
+        var oldRead = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => _graph.TimeProvider.Advance(Minute));
+        await isAssigning.Task.WaitAsync(TestTimeouts.Default);
+
+        // Act: the device attaches again, which starts a new run under the lifecycle lock, and the new run keeps its answer.
+        _handler.Answer(ModemUrl, ModemAnswer((1, 50), (20, 25)));
+        await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
+        {
+            _graph.Remove("Device");
+            _graph.Add("Device", device);
+        }).WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => Equals(50m, TryRead(ChannelsPath + "[1]/Snr")));
+        release.SetResult();
+        await oldRead.WaitAsync(TestTimeouts.Default);
+
+        // Assert: the old run assigns its keys late, then the new run assigns its own.
+        Assert.True(wasReleased);
+        await AsyncTestHelpers.WaitUntilAsync(() => assignments.Count == 2);
+        Assert.Equal(["1,15,7", "1,20"], assignments);
+        Assert.Equal("1,20", ReadChannelKeys());
+        Assert.Equal((50m, 25m), (Read(ChannelsPath + "[1]/Snr"), Read(ChannelsPath + "[20]/Snr")));
+
+        // Assert: the new run goes on. The old run ended without a timer, so this is the timer of the new run's first read.
+        await WaitForReadsAsync(2);
+        _handler.Answer(ModemUrl, ModemAnswer((1, 51), (20, 26)));
+        _graph.TimeProvider.Advance(Minute);
+        await AsyncTestHelpers.WaitUntilAsync(() => Equals(51m, Read(ChannelsPath + "[1]/Snr")));
+        Assert.Equal((26m, "1,20"), (Read(ChannelsPath + "[20]/Snr"), ReadChannelKeys()));
+        Assert.Equal(["1,15,7", "1,20"], assignments);
     }
 }

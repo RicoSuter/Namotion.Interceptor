@@ -8,16 +8,18 @@ namespace HomeBlaze.Virtual.Http;
 
 /// <summary>
 /// Reads the sources of an HTTP subject while started, each in its own loop: at once, then after its interval, counted from
-/// the end of a read. An answer sets the entries of its source; a failed read empties them and is tried again sooner. The
-/// subject starts it when its context attaches, after the entries became properties, and stops it on detach, both under
-/// the lifecycle lock, and updates its status afterwards.
+/// the end of a read. An answer sets the entries and lists of its source; a failed read empties the entries and the values
+/// of the children of the lists, keeps the children and is tried again sooner. The subject starts it when its context
+/// attaches, after the entries became properties, and stops it on detach, both under the lifecycle lock, and updates its
+/// status afterwards.
 /// </summary>
 internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProvider, ILogger logger)
 {
     private static readonly TimeSpan LongestRetryDelay = TimeSpan.FromSeconds(30);
 
-    // Guards the fields below and the results of the entries. Start and Stop take it under the lifecycle lock, so nothing is
-    // evaluated, published or logged while it is held: an observer may need the lifecycle lock itself.
+    // Guards the fields below and the results of the entries and lists. Start and Stop take it under the lifecycle lock, so
+    // nothing is evaluated, published or logged while it is held: an observer may need the lifecycle lock itself. For the
+    // same reason a list is reconciled after it is released, and the lock of a list is never taken while it is held.
     private readonly Lock _lock = new();
     private ImmutableArray<HttpSourceState> _states = [];
 
@@ -43,14 +45,17 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
     }
 
     /// <summary>
-    /// Begins anew, also while started: empties the entries and reads every valid source. Logs the invalid sources. Does not
-    /// wait for the loops of an earlier run, which change nothing anymore.
+    /// Begins anew, also while started: empties the entries and the values of the children of the lists, which stay until the
+    /// first answer, and reads every valid source. Logs the invalid sources. Does not wait for the loops of an earlier run,
+    /// which keep nothing anymore but may still publish and reconcile what they kept before.
     /// </summary>
     /// <param name="label">Names the subject in the log, such as by its path or title.</param>
     /// <param name="sources">The sources by name, as configured; an invalid one is not read and has no state.</param>
     /// <param name="entries">The JSON entries of all sources.</param>
+    /// <param name="lists">The lists of all sources.</param>
     /// <param name="readSources">Whether the sources are read; false when the entries did not become properties.</param>
-    public void Start(string label, IReadOnlyDictionary<string, HttpSource> sources, ImmutableArray<JsonEntry> entries, bool readSources)
+    public void Start(
+        string label, IReadOnlyDictionary<string, HttpSource> sources, ImmutableArray<JsonEntry> entries, ImmutableArray<JsonList> lists, bool readSources)
     {
         var issues = HttpSourceValidator.Validate(sources);
         ImmutableArray<string> sourceIssues = [.. issues.Select(issue => $"Source {issue.Path}: {issue.Message}")];
@@ -60,8 +65,8 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         }
 
         // Not disposed, as a loop may use its token after the run has ended. Without a timer it holds no resources.
-        var run = new Run(new CancellationTokenSource(), sources.Count > 0, sourceIssues, entries);
-        var runSources = readSources ? CreateRunSources(label, sources, issues, run.Entries) : [];
+        var run = new Run(new CancellationTokenSource(), sources.Count > 0, sourceIssues, entries, lists);
+        var runSources = readSources ? CreateRunSources(label, sources, issues, run) : [];
         List<JsonEntry>? changedEntries = null;
 
         lock (_lock)
@@ -69,13 +74,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
             _ = _run?.Cancellation.CancelAsync();
             _run = run;
             _states = [.. runSources.Select(source => new HttpSourceState(source.Name, null, null, null))];
-            foreach (var entry in run.Entries)
-            {
-                if (entry.Keep(JsonEntryResult.Empty))
-                {
-                    (changedEntries ??= []).Add(entry);
-                }
-            }
+            HttpSourceRead.None.Keep(run.Entries, run.Lists, ref changedEntries);
         }
 
         Publish(label, changedEntries);
@@ -108,7 +107,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         lock (_lock)
         {
             return _run is { } run
-                ? HttpSubjectStatus.Compute(_states, run.HasSources, run.SourceIssues, run.Entries, entryIssues, waiting)
+                ? HttpSubjectStatus.Compute(_states, run.HasSources, run.SourceIssues, run.Entries, run.Lists, entryIssues, waiting)
                 : HttpSubjectStatus.Stopped(_states);
         }
     }
@@ -117,7 +116,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         succeeded || interval < LongestRetryDelay ? interval : LongestRetryDelay;
 
     private static ImmutableArray<RunSource> CreateRunSources(
-        string label, IReadOnlyDictionary<string, HttpSource> sources, ImmutableArray<VirtualPropertyIssue> issues, ImmutableArray<JsonEntry> entries)
+        string label, IReadOnlyDictionary<string, HttpSource> sources, ImmutableArray<VirtualPropertyIssue> issues, Run run)
     {
         var invalidNames = issues.Select(issue => issue.Path).ToHashSet();
         return
@@ -130,7 +129,8 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
                     source.Key,
                     new Uri(source.Value.Url!, UriKind.Absolute),
                     source.Value.Interval ?? HttpSource.DefaultInterval,
-                    [.. entries.Where(entry => entry.Source == source.Key)]))
+                    [.. run.Entries.Where(entry => entry.Source == source.Key)],
+                    [.. run.Lists.Where(list => list.Source == source.Key)]))
         ];
     }
 
@@ -149,8 +149,10 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
 
                 try
                 {
-                    // Also when the run has ended since: the next run publishes only what it changes itself.
+                    // Also when the run has ended since: the next run publishes only what it changes itself, and its next
+                    // answer reconciles the lists again.
                     Publish(source.Label, changedEntries);
+                    Reconcile(source, result);
                     NotifyChanged(source.Label);
                     LogChange(source, previousState, result);
                 }
@@ -168,25 +170,24 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         }
     }
 
-    private async Task<ReadResult> ReadAsync(RunSource source, CancellationToken cancellationToken)
+    private async Task<HttpSourceRead> ReadAsync(RunSource source, CancellationToken cancellationToken)
     {
         try
         {
             using var document = await reader.ReadAsync(source.Url, cancellationToken).ConfigureAwait(false);
-            var root = document.RootElement;
-            return new ReadResult([.. source.Entries.Select(entry => entry.Evaluate(root))], null, null);
+            return HttpSourceRead.Evaluate(document.RootElement, source.Entries, source.Lists);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             // Also one of the evaluation, as nothing awaits the loop. Only the stack trace of an unexpected exception, as its
             // message can contain the URL.
             var failure = exception as HttpSourceException ?? HttpSourceException.Unexpected(exception);
-            return new ReadResult(default, failure.Message, failure.IsUnexpected ? failure.InnerException?.StackTrace : null);
+            return HttpSourceRead.Failed(failure.Message, failure.IsUnexpected ? failure.InnerException?.StackTrace : null);
         }
     }
 
     // Returns the state before, or null without changing anything when the run is not the current one anymore.
-    private HttpSourceState? TryKeep(RunSource source, Run run, ReadResult result, out List<JsonEntry>? changedEntries)
+    private HttpSourceState? TryKeep(RunSource source, Run run, HttpSourceRead result, out List<JsonEntry>? changedEntries)
     {
         changedEntries = null;
         lock (_lock)
@@ -197,14 +198,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
             }
 
             // All before one is published, so that an expression over several values does not mix two answers.
-            for (var index = 0; index < source.Entries.Length; index++)
-            {
-                var entryResult = result.Error is null ? result.Results[index] : JsonEntryResult.Empty;
-                if (source.Entries[index].Keep(entryResult))
-                {
-                    (changedEntries ??= []).Add(source.Entries[index]);
-                }
-            }
+            result.Keep(source.Entries, source.Lists, ref changedEntries);
 
             var previousState = _states[source.Index];
             var lastSuccess = result.Error is null ? timeProvider.GetUtcNow() : previousState.LastSuccess;
@@ -213,7 +207,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         }
     }
 
-    private void LogChange(RunSource source, HttpSourceState previousState, ReadResult result)
+    private void LogChange(RunSource source, HttpSourceState previousState, HttpSourceRead result)
     {
         if (result.Error is null)
         {
@@ -256,6 +250,24 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         }
     }
 
+    // Never in TryKeep: assigning the children takes the lifecycle lock, which must not be taken under the polling lock.
+    private void Reconcile(RunSource source, HttpSourceRead result)
+    {
+        for (var index = 0; index < source.Lists.Length; index++)
+        {
+            var list = source.Lists[index];
+            try
+            {
+                list.Reconcile(result.GetListResult(index));
+            }
+            catch (Exception exception)
+            {
+                // Thrown by an observer of the children, which must not keep the other lists from following their answer.
+                logger.LogError(exception, "The list {Path} of {Label} could not be updated.", list.Path, source.Label);
+            }
+        }
+    }
+
     private void NotifyChanged(string label)
     {
         try
@@ -270,13 +282,11 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
     }
 
     // One start: the cancellation of its loops, and what the subject was configured with, as an editor can write to its
-    // configuration afterwards. The entries are those of all sources.
-    private sealed record Run(CancellationTokenSource Cancellation, bool HasSources, ImmutableArray<string> SourceIssues, ImmutableArray<JsonEntry> Entries);
+    // configuration afterwards. The entries and lists are those of all sources.
+    private sealed record Run(
+        CancellationTokenSource Cancellation, bool HasSources, ImmutableArray<string> SourceIssues, ImmutableArray<JsonEntry> Entries, ImmutableArray<JsonList> Lists);
 
     // The index is the one of its state.
-    private sealed record RunSource(int Index, string Label, string Name, Uri Url, TimeSpan Interval, ImmutableArray<JsonEntry> Entries);
-
-    // The results, one per entry of the source, when the error is null; otherwise why the read failed, and the stack trace
-    // of an unexpected exception.
-    private readonly record struct ReadResult(ImmutableArray<JsonEntryResult> Results, string? Error, string? StackTrace);
+    private sealed record RunSource(
+        int Index, string Label, string Name, Uri Url, TimeSpan Interval, ImmutableArray<JsonEntry> Entries, ImmutableArray<JsonList> Lists);
 }
