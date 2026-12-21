@@ -390,6 +390,29 @@ public class NavigationTreeBuilderTests
     }
 
     [Fact]
+    public void WhenNothingChangedAndAPageIsInTwoFolders_ThenBuildReturnsThePreviousTree()
+    {
+        // Arrange
+        var shared = CreateTopBarPage();
+        var root = CreateFolder(
+            new()
+            {
+                ["First"] = CreateFolder(new() { ["Shared"] = shared }),
+                ["Own"] = CreateTopBarPage(),
+                ["Second"] = CreateFolder(new() { ["Shared"] = shared })
+            },
+            ["First", "Own", "Second"]);
+        var builder = CreateBuilder(root);
+        var first = builder.Build(root, NavigationTree.Empty);
+
+        // Act
+        var second = builder.Build(root, first);
+
+        // Assert
+        Assert.Same(first, second);
+    }
+
+    [Fact]
     public void WhenOnePageTitleChanged_ThenUnchangedSiblingNodesKeepTheirInstance()
     {
         // Arrange

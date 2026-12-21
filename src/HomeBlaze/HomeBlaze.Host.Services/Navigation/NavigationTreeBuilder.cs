@@ -42,8 +42,9 @@ internal sealed class NavigationTreeBuilder
     private int _nodeFrameCount;
     private readonly List<Candidate> _candidates = [];
 
-    // The nodes of the previous tree by what they show, and the children of each of its folders by subject.
-    private readonly Dictionary<NodeKey, NavigationNode> _previousNodes = [];
+    // The nodes of the previous tree and those this build created, by what they show, so that a subject shown at
+    // several places is one instance there; and the children of each folder of the previous tree by subject.
+    private readonly Dictionary<NodeKey, NavigationNode> _nodesByKey = [];
     private readonly Dictionary<IInterceptorSubject, ImmutableArray<NavigationNode>> _previousChildren =
         new(ReferenceEqualityComparer.Instance);
     private readonly Stack<ImmutableArray<NavigationNode>> _pendingNodes = new();
@@ -107,7 +108,7 @@ internal sealed class NavigationTreeBuilder
 
         _nodeFrameCount = 0;
         _candidates.Clear();
-        _previousNodes.Clear();
+        _nodesByKey.Clear();
         _previousChildren.Clear();
         _pendingNodes.Clear();
         _appBarVisited.Clear();
@@ -123,7 +124,7 @@ internal sealed class NavigationTreeBuilder
         {
             foreach (var node in nodes)
             {
-                _previousNodes.TryAdd(new NodeKey(node), node);
+                _nodesByKey.TryAdd(new NodeKey(node), node);
 
                 // A subject's children are one array wherever it is expanded, so each array is indexed once.
                 if (!node.Children.IsEmpty && _previousChildren.TryAdd(node.Item.Subject, node.Children))
@@ -419,12 +420,13 @@ internal sealed class NavigationTreeBuilder
 
     private NavigationNode GetNode(in Candidate candidate, ImmutableArray<NavigationNode> children)
     {
-        if (_previousNodes.TryGetValue(new NodeKey(candidate, children), out var node))
+        var key = new NodeKey(candidate, children);
+        if (_nodesByKey.TryGetValue(key, out var node))
         {
             return node;
         }
 
-        return new NavigationNode(
+        node = new NavigationNode(
             new NavigationItem
             {
                 Subject = candidate.Subject,
@@ -438,6 +440,8 @@ internal sealed class NavigationTreeBuilder
                 Alignment = candidate.Alignment
             },
             children);
+        _nodesByKey.Add(key, node);
+        return node;
     }
 
     private ImmutableArray<NavigationNode> ShareChildren(IInterceptorSubject parent, List<NavigationNode> nodes)
