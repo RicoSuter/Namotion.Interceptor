@@ -1,18 +1,14 @@
-using System.ComponentModel;
 using System.Collections.Immutable;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.Pages;
 using HomeBlaze.Host.Services.Navigation;
+using HomeBlaze.Host.Services.Tests.Navigation.Models;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
-using HomeBlaze.Storage.Abstractions.Metadata;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Registry.Attributes;
 using Namotion.Interceptor.Tracking;
 using Xunit;
 
@@ -414,109 +410,4 @@ public class NavigationItemResolverTests
         Assert.Equal(["Charlie", "Alpha", "Bravo"], items.Select(item => item.Title));
         Assert.All(items, item => Assert.Equal("Lightbulb", item.Icon));
     }
-}
-
-[InterceptorSubject]
-public partial class NavigationTestParent
-{
-    public partial NavigationTestPage? First { get; set; }
-
-    public partial NavigationTestPage? Second { get; set; }
-
-    public partial NavigationTestFolder? Folder { get; set; }
-}
-
-[InterceptorSubject]
-public partial class NavigationTestPage
-{
-}
-
-[SubjectComponent(SubjectComponentType.Page, typeof(NavigationTestPage))]
-public class NavigationTestPageComponent
-{
-}
-
-[InterceptorSubject]
-public partial class NavigationTestFolder : IMetadataContainer
-{
-    [InlinePaths]
-    public partial Dictionary<string, IInterceptorSubject> Children { get; set; }
-
-    public partial ImmutableArray<string> ChildOrder { get; set; }
-
-    public NavigationTestFolder()
-    {
-        Children = new();
-        ChildOrder = [];
-    }
-}
-
-[InterceptorSubject]
-public partial class NavigationTestTopBarPage : IPage
-{
-    public string? NavigationTitle => null;
-
-    public string? NavigationIconName => null;
-
-    public NavigationLocation PageLocation => NavigationLocation.AppBar;
-
-    public AppBarAlignment AppBarAlignment { get; init; }
-}
-
-[SubjectComponent(SubjectComponentType.Page, typeof(NavigationTestTopBarPage))]
-public class NavigationTestTopBarPageComponent
-{
-}
-
-[InterceptorSubject]
-public partial class NavigationTestTopBarFolderPage : IPage
-{
-    [InlinePaths]
-    public partial Dictionary<string, IInterceptorSubject> Children { get; set; }
-
-    public string? NavigationTitle => null;
-
-    public string? NavigationIconName => null;
-
-    public NavigationLocation PageLocation => NavigationLocation.AppBar;
-
-    public AppBarAlignment AppBarAlignment => AppBarAlignment.Left;
-
-    public NavigationTestTopBarFolderPage()
-    {
-        Children = new();
-    }
-}
-
-[SubjectComponent(SubjectComponentType.Page, typeof(NavigationTestTopBarFolderPage))]
-public class NavigationTestTopBarFolderPageComponent
-{
-}
-
-[InterceptorSubject]
-[Browsable(false)]
-public partial class NavigationTestHiddenPage
-{
-}
-
-[SubjectComponent(SubjectComponentType.Page, typeof(NavigationTestHiddenPage))]
-public class NavigationTestHiddenPageComponent
-{
-}
-
-[InterceptorSubject]
-public partial class NavigationTestMenuPage : IPage
-{
-    public string? NavigationTitle { get; init; }
-
-    public string? NavigationIconName => "Lightbulb";
-
-    public NavigationLocation PageLocation => NavigationLocation.AppBar;
-
-    public AppBarAlignment AppBarAlignment { get; init; } = AppBarAlignment.Menu;
-}
-
-[SubjectComponent(SubjectComponentType.Page, typeof(NavigationTestMenuPage))]
-public class NavigationTestMenuPageComponent
-{
 }
