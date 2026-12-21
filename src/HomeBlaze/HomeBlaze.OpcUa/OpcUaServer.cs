@@ -31,7 +31,15 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
     // Taken by UpdateDiagnostics and by the reset in StopServerAsync, so a stopped server is never given diagnostics again.
     private readonly Lock _diagnosticsLock = new();
 
+    // Wakes the loop of ExecuteAsync. Never disposed, because a connector may still signal it during the disposal.
+    private readonly SemaphoreSlim _diagnosticsUpdateRequested = new(0, 1);
+
     private IOpcUaSubjectServer? _serverService;
+
+    /// <summary>
+    /// Gets how often the diagnostics without a change signal are read, such as the throughput rates. Only tests replace it.
+    /// </summary>
+    internal TimeSpan DiagnosticsSampleInterval { get; init; } = TimeSpan.FromSeconds(10);
 
     // Configuration properties (persisted to JSON)
 
@@ -205,7 +213,8 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken);
+                // The connector signals its liveness and errors; the rates and counts have no signal and are sampled.
+                await _diagnosticsUpdateRequested.WaitAsync(DiagnosticsSampleInterval, stoppingToken);
                 UpdateDiagnostics();
             }
         }
@@ -220,6 +229,18 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
     {
         await StopServerAsync(cancellationToken);
         await StartServerAsync(cancellationToken);
+    }
+
+    private void RequestDiagnosticsUpdate()
+    {
+        try
+        {
+            _diagnosticsUpdateRequested.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // Already requested and not yet consumed, which covers this one.
+        }
     }
 
     private void UpdateDiagnostics()
@@ -310,9 +331,13 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
             }
 
             _serverService = targetSubject.CreateOpcUaServer(configuration, _logger);
+            _serverService.Diagnostics.Changed += RequestDiagnosticsUpdate;
             await this.AttachHostedServiceAsync(_serverService, cancellationToken);
 
             Status = ServiceStatus.Running;
+
+            // The status message follows the diagnostics only while the status is Running, so a signal raised before was ignored.
+            RequestDiagnosticsUpdate();
             _logger.LogInformation("OPC UA server started for path: {Path}", Path);
         }
         catch (Exception ex)
@@ -325,12 +350,12 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
 
     private async Task StopServerAsync(CancellationToken cancellationToken)
     {
-        if (_serverService != null)
+        if (_serverService is { } serverService)
         {
             try
             {
                 Status = ServiceStatus.Stopping;
-                await this.DetachHostedServiceAsync(_serverService, cancellationToken);
+                await this.DetachHostedServiceAsync(serverService, cancellationToken);
                 _logger.LogInformation("OPC UA server stopped");
             }
             catch (Exception ex)
@@ -339,6 +364,7 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
             }
             finally
             {
+                serverService.Diagnostics.Changed -= RequestDiagnosticsUpdate;
                 lock (_diagnosticsLock)
                 {
                     _serverService = null;
