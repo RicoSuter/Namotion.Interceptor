@@ -16,7 +16,6 @@ internal sealed class JsonList
 
     private readonly JsonQuery _query;
     private readonly JsonQuery _key;
-    private readonly ImmutableArray<JsonListItemEntry> _itemEntries;
     private readonly VirtualListProperty _property;
     private readonly Func<JsonListItem, VirtualNode> _createNode;
 
@@ -34,7 +33,7 @@ internal sealed class JsonList
     /// <param name="source">See <see cref="Source"/>.</param>
     /// <param name="query">The query of the list on the answer.</param>
     /// <param name="key">The query of the key on an item.</param>
-    /// <param name="itemEntries">The JSON item entries that were not rejected, in their order.</param>
+    /// <param name="itemEntries">See <see cref="ItemEntries"/>.</param>
     /// <param name="property">The property that holds the children.</param>
     /// <param name="createNode">Creates the child of an item, which adds the item's entries when it attaches.</param>
     public JsonList(
@@ -50,7 +49,7 @@ internal sealed class JsonList
         Source = source;
         _query = query;
         _key = key;
-        _itemEntries = itemEntries;
+        ItemEntries = itemEntries;
         _property = property;
         _createNode = createNode;
     }
@@ -60,6 +59,9 @@ internal sealed class JsonList
 
     /// <summary>The name of the source whose answer the list queries.</summary>
     public string Source { get; }
+
+    /// <summary>The JSON item entries that were not rejected, in their order.</summary>
+    public ImmutableArray<JsonListItemEntry> ItemEntries { get; }
 
     /// <summary>
     /// Evaluates the list and the item entries of each item on the document, without keeping the result. Can be called from
@@ -74,13 +76,13 @@ internal sealed class JsonList
         }
 
         var items = new OrderedDictionary<string, ImmutableArray<JsonEntryResult>>(read.Items!.Count, StringComparer.Ordinal);
-        var itemErrors = new JsonListItemErrors(_itemEntries.Length);
+        var itemErrors = new JsonListItemErrors(ItemEntries.Length);
         foreach (var (itemKey, element) in read.Items)
         {
             items.Add(itemKey, EvaluateItem(element, itemErrors));
         }
 
-        var errorLines = itemErrors.Describe(Path, _itemEntries);
+        var errorLines = itemErrors.Describe(Path, ItemEntries);
         return new JsonListResult(items, read.Skipped is { } skipped ? [$"{Path}: {skipped}", .. errorLines] : errorLines);
     }
 
@@ -161,10 +163,10 @@ internal sealed class JsonList
 
     private ImmutableArray<JsonEntryResult> EvaluateItem(JsonElement element, JsonListItemErrors itemErrors)
     {
-        var values = new JsonEntryResult[_itemEntries.Length];
+        var values = new JsonEntryResult[ItemEntries.Length];
         for (var index = 0; index < values.Length; index++)
         {
-            var itemEntry = _itemEntries[index];
+            var itemEntry = ItemEntries[index];
             if (itemEntry.Query.TryEvaluate(element, itemEntry.DataType, out var value, out var error))
             {
                 values[index] = value is null ? JsonEntryResult.Empty : new JsonEntryResult(value, null);
@@ -233,5 +235,5 @@ internal sealed class JsonList
     }
 
     private VirtualNode CreateNode(string key, ImmutableArray<JsonEntryResult> values) =>
-        _createNode(new JsonListItem(Path, key, Source, _itemEntries, values));
+        _createNode(new JsonListItem(this, key, values));
 }

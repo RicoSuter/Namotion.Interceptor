@@ -60,9 +60,9 @@ internal static class VirtualListMaterializer
             throw new InvalidOperationException("The item entry has no valid JSON query and data type.");
         }
 
-        var itemEntry = item.ItemEntries[index];
+        var itemEntry = item.List.ItemEntries[index];
         var jsonEntry = new JsonEntry(
-            new PropertyReference(subject.Subject, name), item.GetEntryPath(name), item.Source, itemEntry.Query, itemEntry.DataType);
+            new PropertyReference(subject.Subject, name), item.GetEntryPath(name), item.List.Source, itemEntry.Query, itemEntry.DataType);
         // Before the property, so that the value the registry publishes when it adds the property is the one of the answer
         // that added the child: a later answer with the same value is no change.
         item.Add(index, jsonEntry);

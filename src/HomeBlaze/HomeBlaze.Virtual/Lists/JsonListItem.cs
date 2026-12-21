@@ -11,37 +11,28 @@ namespace HomeBlaze.Virtual.Lists;
 /// </summary>
 internal sealed class JsonListItem
 {
-    private readonly string _listPath;
     private readonly ImmutableArray<JsonEntryResult> _initialValues;
 
     // Replaced, never changed, so that a reader of the array never sees an entry before its initial value is kept.
     private volatile JsonEntry?[] _entries;
     private volatile bool _isHandedOver;
 
-    /// <param name="listPath">The path of the list in the tree of its subject.</param>
-    /// <param name="key">The key of the child.</param>
-    /// <param name="source">The name of the source whose answer the list queries.</param>
-    /// <param name="itemEntries">The JSON item entries of the list.</param>
-    /// <param name="initialValues">The values of the answer that added the child, indexed like the item entries.</param>
-    public JsonListItem(
-        string listPath, string key, string source, ImmutableArray<JsonListItemEntry> itemEntries, ImmutableArray<JsonEntryResult> initialValues)
+    /// <param name="list">See <see cref="List"/>.</param>
+    /// <param name="key">See <see cref="Key"/>.</param>
+    /// <param name="initialValues">The values of the answer that added the child, indexed like the item entries of the list.</param>
+    public JsonListItem(JsonList list, string key, ImmutableArray<JsonEntryResult> initialValues)
     {
-        _listPath = listPath;
+        List = list;
         Key = key;
-        Source = source;
-        ItemEntries = itemEntries;
         _initialValues = initialValues;
-        _entries = new JsonEntry?[itemEntries.Length];
+        _entries = new JsonEntry?[list.ItemEntries.Length];
     }
+
+    /// <summary>The list that holds the child.</summary>
+    public JsonList List { get; }
 
     /// <summary>The key of the child.</summary>
     public string Key { get; }
-
-    /// <summary>The name of the source whose answer the list queries.</summary>
-    public string Source { get; }
-
-    /// <summary>The JSON item entries of the list, which were not rejected, in their order.</summary>
-    public ImmutableArray<JsonListItemEntry> ItemEntries { get; }
 
     /// <summary>
     /// The entries, indexed like the item entries of the list; null for one that was not added (yet) or was rejected.
@@ -53,9 +44,10 @@ internal sealed class JsonListItem
     /// </summary>
     public int IndexOf(string name)
     {
-        for (var index = 0; index < ItemEntries.Length; index++)
+        var itemEntries = List.ItemEntries;
+        for (var index = 0; index < itemEntries.Length; index++)
         {
-            if (ItemEntries[index].Name == name)
+            if (itemEntries[index].Name == name)
             {
                 return index;
             }
@@ -65,7 +57,7 @@ internal sealed class JsonListItem
     }
 
     /// <summary>The path of the entry of the item entry with the name in this child, such as Channels[1]/Snr.</summary>
-    public string GetEntryPath(string name) => $"{_listPath}[{Key}]{SubjectPathResolver.Separator}{name}";
+    public string GetEntryPath(string name) => $"{List.Path}[{Key}]{SubjectPathResolver.Separator}{name}";
 
     /// <summary>
     /// Adds the entry of the item entry at the index and keeps its initial value: the one of the answer that added the
