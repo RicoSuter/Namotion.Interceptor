@@ -129,23 +129,24 @@ internal sealed class JsonListRead : IDisposable
         var parts = new List<string>(3);
         if (withoutKey > 0)
         {
-            parts.Add($"{Count(withoutKey)} without a usable key");
+            parts.Add($"{DescribeItemCount(withoutKey)} without a usable key");
         }
 
         if (duplicates > 0)
         {
-            parts.Add($"{Count(duplicates)} with a key used before");
+            parts.Add($"{DescribeItemCount(duplicates)} with a key used before");
         }
 
         if (overLimit > 0)
         {
-            parts.Add($"{Count(overLimit)} over the limit of {MaximumItems}");
+            parts.Add($"{DescribeItemCount(overLimit)} over the limit of {MaximumItems}");
         }
 
         return string.Join(", ", parts);
     }
 
-    private static string Count(int count) => count == 1 ? "1 item" : $"{count} items";
+    /// <summary>Such as "1 item" or "2 items".</summary>
+    public static string DescribeItemCount(int count) => count == 1 ? "1 item" : $"{count} items";
 
     private static string? TryReadKey(JsonElement item, JsonQuery key)
     {

@@ -39,23 +39,6 @@ internal sealed class JsonListItem
     /// </summary>
     public ImmutableArray<JsonEntry?> Entries => ImmutableCollectionsMarshal.AsImmutableArray(_entries);
 
-    /// <summary>
-    /// The index of the item entry with the name, or -1 when the list has none, such as when it was rejected.
-    /// </summary>
-    public int IndexOf(string name)
-    {
-        var itemEntries = List.ItemEntries;
-        for (var index = 0; index < itemEntries.Length; index++)
-        {
-            if (itemEntries[index].Name == name)
-            {
-                return index;
-            }
-        }
-
-        return -1;
-    }
-
     /// <summary>The path of the entry of the item entry with the name in this child, such as Channels[1]/Snr.</summary>
     public string GetEntryPath(string name) => $"{List.Path}[{Key}]{SubjectPathResolver.Separator}{name}";
 

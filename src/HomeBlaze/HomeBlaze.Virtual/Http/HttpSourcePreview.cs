@@ -136,7 +136,7 @@ public static class HttpSourcePreview
     private static string GetListText(JsonListRead read)
     {
         var count = read.Items!.Count;
-        var text = count == 1 ? "1 item" : $"{count} items";
+        var text = JsonListRead.DescribeItemCount(count);
         if (count > 0)
         {
             text += ": " + string.Join(", ", read.Items.Keys.Take(MaximumPreviewKeys)) + (count > MaximumPreviewKeys ? ", ..." : string.Empty);

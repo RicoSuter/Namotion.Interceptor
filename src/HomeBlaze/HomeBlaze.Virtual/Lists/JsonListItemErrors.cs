@@ -34,8 +34,7 @@ internal sealed class JsonListItemErrors(int itemEntryCount)
         {
             if (_errors[index] is { First: { } error, Count: var errorCount })
             {
-                var count = errorCount == 1 ? "1 item" : $"{errorCount} items";
-                lines.Add($"{path}{JsonList.ItemPathSuffix}/{itemEntries[index].Name}: {error} ({count})");
+                lines.Add($"{path}{JsonList.ItemPathSuffix}/{itemEntries[index].Name}: {error} ({JsonListRead.DescribeItemCount(errorCount)})");
             }
         }
 

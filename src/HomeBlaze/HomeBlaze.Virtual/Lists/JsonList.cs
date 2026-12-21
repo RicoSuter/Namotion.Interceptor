@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using HomeBlaze.Virtual.Json;
@@ -27,7 +28,7 @@ internal sealed class JsonList
     private volatile Dictionary<string, JsonListItem> _map = new(StringComparer.Ordinal);
 
     // Read and written under the polling lock only.
-    private JsonListResult _kept = JsonListResult.Empty;
+    private ImmutableArray<string> _messages = [];
 
     /// <param name="path">See <see cref="Path"/>.</param>
     /// <param name="source">See <see cref="Source"/>.</param>
@@ -64,6 +65,24 @@ internal sealed class JsonList
     public ImmutableArray<JsonListItemEntry> ItemEntries { get; }
 
     /// <summary>
+    /// Finds the item entry with the name; false when the list has none, such as when it was rejected.
+    /// </summary>
+    public bool TryGetItemEntry(string name, out int index, [NotNullWhen(true)] out JsonListItemEntry? itemEntry)
+    {
+        for (index = 0; index < ItemEntries.Length; index++)
+        {
+            if (ItemEntries[index].Name == name)
+            {
+                itemEntry = ItemEntries[index];
+                return true;
+            }
+        }
+
+        itemEntry = null;
+        return false;
+    }
+
+    /// <summary>
     /// Evaluates the list and the item entries of each item on the document, without keeping the result. Can be called from
     /// any thread while the document is alive; the result does not depend on it.
     /// </summary>
@@ -93,7 +112,7 @@ internal sealed class JsonList
     /// </summary>
     public void Keep(JsonListResult result, ref List<JsonEntry>? changedEntries)
     {
-        _kept = result;
+        _messages = result.Messages;
         foreach (var (key, item) in _map)
         {
             var values = result.IsList && result.Items.TryGetValue(key, out var itemValues) ? itemValues : default;
@@ -159,7 +178,7 @@ internal sealed class JsonList
     }
 
     /// <summary>The messages of the last result that was kept. Only under the polling lock.</summary>
-    public ImmutableArray<string> GetMessages() => _kept.Messages;
+    public ImmutableArray<string> GetMessages() => _messages;
 
     private ImmutableArray<JsonEntryResult> EvaluateItem(JsonElement element, JsonListItemErrors itemErrors)
     {

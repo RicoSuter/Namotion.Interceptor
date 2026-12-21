@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Services;
 using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
@@ -54,13 +53,11 @@ internal static class VirtualListMaterializer
     /// </summary>
     public static RegisteredSubjectProperty AddItemJson(RegisteredSubject subject, string name, JsonListItem item, Attribute[] attributes)
     {
-        var index = item.IndexOf(name);
-        if (index < 0)
+        if (!item.List.TryGetItemEntry(name, out var index, out var itemEntry))
         {
             throw new InvalidOperationException("The item entry has no valid JSON query and data type.");
         }
 
-        var itemEntry = item.List.ItemEntries[index];
         var jsonEntry = new JsonEntry(
             new PropertyReference(subject.Subject, name), item.GetEntryPath(name), item.List.Source, itemEntry.Query, itemEntry.DataType);
         // Before the property, so that the value the registry publishes when it adds the property is the one of the answer
@@ -76,19 +73,17 @@ internal static class VirtualListMaterializer
         var itemEntries = ImmutableArray.CreateBuilder<JsonListItemEntry>();
         foreach (var (name, item) in items)
         {
-            if (VirtualPropertyValidator.IsIdentifier(name) && !rejected.Contains(itemPath + SubjectPathResolver.Separator + name) &&
-                item.DataType is { } dataType && TryParse(item.Json, out var query))
+            if (!VirtualPropertyValidator.IsIdentifier(name) || rejected.Contains(itemPath + SubjectPathResolver.Separator + name))
+            {
+                continue;
+            }
+
+            if (item.DataType is { } dataType && item.Json is { } json && JsonQuery.TryParse(json, out var query, out _))
             {
                 itemEntries.Add(new JsonListItemEntry(name, query, dataType));
             }
         }
 
         return itemEntries.ToImmutable();
-    }
-
-    private static bool TryParse(string? text, [NotNullWhen(true)] out JsonQuery? query)
-    {
-        query = null;
-        return text is not null && JsonQuery.TryParse(text, out query, out _);
     }
 }
