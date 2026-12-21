@@ -169,7 +169,7 @@ internal sealed class VirtualEntryDraft
     public void SetKind(VirtualEntryKind kind, IReadOnlyList<HttpSourceDraft>? sources = null)
     {
         Kind = kind;
-        if (kind is VirtualEntryKind.Json or VirtualEntryKind.List && Source is null && Parent?.Kind != VirtualEntryKind.List && sources is [var onlySource])
+        if (kind == VirtualEntryKind.Json && Source is null && Parent?.Kind != VirtualEntryKind.List && sources is [var onlySource])
         {
             Source = onlySource;
         }

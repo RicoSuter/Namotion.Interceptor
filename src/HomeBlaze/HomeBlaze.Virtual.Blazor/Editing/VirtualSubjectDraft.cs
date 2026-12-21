@@ -92,9 +92,9 @@ internal sealed class VirtualSubjectDraft
         var list = new VirtualEntryDraft(UniqueName(siblings.Select(sibling => sibling.Name), "List"), VirtualEntryKind.List, isAttribute: false, owner)
         {
             Json = string.Empty,
-            Key = string.Empty
+            Key = string.Empty,
+            Source = Sources is [var onlySource] ? onlySource : null
         };
-        list.SetKind(VirtualEntryKind.List, Sources);
         list.Properties.Add(CreateEntry(list, "Value"));
         siblings.Add(list);
         return list;
