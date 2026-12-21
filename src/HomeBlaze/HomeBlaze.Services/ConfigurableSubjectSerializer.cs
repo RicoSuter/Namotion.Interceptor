@@ -582,12 +582,12 @@ public class ConfigurableSubjectSerializer
         Action<SkippedConfigurationProperty>? skipped,
         out object? value)
     {
+        // A subject a configuration property holds is kept, so its hosted service runs, unlike one that
+        // CanDeserialize creates only to check the value.
+        var previous = ConfigurationJsonTypeInfoResolver.BeginActivatingHostedServices();
         try
         {
-            // A subject a configuration property holds is kept, so its hosted service runs, unlike one that
-            // CanDeserialize creates only to check the value.
-            value = ConfigurationJsonTypeInfoResolver.ActivateHostedServices(
-                () => JsonSerializer.Deserialize(valueJson, propertyType, options));
+            value = JsonSerializer.Deserialize(valueJson, propertyType, options);
             return true;
         }
         catch (Exception exception) when (exception is JsonException || (exception is NotSupportedException && skipped is not null))
@@ -595,6 +595,10 @@ public class ConfigurableSubjectSerializer
             skipped?.Invoke(new SkippedConfigurationProperty(propertyName, propertyType, valueJson, exception));
             value = null;
             return false;
+        }
+        finally
+        {
+            ConfigurationJsonTypeInfoResolver.EndActivatingHostedServices(previous);
         }
     }
 

@@ -23,7 +23,7 @@ namespace HomeBlaze.Services.Serialization;
 /// - Creates IConfigurable types that have no parameterless constructor through the service provider
 /// - Names every property by its declared name when the naming is <see cref="ConfigurationNaming.CSharpProperty"/>
 /// - Activates the hosted service of every ISubjectHostedServiceFactory subject it deserializes inside
-///   <see cref="ActivateHostedServices"/>, at any depth
+///   <see cref="BeginActivatingHostedServices"/>, at any depth
 /// </summary>
 public class ConfigurationJsonTypeInfoResolver : DefaultJsonTypeInfoResolver
 {
@@ -189,22 +189,18 @@ public class ConfigurationJsonTypeInfoResolver : DefaultJsonTypeInfoResolver
     }
 
     /// <summary>
-    /// Runs <paramref name="deserialize"/> so that the subjects with a hosted service it deserializes on this
-    /// thread are activated.
+    /// Activates the hosted services of the subjects deserialized on this thread until
+    /// <see cref="EndActivatingHostedServices"/>, which must be called in a finally with the returned value.
     /// </summary>
-    internal static T ActivateHostedServices<T>(Func<T> deserialize)
+    internal static bool BeginActivatingHostedServices()
     {
         var previous = _activatesHostedServices;
         _activatesHostedServices = true;
-        try
-        {
-            return deserialize();
-        }
-        finally
-        {
-            _activatesHostedServices = previous;
-        }
+        return previous;
     }
+
+    /// <summary>Restores what <see cref="BeginActivatingHostedServices"/> returned.</summary>
+    internal static void EndActivatingHostedServices(bool previous) => _activatesHostedServices = previous;
 
     // Only wrapped for a property of a subject, see SecretReferences.EnsureSupported. The getter serves every write, also
     // of the overload of the serializer that excludes properties. The setter only serves subjects nested in a

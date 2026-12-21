@@ -470,7 +470,7 @@ public class HostedSubjectActivationTests
     }
 
     [Fact]
-    public async Task WhenAwaitedActivationIsCancelledWhileTheStartIsParked_ThenTheActivationStays()
+    public async Task WhenAwaitedActivationIsCanceledWhileTheStartIsParked_ThenTheActivationStays()
     {
         // Arrange
         var (host, context) = await HostingTestHost.StartAsync();
@@ -611,7 +611,7 @@ public class HostedSubjectActivationTests
     }
 
     [Fact]
-    public async Task WhenTheFirstActivationIsAwaitedAndCancelledWhileTheStartIsParked_ThenTheActivationStays()
+    public async Task WhenTheFirstActivationIsAwaitedAndCanceledWhileTheStartIsParked_ThenTheActivationStays()
     {
         // Arrange
         var (host, context) = await HostingTestHost.StartAsync(activateSubjectHostedServices: false);

@@ -351,7 +351,13 @@ public class MyStromApiTokenTests
         var device = new FakeDevice { RequiredToken = Token, Rejection = rejection };
         var subject = CreateSwitch(device, "wrong-token");
         subject.RetryInterval = TimeSpan.FromHours(1);
+
+        // The poller clears the temperature last before it waits to retry, so once it reads null the poller writes
+        // nothing more, and the relay state set below is the one the operation has to leave alone.
+        subject.Temperature = 20;
         await using var running = await StartUntilRetryingAsync(subject);
+        await AsyncTestHelpers.WaitUntilAsync(() => subject.Temperature is null);
+        subject.IsOn = !isTurnOn;
         var pollerRequestCount = device.Requests.Length;
 
         // Act
@@ -363,7 +369,7 @@ public class MyStromApiTokenTests
         Assert.Equal(rejection, exception.StatusCode);
         Assert.DoesNotContain("wrong-token", exception.ToString());
         Assert.Equal(isTurnOn ? "/relay?state=1" : "/relay?state=0", Assert.Single(device.Requests[pollerRequestCount..]).PathAndQuery);
-        Assert.Null(subject.IsOn);
+        Assert.Equal(!isTurnOn, subject.IsOn);
     }
 
     [Fact]
