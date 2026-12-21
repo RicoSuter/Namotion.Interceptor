@@ -204,6 +204,28 @@ internal static class TestHelpers
     }
 
     /// <summary>
+    /// Creates a color HueLightbulb whose color is the specified CIE xy position, for testing without a real bridge.
+    /// </summary>
+    internal static HueLightbulb CreateColorLightbulb(double x, double y, double brightness = 100.0, int mirek = 300)
+    {
+        return new HueLightbulb(
+            CreateDevice("LCT001"),
+            CreateZigbeeConnectivity(ConnectivityStatus.connected),
+            CreateColorLight(x, y, brightness, mirek),
+            null!);
+    }
+
+    /// <summary>
+    /// Creates a color Light resource whose color is the specified CIE xy position.
+    /// </summary>
+    internal static Light CreateColorLight(double x, double y, double brightness = 100.0, int mirek = 300)
+    {
+        var light = CreateLight(isOn: true, brightness, mirek, type: "Extended color light");
+        light.Color = new Color { Xy = new XyPosition { X = x, Y = y } };
+        return light;
+    }
+
+    /// <summary>
     /// Creates a HueLightbulb without zigbee connectivity (null zigbee).
     /// </summary>
     internal static HueLightbulb CreateLightbulbWithoutZigbee(

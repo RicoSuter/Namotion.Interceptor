@@ -95,6 +95,7 @@ jobs:
               - *shared
               - 'src/Namotion.Interceptor.Modbus*/**'
               - 'src/HomeBlaze/Namotion.Devices.Luxtronik*/**'
+              - 'src/HomeBlaze/Namotion.Devices.SunSpec*/**'
 
   test:
     timeout-minutes: 20
@@ -352,6 +353,16 @@ jobs:
             --collect:"XPlat Code Coverage" `
             -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
 
+      - name: Run HomeBlaze OPC UA integration tests
+        run: |
+          dotnet test src/HomeBlaze/HomeBlaze.OpcUa.Tests `
+            --configuration Release `
+            --no-build `
+            --filter "Category=Integration" `
+            --results-directory ./TestResults `
+            --collect:"XPlat Code Coverage" `
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+
       - name: Upload integration test coverage
         uses: actions/upload-artifact@v7
         with:
@@ -460,6 +471,13 @@ jobs:
             --results-directory ./TestResults `
             --collect:"XPlat Code Coverage" `
             -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+
+      - name: Run SunSpec integration tests
+        run: |
+          dotnet test src/HomeBlaze/Namotion.Devices.SunSpec.Tests `
+            --configuration Release `
+            --no-build `
+            --filter "Category=Integration"
 
       - name: Upload Modbus and Luxtronik integration test coverage
         uses: actions/upload-artifact@v7

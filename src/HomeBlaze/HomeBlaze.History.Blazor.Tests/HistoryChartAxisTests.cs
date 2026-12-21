@@ -1,5 +1,6 @@
 using System.Globalization;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Blazor;
 using Xunit;
 
@@ -406,6 +407,25 @@ public class HistoryChartAxisTests
         // Assert
         Assert.Equal(HistoryChartAxis.GetTimeLabelSpacing(range, null, 1352), spacing);
         Assert.True(range / spacing >= 2, $"{range} is split every {spacing}");
+    }
+
+    [Theory]
+    [InlineData(1, 24 * 60, 20 * 60)] // the bucket of the day started at midnight
+    [InlineData(5, 60, 60)]
+    [InlineData(24 * 60, 60, 24 * 60)]
+    [InlineData(60, null, 60)]
+    public void WhenTheDrawnRangeIsRead_ThenItStartsWithTheBucketOnlyWhenThatIsLongerThanTheRange(
+        int rangeMinutes, int? bucketMinutes, int expectedMinutes)
+    {
+        // Arrange
+        var to = new DateTimeOffset(2026, 12, 18, 20, 0, 0, TimeSpan.Zero);
+        HistoryBucket? bucket = bucketMinutes is { } minutes ? TimeSpan.FromMinutes(minutes) : null;
+
+        // Act
+        var range = HistoryChartAxis.GetDrawnRange(to.AddMinutes(-rangeMinutes), to, bucket);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromMinutes(expectedMinutes), range);
     }
 
     [Fact]
