@@ -83,12 +83,12 @@ public class MyStromPollerTests
     public async Task WhenPollFails_ThenStatusIsErrorAndPollerReconnects()
     {
         // Arrange
-        var firstReport = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var handler = new StubMyStromHandler(failingReportGate: firstReport.Task);
-        var subject = new MyStromSwitch { HostAddress = "192.168.1.59" };
+        var secondReport = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new StubMyStromHandler(failingSecondReportGate: secondReport.Task);
+        var subject = new MyStromSwitch { HostAddress = "192.168.1.59", PollingInterval = TimeSpan.FromMilliseconds(1) };
         await using var running = await MyStromTestHost.StartAsync(subject, handler);
 
-        // The poller reconnects right after a failed poll, so Error is transient and is recorded
+        // A poll that fails after one succeeded on the same connection reconnects at once, so Error is transient and is recorded
         // synchronously from the change stream rather than sampled.
         var changes = new List<(string Name, object? Value)>();
         using var subscription = ((IInterceptorSubject)subject).Context
@@ -105,7 +105,7 @@ public class MyStromPollerTests
             });
 
         // Act
-        firstReport.SetResult();
+        secondReport.SetResult();
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => handler.InformationRequestCount >= 2 && subject.IsConnected && subject.Status == ServiceStatus.Running);
@@ -147,7 +147,7 @@ public class MyStromPollerTests
     /// with 500, every later /report succeeds. With <paramref name="failInformation"/>, every /info
     /// fails with 500.
     /// </summary>
-    private sealed class StubMyStromHandler(Task? failingReportGate = null, bool failInformation = false) : HttpMessageHandler
+    private sealed class StubMyStromHandler(Task? failingSecondReportGate = null, bool failInformation = false) : HttpMessageHandler
     {
         private readonly List<string> _requestedPaths = [];
         private int _reportRequestCount;
@@ -177,11 +177,11 @@ public class MyStromPollerTests
                 }
             }
 
-            if (failingReportGate is not null &&
+            if (failingSecondReportGate is not null &&
                 request.RequestUri.AbsolutePath == "/report" &&
-                Interlocked.Increment(ref _reportRequestCount) == 1)
+                Interlocked.Increment(ref _reportRequestCount) == 2)
             {
-                await failingReportGate.WaitAsync(cancellationToken);
+                await failingSecondReportGate.WaitAsync(cancellationToken);
                 return new HttpResponseMessage(HttpStatusCode.InternalServerError);
             }
 

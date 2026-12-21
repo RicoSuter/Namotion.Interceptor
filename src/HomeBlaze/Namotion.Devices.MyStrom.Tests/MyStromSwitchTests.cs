@@ -237,7 +237,7 @@ public class MyStromSwitchTests
     public async Task WhenOperating_ThenNeitherThePollTimeoutNorARequestTimeoutApplies()
     {
         // Arrange
-        var device = new FakeDevice(uptimes: [100], versions: ["4.0.7"]);
+        var device = new FakeDevice(uptimes: [100], versions: ["4.0.7"]) { HangInformationRequestNumber = 1 };
         var clients = new ConcurrentQueue<HttpClient>();
         var subject = new MyStromSwitch
         {
@@ -252,7 +252,7 @@ public class MyStromSwitchTests
             }
         };
 
-        // The connect fails at once on the zero poll timeout, and the long retry interval keeps the poller waiting.
+        // The connect waits on /info until the zero poll timeout cancels it, and the long retry interval keeps the poller waiting.
         await using var running = await MyStromTestHost.StartAsync(subject);
         await AsyncTestHelpers.WaitUntilAsync(() => subject.Status == ServiceStatus.Error);
         var pollerClientCount = clients.Count;
