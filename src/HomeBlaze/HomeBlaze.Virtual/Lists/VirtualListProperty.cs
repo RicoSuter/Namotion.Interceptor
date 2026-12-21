@@ -10,20 +10,18 @@ namespace HomeBlaze.Virtual.Lists;
 /// </summary>
 internal sealed class VirtualListProperty
 {
+    private readonly RegisteredSubjectProperty _property;
     private IReadOnlyDictionary<string, VirtualNode> _children = FrozenDictionary<string, VirtualNode>.Empty;
 
     private VirtualListProperty(RegisteredSubject subject, string name, Attribute[] attributes)
     {
-        Property = subject.AddProperty(
+        _property = subject.AddProperty(
             name,
             typeof(IReadOnlyDictionary<string, VirtualNode>),
             _ => Children,
             (_, value) => Volatile.Write(ref _children, (IReadOnlyDictionary<string, VirtualNode>)value!),
             attributes);
     }
-
-    /// <summary>The property of the subject.</summary>
-    public RegisteredSubjectProperty Property { get; }
 
     /// <summary>The dictionary the property holds now.</summary>
     public IReadOnlyDictionary<string, VirtualNode> Children => Volatile.Read(ref _children);
@@ -33,5 +31,5 @@ internal sealed class VirtualListProperty
         new(subject, name, attributes);
 
     /// <summary>Replaces the dictionary through the interceptors, which takes the lifecycle lock.</summary>
-    public void Assign(IReadOnlyDictionary<string, VirtualNode> children) => Property.SetValue(children);
+    public void Assign(IReadOnlyDictionary<string, VirtualNode> children) => _property.SetValue(children);
 }
