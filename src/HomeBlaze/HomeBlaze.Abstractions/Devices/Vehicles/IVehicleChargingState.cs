@@ -10,9 +10,9 @@ namespace HomeBlaze.Abstractions.Devices.Vehicles;
 /// </summary>
 /// <remarks>
 /// The write timestamp of <c>BatteryLevel</c> is the time at which the vehicle first measured the current level. A later reading with the same level does not change it, and a reading without a measurement time does not write the level.
-/// An implementation that knows the time of every reading also implements <see cref="ILastUpdatedProvider"/>. Its <c>LastUpdated</c> is the time of the latest
-/// measurement of the level, also when the level has not changed, and of <c>IsPluggedIn</c>. It is written after both, so read it first. The latest reading of the level has the later of
-/// the two times.
+/// An implementation that receives the measurement time of its readings also implements <see cref="ILastUpdatedProvider"/>. Its <c>LastUpdated</c> is the measurement time of the
+/// latest reading with a measurement time that carried the level and <c>IsPluggedIn</c>, also when the level has not changed. It is written after both, so read it first. A reading without a measurement time
+/// does not change it, but can change <c>IsPluggedIn</c>. The latest measurement of the level is at the later of <c>LastUpdated</c> and the write timestamp of <c>BatteryLevel</c>.
 /// </remarks>
 [SubjectAbstraction]
 [Description("Reports the charging state of a vehicle: plug, charging, power, battery level, charge limit, remaining time and range.")]

@@ -61,7 +61,7 @@ public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargi
     [State(Unit = StateUnit.Watt, Position = 9)]
     public decimal? MaximumChargingPower => null;
 
-    /// <summary>The time of the latest measurement of the battery level, also when it has not changed, and of the plug; null while no status had a time.</summary>
+    /// <summary>The time of the latest status with a time and a battery level, also when the level has not changed, so of the latest measurement of the level and of the plug; null until such a status arrived.</summary>
     [State(Position = 10)] public partial DateTimeOffset? LastUpdated { get; internal set; }
 
     [Derived]

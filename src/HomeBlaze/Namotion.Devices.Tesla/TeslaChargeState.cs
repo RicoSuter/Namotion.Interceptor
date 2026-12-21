@@ -159,7 +159,7 @@ public partial class TeslaChargeState : IVehicleChargingState, ILastUpdatedProvi
     [State(Unit = StateUnit.Watt, Position = 51)]
     public decimal? MaximumChargingPower => ChargerVoltage * GetMaximumChargingCurrent() * GetChargingPhases();
 
-    /// <summary>The time of the latest measurement of the battery level, also when it has not changed, and of the charging state; null while the charge data had no time.</summary>
+    /// <summary>The measurement time of the latest charge data with a time that carried the battery level and the charging state, also when they have not changed; null until such data arrived.</summary>
     [State(Position = 52)] public partial DateTimeOffset? LastUpdated { get; internal set; }
 
     internal TeslaChargeState(ILogger logger)
