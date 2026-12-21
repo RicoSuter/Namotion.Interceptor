@@ -27,8 +27,8 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
     }
 
     /// <summary>
-    /// The time span that ends now, a short name of <see cref="PropertyHistoryChartModel.RangePresets"/>: 1h, 6h, 24h, 7d,
-    /// 30d, 90d or 1y. With a calendar bucket it starts at the start of a period, see
+    /// The time span that ends now, such as 30m, 48h or 7d, see <see cref="PropertyHistoryChartModel.TryGetRange"/> for the
+    /// format. With a calendar bucket it starts at the start of a period, see
     /// <see cref="PropertyHistoryChartModel.GetWindowStart"/>.
     /// </summary>
     [Configuration]
@@ -37,7 +37,7 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
     /// <summary>
     /// The interval one point of a line or one bar stands for, a short name of <see cref="PropertyHistoryChartModel.Periods"/>:
     /// Auto, Raw, a fixed size such as 5m, or a calendar period day, week or month in the time zone of the viewer. A fixed
-    /// size must divide the range into at most <see cref="PropertyHistoryChartModel.MaxPoints"/> intervals.
+    /// size must divide the range into fewer than <see cref="PropertyHistoryChartModel.MaxPoints"/> intervals.
     /// </summary>
     [Configuration]
     public partial string Bucket { get; set; }
@@ -66,6 +66,16 @@ public partial class HistoryChart : IConfigurable, ITitleProvider
     /// </summary>
     [Configuration]
     public partial bool ShowValues { get; set; }
+
+    /// <summary>
+    /// Whether the legend shows a value next to each series. A line whose bucket is not Raw and that asks for an aggregation
+    /// other than Last, its own or the one of the chart, and does not fall back to Last, shows the value of its newest
+    /// bucket, the current period so far, as recorded and in the unit of its points; every other series shows the current
+    /// value of its property. Without it the
+    /// legend shows the labels and notes only.
+    /// </summary>
+    [Configuration]
+    public partial bool ShowLegendValues { get; set; }
 
     /// <summary>
     /// The value the value axis reaches down to at least, or null: the axis grows where a value, or the zero of bars and

@@ -47,7 +47,7 @@ public partial class HistoryChartSeries : IConfigurable
 
     /// <summary>
     /// Whether a line or bar is drawn with the opposite sign, for example to draw the energy fed into the grid below the
-    /// axis. The legend shows the value of the property as it is. A band ignores it.
+    /// axis. The legend shows the value as recorded, without the opposite sign. A band ignores it.
     /// </summary>
     [Configuration]
     public partial bool Negate { get; set; }

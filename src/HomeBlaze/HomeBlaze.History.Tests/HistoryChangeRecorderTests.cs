@@ -1,4 +1,5 @@
 using System.Text.Json;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.History.Abstractions;
@@ -148,6 +149,32 @@ public class HistoryChangeRecorderTests
         Assert.Empty(engine.Samples);
     }
 
+    [Fact]
+    public async Task WhenSubjectMovesAndMovesBack_ThenEachChangeIsRecordedUnderItsCurrentPathAndEachMoveOnce()
+    {
+        // Arrange
+        var (subject, _) = CreateGraph();
+        var resolver = new SettablePathResolver { Path = "/Old" };
+        var engine = new CapturingEngine();
+        var recorder = new HistoryChangeRecorder(engine, resolver, NullLogger.Instance);
+        var temperature = nameof(RecorderTestSubject.Temperature);
+
+        // Act
+        await recorder.RecordBatch(new[] { Change(subject, temperature, 1.0), Change(subject, temperature, 2.0) });
+        resolver.Path = "/New";
+        await recorder.RecordBatch(new[] { Change(subject, temperature, 3.0), Change(subject, temperature, 4.0) });
+        resolver.Path = "/Old";
+        await recorder.RecordBatch(new[] { Change(subject, temperature, 5.0) });
+
+        // Assert
+        Assert.Equal(
+            ["/Old/Temperature", "/Old/Temperature", "/New/Temperature", "/New/Temperature", "/Old/Temperature"],
+            engine.Samples.Select(sample => sample.Path));
+        Assert.Equal(
+            [("/Old/Temperature", "/New/Temperature"), ("/New/Temperature", "/Old/Temperature")],
+            engine.Moves);
+    }
+
     private static (RecorderTestSubject Subject, CapturingEngine Engine, HistoryChangeRecorder Recorder) CreateRecorder()
     {
         var (subject, resolver) = CreateGraph();
@@ -189,9 +216,23 @@ public class HistoryChangeRecorderTests
             return true;
         }
 
+        public List<(string FromPath, string ToPath)> Moves { get; } = [];
+
         public void RecordMove(DateTimeOffset timestamp, string fromPath, string toPath)
         {
+            Moves.Add((fromPath, toPath));
         }
+    }
+
+    private sealed class SettablePathResolver : ISubjectPathResolver
+    {
+        public required string Path { get; set; }
+
+        public string? GetPath(IInterceptorSubject subject, PathStyle style) => Path;
+
+        public IReadOnlyList<string> GetPaths(IInterceptorSubject subject, PathStyle style) => [Path];
+
+        public IInterceptorSubject? ResolveSubject(string path, PathStyle style, IInterceptorSubject? relativeTo = null) => null;
     }
 
     private sealed class CountingLogger : ILogger
