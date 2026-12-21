@@ -5,7 +5,7 @@ namespace HomeBlaze.Virtual.Model;
 /// <summary>
 /// An entry of the properties of a virtual subject: an expression property with <see cref="Expression"/>, a binding
 /// property with <see cref="Path"/>, an integral with <see cref="Integral"/>, a JSON property with <see cref="Json"/>, or a
-/// nested subject with <see cref="Properties"/>, exactly one of them.
+/// nested subject with <see cref="Properties"/>, exactly one of them. A JSON entry with <see cref="Items"/> is a list.
 /// </summary>
 public sealed record VirtualProperty
 {
@@ -50,4 +50,18 @@ public sealed record VirtualProperty
     /// <summary>The entries of a nested subject, by name.</summary>
     [Configuration]
     public IReadOnlyDictionary<string, VirtualProperty>? Properties { get; init; }
+
+    /// <summary>
+    /// The JMESPath query on each item of a list whose result, text or a number, keys the item's child subject; only a
+    /// list has one.
+    /// </summary>
+    [Configuration]
+    public string? Key { get; init; }
+
+    /// <summary>
+    /// The entries of each child subject of a list, by name: JSON entries without a source, which query the item, and
+    /// expression entries. Marks a JSON entry as a list.
+    /// </summary>
+    [Configuration]
+    public IReadOnlyDictionary<string, VirtualProperty>? Items { get; init; }
 }

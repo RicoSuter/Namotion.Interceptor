@@ -130,7 +130,7 @@ public static class VirtualPropertyValidator
             return;
         }
 
-        var separator = place == VirtualEntryPlace.Attribute ? '@' : '/';
+        var separator = place is VirtualEntryPlace.Attribute or VirtualEntryPlace.ItemAttribute ? '@' : '/';
         foreach (var (name, property) in entries)
         {
             var path = parentPath is null ? name : parentPath + separator + name;
@@ -153,10 +153,25 @@ public static class VirtualPropertyValidator
                 continue;
             }
 
-            // An attribute is on the same subject as its property, so its relative paths start at the same level.
-            findings.Computed[path] = new ComputedEntry(level, GetReadPaths(property));
-            Walk(property.Attributes, VirtualEntryPlace.Attribute, path, level, findings);
+            if (property.Items is { } items)
+            {
+                // The runtime creates the children with this path prefix; one level segment, so '..' leads to the subject holding the list.
+                Walk(items, VirtualEntryPlace.Item, path + "[*]", [.. level, name + "[*]"], findings);
+                continue;
+            }
+
+            WalkValueEntry(property, place, path, level, findings);
         }
+    }
+
+    private static void WalkValueEntry(VirtualProperty property, VirtualEntryPlace place, string path, string[] level, Findings findings)
+    {
+        // An attribute is on the same subject as its property, so its relative paths start at the same level.
+        findings.Computed[path] = new ComputedEntry(level, GetReadPaths(property));
+        var attributePlace = place is VirtualEntryPlace.Item or VirtualEntryPlace.ItemAttribute
+            ? VirtualEntryPlace.ItemAttribute
+            : VirtualEntryPlace.Attribute;
+        Walk(property.Attributes, attributePlace, path, level, findings);
     }
 
     private static string[] GetReadPaths(VirtualProperty property)

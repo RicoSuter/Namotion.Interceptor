@@ -528,4 +528,166 @@ public class VirtualPropertyValidatorTests
         // Assert
         Assert.Empty(issues);
     }
+
+    private static VirtualProperty List(
+        IReadOnlyDictionary<string, VirtualProperty>? items = null, string? key = "id", string? source = "Meter") =>
+        new()
+        {
+            Json = "channels", Source = source, Key = key,
+            Items = items ?? new Dictionary<string, VirtualProperty> { ["Snr"] = Json("snr", source: null) }
+        };
+
+    private static VirtualProperty Item(string query = "snr", VirtualDataType? dataType = VirtualDataType.Number) =>
+        new() { Json = query, DataType = dataType };
+
+    private static IReadOnlyDictionary<string, VirtualProperty> Items(params (string Name, VirtualProperty Entry)[] entries) =>
+        entries.ToDictionary(entry => entry.Name, entry => entry.Entry);
+
+    private static IReadOnlyDictionary<string, VirtualProperty> Attributes(VirtualProperty attribute) =>
+        new Dictionary<string, VirtualProperty> { ["Max"] = attribute };
+
+    private const string ItemMessage = "An item entry is a JSON entry without a source or an expression.";
+
+    public static TheoryData<VirtualProperty, string, string> InvalidLists() => new()
+    {
+        { List() with { Source = null }, "Channels", "A JSON entry needs a source." },
+        { List(source: "Unknown"), "Channels", "There is no source named Unknown." },
+        { List() with { Json = null }, "Channels", "A list needs a json query." },
+        { List() with { DataType = VirtualDataType.Number }, "Channels", "A list has no data type, state or attributes." },
+        { List() with { State = new VirtualState() }, "Channels", "A list has no data type, state or attributes." },
+        { List() with { Attributes = Attributes(Valid) }, "Channels", "A list has no data type, state or attributes." },
+        { List() with { Expression = "1" }, "Channels", "An entry has exactly one of expression, path, integral, json or properties." },
+        { List(key: null), "Channels", "A list needs a key." },
+        { List(key: " "), "Channels", "A list needs a key." },
+        { List(key: "a["), "Channels", "Key: The query is not valid: " },
+        { List(items: Items()), "Channels", "A list needs at least one item entry." },
+        { Json() with { Key = "id" }, "Channels", "Only a list has a key." },
+        { Valid with { Key = "id" }, "Channels", "Only a list has a key." },
+        { List(Items(("Snr", Item() with { Source = "Meter" }))), "Channels[*]/Snr", "An item entry has no source, as it queries the item." },
+        { List(Items(("Snr", Item() with { Path = "/A" }))), "Channels[*]/Snr", ItemMessage },
+        { List(Items(("Snr", new VirtualProperty { Path = "/A", DataType = VirtualDataType.Number }))), "Channels[*]/Snr", ItemMessage },
+        { List(Items(("Snr", new VirtualProperty { Integral = "1", DataType = VirtualDataType.Number }))), "Channels[*]/Snr", ItemMessage },
+        { List(Items(("Snr", new VirtualProperty { Properties = new Dictionary<string, VirtualProperty>() }))), "Channels[*]/Snr", ItemMessage },
+        { List(Items(("Snr", List()))), "Channels[*]/Snr", ItemMessage },
+        { List(Items(("Title", Item()))), "Channels[*]/Title", "The name Title is taken by a property of the nested subject." },
+        { List(Items(("Snr", Item(dataType: null)))), "Channels[*]/Snr", "A data type is required." },
+        { List(Items(("Snr", Item("a[")))), "Channels[*]/Snr", "The query is not valid: " },
+        { List(Items(("Snr", Item() with { Attributes = Attributes(new VirtualProperty { Path = "/A", DataType = VirtualDataType.Number }) }))), "Channels[*]/Snr@Max", ItemMessage },
+        { List(Items(("Snr", Item() with { Attributes = Attributes(Item()) }))), "Channels[*]/Snr@Max", "An attribute cannot be a JSON entry." },
+        { List(Items(("Snr", Item() with { Attributes = Attributes(List()) }))), "Channels[*]/Snr@Max", "An attribute cannot be a list." },
+        { Valid with { Attributes = Attributes(List()) }, "Channels@Max", "An attribute cannot be a list." },
+        { Valid with { Attributes = Attributes(Valid with { Key = "id" }) }, "Channels@Max", "Only a list has a key." }
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidLists))]
+    public void WhenAListIsNotValid_ThenTheIssueSaysWhy(VirtualProperty entry, string path, string message)
+    {
+        // Act
+        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["Channels"] = entry });
+
+        // Assert
+        var issue = Assert.Single(issues);
+        Assert.Equal(path, issue.Path);
+        Assert.StartsWith(message, issue.Message);
+        if (!message.EndsWith(": ", StringComparison.Ordinal))
+        {
+            Assert.Equal(message, issue.Message);
+        }
+    }
+
+    [Fact]
+    public void WhenAListIsInAVirtualSubject_ThenItIsAnIssueWithoutKindMessage()
+    {
+        // Act
+        var issues = Validate(new Dictionary<string, VirtualProperty> { ["Channels"] = List() });
+
+        // Assert
+        Assert.Equal(new VirtualPropertyIssue("Channels", "A virtual subject cannot have lists; use an HTTP subject."), Assert.Single(issues));
+    }
+
+    [Fact]
+    public void WhenAListIsValid_ThenItHasNoIssue()
+    {
+        // Arrange
+        var properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Downstream"] = new()
+            {
+                Properties = new Dictionary<string, VirtualProperty>
+                {
+                    ["Channels"] = List(Items(
+                        ("Snr", Item("snr")),
+                        ("Power", Item("power") with { State = new VirtualState(), Attributes = Attributes(Valid) }),
+                        ("Frequency", Item("frequency")),
+                        ("Modulation", Item("modulation", VirtualDataType.Text)),
+                        ("Ratio", Expression("Snr / 2"))),
+                        key: "channelId")
+                }
+            }
+        };
+
+        // Act
+        var issues = ValidateHttp(properties);
+
+        // Assert
+        Assert.Empty(issues);
+    }
+
+    [Fact]
+    public void WhenAnItemEntryIsNotValid_ThenItsIssueHasTheStarPathAndTheOtherItemEntriesAreKept()
+    {
+        // Arrange
+        var properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Downstream"] = new()
+            {
+                Properties = new Dictionary<string, VirtualProperty>
+                {
+                    ["Channels"] = List(Items(("Snr", Item(dataType: null)), ("Power", Item("power"))))
+                }
+            }
+        };
+
+        // Act
+        var issues = VirtualPropertyValidator.Validate(new VirtualEntries(properties, HttpRules), null, null, out var rejected);
+
+        // Assert
+        Assert.Equal(new VirtualPropertyIssue("Downstream/Channels[*]/Snr", "A data type is required."), Assert.Single(issues));
+        Assert.Equal(["Downstream/Channels[*]/Snr"], rejected);
+    }
+
+    [Fact]
+    public void WhenItemExpressionsReadEachOtherInACycle_ThenBothAreReported()
+    {
+        // Arrange
+        var properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Channels"] = List(Items(("A", Expression("./B + 1")), ("B", Expression("./A + 1"))))
+        };
+
+        // Act
+        var issues = ValidateHttp(properties);
+
+        // Assert
+        Assert.Equal(["Channels[*]/A", "Channels[*]/B"], issues.Select(issue => issue.Path).Order());
+        Assert.All(issues, issue => Assert.StartsWith("The entry reads itself", issue.Message));
+    }
+
+    [Fact]
+    public void WhenAnItemExpressionReadsTheSubjectThatHoldsTheList_ThenItHasNoIssue()
+    {
+        // Arrange
+        var properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Offset"] = Expression("1"),
+            ["Channels"] = List(Items(("Snr", Item()), ("Shifted", Expression("../Offset + 1"))))
+        };
+
+        // Act
+        var issues = ValidateHttp(properties);
+
+        // Assert
+        Assert.Empty(issues);
+    }
 }
