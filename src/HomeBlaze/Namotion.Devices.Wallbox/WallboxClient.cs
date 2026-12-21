@@ -19,8 +19,9 @@ public class WallboxClient
     private readonly SemaphoreSlim _signInLock = new(1, 1);
 
     /// <summary>
-    /// How long a request can take. A command waits for a running status read, so a cloud that does not answer must not hold it back for long.
+    /// How long a request can take.
     /// </summary>
+    // A command waits for a running status read, so a cloud that does not answer must not hold it back for long.
     internal static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
 
     private const string BaseUrl = "https://api.wall-box.com/";
@@ -45,9 +46,7 @@ public class WallboxClient
     {
         return await AuthenticateAsync(async accessToken =>
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}v3/chargers/groups");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            using var request = CreateRequest(HttpMethod.Get, $"{BaseUrl}v3/chargers/groups", accessToken);
 
             var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
@@ -79,9 +78,7 @@ public class WallboxClient
     {
         return await AuthenticateAsync(async accessToken =>
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}chargers/status/{chargerId}");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            using var request = CreateRequest(HttpMethod.Get, $"{BaseUrl}chargers/status/{chargerId}", accessToken);
 
             var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
@@ -105,9 +102,7 @@ public class WallboxClient
             var url = $"{BaseUrl}v4/groups/{groupId}/charger-charging-sessions" +
                 $"?filters={Uri.EscapeDataString(filters)}&fields[charger_charging_session]=&limit=10000&offset=0";
 
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            using var request = CreateRequest(HttpMethod.Get, url, accessToken);
 
             var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
@@ -164,11 +159,9 @@ public class WallboxClient
 
     internal async Task SetEcoSmartAsync(string chargerId, WallboxEcoSmartMode mode, CancellationToken cancellationToken)
     {
-        await AuthenticateAsync<object?>(async accessToken =>
+        await AuthenticateAsync(async accessToken =>
         {
-            using var request = new HttpRequestMessage(HttpMethod.Put, $"{BaseUrl}v4/chargers/{chargerId}/eco-smart");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            using var request = CreateRequest(HttpMethod.Put, $"{BaseUrl}v4/chargers/{chargerId}/eco-smart", accessToken);
 
             var data = new
             {
@@ -187,39 +180,32 @@ public class WallboxClient
 
             var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
-            return null;
         }, cancellationToken);
     }
 
     private async Task ControlChargerAsync(string chargerId, string key, object value, CancellationToken cancellationToken)
     {
-        await AuthenticateAsync<object?>(async accessToken =>
+        await AuthenticateAsync(async accessToken =>
         {
-            using var request = new HttpRequestMessage(HttpMethod.Put, $"{BaseUrl}v2/charger/{chargerId}");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            using var request = CreateRequest(HttpMethod.Put, $"{BaseUrl}v2/charger/{chargerId}", accessToken);
             request.Content = new StringContent(
                 JsonSerializer.Serialize(new Dictionary<string, object> { [key] = value }),
                 Encoding.UTF8, "application/json");
 
             var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
-            return null;
         }, cancellationToken);
     }
 
     private async Task ControlChargerConfigAsync(string chargerId, Dictionary<string, object> data, CancellationToken cancellationToken)
     {
-        await AuthenticateAsync<object?>(async accessToken =>
+        await AuthenticateAsync(async accessToken =>
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}chargers/config/{chargerId}");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            using var request = CreateRequest(HttpMethod.Post, $"{BaseUrl}chargers/config/{chargerId}", accessToken);
             request.Content = new StringContent(JsonSerializer.Serialize(data), Encoding.UTF8, "application/json");
 
             var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
-            return null;
         }, cancellationToken);
     }
 
@@ -229,17 +215,31 @@ public class WallboxClient
     // See https://github.com/home-assistant/core/blob/dev/homeassistant/components/wallbox/coordinator.py
     private async Task PerformRemoteActionAsync(string chargerId, int action, CancellationToken cancellationToken)
     {
-        await AuthenticateAsync<object?>(async accessToken =>
+        await AuthenticateAsync(async accessToken =>
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}v3/chargers/{chargerId}/remote-action");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            using var request = CreateRequest(HttpMethod.Post, $"{BaseUrl}v3/chargers/{chargerId}/remote-action", accessToken);
             request.Content = new StringContent(
                 JsonSerializer.Serialize(new Dictionary<string, object> { ["action"] = action }),
                 Encoding.UTF8, "application/json");
 
             var response = await SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
+        }, cancellationToken);
+    }
+
+    private static HttpRequestMessage CreateRequest(HttpMethod method, string url, string accessToken)
+    {
+        var request = new HttpRequestMessage(method, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        return request;
+    }
+
+    private async Task AuthenticateAsync(Func<string, Task> action, CancellationToken cancellationToken)
+    {
+        await AuthenticateAsync<object?>(async accessToken =>
+        {
+            await action(accessToken);
             return null;
         }, cancellationToken);
     }
@@ -284,9 +284,7 @@ public class WallboxClient
             // Try refresh token first (avoids sending credentials)
             if (last is { CanRefresh: true })
             {
-                using var refreshRequest = new HttpRequestMessage(HttpMethod.Get, RefreshUrl);
-                refreshRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", last.RefreshToken);
-                refreshRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                using var refreshRequest = CreateRequest(HttpMethod.Get, RefreshUrl, last.RefreshToken!);
                 refreshRequest.Headers.Add("Partner", "wallbox");
 
                 var refreshResponse = await SendAsync(refreshRequest, cancellationToken);
@@ -295,7 +293,7 @@ public class WallboxClient
                     return _signIn = ParseSignIn(await refreshResponse.Content.ReadAsStringAsync(cancellationToken), last);
                 }
 
-                // Refresh failed — fall through to full signin
+                // Refresh failed, so sign in with the password.
             }
 
             // Full signin with credentials

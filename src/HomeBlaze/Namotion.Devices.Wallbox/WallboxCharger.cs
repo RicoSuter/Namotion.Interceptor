@@ -316,13 +316,13 @@ public partial class WallboxCharger : BackgroundService,
 
     internal void SetClient(WallboxClient client) => _client = client;
 
-    // Runs a request after the running one, with the client or null when there is none yet.
-    private async Task RunRequestAsync(Func<WallboxClient?, Task> request, CancellationToken cancellationToken)
+    // Runs a request after the running one.
+    private async Task RunRequestAsync(Func<Task> request, CancellationToken cancellationToken)
     {
         await _requestLock.WaitAsync(cancellationToken);
         try
         {
-            await request(_client);
+            await request();
         }
         finally
         {
@@ -344,7 +344,7 @@ public partial class WallboxCharger : BackgroundService,
             throw new InvalidOperationException($"The command was not sent, because the charger {serialNumber} has not answered yet.");
         }
 
-        await RunRequestAsync(async current =>
+        await RunRequestAsync(async () =>
         {
             if (serialNumber != SerialNumber)
             {
@@ -352,7 +352,7 @@ public partial class WallboxCharger : BackgroundService,
             }
 
             // Not refused while IsConnected is false: it stays false until the next successful poll, also when the cloud is reachable again.
-            var client = current ?? throw new InvalidOperationException("The charger is not connected.");
+            var client = _client ?? throw new InvalidOperationException("The charger is not connected.");
             try
             {
                 await send(client, serialNumber);
@@ -652,11 +652,11 @@ public partial class WallboxCharger : BackgroundService,
         WallboxClient? client = null;
         ChargerStatusResponse? status = null;
         var serialNumber = string.Empty;
-        await RunRequestAsync(async current =>
+        await RunRequestAsync(async () =>
         {
-            client = current;
+            client = _client;
             serialNumber = SerialNumber;
-            status = current is null ? null : await ReadStatusAsync(current, serialNumber, cancellationToken);
+            status = client is null ? null : await ReadStatusAsync(client, serialNumber, cancellationToken);
         }, cancellationToken);
 
         // Not while the request lock is held, because it can take long and a command must not wait for it.
@@ -754,7 +754,7 @@ public partial class WallboxCharger : BackgroundService,
 
             _lastSessionsRetrieval = DateTimeOffset.UtcNow;
             _sessionEnergy = new SessionEnergy(serialNumber, _yearlySessionEnergy.Values.Sum());
-            await RunRequestAsync(_ =>
+            await RunRequestAsync(() =>
             {
                 if (_statusSerialNumber == serialNumber)
                 {
