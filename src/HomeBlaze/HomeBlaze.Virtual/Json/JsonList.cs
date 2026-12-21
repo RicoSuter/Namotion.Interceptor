@@ -25,8 +25,9 @@ internal sealed class JsonList
     // Serializes the reconciliations, as an ended run may still reconcile while the next one does.
     private readonly Lock _reconcileLock = new();
 
-    // The items of the children the property holds, which Keep reads without touching the property. Written by Reconcile.
-    private volatile ImmutableDictionary<string, JsonListItem> _map = ImmutableDictionary.Create<string, JsonListItem>(StringComparer.Ordinal);
+    // The items of the children the property holds, which Keep reads without touching the property. Replaced by Reconcile;
+    // a dictionary is never changed after it is published here.
+    private volatile Dictionary<string, JsonListItem> _map = new(StringComparer.Ordinal);
 
     // Read and written under the polling lock only.
     private JsonListResult _kept = JsonListResult.Empty;
@@ -208,19 +209,19 @@ internal sealed class JsonList
     // An item is handed over before it enters the map, so a child that attaches later does not keep an outdated answer.
     private void SetMap(IReadOnlyDictionary<string, VirtualNode> children)
     {
-        var builder = ImmutableDictionary.CreateBuilder<string, JsonListItem>(StringComparer.Ordinal);
+        var map = new Dictionary<string, JsonListItem>(children.Count, StringComparer.Ordinal);
         foreach (var (key, node) in children)
         {
             if (node.Item is { } item)
             {
                 item.HandOver();
-                builder.Add(key, item);
+                map.Add(key, item);
             }
         }
 
-        _map = builder.ToImmutable();
+        _map = map;
     }
 
     private VirtualNode CreateNode(string key, ImmutableArray<JsonEntryResult> values) =>
-        _createNode(new JsonListItem(key, Source, _itemEntries, values));
+        _createNode(new JsonListItem(Path, key, Source, _itemEntries, values));
 }

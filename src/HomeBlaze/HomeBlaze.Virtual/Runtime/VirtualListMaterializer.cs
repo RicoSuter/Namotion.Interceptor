@@ -51,14 +51,20 @@ internal static class VirtualListMaterializer
     /// Adds the JSON entry of the item entry with the name to the item, with the initial value of the item, and then the
     /// property that reads it.
     /// </summary>
-    public static RegisteredSubjectProperty AddItemJson(RegisteredSubject subject, string name, string path, JsonListItem item, Attribute[] attributes)
+    public static RegisteredSubjectProperty AddItemJson(RegisteredSubject subject, string name, JsonListItem item, Attribute[] attributes)
     {
-        var itemEntry = item.Find(name) ?? throw new InvalidOperationException("The item entry has no valid JSON query and data type.");
+        var index = item.IndexOf(name);
+        if (index < 0)
+        {
+            throw new InvalidOperationException("The item entry has no valid JSON query and data type.");
+        }
+
+        var itemEntry = item.ItemEntries[index];
         var jsonEntry = new JsonEntry(
-            new PropertyReference(subject.Subject, name), GetItemPath(path, item.Key), item.Source, itemEntry.Query, itemEntry.DataType);
+            new PropertyReference(subject.Subject, name), item.GetEntryPath(name), item.Source, itemEntry.Query, itemEntry.DataType);
         // Before the property, so that the value the registry publishes when it adds the property is the one of the answer
         // that added the child: a later answer with the same value is no change.
-        item.Add(name, jsonEntry);
+        item.Add(index, jsonEntry);
         return subject.AddDerivedProperty(name, VirtualDataTypes.GetClrType(itemEntry.DataType), _ => jsonEntry.Value, null, attributes);
     }
 
@@ -83,12 +89,5 @@ internal static class VirtualListMaterializer
     {
         query = null;
         return text is not null && JsonQuery.TryParse(text, out query, out _);
-    }
-
-    // The path of an item entry with the key of its child instead of the '*' of all children, such as Channels[1]/Snr.
-    private static string GetItemPath(string path, string key)
-    {
-        var index = path.LastIndexOf(JsonList.ItemPathSuffix, StringComparison.Ordinal);
-        return $"{path.AsSpan(0, index)}[{key}]{path.AsSpan(index + JsonList.ItemPathSuffix.Length)}";
     }
 }

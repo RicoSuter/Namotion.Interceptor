@@ -174,7 +174,7 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime, JsonLi
         {
             return item is null
                 ? AddJson(subject, name, entry, path)
-                : VirtualListMaterializer.AddItemJson(subject, name, path, item, CreateAttributes(entry.State));
+                : VirtualListMaterializer.AddItemJson(subject, name, item, CreateAttributes(entry.State));
         }
 
         return AddValue(entry, subject.Subject, (type, read, write, attributes) => subject.AddDerivedProperty(name, type, read, write, attributes));
