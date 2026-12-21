@@ -56,23 +56,6 @@ public class TeslaChargeStateTests
         Assert.Equal(measured, BatteryLevelWriteTime(charge));
     }
 
-    [Fact]
-    public void WhenJsonHasNoTimestamp_ThenBatteryLevelStays()
-    {
-        // Arrange
-        var charge = CreateTracked();
-        var measured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
-        charge.Update(new TeslaChargeStateDto { BatteryLevel = 70, Timestamp = FixtureLoader.FixtureTimestamp });
-
-        // Act
-        charge.Update(new TeslaChargeStateDto { BatteryLevel = 80, ChargeLimitSoc = 90 });
-
-        // Assert
-        Assert.Equal(0.70m, charge.BatteryLevel);
-        Assert.Equal(measured, BatteryLevelWriteTime(charge));
-        Assert.Equal(0.90m, charge.ChargeLimit);
-    }
-
     [Theory]
     [InlineData(false)] // no timestamp in the snapshot
     [InlineData(true)] // an empty timestamp, which reads as the epoch
@@ -94,7 +77,7 @@ public class TeslaChargeStateTests
     }
 
     [Fact]
-    public void WhenAnUntimedReadingIsFollowedByAnOlderTimedReading_ThenTheBatteryLevelTimestampNeverDecreases()
+    public void WhenAReadingWithoutTimeComesBetweenTimedReadings_ThenTheBatteryLevelFollowsOnlyTheTimedReadings()
     {
         // Arrange
         var charge = CreateTracked();
@@ -104,13 +87,15 @@ public class TeslaChargeStateTests
         // Act
         charge.Update(new TeslaChargeStateDto { BatteryLevel = 70, Timestamp = nine.ToUnixTimeMilliseconds() });
         stamps.Add((charge.BatteryLevel, BatteryLevelWriteTime(charge)));
-        charge.Update(new TeslaChargeStateDto { BatteryLevel = 80 });
+        charge.Update(new TeslaChargeStateDto { BatteryLevel = 80, ChargeLimitSoc = 90 });
         stamps.Add((charge.BatteryLevel, BatteryLevelWriteTime(charge)));
+        var chargeLimitWithoutTime = charge.ChargeLimit;
         charge.Update(new TeslaChargeStateDto { BatteryLevel = 79, Timestamp = nine.AddMinutes(55).ToUnixTimeMilliseconds() });
         stamps.Add((charge.BatteryLevel, BatteryLevelWriteTime(charge)));
 
         // Assert
         Assert.Equal([(0.70m, nine), (0.70m, nine), (0.79m, nine.AddMinutes(55))], stamps);
+        Assert.Equal(0.90m, chargeLimitWithoutTime);
     }
 
     [Fact]
