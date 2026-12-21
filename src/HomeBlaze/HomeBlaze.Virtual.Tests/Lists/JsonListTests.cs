@@ -208,6 +208,37 @@ public class JsonListTests
     }
 
     [Fact]
+    public void WhenAnEndedRunReconcilesAfterTheCurrentRun_ThenTheNextAnswerOfTheCurrentRunCorrectsTheChildren()
+    {
+        // Arrange: the current run has reconciled its keys; the answer of an ended run adds a key and is reconciled late.
+        // Its observer fails after the write, so the property holds the late keys and the map of the list does not.
+        Create();
+        var endedRunResult = Evaluate("""{"channels":[{"id":1,"snr":40},{"id":15,"snr":38},{"id":7,"snr":30}]}""");
+        Answer("""{"channels":[{"id":1,"snr":41},{"id":15,"snr":39}]}""");
+        var first = Children()["1"];
+        var failNextChange = true;
+        using var subscription = _subject.TryGetRegisteredSubject()!.TryGetProperty("Channels")!.Reference.SubscribeInline(
+            (in SubjectPropertyChange _) =>
+            {
+                if (failNextChange)
+                {
+                    failNextChange = false;
+                    throw new InvalidOperationException("The observer failed.");
+                }
+            });
+        Assert.Throws<InvalidOperationException>(() => List.Reconcile(endedRunResult));
+        Assert.Equal(["1", "15", "7"], Children().Keys);
+
+        // Act
+        Answer("""{"channels":[{"id":1,"snr":42},{"id":15,"snr":36}]}""");
+
+        // Assert
+        Assert.Equal(["1", "15"], Children().Keys);
+        Assert.Same(first, Children()["1"]);
+        Assert.Equal((42m, 36m), (_graph.Read("/Test/Channels[1]/Snr"), _graph.Read("/Test/Channels[15]/Snr")));
+    }
+
+    [Fact]
     public void WhenTheResultIsNotAList_ThenTheChildrenStayWithoutValuesAndTheMessageSaysWhy()
     {
         // Arrange
