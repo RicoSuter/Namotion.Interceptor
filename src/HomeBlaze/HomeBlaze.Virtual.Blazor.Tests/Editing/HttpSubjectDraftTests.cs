@@ -261,4 +261,150 @@ public class HttpSubjectDraftTests
         // Assert
         Assert.Equal(TimeSpan.FromTicks(expectedTicks), source.Interval);
     }
+
+    private static Dictionary<string, VirtualProperty> CreateListProperties() => new()
+    {
+        ["Downstream"] = new()
+        {
+            Properties = new Dictionary<string, VirtualProperty>
+            {
+                ["Channels"] = new()
+                {
+                    Json = "downstream.channels",
+                    Source = "downstream",
+                    Key = "channelId",
+                    Items = new Dictionary<string, VirtualProperty>
+                    {
+                        ["FrequencyHz"] = new() { Json = "frequency", DataType = VirtualDataType.Number },
+                        ["Frequency"] = new() { Expression = "./FrequencyHz / 1000000", DataType = VirtualDataType.Number, State = new VirtualState { Title = "Frequency" } },
+                        ["Snr"] = new()
+                        {
+                            Json = "snr",
+                            DataType = VirtualDataType.Number,
+                            State = new VirtualState { Title = "SNR (dB)" },
+                            Attributes = new Dictionary<string, VirtualProperty> { ["Minimum"] = new() { Expression = "0", DataType = VirtualDataType.Number } }
+                        }
+                    }
+                }
+            }
+        }
+    };
+
+    private static Dictionary<string, HttpSource> CreateDownstreamSources() =>
+        new() { ["downstream"] = new HttpSource { Url = "http://modem.local/downstream" } };
+
+    [Fact]
+    public void WhenADraftWithAListIsAppliedUnchanged_ThenTheListIsEqual()
+    {
+        // Arrange
+        var properties = CreateListProperties();
+        var draft = CreateDraft(CreateDownstreamSources(), properties);
+
+        // Act
+        draft.ApplyTo(_subject);
+
+        // Assert
+        var expected = properties["Downstream"].Properties!["Channels"];
+        var actual = _subject.Properties!["Downstream"].Properties!["Channels"];
+        Assert.Equal(expected.Key, actual.Key);
+        Assert.Equal(expected.Json, actual.Json);
+        Assert.Equal(expected.Source, actual.Source);
+        Assert.Equal(expected.Items!.Count, actual.Items!.Count);
+        foreach (var (name, item) in expected.Items)
+        {
+            Assert.Equal(item.Json, actual.Items[name].Json);
+            Assert.Null(actual.Items[name].Source);
+            Assert.Equal(item.Expression, actual.Items[name].Expression);
+            Assert.Equal(item.DataType, actual.Items[name].DataType);
+            Assert.Equal(item.State, actual.Items[name].State);
+            Assert.Equal(item.Attributes, actual.Items[name].Attributes);
+        }
+
+        Assert.Empty(draft.Entries.Validate());
+    }
+
+    [Fact]
+    public void WhenAnItemEntryIsNotValid_ThenItsIssueFindsItsDraft()
+    {
+        // Arrange
+        var properties = CreateListProperties();
+        ((Dictionary<string, VirtualProperty>)properties["Downstream"].Properties!["Channels"].Items!)["Snr"] = new VirtualProperty { Json = "snr[", DataType = VirtualDataType.Number };
+        var draft = CreateDraft(CreateDownstreamSources(), properties);
+
+        // Act
+        var issues = draft.Entries.Validate();
+
+        // Assert
+        var issue = Assert.Single(issues);
+        Assert.Equal("Downstream/Channels[*]/Snr", issue.Path);
+        var found = draft.Entries.Find(issue.Path);
+        Assert.NotNull(found);
+        Assert.Equal("Snr", found.Name);
+        Assert.Equal(VirtualEntryKind.Json, found.Kind);
+    }
+
+    [Fact]
+    public void WhenAListIsAdded_ThenItHasTheOnlySourceAndAnItemEntry()
+    {
+        // Arrange
+        var draft = CreateDraft(new Dictionary<string, HttpSource> { ["meter"] = new() { Url = "http://meter.local" } }, null);
+
+        // Act
+        var list = draft.Entries.AddList(null);
+        var second = draft.Entries.AddList(list);
+
+        // Assert
+        Assert.Equal(VirtualEntryKind.List, list.Kind);
+        Assert.Equal("List", list.Name);
+        Assert.Equal("List2", second.Name);
+        Assert.Null(second.Parent);
+        Assert.Same(draft.Sources[0], list.Source);
+        Assert.Equal(string.Empty, list.Json);
+        Assert.Equal(string.Empty, list.Key);
+        var item = Assert.Single(list.Properties);
+        Assert.Equal("Value", item.Name);
+        Assert.Equal(VirtualEntryKind.Json, item.Kind);
+        Assert.Null(item.Source);
+        Assert.Equal(VirtualDataType.Number, item.DataType);
+        Assert.True(item.IsState);
+        Assert.Equal("List[*]/Value", item.GetPath());
+    }
+
+    [Fact]
+    public void WhenAPropertyIsAddedWithAListSelected_ThenItIsAnItemExpression()
+    {
+        // Arrange
+        var draft = CreateDraft(CreateDownstreamSources(), CreateListProperties());
+        var list = draft.Entries.Find("Downstream/Channels")!;
+
+        // Act
+        var fromList = draft.Entries.AddProperty(list);
+        var fromItem = draft.Entries.AddProperty(list.Properties[0]);
+        var subject = draft.Entries.AddSubject(list.Properties[0]);
+
+        // Assert
+        Assert.Same(list, fromList.Parent);
+        Assert.Same(list, fromItem.Parent);
+        Assert.Equal(VirtualEntryKind.Json, fromList.Kind);
+        Assert.Null(fromList.Source);
+        Assert.Equal("Property2", fromItem.Name);
+        Assert.Equal(5, list.Properties.Count);
+        Assert.Same(list.Parent, subject.Parent);
+        Assert.Contains(subject, list.Parent!.Properties);
+    }
+
+    [Fact]
+    public void WhenAnItemEntryBecomesJson_ThenItGetsNoSource()
+    {
+        // Arrange
+        var draft = CreateDraft(new Dictionary<string, HttpSource> { ["meter"] = new() { Url = "http://meter.local" } }, CreateListProperties());
+        var item = draft.Entries.Find("Downstream/Channels[*]/Frequency")!;
+
+        // Act
+        item.SetKind(VirtualEntryKind.Json, draft.Sources);
+
+        // Assert
+        Assert.Equal(VirtualEntryKind.Json, item.Kind);
+        Assert.Null(item.Source);
+    }
 }

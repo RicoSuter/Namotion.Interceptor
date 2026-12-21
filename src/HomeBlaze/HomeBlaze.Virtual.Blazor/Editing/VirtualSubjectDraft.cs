@@ -74,9 +74,35 @@ internal sealed class VirtualSubjectDraft
     /// </summary>
     public VirtualEntryDraft AddProperty(VirtualEntryDraft? selected)
     {
+        var owner = FindList(selected) ?? FindSubject(selected);
+        var siblings = owner?.Properties ?? Properties;
+        var entry = CreateEntry(owner, UniqueName(siblings.Select(sibling => sibling.Name), "Property"));
+        siblings.Add(entry);
+        return entry;
+    }
+
+    /// <summary>
+    /// Adds a list with the only source, if there is one, an empty query and key, and an item entry <c>Value</c>, to the
+    /// subject that holds <paramref name="selected"/> (never into a list), or to the root.
+    /// </summary>
+    public VirtualEntryDraft AddList(VirtualEntryDraft? selected)
+    {
         var owner = FindSubject(selected);
         var siblings = owner?.Properties ?? Properties;
-        var entry = new VirtualEntryDraft(UniqueName(siblings.Select(sibling => sibling.Name), "Property"), VirtualEntryKind.Expression, isAttribute: false, owner)
+        var list = new VirtualEntryDraft(UniqueName(siblings.Select(sibling => sibling.Name), "List"), VirtualEntryKind.List, isAttribute: false, owner)
+        {
+            Json = string.Empty,
+            Key = string.Empty
+        };
+        list.SetKind(VirtualEntryKind.List, Sources);
+        list.Properties.Add(CreateEntry(list, "Value"));
+        siblings.Add(list);
+        return list;
+    }
+
+    private VirtualEntryDraft CreateEntry(VirtualEntryDraft? owner, string name)
+    {
+        var entry = new VirtualEntryDraft(name, VirtualEntryKind.Expression, isAttribute: false, owner)
         {
             DataType = VirtualDataType.Number,
             IsState = true
@@ -86,7 +112,6 @@ internal sealed class VirtualSubjectDraft
             entry.SetKind(VirtualEntryKind.Json, Sources);
         }
 
-        siblings.Add(entry);
         return entry;
     }
 
@@ -145,6 +170,23 @@ internal sealed class VirtualSubjectDraft
             {
                 return found;
             }
+        }
+
+        return null;
+    }
+
+    /// <summary>Finds the list that <paramref name="selected"/> is or is an item entry of, without leaving its subject; null when there is none.</summary>
+    public static VirtualEntryDraft? FindList(VirtualEntryDraft? selected)
+    {
+        var current = selected;
+        while (current is not null && current.Kind != VirtualEntryKind.Subject)
+        {
+            if (current.Kind == VirtualEntryKind.List)
+            {
+                return current;
+            }
+
+            current = current.Parent;
         }
 
         return null;

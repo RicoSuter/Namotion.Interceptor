@@ -191,6 +191,88 @@ public class HttpSourcePreviewTests
         Assert.Equal("2", Evaluate(answer, "n", VirtualDataType.Number));
     }
 
+    private const string ListAnswer = """{"items":[{"id":"a","v":1},{"id":"b","v":2},{"v":3},{"id":"a","v":4},{"id":"x/y","v":5}]}""";
+
+    [Fact]
+    public void WhenAListIsPreviewed_ThenItShowsTheKeysAndTheSkippedItems()
+    {
+        // Arrange
+        var answer = CreateAnswer(ListAnswer);
+
+        // Act
+        var result = HttpSourcePreview.TryEvaluateList(answer, "items", "id", out var preview, out var error);
+
+        // Assert
+        Assert.True(result);
+        Assert.Null(error);
+        Assert.Equal(["a", "b"], preview!.Keys);
+        Assert.Equal("2 items without a usable key, 1 item with a key used before", preview.Skipped);
+    }
+
+    [Fact]
+    public void WhenAListHasNoSkippedItems_ThenSkippedIsNull()
+    {
+        // Act
+        var result = HttpSourcePreview.TryEvaluateList(CreateAnswer("""{"items":[{"id":1}]}"""), "items", "id", out var preview, out _);
+
+        // Assert
+        Assert.True(result);
+        Assert.Equal(["1"], preview!.Keys);
+        Assert.Null(preview.Skipped);
+    }
+
+    [Theory]
+    [InlineData("missing", "id", "The query finds no list.")]
+    [InlineData("items[", "id", null)]
+    [InlineData("items", "id[", "Key: ")]
+    public void WhenAListCannotBePreviewed_ThenTheErrorSaysWhy(string query, string key, string? expected)
+    {
+        // Act
+        var result = HttpSourcePreview.TryEvaluateList(CreateAnswer(ListAnswer), query, key, out var preview, out var error);
+
+        // Assert
+        Assert.False(result);
+        Assert.Null(preview);
+        Assert.False(string.IsNullOrEmpty(error));
+        if (expected is not null)
+        {
+            Assert.StartsWith(expected, error);
+        }
+    }
+
+    [Fact]
+    public void WhenTheAnswerFailed_ThenTheListPreviewHasItsError()
+    {
+        // Act
+        var result = HttpSourcePreview.TryEvaluateList(new HttpSourceAnswer("The source answered 500."), "items", "id", out _, out var error);
+
+        // Assert
+        Assert.False(result);
+        Assert.Equal("The source answered 500.", error);
+    }
+
+    [Fact]
+    public void WhenAnItemQueryIsPreviewed_ThenItIsEvaluatedOnTheFirstUsableItem()
+    {
+        // Act
+        var result = HttpSourcePreview.TryEvaluateItem(CreateAnswer(ListAnswer), "items", "id", "v", VirtualDataType.Number, out var text);
+
+        // Assert
+        Assert.True(result);
+        Assert.Equal("1", text);
+    }
+
+    [Fact]
+    public void WhenAListHasNoUsableItem_ThenTheItemPreviewSaysSo()
+    {
+        // Act
+        var result = HttpSourcePreview.TryEvaluateItem(CreateAnswer("""{"items":[{"v":1}]}"""), "items", "id", "v", VirtualDataType.Number, out var text);
+
+        // Assert
+        Assert.False(result);
+        Assert.Equal("The list has no usable item.", text);
+    }
+
     // An element of its own document, which needs no disposing.
     private static HttpSourceAnswer CreateAnswer(string json) => new(JsonElement.Parse(json));
 

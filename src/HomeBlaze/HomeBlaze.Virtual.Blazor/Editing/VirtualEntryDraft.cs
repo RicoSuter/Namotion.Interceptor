@@ -20,6 +20,9 @@ internal sealed class VirtualEntryDraft
 
     public VirtualEntryKind Kind { get; set; }
 
+    /// <summary>The query of the key of a list, kept when the kind changes; the item entries of a list are its <see cref="Properties"/>.</summary>
+    public string? Key { get; set; }
+
     public bool IsAttribute { get; }
 
     public VirtualEntryDraft? Parent { get; }
@@ -65,8 +68,12 @@ internal sealed class VirtualEntryDraft
             return Name;
         }
 
-        var separator = IsAttribute ? '@' : '/';
-        return Parent.GetPath() + separator + Name;
+        if (IsAttribute)
+        {
+            return Parent.GetPath() + '@' + Name;
+        }
+
+        return Parent.GetPath() + (Parent.Kind == VirtualEntryKind.List ? "[*]/" : "/") + Name;
     }
 
     /// <summary>Creates the draft of an entry; one that is null in the configuration becomes an empty expression.</summary>
@@ -84,6 +91,7 @@ internal sealed class VirtualEntryDraft
             Expression = property.Expression ?? property.Integral,
             Path = property.Path,
             Json = property.Json,
+            Key = property.Key,
             Source = property.Source is { } sourceName
                 ? sources?.FirstOrDefault(source => source.Name == sourceName) ?? new HttpSourceDraft(sourceName)
                 : null,
@@ -95,9 +103,10 @@ internal sealed class VirtualEntryDraft
             entry.SetState(state);
         }
 
-        if (property.Properties is { } children)
+        var childEntries = property.Items ?? property.Properties;
+        if (childEntries is not null)
         {
-            foreach (var (childName, child) in children)
+            foreach (var (childName, child) in childEntries)
             {
                 entry.Properties.Add(From(childName, child, isAttribute: false, entry, sources));
             }
@@ -119,6 +128,17 @@ internal sealed class VirtualEntryDraft
         if (Kind == VirtualEntryKind.Subject)
         {
             return new VirtualProperty { Properties = ToDictionary(Properties) ?? new Dictionary<string, VirtualProperty>() };
+        }
+
+        if (Kind == VirtualEntryKind.List)
+        {
+            return new VirtualProperty
+            {
+                Json = Json ?? string.Empty,
+                Source = Source?.Name,
+                Key = Key ?? string.Empty,
+                Items = ToDictionary(Properties) ?? new Dictionary<string, VirtualProperty>()
+            };
         }
 
         return WithValueSource(new VirtualProperty
@@ -149,7 +169,7 @@ internal sealed class VirtualEntryDraft
     public void SetKind(VirtualEntryKind kind, IReadOnlyList<HttpSourceDraft>? sources = null)
     {
         Kind = kind;
-        if (kind == VirtualEntryKind.Json && Source is null && sources is [var onlySource])
+        if (kind is VirtualEntryKind.Json or VirtualEntryKind.List && Source is null && Parent?.Kind != VirtualEntryKind.List && sources is [var onlySource])
         {
             Source = onlySource;
         }
@@ -210,6 +230,11 @@ internal sealed class VirtualEntryDraft
         if (property.Properties is not null)
         {
             return VirtualEntryKind.Subject;
+        }
+
+        if (property.Items is not null)
+        {
+            return VirtualEntryKind.List;
         }
 
         if (property.Integral is not null)

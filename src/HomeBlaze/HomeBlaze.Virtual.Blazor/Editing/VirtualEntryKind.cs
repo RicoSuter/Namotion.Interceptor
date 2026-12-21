@@ -16,5 +16,8 @@ internal enum VirtualEntryKind
     Integral,
 
     /// <summary>A read-only property that takes its value from the JSON answer of a source of an HTTP subject.</summary>
-    Json
+    Json,
+
+    /// <summary>A JSON list of an HTTP subject whose items become child subjects keyed by a field.</summary>
+    List
 }
