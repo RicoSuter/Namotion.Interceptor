@@ -106,7 +106,7 @@ public sealed partial class HistoryChartWidgetAccessTests : WidgetAccessTestBase
         var hour = BucketAlignment.BucketStart(DateTimeOffset.UtcNow, TimeSpan.FromHours(1));
         var history = new TestHistoryStore(new HistoryCoverage(hour.AddDays(-2), hour.AddDays(1)));
 
-        // Both hours hold the value, so the newest bucket holds it also when the hour turns while the test runs.
+        // The next hour holds the value too, so the newest bucket holds it also when the hour turns while the test runs.
         foreach (var start in new[] { hour.AddHours(-1), hour, hour.AddHours(1) })
         {
             history.Add(TemperaturePath, start, 47.5).Add(PressurePath, start, 3.25);
