@@ -706,7 +706,19 @@ public partial class WallboxCharger : BackgroundService,
         _stateWrites.Drain();
 
         // Another thread can be applying the writes, and the caller expects to see the status.
-        var status = await applied.Task.WaitAsync(cancellationToken);
+        ChargerStatusResponse? status;
+        try
+        {
+            status = await applied.Task.WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // Nobody waits for the queued write anymore, so its failure would otherwise be an unobserved task exception.
+            _ = applied.Task.ContinueWith(
+                task => _logger.LogWarning(task.Exception?.InnerException, "Applying the status of Wallbox {SerialNumber} failed", serialNumber),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            throw;
+        }
 
         // Not while the request lock is held, because it can take long and a command must not wait for it.
         if (status?.ConfigData is { GroupId: > 0, ChargerId: > 0 } configuration)
