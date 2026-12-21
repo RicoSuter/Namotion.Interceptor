@@ -203,6 +203,27 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
+    public async Task WhenTheSerialNumberChangesWhileAStatusIsRead_ThenTheValuesAreClearedAndThatStatusIsNotApplied()
+    {
+        // Arrange
+        var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => status.Task);
+        var poll = charger.PollAsync(CancellationToken.None);
+
+        // Act
+        charger.SerialNumber = "670000";
+        var afterChange = (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn);
+        status.SetResult("""{"status_id":194}""");
+        await poll.WaitAsync(TestTimeouts.Default);
+        var sendException = await Record.ExceptionAsync(() => charger.PauseChargingAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal((null, false, null), afterChange);
+        Assert.Equal((null, false, null), (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn));
+        Assert.Contains("670000 has not answered yet", Assert.IsType<InvalidOperationException>(sendException).Message);
+    }
+
+    [Fact]
     public async Task WhenTheSerialNumberChangesWhileTheSessionsAreRead_ThenTheyStayWithTheFormerCharger()
     {
         // Arrange
@@ -232,6 +253,32 @@ public class WallboxChargerRequestOrderTests
         // Assert
         Assert.Null(totalAfterFormerSessions);
         Assert.Equal((CountSessionsReads(handler) - formerSessionsReads) * 5000m, charger.TotalConsumedEnergy);
+    }
+
+    [Fact]
+    public async Task WhenTheSerialNumberChangesWhileTheTotalEnergyIsWritten_ThenTheTotalIsClearedAfterIt()
+    {
+        // Arrange
+        var (charger, _) = TestCharger.Create(
+            () => Task.FromResult("""{"status_id":194,"config_data":{"group_id":1,"charger_id":2}}"""),
+            () => Task.FromResult("""{"data":[{"attributes":{"energy":1000}}]}"""));
+        decimal? totalAtChange = null;
+        charger.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(WallboxCharger.TotalConsumedEnergy) && charger.TotalConsumedEnergy is { } total && totalAtChange is null)
+            {
+                totalAtChange = total;
+                charger.SerialNumber = "670000";
+            }
+        };
+
+        // Act: the observer runs on the thread that writes the total of the sessions.
+        await charger.PollAsync(CancellationToken.None);
+
+        // Assert
+        Assert.NotNull(totalAtChange);
+        Assert.Equal("670000", charger.SerialNumber);
+        Assert.Equal((null, null), (charger.TotalConsumedEnergy, charger.LastUpdated));
     }
 
     [Fact]
