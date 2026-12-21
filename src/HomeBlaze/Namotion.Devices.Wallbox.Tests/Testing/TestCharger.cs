@@ -70,7 +70,8 @@ internal static class TestCharger
     }
 
     /// <summary>
-    /// Calls the operation that the given name stands for: pause, resume, current (10 A), lock, unlock, price, icp, ecosmart, reboot or firmware.
+    /// Calls the operation that the given name stands for: pause, resume, current (10 A), lock, unlock, price, icp, ecosmart, reboot, firmware, or
+    /// toggle-port, lock-port and unlock-port for the charge port.
     /// </summary>
     public static Task SendAsync(WallboxCharger charger, string command, CancellationToken cancellationToken) => command switch
     {
@@ -84,6 +85,9 @@ internal static class TestCharger
         "ecosmart" => charger.SetEcoSmartAsync(WallboxEcoSmartMode.FullSolar, cancellationToken),
         "reboot" => charger.RebootAsync(cancellationToken),
         "firmware" => charger.UpdateFirmwareAsync(cancellationToken),
+        "toggle-port" => charger.ToggleChargePortLockAsync(cancellationToken),
+        "lock-port" => charger.LockChargePortAsync(cancellationToken),
+        "unlock-port" => charger.UnlockChargePortAsync(cancellationToken),
         _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
     };
 }

@@ -38,8 +38,8 @@ public partial class WallboxCharger : BackgroundService,
     private readonly SemaphoreSlim _configChangedSignal = new(0, 1);
 
     // Held by a command with its status read and by a poll while they read the status, which they queue as a write before they release it,
-    // so that no status that was requested before a command is applied after it. Its holder writes nothing: a change observer runs
-    // on the writing thread and may wait for a command.
+    // so that no status that was requested before a command is applied after it. Its holder writes nothing and runs on the thread pool: a
+    // change observer runs on the writing thread and may wait for a command, also while it blocks its synchronization context.
     private readonly SemaphoreSlim _requestLock = new(1, 1);
 
     // Applies every write of the state, one after the other and outside of any lock. The methods and fields marked as state writes run or are
@@ -325,25 +325,33 @@ public partial class WallboxCharger : BackgroundService,
 
     internal void SetClient(WallboxClient? client) => _client = client;
 
-    // Runs a request after the running one and then applies the writes it queued, unless another thread applies them.
-    private async Task RunRequestAsync(Func<Task> request, CancellationToken cancellationToken)
+    // Runs a request on the thread pool after the running one, so that neither it nor a request that waits for it needs the context of its
+    // caller.
+    private Task RunRequestAsync(Func<Task> request, CancellationToken cancellationToken)
     {
-        await _requestLock.WaitAsync(cancellationToken);
-        try
+        // Here and not on the thread pool, so that the requests run in the order of the calls. Only this wait is canceled and not the start on
+        // the thread pool, which has to release the lock.
+        var entering = _requestLock.WaitAsync(cancellationToken);
+        return Task.Run(async () =>
         {
-            await request();
-        }
-        finally
-        {
-            _requestLock.Release();
-            _stateWrites.Drain();
-        }
+            await entering;
+            try
+            {
+                await request();
+            }
+            finally
+            {
+                _requestLock.Release();
+            }
+        }, CancellationToken.None);
     }
 
     // Sends a command after the running request, for the charger that was configured when it was called, and reads the status once, without
     // waiting until it is applied. Throws InvalidOperationException when the charger has not answered since its serial number was set, when
     // another charger was configured while the command waited, when there is no client, or when the cloud did not confirm the command. Once the
     // cloud accepted the command, a failing status read is logged and does not fail the command, unless the caller canceled.
+    //
+    // Everything that awaits this uses ConfigureAwait(false): the caller can block its context until the command completes.
     private async Task SendCommandAsync(Func<WallboxClient, string, Task> send, CancellationToken cancellationToken)
     {
         // The caller can have decided the command for the former charger a moment ago, and cannot know that the number has changed since then.
@@ -380,7 +388,10 @@ public partial class WallboxCharger : BackgroundService,
             {
                 _logger.LogWarning(exception, "Wallbox {SerialNumber} accepted a command, but reading its status afterwards failed", charger.SerialNumber);
             }
-        }, cancellationToken);
+        }, cancellationToken).ConfigureAwait(false);
+
+        // Not awaited: a write can wait for a lock that a change observer holds while it waits for this command.
+        _ = Task.Run(_stateWrites.Drain, CancellationToken.None);
     }
 
     // The generation first, see its field.
@@ -434,7 +445,8 @@ public partial class WallboxCharger : BackgroundService,
             throw new ArgumentOutOfRangeException(nameof(amperes), amperes, "The charger takes only whole amperes.");
         }
 
-        await SendCommandAsync((client, serialNumber) => client.SetMaximumChargingCurrentAsync(serialNumber, (int)amperes, cancellationToken), cancellationToken);
+        await SendCommandAsync((client, serialNumber) => client.SetMaximumChargingCurrentAsync(serialNumber, (int)amperes, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     [Operation(Title = "Set Energy Price")]
@@ -472,9 +484,9 @@ public partial class WallboxCharger : BackgroundService,
     public async Task ToggleChargePortLockAsync(CancellationToken cancellationToken)
     {
         if (ChargerStatus == WallboxChargerStatus.Paused)
-            await ResumeChargingAsync(cancellationToken);
+            await ResumeChargingAsync(cancellationToken).ConfigureAwait(false);
         else
-            await UnlockChargePortAsync(cancellationToken);
+            await UnlockChargePortAsync(cancellationToken).ConfigureAwait(false);
     }
 
     [Operation(Title = "Lock Charge Port")]
@@ -483,7 +495,7 @@ public partial class WallboxCharger : BackgroundService,
     {
         // Resume charging to re-engage the connector latch
         if (ChargerStatus == WallboxChargerStatus.Paused)
-            await ResumeChargingAsync(cancellationToken);
+            await ResumeChargingAsync(cancellationToken).ConfigureAwait(false);
     }
 
     [Operation(Title = "Unlock Charge Port", RequiresConfirmation = true)]
@@ -497,9 +509,9 @@ public partial class WallboxCharger : BackgroundService,
         if (ChargerStatus != WallboxChargerStatus.Paused)
         {
             if (IsCharging == true)
-                await PauseChargingAsync(cancellationToken);
+                await PauseChargingAsync(cancellationToken).ConfigureAwait(false);
             else
-                await ResumeChargingAsync(cancellationToken);
+                await ResumeChargingAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -696,6 +708,7 @@ public partial class WallboxCharger : BackgroundService,
             serialNumber = charger.SerialNumber;
             await ReadStatusAsync(client, charger, applied, cancellationToken);
         }, cancellationToken);
+        _stateWrites.Drain();
 
         // Another thread can be applying the writes, and the caller expects to see the status.
         var status = await applied.Task.WaitAsync(cancellationToken);

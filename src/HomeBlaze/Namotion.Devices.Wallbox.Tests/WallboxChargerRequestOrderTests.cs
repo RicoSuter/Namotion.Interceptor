@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Namotion.Interceptor.Testing;
@@ -19,20 +20,15 @@ public class WallboxChargerRequestOrderTests
     public async Task WhenAPollIsRunning_ThenACommandIsSentAfterIt(string command)
     {
         // Arrange
-        var statusRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() =>
-        {
-            statusRequested.TrySetResult();
-            return status.Task;
-        });
+        var status = new PendingAnswer();
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(status.RequestAsync);
         var poll = charger.PollAsync(CancellationToken.None);
-        await statusRequested.Task.WaitAsync(TestTimeouts.Default);
+        await status.Requested.WaitAsync(TestTimeouts.Default);
 
         // Act
         var sending = TestCharger.SendAsync(charger, command, CancellationToken.None);
         var requestsDuringPoll = GetRequests(handler);
-        status.SetResult("""{"status_id":194}""");
+        status.Set("""{"status_id":194}""");
         await poll.WaitAsync(TestTimeouts.Default);
         await sending.WaitAsync(TestTimeouts.Default);
 
@@ -45,15 +41,16 @@ public class WallboxChargerRequestOrderTests
     public async Task WhenAStatusIsRead_ThenLastUpdatedIsTheTimeAtWhichItWasRequested()
     {
         // Arrange
-        var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, _) = TestCharger.Create(() => status.Task);
+        var status = new PendingAnswer();
+        var (charger, _) = TestCharger.Create(status.RequestAsync);
         var before = DateTimeOffset.UtcNow;
         var poll = charger.PollAsync(CancellationToken.None);
+        await status.Requested.WaitAsync(TestTimeouts.Default);
         var requested = DateTimeOffset.UtcNow;
 
         // Act
         var duringPoll = charger.LastUpdated;
-        status.SetResult("""{"status_id":194}""");
+        status.Set("""{"status_id":194}""");
         await poll.WaitAsync(TestTimeouts.Default);
 
         // Assert
@@ -67,74 +64,75 @@ public class WallboxChargerRequestOrderTests
         // Arrange
         var isFailing = false;
         var (charger, _) = await TestCharger.CreateAnsweredAsync(() => isFailing ? throw new HttpRequestException("No route to host.") : Task.FromResult("""{"status_id":194}"""));
+        var lastUpdatedValues = new ConcurrentQueue<DateTimeOffset?>();
+        charger.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(WallboxCharger.LastUpdated))
+            {
+                lastUpdatedValues.Enqueue(charger.LastUpdated);
+            }
+        };
 
-        // Act
+        // Act: the poll returns once every status that was read before it is applied.
         var before = DateTimeOffset.UtcNow;
         await charger.PauseChargingAsync(CancellationToken.None);
         var after = DateTimeOffset.UtcNow;
-        var first = charger.LastUpdated;
         isFailing = true;
         await charger.ResumeChargingAsync(CancellationToken.None);
+        isFailing = false;
+        await charger.PollAsync(CancellationToken.None);
 
         // Assert
-        Assert.InRange(first!.Value, before, after);
-        Assert.Equal(first, charger.LastUpdated);
+        Assert.Equal(2, lastUpdatedValues.Count);
+        Assert.InRange(lastUpdatedValues.First()!.Value, before, after);
+        Assert.Equal(charger.LastUpdated, lastUpdatedValues.Last());
     }
 
     [Fact]
     public async Task WhenTheSessionsAreRead_ThenACommandDoesNotWaitForThem()
     {
         // Arrange
-        var sessionsRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var sessions = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sessions = new PendingAnswer();
         var (charger, handler) = await TestCharger.CreateAnsweredAsync(
             () => Task.FromResult("""{"status_id":194,"added_energy":1.5,"config_data":{"group_id":1,"charger_id":2}}"""),
-            () =>
-            {
-                sessionsRequested.TrySetResult();
-                return sessions.Task;
-            });
+            sessions.RequestAsync);
         var poll = charger.PollAsync(CancellationToken.None);
-        await sessionsRequested.Task.WaitAsync(TestTimeouts.Default);
+        await sessions.Requested.WaitAsync(TestTimeouts.Default);
 
         // Act
         await charger.PauseChargingAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
         var isPolling = !poll.IsCompleted;
         var requests = GetRequests(handler);
-        sessions.SetResult("""{"data":[{"attributes":{"energy":2000}}]}""");
+        sessions.Set("""{"data":[{"attributes":{"energy":2000}}]}""");
         await poll.WaitAsync(TestTimeouts.Default);
 
-        // Assert
+        // Assert: the thread that applies the status of the command can also apply the total of the poll.
         Assert.True(isPolling);
         Assert.Equal(["GET", "GET", "POST", "GET"], requests);
-        Assert.Equal(CountSessionsReads(handler) * 2000m + 1500m, charger.TotalConsumedEnergy);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.TotalConsumedEnergy == CountSessionsReads(handler) * 2000m + 1500m);
     }
 
     [Fact]
     public async Task WhenACommandReadsAStatusWhileTheSessionsAreRead_ThenTheTotalEnergyTakesTheCurrentSessionFromTheNewerStatus()
     {
         // Arrange
-        var sessionsRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var sessions = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sessions = new PendingAnswer();
         var status = """{"status_id":194,"added_energy":10,"config_data":{"group_id":1,"charger_id":2}}""";
         var (charger, handler) = await TestCharger.CreateAnsweredAsync(
             () => Task.FromResult(status),
-            () =>
-            {
-                sessionsRequested.TrySetResult();
-                return sessions.Task;
-            });
+            sessions.RequestAsync);
         var poll = charger.PollAsync(CancellationToken.None);
-        await sessionsRequested.Task.WaitAsync(TestTimeouts.Default);
+        await sessions.Requested.WaitAsync(TestTimeouts.Default);
         status = """{"status_id":194,"added_energy":0.2,"config_data":{"group_id":1,"charger_id":2}}""";
 
         // Act
         await charger.PauseChargingAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
-        sessions.SetResult("""{"data":[{"attributes":{"energy":2000}}]}""");
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.Session.AddedEnergy == 200m);
+        sessions.Set("""{"data":[{"attributes":{"energy":2000}}]}""");
         await poll.WaitAsync(TestTimeouts.Default);
 
-        // Assert
-        Assert.Equal(CountSessionsReads(handler) * 2000m + 200m, charger.TotalConsumedEnergy);
+        // Assert: the thread that applies the status of the command can also apply the total of the poll.
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.TotalConsumedEnergy == CountSessionsReads(handler) * 2000m + 200m);
     }
 
     [Fact]
@@ -188,14 +186,15 @@ public class WallboxChargerRequestOrderTests
     public async Task WhenTheSerialNumberChangesAndBackWhileAStatusIsRead_ThenThatStatusIsNotShown()
     {
         // Arrange
-        var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, _) = TestCharger.Create(() => status.Task);
+        var status = new PendingAnswer();
+        var (charger, _) = TestCharger.Create(status.RequestAsync);
         var poll = charger.PollAsync(CancellationToken.None);
+        await status.Requested.WaitAsync(TestTimeouts.Default);
 
         // Act: the status was requested before the change, so it can be older than what was configured in between.
         charger.SerialNumber = "670000";
         charger.SerialNumber = TestCharger.SerialNumber;
-        status.SetResult("""{"status_id":194}""");
+        status.Set("""{"status_id":194}""");
         await poll.WaitAsync(TestTimeouts.Default);
 
         // Assert
@@ -206,14 +205,15 @@ public class WallboxChargerRequestOrderTests
     public async Task WhenTheSerialNumberChangesWhileAStatusIsRead_ThenTheValuesAreClearedAndThatStatusIsNotApplied()
     {
         // Arrange
-        var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => status.Task);
+        var status = new PendingAnswer();
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(status.RequestAsync);
         var poll = charger.PollAsync(CancellationToken.None);
+        await status.Requested.WaitAsync(TestTimeouts.Default);
 
         // Act
         charger.SerialNumber = "670000";
         var afterChange = (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn);
-        status.SetResult("""{"status_id":194}""");
+        status.Set("""{"status_id":194}""");
         await poll.WaitAsync(TestTimeouts.Default);
         var sendException = await Record.ExceptionAsync(() => charger.PauseChargingAsync(CancellationToken.None));
 
@@ -227,27 +227,22 @@ public class WallboxChargerRequestOrderTests
     public async Task WhenTheSerialNumberChangesWhileTheSessionsAreRead_ThenTheyStayWithTheFormerCharger()
     {
         // Arrange
-        var sessionsRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var formerSessions = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var sessions = formerSessions.Task;
+        var formerSessions = new PendingAnswer();
+        var readSessions = formerSessions.RequestAsync;
         var (charger, handler) = TestCharger.Create(
             () => Task.FromResult("""{"status_id":194,"config_data":{"group_id":1,"charger_id":2}}"""),
-            () =>
-            {
-                sessionsRequested.TrySetResult();
-                return sessions;
-            });
+            () => readSessions());
         var poll = charger.PollAsync(CancellationToken.None);
-        await sessionsRequested.Task.WaitAsync(TestTimeouts.Default);
+        await formerSessions.Requested.WaitAsync(TestTimeouts.Default);
 
         // Act
         charger.SerialNumber = "670000";
-        formerSessions.SetResult("""{"data":[{"attributes":{"energy":1000}}]}""");
+        formerSessions.Set("""{"data":[{"attributes":{"energy":1000}}]}""");
         await poll.WaitAsync(TestTimeouts.Default);
         var totalAfterFormerSessions = charger.TotalConsumedEnergy;
         var formerSessionsReads = CountSessionsReads(handler);
 
-        sessions = Task.FromResult("""{"data":[{"attributes":{"energy":5000}}]}""");
+        readSessions = () => Task.FromResult("""{"data":[{"attributes":{"energy":5000}}]}""");
         await charger.PollAsync(CancellationToken.None);
 
         // Assert
@@ -299,7 +294,8 @@ public class WallboxChargerRequestOrderTests
         };
 
         // Act: the observer runs on the thread that writes the total of the sessions.
-        await charger.PollAsync(CancellationToken.None);
+        await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => charger.PollAsync(CancellationToken.None).GetAwaiter().GetResult(), "poll")
+            .WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.NotNull(totalAtChange);
@@ -311,22 +307,17 @@ public class WallboxChargerRequestOrderTests
     public async Task WhenThePollIsCanceledWhileTheSessionsAreRead_ThenItIsCanceled()
     {
         // Arrange
-        var sessionsRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var sessions = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sessions = new PendingAnswer();
         var (charger, _) = TestCharger.Create(
             () => Task.FromResult("""{"status_id":194,"config_data":{"group_id":1,"charger_id":2}}"""),
-            () =>
-            {
-                sessionsRequested.TrySetResult();
-                return sessions.Task;
-            });
+            sessions.RequestAsync);
         using var cancellation = new CancellationTokenSource();
         var poll = charger.PollAsync(cancellation.Token);
-        await sessionsRequested.Task.WaitAsync(TestTimeouts.Default);
+        await sessions.Requested.WaitAsync(TestTimeouts.Default);
 
         // Act
         await cancellation.CancelAsync();
-        sessions.SetResult("""{"data":[{"attributes":{"energy":1000}}]}""");
+        sessions.Set("""{"data":[{"attributes":{"energy":1000}}]}""");
 
         // Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => poll.WaitAsync(TestTimeouts.Default));
@@ -342,14 +333,15 @@ public class WallboxChargerRequestOrderTests
     public async Task WhenTheSerialNumberChangesWhileACommandWaits_ThenTheCommandIsRefused(string command)
     {
         // Arrange
-        var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => status.Task);
+        var status = new PendingAnswer();
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(status.RequestAsync);
         var poll = charger.PollAsync(CancellationToken.None);
+        await status.Requested.WaitAsync(TestTimeouts.Default);
         var sending = TestCharger.SendAsync(charger, command, CancellationToken.None);
 
         // Act & Assert
         charger.SerialNumber = "670000";
-        status.SetResult("""{"status_id":194}""");
+        status.Set("""{"status_id":194}""");
         await poll.WaitAsync(TestTimeouts.Default);
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => sending.WaitAsync(TestTimeouts.Default));
         Assert.Contains(TestCharger.SerialNumber, exception.Message);
@@ -361,15 +353,16 @@ public class WallboxChargerRequestOrderTests
     public async Task WhenTheSerialNumberChangesAndBackWhileACommandWaits_ThenTheCommandIsRefused()
     {
         // Arrange
-        var status = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => status.Task);
+        var status = new PendingAnswer();
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(status.RequestAsync);
         var poll = charger.PollAsync(CancellationToken.None);
+        await status.Requested.WaitAsync(TestTimeouts.Default);
         var sending = charger.PauseChargingAsync(CancellationToken.None);
 
         // Act: the status of the poll was requested before the change, so the charger has not answered since then.
         charger.SerialNumber = "670000";
         charger.SerialNumber = TestCharger.SerialNumber;
-        status.SetResult("""{"status_id":194}""");
+        status.Set("""{"status_id":194}""");
         await poll.WaitAsync(TestTimeouts.Default);
         var exception = await Record.ExceptionAsync(() => sending.WaitAsync(TestTimeouts.Default));
 
@@ -409,18 +402,32 @@ public class WallboxChargerRequestOrderTests
     [Fact]
     public async Task WhenTheSerialNumberChangesWhileACommandIsSent_ThenItReachesTheFormerCharger()
     {
-        // Arrange: the cloud answers slowly.
-        var answer = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""), sendCommand: () => answer.Task);
+        // Arrange: the former charger charges, and the new one has no vehicle.
+        var answer = new PendingAnswer();
+        var status = """{"status_id":194}""";
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult(status), sendCommand: answer.RequestAsync);
+        var changes = new ConcurrentQueue<(bool HasLastUpdated, bool? IsPluggedIn)>();
+        charger.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName is nameof(WallboxCharger.LastUpdated) or nameof(WallboxCharger.IsPluggedIn))
+            {
+                changes.Enqueue((charger.LastUpdated is not null, charger.IsPluggedIn));
+            }
+        };
 
-        // Act
+        // Act: the poll returns once every status that was read before it is applied or dropped.
         var sending = charger.ResumeChargingAsync(CancellationToken.None);
+        await answer.Requested.WaitAsync(TestTimeouts.Default);
         charger.SerialNumber = "670000";
-        answer.SetResult("{}");
+        answer.Set("{}");
         await sending.WaitAsync(TestTimeouts.Default);
+        status = """{"status_id":161}""";
+        await charger.PollAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Contains($"chargers/{TestCharger.SerialNumber}/remote-action", Assert.Single(handler.Requests, request => request.StartsWith("POST", StringComparison.Ordinal)));
+        Assert.Contains(handler.Requests, request => request.EndsWith($"chargers/status/{TestCharger.SerialNumber}", StringComparison.Ordinal));
+        Assert.Equal([(false, true), (false, null), (false, false), (true, false)], changes);
     }
 
     // The sessions read sends one request per year, so an expected total from the requests holds also when the year changes during the test.

@@ -1,6 +1,9 @@
+using System.Reactive.Concurrency;
 using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Testing;
+using Namotion.Interceptor.Tracking;
 using Xunit;
 
 namespace Namotion.Devices.Wallbox.Tests;
@@ -119,6 +122,77 @@ public class WallboxChargerStateWriteTests
         Assert.Equal([WallboxChargerStatus.Charging, WallboxChargerStatus.Ready, WallboxChargerStatus.Paused], statuses);
         Assert.Equal(3, lastUpdatedValues.Count);
         Assert.Equal(lastUpdatedValues.Order(), lastUpdatedValues);
+    }
+
+    [Fact]
+    public async Task WhenAnObserverOfAnotherSubjectWaitsForACommand_ThenTheCommandCompletesAndItsStatusIsAppliedAfterwards()
+    {
+        // Arrange: the changes of all subjects of a context go through one lock, which the observer holds while it runs. The cloud answers once
+        // the observer has the task of the command, so that the command cannot complete on the thread of the observer.
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking();
+        var other = new WallboxChargingSession(context);
+        var answer = new PendingAnswer();
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":182}"""), sendCommand: answer.RequestAsync);
+        ((IInterceptorSubject)charger).Context.AddFallbackContext(context);
+        var hasWaited = false;
+        using var subscription = context.GetPropertyChangeObservable(ImmediateScheduler.Instance).Subscribe(change =>
+        {
+            if (change.Property.Subject == other && change.Property.Name == nameof(WallboxChargingSession.AddedEnergy))
+            {
+                var sending = charger.PauseChargingAsync(CancellationToken.None);
+                answer.Set("{}");
+                sending.GetAwaiter().GetResult();
+                hasWaited = true;
+            }
+        });
+
+        // Act
+        await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => other.AddedEnergy = 1m, "write of the other subject")
+            .WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(hasWaited);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger is { ChargerStatus: WallboxChargerStatus.Paused, IsPaused: true });
+    }
+
+    [Theory]
+    [InlineData("pause", 194)]
+    [InlineData("current", 194)]
+    [InlineData("toggle-port", 194)]
+    [InlineData("toggle-port", 182)]
+    [InlineData("lock-port", 182)]
+    [InlineData("unlock-port", 161)]
+    public async Task WhenAnObserverWaitsForACommandAndBlocksTheContextOfItsThread_ThenTheCommandCompletes(string command, int statusId)
+    {
+        // Arrange: the command waits for the poll until the observer has its task, so that it cannot complete on the thread of the observer.
+        var pollStatus = new PendingAnswer();
+        var statusReads = 0;
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() =>
+            Interlocked.Increment(ref statusReads) == 1 ? pollStatus.RequestAsync() : Task.FromResult("""{"status_id":180}"""));
+        charger.ApplyStatus(new ChargerStatusResponse { StatusId = statusId });
+        var poll = charger.PollAsync(CancellationToken.None);
+        await pollStatus.Requested.WaitAsync(TestTimeouts.Default);
+        charger.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(WallboxCharger.Name))
+            {
+                var sending = TestCharger.SendAsync(charger, command, CancellationToken.None);
+                pollStatus.Set("""{"status_id":194}""");
+                sending.GetAwaiter().GetResult();
+            }
+        };
+
+        // Act
+        await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new BlockedSynchronizationContext());
+            charger.Name = "Garage";
+        }, "blocked context").WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await poll.WaitAsync(TestTimeouts.Default);
+        Assert.Single(handler.Requests, request => request.StartsWith("POST", StringComparison.Ordinal) || request.StartsWith("PUT", StringComparison.Ordinal));
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.ChargerStatus == WallboxChargerStatus.WaitingForCarDemand);
     }
 
     [Fact]
