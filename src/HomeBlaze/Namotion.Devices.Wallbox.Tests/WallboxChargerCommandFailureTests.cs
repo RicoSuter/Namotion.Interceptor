@@ -1,4 +1,3 @@
-using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
 
@@ -23,11 +22,9 @@ public class WallboxChargerCommandFailureTests
         Exception failure = timesOut ? new TaskCanceledException("The request timed out.") : new HttpRequestException("No route to host.");
         var (charger, _) = await TestCharger.CreateAnsweredAsync(Status, sendCommand: () => throw failure);
 
-        // Act
+        // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => SendAsync(charger, command, CancellationToken.None));
-
-        // Assert
+            () => TestCharger.SendAsync(charger, command, CancellationToken.None));
         Assert.Same(failure, exception.InnerException);
     }
 
@@ -48,11 +45,9 @@ public class WallboxChargerCommandFailureTests
         var (charger, handler) = await TestCharger.CreateAnsweredAsync(Status);
         charger.SetClient(null!);
 
-        // Act
+        // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => SendAsync(charger, command, CancellationToken.None));
-
-        // Assert
+            () => TestCharger.SendAsync(charger, command, CancellationToken.None));
         Assert.Equal("The charger is not connected.", exception.Message);
         Assert.Empty(handler.Requests);
     }
@@ -67,10 +62,11 @@ public class WallboxChargerCommandFailureTests
     {
         // Arrange
         var (charger, _) = await TestCharger.CreateAnsweredAsync(Status);
-        charger.SetClient(new WallboxClient(new StubHttpClientFactory(new StubHandler(_ => body)), "user@example.com", "password"));
+        charger.SetClient(TestCharger.CreateClient(new StubHandler(_ => body)));
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => charger.PauseChargingAsync(CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => charger.PauseChargingAsync(CancellationToken.None));
+        Assert.Contains("unexpected body", exception.Message);
     }
 
     [Theory]
@@ -85,7 +81,7 @@ public class WallboxChargerCommandFailureTests
 
         // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => SendAsync(charger, command, cancellation.Token));
+            () => TestCharger.SendAsync(charger, command, cancellation.Token));
     }
 
     [Theory]
@@ -106,7 +102,7 @@ public class WallboxChargerCommandFailureTests
         });
 
         // Act
-        await SendAsync(charger, command, CancellationToken.None);
+        await TestCharger.SendAsync(charger, command, CancellationToken.None);
 
         // Assert
         Assert.Equal(1, statusReads);
@@ -123,21 +119,6 @@ public class WallboxChargerCommandFailureTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => charger.SetChargingCurrentLimitAsync(10, cancellation.Token));
     }
-
-    private static Task SendAsync(WallboxCharger charger, string command, CancellationToken cancellationToken) => command switch
-    {
-        "pause" => charger.PauseChargingAsync(cancellationToken),
-        "resume" => charger.ResumeChargingAsync(cancellationToken),
-        "current" => charger.SetChargingCurrentLimitAsync(10, cancellationToken),
-        "lock" => charger.LockAsync(cancellationToken),
-        "unlock" => charger.UnlockAsync(cancellationToken),
-        "price" => charger.SetEnergyPriceAsync(0.3m, cancellationToken),
-        "icp" => charger.SetIcpMaxCurrentAsync(16, cancellationToken),
-        "ecosmart" => charger.SetEcoSmartAsync(WallboxEcoSmartMode.FullSolar, cancellationToken),
-        "reboot" => charger.RebootAsync(cancellationToken),
-        "firmware" => charger.UpdateFirmwareAsync(cancellationToken),
-        _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
-    };
 
     private static Task<string> Status() => Task.FromResult("""{"status_id":194}""");
 

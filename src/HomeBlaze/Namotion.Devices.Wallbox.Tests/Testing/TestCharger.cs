@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.Wallbox.Model;
 
 namespace Namotion.Devices.Wallbox.Tests.Testing;
 
@@ -6,13 +7,27 @@ internal static class TestCharger
 {
     public const string SerialNumber = "100001";
 
+    public const string SignInUrl = "https://user-api.wall-box.com/users/signin";
+
+    public const string RefreshUrl = "https://user-api.wall-box.com/users/refresh-token";
+
     public static string SignIn => CreateSignIn("test-token");
 
     /// <summary>
-    /// Creates the answer to a sign-in with the given access token, valid for an hour.
+    /// Creates the answer to a sign-in with the given access token, valid for an hour, and with the given refresh token, valid for a day.
     /// </summary>
-    public static string CreateSignIn(string token) =>
-        "{\"data\":{\"attributes\":{\"token\":\"" + token + "\",\"ttl\":" + DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds() + "}}}";
+    public static string CreateSignIn(string token, string? refreshToken = null) =>
+        "{\"data\":{\"attributes\":{\"token\":\"" + token + "\",\"ttl\":" + DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds() +
+        (refreshToken is null
+            ? string.Empty
+            : ",\"refresh_token\":\"" + refreshToken + "\",\"refresh_token_ttl\":" + DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeMilliseconds()) +
+        "}}}";
+
+    /// <summary>
+    /// Creates a client whose requests the handler answers.
+    /// </summary>
+    public static WallboxClient CreateClient(HttpMessageHandler handler) =>
+        new(new StubHttpClientFactory(handler), "user@example.com", "password");
 
     /// <summary>
     /// Creates a charger whose cloud answers with the given functions. A command is answered with an empty object by default.
@@ -23,14 +38,13 @@ internal static class TestCharger
         var signIn = SignIn;
         var handler = new StubHandler(request => request.RequestUri!.AbsoluteUri switch
         {
-            "https://user-api.wall-box.com/users/signin" => Task.FromResult(signIn),
+            SignInUrl => Task.FromResult(signIn),
             var uri when uri.Contains("/chargers/status/") => readStatus(),
             var uri when uri.Contains("/charger-charging-sessions") => readSessions?.Invoke() ?? Task.FromResult("{}"),
             _ => sendCommand?.Invoke() ?? Task.FromResult("{}")
         });
-        var clientFactory = new StubHttpClientFactory(handler);
-        var charger = new WallboxCharger(clientFactory, NullLogger<WallboxCharger>.Instance) { SerialNumber = SerialNumber };
-        charger.SetClient(new WallboxClient(clientFactory, "user@example.com", "password"));
+        var charger = new WallboxCharger(new StubHttpClientFactory(handler), NullLogger<WallboxCharger>.Instance) { SerialNumber = SerialNumber };
+        charger.SetClient(CreateClient(handler));
         return (charger, handler);
     }
 
@@ -41,11 +55,28 @@ internal static class TestCharger
         Func<Task<string>> readStatus, Func<Task<string>>? readSessions = null, Func<Task<string>>? sendCommand = null)
     {
         var (charger, handler) = Create(readStatus, readSessions, sendCommand);
-        var (_, answering) = Create(() => Task.FromResult("""{"status_id":194}"""));
-        var client = new WallboxClient(new StubHttpClientFactory(handler), "user@example.com", "password");
-        charger.SetClient(new WallboxClient(new StubHttpClientFactory(answering), "user@example.com", "password"));
+        var signIn = SignIn;
+        charger.SetClient(CreateClient(new StubHandler(request => request.RequestUri!.AbsoluteUri == SignInUrl ? signIn : """{"status_id":194}""")));
         await charger.PollAsync(CancellationToken.None);
-        charger.SetClient(client);
+        charger.SetClient(CreateClient(handler));
         return (charger, handler);
     }
+
+    /// <summary>
+    /// Calls the operation that the given name stands for: pause, resume, current (10 A), lock, unlock, price, icp, ecosmart, reboot or firmware.
+    /// </summary>
+    public static Task SendAsync(WallboxCharger charger, string command, CancellationToken cancellationToken) => command switch
+    {
+        "pause" => charger.PauseChargingAsync(cancellationToken),
+        "resume" => charger.ResumeChargingAsync(cancellationToken),
+        "current" => charger.SetChargingCurrentLimitAsync(10, cancellationToken),
+        "lock" => charger.LockAsync(cancellationToken),
+        "unlock" => charger.UnlockAsync(cancellationToken),
+        "price" => charger.SetEnergyPriceAsync(0.3m, cancellationToken),
+        "icp" => charger.SetIcpMaxCurrentAsync(16, cancellationToken),
+        "ecosmart" => charger.SetEcoSmartAsync(WallboxEcoSmartMode.FullSolar, cancellationToken),
+        "reboot" => charger.RebootAsync(cancellationToken),
+        "firmware" => charger.UpdateFirmwareAsync(cancellationToken),
+        _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
+    };
 }

@@ -1,5 +1,6 @@
 using System.Net;
 using Namotion.Devices.Wallbox.Tests.Testing;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Wallbox.Tests;
@@ -33,7 +34,7 @@ public class WallboxClientTests
         var client = CreateClient(StatusWithoutAddedRange);
 
         // Act
-        var status = await client.GetChargerStatusAsync("100001", CancellationToken.None);
+        var status = await client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
 
         // Assert
         Assert.Null(status.AddedRange);
@@ -52,7 +53,7 @@ public class WallboxClientTests
         var client = CreateClient(StatusWithNullValues);
 
         // Act
-        var status = await client.GetChargerStatusAsync("100001", CancellationToken.None);
+        var status = await client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
 
         // Assert
         Assert.Equal(161, status.StatusId);
@@ -74,7 +75,7 @@ public class WallboxClientTests
     public async Task WhenRequestsAreSent_ThenEachHasAShortTimeout()
     {
         // Arrange
-        var handler = new StubHandler(request => request.RequestUri!.AbsoluteUri.Contains("signin") ? TestCharger.SignIn : "{}");
+        var handler = new StubHandler(request => IsSignIn(request) ? TestCharger.SignIn : "{}");
         var clientFactory = new StubHttpClientFactory(handler);
         var client = new WallboxClient(clientFactory, "user@example.com", "password");
 
@@ -83,7 +84,7 @@ public class WallboxClientTests
 
         // Assert
         Assert.Equal(2, clientFactory.Clients.Count);
-        Assert.All(clientFactory.Clients, created => Assert.Equal(TimeSpan.FromSeconds(20), created.Timeout));
+        Assert.All(clientFactory.Clients, created => Assert.Equal(WallboxClient.RequestTimeout, created.Timeout));
     }
 
     [Fact]
@@ -96,13 +97,11 @@ public class WallboxClientTests
             : Interlocked.Increment(ref signIns) == 1
                 ? """{"data":{"attributes":{"token":"t1","ttl":4102444800000,"refresh_token":"r","refresh_token_ttl":"soon"}}}"""
                 : TestCharger.CreateSignIn("t2"));
-        var client = new WallboxClient(new StubHttpClientFactory(handler), "user@example.com", "password");
+        var client = TestCharger.CreateClient(handler);
 
-        // Act
+        // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None));
         await client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
-
-        // Assert
         Assert.Equal(2, signIns);
     }
 
@@ -132,17 +131,18 @@ public class WallboxClientTests
                 ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
                 : StubHandler.Ok("{}"));
         });
-        var client = new WallboxClient(new StubHttpClientFactory(handler), "user@example.com", "password");
+        var client = TestCharger.CreateClient(handler);
         var sessions = client.GetChargingSessionsAsync(1, 2, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow, CancellationToken.None);
-        await sessionsSent.Task;
-        await client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
+        await sessionsSent.Task.WaitAsync(TestTimeouts.Default);
+        await client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Act
         sessionsAnswer.SetResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
-        await Assert.ThrowsAsync<HttpRequestException>(() => sessions);
+        var exception = await Record.ExceptionAsync(() => sessions.WaitAsync(TestTimeouts.Default));
         await client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
 
         // Assert
+        Assert.IsType<HttpRequestException>(exception);
         Assert.Equal(2, signIns);
         Assert.Equal("Bearer t2", lastAuthorization);
     }
@@ -164,31 +164,100 @@ public class WallboxClientTests
             await signInAnswer.Task;
             return TestCharger.SignIn;
         });
-        var client = new WallboxClient(new StubHttpClientFactory(handler), "user@example.com", "password");
+        var client = TestCharger.CreateClient(handler);
 
         // Act
         var first = client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
         var second = client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
         signInAnswer.SetResult();
-        await Task.WhenAll(first, second);
+        await Task.WhenAll(first, second).WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Equal(1, signIns);
     }
 
-    private static bool IsSignIn(HttpRequestMessage request) => request.RequestUri!.AbsoluteUri == "https://user-api.wall-box.com/users/signin";
+    [Fact]
+    public async Task WhenARequestFailsWithoutUnauthorized_ThenTheNextRequestRenewsTheTokenWithTheRefreshToken()
+    {
+        // Arrange
+        var signIns = 0;
+        var refreshes = new List<string?>();
+        var statusReads = 0;
+        var handler = new StubHandler(request =>
+        {
+            switch (request.RequestUri!.AbsoluteUri)
+            {
+                case TestCharger.SignInUrl:
+                    Interlocked.Increment(ref signIns);
+                    return Task.FromResult(StubHandler.Ok(TestCharger.CreateSignIn("t1", refreshToken: "r1")));
+                case TestCharger.RefreshUrl:
+                    refreshes.Add(request.Headers.Authorization?.ToString());
+                    return Task.FromResult(StubHandler.Ok(TestCharger.CreateSignIn("t2", refreshToken: "r2")));
+                default:
+                    return Task.FromResult(Interlocked.Increment(ref statusReads) == 1
+                        ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                        : StubHandler.Ok("{}"));
+            }
+        });
+        var client = TestCharger.CreateClient(handler);
+
+        // Act
+        var failure = await Record.ExceptionAsync(() => client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None));
+        await client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
+
+        // Assert
+        Assert.IsType<HttpRequestException>(failure);
+        Assert.Equal(1, signIns);
+        Assert.Equal(["Bearer r1"], refreshes);
+    }
+
+    [Fact]
+    public async Task WhenTheRefreshAnswerHasNoRefreshToken_ThenTheLastRefreshTokenIsKept()
+    {
+        // Arrange: every status read fails, so every request after the first renews the token.
+        var signIns = 0;
+        var refreshes = new List<string?>();
+        var handler = new StubHandler(request =>
+        {
+            switch (request.RequestUri!.AbsoluteUri)
+            {
+                case TestCharger.SignInUrl:
+                    Interlocked.Increment(ref signIns);
+                    return Task.FromResult(StubHandler.Ok(TestCharger.CreateSignIn("t1", refreshToken: "r1")));
+                case TestCharger.RefreshUrl:
+                    refreshes.Add(request.Headers.Authorization?.ToString());
+                    return Task.FromResult(StubHandler.Ok(TestCharger.CreateSignIn("t" + (refreshes.Count + 1))));
+                default:
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
+            }
+        });
+        var client = TestCharger.CreateClient(handler);
+
+        // Act
+        var failures = new List<Exception?>();
+        for (var request = 0; request < 3; request++)
+        {
+            failures.Add(await Record.ExceptionAsync(() => client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None)));
+        }
+
+        // Assert
+        Assert.All(failures, failure => Assert.IsType<HttpRequestException>(failure));
+        Assert.Equal(1, signIns);
+        Assert.Equal(["Bearer r1", "Bearer r1"], refreshes);
+    }
+
+    private static bool IsSignIn(HttpRequestMessage request) => request.RequestUri!.AbsoluteUri == TestCharger.SignInUrl;
 
     private static WallboxClient CreateClient(string statusJson)
     {
-        var tokenExpiration = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds();
-        var signInJson = """{"data":{"attributes":{"token":"test-token","ttl":""" + tokenExpiration + "}}}";
+        var signIn = TestCharger.SignIn;
         var handler = new StubHandler(request => request.RequestUri!.AbsoluteUri switch
         {
-            "https://user-api.wall-box.com/users/signin" => signInJson,
-            "https://api.wall-box.com/chargers/status/100001" => statusJson,
+            TestCharger.SignInUrl => signIn,
+            $"https://api.wall-box.com/chargers/status/{TestCharger.SerialNumber}" => statusJson,
             var uri => throw new InvalidOperationException($"Unexpected request to {uri}.")
         });
 
-        return new WallboxClient(new StubHttpClientFactory(handler), "user@example.com", "password");
+        return TestCharger.CreateClient(handler);
     }
 }

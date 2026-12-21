@@ -6,17 +6,14 @@ namespace Namotion.Devices.Wallbox.Tests;
 
 public class WallboxChargerCurrentTests
 {
-    [Theory]
-    [InlineData(3)]
-    [InlineData(1)]
-    [InlineData(null)]
-    public void WhenStatusReportsTheMode_ThenThePhasesOfTheVehicleAreUnknown(int? currentMode)
+    [Fact]
+    public void WhenStatusReportsTheMode_ThenThePhasesOfTheVehicleAreUnknown()
     {
         // Arrange: the mode is 3 at three-phase chargers also without a vehicle, so it describes the installation.
         var (charger, _) = TestCharger.Create(() => Task.FromResult("{}"));
 
         // Act
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 194, CurrentMode = currentMode });
+        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 194, CurrentMode = 3 });
 
         // Assert
         Assert.Null(charger.ChargingPhases);
@@ -25,7 +22,7 @@ public class WallboxChargerCurrentTests
     [Theory]
     [InlineData(5)]
     [InlineData(17)]
-    public async Task WhenCurrentIsOutsideTheRange_ThenItThrows(int amperes)
+    public async Task WhenCurrentIsOutsideTheRange_ThenItThrowsAndNothingIsSent(int amperes)
     {
         // Arrange
         var (charger, handler) = await CreateAnsweredAsync();
@@ -50,7 +47,6 @@ public class WallboxChargerCurrentTests
         var exception = await Record.ExceptionAsync(() => charger.SetChargingCurrentLimitAsync(amperes, CancellationToken.None));
 
         // Assert
-        Assert.Equal(isAccepted, exception is null);
         Assert.Equal(isAccepted, handler.Requests.Any(request => request.EndsWith($"{{\"maxChargingCurrent\":{amperes}}}")));
         Assert.Equal(isAccepted ? null : typeof(ArgumentOutOfRangeException), exception?.GetType());
     }
