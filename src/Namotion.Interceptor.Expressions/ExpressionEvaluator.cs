@@ -26,6 +26,9 @@ internal static class ExpressionEvaluator
                 return ExpressionValue.FromValue(
                     Evaluate(negation.Operand, ref context).Value is { } value ? ExpressionArithmetic.Negate(value) : null);
 
+            case CoalesceNode or FunctionNode:
+                return EvaluateOperand(node, ref context, out _);
+
             default:
                 return ExpressionValue.FromBoolean(EvaluateTruth(node, ref context));
         }
@@ -48,6 +51,68 @@ internal static class ExpressionEvaluator
 
         return ExpressionValue.FromValue(ExpressionArithmetic.Apply(node.Operator, left, right));
     }
+
+    // Gives the literal the value comes from, also through '??' and min or max, so that a comparison uses the conversions
+    // of the literal done once at parsing, as in "T > B ?? '2024-01-01'"; null for a value that comes from no literal.
+    private static ExpressionValue EvaluateOperand<TContext>(ExpressionNode node, ref TContext context, out LiteralNode? literal)
+        where TContext : struct, IExpressionContext
+    {
+        switch (node)
+        {
+            case LiteralNode literalNode:
+                literal = literalNode;
+                return ExpressionValue.FromValue(literalNode.Value);
+
+            case CoalesceNode coalesce:
+                // The right side is not read when the left one has a value.
+                var left = EvaluateOperand(coalesce.Left, ref context, out literal);
+                return left.IsMissing ? EvaluateOperand(coalesce.Right, ref context, out literal) : left;
+
+            case FunctionNode function:
+                return EvaluateFunction(function, ref context, out literal);
+
+            default:
+                literal = null;
+                return Evaluate(node, ref context);
+        }
+    }
+
+    // Each argument is compared with the value chosen so far, so a tie keeps the earlier argument. A missing argument or a
+    // pair without an order makes the result missing, and the later arguments are not read.
+    private static ExpressionValue EvaluateFunction<TContext>(FunctionNode node, ref TContext context, out LiteralNode? literal)
+        where TContext : struct, IExpressionContext
+    {
+        var arguments = node.Arguments;
+        var chosen = EvaluateOperand(arguments[0], ref context, out literal);
+        if (chosen.Value is not { } chosenValue)
+        {
+            literal = null;
+            return ExpressionValue.Missing;
+        }
+
+        var isMaximum = node.Function == ExpressionFunction.Maximum;
+        for (var index = 1; index < arguments.Length; index++)
+        {
+            var candidate = EvaluateOperand(arguments[index], ref context, out var candidateLiteral);
+            if (candidate.Value is not { } candidateValue ||
+                ExpressionComparer.Compare(candidateValue, GetConverted(candidateLiteral), chosenValue, GetConverted(literal), isEquality: false) is not { } order)
+            {
+                literal = null;
+                return ExpressionValue.Missing;
+            }
+
+            if (isMaximum ? order > 0 : order < 0)
+            {
+                chosen = candidate;
+                chosenValue = candidateValue;
+                literal = candidateLiteral;
+            }
+        }
+
+        return chosen;
+    }
+
+    private static ConvertedLiteral GetConverted(LiteralNode? literal) => literal?.Converted ?? default;
 
     /// <summary>Evaluates a node as a condition: true, false, or null for unknown.</summary>
     public static bool? EvaluateTruth<TContext>(ExpressionNode node, ref TContext context)
@@ -136,14 +201,14 @@ internal static class ExpressionEvaluator
             return CompareWithMissing(node.Operator, node.Left, ref context);
         }
 
-        var left = Evaluate(node.Left, ref context).Value;
-        var right = Evaluate(node.Right, ref context).Value;
+        var left = EvaluateOperand(node.Left, ref context, out var leftLiteral).Value;
+        var right = EvaluateOperand(node.Right, ref context, out var rightLiteral).Value;
         if (left is null || right is null)
         {
             return null;
         }
 
-        if (ExpressionComparer.Compare(left, node.LeftLiteral, right, node.RightLiteral, node.IsEquality) is not { } order)
+        if (ExpressionComparer.Compare(left, GetConverted(leftLiteral), right, GetConverted(rightLiteral), node.IsEquality) is not { } order)
         {
             return null;
         }

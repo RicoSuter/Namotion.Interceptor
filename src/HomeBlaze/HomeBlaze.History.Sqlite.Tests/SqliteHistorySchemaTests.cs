@@ -295,6 +295,61 @@ public sealed class SqliteHistorySchemaTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenRetentionDeletedAPartitionAndALateSampleRecreatesIt_ThenThePathIsInternedInTheNewFile()
+    {
+        // Arrange - the store remembers the ids each open partition interned; the deleted file's must not
+        // carry over to the file that replaces it.
+        var now = Base;
+        using var core = new SqliteHistoryStore(priority: 50, databaseDirectory: _directory,
+            PartitionInterval.Weekly, TimeSpan.FromDays(8), maxJsonSize: 8192, getUtcNow: () => now);
+        core.Record("/a/Value", Base, 1d, typeof(double));
+        core.Record("/a/Value", Base.AddDays(18), 2d, typeof(double));
+        now = Base.AddDays(20);
+        await core.FlushAsync(CancellationToken.None);
+        core.Sweep();
+
+        var partition = Path.Combine(_directory, SqlitePartition.PartitionKey(Base, PartitionInterval.Weekly) + ".db");
+        Assert.False(File.Exists(partition));
+
+        // Act
+        core.Record("/a/Value", Base.AddSeconds(1), 3d, typeof(double));
+        await core.FlushAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(1, Scalar(partition, "SELECT COUNT(*) FROM history_paths WHERE path = '/a/Value';"));
+    }
+
+    [Fact]
+    public async Task WhenOneFlushInterleavesSamplesOfTwoPartitions_ThenEachFileInternsItsOwnPathsAndKeepsArrivalOrder()
+    {
+        // Arrange - Base and Base + 10 days fall into different weeks.
+        var laterWeek = Base.AddDays(10);
+        using var core = NewCore(Base.AddDays(20), maxAgeSeconds: 60 * 60 * 24 * 365);
+        core.Record("/a/Value", Base, 1d, typeof(double));
+        core.Record("/b/Value", laterWeek, 10d, typeof(double));
+        core.Record("/a/Value", laterWeek, 2d, typeof(double));
+        core.Record("/b/Value", Base, 20d, typeof(double));
+        core.Record("/a/Value", Base, 3d, typeof(double)); // same instant as the first sample, arrives later
+
+        // Act
+        await core.FlushAsync(CancellationToken.None);
+
+        // Assert
+        foreach (var start in new[] { Base, laterWeek })
+        {
+            var partition = Path.Combine(_directory, SqlitePartition.PartitionKey(start, PartitionInterval.Weekly) + ".db");
+            Assert.Equal(2, Scalar(partition, "SELECT COUNT(*) FROM paths;"));
+        }
+
+        Assert.Equal(
+            new double?[] { 3, 2 },
+            core.Query(new HistoryQuery("/a/Value", Base, laterWeek.AddSeconds(1))).Points.Select(point => point.Number).ToArray());
+        Assert.Equal(
+            new double?[] { 20, 10 },
+            core.Query(new HistoryQuery("/b/Value", Base, laterWeek.AddSeconds(1))).Points.Select(point => point.Number).ToArray());
+    }
+
+    [Fact]
     public async Task WhenAPropertyChangesType_ThenTheStoredColumnKindFollowsIt()
     {
         // Arrange - the interned row carries the column kind that path_meta used to, and a read routes

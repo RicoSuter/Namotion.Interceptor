@@ -56,7 +56,8 @@ internal sealed class HostedSunSpecDevice : IAsyncDisposable
             HostAddress = "127.0.0.1",
             Port = port,
             MinimumPollingInterval = TestPollingInterval,
-            PollingInterval = TestPollingInterval
+            PollingInterval = TestPollingInterval,
+            ConnectRequestDelay = TimeSpan.Zero
         };
         configure?.Invoke(device);
 

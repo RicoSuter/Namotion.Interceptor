@@ -47,7 +47,7 @@ public class PlaywrightFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         // Start the test server with Kestrel. It learns the test subjects and the widget before it loads anything.
-        _factory = new WebTestingHostFactory<App>([typeof(ControlsTestSubject), typeof(ControlsTestWidget), typeof(HistoryValuesSubject), typeof(LiveValuesSubject), typeof(LiveGridSubject), typeof(LiveGridWidget)]);
+        _factory = new WebTestingHostFactory<App>([typeof(ControlsTestSubject), typeof(ControlsTestWidget), typeof(HistoryValuesSubject), typeof(LiveValuesSubject), typeof(LiveGridSubject), typeof(LiveGridWidget), typeof(NestedConfigurationSubject), typeof(NestedConfigurationChild), typeof(ChildListSubject), typeof(DiscoverableTestSubject), typeof(DiscoverableTestEditComponent), typeof(DiscoverableTestDiscovery), typeof(SecretConfigurableSubject)]);
         // Accessing the address starts the server
         var address = _factory.ServerAddress;
         Console.WriteLine($"Test server started at: {address}");
@@ -207,6 +207,14 @@ public class PlaywrightFixture : IAsyncLifetime
     /// </summary>
     public Task<StoredSubject<HomeBlaze.Automation.Automation>> AddStoredAutomationAsync(Action<HomeBlaze.Automation.Automation> configure) =>
         AddStoredSubjectAsync($"Automation{Guid.NewGuid():N}", configure);
+
+    /// <summary>
+    /// Stores a new subject of the given type under a new name, configured before it is stored, as a JSON file of the root
+    /// storage, as the create dialog does. A subject that is a hosted service starts once it is in the graph.
+    /// </summary>
+    public Task<StoredSubject<T>> AddStoredSubjectAsync<T>(Action<T> configure)
+        where T : IInterceptorSubject =>
+        AddStoredSubjectAsync($"{typeof(T).Name}{Guid.NewGuid():N}", configure);
 
     private async Task<StoredSubject<T>> AddStoredSubjectAsync<T>(string name, Action<T>? configure)
         where T : IInterceptorSubject

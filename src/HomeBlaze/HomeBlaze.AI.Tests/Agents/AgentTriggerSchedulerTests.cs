@@ -157,4 +157,27 @@ public class AgentTriggerSchedulerTests
         Assert.Null(scheduler.PauseReason);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => loop);
     }
+
+    [Fact]
+    public async Task WhenTheConfigurationPauseIsCleared_ThenThePauseIsLiftedAndAPendingRunRuns()
+    {
+        // Arrange
+        var reasons = new ConcurrentQueue<string>();
+        var scheduler = new AgentTriggerScheduler(TimeProvider.System, pollInterval: null, TimeSpan.Zero,
+            (reason, _) => { reasons.Enqueue(reason); return Task.CompletedTask; });
+        using var cancellation = new CancellationTokenSource();
+        var loop = scheduler.RunAsync(cancellation.Token);
+        scheduler.ReportFailure(new AgentTurnException(AgentFailureKind.Configuration, "Set the API key."));
+        scheduler.RequestRun("change");
+
+        // Act
+        scheduler.ClearConfigurationPause();
+        await AsyncTestHelpers.WaitUntilAsync(() => reasons.Count == 1);
+        await cancellation.CancelAsync();
+
+        // Assert
+        Assert.Null(scheduler.PauseReason);
+        Assert.Equal("change", Assert.Single(reasons));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => loop);
+    }
 }

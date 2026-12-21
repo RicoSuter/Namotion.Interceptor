@@ -1,0 +1,131 @@
+﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Namotion.Devices.Nut.Tests")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace Namotion.Devices.Nut
+{
+    [HomeBlaze.Abstractions.Attributes.SubjectIcon("BatteryChargingFull")]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.Category("Energy")]
+    [System.ComponentModel.Description("Network UPS Tools server with the UPS it monitors, read only")]
+    [System.ComponentModel.DisplayName("NUT Server")]
+    public class NutServer : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.IHubDevice, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkHost, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public const string DefaultName = "NUT Server";
+        public const int DefaultPollingIntervalSeconds = 10;
+        public const int DefaultPort = 3493;
+        public const int DefaultRetryIntervalSeconds = 30;
+        public const int MaximumIntervalSeconds = 3600;
+        public const int MinimumIntervalSeconds = 1;
+        public NutServer(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.Nut.NutServer> logger) { }
+        [HomeBlaze.Abstractions.Attributes.State(Position=120)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public int DeviceCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=960)]
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.Nut.NutUps> Devices { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? HostAddress { get; set; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? IconColor { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
+        public bool IsConnected { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=950)]
+        public System.DateTimeOffset? LastUpdated { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string Name { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan PollingInterval { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public int Port { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan RetryInterval { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
+        public HomeBlaze.Abstractions.ServiceStatus Status { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public string? StatusMessage { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected override System.Threading.Tasks.Task ExecuteAsync(System.Threading.CancellationToken stoppingToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public static class NutServiceCollectionExtensions
+    {
+        public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddNutServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Namotion.Devices.Nut.NutServer>? configure = null, System.Func<System.IServiceProvider, Namotion.Interceptor.IInterceptorSubjectContext>? contextResolver = null) { }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class NutUps : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.Devices.Energy.IUninterruptiblePowerSupply, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Sensors.IPowerSensor, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public NutUps(string name) { }
+        [HomeBlaze.Abstractions.Attributes.State(Position=358)]
+        public string? Alarm { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=349, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.VoltAmpere)]
+        public decimal? ApparentPower { get; }
+        public string? AvailableSoftwareUpdate { get; }
+        public decimal? BatteryLevel { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=354, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Volt)]
+        public decimal? BatteryVoltage { get; }
+        public string? Description { get; }
+        public string? HardwareRevision { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? IconColor { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=359, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Hertz)]
+        public decimal? InputFrequency { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=352, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Volt)]
+        public decimal? InputVoltage { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
+        public bool? IsBatteryLow { get; }
+        public bool? IsBatteryReplacementNeeded { get; }
+        public bool IsConnected { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=355)]
+        public bool? IsOnline { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=356)]
+        public bool? IsOverloaded { get; }
+        public bool? IsRunningOnBattery { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=950)]
+        public System.DateTimeOffset? LastUpdated { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=348, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
+        public decimal? Load { get; }
+        public string? Manufacturer { get; }
+        public string? Model { get; }
+        public string Name { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=351, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.VoltAmpere)]
+        public decimal? NominalApparentPower { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=350, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
+        public decimal? NominalPower { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=360, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Hertz)]
+        public decimal? OutputFrequency { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=353, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Volt)]
+        public decimal? OutputVoltage { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsEstimated=true)]
+        public decimal? Power { get; }
+        public string? ProductCode { get; }
+        public System.TimeSpan? RemainingBatteryRuntime { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=361)]
+        public string? SelfTestResult { get; }
+        public string? SerialNumber { get; }
+        public string? SoftwareVersion { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=357)]
+        public string? StatusFlags { get; }
+        public decimal? Temperature { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        public decimal? TotalConsumedEnergy { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+}

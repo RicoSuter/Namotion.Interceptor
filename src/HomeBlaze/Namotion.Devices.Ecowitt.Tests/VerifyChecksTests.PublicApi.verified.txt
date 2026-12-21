@@ -12,6 +12,18 @@ namespace Namotion.Devices.Ecowitt
         public System.Threading.Tasks.Task<Namotion.Devices.Ecowitt.Models.EcowittSensorInfo[]> GetSensorsInfoAsync(System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task<Namotion.Devices.Ecowitt.Models.EcowittVersionInfo> GetVersionAsync(System.Threading.CancellationToken cancellationToken) { }
     }
+    public sealed class EcowittDiscoveredGateway : HomeBlaze.Abstractions.Discovery.IDiscoveryResult, HomeBlaze.Abstractions.Discovery.IDiscoveryResult<Namotion.Devices.Ecowitt.EcowittGateway>, System.IEquatable<Namotion.Devices.Ecowitt.EcowittDiscoveredGateway>
+    {
+        public EcowittDiscoveredGateway(string MacAddress, string HostAddress, string? DeviceName, string? FirmwareVersion) { }
+        public string? Detail { get; }
+        public string? DeviceName { get; init; }
+        public string DisplayName { get; }
+        public string? FirmwareVersion { get; init; }
+        public string HostAddress { get; init; }
+        public string Key { get; }
+        public string MacAddress { get; init; }
+        public bool Matches(Namotion.Devices.Ecowitt.EcowittGateway subject) { }
+    }
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("Cloud")]
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Category("Climate")]
@@ -119,6 +131,12 @@ namespace Namotion.Devices.Ecowitt
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
+    public sealed class EcowittGatewayDiscovery : HomeBlaze.Abstractions.Discovery.SubjectDiscovery<Namotion.Devices.Ecowitt.EcowittGateway, Namotion.Devices.Ecowitt.EcowittDiscoveredGateway>
+    {
+        public EcowittGatewayDiscovery(HomeBlaze.Abstractions.Discovery.IUdpDiscovery udpDiscovery) { }
+        [System.Runtime.CompilerServices.AsyncIteratorStateMachine(typeof(Namotion.Devices.Ecowitt.EcowittGatewayDiscovery.<DiscoverAsync>d__5))]
+        protected override System.Collections.Generic.IAsyncEnumerable<Namotion.Devices.Ecowitt.EcowittDiscoveredGateway> DiscoverAsync([System.Runtime.CompilerServices.EnumeratorCancellation] System.Threading.CancellationToken cancellationToken) { }
+    }
     public static class EcowittServiceCollectionExtensions
     {
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddEcowittGateway(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Namotion.Devices.Ecowitt.EcowittGateway>? configure = null, System.Func<System.IServiceProvider, Namotion.Interceptor.IInterceptorSubjectContext>? contextResolver = null) { }
@@ -168,7 +186,7 @@ namespace Namotion.Devices.Ecowitt.Models
     {
         public EcowittLeakData() { }
         public int Channel { get; set; }
-        public bool IsLeaking { get; set; }
+        public bool? IsLeaking { get; set; }
     }
     public class EcowittLightningData
     {
@@ -211,7 +229,6 @@ namespace Namotion.Devices.Ecowitt.Models
         public decimal? Humidity { get; set; }
         public decimal? Illuminance { get; set; }
         public decimal? MaxDailyGust { get; set; }
-        public decimal? SolarRadiation { get; set; }
         public decimal? Temperature { get; set; }
         public decimal? UvIndex { get; set; }
         public decimal? VaporPressureDeficit { get; set; }
@@ -299,14 +316,13 @@ namespace Namotion.Devices.Ecowitt.Sensors
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class EcowittCo2Sensor : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IHumiditySensor, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class EcowittCo2Sensor : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.ICarbonDioxideSensor, HomeBlaze.Abstractions.Sensors.IHumiditySensor, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public EcowittCo2Sensor(int channel) { }
+        public decimal? CarbonDioxide { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=400, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.PartsPerMillion)]
+        public decimal? CarbonDioxideDailyAverage { get; }
         public int Channel { get; }
-        [HomeBlaze.Abstractions.Attributes.State]
-        public decimal? Co2 { get; }
-        [HomeBlaze.Abstractions.Attributes.State]
-        public decimal? Co2Avg24h { get; }
         [HomeBlaze.Abstractions.Attributes.State(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         public decimal? Humidity { get; }
         public string? IconColor { get; }
@@ -381,7 +397,7 @@ namespace Namotion.Devices.Ecowitt.Sensors
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class EcowittLeakSensor : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class EcowittLeakSensor : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IWaterLeakSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public EcowittLeakSensor(int channel) { }
         public int Channel { get; }
@@ -389,8 +405,7 @@ namespace Namotion.Devices.Ecowitt.Sensors
         public string? IconColor { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string IconName { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
-        public bool? IsLeaking { get; }
+        public bool? IsLeakDetected { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public System.DateTimeOffset? LastUpdated { get; }
         [HomeBlaze.Abstractions.Attributes.State]
@@ -456,9 +471,6 @@ namespace Namotion.Devices.Ecowitt.Sensors
         [System.ComponentModel.Category("Wind")]
         public decimal? MaxDailyGust { get; }
         [HomeBlaze.Abstractions.Attributes.State]
-        [System.ComponentModel.Category("Sun")]
-        public decimal? SolarRadiation { get; }
-        [HomeBlaze.Abstractions.Attributes.State]
         public System.Collections.Generic.Dictionary<string, Namotion.Devices.Ecowitt.Sensors.EcowittSensor> Sources { get; }
         [HomeBlaze.Abstractions.Attributes.State(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DegreeCelsius)]
         public decimal? Temperature { get; }
@@ -487,7 +499,7 @@ namespace Namotion.Devices.Ecowitt.Sensors
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class EcowittPm25Sensor : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class EcowittPm25Sensor : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IPm25Sensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public EcowittPm25Sensor(int channel) { }
         public int Channel { get; }
@@ -496,10 +508,9 @@ namespace Namotion.Devices.Ecowitt.Sensors
         public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public System.DateTimeOffset? LastUpdated { get; }
-        [HomeBlaze.Abstractions.Attributes.State]
         public decimal? Pm25 { get; }
-        [HomeBlaze.Abstractions.Attributes.State]
-        public decimal? Pm25Avg24h { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=400, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.MicrogramPerCubicMeter)]
+        public decimal? Pm25DailyAverage { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public System.Collections.Generic.Dictionary<string, Namotion.Devices.Ecowitt.Sensors.EcowittSensor> Sources { get; }
         [Namotion.Interceptor.Attributes.Derived]
@@ -571,6 +582,8 @@ namespace Namotion.Devices.Ecowitt.Sensors
         public string IconColor { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string IconName { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public bool? IsBatteryLow { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
         public bool IsOnline { get; }
         [HomeBlaze.Abstractions.Attributes.State]

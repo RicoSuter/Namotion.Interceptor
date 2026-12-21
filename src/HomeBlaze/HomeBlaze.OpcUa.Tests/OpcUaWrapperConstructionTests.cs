@@ -18,16 +18,16 @@ public class OpcUaWrapperConstructionTests
             .AddSingleton(testHost.PathResolver)
             .BuildServiceProvider();
 
-        var factory = new SubjectFactory(services);
+        var factory = new SubjectFactory(services, new ConfigurableSubjectSerializer(new TypeProvider(), services));
 
         // Act
         var client = factory.CreateSubject<OpcUaClient>();
         var server = factory.CreateSubject<OpcUaServer>();
 
         // Assert
-        // Both wrappers take the diagnostics poll interval as a constructor argument the application
-        // never passes, and ActivatorUtilities fills a parameter it can find no service for only when
-        // that parameter has a default. Reaching a constructed wrapper at all is what this pins.
+        // The server takes the root load wait timeout as a constructor argument the application never
+        // passes, and ActivatorUtilities fills a parameter it can find no service for only when that
+        // parameter has a default. Reaching a constructed wrapper at all is what this pins.
         Assert.Equal(ServiceStatus.Stopped, client.Status);
         Assert.Equal(ServiceStatus.Stopped, server.Status);
     }

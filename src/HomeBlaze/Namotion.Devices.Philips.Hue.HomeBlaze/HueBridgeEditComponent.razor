@@ -6,6 +6,14 @@
                   Label="Bridge ID"
                   Immediate="true" />
 
+    <MudTextField @bind-Value="_hostAddress" @bind-Value:after="OnFieldChanged"
+                  Label="Host Address (IP or hostname)"
+                  HelperText="Optional, tried before searching for the bridge"
+                  Error="@(HostAddressError is not null)"
+                  ErrorText="@HostAddressError"
+                  Immediate="true"
+                  Class="mt-4" />
+
     <MudTextField @bind-Value="_appKey" @bind-Value:after="OnFieldChanged"
                   Label="App Key"
                   Required="true"
@@ -47,20 +55,28 @@
     private HueBridge? BridgeSubject => Subject as HueBridge;
 
     private string? _bridgeId;
+    private string? _hostAddress;
     private string? _appKey;
     private int _pollingIntervalSeconds = HueBridge.DefaultPollingIntervalSeconds;
     private int _retryIntervalSeconds = HueBridge.DefaultRetryIntervalSeconds;
 
     private string? _originalBridgeId;
+    private string? _originalHostAddress;
     private string? _originalAppKey;
     private int _originalPollingIntervalSeconds = HueBridge.DefaultPollingIntervalSeconds;
     private int _originalRetryIntervalSeconds = HueBridge.DefaultRetryIntervalSeconds;
 
+    private string? NormalizedHostAddress => string.IsNullOrWhiteSpace(_hostAddress) ? null : _hostAddress.Trim();
+
+    private string? HostAddressError => HueBridge.ValidateHostAddress(_hostAddress);
+
     public bool IsValid => !string.IsNullOrWhiteSpace(_appKey) &&
+                           HostAddressError is null &&
                            _pollingIntervalSeconds is >= HueBridge.MinimumIntervalSeconds and <= HueBridge.MaximumIntervalSeconds &&
                            _retryIntervalSeconds is >= HueBridge.MinimumIntervalSeconds and <= HueBridge.MaximumIntervalSeconds;
 
     public bool IsDirty => _bridgeId != _originalBridgeId ||
+                           NormalizedHostAddress != _originalHostAddress ||
                            _appKey != _originalAppKey ||
                            _pollingIntervalSeconds != _originalPollingIntervalSeconds ||
                            _retryIntervalSeconds != _originalRetryIntervalSeconds;
@@ -73,12 +89,14 @@
         if (BridgeSubject != null)
         {
             _bridgeId = BridgeSubject.BridgeId;
+            _hostAddress = BridgeSubject.HostAddress;
             _appKey = BridgeSubject.AppKey;
             _pollingIntervalSeconds = LoadInterval(BridgeSubject.PollingInterval, HueBridge.DefaultPollingIntervalSeconds);
             _retryIntervalSeconds = LoadInterval(BridgeSubject.RetryInterval, HueBridge.DefaultRetryIntervalSeconds);
         }
 
         _originalBridgeId = _bridgeId;
+        _originalHostAddress = NormalizedHostAddress;
         _originalAppKey = _appKey;
         _originalPollingIntervalSeconds = _pollingIntervalSeconds;
         _originalRetryIntervalSeconds = _retryIntervalSeconds;
@@ -97,12 +115,15 @@
     {
         if (BridgeSubject != null && IsValid)
         {
+            _hostAddress = NormalizedHostAddress;
             BridgeSubject.BridgeId = _bridgeId;
+            BridgeSubject.HostAddress = _hostAddress;
             BridgeSubject.AppKey = _appKey;
             BridgeSubject.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
             BridgeSubject.RetryInterval = TimeSpan.FromSeconds(_retryIntervalSeconds);
 
             _originalBridgeId = _bridgeId;
+            _originalHostAddress = _hostAddress;
             _originalAppKey = _appKey;
             _originalPollingIntervalSeconds = _pollingIntervalSeconds;
             _originalRetryIntervalSeconds = _retryIntervalSeconds;

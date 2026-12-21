@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using HomeBlaze.Abstractions.Common;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Blazor;
 using Xunit;
@@ -254,7 +255,7 @@ public class PropertyHistoryStateTimelineTests
     }
 
     [Fact]
-    public void WhenPropertyIsBooleanOrEnumOrString_ThenItIsDiscreteWithoutTheAttribute()
+    public void WhenPropertyTypeVaries_ThenDiscretenessFollowsTheTypeAndTheAttribute()
     {
         // Act & Assert
         Assert.True(PropertyHistoryChartModel.IsDiscrete(typeof(bool?), isDiscreteState: false));
@@ -262,6 +263,7 @@ public class PropertyHistoryStateTimelineTests
         Assert.True(PropertyHistoryChartModel.IsDiscrete(typeof(DayOfWeek), isDiscreteState: false));
         Assert.False(PropertyHistoryChartModel.IsDiscrete(typeof(double), isDiscreteState: false));
         Assert.True(PropertyHistoryChartModel.IsDiscrete(typeof(double), isDiscreteState: true));
+        Assert.False(PropertyHistoryChartModel.IsDiscrete(typeof(GeoCoordinate?), isDiscreteState: true));
     }
 
     [Fact]
@@ -272,7 +274,7 @@ public class PropertyHistoryStateTimelineTests
 
         // Act
         var result = PropertyHistoryChartModel.GateAggregations(
-            ValueColumn.Long, isCumulative: false, union, isDiscrete: true);
+            ValueColumn.Long, isCumulative: false, HomeBlaze.Abstractions.Attributes.StateUnit.Default, union, isDiscrete: true);
 
         // Assert
         Assert.Equal(

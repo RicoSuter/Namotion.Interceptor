@@ -27,5 +27,3 @@ public sealed class CapturingLoggerProvider : ILoggerProvider
             => entries.Enqueue(new CapturedLogEntry(logLevel, exception));
     }
 }
-
-public sealed record CapturedLogEntry(LogLevel Level, Exception? Exception);

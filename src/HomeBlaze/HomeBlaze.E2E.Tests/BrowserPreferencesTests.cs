@@ -159,9 +159,12 @@ public class BrowserPreferencesTests
         var page = await OpenAsync();
         await page.OpenTimeZoneMenuAsync();
         await page.TimeZoneSearch().FillAsync("Berlin");
-        await page.Locator(".mud-popover-open .mud-list-item")
-            .Filter(new() { HasTextRegex = new Regex(@"^Europe/Berlin \(") })
-            .ClickAsync();
+
+        // The circuit filters the list down to the automatic entry and Berlin. Clicked before that render arrives, the
+        // entry of the full list is replaced under the pointer, and the click closes the menu without picking the zone.
+        var entries = page.Locator(".mud-popover-open .mud-list-item");
+        await Assertions.Expect(entries).ToHaveCountAsync(2, new() { Timeout = PageLoadTimeout });
+        await entries.Filter(new() { HasTextRegex = new Regex(@"^Europe/Berlin \(") }).ClickAsync();
 
         // The value as JavaScript encodes it.
         await WaitForCookieAsync(page, $"{TimeZoneCookie}=Europe%2FBerlin");

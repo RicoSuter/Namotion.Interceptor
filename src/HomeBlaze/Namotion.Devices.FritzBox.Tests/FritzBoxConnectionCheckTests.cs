@@ -1,5 +1,6 @@
 using Namotion.Devices.FritzBox.Client;
 using Namotion.Devices.FritzBox.Tests.Testing;
+using Namotion.Devices.Networking;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
@@ -134,5 +135,5 @@ public class FritzBoxConnectionCheckTests
     }
 
     private static FritzBoxConnectionOptions Options(FakeFritzBox fake, string password) =>
-        new("127.0.0.1", fake.Username, password, null) { DescriptionPort = fake.HttpPort };
+        new("127.0.0.1", fake.Username, password, null) { DescriptionPort = fake.HttpPort, RequestTimeout = TestTimeouts.Default };
 }

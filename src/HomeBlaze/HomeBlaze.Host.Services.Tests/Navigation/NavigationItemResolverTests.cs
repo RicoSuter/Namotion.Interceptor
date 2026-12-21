@@ -1,7 +1,7 @@
+using System.ComponentModel;
 using System.Collections.Immutable;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.Pages;
 using HomeBlaze.Host.Services.Navigation;
@@ -41,13 +41,13 @@ public class NavigationItemResolverTests
 
         _resolver = new NavigationItemResolver(
             _componentRegistry,
-            new SubjectPathResolver(() => _root),
+            new SubjectPathResolver(_context, () => _root),
             _timeProvider);
     }
 
     // A resolver for a tree whose root is a folder, which has an order of its own, unlike the default root.
     private NavigationItemResolver CreateResolver(IInterceptorSubject root)
-        => new(_componentRegistry, new SubjectPathResolver(() => root), _timeProvider);
+        => new(_componentRegistry, new SubjectPathResolver(_context, () => root), _timeProvider);
 
     private NavigationTestFolder CreateFolder(
         Dictionary<string, IInterceptorSubject> children, ImmutableArray<string> childOrder = default)
@@ -372,7 +372,7 @@ public class NavigationItemResolverTests
     }
 
     [Fact]
-    public void WhenAChildIsExcludedFromTheUserInterface_ThenNavigationLeavesItOutWithWhatItHolds()
+    public void WhenAChildIsNotBrowsable_ThenNavigationLeavesItOutWithWhatItHolds()
     {
         // Arrange
         var root = CreateFolder(new()
@@ -494,7 +494,7 @@ public class NavigationTestTopBarFolderPageComponent
 }
 
 [InterceptorSubject]
-[ExcludeFrom(ExclusionTarget.UserInterface)]
+[Browsable(false)]
 public partial class NavigationTestHiddenPage
 {
 }

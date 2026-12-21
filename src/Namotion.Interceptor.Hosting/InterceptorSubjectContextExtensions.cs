@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Namotion.Interceptor.Hosting.Handler;
 using Namotion.Interceptor.Tracking;
 
 namespace Namotion.Interceptor.Hosting;

@@ -1,0 +1,5 @@
+{
+  "$type": "HomeBlaze.AI.ClaudeCli.ClaudeCliProvider",
+  "name": "Result Agent CLI",
+  "cliPath": "claude-not-configured"
+}

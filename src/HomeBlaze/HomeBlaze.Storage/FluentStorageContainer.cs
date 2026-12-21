@@ -14,6 +14,7 @@ using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Metadata;
+using HomeBlaze.Storage.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -71,6 +72,9 @@ public partial class FluentStorageContainer :
     // only what it read, so its item never touches the index or the client of a later connection.
     private volatile StorageConnection? _connection;
 
+    // Stateless, so a race of two first uses only creates an equal second instance.
+    private SecretPageConverter? _pageConverter;
+
     internal StorageConnection Connection => _connection is { IsEnded: false } connection
         ? connection
         : throw new StorageRefusedException("Storage not connected");
@@ -80,6 +84,10 @@ public partial class FluentStorageContainer :
 
     /// <summary>Applies and writes the metadata of this storage.</summary>
     internal StorageMetadataStore MetadataStore { get; }
+
+    /// <summary>Converts the plaintext secrets of a page. Created on first use, which needs the <see cref="MarkdownContentParser"/> service.</summary>
+    internal SecretPageConverter PageConverter
+        => _pageConverter ??= new SecretPageConverter(_serializer, _serviceProvider.GetRequiredService<MarkdownContentParser>().FindType);
 
     /// <summary>Wraps the storage client when the storage connects.</summary>
     internal Func<IStore, IStore>? ClientDecorator { get; set; }
@@ -573,7 +581,23 @@ public partial class FluentStorageContainer :
                 if (fileSubject is not IConfigurable || fileSubject is IStorageFile || entry is null)
                     return;
 
-                await WriteAndRecordAsync(connection, entry, Encoding.UTF8.GetBytes(_serializer.Serialize(fileSubject)), token);
+                var json = _serializer.Serialize(fileSubject);
+                var bytes = Encoding.UTF8.GetBytes(json);
+                // No applied keys: the instance holds what is written, and the serializer drops null and unknown keys.
+                // The policy compares the file subject only, so a nested subject that can need recreating is applied
+                // from the file again, which creates the nested subjects anew as a hand edit does.
+                var isNestedRecreatable = subject != fileSubject && ConfigurationUpdatePolicy.HasRecreateOnChangeProperties(subject.GetType());
+                if (!isNestedRecreatable &&
+                    ConfigurationUpdatePolicy.CanUpdateInPlace(
+                        fileSubject.GetType(), json, entry.AppliedConfiguration, null, ConfigurationNaming.JsonProperty))
+                {
+                    await WriteAndRecordAsync(connection, entry, bytes, token);
+                }
+                else
+                {
+                    await WriteForRecreationAsync(connection, entry, bytes, token);
+                }
+
                 isWritten = true;
 
                 _logger?.LogDebug("Saved subject to storage: {Path}", entry.Path);
@@ -653,6 +677,11 @@ public partial class FluentStorageContainer :
         await WriteAsync(connection, entry.Path, content, cancellationToken);
 
         entry.Hash = StorageHash.Compute(content);
+        if (entry.Subject is IConfigurable && StoragePath.IsJson(entry.Path))
+        {
+            entry.AppliedConfiguration = Encoding.UTF8.GetString(content);
+        }
+
         try
         {
             entry.Version = await connection.Reconciler.GetVersionAsync(entry.Path, cancellationToken);
@@ -663,6 +692,37 @@ public partial class FluentStorageContainer :
             // compares the file by its hash and finds what was written.
             entry.Version = default;
             _logger?.LogDebug(exception, "Failed to read the version of the written file: {Path}", entry.Path);
+        }
+    }
+
+    // Writes the file as anyone else would and applies it as a hand edit: the reload creates the subject again, or a
+    // nested subject anew inside the file subject that takes the configuration in place. Called on the worker.
+    private async Task WriteForRecreationAsync(
+        StorageConnection connection, StorageEntry entry, byte[] content, CancellationToken cancellationToken)
+    {
+        // Recorded again only once the subject was replaced: whatever fails or is given up in between, the next
+        // pass then loads the file again, as for WriteBlobCoreAsync.
+        entry.Version = default;
+        entry.Hash = null;
+
+        await WriteAsync(connection, entry.Path, content, cancellationToken);
+
+        var leavesWorkForPass = true;
+        try
+        {
+            leavesWorkForPass = await connection.Reconciler.RefreshWrittenAsync(entry, content, cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The configuration is written, so the caller gets no failure.
+            _logger?.LogWarning(exception, "Failed to recreate the subject after writing: {Path}", entry.Path);
+        }
+        finally
+        {
+            if (leavesWorkForPass)
+            {
+                connection.NotifyChanged(entry.Path);
+            }
         }
     }
 
@@ -731,33 +791,74 @@ public partial class FluentStorageContainer :
         return await Connection.Client.OpenRead(path, cancellationToken);
     }
 
-    /// <summary>
-    /// IStorageContainer - Writes a blob to storage and refreshes the subject of the file.
-    /// </summary>
+    /// <inheritdoc />
     /// <remarks>
-    /// The content is held in memory while it is written. When the subject cannot be refreshed after the write,
-    /// the write still succeeds, and the next pass loads the file again.
+    /// Refreshes the subject of the file after the write. The content is held in memory while it is written. When the
+    /// subject cannot be refreshed after the write, the write still succeeds, and the next pass loads the file again.
     /// </remarks>
     public async Task WriteBlobAsync(string path, Stream content, CancellationToken cancellationToken)
     {
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, cancellationToken);
-        await WriteBlobCoreAsync(path, buffer.ToArray(), cancellationToken);
+        await WriteBlobUnconvertedAsync(path, ConvertSecrets(path, buffer.ToArray()), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Refreshes the subject of the file after the write. The content is copied. When the subject cannot be refreshed
+    /// after the write, the write still succeeds, and the next pass loads the file again.
+    /// </remarks>
+    public async Task WriteBlobAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
+        => await WriteBlobUnconvertedAsync(path, ConvertSecrets(path, content.ToArray()), cancellationToken);
+
+    /// <summary>
+    /// Replaces the plaintext secrets of a JSON file or a page by references, keeping the encoding and byte order mark.
+    /// Returns the given bytes when the file is neither, holds no plaintext secret or is not valid text in its encoding.
+    /// </summary>
+    private byte[] ConvertSecrets(string path, byte[] bytes)
+    {
+        if (!StorageReconciler.IsConvertible(path) ||
+            !TryDecodeExact(path, bytes, out var text, out var encoding, out var hasByteOrderMark))
+        {
+            return bytes;
+        }
+
+        return TryConvertSecrets(path, text, out var converted) ? StorageText.Encode(converted, encoding, hasByteOrderMark) : bytes;
     }
 
     /// <summary>
-    /// IStorageContainer - Writes a blob to storage and refreshes the subject of the file.
+    /// Decodes the content of a file whose plaintext secrets are converted, and returns whether encoding the text gives
+    /// the content back, which a converted write needs. Logs a warning when it does not.
     /// </summary>
-    /// <remarks>
-    /// The content is copied. When the subject cannot be refreshed after the write, the write still succeeds,
-    /// and the next pass loads the file again.
-    /// </remarks>
-    public Task WriteBlobAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
-        => WriteBlobCoreAsync(path, content.ToArray(), cancellationToken);
+    internal bool TryDecodeExact(string path, byte[] content, out string text, out Encoding encoding, out bool hasByteOrderMark)
+    {
+        text = StorageText.Decode(content, out encoding, out hasByteOrderMark);
+        if (StorageText.IsExact(text, content, encoding, hasByteOrderMark))
+        {
+            return true;
+        }
 
-    // The bytes belong to the write and are not changed by anyone else, because a write that was given up still
-    // reads them after the caller got its result, see TimeLimitedStore.
-    private async Task WriteBlobCoreAsync(string path, byte[] bytes, CancellationToken cancellationToken)
+        _logger?.LogWarning("{Path} is not valid text in its encoding, so its plaintext secrets are not moved to the secret store; save it as UTF-8.", path);
+        return false;
+    }
+
+    /// <summary>
+    /// Replaces the plaintext secrets of the text of a JSON file or, for any other path, a page by references. Returns
+    /// false, with <paramref name="converted"/> being <paramref name="text"/>, when it holds no plaintext secret.
+    /// </summary>
+    internal bool TryConvertSecrets(string path, string text, out string converted) => StoragePath.IsJson(path)
+        ? _serializer.TryConvertSecrets(text, ConfigurationNaming.JsonProperty, out converted)
+        : PageConverter.TryConvert(text, out converted);
+
+    /// <summary>
+    /// Writes a blob as it is and refreshes the subject of the file, for content whose secrets are already references,
+    /// such as a block write of a page.
+    /// </summary>
+    /// <param name="path">The path of the blob.</param>
+    /// <param name="bytes">The content, which nobody may change afterward: a write that was given up still reads it
+    /// after the caller got its result, see TimeLimitedStore.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    internal async Task WriteBlobUnconvertedAsync(string path, byte[] bytes, CancellationToken cancellationToken)
     {
         var connection = Connection;
         var relativePath = StoragePath.Normalize(path);
@@ -851,7 +952,7 @@ public partial class FluentStorageContainer :
     /// The path is null or leads to no subject, the values are no JSON object, or the write is refused; the message says why.
     /// </exception>
     [Operation(Title = "Set Metadata", Description = StorageMetadataMethods.SetMetadataDescription, Position = 3)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public Task SetMetadataAsync(string path, string? property, JsonElement values, CancellationToken cancellationToken)
         => StorageMetadataMethods.RunAsync(() => MetadataStore.SetMetadataAsync(path, property, values, cancellationToken));
 
@@ -864,7 +965,7 @@ public partial class FluentStorageContainer :
     /// takes it; none when <paramref name="path"/> is given and <see cref="MetadataSearch.ResolvePath"/> resolves it to no subject.
     /// </returns>
     [Query(Title = "Search Metadata", Description = StorageMetadataMethods.SearchMetadataDescription, Position = 6)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public MetadataSearchMatch[] SearchMetadata(string? tag, string? key, string? value, string? path)
     {
         var start = path is null ? this : MetadataSearch.ResolvePath(this, path);
@@ -873,7 +974,7 @@ public partial class FluentStorageContainer :
 
     /// <summary>Gets the names of the children of this storage in the order in which they are shown, for agents.</summary>
     [Query(Title = "Get Order", Description = StorageMetadataMethods.GetOrderDescription, Position = 4)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public string[] GetOrder() => ChildOrdering.GetShownNames(this);
 
     /// <summary>
@@ -882,16 +983,16 @@ public partial class FluentStorageContainer :
     /// </summary>
     /// <exception cref="ArgumentException">A name is refused, or the write is refused; the message says why.</exception>
     [Operation(Title = "Set Order", Description = StorageMetadataMethods.SetOrderDescription, Position = 5)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public Task SetOrderAsync(string[] names, CancellationToken cancellationToken)
         => StorageMetadataMethods.RunAsync(() => MetadataStoreExtensions.SetOrderAsync(this, names, cancellationToken));
 
     /// <summary>
-    /// Opens the create subject dialog to add a new subject to this storage.
+    /// Opens the create subject dialog to add new subjects to this storage.
     /// </summary>
-    [Operation(Title = "Create", Icon = "Add", Position = 1)]
+    [Operation(Title = "Create", Icon = "Add", Position = 1, RequiresUserInterface = true)]
     public Task CreateAsync([FromServices] ISubjectSetupService subjectSetupService, CancellationToken cancellationToken)
-        => subjectSetupService.CreateSubjectAndAddToStorageAsync(this, cancellationToken);
+        => subjectSetupService.CreateSubjectsAndAddToStorageAsync(this, cancellationToken);
 
     /// <summary>
     /// Creates a Markdown file in the root folder of this storage and adds it as a page.
@@ -1103,7 +1204,7 @@ public partial class FluentStorageContainer :
             registered.TryGetProperty(DeleteOperationName) is not null ||
             !MetadataStore.Applier.TryFindStoredSubject(registered, out var stored) ||
             !ReferenceEquals(stored, registered) ||
-            registered.GetDeleteOperation(ExclusionTarget.None) is not null)
+            registered.GetDeleteOperation(browsableOnly: false) is not null)
         {
             return;
         }
@@ -1173,5 +1274,16 @@ public partial class FluentStorageContainer :
         // Ended outside the lock, because canceling it runs code of the work it cancels.
         connection?.Dispose();
         base.Dispose();
+    }
+
+    /// <summary>
+    /// Disposes the container and completes once the worker of its connection has stopped: the item that it was
+    /// running has finished. A call into the storage that the item gave up can still be running, see
+    /// <see cref="IsStorageUnresponsive"/>.
+    /// </summary>
+    internal Task DisposeAndWaitForWorkerAsync()
+    {
+        Dispose();
+        return _connection?.Worker.StopAsync() ?? Task.CompletedTask;
     }
 }

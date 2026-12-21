@@ -428,8 +428,6 @@ public partial class WallboxCharger : BackgroundService,
                 await PollAsync(stoppingToken);
 
                 Status = ServiceStatus.Running;
-                StatusMessage = null;
-                IsConnected = true;
 
                 await RunPollingLoopAsync(stoppingToken);
             }
@@ -494,29 +492,28 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
-    private async Task PollAsync(CancellationToken cancellationToken)
+    internal void ApplyStatus(ChargerStatusResponse status)
     {
-        if (_client is null)
-            return;
-
-        var status = await _client.GetChargerStatusAsync(SerialNumber, cancellationToken);
-
         // Charger status
         ChargerStatus = status.Status;
 
-        // Only override Finished flag for definitive "not plugged" states;
-        // all other statuses (including future ones) fall back to API's Finished flag.
-        IsPluggedIn = ChargerStatus is not (WallboxChargerStatus.Disconnected or WallboxChargerStatus.Ready) && !status.IsFinished;
+        // Disconnected means the charger itself has no connection to the cloud (power or network loss);
+        // a charger without a car reports Ready. The other values are then the last ones it sent.
+        var isOnline = ChargerStatus is not WallboxChargerStatus.Disconnected;
+        IsConnected = isOnline;
+        StatusMessage = isOnline ? null : "Charger is offline";
 
-        IsCharging = ChargerStatus is WallboxChargerStatus.Charging or WallboxChargerStatus.Discharging;
+        // Ready overrides the Finished flag; all other statuses (including future ones) fall back to it.
+        IsPluggedIn = isOnline ? ChargerStatus is not WallboxChargerStatus.Ready && status.IsFinished != true : null;
+        IsCharging = isOnline ? ChargerStatus is WallboxChargerStatus.Charging or WallboxChargerStatus.Discharging : null;
         ChargingPower = status.ChargingPowerInKw * 1000m;
 
         // Workaround: Pulsar MAX firmware always returns charging_speed=0.
         // Derive current from power and phases assuming 230V nominal (EU/Type 2 markets).
         ChargingCurrent = status.ChargingCurrent > 0
             ? status.ChargingCurrent
-            : status is { CurrentMode: > 0, ChargingPowerInKw: > 0 }
-                ? Math.Round(status.ChargingPowerInKw * 1000m / (230m * status.CurrentMode), 1)
+            : status is { CurrentMode: { } phases and > 0, ChargingPowerInKw: { } powerInKw and > 0 }
+                ? Math.Round(powerInKw * 1000m / (230m * phases), 1)
                 : 0;
 
         // max_available_power from the API is actually the hardware max current in amps
@@ -526,8 +523,8 @@ public partial class WallboxCharger : BackgroundService,
 
         MaximumChargingCurrent = status.ConfigData?.MaximumChargingCurrent;
 
-        MaximumChargingPower = status is { MaxAvailablePower: > 0, CurrentMode: > 0 }
-            ? status.MaxAvailablePower * 230m * status.CurrentMode
+        MaximumChargingPower = status is { MaxAvailablePower: { } maximumCurrent and > 0, CurrentMode: { } currentPhases and > 0 }
+            ? maximumCurrent * 230m * currentPhases
             : null;
 
         IsLocked = status.ConfigData?.Locked switch
@@ -544,7 +541,7 @@ public partial class WallboxCharger : BackgroundService,
         Session.AddedGreenEnergy = status.AddedGreenEnergy * 1000m;
         Session.AddedGridEnergy = status.AddedGridEnergy * 1000m;
         Session.AddedRange = status.AddedRange;
-        Session.ChargingTime = TimeSpan.FromSeconds(status.ChargingTime);
+        Session.ChargingTime = status.ChargingTime is { } chargingSeconds ? TimeSpan.FromSeconds(chargingSeconds) : null;
         Session.SessionCost = status is { AddedEnergy: > 0, Cost: 0 } ? null : status.Cost;
 
         // Energy pricing
@@ -567,6 +564,16 @@ public partial class WallboxCharger : BackgroundService,
         AvailableSoftwareUpdate = status.ConfigData?.Software?.IsUpdateAvailable == true
             ? status.ConfigData.Software.LatestVersion
             : null;
+    }
+
+    private async Task PollAsync(CancellationToken cancellationToken)
+    {
+        if (_client is null)
+            return;
+
+        var status = await _client.GetChargerStatusAsync(SerialNumber, cancellationToken);
+
+        ApplyStatus(status);
 
         // Session energy aggregation per year. Completed years are fetched once
         // and cached for the service lifetime. Only the current year is re-fetched
@@ -612,9 +619,7 @@ public partial class WallboxCharger : BackgroundService,
 
         // AddedEnergy from status API is in kWh; add current session energy (not yet in sessions API)
         TotalConsumedEnergy = GetTotalConsumedEnergy(TotalConsumedEnergy, _cachedSessionEnergy,
-            IsPluggedIn == true ? status.AddedEnergy * 1000m : 0);
-
-        IsConnected = true;
+            IsPluggedIn == true ? (status.AddedEnergy ?? 0) * 1000m : 0);
     }
 
     /// <summary>

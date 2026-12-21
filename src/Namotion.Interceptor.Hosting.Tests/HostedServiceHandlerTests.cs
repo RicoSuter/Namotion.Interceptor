@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Namotion.Interceptor.Hosting.Handler;
 using Namotion.Interceptor.Hosting.Tests.Models;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
@@ -43,6 +44,29 @@ public class HostedServiceHandlerTests
             Assert.False(handler.IsLive(first));
             Assert.True(handler.IsLive(second));
             await second.Started.Task.WaitAsync(TestTimeouts.Default);
+        });
+    }
+
+    [Fact]
+    public async Task WhenAReplacementsStartAwaitsTheStopOfTheSubjectItReplaces_ThenBothComplete()
+    {
+        await HostingTestHost.RunAsync(async context =>
+        {
+            // Arrange
+            var container = new HandOverContainer(context);
+            var previous = new HandOverSubject { Name = "previous" };
+            container.Previous = previous;
+            await previous.Started.Task.WaitAsync(TestTimeouts.Default);
+            var replacement = new HandOverSubject { Name = "replacement", StartPrecondition = previous.Stopped.Task };
+
+            // Act - the replacement enters the graph before its predecessor leaves, so its start is
+            // enqueued, and waiting, ahead of the stop it waits for.
+            container.Replacement = replacement;
+            container.Previous = null;
+
+            // Assert
+            await replacement.Started.Task.WaitAsync(TestTimeouts.Default);
+            Assert.True(previous.Stopped.Task.IsCompletedSuccessfully);
         });
     }
 

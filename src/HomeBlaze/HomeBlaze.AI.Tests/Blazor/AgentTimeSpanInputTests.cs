@@ -66,7 +66,7 @@ public class AgentTimeSpanInputTests
 
         // Assert
         Assert.True(isValid);
-        Assert.True(value <= LlmAgentBase.MaximumTurnTimeout);
+        Assert.True(value <= LlmAgent.MaximumTurnTimeout);
     }
 
     [Theory]

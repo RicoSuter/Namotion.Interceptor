@@ -1,0 +1,120 @@
+{
+  // Generation choices that zwave.xml cannot express. Every entry must match the XML, or the generator fails.
+
+  // Protocol frames that the controller handles itself; they never reach the application.
+  "excludedCommandClasses": [ "ZWAVE_CMD_CLASS" ],
+
+  "opaqueCommands": [
+    {
+      "commandClass": "COMMAND_CLASS_CENTRAL_SCENE",
+      "command": "CENTRAL_SCENE_SUPPORTED_REPORT",
+      "reason": "With the Identical flag the report holds one bit mask for all scenes instead of one per scene; parsed by the semantic layer."
+    },
+    {
+      "commandClass": "COMMAND_CLASS_GEOGRAPHIC_LOCATION",
+      "command": "GEOGRAPHIC_LOCATION_SET",
+      "reason": "Version 1 has the widths of version 2, but its bytes mean degrees and minutes instead of integer and fraction parts."
+    },
+    {
+      "commandClass": "COMMAND_CLASS_GEOGRAPHIC_LOCATION",
+      "command": "GEOGRAPHIC_LOCATION_REPORT",
+      "reason": "Version 1 has the widths of version 2, but its bytes mean degrees and minutes instead of integer and fraction parts."
+    },
+    {
+      "commandClass": "COMMAND_CLASS_SCHEDULE",
+      "command": "COMMAND_SCHEDULE_SET",
+      "reason": "The second byte is the user identifier in version 1 and the schedule ID block in version 2 and later."
+    },
+    {
+      "commandClass": "COMMAND_CLASS_SCHEDULE",
+      "command": "COMMAND_SCHEDULE_REPORT",
+      "reason": "The second byte is the user identifier in version 1 and the schedule ID block in version 2 and later."
+    }
+  ],
+
+  "conditionalParameters": [
+    {
+      "commandClass": "COMMAND_CLASS_NOTIFICATION",
+      "command": "NOTIFICATION_REPORT",
+      "parameter": "Sequence Number",
+      "whenParameter": "Properties1",
+      "mask": "0x80"
+    }
+  ],
+
+  // Command classes whose reports carry no readings: network and transport, management, credentials, schedules, demand
+  // control plans and logs, and the configuration of tables, scenes and media. Also those whose readings would be wrong
+  // without hand-written support: the tariff and prepayment classes, an integer next to its own precision field, and
+  // Thermostat Setback, a signed value with special codes. Their records do not implement IZWaveValueReport.
+  "valueReportExcludedCommandClasses": [
+    "COMMAND_CLASS_NO_OPERATION", "COMMAND_CLASS_ZWAVE_LONG_RANGE", "COMMAND_CLASS_ZENSOR_NET", "COMMAND_CLASS_CONTROLLER_REPLICATION",
+    "COMMAND_CLASS_ZIP", "COMMAND_CLASS_ZIP_6LOWPAN", "COMMAND_CLASS_ZIP_ND", "COMMAND_CLASS_ZIP_GATEWAY", "COMMAND_CLASS_ZIP_PORTAL",
+    "COMMAND_CLASS_ZIP_NAMING", "COMMAND_CLASS_IP_CONFIGURATION", "COMMAND_CLASS_IP_ASSOCIATION", "COMMAND_CLASS_NETWORK_MANAGEMENT_INCLUSION",
+    "COMMAND_CLASS_NETWORK_MANAGEMENT_BASIC", "COMMAND_CLASS_NETWORK_MANAGEMENT_PROXY", "COMMAND_CLASS_NETWORK_MANAGEMENT_PRIMARY",
+    "COMMAND_CLASS_NETWORK_MANAGEMENT_INSTALLATION_MAINTENANCE", "COMMAND_CLASS_INCLUSION_CONTROLLER", "COMMAND_CLASS_NODE_PROVISIONING",
+    "COMMAND_CLASS_TRANSPORT_SERVICE", "COMMAND_CLASS_CRC_16_ENCAP", "COMMAND_CLASS_MULTI_CHANNEL", "COMMAND_CLASS_MULTI_CMD",
+    "COMMAND_CLASS_SUPERVISION", "COMMAND_CLASS_SECURITY", "COMMAND_CLASS_SECURITY_2", "COMMAND_CLASS_PREPAYMENT_ENCAPSULATION",
+    "COMMAND_CLASS_MAILBOX", "COMMAND_CLASS_APPLICATION_STATUS", "COMMAND_CLASS_APPLICATION_CAPABILITY", "COMMAND_CLASS_MARK",
+    "COMMAND_CLASS_NON_INTEROPERABLE",
+    "COMMAND_CLASS_ASSOCIATION", "COMMAND_CLASS_MULTI_CHANNEL_ASSOCIATION", "COMMAND_CLASS_ASSOCIATION_GRP_INFO",
+    "COMMAND_CLASS_ASSOCIATION_COMMAND_CONFIGURATION", "COMMAND_CLASS_REMOTE_ASSOCIATION", "COMMAND_CLASS_REMOTE_ASSOCIATION_ACTIVATE",
+    "COMMAND_CLASS_GROUPING_NAME", "COMMAND_CLASS_VERSION", "COMMAND_CLASS_MANUFACTURER_SPECIFIC", "COMMAND_CLASS_MANUFACTURER_PROPRIETARY",
+    "COMMAND_CLASS_PROPRIETARY", "COMMAND_CLASS_ZWAVEPLUS_INFO", "COMMAND_CLASS_DEVICE_RESET_LOCALLY", "COMMAND_CLASS_POWERLEVEL",
+    "COMMAND_CLASS_FIRMWARE_UPDATE_MD", "COMMAND_CLASS_WAKE_UP", "COMMAND_CLASS_WAKE_ON_CRITICAL_MESSAGE", "COMMAND_CLASS_CONFIGURATION",
+    "COMMAND_CLASS_NODE_NAMING", "COMMAND_CLASS_HAIL", "COMMAND_CLASS_TIME", "COMMAND_CLASS_TIME_PARAMETERS", "COMMAND_CLASS_CLOCK",
+    "COMMAND_CLASS_LANGUAGE", "COMMAND_CLASS_GEOGRAPHIC_LOCATION", "COMMAND_CLASS_GENERAL_DIAGNOSTICS", "COMMAND_CLASS_SENSOR_CONFIGURATION",
+    "COMMAND_CLASS_ANTITHEFT", "COMMAND_CLASS_ANTITHEFT_UNLOCK", "COMMAND_CLASS_USER_CODE", "COMMAND_CLASS_USER_CREDENTIAL",
+    "COMMAND_CLASS_AUTHENTICATION", "COMMAND_CLASS_AUTHENTICATION_MEDIA_WRITE", "COMMAND_CLASS_SCHEDULE", "COMMAND_CLASS_SCHEDULE_ENTRY_LOCK",
+    "COMMAND_CLASS_CLIMATE_CONTROL_SCHEDULE", "COMMAND_CLASS_GENERIC_SCHEDULE", "COMMAND_CLASS_ACTIVE_SCHEDULE", "COMMAND_CLASS_DOOR_LOCK_LOGGING",
+    "COMMAND_CLASS_SCENE_ACTUATOR_CONF", "COMMAND_CLASS_SCENE_CONTROLLER_CONF", "COMMAND_CLASS_DCP_CONFIG", "COMMAND_CLASS_DCP_MONITOR",
+    "COMMAND_CLASS_METER_TBL_CONFIG", "COMMAND_CLASS_METER_TBL_MONITOR", "COMMAND_CLASS_RATE_TBL_CONFIG", "COMMAND_CLASS_TARIFF_CONFIG",
+    "COMMAND_CLASS_SCREEN_MD", "COMMAND_CLASS_SCREEN_ATTRIBUTES", "COMMAND_CLASS_AV_CONTENT_DIRECTORY_MD", "COMMAND_CLASS_AV_CONTENT_SEARCH_MD",
+    "COMMAND_CLASS_AV_TAGGING_MD", "COMMAND_CLASS_IR_REPEATER",
+    "COMMAND_CLASS_PREPAYMENT", "COMMAND_CLASS_TARIFF_TBL_MONITOR", "COMMAND_CLASS_RATE_TBL_MONITOR", "COMMAND_CLASS_BASIC_TARIFF_INFO",
+    "COMMAND_CLASS_THERMOSTAT_SETBACK"
+  ],
+
+  // The Event of a notification is its value, not a key, although Notification Get names it. The name of the Security
+  // Panel Zone Sensor Installed Report starts with COMMAND_CLASS_, so it matches no Get. Meter Get names no meter type,
+  // but a node can report several meter types on one endpoint. Irrigation Valve Info Get names the Main flag of its report
+  // Main Valve.
+  "valueReportKeys": [
+    {
+      "commandClass": "COMMAND_CLASS_NOTIFICATION",
+      "command": "NOTIFICATION_REPORT",
+      "keys": [ "V1 Alarm Type", "Notification Type" ]
+    },
+    {
+      "commandClass": "COMMAND_CLASS_METER",
+      "command": "METER_REPORT",
+      "keys": [ "Meter Type", "Rate Type" ]
+    },
+    {
+      "commandClass": "COMMAND_CLASS_SECURITY_PANEL_ZONE_SENSOR",
+      "command": "COMMAND_CLASS_SECURITY_PANEL_ZONE_SENSOR_INSTALLED_REPORT",
+      "keys": [ "Zone number" ]
+    },
+    {
+      "commandClass": "COMMAND_CLASS_IRRIGATION",
+      "command": "IRRIGATION_VALVE_INFO_REPORT",
+      "keys": [ "Main", "Valve ID" ]
+    }
+  ],
+
+  // Reports that carry no readings although their command class does: the exclusive control node and the encoded unlock
+  // timer of Protection. Their records do not implement IZWaveValueReport, and the refresh does not send their Get.
+  "valueReportExcludedCommands": [
+    { "commandClass": "COMMAND_CLASS_PROTECTION", "command": "PROTECTION_EC_REPORT" },
+    { "commandClass": "COMMAND_CLASS_PROTECTION", "command": "PROTECTION_TIMEOUT_REPORT" }
+  ],
+
+  // Values that zwave.xml leaves unnamed, by their parameter in every command of the command class: the value of a name is
+  // its index. Color Switch names its color components in the specification only.
+  "namedValues": [
+    {
+      "commandClass": "COMMAND_CLASS_SWITCH_COLOR",
+      "parameter": "Color Component ID",
+      "values": [ "Warm White", "Cold White", "Red", "Green", "Blue", "Amber", "Cyan", "Purple", "Index" ]
+    }
+  ]
+}
