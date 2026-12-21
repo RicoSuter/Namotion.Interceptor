@@ -140,7 +140,9 @@ public class HttpSubjectEditorTests
             await editDialog.Locator("[data-testid='virtual-entry-List'] > .mud-treeview-item-content").ClickAsync();
             await Assertions.Expect(editDialog.GetByTestId("http-list-key")).ToHaveValueAsync("id", new() { Timeout = Timeout });
             await Assertions.Expect(editDialog.GetByTestId("http-json-query")).ToHaveValueAsync("channels", new() { Timeout = Timeout });
-            await Assertions.Expect(editDialog.GetByTestId("virtual-entry-List[*]/Snr")).ToBeVisibleAsync(new() { Timeout = Timeout });
+            await editDialog.Locator("[data-testid='virtual-entry-List[*]/Snr'] > .mud-treeview-item-content").ClickAsync();
+            await Assertions.Expect(editDialog.GetByTestId("virtual-name")).ToHaveValueAsync("Snr", new() { Timeout = Timeout });
+            await Assertions.Expect(editDialog.GetByTestId("http-json-query")).ToHaveValueAsync("snr", new() { Timeout = Timeout });
         }
         finally
         {
