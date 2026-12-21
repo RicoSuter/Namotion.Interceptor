@@ -131,7 +131,7 @@ public static class VirtualPropertyValidator
             return;
         }
 
-        var separator = place is VirtualEntryPlace.Attribute or VirtualEntryPlace.ItemAttribute ? '@' : '/';
+        var separator = VirtualEntryChecks.IsAttribute(place) ? '@' : '/';
         foreach (var (name, property) in entries)
         {
             var path = parentPath is null ? name : parentPath + separator + name;

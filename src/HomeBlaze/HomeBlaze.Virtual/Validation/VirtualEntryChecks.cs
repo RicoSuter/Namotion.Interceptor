@@ -137,7 +137,8 @@ internal static class VirtualEntryChecks
         return null;
     }
 
-    private static bool IsAttribute(VirtualEntryPlace place) => place is VirtualEntryPlace.Attribute or VirtualEntryPlace.ItemAttribute;
+    /// <summary>Whether an entry at the place is an attribute, of a property or of an item entry.</summary>
+    public static bool IsAttribute(VirtualEntryPlace place) => place is VirtualEntryPlace.Attribute or VirtualEntryPlace.ItemAttribute;
 
     private static string? CheckKind(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
     {
