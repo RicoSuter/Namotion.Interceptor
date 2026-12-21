@@ -67,7 +67,7 @@ A configuration change restarts the connection.
 | Running | Connected and polling | "Heat pump error N" when the controller reports error N, otherwise empty |
 | Error | The connection failed (stays set while reconnecting), or the configuration is invalid | The last error, or the configuration error |
 
-A controller error does not change `Status`: the connection is healthy, so it stays Running and the error number is shown in `StatusMessage`, which the widget displays. The status is refreshed every second, independent of the polling interval.
+A controller error does not change `Status`: the connection is healthy, so it stays Running and the error number is shown in `StatusMessage`, which the widget displays. The status follows a new or lost connection at once, and the error number follows every poll.
 
 ## State Properties
 

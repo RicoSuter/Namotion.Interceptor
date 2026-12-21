@@ -96,7 +96,46 @@ public sealed partial class HistoryChartWidgetAccessTests : WidgetAccessTestBase
         }
     }
 
-    private IRenderedComponent<HistoryChartWidget> RenderChart(params string[] paths)
+    [Theory]
+    [InlineData(null)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenTheLegendShowsTheNewestBucketOfASeries_ThenItShowsOnlyForAPropertyWhoseHistoryTheUserMayRead(bool? refusesHistoryOnly)
+    {
+        // Arrange
+        var hour = BucketAlignment.BucketStart(DateTimeOffset.UtcNow, TimeSpan.FromHours(1));
+        var history = new TestHistoryStore(new HistoryCoverage(hour.AddDays(-2), hour.AddDays(1)));
+
+        // Both hours hold the value, so the newest bucket holds it also when the hour turns while the test runs.
+        foreach (var start in new[] { hour.AddHours(-1), hour, hour.AddHours(1) })
+        {
+            history.Add(TemperaturePath, start, 47.5).Add(PressurePath, start, 3.25);
+        }
+
+        _root.Store = new ChartStoreSubject(history);
+        if (refusesHistoryOnly is { } historyOnly)
+        {
+            var temperature = GetProperty(nameof(ChartAccessRoot.Temperature));
+            (historyOnly ? Permissions.CannotReadHistory : Permissions.CannotRead).Add(temperature);
+        }
+
+        // Act
+        var chart = RenderChartWithAggregation(HistoryAggregations.Maximum, TemperaturePath, PressurePath);
+
+        // Assert
+        chart.WaitForAssertion(() =>
+        {
+            var values = chart.FindAll("[data-testid=history-chart-legend-value]").Select(value => value.TextContent).ToArray();
+            Assert.Contains("3.25", values);
+            Assert.Equal(refusesHistoryOnly is null, values.Contains("47.5"));
+            Assert.Equal(refusesHistoryOnly is null, chart.Markup.Contains("Water temperature", StringComparison.Ordinal));
+        });
+    }
+
+    private IRenderedComponent<HistoryChartWidget> RenderChart(params string[] paths) => RenderChartWithAggregation(null, paths);
+
+    // The legend shows values, so the comparison with a path that leads nowhere also covers them.
+    private IRenderedComponent<HistoryChartWidget> RenderChartWithAggregation(string? aggregation, params string[] paths)
     {
         var series = new HistoryChartSeries[paths.Length];
         for (var index = 0; index < paths.Length; index++)
@@ -104,7 +143,13 @@ public sealed partial class HistoryChartWidgetAccessTests : WidgetAccessTestBase
             series[index] = new HistoryChartSeries { Path = paths[index] };
         }
 
-        var chart = new HistoryChart { Series = series };
+        var chart = new HistoryChart { Series = series, ShowLegendValues = true };
+        if (aggregation is not null)
+        {
+            chart.Bucket = "1h";
+            chart.Aggregation = aggregation;
+        }
+
         _root.Chart = chart;
         return Render<HistoryChartWidget>(parameters => parameters.Add(widget => widget.Subject, chart));
     }
