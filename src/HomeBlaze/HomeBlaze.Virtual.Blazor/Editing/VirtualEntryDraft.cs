@@ -28,7 +28,7 @@ internal sealed class VirtualEntryDraft
     public VirtualEntryDraft? Parent { get; }
 
     /// <summary>Whether the entry is an item entry of a list, and not an attribute of one.</summary>
-    public bool IsItemEntry => Parent?.Kind == VirtualEntryKind.List;
+    public bool IsItemEntry => !IsAttribute && Parent?.Kind == VirtualEntryKind.List;
 
     /// <summary>The expression of an expression entry or of an integral, kept when the kind changes.</summary>
     public string? Expression { get; set; }
@@ -160,9 +160,12 @@ internal sealed class VirtualEntryDraft
             VirtualEntryKind.Expression => property with { Expression = Expression ?? string.Empty },
             VirtualEntryKind.Binding => property with { Path = Path ?? string.Empty },
             VirtualEntryKind.Integral => property with { Integral = Expression ?? string.Empty },
-            _ => property with { Json = Json ?? string.Empty, Source = Source?.Name }
+            _ => property with { Json = Json ?? string.Empty, Source = GetSourceName() }
         };
     }
+
+    // An item entry queries the item of the answer of its list, so it has no source of its own, whatever the configuration says.
+    private string? GetSourceName() => IsItemEntry ? null : Source?.Name;
 
     /// <summary>
     /// Changes what the entry is. An integral gets what it needs: the data type, cumulative state and a unit, which is the

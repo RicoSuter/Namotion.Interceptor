@@ -277,4 +277,30 @@ public class VirtualSubjectDraftTests
         Assert.Null(asExpression.Source);
         Assert.Equal(new VirtualProperty { Json = "power", Source = "meter", DataType = VirtualDataType.Number }, draft.ToProperties()!["Power"]);
     }
+
+    [Fact]
+    public void WhenAnItemEntryHasASourceInTheConfiguration_ThenItSavesWithoutIt()
+    {
+        // Arrange
+        var draft = VirtualSubjectDraft.From(null, new Dictionary<string, VirtualProperty>
+        {
+            ["Channels"] = new()
+            {
+                Json = "channels",
+                Source = "meter",
+                Key = "id",
+                Items = new Dictionary<string, VirtualProperty>
+                {
+                    ["Snr"] = new() { Json = "snr", Source = "meter", DataType = VirtualDataType.Number }
+                }
+            }
+        });
+
+        // Act
+        var saved = draft.ToProperties()!["Channels"];
+
+        // Assert
+        Assert.Equal("meter", saved.Source);
+        Assert.Equal(new VirtualProperty { Json = "snr", DataType = VirtualDataType.Number }, saved.Items!["Snr"]);
+    }
 }
