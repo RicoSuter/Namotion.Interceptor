@@ -53,8 +53,9 @@ public partial class WallboxCharger : BackgroundService,
 
     // The charger whose status was requested last, or null when another one was configured since then. LastUpdated is then not set for it.
     // The lock orders a read against a change of the serial number: a read keeps its values only when it sees its number still requested
-    // inside the lock, and a change clears the requested number and reads and clears _statusSerialNumber in one section of the lock, so it
-    // resets what a check let through before and cannot clear the number of a read that sets it afterwards.
+    // inside the lock, and a change clears the requested number unless a read for the new number already set it, and clears a
+    // _statusSerialNumber of another charger in the same section of the lock, so it resets what a check let through before and cannot clear
+    // the number of a read that sets it afterwards.
     private readonly Lock _requestedSerialNumberLock = new();
     private string? _requestedSerialNumber;
 
@@ -689,6 +690,7 @@ public partial class WallboxCharger : BackgroundService,
             return null;
         }
 
+        var isApplied = false;
         try
         {
             _statusSerialNumber = serialNumber;
@@ -696,22 +698,20 @@ public partial class WallboxCharger : BackgroundService,
             ApplyTotalConsumedEnergy();
 
             // After the values, so that nobody takes the old values for new ones.
-            if (TrySetLastUpdated(serialNumber, requestedAt))
+            isApplied = TrySetLastUpdated(serialNumber, requestedAt);
+        }
+        finally
+        {
+            // Values of a charger that is no longer requested, or partly from this status and partly from the former one when applying it
+            // threw, must not be shown as a status of this charger.
+            if (!isApplied)
             {
-                return status;
+                _statusSerialNumber = null;
+                ClearValues();
             }
         }
-        catch
-        {
-            // The values are now partly from this status and partly from the former one, which must not be shown as a status of this charger.
-            _statusSerialNumber = null;
-            ClearValues();
-            throw;
-        }
 
-        _statusSerialNumber = null;
-        ClearValues();
-        return null;
+        return isApplied ? status : null;
     }
 
     private bool TrySetLastUpdated(string serialNumber, DateTimeOffset requestedAt)
