@@ -227,10 +227,10 @@ public class WallboxClient
         }, cancellationToken);
     }
 
-    private static HttpRequestMessage CreateRequest(HttpMethod method, string url, string accessToken)
+    private static HttpRequestMessage CreateRequest(HttpMethod method, string url, string credentials, string scheme = "Bearer")
     {
         var request = new HttpRequestMessage(method, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        request.Headers.Authorization = new AuthenticationHeaderValue(scheme, credentials);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         return request;
     }
@@ -299,9 +299,7 @@ public class WallboxClient
             // Full signin with credentials
             var authHeaderValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{_email}:{_password}"));
 
-            using var request = new HttpRequestMessage(HttpMethod.Get, AuthUrl);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", authHeaderValue);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            using var request = CreateRequest(HttpMethod.Get, AuthUrl, authHeaderValue, "Basic");
             request.Headers.Add("Partner", "wallbox");
 
             using var response = await SendAsync(request, cancellationToken);
