@@ -200,25 +200,26 @@ public class HttpSourcePreviewTests
         var answer = CreateAnswer(ListAnswer);
 
         // Act
-        var result = HttpSourcePreview.TryEvaluateList(answer, "items", "id", out var preview, out var error);
+        var result = HttpSourcePreview.TryEvaluateList(answer, "items", "id", out var text);
 
         // Assert
         Assert.True(result);
-        Assert.Null(error);
-        Assert.Equal(["a", "b"], preview!.Keys);
-        Assert.Equal("2 items without a usable key, 1 item with a key used before", preview.Skipped);
+        Assert.Equal("2 items: a, b; skipped 2 items without a usable key, 1 item with a key used before", text);
     }
 
-    [Fact]
-    public void WhenAListHasNoSkippedItems_ThenSkippedIsNull()
+    [Theory]
+    [InlineData("""{"items":[{"id":1}]}""", "1 item: 1")]
+    [InlineData("""{"items":[]}""", "0 items")]
+    [InlineData("""{"items":[{"id":1},{"id":2},{"id":3},{"id":4},{"id":5},{"id":6},{"id":7},{"id":8},{"id":9},{"id":10}]}""", "10 items: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10")]
+    [InlineData("""{"items":[{"id":1},{"id":2},{"id":3},{"id":4},{"id":5},{"id":6},{"id":7},{"id":8},{"id":9},{"id":10},{"id":11}]}""", "11 items: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, ...")]
+    public void WhenAListHasNoSkippedItems_ThenTheTextShowsTheFirstTenKeys(string json, string expected)
     {
         // Act
-        var result = HttpSourcePreview.TryEvaluateList(CreateAnswer("""{"items":[{"id":1}]}"""), "items", "id", out var preview, out _);
+        var result = HttpSourcePreview.TryEvaluateList(CreateAnswer(json), "items", "id", out var text);
 
         // Assert
         Assert.True(result);
-        Assert.Equal(["1"], preview!.Keys);
-        Assert.Null(preview.Skipped);
+        Assert.Equal(expected, text);
     }
 
     [Theory]
@@ -227,12 +228,11 @@ public class HttpSourcePreviewTests
     public void WhenAListCannotBePreviewed_ThenTheErrorSaysWhy(string query, string key, string expected)
     {
         // Act
-        var result = HttpSourcePreview.TryEvaluateList(CreateAnswer(ListAnswer), query, key, out var preview, out var error);
+        var result = HttpSourcePreview.TryEvaluateList(CreateAnswer(ListAnswer), query, key, out var text);
 
         // Assert
         Assert.False(result);
-        Assert.Null(preview);
-        Assert.StartsWith(expected, error);
+        Assert.StartsWith(expected, text);
     }
 
     [Fact]
@@ -242,23 +242,22 @@ public class HttpSourcePreviewTests
         Assert.False(JsonQuery.TryParse("items[", out _, out var expected));
 
         // Act
-        var result = HttpSourcePreview.TryEvaluateList(CreateAnswer(ListAnswer), "items[", "id", out var preview, out var error);
+        var result = HttpSourcePreview.TryEvaluateList(CreateAnswer(ListAnswer), "items[", "id", out var text);
 
         // Assert
         Assert.False(result);
-        Assert.Null(preview);
-        Assert.Equal(expected, error);
+        Assert.Equal(expected, text);
     }
 
     [Fact]
     public void WhenTheAnswerFailed_ThenTheListPreviewHasItsError()
     {
         // Act
-        var result = HttpSourcePreview.TryEvaluateList(new HttpSourceAnswer("The source answered 500."), "items", "id", out _, out var error);
+        var result = HttpSourcePreview.TryEvaluateList(new HttpSourceAnswer("The source answered 500."), "items", "id", out var text);
 
         // Assert
         Assert.False(result);
-        Assert.Equal("The source answered 500.", error);
+        Assert.Equal("The source answered 500.", text);
     }
 
     [Fact]

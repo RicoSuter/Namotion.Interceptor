@@ -15,6 +15,7 @@ namespace HomeBlaze.Virtual.Http;
 public static class HttpSourcePreview
 {
     private const string NoValueText = "No value";
+    private const int MaximumPreviewKeys = 10;
 
     private static readonly HttpSourceReader Reader = new(HttpSourceReader.CreateClient(), TimeProvider.System);
 
@@ -64,20 +65,21 @@ public static class HttpSourcePreview
     }
 
     /// <summary>
-    /// Reads the list that a query finds in the answer, with the keys of its items. False with the error of the answer, of
+    /// Reads the list that a query finds in the answer. True with the number of its items and their first keys, and what
+    /// was skipped, such as "2 items: 1, 15; skipped 1 item without a usable key"; false with the error of the answer, of
     /// the query, of the key (prefixed with "Key: ") or of the result, such as a result that is not a list. Never throws.
     /// </summary>
-    public static bool TryEvaluateList(HttpSourceAnswer answer, string query, string key, out HttpListPreview? preview, out string? error)
+    public static bool TryEvaluateList(HttpSourceAnswer answer, string query, string key, out string text)
     {
-        preview = null;
-        if (!TryReadList(answer, query, key, out var read, out error))
+        if (!TryReadList(answer, query, key, out var read, out var error))
         {
+            text = error;
             return false;
         }
 
         using (read)
         {
-            preview = new HttpListPreview(read.Items!.Keys.ToArray(), read.Skipped);
+            text = GetListText(read);
             return true;
         }
     }
@@ -128,6 +130,19 @@ public static class HttpSourcePreview
 
         read = listRead;
         return true;
+    }
+
+    // Such as "2 items: 1, 15", with the first keys only.
+    private static string GetListText(JsonListRead read)
+    {
+        var count = read.Items!.Count;
+        var text = count == 1 ? "1 item" : $"{count} items";
+        if (count > 0)
+        {
+            text += ": " + string.Join(", ", read.Items.Keys.Take(MaximumPreviewKeys)) + (count > MaximumPreviewKeys ? ", ..." : string.Empty);
+        }
+
+        return read.Skipped is { } skipped ? $"{text}; skipped {skipped}" : text;
     }
 
     private static bool EvaluateOn(JsonElement document, string query, VirtualDataType dataType, out string text)

@@ -3,12 +3,6 @@
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace HomeBlaze.Virtual.Http
 {
-    public sealed class HttpListPreview : System.IEquatable<HomeBlaze.Virtual.Http.HttpListPreview>
-    {
-        public HttpListPreview(System.Collections.Generic.IReadOnlyList<string> Keys, string? Skipped) { }
-        public System.Collections.Generic.IReadOnlyList<string> Keys { get; init; }
-        public string? Skipped { get; init; }
-    }
     public sealed class HttpSourceAnswer
     {
         public HttpSourceAnswer(System.Text.Json.JsonElement root) { }
@@ -21,7 +15,7 @@ namespace HomeBlaze.Virtual.Http
         public static System.Threading.Tasks.Task<HomeBlaze.Virtual.Http.HttpSourceAnswer> FetchAsync(HomeBlaze.Virtual.Model.HttpSource source, System.Threading.CancellationToken cancellationToken) { }
         public static bool TryEvaluate(HomeBlaze.Virtual.Http.HttpSourceAnswer answer, string query, HomeBlaze.Virtual.Model.VirtualDataType dataType, out string text) { }
         public static bool TryEvaluateItem(HomeBlaze.Virtual.Http.HttpSourceAnswer answer, string query, string key, string itemQuery, HomeBlaze.Virtual.Model.VirtualDataType dataType, out string text) { }
-        public static bool TryEvaluateList(HomeBlaze.Virtual.Http.HttpSourceAnswer answer, string query, string key, out HomeBlaze.Virtual.Http.HttpListPreview? preview, out string? error) { }
+        public static bool TryEvaluateList(HomeBlaze.Virtual.Http.HttpSourceAnswer answer, string query, string key, out string text) { }
     }
 }
 namespace HomeBlaze.Virtual

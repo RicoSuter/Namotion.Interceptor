@@ -11,8 +11,6 @@
 }
 
 @code {
-    private const int MaximumPreviewKeys = 10;
-
     private static readonly string DefaultIntervalText = HttpSource.DefaultInterval.TotalSeconds.ToString(CultureInfo.InvariantCulture);
 
     private readonly Dictionary<HttpSourceDraft, HttpSourceAnswer> _answers = [];
@@ -342,23 +340,8 @@
             case { Key: { } key, ItemQuery: { } itemQuery, DataType: { } dataType }:
                 return HttpSourcePreview.TryEvaluateItem(answer, query.Query, key, itemQuery, dataType, out text);
             default:
-                var isList = HttpSourcePreview.TryEvaluateList(answer, query.Query, query.Key!, out var list, out var error);
-                text = isList ? GetListText(list!) : error!;
-                return isList;
+                return HttpSourcePreview.TryEvaluateList(answer, query.Query, query.Key!, out text);
         }
-    }
-
-    // Such as "2 items: 1, 15", with the first keys only.
-    private static string GetListText(HttpListPreview list)
-    {
-        var count = list.Keys.Count;
-        var text = count == 1 ? "1 item" : $"{count} items";
-        if (count > 0)
-        {
-            text += ": " + string.Join(", ", list.Keys.Take(MaximumPreviewKeys)) + (count > MaximumPreviewKeys ? ", ..." : string.Empty);
-        }
-
-        return list.Skipped is { } skipped ? $"{text}; skipped {skipped}" : text;
     }
 
     private static string GetQueryText(VirtualEntryDraft entry, VirtualEntryDraft? list)
