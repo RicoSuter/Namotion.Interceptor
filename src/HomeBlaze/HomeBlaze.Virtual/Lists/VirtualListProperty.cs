@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using HomeBlaze.Virtual.Runtime;
 using Namotion.Interceptor.Registry.Abstractions;
 
@@ -9,9 +10,7 @@ namespace HomeBlaze.Virtual.Lists;
 /// </summary>
 internal sealed class VirtualListProperty
 {
-    private static readonly IReadOnlyDictionary<string, VirtualNode> NoChildren = new Dictionary<string, VirtualNode>(StringComparer.Ordinal);
-
-    private IReadOnlyDictionary<string, VirtualNode> _children = NoChildren;
+    private IReadOnlyDictionary<string, VirtualNode> _children = FrozenDictionary<string, VirtualNode>.Empty;
 
     private VirtualListProperty(RegisteredSubject subject, string name, Attribute[] attributes)
     {
