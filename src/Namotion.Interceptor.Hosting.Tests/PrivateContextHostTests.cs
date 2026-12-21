@@ -159,12 +159,12 @@ public class PrivateContextHostTests
     }
 
     [Fact]
-    public async Task WhenSubjectsOwnStartThrowsWhileItsAttachmentRuns_ThenStartAsyncThrowsOnlyOnceTheAttachmentIsStoppedAndDisposed()
+    public async Task WhenSubjectsOwnStartThrowsWhileItsAttachmentRuns_ThenStartAsyncThrowsOnceTheAttachmentIsStoppedAndDisposed()
     {
-        // Arrange - the teardown after a failed start runs on the start's own token, so with one that is
-        // never canceled it has to wait for every stop rather than give up on it. The subject's start
-        // fails only once its attachment is running, and the attachment's stop is held, so a teardown
-        // that did not wait would return with that instance still up.
+        // Arrange - the teardown after a failed start waits for every stop, for at most the five seconds
+        // of HostedServiceHandler.DisposeStopTimeout. The subject's start fails only once its attachment
+        // is running, and the attachment's stop is held, so a teardown that did not wait would return
+        // with that instance still up.
         var instance = new TrackedBackgroundService();
         var subject = new ThrowingHostedSubject { StartHold = () => AsyncTestHelpers.WaitUntilAsync(() => instance.IsStarted) };
         subject.AttachHostedService(() => instance);
@@ -194,7 +194,7 @@ public class PrivateContextHostTests
         var host = CreateHost();
         using var cancellation = new CancellationTokenSource();
         var starting = host.StartAsync(subject, cancellation.Token);
-        await subject.Entered.Task;
+        await subject.Entered.Task.WaitAsync(TestTimeouts.Default);
 
         // Act
         cancellation.Cancel();
@@ -225,11 +225,11 @@ public class PrivateContextHostTests
         await host.StartAsync(subject, CancellationToken.None);
         using var cancellation = new CancellationTokenSource();
         var stopping = host.StopAsync(cancellation.Token);
-        await stopEntered.Task;
+        await stopEntered.Task.WaitAsync(TestTimeouts.Default);
 
         // Act
         cancellation.Cancel();
-        await stopping;
+        await stopping.WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Null(((IInterceptorSubject)subject).Context.TryGetService<HostedServiceHandler>());
