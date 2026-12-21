@@ -28,8 +28,7 @@ public interface IVehicleChargerCurrentLimitState
     decimal? MaximumAvailableChargingCurrent { get; }
 
     /// <summary>
-    /// The lowest current per phase in amperes that the charger can offer a vehicle, or null when unknown. The standard IEC 61851 allows no charger to
-    /// offer less than 6 A, and some start higher.
+    /// The lowest current per phase in amperes that the charger can offer a vehicle, at least 6 A, or null when unknown.
     /// </summary>
     [State(Unit = StateUnit.Ampere, Position = 335)]
     [Category("Charging")]
