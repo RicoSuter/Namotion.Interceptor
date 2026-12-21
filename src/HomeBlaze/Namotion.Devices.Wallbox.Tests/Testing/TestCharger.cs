@@ -6,8 +6,13 @@ internal static class TestCharger
 {
     public const string SerialNumber = "100001";
 
-    public static string SignIn =>
-        """{"data":{"attributes":{"token":"test-token","ttl":""" + DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds() + "}}}";
+    public static string SignIn => CreateSignIn("test-token");
+
+    /// <summary>
+    /// Creates the answer to a sign-in with the given access token, valid for an hour.
+    /// </summary>
+    public static string CreateSignIn(string token) =>
+        "{\"data\":{\"attributes\":{\"token\":\"" + token + "\",\"ttl\":" + DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds() + "}}}";
 
     /// <summary>
     /// Creates a charger whose cloud answers with the given functions. A command is answered with an empty object by default.

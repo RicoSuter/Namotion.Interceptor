@@ -30,6 +30,8 @@ public class WallboxChargerCommandFailureTests
     [InlineData("{}")]
     [InlineData("<html></html>")]
     [InlineData("""{"data":{"attributes":{"token":"test-token","ttl":"soon"}}}""")]
+    [InlineData("""{"data":{"attributes":{"token":"test-token","ttl":99999999999999999}}}""")]
+    [InlineData("""{"data":{"attributes":{"token":"test-token","ttl":4102444800000,"refresh_token":"r","refresh_token_ttl":"soon"}}}""")]
     public async Task WhenTheSignInAnswersWithAnUnexpectedBody_ThenTheCommandThrowsInvalidOperation(string body)
     {
         // Arrange

@@ -1,3 +1,4 @@
+using System.Net;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
 
@@ -84,6 +85,98 @@ public class WallboxClientTests
         Assert.Equal(2, clientFactory.Clients.Count);
         Assert.All(clientFactory.Clients, created => Assert.Equal(TimeSpan.FromSeconds(20), created.Timeout));
     }
+
+    [Fact]
+    public async Task WhenTheSignInFailsHalfway_ThenNoTokenIsKeptAndTheNextRequestSignsInAgain()
+    {
+        // Arrange: the token is valid, but the expiry of the refresh token is not.
+        var signIns = 0;
+        var handler = new StubHandler(request => !IsSignIn(request)
+            ? "{}"
+            : Interlocked.Increment(ref signIns) == 1
+                ? """{"data":{"attributes":{"token":"t1","ttl":4102444800000,"refresh_token":"r","refresh_token_ttl":"soon"}}}"""
+                : TestCharger.CreateSignIn("t2"));
+        var client = new WallboxClient(new StubHttpClientFactory(handler), "user@example.com", "password");
+
+        // Act
+        await Assert.ThrowsAsync<InvalidOperationException>(() => client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None));
+        await client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(2, signIns);
+    }
+
+    [Fact]
+    public async Task WhenAFailureArrivesAfterTheTokenWasRenewed_ThenTheNewerTokenIsKept()
+    {
+        // Arrange: the cloud has revoked t1, so the status read gets t2 while the sessions read still waits for its answer with t1.
+        var signIns = 0;
+        string? lastAuthorization = null;
+        var sessionsSent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sessionsAnswer = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new StubHandler(request =>
+        {
+            if (IsSignIn(request))
+            {
+                return Task.FromResult(StubHandler.Ok(TestCharger.CreateSignIn("t" + Interlocked.Increment(ref signIns))));
+            }
+
+            lastAuthorization = request.Headers.Authorization?.ToString();
+            if (request.RequestUri!.AbsoluteUri.Contains("/charger-charging-sessions"))
+            {
+                sessionsSent.SetResult();
+                return sessionsAnswer.Task;
+            }
+
+            return Task.FromResult(request.Headers.Authorization?.Parameter == "t1"
+                ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
+                : StubHandler.Ok("{}"));
+        });
+        var client = new WallboxClient(new StubHttpClientFactory(handler), "user@example.com", "password");
+        var sessions = client.GetChargingSessionsAsync(1, 2, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow, CancellationToken.None);
+        await sessionsSent.Task;
+        await client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
+
+        // Act
+        sessionsAnswer.SetResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        await Assert.ThrowsAsync<HttpRequestException>(() => sessions);
+        await client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(2, signIns);
+        Assert.Equal("Bearer t2", lastAuthorization);
+    }
+
+    [Fact]
+    public async Task WhenTwoRequestsNeedASignIn_ThenOnlyOneIsSent()
+    {
+        // Arrange
+        var signIns = 0;
+        var signInAnswer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new StubHandler(async request =>
+        {
+            if (!IsSignIn(request))
+            {
+                return "{}";
+            }
+
+            Interlocked.Increment(ref signIns);
+            await signInAnswer.Task;
+            return TestCharger.SignIn;
+        });
+        var client = new WallboxClient(new StubHttpClientFactory(handler), "user@example.com", "password");
+
+        // Act
+        var first = client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
+        var second = client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
+        signInAnswer.SetResult();
+        await Task.WhenAll(first, second);
+
+        // Assert
+        Assert.Equal(1, signIns);
+    }
+
+    private static bool IsSignIn(HttpRequestMessage request) => request.RequestUri!.AbsoluteUri == "https://user-api.wall-box.com/users/signin";
 
     private static WallboxClient CreateClient(string statusJson)
     {
