@@ -52,7 +52,7 @@ namespace Namotion.Devices.Wallbox
         public WallboxCharger(System.Net.Http.IHttpClientFactory httpClientFactory, Microsoft.Extensions.Logging.ILogger<Namotion.Devices.Wallbox.WallboxCharger> logger) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=26)]
         public string? AvailableSoftwareUpdate { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=10, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=11, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Charging")]
         public decimal? ChargeLevel { get; }
@@ -64,26 +64,26 @@ namespace Namotion.Devices.Wallbox
         [HomeBlaze.Abstractions.Attributes.State(Position=8, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
         [System.ComponentModel.Category("Charging")]
         public decimal? ChargingCurrentLimit { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=11)]
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=12)]
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Charging")]
         public int? ChargingPhases { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=4, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
         [System.ComponentModel.Category("Charging")]
         public decimal? ChargingPower { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=18)]
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=19)]
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Charging")]
         public HomeBlaze.Abstractions.Devices.Energy.VehicleChargerControlStatus? ControlStatus { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=14)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=15)]
         [System.ComponentModel.Category("Energy")]
         public string? Currency { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=16)]
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=17)]
         [System.ComponentModel.Category("Energy")]
         public Namotion.Devices.Wallbox.Model.WallboxEcoSmartMode? EcoSmartMode { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string Email { get; set; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=13)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=14)]
         [System.ComponentModel.Category("Energy")]
         public decimal? EnergyPrice { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=23)]
@@ -96,13 +96,13 @@ namespace Namotion.Devices.Wallbox
         public bool? IsCharging { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=30)]
         public bool IsConnected { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=15)]
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=16)]
         [System.ComponentModel.Category("Energy")]
         public bool? IsEcoSmartEnabled { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=9)]
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=10)]
         [System.ComponentModel.Category("Lock")]
         public bool? IsLocked { get; }
-        [HomeBlaze.Abstractions.Attributes.State("Paused", IsDiscrete=true, Position=17)]
+        [HomeBlaze.Abstractions.Attributes.State("Paused", IsDiscrete=true, Position=18)]
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Charging")]
         public bool? IsPaused { get; }
@@ -113,7 +113,7 @@ namespace Namotion.Devices.Wallbox
         [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Lock", "IsEnabled")]
         public bool Lock_IsEnabled { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=19)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=20)]
         [Namotion.Interceptor.Attributes.Derived]
         public string Manufacturer { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=7, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
@@ -126,7 +126,7 @@ namespace Namotion.Devices.Wallbox
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Charging")]
         public decimal? MinimumAvailableChargingCurrent { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=20)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=21)]
         public string? Model { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string Name { get; set; }
@@ -140,7 +140,7 @@ namespace Namotion.Devices.Wallbox
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Energy")]
         public decimal? Power { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=21)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=22)]
         public string? ProductCode { get; }
         [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("ResumeCharging", "IsEnabled")]
@@ -159,7 +159,7 @@ namespace Namotion.Devices.Wallbox
         public string? StatusMessage { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=12, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.WattHour)]
+        [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=13, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.WattHour)]
         [System.ComponentModel.Category("Energy")]
         public decimal? TotalConsumedEnergy { get; }
         [Namotion.Interceptor.Attributes.Derived]

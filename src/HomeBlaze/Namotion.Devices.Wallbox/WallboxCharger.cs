@@ -116,51 +116,51 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Charging")]
     public partial decimal? MaximumChargingPower { get; internal set; }
 
-    [State(IsDiscrete = true, Position = 9)]
+    [State(IsDiscrete = true, Position = 10)]
     [Category("Lock")]
     public partial bool? IsLocked { get; internal set; }
 
     // The cloud does not report it: current_mode is 3 at three-phase chargers also without a vehicle, so it describes the installation.
     [Derived]
-    [State(Position = 11, IsHistorized = false)]
+    [State(Position = 12, IsHistorized = false)]
     [Category("Charging")]
     public int? ChargingPhases => null;
 
     // IVehicleChargerState (ChargeLevel delegated to Session, IsPaused and ControlStatus below)
 
     [Derived]
-    [State(Unit = StateUnit.Percent, Position = 10)]
+    [State(Unit = StateUnit.Percent, Position = 11)]
     [Category("Charging")]
     public decimal? ChargeLevel => Session.ChargeLevel;
 
     // Energy
 
-    [State(Unit = StateUnit.WattHour, IsCumulative = true, Position = 12)]
+    [State(Unit = StateUnit.WattHour, IsCumulative = true, Position = 13)]
     [Category("Energy")]
     public partial decimal? TotalConsumedEnergy { get; internal set; }
 
-    [State(Position = 13)]
+    [State(Position = 14)]
     [Category("Energy")]
     public partial decimal? EnergyPrice { get; internal set; }
 
-    [State(Position = 14)]
+    [State(Position = 15)]
     [Category("Energy")]
     public partial string? Currency { get; internal set; }
 
     // Eco-Smart
 
-    [State(IsDiscrete = true, Position = 15)]
+    [State(IsDiscrete = true, Position = 16)]
     [Category("Energy")]
     public partial bool? IsEcoSmartEnabled { get; internal set; }
 
-    [State(IsDiscrete = true, Position = 16)]
+    [State(IsDiscrete = true, Position = 17)]
     [Category("Energy")]
     public partial WallboxEcoSmartMode? EcoSmartMode { get; internal set; }
 
     // Control
 
     [Derived]
-    [State("Paused", IsDiscrete = true, Position = 17)]
+    [State("Paused", IsDiscrete = true, Position = 18)]
     [Category("Charging")]
     public bool? IsPaused => !IsConnected ? null : ChargerStatus switch
     {
@@ -173,7 +173,7 @@ public partial class WallboxCharger : BackgroundService,
     };
 
     [Derived]
-    [State(IsDiscrete = true, Position = 18)]
+    [State(IsDiscrete = true, Position = 19)]
     [Category("Charging")]
     public VehicleChargerControlStatus? ControlStatus => !IsConnected ? null : ChargerStatus switch
     {
@@ -195,13 +195,13 @@ public partial class WallboxCharger : BackgroundService,
     // IDeviceInfo
 
     [Derived]
-    [State(Position = 19)]
+    [State(Position = 20)]
     public string Manufacturer => "Wallbox";
 
-    [State(Position = 20)]
+    [State(Position = 21)]
     public partial string? Model { get; internal set; }
 
-    [State(Position = 21)]
+    [State(Position = 22)]
     public partial string? ProductCode { get; internal set; }
 
     [State(Position = 23)]
