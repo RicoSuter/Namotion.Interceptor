@@ -269,11 +269,11 @@ await person.DetachHostedServiceAsync(attachment, cancellationToken);
 // The instance has stopped, and has been disposed when it is disposable.
 ```
 
-`AttachHostedServiceAsync` is transactional for its own transition: when that start faults, the attachment is removed before the exception propagates, so a `catch` block is never left owning an invisible attachment. That holds only for a caller that was still waiting: a wait cancelled before the start faulted throws on the token, and a start that faults afterwards leaves the attachment on the subject with `Current` null and `Fault` set. When a context attach had already queued a create for the same attachment, the caller awaits the second transition rather than the first. A graph driven start that faults keeps the attachment with `Current` null and `Fault` set, so the next context attach retries it. So does an execution that faults after its start returned, whichever attach path started it: only the start's own outcome makes the awaited attach throw.
+`AttachHostedServiceAsync` is transactional for its own transition: when that start faults, the attachment is removed before the exception propagates, so a `catch` block is never left owning an invisible attachment. That holds only for a caller that was still waiting: a wait canceled before the start faulted throws on the token, and a start that faults afterwards leaves the attachment on the subject with `Current` null and `Fault` set. When a context attach had already queued a create for the same attachment, the caller awaits the second transition rather than the first. A graph driven start that faults keeps the attachment with `Current` null and `Fault` set, so the next context attach retries it. So does an execution that faults after its start returned, whichever attach path started it: only the start's own outcome makes the awaited attach throw.
 
 Both awaited overloads open the handler if the host has not started yet, since awaiting is an explicit request for the service to be running, and that releases every start already queued on the context, not only the one awaited. The fire and forget overloads and graph driven starts wait for the host.
 
-The two overloads treat the cancellation token differently. On the attach side it bounds the wait, not the work: a cancelled await leaves the start running to completion, so a caller that gives up waiting still ends with a started instance rather than a half started one. On the detach side it reaches the work: the token is handed to the instance's own `StopAsync`, as `IHostedService` defines it, so a cancelled token cuts the graceful stop short, and the instance is disposed either way.
+The two overloads treat the cancellation token differently. On the attach side it bounds the wait, not the work: a canceled await leaves the start running to completion, so a caller that gives up waiting still ends with a started instance rather than a half started one. On the detach side it reaches the work: the token is handed to the instance's own `StopAsync`, as `IHostedService` defines it, so a canceled token cuts the graceful stop short, and the instance is disposed either way.
 
 `GetHostedServiceAttachments()` returns an immutable snapshot of a subject's attachments.
 
@@ -330,9 +330,9 @@ This pattern fits when the subject's entire purpose is to run a background task 
 
 **`ExecuteAsync` must tolerate being run more than once.** A subject that leaves the graph and re-enters it is restarted in place, on the same instance, because the handler does not dispose subjects. A plain `BackgroundService` handles this. Anything that latches a "done" or "disposed" flag does not, so reset per run state at the top of `ExecuteAsync` rather than in the constructor.
 
-**A hand written `IHostedService` must honour `StopAsync`.** The handler passes `CancellationToken.None` to `StartAsync`, so a service that captured the `StartAsync` token as its only stop signal will never be cancelled. `BackgroundService` is unaffected, because it cancels its own execution token in `StopAsync`.
+**A hand written `IHostedService` must honor `StopAsync`.** The handler passes `CancellationToken.None` to `StartAsync`, so a service that captured the `StartAsync` token as its only stop signal will never be canceled. `BackgroundService` is unaffected, because it cancels its own execution token in `StopAsync`.
 
-A run that faults, or that is cancelled by anything but its stop, stops the subject. The handler records the exception, stops the subject and leaves it stopped until the next context attach, which restarts it in place and clears the fault. This differs from the generic host, which stops the whole application when a `BackgroundService` it hosts faults.
+A run that faults, or that is canceled by anything but its stop, stops the subject. The handler records the exception, stops the subject and leaves it stopped until the next context attach, which restarts it in place and clears the fault. This differs from the generic host, which stops the whole application when a `BackgroundService` it hosts faults.
 
 ## A Subject With a Service
 

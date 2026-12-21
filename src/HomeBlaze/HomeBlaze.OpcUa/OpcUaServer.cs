@@ -35,7 +35,6 @@ public partial class OpcUaServer
     private readonly RootManager _rootManager;
     private readonly SubjectPathResolver _pathResolver;
     private readonly ILogger<OpcUaServer> _logger;
-    private readonly TimeSpan _rootLoadWaitTimeout;
 
     /// <summary>The connector this wrapper owns for the duration of its own run.</summary>
     private readonly OwnedConnectorHost<IOpcUaSubjectServer> _connectorHost;
@@ -185,20 +184,11 @@ public partial class OpcUaServer
     [Derived]
     public string? IconColor => IsServerRunning ? "Success" : null;
 
-    /// <remarks>
-    /// <paramref name="rootLoadWaitTimeout"/> is how long a start waits for the root before it fails, and
-    /// null takes the default.
-    /// </remarks>
-    public OpcUaServer(
-        RootManager rootManager,
-        SubjectPathResolver pathResolver,
-        ILogger<OpcUaServer> logger,
-        TimeSpan? rootLoadWaitTimeout = null)
+    public OpcUaServer(RootManager rootManager, SubjectPathResolver pathResolver, ILogger<OpcUaServer> logger)
     {
         _rootManager = rootManager;
         _pathResolver = pathResolver;
         _logger = logger;
-        _rootLoadWaitTimeout = rootLoadWaitTimeout ?? DefaultRootLoadWaitTimeout;
         _connectorHost = new OwnedConnectorHost<IOpcUaSubjectServer>(this, logger);
 
         Name = string.Empty;
@@ -237,6 +227,11 @@ public partial class OpcUaServer
         init => _connectorHost.DiagnosticsSampleInterval = value;
     }
 
+    /// <summary>
+    /// Gets how long a start waits for the root before it fails. Only tests replace it.
+    /// </summary>
+    internal TimeSpan RootLoadWaitTimeout { get; init; } = DefaultRootLoadWaitTimeout;
+
     /// <summary>The running server connector, or null. Test only.</summary>
     internal IOpcUaSubjectServer? Connector => _connectorHost.Current;
 
@@ -264,7 +259,7 @@ public partial class OpcUaServer
 
             // Bounded because the start holds the host's gate across this wait and the Start operation
             // passes no token, so an unbounded wait on a root that never loads keeps Stop out.
-            await _rootManager.RootLoaded.WaitAsync(_rootLoadWaitTimeout, cancellationToken);
+            await _rootManager.RootLoaded.WaitAsync(RootLoadWaitTimeout, cancellationToken);
             return true;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || _rootManager.RootLoaded.IsCanceled)
@@ -277,7 +272,7 @@ public partial class OpcUaServer
             if (!_rootManager.RootLoaded.IsCompletedSuccessfully)
             {
                 throw new InvalidOperationException(
-                    $"The root manager did not load within {_rootLoadWaitTimeout.TotalSeconds:F0} seconds, so the path could not be resolved: {Path}");
+                    $"The root manager did not load within {RootLoadWaitTimeout.TotalSeconds:F0} seconds, so the path could not be resolved: {Path}");
             }
 
             return true;

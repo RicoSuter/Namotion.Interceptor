@@ -387,13 +387,13 @@ public class HostedServiceHandlerRaceTests
     }
 
     [Fact]
-    public async Task WhenAStartIsQueuedAndUnrunAsTheDrainRuns_ThenTheDrainStillWaitsForIt()
+    public async Task WhenAStartIsTakingOwnershipAsTheDrainRuns_ThenTheDrainWaitsForIt()
     {
-        // Arrange - a start that is enqueued and has not run. The drain waits for it because enqueuing
-        // counted it, not because its slot was in the snapshot, and the host disposes the service
-        // provider the moment the drain returns. Held on the queue lock seam, which is the only way to
-        // have a start provably queued and unrun while a drain is running: the take holds the slot's
-        // queue lock, so the drain's own enqueue for that slot queues behind it rather than racing it.
+        // Arrange - a start held inside its take, which has already put the slot into the drain's set
+        // but has not enqueued or counted the start yet. The take holds the slot's queue lock, so the
+        // drain's own stop for that slot queues behind it, and the drain cannot return before the start
+        // has run. The count of a start that is already enqueued is pinned by the tests that hold a
+        // transition.
         var (host, context) = await HostingTestHost.StartAsync();
 
         var created = new ConcurrentQueue<TrackedBackgroundService>();
@@ -427,8 +427,8 @@ public class HostedServiceHandlerRaceTests
 
         Assert.False(
             returnedEarly,
-            "StopAsync returned while a start was queued on a slot its snapshot never saw, so the "
-            + "instance that start creates is stopped by nobody.");
+            "StopAsync returned while a start was taking ownership of a slot, so the instance that "
+            + "start creates is stopped by nobody.");
 
         // The start the drain waited for refuses itself on the gate re-read, so nothing was created.
         // What the assertion above pins is that the drain waited for it to reach that point.
@@ -599,12 +599,18 @@ public class HostedServiceHandlerRaceTests
 
         // Act
         var stopping = host.StopAsync();
-        await AsyncTestHelpers.WaitUntilAsync(
-            () => remainingInstance.IsDisposed,
-            message: "The drain never ran the stops it snapshotted itself.");
+        try
+        {
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => remainingInstance.IsDisposed,
+                message: "The drain never ran the stops it snapshotted itself.");
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
 
-        release.SetResult();
-        await stopping;
+        await stopping.WaitAsync(TestTimeouts.Default);
 
         // Assert
         var owner = await ownerWhenTheQueuedStopRan.Task.WaitAsync(TestTimeouts.Default);

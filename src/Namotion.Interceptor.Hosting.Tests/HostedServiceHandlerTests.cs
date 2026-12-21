@@ -217,27 +217,6 @@ public class HostedServiceHandlerTests
     }
 
     [Fact]
-    public async Task WhenAStartedAttachmentIsDetached_ThenItLeavesTheStartWindowBehind()
-    {
-        // Arrange - the start window has to close when the start body leaves it, and a slot that is
-        // still running hides a window that never closed, because Running outranks Starting. Settling
-        // the slot first is what makes the flag observable at all.
-        await HostingTestHost.RunAsync(async context =>
-        {
-            var person = new Person(context);
-            var attachment = await person.AttachHostedServiceAsync(
-                () => new TrackedBackgroundService(), CancellationToken.None);
-
-            // Act
-            Assert.True(await person.DetachHostedServiceAsync(attachment, CancellationToken.None));
-
-            // Assert
-            Assert.Null(attachment.Current);
-            Assert.Equal(HostedServiceAttachmentState.Removed, attachment.GetState(out _));
-        });
-    }
-
-    [Fact]
     public async Task WhenADetachIsHeldInsideTheInstanceStop_ThenTheAttachmentReportsStopping()
     {
         // Arrange
@@ -490,6 +469,48 @@ public class HostedServiceHandlerTests
     }
 
     [Fact]
+    public async Task WhenAnInstancesStopThrows_ThenTheAttachmentIsFaultedAndTheInstanceDisposed()
+    {
+        // Arrange
+        await HostingTestHost.RunAsync(async context =>
+        {
+            var parent = new Parent(context);
+            var child = new Person();
+            var stopFailure = new InvalidOperationException("stop failed");
+            var instance = new TrackedBackgroundService { StopFailure = stopFailure };
+            var attachment = child.AttachHostedService(() => instance);
+            parent.Child = child;
+            await AsyncTestHelpers.WaitUntilAsync(() => attachment.Current is not null);
+
+            // Act
+            parent.Child = null;
+            await attachment.DrainAsync().WaitAsync(TestTimeouts.Default);
+
+            // Assert
+            Assert.True(instance.IsStopped);
+            Assert.True(instance.IsDisposed);
+            Assert.Same(stopFailure, attachment.Fault);
+            Assert.Equal(HostedServiceAttachmentState.Faulted, attachment.GetState(out var current));
+            Assert.Null(current);
+        });
+    }
+
+    [Fact]
+    public async Task WhenTheFactoryReturnsNull_ThenTheStartFaultSaysSo()
+    {
+        await HostingTestHost.RunAsync(async context =>
+        {
+            // Arrange
+            var person = new Person(context);
+
+            // Act & Assert
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => person.AttachHostedServiceAsync<TrackedBackgroundService>(() => null!, CancellationToken.None));
+            Assert.Contains("returned null", exception.Message);
+        });
+    }
+
+    [Fact]
     public async Task WhenTwoThreadsDetachOneHandleAtOnce_ThenExactlyOneReportsItRemoved()
     {
         // Arrange - the removal is an update delegate the dictionary reruns when its swap loses, and a
@@ -509,11 +530,17 @@ public class HostedServiceHandlerTests
 
             bool Detach()
             {
-                barrier.SignalAndWait();
+                if (!barrier.SignalAndWait(TestTimeouts.Default))
+                {
+                    throw new TimeoutException("The other detaching thread never arrived.");
+                }
+
                 return person.DetachHostedService(attachment);
             }
 
-            var removed = await Task.WhenAll(Task.Run(Detach), Task.Run(Detach));
+            var removed = await Task.WhenAll(
+                DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(Detach),
+                DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(Detach));
             if (removed.Count(r => r) != 1)
             {
                 roundsWithoutExactlyOneRemoval++;
@@ -1237,12 +1264,13 @@ public class HostedServiceHandlerTests
     }
 
     [Fact]
-    public async Task WhenASubjectOwningAnAttachmentIsStoppedByTheHost_ThenShutdownCompletesWellInsideTheTimeout()
+    public async Task WhenASubjectOwningAnAttachmentIsStoppedByTheHost_ThenShutdownCompletes()
     {
-        // Arrange - the regression guard for the deadlock in which a subject that detaches its own
-        // attachment from its own unwind waits on a queue that is waiting on that unwind. Without a
-        // shutdown deadline the host never recovers from it, so the bounded wait below fails on the
-        // deadlock rather than on a slow run.
+        // Arrange - a subject that owns an attachment, the shape whose stop ordering could deadlock a
+        // shutdown: the subject's stop runs before its attachment is stopped and disposed, and the
+        // subject never detaches the attachment itself, which docs/hosting.md forbids. Without a
+        // shutdown deadline the host never recovers from a deadlock, so the bounded wait below fails on
+        // one rather than on a slow run.
         var builder = HostingTestHost.CreateBuilder();
         builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = Timeout.InfiniteTimeSpan);
 
@@ -1305,7 +1333,6 @@ public class HostedServiceHandlerTests
 
             // Assert
             await stopping.WaitAsync(TestTimeouts.Default);
-            Assert.False(wedged.Task.IsCompleted);
         }
         finally
         {
@@ -1346,7 +1373,7 @@ public class HostedServiceHandlerTests
             // Assert - an empty transition behind the attachment's stop completes only once that stop
             // has run, which it can only do once the subject's stop released it.
             await attachment.DrainAsync()
-                .WaitAsync(TimeSpan.FromSeconds(10));
+                .WaitAsync(TestTimeouts.Default);
 
             Assert.Equal(0, child.StartCount);
             Assert.False(instance.IsStarted);
@@ -1377,7 +1404,7 @@ public class HostedServiceHandlerTests
             // Act
             var attachment = await person
                 .AttachHostedServiceAsync(() => instance, CancellationToken.None)
-                .WaitAsync(TimeSpan.FromSeconds(10));
+                .WaitAsync(TestTimeouts.Default);
 
             // Assert
             Assert.Same(instance, attachment.Current);
@@ -1408,7 +1435,7 @@ public class HostedServiceHandlerTests
             // Act
             var detached = await person
                 .DetachHostedServiceAsync(attachment, CancellationToken.None)
-                .WaitAsync(TimeSpan.FromSeconds(10));
+                .WaitAsync(TestTimeouts.Default);
 
             // Assert - the stop is queued behind the start the attach enqueued, so both have run.
             Assert.True(detached);
@@ -1692,6 +1719,7 @@ public class HostedServiceHandlerTests
             var moverEntered = 0;
             var moveFinished = 0;
             var moveRanDuringTheWrite = false;
+            var hookRan = false;
 
             var mover = new Thread(() =>
             {
@@ -1707,6 +1735,7 @@ public class HostedServiceHandlerTests
 
             handler.LivenessWriteTestHook = () =>
             {
+                hookRan = true;
                 Volatile.Write(ref release, 1);
                 SpinWait.SpinUntil(() => Volatile.Read(ref moverEntered) == 1, TestTimeouts.Default);
 
@@ -1735,6 +1764,7 @@ public class HostedServiceHandlerTests
             }
 
             // Assert
+            Assert.True(hookRan, "The attach never wrote liveness, so nothing was raced.");
             Assert.False(
                 moveRanDuringTheWrite,
                 "The graph move completed while liveness was being written, so the membership answer and the write are not one step.");

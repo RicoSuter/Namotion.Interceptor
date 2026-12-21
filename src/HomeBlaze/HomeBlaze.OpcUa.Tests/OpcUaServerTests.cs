@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.OpcUa.Tests.Models;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Xunit;
@@ -213,7 +214,7 @@ public class OpcUaServerTests
 
         // Assert
         // The wrapper's stop cancels the wait the start holds the gate across, so the start ends without
-        // the root having loaded, rather than at the end of the wait's own bound.
+        // the root having loaded. That wait has no bound here, so nothing else can end the start.
         await start.WaitAsync(TestTimeouts.Default);
         await OpcUaTestHost.WaitForStatusAsync(() => server.Status, ServiceStatus.Stopped);
         Assert.Null(server.StatusMessage);

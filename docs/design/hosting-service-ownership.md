@@ -38,7 +38,7 @@ The fields are synchronized differently, and each difference is deliberate:
 - `_snapshot`, `_fault` and `_startFault` use `Volatile.Read` and `Volatile.Write` and are written by transition bodies only, which the queue serializes. A diagnostics poll reads them from an unrelated thread with no happens before edge to the writing body, so the qualifiers are required rather than decorative. `_snapshot` carries the instance and the phase together so every transition is one write and every read one load (see [The state a consumer polls](#the-state-a-consumer-polls)).
 - `Owner` uses `Volatile.Read` and is never written with `Volatile.Write`. Its only writers, `TryTakeOwnership` and `ReleaseOwnership`, run under `_queueLock` and go through `Interlocked.CompareExchange`, which carries the fence and decides which of two racing handlers claims the slot. See [Ownership](#ownership).
 - `_lastFactoryInstance` is neither volatile nor locked and never cleared; both reasons are on `HostedServiceSlot.TryRecordFactoryInstance`.
-- `_detached` is written and read under `_queueLock`, which pairs it with the enqueue (see [Refusing a start for an attachment a detach already removed](#refusing-a-start-for-an-attachment-a-detach-already-removed)). `GetState` reads it outside the lock, deliberately, so polling never queues behind an enqueue; that read is why the field is volatile.
+- `_detached` is written and read under `_queueLock`, which pairs it with the enqueue (see [Refusing a start for an attachment a detach already removed](#refusing-a-start-for-an-attachment-a-detach-already-removed)). `GetState` reads it outside the lock, deliberately, so polling never queues behind an enqueue; that read is why it goes through `Volatile.Read`.
 - `_stopSignal` is created, handed out and reset under `_queueLock` only, in the same acquisition as the enqueue or the install it belongs with (see [The subject stop signal](#the-subject-stop-signal)).
 
 `IsFactoryAttachment` is simply `Factory is not null`, and it is the whole disposal policy: the handler created the instance if and only if it invoked a factory to get it, so it disposes attachment instances and never disposes a subject.
@@ -54,7 +54,7 @@ _gate            HostedServiceGate       Closed, Open, Draining
 _stopOnDrain     ConcurrentDictionary    the drain set: slot -> subject, for slots whose ownership this handler installed
 _liveSubjects    ConcurrentDictionary    subject -> unused, for subjects in the graph that host something
 _inFlight        int                     transitions this handler enqueued that have not finished
-_startDeferral   AsyncLocal              the ambient start deferral an enqueuing flow is inside, cleared in every transition body a handler attributed
+_startDeferral   AsyncLocal              the ambient start deferral an enqueuing flow is inside, never seen by a transition body, which runs without the enqueuing flow's execution context
 DrainTestHook, OwnershipTakenTestHook, LivenessWriteTestHook, DrainEnqueueTestHook, DrainReleaseTestHook
                                          test seams, null in production
 ```
@@ -90,7 +90,7 @@ One guarantee is deliberately given up. `LifecycleInterceptor.DetachFromProperty
 
 All three enqueue paths, `EnqueueAsync`, `EnqueueIfOwnedAsync` and `TryTakeOwnershipAndEnqueueAsync`, end in `HostedServiceSlot.EnqueueCore` under the slot's `_queueLock`, where the comment records why the lock and `TaskScheduler.Default` are each required. The second and third add a decision inside the same lock acquisition: ownership for [the drain's and a context detach's enqueues](#why-the-ownership-decision-is-inside-the-queue-lock), liveness and ownership together for [a take](#the-read-inside-the-queue-lock).
 
-**`_queueLock` is a leaf lock.** Nothing held under it blocks or takes another lock: what runs there is the detach mark, a liveness read, the ownership exchange, the handler's drain tracking of it, the in flight increment and a `ContinueWith` that queues to the pool. The lifecycle lock is held on the way in by every lifecycle driven enqueue and by the context detach's releases, so **the one lock order is lifecycle lock, then queue lock**, and no path holds two queue locks at once. The only thing that can block inside it is the `QueueLockTestHook` test seam, so a test whose detach must enqueue or release on a slot it holds at that seam deadlocks itself.
+**`_queueLock` is a leaf lock.** Nothing held under it blocks or takes another lock, apart from the internal locks of the drain set's dictionary, which take nothing further: what runs there is the detach mark, a liveness read, the ownership exchange, the handler's drain tracking of it, the in flight increment and a `ContinueWith` that queues to the pool. The lifecycle lock is held on the way in by every lifecycle driven enqueue and by the context detach's releases, so **the one lock order is lifecycle lock, then queue lock**, and no path holds two queue locks at once. The only thing that can block inside it is the `QueueLockTestHook` test seam, so a test whose detach must enqueue or release on a slot it holds at that seam deadlocks itself.
 
 `RunAsync` catches everything, so the queue is never faulted. Bodies record failures into `Fault` and log them instead.
 
@@ -140,7 +140,7 @@ The signal is reset on every install, under the same lock. The stop that ends th
 
 ### What the signal actually means
 
-It means "the subject's stop returned", which equals "`ExecuteAsync` unwound" only when the stop is not cancelled: `BackgroundService.StopAsync` awaits its execute task with `ConfigureAwaitOptions.SuppressThrowing`, so on a cancelled token it returns while `ExecuteAsync` is still running. Graph driven detaches pass `CancellationToken.None` and get the strong reading; host shutdown passes the stopping token and gets the weak one. Forcing the strong reading at shutdown would mean ignoring `ShutdownTimeout`.
+It means "the subject's stop returned", which equals "`ExecuteAsync` unwound" only when the stop is not canceled: `BackgroundService.StopAsync` awaits its execute task with `ConfigureAwaitOptions.SuppressThrowing`, so on a canceled token it returns while `ExecuteAsync` is still running. Graph driven detaches pass `CancellationToken.None` and get the strong reading; host shutdown passes the stopping token and gets the weak one. Forcing the strong reading at shutdown would mean ignoring `ShutdownTimeout`.
 
 ### A subject created from inside a lifecycle handler
 
@@ -170,7 +170,7 @@ Release on detach is what lets a subject moved between contexts be picked up by 
 
 ### An explicit detach untracks the slot for the drain without releasing ownership
 
-`DetachHostedService` and `DetachHostedServiceAsync` stop the slot and untrack it for the drain, and deliberately leave `Owner` installed: a start queued ahead of the detach would otherwise read `Owner` as null, refuse, and leave the stop with no instance to dispose. That ordering is the guard `MarkDetached` exists for. Untracking it is not optional, or every attach and detach cycle keeps the slot and its subject on the handler for its whole life. The awaiting overload untracks it before it awaits the stop, so a cancelled wait cannot skip it. Any future site that stops a slot without releasing it inherits the same rule.
+`DetachHostedService` and `DetachHostedServiceAsync` stop the slot and untrack it for the drain, and deliberately leave `Owner` installed: a start queued ahead of the detach would otherwise read `Owner` as null, refuse, and leave the stop with no instance to dispose. That ordering is the guard `MarkDetached` exists for. Untracking it is not optional, or every attach and detach cycle keeps the slot and its subject on the handler for its whole life. The awaiting overload untracks it before it awaits the stop, so a canceled wait cannot skip it. Any future site that stops a slot without releasing it inherits the same rule.
 
 ### A faulted awaited attach releases instead
 
@@ -198,6 +198,7 @@ The body re-reads liveness **and** ownership before creating anything, covering 
 
 - The flag is the only refusal after an explicit detach, which untracks the slot for the drain without releasing ownership, so the body still reads this handler as the owner.
 - Ownership is the only refusal for a queued body whose liveness a later context attach rebuilt: a context detach clears liveness and releases, an explicit detach of one of two attachments keeps the re-attach from re-taking that slot, and the context attach behind it writes liveness again.
+- Nothing refuses a start queued before a detach when the same handler takes the slot again before that start runs, as a subject that leaves and re-enters the graph while the gate is closed or a start deferral is open does. Liveness, ownership and an empty slot all read true again, so the old start creates an instance, the stop queued behind it disposes that instance, and the new start creates the one that stays. The state settles correctly; the cost is the same needless create and teardown as below.
 
 Without the liveness read the damage would be bounded rather than a leak: the same detach has already enqueued a stop for that slot, so the instance the start creates is stopped and disposed behind it. The cost is a needless create and teardown against a subject that has left the graph, which for a connector means a session opened and closed. Removing the window instead, by releasing ownership before enqueuing the stops, reopens the defect in [Ownership is released on context detach and on drain](#ownership-is-released-on-context-detach-and-on-drain).
 
@@ -251,7 +252,7 @@ The tests for this window gate the subject's first `Data` read through `Models/D
 
 No stop enqueue reads gate state at all. A stop short circuited at enqueue time would have no body, therefore no `finally`, therefore would never set its stop signal, so the paired attachment stop would park forever and wedge that queue.
 
-Starts are refused at enqueue time, by `AttachSubject` and by `TryTakeOwnershipAndStart`, and those refusals are about bookkeeping rather than work: a draining handler must not install itself as owner of a slot it can never start, nor record a subject as live, because a slot left owned by a dead handler makes every future handler lose the exchange. Whether the start's **work** runs is decided again in the body, because a start already queued when shutdown begins only becomes a no-op if it re-reads the state when it runs. A gated out transition still runs its signalling and bookkeeping and skips only the user visible work.
+Starts are refused at enqueue time, by `AttachSubject` and by `TryTakeOwnershipAndStart`, and those refusals are about bookkeeping rather than work: a draining handler must not install itself as owner of a slot it can never start, nor record a subject as live, because a slot left owned by a dead handler makes every future handler lose the exchange. Whether the start's **work** runs is decided again in the body, because a start already queued when shutdown begins only becomes a no-op if it re-reads the state when it runs. A gated out transition still runs its signaling and bookkeeping and skips only the user visible work.
 
 | Gate state when the body runs | start | stop |
 |---|---|---|
@@ -291,13 +292,13 @@ A startup completion that throws is logged and ignored on both paths, so one sta
 
 **The awaited paths read the start's own outcome.** `AttachHostedServiceAsync` and `WaitForStartAsync` rethrow `StartFault`, which only the start's catch writes, rather than `Fault`. The fault transition lands behind the start and can be recorded before or after the caller resumes, so reading `Fault` would make one immediate execution fault throw on one run and settle to `Faulted` on the next. The generic host stops the application on such a fault; the handler stops the instance and leaves the retry to the graph.
 
-**The caller's token never reaches the start.** A cancelled wait must not abort a start under way (remarks on `TryTakeOwnershipAndStart`), and a cancelled token handed to `BackgroundService.StartAsync` leaves the execution never entered while the start still records the instance.
+**The caller's token never reaches the start.** A canceled wait must not abort a start under way (remarks on `TryTakeOwnershipAndStart`), and a canceled token handed to `BackgroundService.StartAsync` leaves the execution never entered while the start still records the instance.
 
 A start that faults after creating the instance stops it, disposes it when the handler created it, and leaves `Current` null: a half started connector can hold a semaphore, a session manager and a lifecycle subscription that only its own dispose releases. That cleanup runs inside a `catch` that rethrows the start's own exception, so the `catch` inside `DisposeInstanceAsync` is load bearing: an escape would hand the caller the cleanup failure instead of the start's reason.
 
 **A factory that returns the instance it returned last time is refused**, before `StartAsync` and before the instance is recorded, with an `InvalidOperationException` on `Fault` and `Current` left null. The consumer rule is in [The factory must construct](../hosting.md#the-factory-must-construct). The guard fails closed and is wider than the harm it names: it gates on `IsFactoryAttachment`, while `DisposeInstanceAsync` acts only on `IDisposable` and `IAsyncDisposable`, so a service implementing neither would in fact restart cleanly. The rule is therefore "a factory attachment constructs on every call", not "the handler would otherwise hand back a disposed instance". The check is one reference comparison against `_lastFactoryInstance` ahead of the dispose-on-failed-start path, so nothing is disposed twice.
 
-A cancelled stop is caught and **not** recorded as a fault, and the dispose after it still runs; the comment at that `catch` records why.
+A canceled stop is caught and **not** recorded as a fault, and the dispose after it still runs; the comment at that `catch` records why.
 
 A faulted awaited attach enqueues a stop for a start that may be queued behind it; see [A faulted awaited attach releases instead](#a-faulted-awaited-attach-releases-instead).
 
@@ -347,7 +348,7 @@ An expired token in step 5 does not throw and does not skip step 6: rethrowing w
 
 The count is per handler, not per slot, so the drain waits for every transition this handler enqueued, including those on queues its snapshot never covered (see [Cost](#cost)).
 
-### Why the count is re-read rather than signalled
+### Why the count is re-read rather than signaled
 
 A completion source has to cope with the count already being zero when the drain starts, with a transient zero before the drain's own stops land, and with a store-load reordering on both sides that `Volatile.Write` does not close. Re-reading has none of those cases. The cost is one poll interval per round, once per process, on a path that already spends 50 ms inside every stop it waits for.
 
@@ -382,9 +383,9 @@ Three places read the gate twice, once on entry and once after their write, for 
 
 ## Activation and Waiting for a Start
 
-`SubjectActivation<T>` exists because a singleton nobody resolves is never constructed, never attached and never started, and `IHostedService` is the only hook the generic host offers for forcing that construction. Resolving the subject attaches it, to the private context of a `PrivateContextHost` without a context resolver or to the resolved context with one. The activation then starts that `PrivateContextHost`, or, in shared mode, opens the resolved context's handler and waits for the subject's own start; either way an `ISubjectHostedServiceFactory` subject is activated and its service's start awaited as well, through `ActivateHostedServiceAsync`, which releases a faulted activation the way a faulted awaited attach is released. It never starts a subject outside a handler: shared mode without a handler throws, and without a context resolver a caller registered instance in no hosting graph gets a `PrivateContextHost` of its own. `PrivateContextHost` refuses a subject that is already in a tracked graph, and it checks only the subject itself: a child that the constructor or `configure` assigns and that is already in another tracked graph is pulled into the private context's lifecycle as well, without a throw. The activation resolves the handler before it looks at whether the subject is a hosted service or has one, so a plain subject reachable from two hosting enabled contexts fails host start on the same `TryGetService` throw as [the public paths](#the-lookup-precedes-the-mutation-on-all-five-entry-points). An execution fault is recorded by the handler and does not stop the host, because the host's `BackgroundServiceExceptionBehavior` lives on `HostOptions`, which Hosting does not reference.
+`SubjectActivation<T>` exists because a singleton nobody resolves is never constructed, never attached and never started, and `IHostedService` is the only hook the generic host offers for forcing that construction. Resolving the subject attaches it, to the private context of a `PrivateContextHost` without a context resolver or to the resolved context with one. The activation then starts that `PrivateContextHost`, or, in shared mode, opens the resolved context's handler and waits for the subject's own start; either way an `ISubjectHostedServiceFactory` subject is activated and its service's start awaited as well, through `ActivateHostedServiceAsync`, which releases a faulted activation the way a faulted awaited attach is released. It never starts a subject outside a handler: shared mode without a handler throws for a subject that is a hosted service or has one and leaves a plain subject alone, and without a context resolver a caller registered instance in no hosting graph gets a `PrivateContextHost` of its own. `PrivateContextHost` refuses a subject that is already in a tracked graph, and it checks only the subject itself: a child that the constructor or `configure` assigns and that is already in another tracked graph is pulled into the private context's lifecycle as well, without a throw. The activation resolves the handler before it looks at whether the subject is a hosted service or has one, so a plain subject reachable from two hosting enabled contexts fails host start on the same `TryGetService` throw as [the public paths](#the-lookup-precedes-the-mutation-on-all-five-entry-points). An execution fault is recorded by the handler and does not stop the host, because the host's `BackgroundServiceExceptionBehavior` lives on `HostOptions`, which Hosting does not reference.
 
-`WaitForStartAsync` enqueues an empty transition on the same queue and awaits it; enqueuing never runs a body, so it completes only once the start ahead of it has run. It then rethrows the start's recorded fault, which preserves the `AddHostedService` guarantee that a failing subject aborts host startup. It reads the slot and never creates one, and never takes ownership, because a claim taken from a wait would never be released. Its false result is not licence for the caller to start the subject itself, which `SubjectActivation<T>` records at its call.
+`WaitForStartAsync` enqueues an empty transition on the same queue and awaits it; enqueuing never runs a body, so it completes only once the start ahead of it has run. It then rethrows the start's recorded fault, which preserves the `AddHostedService` guarantee that a failing subject aborts host startup. It reads the slot and never creates one, and never takes ownership, because a claim taken from a wait would never be released. Its false result is not license for the caller to start the subject itself, which `SubjectActivation<T>` records at its call.
 
 ## The 50 ms Delay
 
@@ -392,7 +393,7 @@ The stop body delays 50 ms before touching the instance. The start body no longe
 
 The hazard is caller side. The generated context constructor attaches the subject last, so `new Car(context) { Name = "x" }`, deserialization, and `AddSubject`'s `configure` on that constructor path all assign after the attach fired and the start was enqueued. A start deferral is the constructing flow saying when it has finished. `AddSubject` opens one in shared mode, and so should an application's own configuration loading; a consumer constructing by hand gets no protection unless they open one too, which [the hosting documentation](../hosting.md#configuration-before-startup) states.
 
-What remains on the stop side is a mitigation with no mechanism behind it, kept because removing it is a behaviour change of its own. It observes the stop's token, so once the shutdown deadline has passed a drain's stops skip it, while graph driven detaches, which pass `CancellationToken.None`, always wait it out.
+What remains on the stop side is a mitigation with no mechanism behind it, kept because removing it is a behavior change of its own. It observes the stop's token, so once the shutdown deadline has passed a drain's stops skip it, while graph driven detaches, which pass `CancellationToken.None`, always wait it out.
 
 ## Start Deferrals
 
