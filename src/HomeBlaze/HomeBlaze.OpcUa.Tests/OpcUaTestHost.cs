@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Messaging;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -13,7 +14,8 @@ namespace HomeBlaze.OpcUa.Tests;
 /// <summary>
 /// The host, context and graph these tests share. The context is the application's own,
 /// <see cref="SubjectContextFactory"/>, so nothing here can agree with the wrappers about a contract
-/// the application does not have.
+/// the application does not have. The root configuration lives in a temporary directory of its own, which
+/// the root manager serves as the data directory, so the certificate stores are kept there as well.
 /// </summary>
 internal sealed class OpcUaTestHost : IAsyncDisposable
 {
@@ -26,40 +28,35 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
 
     private readonly IHost _host;
     private readonly ServiceProvider _serializerServices;
+    private readonly string _dataDirectory;
     private readonly string _rootConfigurationPath;
     private bool _hostStopped;
 
-    private OpcUaTestHost(
-        IHost host,
-        IInterceptorSubjectContext context,
-        WrapperContainer container,
-        RootManager rootManager,
-        SubjectPathResolver pathResolver,
-        PropertyWriteSeam writeSeam,
-        ServiceProvider serializerServices,
-        string rootConfigurationPath)
+    private OpcUaTestHost(IHost host, ServiceProvider serializerServices, string dataDirectory)
     {
         _host = host;
         _serializerServices = serializerServices;
-        _rootConfigurationPath = rootConfigurationPath;
-
-        Context = context;
-        Container = container;
-        RootManager = rootManager;
-        PathResolver = pathResolver;
-        WriteSeam = writeSeam;
+        _dataDirectory = dataDirectory;
+        _rootConfigurationPath = GetRootConfigurationPath(dataDirectory);
     }
 
-    public IInterceptorSubjectContext Context { get; }
+    public required IInterceptorSubjectContext Context { get; init; }
 
     /// <summary>The subject that owns the graph slot a wrapper is put into and taken out of.</summary>
-    public WrapperContainer Container { get; }
+    public required WrapperContainer Container { get; init; }
 
-    public RootManager RootManager { get; }
+    public required RootManager RootManager { get; init; }
 
-    public SubjectPathResolver PathResolver { get; }
+    public required SubjectPathResolver PathResolver { get; init; }
 
-    public PropertyWriteSeam WriteSeam { get; }
+    public required PropertyWriteSeam WriteSeam { get; init; }
+
+    /// <summary>
+    /// The diagnostics sample interval of the wrappers created next, unless a test passes its own. The
+    /// default is longer than any test, so only a change signal of the connector updates their
+    /// diagnostics.
+    /// </summary>
+    public TimeSpan DiagnosticsSampleInterval { get; set; } = TimeSpan.FromHours(1);
 
     /// <summary>
     /// Starts a host over the application's context.
@@ -105,39 +102,66 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
     }
 
     /// <summary>
-    /// A client whose diagnostics poll can be made fast enough to observe. The production interval is
-    /// ten seconds, so the reconciliation the poll performs is unreachable from a suite that runs in
-    /// seconds unless a test asks for a shorter one.
+    /// A client whose diagnostics sample can be made fast enough to observe. Null takes
+    /// <see cref="DiagnosticsSampleInterval"/>.
     /// </summary>
     public OpcUaClient CreateClient(
-        string? serverUrl = DeadServerUrl, bool isEnabled = true, TimeSpan? diagnosticsPollInterval = null)
+        string? serverUrl = DeadServerUrl, bool isEnabled = true, TimeSpan? diagnosticsSampleInterval = null)
     {
-        return new OpcUaClient(NullLogger<OpcUaClient>.Instance, diagnosticsPollInterval)
+        return new OpcUaClient(NullLogger<OpcUaClient>.Instance)
         {
             Name = "Test client",
             ServerUrl = serverUrl ?? string.Empty,
-            IsEnabled = isEnabled
+            IsEnabled = isEnabled,
+
+            // The servers here create their certificates on the fly, so no client store trusts them.
+            AcceptUntrustedServerCertificates = true,
+            DiagnosticsSampleInterval = diagnosticsSampleInterval ?? DiagnosticsSampleInterval
         };
     }
 
     /// <summary>
-    /// A server whose address is deliberately not the 4840 default. No test here resolves a path, so
-    /// none of them reaches the bind at all, but the first one that does must not take the port the
-    /// OPC UA integration suite hardcodes: a stray listener there fails that suite in a way that looks
-    /// like everything except a port conflict.
+    /// A server whose address is deliberately not the 4840 default unless a test passes its own: the
+    /// OPC UA integration suite hardcodes that port, and a stray listener there fails that suite in a way
+    /// that looks like everything except a port conflict. Null takes <see cref="DiagnosticsSampleInterval"/>.
     /// </summary>
     public OpcUaServer CreateServer(
-        string path, bool isEnabled = true, TimeSpan? diagnosticsPollInterval = null, TimeSpan? rootLoadWaitTimeout = null)
+        string path,
+        bool isEnabled = true,
+        TimeSpan? diagnosticsSampleInterval = null,
+        TimeSpan? rootLoadWaitTimeout = null,
+        string baseAddress = "opc.tcp://127.0.0.1:14842/")
     {
-        return new OpcUaServer(
-            RootManager, PathResolver, NullLogger<OpcUaServer>.Instance, diagnosticsPollInterval, rootLoadWaitTimeout)
+        return new OpcUaServer(RootManager, PathResolver, NullLogger<OpcUaServer>.Instance, rootLoadWaitTimeout)
         {
             Name = "Test server",
             Path = path,
             IsEnabled = isEnabled,
-            BaseAddress = "opc.tcp://127.0.0.1:14842/"
+            BaseAddress = baseAddress,
+            DiagnosticsSampleInterval = diagnosticsSampleInterval ?? DiagnosticsSampleInterval
         };
     }
+
+    /// <summary>
+    /// Puts an enabled server into the graph that exposes the root on <paramref name="port"/>. The root
+    /// has to be loaded, see <see cref="LoadRootAsync"/>, or the server's start waits for it.
+    /// </summary>
+    public OpcUaServer AddServer(int port)
+    {
+        var server = CreateServer("/", baseAddress: GetServerUrl(port));
+        Container.Server = server;
+        return server;
+    }
+
+    /// <summary>Puts an enabled client into the graph that connects to <paramref name="port"/>.</summary>
+    public OpcUaClient AddClient(int port)
+    {
+        var client = CreateClient(GetServerUrl(port));
+        Container.Client = client;
+        return client;
+    }
+
+    public static string GetServerUrl(int port) => $"opc.tcp://localhost:{port}/";
 
     /// <summary>
     /// Waits for a wrapper to report <paramref name="expected"/>. The hosting handler starts and stops
@@ -202,7 +226,7 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
         _host.Dispose();
         await _serializerServices.DisposeAsync();
 
-        File.Delete(_rootConfigurationPath);
+        Directory.Delete(_dataDirectory, recursive: true);
     }
 
     private static async Task<OpcUaTestHost> StartCoreAsync(
@@ -213,7 +237,8 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
         builder.Services.AddLogging();
 
-        var rootConfigurationPath = WriteRootConfigurationFile();
+        var dataDirectory = Directory.CreateTempSubdirectory("homeblaze-opcua-tests-").FullName;
+        var rootConfigurationPath = WriteRootConfigurationFile(dataDirectory);
         builder.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?> { ["HomeBlaze:RootConfigFile"] = rootConfigurationPath });
 
@@ -228,12 +253,13 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
 
         var serializerServices = new ServiceCollection().BuildServiceProvider();
         var rootManager = default(RootManager);
-        var pathResolver = new SubjectPathResolver(() => rootManager?.Root);
+        var pathResolver = new SubjectPathResolver(context, () => rootManager?.Root);
         rootManager = new RootManager(
             new SubjectTypeRegistry(typeProvider),
             new ConfigurableSubjectSerializer(typeProvider, serializerServices),
             context,
             pathResolver,
+            new EventBus(),
             builder.Configuration);
 
         var host = builder.Build();
@@ -243,13 +269,21 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
         // business rather than queueing behind host startup.
         var container = new WrapperContainer(context);
 
-        return new OpcUaTestHost(
-            host, context, container, rootManager, pathResolver, writeSeam, serializerServices, rootConfigurationPath);
+        return new OpcUaTestHost(host, serializerServices, dataDirectory)
+        {
+            Context = context,
+            Container = container,
+            RootManager = rootManager,
+            PathResolver = pathResolver,
+            WriteSeam = writeSeam
+        };
     }
 
-    private static string WriteRootConfigurationFile()
+    private static string GetRootConfigurationPath(string dataDirectory) => Path.Combine(dataDirectory, "Root.json");
+
+    private static string WriteRootConfigurationFile(string dataDirectory)
     {
-        var path = Path.Combine(Path.GetTempPath(), $"homeblaze-opcua-root-{Guid.NewGuid():N}.json");
+        var path = GetRootConfigurationPath(dataDirectory);
         File.WriteAllText(path, $$"""
             {
               "$type": "{{typeof(TestRoot).FullName}}",

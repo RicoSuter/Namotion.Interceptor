@@ -42,4 +42,9 @@ public class StateMetadata
     /// Whether the value is an estimate rather than a measured value.
     /// </summary>
     public bool IsEstimated { get; init; }
+
+    /// <summary>
+    /// Whether history records the value, when its type can be recorded.
+    /// </summary>
+    public bool IsHistorized { get; init; } = true;
 }

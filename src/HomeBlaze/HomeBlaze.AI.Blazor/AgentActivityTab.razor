@@ -61,7 +61,7 @@
     private List<AgentTimelineEntry> _runs = [];
 
     [Parameter, EditorRequired]
-    public LlmAgentBase Agent { get; set; } = null!;
+    public LlmAgent Agent { get; set; } = null!;
 
     // Newest first. The timeline is an immutable snapshot that is replaced on every change, so the list is rebuilt
     // only when the snapshot changes.

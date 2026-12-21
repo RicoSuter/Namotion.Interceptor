@@ -36,8 +36,8 @@ public class InMemoryHistoryStoreRecordingTests
         // The resolver reads the root lazily, so it can be built before the manager that owns it,
         // and RootManager registers it into the context.
         RootManager? rootManager = null;
-        var pathResolver = new SubjectPathResolver(() => rootManager!.Root);
-        rootManager = new RootManager(typeRegistry, serializer, context, pathResolver, null);
+        var pathResolver = new SubjectPathResolver(context, () => rootManager!.Root);
+        rootManager = new RootManager(typeRegistry, serializer, context, pathResolver, new HomeBlaze.Services.Messaging.EventBus(), null);
         context.WithService(() => rootManager);
 
         // PropertyAttributeInitializer turns the C# [State] attribute into the KnownAttributes.State

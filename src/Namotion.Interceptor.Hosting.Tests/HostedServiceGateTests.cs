@@ -1,3 +1,4 @@
+using Namotion.Interceptor.Hosting.Handler;
 using Namotion.Interceptor.Testing;
 
 namespace Namotion.Interceptor.Hosting.Tests;

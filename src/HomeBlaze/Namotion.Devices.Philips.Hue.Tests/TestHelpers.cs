@@ -104,6 +104,33 @@ internal static class TestHelpers
     }
 
     /// <summary>
+    /// Creates a DevicePower with the specified battery level in percent and battery state.
+    /// </summary>
+    internal static DevicePower CreateDevicePower(int? batteryPercent, BatteryState? batteryState = null)
+    {
+        return new DevicePower
+        {
+            Id = Guid.NewGuid(),
+            PowerState = new PowerState { BatteryLevel = batteryPercent, BatteryState = batteryState }
+        };
+    }
+
+    /// <summary>
+    /// Creates a HueMotionDevice with the specified device power and no other sensor resources.
+    /// </summary>
+    internal static HueMotionDevice CreateMotionDevice(DevicePower? devicePower)
+    {
+        return new HueMotionDevice(
+            CreateDevice("SML001"),
+            CreateZigbeeConnectivity(ConnectivityStatus.connected),
+            devicePower,
+            null,
+            null,
+            new HueApi.Models.Sensors.MotionResource { Id = Guid.NewGuid() },
+            null!);
+    }
+
+    /// <summary>
     /// Creates a GroupedLight with the specified on state and brightness.
     /// </summary>
     internal static GroupedLight CreateGroupedLight(bool isOn, double? brightness = null)
@@ -177,6 +204,28 @@ internal static class TestHelpers
     }
 
     /// <summary>
+    /// Creates a color HueLightbulb whose color is the specified CIE xy position, for testing without a real bridge.
+    /// </summary>
+    internal static HueLightbulb CreateColorLightbulb(double x, double y, double brightness = 100.0, int mirek = 300)
+    {
+        return new HueLightbulb(
+            CreateDevice("LCT001"),
+            CreateZigbeeConnectivity(ConnectivityStatus.connected),
+            CreateColorLight(x, y, brightness, mirek),
+            null!);
+    }
+
+    /// <summary>
+    /// Creates a color Light resource whose color is the specified CIE xy position.
+    /// </summary>
+    internal static Light CreateColorLight(double x, double y, double brightness = 100.0, int mirek = 300)
+    {
+        var light = CreateLight(isOn: true, brightness, mirek, type: "Extended color light");
+        light.Color = new Color { Xy = new XyPosition { X = x, Y = y } };
+        return light;
+    }
+
+    /// <summary>
     /// Creates a HueLightbulb without zigbee connectivity (null zigbee).
     /// </summary>
     internal static HueLightbulb CreateLightbulbWithoutZigbee(
@@ -215,12 +264,13 @@ internal static class TestHelpers
     /// </summary>
     internal static HueButtonDevice CreateButtonDevice(
         ButtonResource[] buttonResources,
-        ConnectivityStatus connectivityStatus = ConnectivityStatus.connected)
+        ConnectivityStatus connectivityStatus = ConnectivityStatus.connected,
+        DevicePower? devicePower = null)
     {
         var device = CreateDevice("RWL021", "Test Button Device");
         var zigbee = CreateZigbeeConnectivity(connectivityStatus);
         var bridge = CreateTestBridge();
 
-        return new HueButtonDevice(device, zigbee, null, buttonResources, bridge);
+        return new HueButtonDevice(device, zigbee, devicePower, buttonResources, bridge);
     }
 }

@@ -1,12 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Hosting;
 
 namespace Namotion.Devices.MyStrom.Tests;
 
 /// <summary>
-/// Runs a switch the way an application registers one, in a host whose HTTP clients send through the handler.
-/// Disposing it stops the host, which stops the switch's service.
+/// Runs a switch the way an application registers one. With a handler the switch sends its requests through it,
+/// otherwise through its own client. Disposing it stops the host, which stops the switch's service.
 /// </summary>
 internal sealed class MyStromTestHost : IAsyncDisposable
 {
@@ -17,10 +18,20 @@ internal sealed class MyStromTestHost : IAsyncDisposable
         _host = host;
     }
 
-    public static async Task<MyStromTestHost> StartAsync(MyStromSwitch subject, HttpMessageHandler handler)
+    public static async Task<MyStromTestHost> StartAsync(
+        MyStromSwitch subject, HttpMessageHandler? handler = null, ILogger<MyStromPoller>? logger = null)
     {
+        if (handler is not null)
+        {
+            subject.CreateHttpClient = () => new HttpClient(handler, disposeHandler: false);
+        }
+
         var builder = Host.CreateApplicationBuilder();
-        builder.Services.AddSingleton<IHttpClientFactory>(new StubHttpClientFactory(handler));
+        if (logger is not null)
+        {
+            builder.Services.AddSingleton(logger);
+        }
+
         builder.Services.AddSingleton(subject);
         builder.Services.AddSubject<MyStromSwitch>();
 
@@ -33,10 +44,5 @@ internal sealed class MyStromTestHost : IAsyncDisposable
     {
         await _host.StopAsync();
         _host.Dispose();
-    }
-
-    private sealed class StubHttpClientFactory(HttpMessageHandler handler) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
     }
 }

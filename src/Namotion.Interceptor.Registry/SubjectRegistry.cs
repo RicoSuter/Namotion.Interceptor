@@ -2,6 +2,7 @@
 using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Tracking.Derived;
 using Namotion.Interceptor.Tracking.Lifecycle;
 using Namotion.Interceptor.Tracking.Parent;
 
@@ -63,6 +64,14 @@ public class SubjectRegistry : ISubjectRegistry, ISubjectIdRegistry, ISubjectIdR
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public RegisteredSubject? TryGetRegisteredSubject(IInterceptorSubject subject)
+    {
+        DerivedGraphDependencies.RecordRead(subject);
+        return TryGetKnownSubject(subject);
+    }
+
+    /// <summary>Gets the registered subject, without recording the graph state read.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal RegisteredSubject? TryGetKnownSubject(IInterceptorSubject subject)
     {
         lock (_knownSubjects)
         {
@@ -215,20 +224,13 @@ public class SubjectRegistry : ISubjectRegistry, ISubjectIdRegistry, ISubjectIdR
                 
                 if (change.IsContextDetach)
                 {
-                    // Remove stale parent references from children and clear
-                    // children lists before this subject leaves _knownSubjects.
+                    // Every property, also one whose type cannot hold subjects, so no child keeps a parent that leaves the registry here.
                     foreach (var property in registeredSubject.Properties)
                     {
-                        if (!property.CanContainSubjects)
-                            continue;
-
-                        foreach (var child in property.Children)
+                        foreach (var child in property.TakeChildren())
                         {
-                            var childRegistered = _knownSubjects.GetValueOrDefault(child.Subject);
-                            childRegistered?.RemoveParent(property);
+                            _knownSubjects.GetValueOrDefault(child.Subject)?.RemoveParent(property);
                         }
-
-                        property.ClearChildren();
                     }
 
                     _knownSubjects.Remove(change.Subject);

@@ -112,7 +112,7 @@ HomeBlaze owns the knowledge graph and its synchronization, including:
 - Metadata and annotations (property attributes, user-defined dynamic attributes)
 - Documents (storage subjects)
 - Operations (methods on subjects, proxied across instances)
-- Events and messaging (domain events published by subjects, system-wide message bus — see [Messages](design/messages.md))
+- Events and messaging (domain events published by subjects, system-wide event bus, see [Messages](design/messages.md))
 - AI agents (built-in subjects and external via MCP)
 
 It does not currently own:

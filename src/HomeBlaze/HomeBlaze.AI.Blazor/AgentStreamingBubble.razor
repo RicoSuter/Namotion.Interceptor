@@ -17,14 +17,14 @@
 </div>
 
 @code {
-    private LlmAgentBase? _subscribed;
+    private LlmAgent? _subscribed;
     private int _isRenderPending;
     private readonly List<MarkupString> _stableSegments = [];
     private string _stableText = string.Empty;
     private MarkupString _tailHtml;
 
     [Parameter, EditorRequired]
-    public LlmAgentBase Agent { get; set; } = null!;
+    public LlmAgent Agent { get; set; } = null!;
 
     protected override void OnParametersSet()
     {

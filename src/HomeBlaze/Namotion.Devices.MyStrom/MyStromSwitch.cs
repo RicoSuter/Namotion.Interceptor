@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
@@ -35,8 +36,19 @@ public partial class MyStromSwitch :
     IUptimeState,
     ISubjectHostedServiceFactory
 {
+    // They can add a user name, path, query or fragment to a URL.
+    private static readonly SearchValues<char> InvalidHostAddressCharacters = SearchValues.Create("/\\?#@");
+
     // Waited on by the poller. A subject nobody activated has no waiter.
     internal readonly SemaphoreSlim ConfigurationChanged = new(0, 1);
+
+    // Bounds the polling reads only, because operations may be blocking calls that legitimately take longer.
+    // Without it a switch that accepts the connection but never answers holds the last values for the 100 seconds of the HttpClient default.
+    internal TimeSpan PollRequestTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
+    // Read when the service is created. The default client neither follows redirects nor uses a proxy, so that the API
+    // token never reaches another host.
+    internal Func<HttpClient> CreateHttpClient { get; set; } = MyStromHttpClient.Create;
 
     private MyStromPoller? _activeService;
 
@@ -45,6 +57,10 @@ public partial class MyStromSwitch :
 
     [Configuration]
     public partial string? HostAddress { get; set; }
+
+    /// <summary>The API token set in the web interface of the switch, or <c>null</c> when the switch has none.</summary>
+    [Configuration(IsSecret = true)]
+    public partial string? ApiToken { get; set; }
 
     [Configuration]
     public partial bool AllowTurnOff { get; set; }
@@ -143,6 +159,7 @@ public partial class MyStromSwitch :
     {
         Name = string.Empty;
         HostAddress = null;
+        ApiToken = null;
         AllowTurnOff = true;
         PollingInterval = TimeSpan.FromSeconds(15);
         RetryInterval = TimeSpan.FromSeconds(30);
@@ -156,6 +173,25 @@ public partial class MyStromSwitch :
         TotalImportedEnergy = null;
         Temperature = null;
         Uptime = null;
+    }
+
+    /// <summary>
+    /// Gets the address of the web interface of a switch. It is always an http address, without a user name.
+    /// </summary>
+    /// <param name="hostAddress">The IP address or host name of the switch, optionally with a port, as in <see cref="HostAddress"/>.</param>
+    /// <returns>The address, or <c>null</c> when <paramref name="hostAddress"/> is empty or anything else.</returns>
+    public static Uri? GetWebInterfaceAddress(string? hostAddress)
+    {
+        var address = hostAddress?.Trim();
+        if (string.IsNullOrEmpty(address) ||
+            address.AsSpan().ContainsAny(InvalidHostAddressCharacters) ||
+            address.Any(char.IsWhiteSpace))
+        {
+            return null;
+        }
+
+        // Text after the bracket of an IPv6 address is a path, also without a slash.
+        return Uri.TryCreate($"http://{address}/", UriKind.Absolute, out var uri) && uri.AbsolutePath == "/" ? uri : null;
     }
 
     [Operation(Title = "Turn On", Icon = "PowerSettingsNew", Position = 1)]
@@ -175,9 +211,7 @@ public partial class MyStromSwitch :
     }
 
     IHostedService ISubjectHostedServiceFactory.CreateHostedService(IServiceProvider serviceProvider)
-        => new MyStromPoller(this,
-            serviceProvider.GetService<IHttpClientFactory>(),
-            serviceProvider.GetService<ILogger<MyStromPoller>>());
+        => new MyStromPoller(this, CreateHttpClient, serviceProvider.GetService<ILogger<MyStromPoller>>());
 
     internal void SetActiveService(MyStromPoller service) => Volatile.Write(ref _activeService, service);
 

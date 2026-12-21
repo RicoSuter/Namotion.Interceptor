@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Namotion.Interceptor.Hosting.Handler;
 using Namotion.Interceptor.Hosting.Tests.Models;
 using Namotion.Interceptor.Testing;
 

@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="PublicApiGenerator" />
+    <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
+    <PackageReference Include="Verify.Xunit" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Namotion.Devices.ZWave\Namotion.Devices.ZWave.csproj" />
+    <ProjectReference Include="..\HomeBlaze.Services\HomeBlaze.Services.csproj" />
+    <ProjectReference Include="..\HomeBlaze.Storage\HomeBlaze.Storage.csproj" />
+    <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
+    <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- The SDK's simulated controller, linked rather than shared through a project: it uses internal SDK types, and the
+       repository grants InternalsVisibleTo only to test projects. Its own tests stay in Namotion.ZWave.Tests. -->
+  <ItemGroup>
+    <Compile Include="..\Namotion.ZWave.Tests\Testing\FakeSerialStream.cs" Link="Simulation\FakeSerialStream.cs" />
+    <Compile Include="..\Namotion.ZWave.Tests\Testing\FakeZWaveStick.cs" Link="Simulation\FakeZWaveStick.cs" />
+    <Compile Include="..\Namotion.ZWave.Tests\Testing\TimerRecordingTimeProvider.cs" Link="Simulation\TimerRecordingTimeProvider.cs" />
+    <Compile Include="..\Namotion.ZWave.Tests\Testing\Simulation\DroppedAnswer.cs" Link="Simulation\DroppedAnswer.cs" />
+    <Compile Include="..\Namotion.ZWave.Tests\Testing\Simulation\SimulatedController.cs" Link="Simulation\SimulatedController.cs" />
+    <Compile Include="..\Namotion.ZWave.Tests\Testing\Simulation\SimulatedLifeline.cs" Link="Simulation\SimulatedLifeline.cs" />
+    <Compile Include="..\Namotion.ZWave.Tests\Testing\Simulation\SimulatedNetworkManagement.cs" Link="Simulation\SimulatedNetworkManagement.cs" />
+    <Compile Include="..\Namotion.ZWave.Tests\Testing\Simulation\SimulatedOperations.cs" Link="Simulation\SimulatedOperations.cs" />
+    <Compile Include="..\Namotion.ZWave.Tests\Testing\Simulation\SimulatedNode.cs" Link="Simulation\SimulatedNode.cs" />
+    <Compile Include="..\Namotion.ZWave.Tests\Testing\Simulation\SimulatedNodes.cs" Link="Simulation\SimulatedNodes.cs" />
+  </ItemGroup>
+
+</Project>

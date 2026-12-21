@@ -14,6 +14,14 @@ When tradeoffs conflict, prefer in this order:
 2. **Performance** — minimize allocations and CPU time. Both matter; when they trade, allocations usually win (GC pressure compounds across the host).
 3. **Code style / idiom** — non-idiomatic API is fine when 1 or 2 demand it (e.g., `ImmutableArray<T>` in public API instead of `IEnumerable<T>`).
 
+## Scope
+
+Support what real consumers need, not every combination of features. Before adding code for an edge case, check whether an application in this repository (HomeBlaze, the connectors) or a known consumer needs it; ask the maintainer when unsure.
+
+- Consider every edge case a change adds, including ones nothing in this repository hits yet. When one is not needed, disallow it: throw a clear exception at the earliest point and document the rule. Never leave it silently wrong.
+- Fail deterministically: the same code always throws, independent of timing, thread interleaving or queued work. A rule that only sometimes throws is not fail fast.
+- Open a disallowed pattern up later, in its own change, when a real consumer needs it.
+
 ## Development Commands
 
 ### Build and Test
@@ -100,7 +108,7 @@ The library uses a fluent configuration API:
 - **Global Settings**: `Directory.Build.props` with nullable enabled, warnings as errors
 - **Target Frameworks**: `net10.0` for every project, set once in `src/Directory.Build.props`; the Generator assembly alone targets `netstandard2.0` because compilers built on .NET Framework load it. Package versions live in `src/Directory.Packages.props`.
 - **SDK**: `global.json` selects the newest installed .NET 10 SDK (`latestFeature`) and never a .NET 11 SDK, also where one is preinstalled.
-- **Package Version**: released on NuGet, breaking changes are fine when justified but need user approval
+- **Package Version**: released on NuGet. Breaking changes that simplify the code or improve the API are fine; do not add shims or overloads to avoid them. Ask first for behavior or contract changes. List each break with its migration step in the PR.
 - **CI/CD**: GitHub Actions with xUnit testing, coverage reporting, and NuGet publishing
 - **Native AOT**: full compatibility where possible is the target (#516). New code prefers static alternatives to runtime code generation and reflection, and existing sites are fixed when a change already touches them.
 - **InternalsVisibleTo**: only for test and benchmark projects. A library uses another library's public API; the existing exceptions are removed when that code is touched next.
@@ -142,9 +150,12 @@ The library has specialized support for:
 - **US English spelling** in code, comments and documentation (e.g., `color`, `behavior`, `canceled`, `center`).
 - **No em dashes** in docs, READMEs, or PR descriptions. Restructure into plain sentences instead.
 - **No hard wrapping** in markdown. Keep a paragraph on one line instead of breaking at a column.
-- **Inline comments: the why a reader cannot derive.** Length is earned by preventing a plausible wrong edit, such as a lock discipline, a pooled buffer that must not be read after release, or an ordering constraint. It is not earned by defending a decision against alternatives, which belongs in the pull request or `docs/design/`. Never restate the line below.
+- **Inline comments: the why a reader cannot derive.** Length is earned by preventing a plausible wrong edit, such as a lock discipline, a pooled buffer that must not be read after release, or an ordering constraint. It is not earned by defending a decision against alternatives, which belongs in the pull request's How section or `docs/design/`. Never restate the line below.
 - **XML docs state the contract**, not the reasoning. `<remarks>` is for a caveat a caller must act on.
 - **One canonical location per concept**, cross-referenced. Three copies drift.
+- **One class per file, no `partial` to split a class.** A class too big for one file has more than one responsibility, so extract classes instead. `partial` stays where a source generator requires it (`[InterceptorSubject]`, `[GeneratedRegex]`, `[LoggerMessage]` and the like).
+- **About 5 to 10 files per folder.** Huge folders are hard to read and hold in mind, so group more files into subfolders by feature.
+- **Namespaces match the folder path.**
 - **No application references in the library.** Code, comments, tests and docs outside `src/HomeBlaze` never mention HomeBlaze; describe the scenario generically instead.
 
 ## Git Rules

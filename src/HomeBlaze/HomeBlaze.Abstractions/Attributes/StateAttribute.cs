@@ -28,8 +28,9 @@ public class StateAttribute : Attribute
 
     /// <summary>
     /// Gets or sets a value indicating whether the value is a cumulative counter that only grows. Only a reset of the device or
-    /// service that owns the counter may restart it at 0 or step it back once, and a change of its source passes through <c>null</c>,
-    /// so a consumer that computes deltas treats a decrease as such a reset and restarts after <c>null</c>.
+    /// service that owns the counter may restart it at 0 or step it back once. A consumer that computes deltas treats a drop below
+    /// half of the previous value as a restart from 0 and a smaller drop as a step back that adds nothing, and skips <c>null</c>,
+    /// stepping from the last value before it to the first one after it.
     /// </summary>
     public bool IsCumulative
     {
@@ -68,6 +69,19 @@ public class StateAttribute : Attribute
     }
 
     /// <summary>
+    /// Gets or sets a value indicating whether history records the property when its type can be recorded. Defaults to true.
+    /// </summary>
+    public bool IsHistorized
+    {
+        get;
+        set
+        {
+            field = value;
+            IsHistorizedSet = true;
+        }
+    } = true;
+
+    /// <summary>
     /// Gets or sets the display position of the property.
     /// </summary>
     public int Position
@@ -90,6 +104,8 @@ public class StateAttribute : Attribute
     public bool IsDiscreteSet { get; private set; }
     
     public bool IsEstimatedSet { get; private set; }
+
+    public bool IsHistorizedSet { get; private set; }
 
     public bool IsPositionSet { get; private set; }
 

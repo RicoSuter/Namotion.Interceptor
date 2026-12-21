@@ -9,6 +9,10 @@ Any Ecowitt gateway that exposes the local HTTP API:
 - GW2000, GW2000X
 - HP2550, HP2560, HP3500
 
+## Discovery
+
+The Discover page of the create dialog finds gateways with the broadcast request of the local API, sent to UDP port 46000, and shows each one with the name it announces and its firmware version. Picking one fills in the address its reply came from as the host address. A gateway that is already added is recognized by its MAC address, which the subject reads from the gateway once it has connected, or by its host address. The request is a broadcast, so HomeBlaze in a Docker container finds gateways only with host networking.
+
 ## Configuration
 
 | Property | Description | Default |
@@ -57,6 +61,7 @@ With the WS90 offline, temperature and humidity are empty, while wind and light 
 | IsOnline | Whether the gateway currently receives the sensor |
 | LastSeen | Last time the gateway received the sensor, kept while the sensor is offline. It is kept in memory and starts over when the gateway connection is lost or the service restarts. |
 | BatteryLevel | Battery from 0 to 100 %, empty while the gateway reports none |
+| IsBatteryLow | Whether the battery is low: at level 1 of 5 and below, or when a sensor with a binary battery reports low. Empty while the gateway reports no battery |
 | SignalStrength | Reception quality in bars from 0 to 4 |
 | Rssi | Received signal strength in dBm |
 
@@ -81,7 +86,7 @@ The gateway automatically discovers these sensor types:
 
 | Sensor | Measurements |
 |--------|-------------|
-| Outdoor | Temperature, humidity, dew point, feels-like, wind speed/gust/direction, UV index, solar radiation, illuminance, vapor pressure deficit |
+| Outdoor | Temperature, humidity, dew point, feels-like, wind speed/gust/direction, UV index, illuminance, vapor pressure deficit |
 | Indoor (the gateway's built-in sensor, or a paired WH25/WH32B) | Temperature, humidity, absolute/relative pressure |
 | Rain Gauge | Event, rate, last hour, last 24 hours, daily/weekly/monthly/yearly totals |
 | Piezo Rain (WS90) | Same as rain gauge |
@@ -89,9 +94,9 @@ The gateway automatically discovers these sensor types:
 | Soil Moisture | Per-channel soil moisture percentage |
 | Leaf Wetness | Per-channel leaf wetness |
 | Temperature (WH34) | Per-channel temperature-only sensors |
-| PM2.5 | Per-channel particulate matter with 24h average |
-| CO2 | Per-channel CO2 with temperature and humidity |
-| Leak Detectors | Per-channel water leak status |
+| PM2.5 | Per-channel particulate matter (`IPm25Sensor`: `Pm25`) with the 24h average `Pm25DailyAverage` |
+| CO2 | Per-channel CO2 (`ICarbonDioxideSensor`: `CarbonDioxide`) with the 24h average `CarbonDioxideDailyAverage`, temperature and humidity |
+| Leak Detectors | Per-channel water leak status (`IWaterLeakSensor`: `IsLeakDetected`), empty while the gateway reports no status |
 | Lightning | Distance, strike count, last strike time |
 
 The gateway's built-in sensor measures wherever the gateway is placed and is not in the gateway's sensor list, so it has no entry in `Sensors`.
@@ -148,7 +153,7 @@ The Ecowitt gateway exposes an undocumented but stable local HTTP API. Values ar
 | `ch_leaf[]` | Array of `{channel, leaf_wetness, battery}` | Leaf wetness channels (WH35) |
 | `ch_pm25[]` | Array of `{channel, pm25, pm25_24h, battery}` | PM2.5 air quality |
 | `ch_co2[]` | Array of `{channel, co2, co2_24h, temp, humidity, unit, battery}` | CO2 sensors |
-| `ch_leak[]` | Array of `{channel, leak, battery}` | Water leak detectors |
+| `ch_leak[]` | Array of `{channel, name, battery, status}` | Water leak detectors: `status` is `Normal` or `Leakage` (case-insensitive, any value starting with `Leak` is a leak, any other value is unknown); a `leak` key with `1` or `0` is read when `status` is absent |
 | `lightning` | Object `{distance, count, timestamp, battery}` | Lightning (NOT an array) |
 
 ### common_list ID mapping
@@ -164,8 +169,8 @@ The Ecowitt gateway exposes an undocumented but stable local HTTP API. Values ar
 | `0x0B` | Wind speed | `ParseWindSpeed` (mph/km/h/knots → m/s) |
 | `0x0C` | Wind gust | `ParseWindSpeed` |
 | `0x19` | Max daily gust | `ParseWindSpeed` |
-| `0x15` | Illuminance | `ParseIlluminance` (Klux/W/m² → lux) |
-| `0x16` | Solar radiation (W/m²) | `ParseDecimal` |
+| `0x15` | Illuminance, the one light sensor in whatever unit the gateway is set to | `ParseIlluminance` (Klux, W/m² at 126.7 lux per W/m², Kfc or lux → lux; an unknown unit gives null) |
+| `0x16` | Not read: a raw UV value, not solar radiation | |
 | `0x17` | UV index | `ParseDecimal` |
 
 ### Sensor type codes and battery classification

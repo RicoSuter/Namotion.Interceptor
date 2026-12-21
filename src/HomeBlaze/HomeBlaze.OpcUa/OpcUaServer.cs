@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Connectors.Diagnostics;
 using Namotion.Interceptor.OpcUa;
 using Namotion.Interceptor.OpcUa.Mapping;
 using Namotion.Interceptor.OpcUa.Server;
@@ -185,22 +186,20 @@ public partial class OpcUaServer
     public string? IconColor => IsServerRunning ? "Success" : null;
 
     /// <remarks>
-    /// <paramref name="diagnosticsPollInterval"/> is how often the running server's diagnostics are
-    /// refreshed, and <paramref name="rootLoadWaitTimeout"/> how long a start waits for the root before
-    /// it fails. Null takes the default for either.
+    /// <paramref name="rootLoadWaitTimeout"/> is how long a start waits for the root before it fails, and
+    /// null takes the default.
     /// </remarks>
     public OpcUaServer(
         RootManager rootManager,
         SubjectPathResolver pathResolver,
         ILogger<OpcUaServer> logger,
-        TimeSpan? diagnosticsPollInterval = null,
         TimeSpan? rootLoadWaitTimeout = null)
     {
         _rootManager = rootManager;
         _pathResolver = pathResolver;
         _logger = logger;
         _rootLoadWaitTimeout = rootLoadWaitTimeout ?? DefaultRootLoadWaitTimeout;
-        _connectorHost = new OwnedConnectorHost<IOpcUaSubjectServer>(this, logger, diagnosticsPollInterval);
+        _connectorHost = new OwnedConnectorHost<IOpcUaSubjectServer>(this, logger);
 
         Name = string.Empty;
         Path = string.Empty;
@@ -227,6 +226,15 @@ public partial class OpcUaServer
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
         return _connectorHost.ApplyConfigurationAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets how often the diagnostics without a change signal are read, such as the throughput rates. Only tests replace it.
+    /// </summary>
+    internal TimeSpan DiagnosticsSampleInterval
+    {
+        get => _connectorHost.DiagnosticsSampleInterval;
+        init => _connectorHost.DiagnosticsSampleInterval = value;
     }
 
     /// <summary>The running server connector, or null. Test only.</summary>
@@ -310,6 +318,11 @@ public partial class OpcUaServer
         }
 
         return targetSubject.CreateOpcUaServer(configuration, _logger);
+    }
+
+    ConnectorDiagnostics IConnectorOwner<IOpcUaSubjectServer>.GetDiagnostics(IOpcUaSubjectServer server)
+    {
+        return server.Diagnostics;
     }
 
     void IConnectorOwner<IOpcUaSubjectServer>.ApplyDiagnostics(IOpcUaSubjectServer server)

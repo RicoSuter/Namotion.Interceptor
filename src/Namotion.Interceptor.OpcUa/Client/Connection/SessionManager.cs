@@ -21,10 +21,13 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
     private readonly SubjectPropertyWriter _propertyWriter;
     private readonly OpcUaClientConfiguration _configuration;
     private readonly ILogger _logger;
+    private readonly TimeProvider _timeProvider;
 
     private volatile SessionReconnectHandler _reconnectHandler;
 
-    private Session? _session;
+    // Swapped only by SetSession. The session and its lifetime are one object, so a reader never pairs a
+    // session with another session's lifetime.
+    private SessionLease? _sessionLease;
 
     private readonly object _reconnectingLock = new();
 
@@ -41,6 +44,8 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
     private int _isReconnecting; // 0 = false, 1 = true (thread-safe via Interlocked)
     private int _pendingSdkReconnection; // 1 = an SDK auto-reconnect started (Total incremented by OnKeepAlive) but not yet resolved
     private int _needsFullStateSync; // 0 = false, 1 = true (thread-safe via Interlocked)
+    private int _responseMismatchSyncPending; // 0 = false, 1 = true (thread-safe via Interlocked)
+    private long? _lastFullStateSyncTimestamp; // Health check loop only
     private int _disposed; // 0 = false, 1 = true (thread-safe via Interlocked)
     // Enqueued by SDK reconnection callbacks (sync), drained by health check loop via DisposePendingSessionsAsync (async).
     private readonly ConcurrentQueue<Session> _sessionsToDispose = new();
@@ -48,7 +53,14 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
     /// <summary>
     /// Gets the current session. WARNING: Can change at any time due to reconnection. Never cache - read immediately before use.
     /// </summary>
-    public Session? CurrentSession => Volatile.Read(ref _session);
+    public Session? CurrentSession => Volatile.Read(ref _sessionLease)?.Session;
+
+    /// <summary>
+    /// Gets the current session with a token that is canceled once that session stops being current, or
+    /// <c>default</c> without a session, see <see cref="KillTransportChannel"/>.
+    /// </summary>
+    internal (ISession? Session, CancellationToken Lifetime) CurrentSessionWithLifetime =>
+        Volatile.Read(ref _sessionLease) is { } lease ? (lease.Session, lease.Lifetime) : default;
 
     /// <summary>
     /// Gets a value indicating whether the session is currently connected and not reconnecting.
@@ -56,10 +68,16 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
     /// </summary>
     public bool IsConnected =>
         Volatile.Read(ref _isReconnecting) == 0 &&
-        (Volatile.Read(ref _session)?.Connected ?? false);
+        (CurrentSession?.Connected ?? false);
 
     /// <summary>
-    /// Performs a full state synchronization after SDK reconnection if needed.
+    /// The minimum time between two full state syncs scheduled by <see cref="ScheduleFullStateSyncAfterResponseMismatch"/>.
+    /// </summary>
+    internal static readonly TimeSpan ResponseMismatchSyncInterval = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Performs a full state synchronization if one is pending, after an SDK reconnection or after a
+    /// response to a different request was received.
     /// Buffers incoming notifications, reads all property values from the server,
     /// replays the buffer, and resumes normal operation.
     /// On failure, clears the session to trigger manual reconnection via the health check loop.
@@ -69,26 +87,51 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
     /// </remarks>
     internal async Task PerformFullStateSyncIfNeededAsync(CancellationToken cancellationToken)
     {
-        if (Volatile.Read(ref _needsFullStateSync) != 1)
+        var afterReconnection = Volatile.Read(ref _needsFullStateSync) == 1;
+        if (!afterReconnection && !IsResponseMismatchSyncDue())
         {
             return;
         }
 
-        _logger.LogInformation("Performing full state sync after SDK reconnection...");
+        var reason = afterReconnection ? "after SDK reconnection" : "after a response to a different request was received";
+
+        // Cleared before the read, so a mismatch detected while it runs schedules the next sync.
+        Interlocked.Exchange(ref _responseMismatchSyncPending, 0);
+        _lastFullStateSyncTimestamp = _timeProvider.GetTimestamp();
+
+        _logger.LogInformation("Performing full state sync {Reason}...", reason);
         _propertyWriter.StartBuffering();
         try
         {
             await _propertyWriter.LoadInitialStateAndResumeAsync(cancellationToken).ConfigureAwait(false);
             Interlocked.Exchange(ref _needsFullStateSync, 0);
-            _logger.LogInformation("Full state sync completed successfully after SDK reconnection.");
+            _logger.LogInformation("Full state sync completed successfully {Reason}.", reason);
         }
         catch (Exception ex)
         {
             _source.ReportBackgroundError(ex, cancellationToken);
-            _logger.LogError(ex, "Full state sync failed after SDK reconnection. Clearing session for manual reconnection.");
+            _logger.LogError(ex, "Full state sync failed {Reason}. Clearing session for manual reconnection.", reason);
             await ClearSessionAsync(cancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// Schedules a full state sync after a response to a different request was received, which may have
+    /// cost this client the response to another of its requests, such as subscription notifications.
+    /// </summary>
+    /// <remarks>
+    /// Thread-safe. The sync runs on the health check loop once the session is healthy. Repeated calls
+    /// coalesce into one pending sync, which runs no sooner than <see cref="ResponseMismatchSyncInterval"/>
+    /// after the previous full state sync, so a server that keeps answering with wrong responses cannot
+    /// cause a sync storm.
+    /// </remarks>
+    internal void ScheduleFullStateSyncAfterResponseMismatch() =>
+        Interlocked.Exchange(ref _responseMismatchSyncPending, 1);
+
+    private bool IsResponseMismatchSyncDue() =>
+        Volatile.Read(ref _responseMismatchSyncPending) == 1 &&
+        (_lastFullStateSyncTimestamp is not { } lastTimestamp ||
+         _timeProvider.GetElapsedTime(lastTimestamp) >= ResponseMismatchSyncInterval);
 
     /// <summary>
     /// Gets a value indicating whether the session is currently reconnecting.
@@ -193,23 +236,37 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
         OpcUaClientConfiguration configuration,
         PollingMetrics pollingMetrics,
         ReadAfterWriteMetrics readAfterWriteMetrics,
-        ILogger logger)
+        ILogger logger,
+        TimeProvider? timeProvider = null)
     {
         _source = source;
         _propertyWriter = propertyWriter;
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _configuration = configuration;
         _reconnectHandler = new SessionReconnectHandler(configuration.ResolvedTelemetryContext, false, (int)configuration.ReconnectHandlerTimeout.TotalMilliseconds);
+
+        // The polling and read-after-write reads report a response to a different request through their
+        // error callback, which therefore also schedules the full state sync.
+        Action<Exception> reportReadError = error =>
+        {
+            if (error is OpcUaResponseMismatchException)
+            {
+                ScheduleFullStateSyncAfterResponseMismatch();
+            }
+
+            source.ReportBackgroundError(error);
+        };
 
         if (_configuration.EnablePollingFallback)
         {
             PollingManager = new PollingManager(
                 source,
-                sessionProvider: () => CurrentSession,
+                sessionProvider: () => CurrentSessionWithLifetime,
                 propertyWriter,
                 _configuration,
                 pollingMetrics,
-                source.ReportBackgroundError,
+                reportReadError,
                 _logger);
 
             PollingDiagnostics = new PollingDiagnostics(PollingManager, pollingMetrics);
@@ -220,11 +277,11 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
         if (_configuration.EnableReadAfterWrite)
         {
             ReadAfterWriteManager = new ReadAfterWriteManager(
-                sessionProvider: () => CurrentSession,
+                sessionProvider: () => CurrentSessionWithLifetime,
                 source,
                 configuration,
                 readAfterWriteMetrics,
-                source.ReportBackgroundError,
+                reportReadError,
                 logger);
 
             ReadAfterWriteDiagnostics = new ReadAfterWriteDiagnostics(ReadAfterWriteManager, readAfterWriteMetrics);
@@ -304,7 +361,7 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
         }
 
         var endpoint = new ConfiguredEndpoint(null, endpointDescription, endpointConfiguration);
-        var oldSession = Volatile.Read(ref _session);
+        var oldSession = CurrentSession;
 
         // Resolved before the try so a ServiceResultException from user code is not reported as a certificate error.
         var identity = configuration.CreateUserIdentity != null
@@ -360,8 +417,6 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
 
         if (oldSession is not null)
         {
-            // Kill old transport immediately so any in-flight WriteAsync calls fail fast
-            // and release SourceWriteLock, unblocking LoadInitialStateAndResumeAsync.
             oldSession.KeepAlive -= OnKeepAlive;
             KillTransportChannel(oldSession);
             _sessionsToDispose.Enqueue(oldSession);
@@ -408,7 +463,7 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
                 return;
             }
 
-            var session = Volatile.Read(ref _session);
+            var session = CurrentSession;
             if (session is null || !ReferenceEquals(sender, session))
             {
                 return;
@@ -497,7 +552,7 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
                     return;
                 }
 
-                var oldSession = Volatile.Read(ref _session);
+                var oldSession = CurrentSession;
                 var transferSucceeded = false;
 
                 if (!ReferenceEquals(oldSession, reconnectedSession))
@@ -682,9 +737,10 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
             }
 
             Interlocked.Exchange(ref _needsFullStateSync, 0);
+            Interlocked.Exchange(ref _responseMismatchSyncPending, 0);
 
             // Read and clear session inside lock to prevent race with OnReconnectComplete
-            sessionToDispose = Volatile.Read(ref _session);
+            sessionToDispose = CurrentSession;
             SetSession(null);
             ReadAfterWriteManager?.ClearPendingReads();
         }
@@ -698,7 +754,7 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
             // to a dead transport, which can disrupt the server's publish pipeline for other clients.
             await DisposeSessionAsync(sessionToDispose, cancellationToken).ConfigureAwait(false);
 
-            // Kill transport after close to ensure any remaining in-flight operations fail fast.
+            // Kill the transport in case the close left it open.
             KillTransportChannel(sessionToDispose);
         }
     }
@@ -903,7 +959,7 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
     /// </summary>
     internal async Task DisconnectTransportAsync(CancellationToken cancellationToken)
     {
-        var session = Volatile.Read(ref _session);
+        var session = CurrentSession;
         if (session is not null)
         {
             await CloseTransportChannelAsync(session, cancellationToken).ConfigureAwait(false);
@@ -928,7 +984,7 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
         // reloads and replays state; the authoritative reload makes discarding these updates safe.
         _propertyWriter.StartBuffering();
 
-        var oldSession = Volatile.Read(ref _session);
+        var oldSession = CurrentSession;
         if (oldSession is not null)
         {
             oldSession.KeepAlive -= OnKeepAlive;
@@ -938,6 +994,7 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
 
         SetSession(null);
         Interlocked.Exchange(ref _needsFullStateSync, 0);
+        Interlocked.Exchange(ref _responseMismatchSyncPending, 0);
         ReadAfterWriteManager?.ClearPendingReads();
         _source.ReconnectionMetrics.RecordAbandoned();
     }
@@ -967,8 +1024,13 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Kills a session's transport channel immediately (synchronous).
-    /// Used for fast failover during reconnection — makes in-flight operations fail fast.
+    /// Kills a session's transport channel immediately (synchronous), which stops its traffic.
+    /// The SDK drops the requests in flight on the channel without completing them, so each ends only at its
+    /// operation timeout or through its cancellation token. The connector's own value reads and writes link
+    /// their token to the session lifetime that <see cref="SetSession"/> cancels, so they end promptly; other
+    /// calls on the session, including those made through <see cref="CurrentSession"/>, are not canceled this
+    /// way and can wait until the operation timeout. Closing the session first, as a clear does, fails them
+    /// instead.
     /// </summary>
     private void KillTransportChannel(Session session)
     {
@@ -1054,7 +1116,17 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
             try { pendingSession.Dispose(); } catch (Exception ex) { _logger.LogDebug(ex, "Error disposing pending old session."); }
         }
 
-        var sessionToDispose = Volatile.Read(ref _session);
+        // Cleared before the close, as in ClearSessionAsync, so no reader takes a closing session and the
+        // connector's value reads and writes on it are canceled even when the close times out.
+        Session? sessionToDispose;
+        lock (_reconnectingLock)
+        {
+            sessionToDispose = CurrentSession;
+            SetSession(null);
+        }
+
+        DrainPendingSessionTransitions();
+
         if (sessionToDispose is not null)
         {
             var timeout = _configuration.SessionDisposalTimeout;
@@ -1073,27 +1145,60 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
                 // Force immediate disposal without waiting for server acknowledgment
                 try { sessionToDispose.Dispose(); } catch (Exception ex) { _logger.LogDebug(ex, "Error force-disposing session."); }
             }
-
-            SetSession(null);
         }
-
-        DrainPendingSessionTransitions();
     }
 
     /// <summary>
-    /// Atomically updates the underlying session reference and enqueues a pending notification.
-    /// Spurious writes of the same instance do not enqueue. The pending notification is fired by
-    /// <see cref="DrainPendingSessionTransitions"/>, which callers must invoke after releasing
-    /// any locks (notably <see cref="_reconnectingLock"/>) so that user-supplied event handlers
-    /// run without those locks held.
+    /// Atomically updates the underlying session reference, cancels the previous session's lifetime and
+    /// enqueues a pending notification. Spurious writes of the same instance change nothing. The pending
+    /// notification is fired by <see cref="DrainPendingSessionTransitions"/>, which callers must invoke
+    /// after releasing any locks (notably <see cref="_reconnectingLock"/>) so that user-supplied event
+    /// handlers run without those locks held.
     /// </summary>
-    private void SetSession(Session? newSession)
+    internal void SetSession(Session? newSession)
     {
-        var oldSession = Interlocked.Exchange(ref _session, newSession);
-        if (!ReferenceEquals(oldSession, newSession))
+        SessionLease? oldLease;
+        SessionLease? newLease = null;
+        do
         {
-            _pendingSessionTransitions.Enqueue((oldSession, newSession));
+            oldLease = Volatile.Read(ref _sessionLease);
+            if (ReferenceEquals(oldLease?.Session, newSession))
+            {
+                return;
+            }
+
+            newLease ??= newSession is null ? null : new SessionLease(newSession);
         }
+        while (!ReferenceEquals(Interlocked.CompareExchange(ref _sessionLease, newLease, oldLease), oldLease));
+
+        oldLease?.End();
+        _pendingSessionTransitions.Enqueue((oldLease?.Session, newSession));
+    }
+
+    /// <summary>
+    /// A session with a token that is canceled once the session stops being current.
+    /// </summary>
+    private sealed class SessionLease
+    {
+        // Never disposed: it owns no timer or wait handle, and disposing it could drop the callbacks that
+        // CancelAsync has not run yet.
+        private readonly CancellationTokenSource _lifetime = new();
+
+        public SessionLease(Session session)
+        {
+            Session = session;
+            Lifetime = _lifetime.Token;
+        }
+
+        public Session Session { get; }
+
+        public CancellationToken Lifetime { get; }
+
+        /// <summary>
+        /// Cancels <see cref="Lifetime"/>. The token reports cancellation on return, and its callbacks, which
+        /// complete the requests observing it, run on the thread pool, so this is safe to call under a lock.
+        /// </summary>
+        public void End() => _ = _lifetime.CancelAsync();
     }
 
     /// <summary>

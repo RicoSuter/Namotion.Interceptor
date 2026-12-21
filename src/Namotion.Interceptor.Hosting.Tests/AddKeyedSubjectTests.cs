@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Namotion.Interceptor.Hosting.Handler;
 using Namotion.Interceptor.Hosting.Tests.Models;
 using Namotion.Interceptor.Registry;
 

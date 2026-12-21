@@ -15,7 +15,7 @@ public class SubjectFactoryTests
     public void WhenCreatedSubjectHasAHostedService_ThenItIsNotActivated()
     {
         // Arrange
-        var factory = new SubjectFactory(new ServiceCollection().BuildServiceProvider());
+        var factory = CreateFactoryWithoutServices();
 
         // Act
         var subject = factory.CreateSubject<ActivatableTestSubject>();
@@ -28,7 +28,7 @@ public class SubjectFactoryTests
     public void WhenCreatedSubjectIsActivated_ThenItsHostedServiceIsAttached()
     {
         // Arrange
-        var factory = new SubjectFactory(new ServiceCollection().BuildServiceProvider());
+        var factory = CreateFactoryWithoutServices();
         var subject = factory.CreateSubject<ActivatableTestSubject>();
 
         // Act
@@ -43,7 +43,7 @@ public class SubjectFactoryTests
     public void WhenSubjectWithoutHostedServiceIsActivated_ThenNothingIsAttached()
     {
         // Arrange
-        var factory = new SubjectFactory(new ServiceCollection().BuildServiceProvider());
+        var factory = CreateFactoryWithoutServices();
         var subject = factory.CreateSubject<TestSubject>();
 
         // Act
@@ -52,6 +52,12 @@ public class SubjectFactoryTests
         // Assert
         Assert.Null(attachment);
         Assert.Empty(subject.GetHostedServiceAttachments());
+    }
+
+    private static SubjectFactory CreateFactoryWithoutServices()
+    {
+        var serviceProvider = new ServiceCollection().BuildServiceProvider();
+        return new SubjectFactory(serviceProvider, new ConfigurableSubjectSerializer(new TypeProvider(), serviceProvider));
     }
 
     private static ServiceProvider CreateServices()

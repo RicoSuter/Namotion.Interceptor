@@ -32,12 +32,12 @@ internal static class AgentTimeSpanInput
     private static bool IsInRange(TimeSpan value) => value >= TimeSpan.Zero && value <= Maximum;
 
     /// <summary>
-    /// Parses a turn timeout like <see cref="TryParse"/>, but at most <see cref="LlmAgentBase.MaximumTurnTimeout"/>. Zero means
+    /// Parses a turn timeout like <see cref="TryParse"/>, but at most <see cref="LlmAgent.MaximumTurnTimeout"/>. Zero means
     /// no limit.
     /// </summary>
     public static bool TryParseTurnTimeout(string? text, out TimeSpan value)
     {
-        if (!TryParse(text, out value) || value > LlmAgentBase.MaximumTurnTimeout)
+        if (!TryParse(text, out value) || value > LlmAgent.MaximumTurnTimeout)
         {
             value = TimeSpan.Zero;
             return false;

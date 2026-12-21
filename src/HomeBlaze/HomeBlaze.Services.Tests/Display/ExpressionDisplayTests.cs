@@ -84,4 +84,32 @@ public class ExpressionDisplayTests
         Assert.Equal("1234.5", raw.Value);
         Assert.Equal("Yes", display.Value);
     }
+
+    [Fact]
+    public void WhenThePreviewedValueThrowsWhenItIsShown_ThenThePreviewSaysWhyInsteadOfThrowing()
+    {
+        // Act
+        var preview = ExpressionDisplay.ToPreview(() => ExpressionValue.FromValue(new UnshowableValue()), timeZone: null);
+
+        // Assert
+        Assert.Null(preview.Result);
+        Assert.Null(preview.Value);
+        Assert.Equal("cannot be read: The value is corrupt", preview.Text);
+    }
+
+    [Fact]
+    public void WhenThePreviewedValueIsABoolean_ThenItIsTheResult()
+    {
+        // Act
+        var preview = ExpressionDisplay.ToPreview(() => ExpressionValue.FromBoolean(true), timeZone: null);
+
+        // Assert
+        Assert.True(preview.Result);
+        Assert.Equal(true, preview.Value);
+    }
+
+    private sealed class UnshowableValue
+    {
+        public override string ToString() => throw new InvalidOperationException("The value is corrupt");
+    }
 }

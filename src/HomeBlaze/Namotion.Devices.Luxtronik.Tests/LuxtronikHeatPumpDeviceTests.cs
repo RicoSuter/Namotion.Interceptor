@@ -87,6 +87,33 @@ public class LuxtronikHeatPumpDeviceTests
         Assert.Null(heatPump.MixingCircuit1);
     }
 
+    [Fact]
+    public void WhenTheHeatPumpIsCreated_ThenConnectRequestDelayIs100Milliseconds()
+    {
+        // Act
+        var heatPump = new LuxtronikHeatPump(NullLogger<LuxtronikHeatPump>.Instance);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromMilliseconds(100), heatPump.ConnectRequestDelay);
+    }
+
+    [Theory]
+    [InlineData(-5, 0)]
+    [InlineData(0, 0)]
+    [InlineData(50, 50)]
+    [InlineData(5000, 1000)]
+    public void WhenConnectRequestDelayIsOutOfRange_ThenItIsClamped(int configuredMilliseconds, int expectedMilliseconds)
+    {
+        // Arrange
+        var (heatPump, _) = TestHost.CreateAttachedHeatPump();
+
+        // Act
+        heatPump.ConnectRequestDelay = TimeSpan.FromMilliseconds(configuredMilliseconds);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromMilliseconds(expectedMilliseconds), heatPump.GetEffectiveConnectRequestDelay());
+    }
+
     [Theory]
     [InlineData(0, 10000)]
     [InlineData(2000, 10000)]

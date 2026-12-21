@@ -9,7 +9,7 @@ public class SunSpecRegisterDumpTests
     public async Task WhenADumpIsReplayed_ThenTheRegistersAreIdentical()
     {
         // Arrange
-        var original = new SunSpecTestChain(50000).AddModel(1, length: 65).AddModel(103, new Dictionary<string, object?> { ["W"] = 1500 });
+        var original = new SunSpecTestChain().AddModel(1, length: 65).AddModel(103, new Dictionary<string, object?> { ["W"] = 1500 });
         var chain = await InMemoryRegisters.ReadAsync(original);
 
         // Act

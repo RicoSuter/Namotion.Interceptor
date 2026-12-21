@@ -6,90 +6,36 @@ using Namotion.Interceptor;
 namespace HomeBlaze.OpcUa;
 
 /// <summary>
-/// The subject an <see cref="OwnedConnectorHost{TService}"/> runs a connector for: the state it reports, the
-/// configuration it starts from and the instance it builds.
-/// </summary>
-/// <remarks>
-/// Implement explicitly whatever the wrapper does not publish anyway, so owning a connector adds nothing to
-/// what the subject shows a user. <see cref="Status"/>, <see cref="StatusMessage"/> and
-/// <see cref="IsEnabled"/> are already the generated partial properties.
-/// </remarks>
-internal interface IConnectorOwner<TService> : IInterceptorSubject
-    where TService : class, IHostedService
-{
-    ServiceStatus Status { get; set; }
-
-    /// <summary>
-    /// The text behind <see cref="ServiceStatus.Error"/>, or the connector's last error while it runs without
-    /// being operational, and null otherwise.
-    /// </summary>
-    string? StatusMessage { get; set; }
-
-    /// <summary>Whether a start is wanted, read when the wrapper starts and after a configuration edit.</summary>
-    bool IsEnabled { get; }
-
-    /// <summary>What the wrapper calls itself in its own log messages.</summary>
-    string LogName { get; }
-
-    /// <summary>The endpoint or path those messages name, so a host running several is readable.</summary>
-    string LogTarget { get; }
-
-    /// <summary>
-    /// The message to report when the configuration cannot produce an instance, or null when it can.
-    /// Read before anything the start path waits for, so an unconfigured wrapper reports at once rather
-    /// than sitting in a wait whose result it cannot use.
-    /// </summary>
-    string? GetConfigurationError();
-
-    /// <summary>
-    /// Waits for whatever has to be in place before the instance is built, and returns false when the
-    /// start must abandon, which the start then reports as Stopped.
-    /// </summary>
-    /// <remarks>
-    /// Runs with the host's gate held, and the wrapper's own stop waits for that gate, so the wait has to
-    /// observe the token, which the wrapper's stop cancels, and has to be bounded, because the Start
-    /// operation passes no token of its own.
-    /// </remarks>
-    ValueTask<bool> WaitUntilStartableAsync(CancellationToken cancellationToken) => new(true);
-
-    /// <summary>
-    /// Builds a new instance. Invoked by every start, so it reads the configuration each time rather than
-    /// capturing a snapshot.
-    /// </summary>
-    TService CreateInstance();
-
-    /// <summary>Publishes the running instance's diagnostics.</summary>
-    void ApplyDiagnostics(TService instance);
-
-    /// <summary>Clears those diagnostics, which read null whenever nothing is running.</summary>
-    void ResetDiagnostics();
-
-    /// <summary>
-    /// Drops what the instance published into the subject beyond its diagnostics, for a wrapper that
-    /// publishes anything else. Called once nothing is running any more: after a stop and after a start
-    /// that failed or was abandoned.
-    /// </summary>
-    void DropInstanceState()
-    {
-    }
-}
-
-/// <summary>
 /// Runs the one connector a wrapper subject owns, for the duration of the wrapper's own run: it creates
 /// and starts the instance when the wrapper starts enabled or is asked to start, and stops and disposes it
 /// on a stop request, on a configuration edit and when the wrapper itself stops. It also serializes those
-/// paths and the diagnostics poll, and reports the wrapper's status.
+/// paths and the diagnostics updates, and reports the wrapper's status.
 /// </summary>
 internal sealed class OwnedConnectorHost<TService>
     where TService : class, IHostedService
 {
     private const string NotRunningMessage = "Not running in a host, so nothing was started";
 
-    private static readonly TimeSpan DefaultPollInterval = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan DefaultDiagnosticsSampleInterval = TimeSpan.FromSeconds(10);
 
     private readonly IConnectorOwner<TService> _owner;
     private readonly ILogger _logger;
-    private readonly TimeSpan _pollInterval;
+
+    /// <summary>
+    /// Wakes the diagnostics loop. Never disposed, because an instance may still signal it while it is
+    /// being disposed.
+    /// </summary>
+    private readonly SemaphoreSlim _diagnosticsUpdateRequested = new(0, 1);
+
+    /// <summary>Cached, so that subscribing and unsubscribing allocate no delegate.</summary>
+    private readonly Action _requestDiagnosticsUpdate;
+
+    /// <summary>
+    /// 1 while a diagnostics round wants <see cref="_gate"/>. Whoever holds the gate when a round finds it
+    /// taken requests another round once it releases it, so a change signal that arrives during a start or
+    /// a stop is not lost until the next sample.
+    /// </summary>
+    private int _diagnosticsUpdatePending;
 
     /// <summary>
     /// Serializes every path that starts, stops or reads the instance or writes the status, the wrapper's
@@ -109,16 +55,18 @@ internal sealed class OwnedConnectorHost<TService>
     /// <summary>The running instance, or null. Written only under <see cref="_gate"/>.</summary>
     private TService? _instance;
 
-    /// <remarks>
-    /// <paramref name="pollInterval"/> is null for the default, and injectable because a suite that
-    /// runs in seconds cannot observe the poll on the production interval.
-    /// </remarks>
-    public OwnedConnectorHost(IConnectorOwner<TService> owner, ILogger logger, TimeSpan? pollInterval = null)
+    public OwnedConnectorHost(IConnectorOwner<TService> owner, ILogger logger)
     {
         _owner = owner;
         _logger = logger;
-        _pollInterval = pollInterval ?? DefaultPollInterval;
+        _requestDiagnosticsUpdate = RequestDiagnosticsUpdate;
     }
+
+    /// <summary>
+    /// How often the diagnostics that raise no change signal, such as the throughput rates and the counts,
+    /// are read. Set before the wrapper's run starts.
+    /// </summary>
+    public TimeSpan DiagnosticsSampleInterval { get; set; } = DefaultDiagnosticsSampleInterval;
 
     /// <summary>The running instance, or null. Test only.</summary>
     internal TService? Current => Volatile.Read(ref _instance);
@@ -151,12 +99,13 @@ internal sealed class OwnedConnectorHost<TService>
         }
         finally
         {
-            _gate.Release();
+            ReleaseGate();
         }
     }
 
     /// <summary>
-    /// The wrapper's own background loop, which publishes the running instance's diagnostics.
+    /// The wrapper's own background loop, which publishes the running instance's diagnostics when the
+    /// instance signals a change and otherwise every <see cref="DiagnosticsSampleInterval"/>.
     /// </summary>
     public async Task RunAsync(CancellationToken stoppingToken)
     {
@@ -165,7 +114,7 @@ internal sealed class OwnedConnectorHost<TService>
             while (!stoppingToken.IsCancellationRequested)
             {
                 TryApplyDiagnostics();
-                await Task.Delay(_pollInterval, stoppingToken);
+                await _diagnosticsUpdateRequested.WaitAsync(DiagnosticsSampleInterval, stoppingToken);
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -200,7 +149,7 @@ internal sealed class OwnedConnectorHost<TService>
         }
         finally
         {
-            _gate.Release();
+            ReleaseGate();
         }
     }
 
@@ -234,7 +183,7 @@ internal sealed class OwnedConnectorHost<TService>
         }
         finally
         {
-            _gate.Release();
+            ReleaseGate();
         }
     }
 
@@ -261,7 +210,7 @@ internal sealed class OwnedConnectorHost<TService>
         }
         finally
         {
-            _gate.Release();
+            ReleaseGate();
         }
     }
 
@@ -297,6 +246,7 @@ internal sealed class OwnedConnectorHost<TService>
             if (await _owner.WaitUntilStartableAsync(startCancellation.Token) && !startCancellation.IsCancellationRequested)
             {
                 instance = _owner.CreateInstance();
+                _owner.GetDiagnostics(instance).Changed += _requestDiagnosticsUpdate;
                 if (!startCancellation.IsCancellationRequested)
                 {
                     // The run's token rather than the caller's: the instance links its own lifetime to it.
@@ -324,6 +274,8 @@ internal sealed class OwnedConnectorHost<TService>
 
         Volatile.Write(ref _instance, instance);
         CommitStatus(ServiceStatus.Running, message: null);
+
+        // After Running, because the status message follows the diagnostics only while Running.
         _owner.ApplyDiagnostics(instance);
         _logger.LogInformation("{Service} started for {Target}", _owner.LogName, _owner.LogTarget);
     }
@@ -375,6 +327,8 @@ internal sealed class OwnedConnectorHost<TService>
             _logger.LogError(exception, "Failed to stop {Service}", _owner.LogName);
         }
 
+        _owner.GetDiagnostics(instance).Changed -= _requestDiagnosticsUpdate;
+
         try
         {
             if (instance is IAsyncDisposable asyncDisposable)
@@ -399,13 +353,16 @@ internal sealed class OwnedConnectorHost<TService>
     }
 
     /// <summary>
-    /// Publishes the running instance's diagnostics from the run loop. Skips the round rather than
-    /// waiting when a start or a stop holds the gate, so the poll never stands in the way of the stop that
-    /// cancels it. Ungated, a round preempted after reading the instance would publish its numbers over
-    /// the reset of a stop that completed meanwhile.
+    /// Publishes the running instance's diagnostics from the run loop. Leaves the round to the holder
+    /// rather than waiting when a start or a stop holds the gate, so the loop never stands in the way of
+    /// the stop that cancels it. Ungated, a round preempted after reading the instance would publish its
+    /// numbers over the reset of a stop that completed meanwhile.
     /// </summary>
     private void TryApplyDiagnostics()
     {
+        // Interlocked on both sides, as in ReleaseGate: a plain store here could be ordered after the
+        // gate read below, and a holder releasing in between would then miss the round.
+        Interlocked.Exchange(ref _diagnosticsUpdatePending, 1);
         if (!_gate.Wait(0))
         {
             return;
@@ -413,6 +370,7 @@ internal sealed class OwnedConnectorHost<TService>
 
         try
         {
+            Volatile.Write(ref _diagnosticsUpdatePending, 0);
             if (_instance is { } instance)
             {
                 _owner.ApplyDiagnostics(instance);
@@ -421,6 +379,38 @@ internal sealed class OwnedConnectorHost<TService>
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Releases <see cref="_gate"/>, and requests the diagnostics round that found it taken meanwhile.
+    /// </summary>
+    private void ReleaseGate()
+    {
+        _gate.Release();
+        if (Interlocked.Exchange(ref _diagnosticsUpdatePending, 0) == 1)
+        {
+            RequestDiagnosticsUpdate();
+        }
+    }
+
+    /// <summary>
+    /// Wakes the diagnostics loop. Runs on whichever thread raised the change signal, so it must not block.
+    /// </summary>
+    private void RequestDiagnosticsUpdate()
+    {
+        if (_diagnosticsUpdateRequested.CurrentCount > 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _diagnosticsUpdateRequested.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // Requested by another signal since the check, and that request covers this one.
         }
     }
 

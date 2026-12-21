@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Hosting;
+using Namotion.Interceptor.Hosting.Handler;
 
 namespace Namotion.Interceptor.Hosting;
 

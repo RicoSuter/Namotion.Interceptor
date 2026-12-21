@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.Modbus.Client.Transport;
@@ -7,8 +8,9 @@ using Namotion.Interceptor.Modbus.Mapping;
 namespace Namotion.Interceptor.Modbus.Client.Polling;
 
 /// <summary>
-/// Runs the read cycle of one connection. Not thread-safe except <see cref="RequestReapply"/>: the source calls
-/// <see cref="ReadAsync"/> and <see cref="ApplyChanges{TState}"/> strictly one after another.
+/// Runs the read cycle of one connection and hands the values it read to a <see cref="ModbusValueApplier"/>. Not
+/// thread-safe except <see cref="RequestReapply"/>: the source calls <see cref="ReadAsync"/> and
+/// <see cref="ApplyChanges{TState}"/> strictly one after another.
 /// </summary>
 internal sealed class ModbusPoller
 {
@@ -17,7 +19,7 @@ internal sealed class ModbusPoller
     private readonly ModbusRegisterBinding[] _bindings;
     private readonly Dictionary<PropertyReference, ModbusRegisterBinding> _bindingsByProperty;
     private readonly int _maximumRegisterGap;
-    private readonly ISubjectSource _source;
+    private readonly ModbusValueApplier _applier;
     private readonly ModbusPollingMetrics _metrics;
     private readonly ILogger _logger;
 
@@ -31,13 +33,13 @@ internal sealed class ModbusPoller
     private (int StartAddress, int Count) _failedSplitRequest;
 
     public ModbusPoller(
-        IReadOnlyCollection<ModbusRegisterBinding> bindings, int maximumRegisterGap,
+        IReadOnlyCollection<ModbusRegisterBinding> bindings, int maximumRegisterGap, int? maximumUnreadCycles,
         ISubjectSource source, ModbusPollingMetrics metrics, ILogger logger)
     {
         _bindings = bindings.ToArray();
         _bindingsByProperty = _bindings.ToDictionary(binding => binding.Property, PropertyReference.Comparer);
         _maximumRegisterGap = maximumRegisterGap;
-        _source = source;
+        _applier = new ModbusValueApplier(_bindings, maximumUnreadCycles, source, logger);
         _metrics = metrics;
         _logger = logger;
         _batches = ModbusReadPlanner.Plan(_bindings, maximumRegisterGap);
@@ -73,7 +75,8 @@ internal sealed class ModbusPoller
     /// Reads every batch into the bindings' current raw buffers. Modbus exception responses are handled here;
     /// any other exception means the connection is lost and propagates.
     /// </summary>
-    public async Task ReadAsync(IModbusRegisterReader reader, CancellationToken cancellationToken)
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+    public async ValueTask ReadAsync(IModbusRegisterReader reader, CancellationToken cancellationToken)
     {
         var startTimestamp = Stopwatch.GetTimestamp();
         foreach (var binding in _bindings)
@@ -125,6 +128,7 @@ internal sealed class ModbusPoller
 
         if (isReplanRequired)
         {
+            MarkDependentsOfUnavailableBindings();
             var availableBindings = _bindings.Where(binding => !binding.IsUnavailable).ToArray();
             _batches = ModbusReadPlanner.Plan(availableBindings, _maximumRegisterGap);
             RequestCount = CountRequests(_batches);
@@ -134,105 +138,9 @@ internal sealed class ModbusPoller
         _metrics.RecordPoll(Stopwatch.GetElapsedTime(startTimestamp), DateTimeOffset.UtcNow, hasReadData);
     }
 
-    /// <summary>
-    /// Applies the bindings whose raw value changed, whose scale factor changed, or that were asked to be reapplied,
-    /// then remembers the current raw values. Skips the bindings whose property the source no longer owns.
-    /// </summary>
+    /// <inheritdoc cref="ModbusValueApplier.ApplyChanges{TState}"/>
     public void ApplyChanges<TState>(TState state, Action<TState, PropertyReference, object?> apply)
-    {
-        foreach (var binding in _bindings)
-        {
-            binding.ChangedThisCycle = binding.HasCurrent &&
-                (!binding.HasLast || !binding.CurrentRaw.AsSpan().SequenceEqual(binding.LastRaw));
-        }
-
-        foreach (var binding in _bindings)
-        {
-            if (!ConsumeApplyRequirement(binding) || !IsOwned(binding) || !TryGetScaleFactorExponent(binding.ScaleFactor, out var exponent))
-            {
-                continue;
-            }
-
-            object? value;
-            try
-            {
-                value = binding.Reader(binding.CurrentRaw, exponent);
-            }
-            catch (Exception exception)
-            {
-                _logger.LogWarning(exception, "Failed to convert Modbus mapping {Path}.", binding.Path);
-                continue;
-            }
-
-            apply(state, binding.Property, value);
-        }
-
-        foreach (var binding in _bindings)
-        {
-            if (binding.HasCurrent)
-            {
-                binding.CurrentRaw.CopyTo(binding.LastRaw, 0);
-                binding.HasLast = true;
-            }
-        }
-    }
-
-    // Call exactly once per binding per cycle: it consumes the reapply request and may clear HasLast.
-    private static bool ConsumeApplyRequirement(ModbusRegisterBinding binding)
-    {
-        var isScaleFactorChanged = binding.ScaleFactor is { ChangedThisCycle: true };
-        if (!binding.HasCurrent)
-        {
-            if (isScaleFactorChanged)
-            {
-                // The applied value still uses the old scale factor, so the next read must apply even unchanged words.
-                binding.HasLast = false;
-            }
-
-            return false;
-        }
-
-        var isReapplyRequested = binding.ConsumeReapplyRequest();
-        return binding.ChangedThisCycle || isReapplyRequested || isScaleFactorChanged;
-    }
-
-    // Detaching a subject releases its claims while its bindings stay in the plan until the next connect.
-    private bool IsOwned(ModbusRegisterBinding binding)
-        => binding.Property.TryGetSource(out var owner) && ReferenceEquals(owner, _source);
-
-    private static bool TryGetScaleFactorExponent(ModbusRegisterBinding? scaleFactor, out int exponent)
-    {
-        exponent = 0;
-        if (scaleFactor is null)
-        {
-            return true;
-        }
-
-        ReadOnlySpan<byte> scaleFactorRaw;
-        if (scaleFactor.HasCurrent)
-        {
-            scaleFactorRaw = scaleFactor.CurrentRaw;
-        }
-        else if (scaleFactor.HasLast)
-        {
-            scaleFactorRaw = scaleFactor.LastRaw;
-        }
-        else
-        {
-            // Not known yet; the scale factor's first successful read marks it changed and reapplies this.
-            return false;
-        }
-
-        var attribute = scaleFactor.Attribute;
-        if (ModbusRegisterCodec.IsNotAvailable(scaleFactorRaw, attribute.DataType, attribute.WordOrder, attribute.NotAvailableValue))
-        {
-            // Unknown like an unread one; its next available value is a change that reapplies this.
-            return false;
-        }
-
-        exponent = (int)ModbusRegisterCodec.ReadInteger(scaleFactorRaw, attribute.DataType, attribute.WordOrder);
-        return true;
-    }
+        => _applier.ApplyChanges(state, apply);
 
     /// <summary>
     /// Reads the single binding of a batch larger than one request in consecutive requests. Modbus cannot read them
@@ -369,9 +277,45 @@ internal sealed class ModbusPoller
         return hasReadData;
     }
 
+    private void MarkDependentsOfUnavailableBindings()
+    {
+        foreach (var binding in _bindings)
+        {
+            if (binding.IsUnavailable)
+            {
+                MarkDependentsUnavailable(binding, binding);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Marks every binding scaled or guarded by <paramref name="dependency"/>, directly or through another binding,
+    /// unavailable too, so none keeps a value that is never updated again.
+    /// </summary>
+    private void MarkDependentsUnavailable(ModbusRegisterBinding dependency, ModbusRegisterBinding rejected)
+    {
+        foreach (var binding in _bindings)
+        {
+            if (!binding.IsUnavailable && (ReferenceEquals(binding.ScaleFactor, dependency) || ReferenceEquals(binding.Guard, dependency)))
+            {
+                binding.IsUnavailable = true;
+                _applier.MarkNullPending(binding);
+                if (_logger.IsEnabled(LogLevel.Debug))
+                {
+                    _logger.LogDebug(
+                        "Modbus mapping {Path} is not read again until the next connect, because it depends on the rejected mapping {RejectedPath}.",
+                        binding.Path, rejected.Path);
+                }
+
+                MarkDependentsUnavailable(binding, rejected);
+            }
+        }
+    }
+
     private void MarkUnavailable(ModbusRegisterBinding binding, ModbusResponseException exception)
     {
         binding.IsUnavailable = true;
+        _applier.MarkNullPending(binding);
         _logger.LogWarning(exception,
             "Modbus mapping {Path} ({AddressSpace} {Address}, unit {UnitId}) was rejected with exception code {ExceptionCode} and is not read again until the next connect.",
             binding.Path, binding.AddressSpace, binding.Address, binding.UnitId, exception.ExceptionCode);

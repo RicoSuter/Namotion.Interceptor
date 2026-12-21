@@ -1,6 +1,7 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.DependencyInjection.Extensions;
+using Namotion.Interceptor.Hosting.Registration;
 
 namespace Namotion.Interceptor.Hosting;
 

@@ -42,6 +42,7 @@ public class PropertyAttributeInitializer : IPropertyLifecycleHandler
         bool? isCumulative = null;
         bool? isDiscrete = null;
         bool? isEstimated = null;
+        bool? isHistorized = null;
         CategoryAttribute? categoryAttribute = null;
 
         foreach (var reflectionAttribute in property.ReflectionAttributes)
@@ -66,6 +67,9 @@ public class PropertyAttributeInitializer : IPropertyLifecycleHandler
 
                 if (isEstimated == null && stateAttribute.IsEstimatedSet)
                     isEstimated = stateAttribute.IsEstimated;
+
+                if (isHistorized == null && stateAttribute.IsHistorizedSet)
+                    isHistorized = stateAttribute.IsHistorized;
             }
             else if (reflectionAttribute is CategoryAttribute category)
             {
@@ -123,6 +127,7 @@ public class PropertyAttributeInitializer : IPropertyLifecycleHandler
                 IsCumulative = isCumulative ?? false,
                 IsDiscrete = isDiscrete ?? false,
                 IsEstimated = isEstimated ?? false,
+                IsHistorized = isHistorized ?? true,
                 Category = categoryAttribute.GetNormalizedCategory(),
             };
             property.AddAttribute(KnownAttributes.State, typeof(StateMetadata),

@@ -39,7 +39,7 @@ internal static class HomeBlazeMcpConfigurationFactory
     /// <param name="isReadOnly">Whether set_property and operations are blocked.</param>
     /// <param name="forAgents">
     /// Whether the tools serve the built-in agents; invoke_operation and the Markdown tools then refuse every
-    /// operation of an agent (<see cref="LlmAgentBase"/>), and SetMetadata of a storage with arguments of another shape,
+    /// operation of an agent (<see cref="LlmAgent"/>), and SetMetadata of a storage with arguments of another shape,
     /// for an agent, a subject that an agent holds through any parent, and a subject or property hidden from agents,
     /// which is refused as a missing one; SearchMetadata of a storage and search_markdown then leave out the metadata and
     /// notes of agents. SearchMetadata leaves out the subjects and properties that the tools do not show either way.
@@ -59,7 +59,7 @@ internal static class HomeBlazeMcpConfigurationFactory
         };
 
         var excludeTypes = typeRegistry.RegisteredTypes
-            .Where(type => ExcludeFromAttribute.IsExcluded(type, ExclusionTarget.Agents))
+            .Where(type => !BrowsableExtensions.IsBrowsable(type))
             .ToArray();
 
         var invoker = new McpMethodInvoker(
@@ -105,7 +105,7 @@ internal static class HomeBlazeMcpConfigurationFactory
     private static string? GetAgentOperationError(
         RegisteredSubject subject, MethodMetadata method, object?[] arguments, PathProviderBase pathProvider, Type[] excludeTypes)
     {
-        if (subject.Subject is LlmAgentBase)
+        if (subject.Subject is LlmAgent)
         {
             return "Agents cannot run operations of agents.";
         }

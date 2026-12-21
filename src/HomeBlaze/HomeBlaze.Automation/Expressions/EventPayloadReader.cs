@@ -1,9 +1,7 @@
-using System.Collections.Frozen;
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions.Messaging;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
+using HomeBlaze.Services.Messaging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Expressions;
 
@@ -17,16 +15,6 @@ namespace HomeBlaze.Automation.Expressions;
 /// </summary>
 internal static class EventPayloadReader
 {
-    // Weak, so that the event types of an unloaded plugin are not kept alive.
-    private static readonly ConditionalWeakTable<Type, FrozenDictionary<string, PropertyInfo>> MembersByType = new();
-
-    public static IReadOnlyDictionary<string, PropertyInfo> GetMembers(Type eventType) =>
-        MembersByType.GetValue(eventType, static type => type
-            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(property => property.CanRead && property.GetIndexParameters().Length == 0 && !SecretValueTypes.IsSecret(property))
-            .DistinctBy(property => property.Name)
-            .ToFrozenDictionary(property => property.Name, StringComparer.Ordinal));
-
     /// <summary>Reads the payload itself, which is missing when it holds a secret.</summary>
     public static ExpressionValue Read(IEvent payload) => FromValue(payload);
 
@@ -35,7 +23,7 @@ internal static class EventPayloadReader
     {
         var separator = memberPath.IndexOf(SubjectPathResolver.Separator);
         var name = separator < 0 ? memberPath : memberPath[..separator];
-        if (!GetMembers(payload.GetType()).TryGetValue(name, out var member))
+        if (!SubjectEvents.GetPayloadMembers(payload.GetType()).TryGetValue(name, out var member))
         {
             return ExpressionValue.Missing;
         }

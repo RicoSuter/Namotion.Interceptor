@@ -14,10 +14,7 @@ public static class MyStromServiceCollectionExtensions
         this IServiceCollection services,
         Action<MyStromSwitch>? configure = null,
         Func<IServiceProvider, IInterceptorSubjectContext>? contextResolver = null)
-    {
-        services.AddHttpClient();
-        return services.AddSubject(configure, contextResolver);
-    }
+        => services.AddSubject(configure, contextResolver);
 
     /// <summary>Registers one of several myStrom switches under a key. See <see cref="AddMyStromSwitch"/>.</summary>
     public static IServiceCollection AddKeyedMyStromSwitch(
@@ -25,8 +22,5 @@ public static class MyStromServiceCollectionExtensions
         object? serviceKey,
         Action<MyStromSwitch>? configure = null,
         Func<IServiceProvider, IInterceptorSubjectContext>? contextResolver = null)
-    {
-        services.AddHttpClient();
-        return services.AddKeyedSubject(serviceKey, configure, contextResolver);
-    }
+        => services.AddKeyedSubject(serviceKey, configure, contextResolver);
 }

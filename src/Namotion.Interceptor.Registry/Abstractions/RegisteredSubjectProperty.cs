@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Registry.Attributes;
 using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Derived;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace Namotion.Interceptor.Registry.Abstractions;
@@ -25,7 +26,10 @@ public class RegisteredSubjectProperty
     // 0: not computed yet, 1: no, 2: yes. Cached because segment lookups ask it for every matching property.
     private byte _isInlinePathsProperty;
 
-    internal RegisteredSubjectProperty[]? AttributesCache = null; // TODO: Dangerous cache, needs review
+    // Published with one write and used only while the number of registered properties equals the one it was computed
+    // from. Properties are only ever added, so a read that computed it before an add and stores it after the add
+    // does not keep it.
+    internal AttributesSnapshot? AttributesCache;
 
     public RegisteredSubjectProperty(RegisteredSubject parent, string name,
         Type type, IReadOnlyCollection<Attribute> reflectionAttributes)
@@ -184,7 +188,8 @@ public class RegisteredSubjectProperty
     /// <summary>
     /// Gets whether this is the [InlinePaths] property of its subject's type.
     /// </summary>
-    internal bool IsInlinePathsProperty
+    /// <exception cref="InvalidOperationException">The subject's type has more than one [InlinePaths] property.</exception>
+    public bool IsInlinePathsProperty
     {
         get
         {
@@ -226,6 +231,7 @@ public class RegisteredSubjectProperty
     {
         get
         {
+            DerivedGraphDependencies.RecordChildrenRead(Parent.Subject);
             lock (_children)
             {
                 if (_childrenCache.IsDefault)
@@ -246,6 +252,7 @@ public class RegisteredSubjectProperty
     /// <param name="setValue">The value setter action.</param>
     /// <param name="attributes">The .NET reflection attributes of the attribute.</param>
     /// <returns>The created attribute property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <c>{Name}@{name}</c>, which can also be a plain dynamic property.</exception>
     public RegisteredSubjectProperty AddAttribute<TProperty>(
         string name,
         Func<IInterceptorSubject, TProperty?>? getValue,
@@ -266,6 +273,7 @@ public class RegisteredSubjectProperty
     /// <param name="setValue">The value setter action.</param>
     /// <param name="attributes">The .NET reflection attributes of the attribute.</param>
     /// <returns>The created attribute property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <c>{Name}@{name}</c>, which can also be a plain dynamic property.</exception>
     public RegisteredSubjectProperty AddAttribute<TProperty>(
         string name,
         Func<IInterceptorSubject, object?>? getValue,
@@ -284,6 +292,8 @@ public class RegisteredSubjectProperty
     /// <param name="setValue">The value setter action.</param>
     /// <param name="attributes">The .NET reflection attributes of the attribute.</param>
     /// <returns>The created attribute property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <c>{Name}@{name}</c>, which can also be a plain dynamic property.</exception>
+    /// <remarks>Without a <c>[Derived]</c> attribute, the delegates run under the subject's lock and must access only the backing data. See docs/registry.md, Locking.</remarks>
     public RegisteredSubjectProperty AddAttribute(
         string name, Type type, 
         Func<IInterceptorSubject, object?>? getValue, 
@@ -311,6 +321,8 @@ public class RegisteredSubjectProperty
     /// <param name="setValue">The value setter action.</param>
     /// <param name="attributes">The .NET reflection attributes of the attribute.</param>
     /// <returns>The created attribute property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <c>{Name}@{name}</c>, which can also be a plain dynamic property.</exception>
+    /// <remarks>The getter and setter run without the subject's lock unless the caller already holds it, and a read during the getter's own evaluation gets <c>default</c>. See docs/registry.md, Locking and Cycles.</remarks>
     public RegisteredSubjectProperty AddDerivedAttribute(
         string name, Type type, 
         Func<IInterceptorSubject, object?>? getValue, 
@@ -335,7 +347,27 @@ public class RegisteredSubjectProperty
     public RegisteredSubjectProperty[] Attributes
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => AttributesCache = (AttributesCache ?? Parent.GetPropertyAttributes(Name).ToArray());
+        get
+        {
+            // Recorded on every call, since a cached result reads the registered properties only to compare them.
+            DerivedGraphDependencies.RecordRead(Parent.Subject);
+            var properties = Parent.RegisteredProperties;
+            var cache = AttributesCache;
+            if (cache is null || cache.PropertyCount != properties.Count)
+            {
+                cache = new AttributesSnapshot(properties.Count, RegisteredSubject.GetPropertyAttributes(properties, Name).ToArray());
+                AttributesCache = cache;
+            }
+
+            return cache.Attributes;
+        }
+    }
+
+    internal sealed class AttributesSnapshot(int propertyCount, RegisteredSubjectProperty[] attributes)
+    {
+        public int PropertyCount { get; } = propertyCount;
+
+        public RegisteredSubjectProperty[] Attributes { get; } = attributes;
     }
     
     /// <summary>
@@ -368,12 +400,22 @@ public class RegisteredSubjectProperty
         return property.Reference;
     }
 
-    internal void ClearChildren()
+    /// <summary>
+    /// Removes all children and returns them, without recording a derived graph read.
+    /// </summary>
+    internal ImmutableArray<SubjectPropertyChild> TakeChildren()
     {
         lock (_children)
         {
+            if (_children.Count == 0)
+            {
+                return ImmutableArray<SubjectPropertyChild>.Empty;
+            }
+
+            ImmutableArray<SubjectPropertyChild> children = _childrenCache.IsDefault ? [.. _children] : _childrenCache;
             _children.Clear();
             _childrenCache = default;
+            return children;
         }
     }
 

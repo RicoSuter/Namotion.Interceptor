@@ -273,16 +273,16 @@ public class AutomationPageTests
         recorder.Subject.Name = "Go";
         await Assertions.Expect(page.GetByTestId("automation-run")).ToHaveCountAsync(1, new() { Timeout = Timeout });
 
-        // Act
-        // Navigating within the circuit passes the other automation to the same page component.
+        // Act - a navigation within the circuit, as a link does, keeps the routed page.
         await page.EvaluateAsync("url => Blazor.navigateTo(url)", $"/pages/{washer.Name}");
 
-        // Assert
+        // Assert - the other automation gets a page of its own, which starts on its overview.
         var automationPage = page.GetByTestId("automation-page");
         await Assertions.Expect(automationPage.GetByRole(AriaRole.Heading, new() { Name = "Washer" })).ToBeVisibleAsync(new() { Timeout = Timeout });
-        // Read once, without waiting, because the next read of the runs would replace a stale list after a few seconds.
-        Assert.Equal(0, await page.GetByTestId("automation-run").CountAsync());
+        await Assertions.Expect(page.GetByRole(AriaRole.Tab, new() { Name = "Overview" })).ToHaveAttributeAsync("aria-selected", "true");
+        await OpenRunsTabAsync(page);
         await Assertions.Expect(page.GetByTestId("automation-no-runs")).ToBeVisibleAsync(new() { Timeout = Timeout });
+        Assert.Equal(0, await page.GetByTestId("automation-run").CountAsync());
     }
 
     [Fact]

@@ -209,7 +209,7 @@ public class HomeBlazeMcpSubjectEnricherTests
     }
 
     [Fact]
-    public void WhenMethodIsExcludedFromAgents_ThenItIsNotInTheMethods()
+    public void WhenMethodsAreEnriched_ThenOnlyThoseThatRequireAUserInterfaceAreLeftOut()
     {
         // Arrange
         var context = CreateContext();
@@ -221,7 +221,7 @@ public class HomeBlazeMcpSubjectEnricherTests
             Kind = MethodKind.Operation,
             Title = "Open",
             PropertyName = "Open",
-            ExcludedFrom = ExclusionTarget.Agents
+            RequiresUserInterface = true
         });
 
         registered.AddProperty<MethodMetadata>("GetOrder", _ => new MethodMetadata(_ => null)
@@ -229,7 +229,7 @@ public class HomeBlazeMcpSubjectEnricherTests
             Kind = MethodKind.Query,
             Title = "Get Order",
             PropertyName = "GetOrder",
-            ExcludedFrom = ExclusionTarget.UserInterface
+            IsBrowsable = false
         });
 
         var enricher = CreateEnricher();

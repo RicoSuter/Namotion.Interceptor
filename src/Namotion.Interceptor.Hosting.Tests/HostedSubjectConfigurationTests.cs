@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Hosting.Tests.Models;
 using Namotion.Interceptor.Testing;
 
 namespace Namotion.Interceptor.Hosting.Tests;
@@ -35,19 +35,4 @@ public class HostedSubjectConfigurationTests
             await handler.StopAsync(CancellationToken.None);
         }
     }
-}
-
-[InterceptorSubject]
-public partial class ConfiguredHostedSubject : IHostedService
-{
-    public string Configuration { get; set; } = string.Empty;
-    public TaskCompletionSource<string> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-    public Task StartAsync(CancellationToken cancellationToken)
-    {
-        Started.TrySetResult(Configuration);
-        return Task.CompletedTask;
-    }
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

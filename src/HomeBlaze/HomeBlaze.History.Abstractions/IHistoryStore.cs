@@ -42,8 +42,8 @@ public interface IHistoryStore
     /// (following move chains), or null if none. The result is coverage-scoped: null when
     /// <paramref name="asOf"/> is not covered, and never a sample older than the start of the
     /// coverage range containing <paramref name="asOf"/>. Coverage ranges are half-open, so an
-    /// <paramref name="asOf"/> exactly at a range's end is not covered. Used by TimeWeightedAverage integration
-    /// and Last LOCF gap-fill.
+    /// <paramref name="asOf"/> exactly at a range's end is not covered. Used by TimeWeightedAverage and Integral
+    /// integration and Last LOCF gap-fill.
     /// </summary>
     ValueTask<HistoryPoint?> GetSampleAtOrBeforeAsync(
         string propertyPath, DateTimeOffset asOf, CancellationToken cancellationToken);

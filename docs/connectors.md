@@ -381,6 +381,8 @@ public sealed class DatabaseSource : SubjectSourceBase
 
 **Build the payload from `changes` only**: never read subject properties in `WriteChangesAsync`. Under transactions the built-in writer calls the source on the committing flow, where property reads and writes throw `InvalidOperationException`, because sibling and landed-model state is outside the frozen snapshot and can make the payload inconsistent with it. Capture any other subject state the write needs before `CommitAsync`, and see [Transactions](tracking-transactions.md) for the full committing access boundary.
 
+**Complete a write promptly once the transport is gone**: the write retry queue holds its flush gate while `WriteChangesAsync` runs, so a write that hangs blocks every later write, the change processor and the reconcile until it returns. Once the connection drops or the source tears down its transport, a write in flight must end soon and report the changes it could not confirm as failed, which parks them for retry. If the transport library can drop a pending request without completing it, tie the write's cancellation to the connection's lifetime, as the OPC UA client does.
+
 **WriteResult**: Return `WriteResult.Success` when all changes were written. Return `WriteResult.Failure(changes, exception)` when all changes failed, or `WriteResult.PartialFailure(changes, exception)` when some succeeded. The failed changes list everything not confirmed written; unlisted changes count as written, and an error with an empty list is treated as the whole batch having failed. The base class enqueues the failed changes into the write retry queue automatically.
 
 #### Registering a Source
@@ -699,6 +701,14 @@ Everything on these types is read-only. The writable side is a `ConnectorMetrics
 Each individual read is internally consistent, but two property reads are two separate snapshots. Reading `IsOperational` and then `OperationalChangeTime` can pair a stale flag with a fresh timestamp, and the same applies to `State` and `StateChangeTime`. The timestamps come from the wall clock, so a system clock adjustment can move a later timestamp backward. That is fine for a dashboard sampling every few seconds; do not build a decision that depends on the pair being from the same instant.
 
 `Total` marks a counter that only rises within a run, measured from `StartTime`. A count member without it is a gauge that can go both ways, such as `Depth`, `ClaimedPropertyCount` or the OPC UA server's `ConsecutiveFailures`. Members that count nothing are neither: `Reconnects.LastConnectionTime` records when a past event happened, and the WebSocket server's `CurrentSequence` is a position in the message stream that only moves forward. A restart resets the `Total` counters along with `StartTime` and `LastError`; a transport-level reconnect does not.
+
+#### Change Notification
+
+`ConnectorDiagnostics.Changed` is raised after `IsOperational` changed, an error was reported or a new run started, so an application that mirrors these values into its own properties does not need to poll them. It means the same for every connector: gauges and counters, such as throughput rates and queue depths, and the members a connector adds on its own diagnostics type do not raise it and still have to be sampled, unless the connector has an event of its own for them.
+
+The event carries no data, so let the handler only wake the code that reads the values, for example by releasing a semaphore. Signals of different threads can overlap, so mirroring values inside the handler could store an older value last. Unsubscribe when the connector is replaced. The rules for subscribing and for handlers (order, threads, locks, exceptions) are documented on `ConnectorDiagnostics.Changed`.
+
+A connector author has nothing to raise: the `Mark` methods and `ReportError` of `ConnectorMetrics` do it. Something else that consumers have to follow gets an event of its own on the connector, such as `PollCompleted` of the [Modbus client source](connectors-modbus.md#diagnostics).
 
 ### Property Mappers
 

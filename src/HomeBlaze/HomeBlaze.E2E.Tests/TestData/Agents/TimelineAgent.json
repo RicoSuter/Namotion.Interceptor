@@ -1,5 +1,5 @@
 {
-  "$type": "HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliAgent",
+  "$type": "HomeBlaze.AI.Agents.LlmAgent",
   "name": "Timeline Agent",
-  "cliPath": "claude-not-configured"
+  "providerPath": "/Services/TimelineAgentCli"
 }

@@ -16,9 +16,9 @@ namespace HomeBlaze.History.Sqlite;
 /// </summary>
 internal static class SqliteBucketReader
 {
-    // The ordered value scan (TWA and Delta). The value is read as REAL so value * duration is floating point: tick
+    // The ordered value scan (TWA, Integral and Delta). The value is read as REAL so value * duration is floating point: tick
     // products are huge (value ~tens times ~10^8 ticks per 10s) and an integer sum could overflow; the
-    // weightedSum/totalDuration ratio is unit-free.
+    // TimeWeightedAverage divides by the known ticks and Integral by the ticks of an hour.
     private const string OrderedValueSql =
         "SELECT ts, " + SqliteValueRouting.NumericValueSql + " AS v FROM history " +
         "WHERE path_id = @path_id AND ts >= @from AND ts < @to ORDER BY ts;";
@@ -51,7 +51,7 @@ internal static class SqliteBucketReader
         var meta = SqliteHistoryReader.ResolveColumnMeta(context, chain);
         var isUlong = meta?.IsUlong ?? false;
 
-        if (meta is { Column: ValueColumn.Json } && !isUlong && IsNumericAggregation(aggregation))
+        if (meta is { Column: ValueColumn.Json } && !isUlong && HistoryAggregations.IsNumeric(aggregation))
         {
             throw new HistoryAggregationNotSupportedException(
                 aggregation,
@@ -66,8 +66,8 @@ internal static class SqliteBucketReader
         var alignedFrom = BucketAlignment.FirstBucketStart(
             query.From, query.To, bucket, query.MaxPoints);
 
-        var isCarryDependent = aggregation is
-            HistoryAggregations.Last or HistoryAggregations.TimeWeightedAverage;
+        var isCarryDependent = HistoryAggregations.IsCarryDependent(aggregation);
+        var isIntegrating = aggregation is HistoryAggregations.TimeWeightedAverage or HistoryAggregations.Integral;
         var isDelta = aggregation == HistoryAggregations.Delta;
         var carrySeed = isCarryDependent || isDelta ? query.CarrySeed : null;
         var originalAlignedFrom = BucketAlignment.Start(query.From, bucket);
@@ -106,22 +106,24 @@ internal static class SqliteBucketReader
                 }
             }
 
+            // Resolving the column kind above marks a path no partition knows, so its window partitions stay closed.
+            var legsWithRows = WithoutAbsentLegs(context, chain);
             var pathIds = new Dictionary<(string PartitionKey, string Path), long?>();
             var segments = new List<ChainSegment>();
             var deltaCursor = new BucketCursor(bucket);
-            using var orderedScan = aggregation == HistoryAggregations.TimeWeightedAverage || isDelta
+            using var orderedScan = isIntegrating || isDelta
                 ? new OrderedScanMerge(context, pathIds, segments, isUlong ? UlongOrderedValueSql : OrderedValueSql)
                 : null;
             var firstPartition = 0;
             for (var windowIndex = 0; windowIndex < windows.Length; windowIndex++)
             {
                 var window = windows[windowIndex];
-                firstPartition = CollectWindowSegments(chain, partitions, firstPartition, window, segments);
-                if (aggregation == HistoryAggregations.TimeWeightedAverage)
+                firstPartition = CollectWindowSegments(legsWithRows, partitions, firstPartition, window, segments);
+                if (isIntegrating)
                 {
                     // The held value only enters the scan when this store covers the first bucket's start.
                     var seed = windowIndex == 0 && window.From == alignedFrom ? carrySeed?.Number : null;
-                    ReadTimeWeightedAverageWindow(orderedScan!, window, bucket, seed, partials, cancellationToken);
+                    ReadIntegralWindow(orderedScan!, window, bucket, seed, partials, cancellationToken);
                     continue;
                 }
 
@@ -161,6 +163,29 @@ internal static class SqliteBucketReader
         return BucketAssembler.Assemble(
             query, partials, aggregation is HistoryAggregations.Last or HistoryAggregations.Delta ? carrySeed : null,
             windows);
+    }
+
+    // The chain itself when no leg is absent, which is the common case, so it allocates nothing then.
+    private static List<HistoryChainLeg> WithoutAbsentLegs(SqliteReadContext context, List<HistoryChainLeg> chain)
+    {
+        foreach (var leg in chain)
+        {
+            if (context.IsPathAbsent(leg.Path))
+            {
+                var result = new List<HistoryChainLeg>(chain.Count - 1);
+                foreach (var other in chain)
+                {
+                    if (!context.IsPathAbsent(other.Path))
+                    {
+                        result.Add(other);
+                    }
+                }
+
+                return result;
+            }
+        }
+
+        return chain;
     }
 
     // Replaces segments with the window's (path, partitionKey, tickWindow) slices: per leg, the window
@@ -220,11 +245,6 @@ internal static class SqliteBucketReader
 
         return pathId;
     }
-
-    private static bool IsNumericAggregation(string aggregation) =>
-        aggregation is HistoryAggregations.SampleAverage or HistoryAggregations.TimeWeightedAverage
-            or HistoryAggregations.Minimum or HistoryAggregations.Maximum
-            or HistoryAggregations.Sum or HistoryAggregations.StandardDeviation or HistoryAggregations.Delta;
 
     private static void AddPartials(Dictionary<long, BucketPartial> partials, List<BucketPartial> read)
     {
@@ -295,15 +315,15 @@ internal static class SqliteBucketReader
         return ReadNumericPartials(connection, pathId, isUlong, originTicks, bucketTicks, fromTicks, toTicks);
     }
 
-    // Time-weighted average for one coverage window: integrates value * duration per bucket over covered
-    // time only, so the assembler just divides. A window after a gap starts with nothing held, and the
+    // Time-weighted average and Integral for one coverage window: integrates value * duration per bucket over
+    // covered time only, so the assembler just divides. A window after a gap starts with nothing held, and the
     // window's last value holds to the window end, which also integrates a quiet covered stretch that has
     // no partition file. Explicit null events stay in the ordered set: they end the held value, and the
     // interval up to the next numeric event adds nothing.
     //
-    // Unlike the other aggregations, TWA must see one ascending event stream across partition files and
+    // Unlike the other aggregations, the integral must see one ascending event stream across partition files and
     // move legs, which OrderedScanMerge provides with constant sample memory and no SQLite ATTACH limit.
-    private static void ReadTimeWeightedAverageWindow(
+    private static void ReadIntegralWindow(
         OrderedScanMerge orderedScan,
         HistoryCoverage window,
         HistoryBucket bucket,
@@ -312,7 +332,9 @@ internal static class SqliteBucketReader
         CancellationToken cancellationToken)
     {
         var previousTicks = EpochTicks.ToEpochTicks(window.From);
-        var previousValue = seed;
+
+        // A NaN seed is unknown, like a NaN sample, which this store keeps as JSON and the scan reads as no value.
+        var previousValue = seed is { } held && double.IsNaN(held) ? null : seed;
         var cursor = new BucketCursor(bucket);
 
         orderedScan.Start(cancellationToken);
