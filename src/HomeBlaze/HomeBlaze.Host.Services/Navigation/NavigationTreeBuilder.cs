@@ -640,8 +640,8 @@ internal sealed class NavigationTreeBuilder
         if (_failingSubjects.Add(subject) && !_failedSubjects.Contains(subject))
         {
             _logger.LogWarning(exception,
-                "Failed to read the navigation of a {SubjectType}, which shows with defaults until it can be read.",
-                subject.GetType().Name);
+                "Failed to read the navigation of {Path} ({SubjectType}), which shows with defaults until it can be read.",
+                _pathResolver.GetPath(subject, PathStyle.Canonical), subject.GetType().Name);
         }
     }
 

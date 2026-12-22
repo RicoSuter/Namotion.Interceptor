@@ -28,12 +28,9 @@ public sealed partial class NavigationTreeService : IDisposable
     private static readonly long MinimumGapLimitTicks = TimeSpan.FromMinutes(1).Ticks;
     private static readonly long MaximumDelayLimitTicks = TimeSpan.FromMinutes(10).Ticks;
 
-    // The gap after a build is at least this many times its duration, so that builds take at most about 5% of a core.
+    // The gap after a build is at least this many times the shorter of the last two builds, so that builds take at most
+    // about 5% of a core, and at most the longest back-off, so that one slow build cannot stall the tree for long.
     private const int GapPerBuildDuration = 20;
-
-    // A build that overlapped a structure change publishes nothing, unless this many in a row did, so that a graph that
-    // never stops changing still updates the tree.
-    private const int MaximumTornBuilds = 3;
 
     private readonly SubjectPathResolver _pathResolver;
     private readonly long _debounceTicks;
@@ -54,11 +51,12 @@ public sealed partial class NavigationTreeService : IDisposable
     private readonly Dictionary<PropertyReference, Subscription> _subscriptions = [];
     private IInterceptorSubject? _root;
     private NavigationTree _tree = NavigationTree.Empty;
-    private int _tornBuildCount;
     private long _builtGeneration;
     private bool _isBuildRequired;
     private long _lastBuildEndTicks;
-    private long _lastBuildDurationTicks;
+    // The durations of the last two builds after the first, which runs cold; -1 before there is one.
+    private long _lastBuildDurationTicks = -1;
+    private long _previousBuildDurationTicks = -1;
     private long _backOffTicks;
 
     // Written by change callbacks without a lock. The times are ticks since the service was created.
@@ -125,9 +123,8 @@ public sealed partial class NavigationTreeService : IDisposable
     /// <summary>
     /// Gets the tree of <paramref name="root"/>, which the service follows for its lifetime from the first call on. A
     /// render that reads it renders again when a new tree is published. The first call builds the tree on the calling
-    /// thread and publishes it, also when a structure change overlapped it. Returns <see cref="NavigationTree.Empty"/>
-    /// until a build of the root is published; after the service is disposed, the last tree. Does not throw for the
-    /// root it follows.
+    /// thread. Returns <see cref="NavigationTree.Empty"/> until a build of the root is published; after the service is
+    /// disposed, the last tree. Does not throw for the root it follows.
     /// </summary>
     /// <exception cref="InvalidOperationException"><paramref name="root"/> is not the root of the first call.</exception>
     public NavigationTree GetTree(IInterceptorSubject root)
@@ -228,15 +225,21 @@ public sealed partial class NavigationTreeService : IDisposable
     }
 
     // Under the build lock.
-    private long GetGapTicks() => Math.Max(_minimumGapTicks, _lastBuildDurationTicks * GapPerBuildDuration);
+    private long GetGapTicks()
+    {
+        var durationTicks = _previousBuildDurationTicks < 0
+            ? Math.Max(_lastBuildDurationTicks, 0)
+            : Math.Min(_lastBuildDurationTicks, _previousBuildDurationTicks);
+
+        return Math.Min(MaximumBackOffTicks, Math.Max(_minimumGapTicks, durationTicks * GapPerBuildDuration));
+    }
 
     // Under the build lock. Builds the tree of _root, unless it is not required and nothing changed since the last
     // build. A build that throws keeps the previous tree and is retried with back-off.
     //
     // A seqlock reader of the registry's structure version (docs/registry.md): a build that started on an odd version,
-    // or after which the version differs, may have seen part of a structure change. It schedules the next build with
-    // the normal timing, which shows the change, and publishes nothing unless it is the last of MaximumTornBuilds in a
-    // row, or the first build, whose tree is still better than an empty one while the graph loads.
+    // or after which the version differs, may have seen part of a structure change. It is published like any other, and
+    // schedules the next build with the normal timing, which shows the change.
     private void Build(bool isFirstBuild)
     {
         // A full fence before the generation is read: a change whose increment this read misses arms the timer again.
@@ -273,21 +276,9 @@ public sealed partial class NavigationTreeService : IDisposable
             _isBuildRequired = false;
             ReleaseUnread();
 
-            if (!isTorn)
-            {
-                _tornBuildCount = 0;
-            }
-            else
+            if (isTorn)
             {
                 MarkChanged();
-                if (++_tornBuildCount < MaximumTornBuilds && !isFirstBuild)
-                {
-                    tree = _tree;
-                }
-                else
-                {
-                    _tornBuildCount = 0;
-                }
             }
 
             if (!ReferenceEquals(tree, _tree))
@@ -309,12 +300,18 @@ public sealed partial class NavigationTreeService : IDisposable
         }
 
         _lastBuildEndTicks = GetNowTicks();
-        _lastBuildDurationTicks = _lastBuildEndTicks - startTicks;
+        var durationTicks = _lastBuildEndTicks - startTicks;
+        if (!isFirstBuild)
+        {
+            _previousBuildDurationTicks = _lastBuildDurationTicks;
+            _lastBuildDurationTicks = durationTicks;
+        }
+
         if (failure is null)
         {
             if (_logger.IsEnabled(LogLevel.Debug))
             {
-                LogBuild(_logger, TimeSpan.FromTicks(_lastBuildDurationTicks), isTorn, isPublished, _subscriptions.Count);
+                LogBuild(_logger, TimeSpan.FromTicks(durationTicks), isTorn, isPublished, _subscriptions.Count);
             }
         }
         else

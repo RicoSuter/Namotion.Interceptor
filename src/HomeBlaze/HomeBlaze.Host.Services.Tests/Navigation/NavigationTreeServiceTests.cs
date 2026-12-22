@@ -26,7 +26,7 @@ public class NavigationTreeServiceTests : IDisposable
     private readonly IInterceptorSubjectContext _context;
     private readonly SubjectComponentRegistry _componentRegistry;
     private readonly SubjectPathResolver _pathResolver;
-    private readonly FakeTimeProvider _timeProvider = new();
+    private readonly BuildTimeProvider _timeProvider = new();
     private readonly NavigationTreeOptions _options = new();
     private readonly CountingLogger _logger = new();
     private IInterceptorSubject? _root;
@@ -492,14 +492,87 @@ public class NavigationTreeServiceTests : IDisposable
     }
 
     [Fact]
-    public void WhenABuildIsSlow_ThenTheGapIsTwentyTimesItsDuration()
+    public void WhenTwoBuildsAreSlow_ThenTheGapIsTwentyTimesTheShorterOfThem()
+    {
+        // Arrange
+        var page = new NavigationTestNamedPage(_context) { Name = "Page" };
+        var root = CreateFolder(new() { ["Page"] = page });
+        var service = CreateService(root);
+        service.GetTree(root);
+        _timeProvider.Advance(TimeSpan.FromSeconds(5));
+        // The title getter runs more than once per build, so each build spends its time once.
+        var durations = new Dictionary<int, TimeSpan>
+        {
+            [2] = TimeSpan.FromMilliseconds(50),
+            [3] = TimeSpan.FromMilliseconds(40)
+        };
+        page.TitleRead = () =>
+        {
+            if (durations.Remove(service.BuildCount, out var duration))
+            {
+                _timeProvider.SpendDuringBuild(duration);
+            }
+        };
+
+        // Act & Assert
+        page.Name = "First";
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.Equal(2, service.BuildCount);
+
+        page.Name = "Second";
+        AssertNextBuildAfter(TimeSpan.FromMilliseconds(1000), expectedBuildCount: 3); // 20 x 50 ms
+
+        page.Name = "Third";
+        AssertNextBuildAfter(TimeSpan.FromMilliseconds(800), expectedBuildCount: 4); // 20 x 40 ms
+        Assert.Equal("Third", Assert.Single(service.GetTree(root).Items).Item.Title);
+
+        void AssertNextBuildAfter(TimeSpan delay, int expectedBuildCount)
+        {
+            _timeProvider.Advance(delay - TimeSpan.FromMilliseconds(1));
+            Assert.Equal(expectedBuildCount - 1, service.BuildCount);
+            _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
+            Assert.Equal(expectedBuildCount, service.BuildCount);
+        }
+    }
+
+    [Fact]
+    public void WhenABuildIsVerySlow_ThenTheGapIsAtMostThirtySeconds()
+    {
+        // Arrange
+        var page = new NavigationTestNamedPage(_context) { Name = "Page" };
+        var root = CreateFolder(new() { ["Page"] = page });
+        var service = CreateService(root);
+        service.GetTree(root);
+        _timeProvider.Advance(TimeSpan.FromSeconds(5));
+        page.TitleRead = () =>
+        {
+            page.TitleRead = null;
+            _timeProvider.SpendDuringBuild(TimeSpan.FromSeconds(5));
+        };
+        page.Name = "Slow";
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
+
+        // Act
+        page.Name = "After";
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(29_999));
+        var buildCountBeforeTheCap = service.BuildCount;
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
+
+        // Assert
+        Assert.Equal(2, buildCountBeforeTheCap);
+        Assert.Equal(3, service.BuildCount);
+        Assert.Equal("After", Assert.Single(service.GetTree(root).Items).Item.Title);
+    }
+
+    [Fact]
+    public void WhenTheFirstBuildIsSlow_ThenItDoesNotWidenTheGap()
     {
         // Arrange
         var page = new NavigationTestNamedPage(_context) { Name = "Page" };
         page.TitleRead = () =>
         {
             page.TitleRead = null;
-            _timeProvider.Advance(TimeSpan.FromMilliseconds(50));
+            _timeProvider.SpendDuringBuild(TimeSpan.FromSeconds(5));
         };
         var root = CreateFolder(new() { ["Page"] = page });
         var service = CreateService(root);
@@ -507,7 +580,7 @@ public class NavigationTreeServiceTests : IDisposable
 
         // Act
         page.Name = "After";
-        _timeProvider.Advance(TimeSpan.FromMilliseconds(999));
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(99));
         var buildCountBeforeTheGap = service.BuildCount;
         _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
 
@@ -590,7 +663,7 @@ public class NavigationTreeServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenTheStructureChangesDuringABuild_ThenThatBuildPublishesNothingAndTheNextBuildShowsTheChange()
+    public async Task WhenTheStructureChangesDuringABuild_ThenItsTreeIsPublishedAndTheNextBuildShowsTheChange()
     {
         // Arrange
         var page = new NavigationTestNamedPage(_context) { Name = "Before" };
@@ -613,19 +686,20 @@ public class NavigationTreeServiceTests : IDisposable
         AdvancePastNextBuild();
 
         // Assert
-        Assert.Same(before, afterTornBuild);
+        Assert.Equal(["/Page"], before.Items.Select(node => node.Item.Path));
+        Assert.Equal("After", Assert.Single(afterTornBuild.Items).Item.Title);
         Assert.Equal(2, buildCountAfterTornBuild);
-        Assert.Equal(1, publishCountAfterTornBuild);
+        Assert.Equal(2, publishCountAfterTornBuild);
 
         var tree = service.GetTree(root);
         Assert.Equal(["/Added.md", "/Page"], tree.Items.Select(node => node.Item.Path).Order());
         Assert.Equal("After", tree.Items.Single(node => node.Item.Path == "/Page").Item.Title);
         Assert.Equal(3, service.BuildCount);
-        Assert.Equal(2, service.PublishCount);
+        Assert.Equal(3, service.PublishCount);
     }
 
     [Fact]
-    public void WhenTheStructureChangesDuringEveryBuild_ThenEveryThirdBuildIsPublishedAnyway()
+    public void WhenTheStructureChangesDuringEveryBuild_ThenEveryBuildPublishesAndTheTreeSettlesOnceTheChangesStop()
     {
         // Arrange
         var page = new NavigationTestNamedPage(_context) { Name = "Before" };
@@ -649,8 +723,8 @@ public class NavigationTreeServiceTests : IDisposable
 
         // Assert
         Assert.Equal(8, service.BuildCount);
-        Assert.Equal([1, 1, 2, 2, 2, 3], publishCounts);
-        Assert.Equal(4, service.PublishCount);
+        Assert.Equal([2, 3, 4, 5, 6, 7], publishCounts);
+        Assert.Equal(8, service.PublishCount);
         var otherNode = service.GetTree(root).Items.Single(node => node.Item.Path == "/Other");
         Assert.Equal(other.Children.Count, otherNode.Children.Length);
     }
@@ -715,6 +789,7 @@ public class NavigationTreeServiceTests : IDisposable
         Assert.Equal("Broken Page", GetNode(siblingRenamed, "/broken-page").Item.Title);
         Assert.Equal("Renamed", GetNode(siblingRenamed, "/Sibling").Item.Title);
         Assert.Equal(1, _logger.WarningCount);
+        Assert.Contains("/broken-page", _logger.LastWarning);
         Assert.Equal(0, _logger.ErrorCount);
 
         Assert.Equal("Healed", GetNode(healed, "/broken-page").Item.Title);
@@ -1061,6 +1136,18 @@ public class NavigationTreeServiceTests : IDisposable
     private static NavigationNode GetNode(NavigationTree tree, string path)
         => tree.Items.Single(node => node.Item.Path == path);
 
+    // A fake clock on which a build can take time without moving the timers: an Advance in a timer callback does not
+    // move the clock reliably.
+    private sealed class BuildTimeProvider : FakeTimeProvider
+    {
+        private long _spentTicks;
+
+        public void SpendDuringBuild(TimeSpan duration) => Interlocked.Add(ref _spentTicks, duration.Ticks);
+
+        public override long GetTimestamp()
+            => base.GetTimestamp() + Volatile.Read(ref _spentTicks) * TimestampFrequency / TimeSpan.TicksPerSecond;
+    }
+
     private sealed class PublishFailure
     {
         public volatile bool IsOn;
@@ -1080,6 +1167,8 @@ public class NavigationTreeServiceTests : IDisposable
 
         public int DebugCount => Volatile.Read(ref _debugCount);
 
+        public string? LastWarning { get; private set; }
+
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => true;
@@ -1094,6 +1183,7 @@ public class NavigationTreeServiceTests : IDisposable
             else if (logLevel == LogLevel.Warning)
             {
                 Interlocked.Increment(ref _warningCount);
+                LastWarning = formatter(state, exception);
             }
             else if (logLevel == LogLevel.Debug)
             {
