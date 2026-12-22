@@ -162,6 +162,7 @@ public class NavigationTreeServiceTests : IDisposable
         // Assert
         Assert.Equal(1, service.BuildCount);
         Assert.Equal(1, _logger.DebugCount);
+        Assert.Contains("walked: True", _logger.LastDebugMessage);
         Assert.Same(first, second);
         Assert.Same(root, first.Root);
         Assert.Equal(["/Page.md"], first.Items.Select(node => node.Item.Path));
@@ -268,6 +269,7 @@ public class NavigationTreeServiceTests : IDisposable
         Assert.Equal(1, structureBuildCount);
         Assert.Equal(1, service.StructureBuildCount);
         Assert.Equal(2, service.BuildCount);
+        Assert.Contains("walked: False", _logger.LastDebugMessage);
         Assert.Equal("Agent", Assert.Single(before.Items).Item.Title);
         Assert.Equal("Renamed", Assert.Single(service.GetTree(root).Items).Item.Title);
     }
@@ -1263,6 +1265,7 @@ public class NavigationTreeServiceTests : IDisposable
         private int _errorCount;
         private int _warningCount;
         private int _debugCount;
+        private string? _lastDebugMessage;
 
         public int ErrorCount => Volatile.Read(ref _errorCount);
 
@@ -1271,6 +1274,8 @@ public class NavigationTreeServiceTests : IDisposable
         public int DebugCount => Volatile.Read(ref _debugCount);
 
         public string? LastWarning { get; private set; }
+
+        public string? LastDebugMessage => Volatile.Read(ref _lastDebugMessage);
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
@@ -1291,6 +1296,7 @@ public class NavigationTreeServiceTests : IDisposable
             else if (logLevel == LogLevel.Debug)
             {
                 Interlocked.Increment(ref _debugCount);
+                Volatile.Write(ref _lastDebugMessage, formatter(state, exception));
             }
         }
     }

@@ -262,10 +262,12 @@ public sealed partial class NavigationTreeService : IDisposable
         Exception? failure = null;
         var isTorn = false;
         var isPublished = false;
+        var isWalked = false;
         try
         {
             var registry = _root!.Context.TryGetService<ISubjectRegistry>();
             var structureVersion = registry?.StructureVersion ?? 0;
+            var structureBuildCount = _builder.StructureBuildCount;
             Interlocked.Increment(ref _buildCount);
 
             NavigationTree tree;
@@ -275,6 +277,8 @@ public sealed partial class NavigationTreeService : IDisposable
                 var pathsVersion = _pathResolver.PathsVersion;
                 tree = _builder.Build(_root, _tree, pathsVersion, structureVersion);
             }
+
+            isWalked = _builder.StructureBuildCount != structureBuildCount;
 
             // The registry reads of the build complete before the version is read again.
             Interlocked.MemoryBarrier();
@@ -319,7 +323,7 @@ public sealed partial class NavigationTreeService : IDisposable
         {
             if (_logger.IsEnabled(LogLevel.Debug))
             {
-                LogBuild(_logger, TimeSpan.FromTicks(durationTicks), isTorn, isPublished, _subscriptions.Count);
+                LogBuild(_logger, TimeSpan.FromTicks(durationTicks), isWalked, isTorn, isPublished, _subscriptions.Count);
             }
         }
         else
@@ -412,9 +416,9 @@ public sealed partial class NavigationTreeService : IDisposable
     private long GetNowTicks() => _timeProvider.GetElapsedTime(_startTimestamp).Ticks;
 
     [LoggerMessage(Level = LogLevel.Debug,
-        Message = "Built the navigation tree in {Duration} (torn: {IsTorn}, published: {IsPublished}, followed properties: {SubscriptionCount}).")]
+        Message = "Built the navigation tree in {Duration} (walked: {IsWalked}, torn: {IsTorn}, published: {IsPublished}, followed properties: {SubscriptionCount}).")]
     private static partial void LogBuild(
-        ILogger logger, TimeSpan duration, bool isTorn, bool isPublished, int subscriptionCount);
+        ILogger logger, TimeSpan duration, bool isWalked, bool isTorn, bool isPublished, int subscriptionCount);
 
     private static long GetTicks(TimeSpan value, long minimumTicks, long maximumTicks, string name)
     {
