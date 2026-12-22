@@ -7,6 +7,8 @@
 	<ItemGroup>
 		<PackageReference Include="HotChocolate.AspNetCore" />
 		<PackageReference Include="NSwag.AspNetCore" />
+		<!-- Lifts the transitive YamlDotNet (GHSA-r5w3-c3gf-w53h); remove once NSwag.AspNetCore depends on a patched version. -->
+		<PackageReference Include="YamlDotNet" />
 	</ItemGroup>
 
 	<ItemGroup>
