@@ -1,9 +1,11 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Components.Abstractions.Pages;
 using HomeBlaze.Host.Services.Navigation;
+using HomeBlaze.Host.Services.Navigation.Building;
 using HomeBlaze.Host.Services.Tests.Navigation.Models;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
@@ -119,6 +121,22 @@ public class NavigationTreeServiceTests : IDisposable
             [$"Page{folder.Children.Count}.md"] = new NavigationTestPage(_context)
         };
 
+    // In a method of its own, so that no local of the test keeps the page alive.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private WeakReference AttachNamedPage(NavigationTestFolder folder, string key)
+    {
+        var page = new NavigationTestNamedPage(_context) { Name = key };
+        folder.Children = new Dictionary<string, IInterceptorSubject>(folder.Children) { [key] = page };
+        return new WeakReference(page);
+    }
+
+    private static void DetachChild(NavigationTestFolder folder, string key)
+    {
+        var children = new Dictionary<string, IInterceptorSubject>(folder.Children);
+        children.Remove(key);
+        folder.Children = children;
+    }
+
     private static ImmutableDictionary<string, JsonElement> ParseMetadata(string json)
         => JsonElement.Parse(json).EnumerateObject()
             .ToImmutableDictionary(property => property.Name, property => property.Value);
@@ -161,6 +179,7 @@ public class NavigationTreeServiceTests : IDisposable
         // Assert
         Assert.Equal(1, service.BuildCount);
         Assert.Equal(1, _logger.DebugCount);
+        Assert.Contains("walked: True", _logger.LastDebugMessage);
         Assert.Same(first, second);
         Assert.Same(root, first.Root);
         Assert.Equal(["/Page.md"], first.Items.Select(node => node.Item.Path));
@@ -187,14 +206,15 @@ public class NavigationTreeServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenALocationChangesToTheTopBar_ThenTheNewTreeShowsItInTheTopBar()
+    public async Task WhenALocationChangesToTheTopBar_ThenTheNewTreeShowsItInTheTopBarWithoutWalkingTheGraph()
     {
         // Arrange
         var page = new NavigationTestPage(_context);
         var property = AddMetadata(page, """{ "location": "NavBar" }""");
-        var root = CreateFolder(new() { ["Page.md"] = page });
+        var root = CreateFolder(new() { ["Docs"] = CreateFolder(new() { ["Page.md"] = page }) });
         var service = CreateService(root);
         var before = service.GetTree(root);
+        var structureBuildCount = service.StructureBuildCount;
 
         // Act
         property.SetValue(ParseMetadata("""{ "location": "AppBar" }"""));
@@ -203,14 +223,23 @@ public class NavigationTreeServiceTests : IDisposable
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root) != before);
         var after = service.GetTree(root);
-        Assert.Equal(NavigationLocation.NavBar, Assert.Single(before.Items).Item.Location);
+        Assert.Equal(1, structureBuildCount);
+        Assert.Equal(1, service.StructureBuildCount);
+
+        var docsBefore = Assert.Single(before.Items);
+        Assert.True(docsBefore.Item.HasNavigationBarPages);
+        Assert.Equal(NavigationLocation.NavBar, Assert.Single(docsBefore.Children).Item.Location);
         Assert.Empty(before.AppBarItems);
-        Assert.DoesNotContain(after.Items, node => node.Item.Location == NavigationLocation.NavBar);
+
+        var docs = Assert.Single(after.Items);
+        Assert.True(docs.Item.IsFolder);
+        Assert.False(docs.Item.HasNavigationBarPages);
+        Assert.Equal(NavigationLocation.AppBar, Assert.Single(docs.Children).Item.Location);
         Assert.Same(page, Assert.Single(after.AppBarItems).Subject);
     }
 
     [Fact]
-    public async Task WhenChildOrderChanges_ThenTheNewTreeFollowsIt()
+    public async Task WhenChildOrderChanges_ThenTheNewTreeFollowsItWithoutWalkingTheGraph()
     {
         // Arrange
         var folder = CreateFolder(new()
@@ -221,6 +250,7 @@ public class NavigationTreeServiceTests : IDisposable
         var root = CreateFolder(new() { ["Docs"] = folder });
         var service = CreateService(root);
         var before = service.GetTree(root);
+        var structureBuildCount = service.StructureBuildCount;
 
         // Act
         folder.ChildOrder = ["b.md", "a.md"];
@@ -228,20 +258,24 @@ public class NavigationTreeServiceTests : IDisposable
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root) != before);
-        Assert.Equal(["/Docs/a.md", "/Docs/b.md"], Assert.Single(before.Items).Children.Select(node => node.Item.Path));
-        Assert.Equal(
-            ["/Docs/b.md", "/Docs/a.md"],
-            Assert.Single(service.GetTree(root).Items).Children.Select(node => node.Item.Path));
+        var beforeChildren = Assert.Single(before.Items).Children;
+        var children = Assert.Single(service.GetTree(root).Items).Children;
+        Assert.Equal(1, structureBuildCount);
+        Assert.Equal(1, service.StructureBuildCount);
+        Assert.Equal(["/Docs/a.md", "/Docs/b.md"], beforeChildren.Select(node => node.Item.Path));
+        Assert.Equal(["/Docs/b.md", "/Docs/a.md"], children.Select(node => node.Item.Path));
+        Assert.Same(beforeChildren[0], children[1]);
     }
 
     [Fact]
-    public async Task WhenNameOfASubjectWithAComputedTitleChanges_ThenNewTreeIsPublished()
+    public async Task WhenNameOfASubjectWithAComputedTitleChanges_ThenNewTreeIsPublishedWithoutWalkingTheGraph()
     {
         // Arrange
         var page = new NavigationTestNamedPage(_context) { Name = "Agent" };
-        var root = CreateFolder(new() { ["Agent"] = page });
+        var root = CreateFolder(new() { ["Agent"] = page, ["Device"] = new NavigationTestDevice(_context) });
         var service = CreateService(root);
         var before = service.GetTree(root);
+        var structureBuildCount = service.StructureBuildCount;
 
         // Act
         page.Name = "Renamed";
@@ -249,6 +283,10 @@ public class NavigationTreeServiceTests : IDisposable
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root) != before);
+        Assert.Equal(1, structureBuildCount);
+        Assert.Equal(1, service.StructureBuildCount);
+        Assert.Equal(2, service.BuildCount);
+        Assert.Contains("walked: False", _logger.LastDebugMessage);
         Assert.Equal("Agent", Assert.Single(before.Items).Item.Title);
         Assert.Equal("Renamed", Assert.Single(service.GetTree(root).Items).Item.Title);
     }
@@ -354,6 +392,57 @@ public class NavigationTreeServiceTests : IDisposable
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => service.BuildCount == 2);
         Assert.Equal(subscriptionCount, service.SubscriptionCount);
+    }
+
+    [Fact]
+    public async Task WhenAPageIsDetached_ThenItsPropertiesAreNoLongerFollowed()
+    {
+        // Arrange
+        var removed = new NavigationTestNamedPage(_context) { Name = "Removed" };
+        var root = CreateFolder(new() { ["Kept"] = new NavigationTestNamedPage(_context) { Name = "Kept" } });
+        var service = CreateService(root);
+        service.GetTree(root);
+        var subscriptionCount = service.SubscriptionCount;
+
+        root.Children = new Dictionary<string, IInterceptorSubject>(root.Children) { ["Removed"] = removed };
+        AdvancePastNextBuild();
+        await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root).Items.Length == 2);
+        Assert.True(service.SubscriptionCount > subscriptionCount);
+
+        // Act
+        DetachChild(root, "Removed");
+        AdvancePastNextBuild();
+        await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root).Items.Length == 1);
+        var buildCount = service.BuildCount;
+        removed.Name = "Renamed";
+        _timeProvider.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        Assert.Equal(subscriptionCount, service.SubscriptionCount);
+        Assert.Equal(buildCount, service.BuildCount);
+    }
+
+    [Fact]
+    public async Task WhenAPageIsDetached_ThenTheServiceDoesNotKeepItAlive()
+    {
+        // Arrange
+        var root = CreateFolder(new() { ["Kept"] = new NavigationTestNamedPage(_context) { Name = "Kept" } });
+        var service = CreateService(root);
+        service.GetTree(root);
+        var removed = AttachNamedPage(root, "Removed");
+        AdvancePastNextBuild();
+        await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root).Items.Length == 2);
+
+        // Act
+        DetachChild(root, "Removed");
+        AdvancePastNextBuild();
+        await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root).Items.Length == 1);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        // Assert
+        Assert.False(removed.IsAlive);
     }
 
     [Fact]
@@ -695,7 +784,7 @@ public class NavigationTreeServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenTheStructureChangesDuringABuild_ThenItsTreeIsPublishedAndTheNextBuildShowsTheChange()
+    public async Task WhenTheStructureChangesDuringABuild_ThenItsTreeIsPublishedAndTheNextBuildWalksAndShowsTheChange()
     {
         // Arrange
         var page = new NavigationTestNamedPage(_context) { Name = "Before" };
@@ -703,10 +792,12 @@ public class NavigationTreeServiceTests : IDisposable
         var service = CreateService(root);
         var before = service.GetTree(root);
 
+        // The build of the title change keeps the structure and blocks in the title of the page.
         var (entered, gate) = BlockNextTitleRead(page);
         page.Name = "After";
         var build = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(AdvancePastNextBuild);
         await entered.WaitAsync(TestTimeouts.Default);
+        var structureBuildCountInTornBuild = service.StructureBuildCount;
 
         // Act
         root.Children = new Dictionary<string, IInterceptorSubject>(root.Children) { ["Added.md"] = new NavigationTestPage(_context) };
@@ -716,18 +807,26 @@ public class NavigationTreeServiceTests : IDisposable
         var buildCountAfterTornBuild = service.BuildCount;
         var publishCountAfterTornBuild = service.PublishCount;
         AdvancePastNextBuild();
+        var tree = service.GetTree(root);
+        var structureBuildCountAfterNextBuild = service.StructureBuildCount;
+        page.Name = "Again";
+        AdvancePastNextBuild();
 
         // Assert
         Assert.Equal(["/Page"], before.Items.Select(node => node.Item.Path));
         Assert.Equal("After", Assert.Single(afterTornBuild.Items).Item.Title);
         Assert.Equal(2, buildCountAfterTornBuild);
         Assert.Equal(2, publishCountAfterTornBuild);
+        Assert.Equal(1, structureBuildCountInTornBuild);
 
-        var tree = service.GetTree(root);
         Assert.Equal(["/Added.md", "/Page"], tree.Items.Select(node => node.Item.Path).Order());
         Assert.Equal("After", tree.Items.Single(node => node.Item.Path == "/Page").Item.Title);
-        Assert.Equal(3, service.BuildCount);
-        Assert.Equal(3, service.PublishCount);
+        Assert.Equal(2, structureBuildCountAfterNextBuild);
+
+        // The build after that keeps the structure walked after the change.
+        Assert.Equal(4, service.BuildCount);
+        Assert.Equal(4, service.PublishCount);
+        Assert.Equal(2, service.StructureBuildCount);
     }
 
     [Fact]
@@ -1060,8 +1159,9 @@ public class NavigationTreeServiceTests : IDisposable
         await reader.WaitAsync(TestTimeouts.Default);
 
         // Assert
-        var expected = Describe(
-            new NavigationTreeBuilder(_componentRegistry, _pathResolver, NullLogger.Instance).Build(root, NavigationTree.Empty));
+        var freshBuilder = new NavigationTreeBuilder(_componentRegistry, _pathResolver, NullLogger.Instance);
+        var expected = Describe(freshBuilder.Build(
+            root, NavigationTree.Empty, _pathResolver.PathsVersion, _context.GetService<ISubjectRegistry>().StructureVersion));
         await AsyncTestHelpers.WaitUntilAsync(
             () => Describe(service.GetTree(root)) == expected,
             () => $"Expected:\n{expected}\nActual:\n{Describe(service.GetTree(root))}");
@@ -1233,6 +1333,7 @@ public class NavigationTreeServiceTests : IDisposable
         private int _errorCount;
         private int _warningCount;
         private int _debugCount;
+        private string? _lastDebugMessage;
 
         public int ErrorCount => Volatile.Read(ref _errorCount);
 
@@ -1241,6 +1342,8 @@ public class NavigationTreeServiceTests : IDisposable
         public int DebugCount => Volatile.Read(ref _debugCount);
 
         public string? LastWarning { get; private set; }
+
+        public string? LastDebugMessage => Volatile.Read(ref _lastDebugMessage);
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
@@ -1261,6 +1364,7 @@ public class NavigationTreeServiceTests : IDisposable
             else if (logLevel == LogLevel.Debug)
             {
                 Interlocked.Increment(ref _debugCount);
+                Volatile.Write(ref _lastDebugMessage, formatter(state, exception));
             }
         }
     }

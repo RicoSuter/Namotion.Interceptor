@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using HomeBlaze.Host.Services.Navigation.Building;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using Microsoft.Extensions.Logging;
@@ -13,7 +14,8 @@ namespace HomeBlaze.Host.Services.Navigation;
 
 /// <summary>
 /// Keeps one navigation tree of the root for all readers: builds it again shortly after a change of something the last
-/// build read, and publishes it only when it shows something else. Nothing runs while nothing changes.
+/// build read, and publishes it only when it shows something else. Nothing runs while nothing changes. A build walks
+/// the whole graph only after its structure changed.
 /// </summary>
 /// <remarks>
 /// Follows the intercepted properties a build reads, and the structure of the graph through
@@ -104,11 +106,14 @@ public sealed partial class NavigationTreeService : IDisposable
         }
     }
 
-    /// <summary>Gets the number of builds, each one walk over the graph.</summary>
+    /// <summary>Gets the number of builds.</summary>
     internal int BuildCount => Volatile.Read(ref _buildCount);
 
     /// <summary>Gets the number of published trees.</summary>
     internal int PublishCount => Volatile.Read(ref _publishCount);
+
+    /// <summary>Gets the number of walks over the graph.</summary>
+    internal int StructureBuildCount => _builder.StructureBuildCount;
 
     /// <summary>Gets the number of followed properties.</summary>
     internal int SubscriptionCount
@@ -241,7 +246,8 @@ public sealed partial class NavigationTreeService : IDisposable
     //
     // A seqlock reader of the registry's structure version (docs/registry.md): a build that started on an odd version,
     // or after which the version differs, may have seen part of a structure change. It is published like any other, and
-    // schedules the next build with the normal timing, which shows the change.
+    // schedules the next build with the normal timing, which shows the change. The builder keeps the structure of a walk
+    // under the versions read before it, so a torn walk is never reused, because the structure version only grows.
     private void Build(bool isFirstBuild)
     {
         // A full fence before the generation is read: a change whose increment this read misses arms the timer again.
@@ -256,19 +262,23 @@ public sealed partial class NavigationTreeService : IDisposable
         Exception? failure = null;
         var isTorn = false;
         var isPublished = false;
+        var isWalked = false;
         try
         {
             var registry = _root!.Context.TryGetService<ISubjectRegistry>();
             var structureVersion = registry?.StructureVersion ?? 0;
+            var structureBuildCount = _builder.StructureBuildCount;
             Interlocked.Increment(ref _buildCount);
 
             NavigationTree tree;
             using (ReadPropertyRecorder.RecordOnCurrentThread(_follower))
             {
                 // First, so that a structure change from here on schedules the next build.
-                _ = _pathResolver.PathsVersion;
-                tree = _builder.Build(_root, _tree);
+                var pathsVersion = _pathResolver.PathsVersion;
+                tree = _builder.Build(_root, _tree, pathsVersion, structureVersion);
             }
+
+            isWalked = _builder.StructureBuildCount != structureBuildCount;
 
             // The registry reads of the build complete before the version is read again.
             Interlocked.MemoryBarrier();
@@ -313,7 +323,7 @@ public sealed partial class NavigationTreeService : IDisposable
         {
             if (_logger.IsEnabled(LogLevel.Debug))
             {
-                LogBuild(_logger, TimeSpan.FromTicks(durationTicks), isTorn, isPublished, _subscriptions.Count);
+                LogBuild(_logger, TimeSpan.FromTicks(durationTicks), isWalked, isTorn, isPublished, _subscriptions.Count);
             }
         }
         else
@@ -406,9 +416,9 @@ public sealed partial class NavigationTreeService : IDisposable
     private long GetNowTicks() => _timeProvider.GetElapsedTime(_startTimestamp).Ticks;
 
     [LoggerMessage(Level = LogLevel.Debug,
-        Message = "Built the navigation tree in {Duration} (torn: {IsTorn}, published: {IsPublished}, followed properties: {SubscriptionCount}).")]
+        Message = "Built the navigation tree in {Duration} (walked: {IsWalked}, torn: {IsTorn}, published: {IsPublished}, followed properties: {SubscriptionCount}).")]
     private static partial void LogBuild(
-        ILogger logger, TimeSpan duration, bool isTorn, bool isPublished, int subscriptionCount);
+        ILogger logger, TimeSpan duration, bool isWalked, bool isTorn, bool isPublished, int subscriptionCount);
 
     private static long GetTicks(TimeSpan value, long minimumTicks, long maximumTicks, string name)
     {

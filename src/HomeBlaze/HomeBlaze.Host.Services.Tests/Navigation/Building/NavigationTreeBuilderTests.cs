@@ -3,17 +3,19 @@ using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Components.Abstractions.Pages;
 using HomeBlaze.Host.Services.Navigation;
+using HomeBlaze.Host.Services.Navigation.Building;
 using HomeBlaze.Host.Services.Tests.Navigation.Models;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Recorder;
 using Xunit;
 
-namespace HomeBlaze.Host.Services.Tests.Navigation;
+namespace HomeBlaze.Host.Services.Tests.Navigation.Building;
 
 public class NavigationTreeBuilderTests
 {
@@ -40,7 +42,11 @@ public class NavigationTreeBuilderTests
         => new(_componentRegistry, new SubjectPathResolver(_context, () => root), NullLogger.Instance);
 
     private NavigationTree Build(IInterceptorSubject root)
-        => CreateBuilder(root).Build(root, NavigationTree.Empty);
+        => Build(CreateBuilder(root), root, NavigationTree.Empty);
+
+    // With the graph's structure version, so that a later build keeps the structure while the graph's structure is unchanged.
+    private NavigationTree Build(NavigationTreeBuilder builder, IInterceptorSubject root, NavigationTree previous)
+        => builder.Build(root, previous, pathsVersion: 0, _context.GetService<ISubjectRegistry>().StructureVersion);
 
     private NavigationTestFolder CreateFolder(
         Dictionary<string, IInterceptorSubject> children, ImmutableArray<string> childOrder = default)
@@ -381,10 +387,10 @@ public class NavigationTreeBuilderTests
             ["Index.md"] = new NavigationTestPage(_context)
         });
         var builder = CreateBuilder(root);
-        var first = builder.Build(root, NavigationTree.Empty);
+        var first = Build(builder, root, NavigationTree.Empty);
 
         // Act
-        var second = builder.Build(root, first);
+        var second = Build(builder, root, first);
 
         // Assert
         Assert.Same(first, second);
@@ -404,10 +410,10 @@ public class NavigationTreeBuilderTests
             },
             ["First", "Own", "Second"]);
         var builder = CreateBuilder(root);
-        var first = builder.Build(root, NavigationTree.Empty);
+        var first = Build(builder, root, NavigationTree.Empty);
 
         // Act
-        var second = builder.Build(root, first);
+        var second = Build(builder, root, first);
 
         // Assert
         Assert.Same(first, second);
@@ -430,11 +436,11 @@ public class NavigationTreeBuilderTests
             ["Other"] = CreateFolder(new() { ["c.md"] = new NavigationTestPage(_context) })
         });
         var builder = CreateBuilder(root);
-        var first = builder.Build(root, NavigationTree.Empty);
+        var first = Build(builder, root, NavigationTree.Empty);
 
         // Act
         metadata = ParseMetadata("""{ "navTitle": "Bravo" }""");
-        var second = builder.Build(root, first);
+        var second = Build(builder, root, first);
 
         // Assert
         Assert.NotSame(first, second);
@@ -501,6 +507,30 @@ public class NavigationTreeBuilderTests
     }
 
     [Fact]
+    public void WhenTheOnlySidebarPageIsBelowAChildWithoutAPath_ThenTheFolderStillHasSidebarPages()
+    {
+        // Arrange
+        var start = CreateFolder(new());
+        var end = CreateFolder(new());
+
+        // Connected before the root holds them, so that each is the first parent of the other. Start gains a path
+        // through the root later, but a path of End or its page leads through the first parent of Start, which is End.
+        start.Children = new() { ["End"] = end };
+        end.Children = new() { ["Start"] = start, ["P.md"] = new NavigationTestPage(_context) };
+        var root = CreateFolder(new() { ["Start"] = start });
+
+        // Act
+        var tree = Build(root);
+
+        // Assert
+        var node = Assert.Single(tree.Items);
+        Assert.Equal("/Start", node.Item.Path);
+        Assert.True(node.Item.IsFolder);
+        Assert.True(node.Children.IsEmpty);
+        Assert.True(node.Item.HasNavigationBarPages);
+    }
+
+    [Fact]
     public void WhenADeviceSubtreeIsDeep_ThenBuildDoesNotOverflowTheStack()
     {
         // Arrange
@@ -542,7 +572,7 @@ public class NavigationTreeBuilderTests
         NavigationTree tree;
         using (ReadPropertyRecorder.RecordOnCurrentThread(target))
         {
-            tree = builder.Build(root, NavigationTree.Empty);
+            tree = Build(builder, root, NavigationTree.Empty);
         }
 
         // Assert
@@ -550,5 +580,135 @@ public class NavigationTreeBuilderTests
         Assert.Contains(target.Reads, property => ReferenceEquals(property.Subject, docs));
         Assert.DoesNotContain(target.Reads, property => ReferenceEquals(property.Subject, device));
         Assert.DoesNotContain(target.Reads, property => ReferenceEquals(property.Subject, sensor));
+    }
+
+    [Fact]
+    public void WhenTheVersionsAreUnchanged_ThenTheGraphIsWalkedOnce()
+    {
+        // Arrange
+        var root = CreateFolder(new() { ["Docs"] = CreateFolder(new() { ["Readme.md"] = new NavigationTestPage(_context) }) });
+        var builder = CreateBuilder(root);
+        var first = builder.Build(root, NavigationTree.Empty, pathsVersion: 4, structureVersion: 6);
+
+        // Act
+        var second = builder.Build(root, first, pathsVersion: 4, structureVersion: 6);
+
+        // Assert
+        Assert.Same(first, second);
+        Assert.Equal(1, builder.StructureBuildCount);
+    }
+
+    [Theory]
+    [InlineData(5, 6)]
+    [InlineData(4, 8)]
+    public void WhenAVersionChanges_ThenTheGraphIsWalkedAgain(long pathsVersion, long structureVersion)
+    {
+        // Arrange
+        var root = CreateFolder(new() { ["Readme.md"] = new NavigationTestPage(_context) });
+        var builder = CreateBuilder(root);
+        var first = builder.Build(root, NavigationTree.Empty, pathsVersion: 4, structureVersion: 6);
+        root.Children = new(root.Children) { ["Added.md"] = new NavigationTestPage(_context) };
+
+        // Act
+        var second = builder.Build(root, first, pathsVersion, structureVersion);
+
+        // Assert
+        Assert.Equal(2, builder.StructureBuildCount);
+        Assert.Equal(["/Added.md", "/Readme.md"], second.Items.Select(node => node.Item.Path).Order());
+    }
+
+    [Fact]
+    public void WhenTheStructureVersionIsOdd_ThenTheStructureIsNotKept()
+    {
+        // Arrange
+        var root = CreateFolder(new() { ["Readme.md"] = new NavigationTestPage(_context) });
+        var builder = CreateBuilder(root);
+        var first = builder.Build(root, NavigationTree.Empty, pathsVersion: 4, structureVersion: 7);
+
+        // Act
+        builder.Build(root, first, pathsVersion: 4, structureVersion: 7);
+
+        // Assert
+        Assert.Equal(2, builder.StructureBuildCount);
+    }
+
+    [Fact]
+    public void WhenAWalkThrowsAtTheSameVersions_ThenTheNextBuildWalksAgain()
+    {
+        // Arrange
+        var root = CreateFolder(new() { ["Docs"] = CreateFolder(new() { ["Readme.md"] = new NavigationTestPage(_context) }) });
+        var otherRoot = CreateFolder(new() { ["Other.md"] = new NavigationTestPage(_context) });
+        var isPathResolutionBroken = false;
+        var pathResolver = new SubjectPathResolver(
+            _context, () => isPathResolutionBroken ? throw new InvalidOperationException("Broken.") : root);
+        var builder = new NavigationTreeBuilder(_componentRegistry, pathResolver, NullLogger.Instance);
+        builder.Build(root, NavigationTree.Empty, pathsVersion: 4, structureVersion: 6);
+
+        // The walk of another root at the same versions throws after it overwrote the root's node.
+        isPathResolutionBroken = true;
+        Assert.Throws<InvalidOperationException>(
+            () => builder.Build(otherRoot, NavigationTree.Empty, pathsVersion: 4, structureVersion: 6));
+        isPathResolutionBroken = false;
+
+        // Act
+        var tree = builder.Build(root, NavigationTree.Empty, pathsVersion: 4, structureVersion: 6);
+
+        // Assert
+        Assert.Equal(3, builder.StructureBuildCount);
+        Assert.Same(root, tree.Root);
+        var docs = Assert.Single(tree.Items);
+        Assert.Equal("/Docs", docs.Item.Path);
+        Assert.Equal(["/Docs/Readme.md"], docs.Children.Select(node => node.Item.Path));
+    }
+
+    [Fact]
+    public void WhenTheIconLocationAndAlignmentOfAPageThrow_ThenItShowsTheirDefaultsUntilTheyCanBeRead()
+    {
+        // Arrange
+        var page = new NavigationTestFailingPage(_context) { IsFailing = true };
+        var root = CreateFolder(new() { ["Docs"] = CreateFolder(new() { ["Page"] = page }) });
+        var builder = CreateBuilder(root);
+
+        // Act
+        var failing = builder.Build(root, NavigationTree.Empty, pathsVersion: 4, structureVersion: 6);
+        page.IsFailing = false;
+        var healed = builder.Build(root, failing, pathsVersion: 4, structureVersion: 6);
+
+        // Assert
+        var failingDocs = Assert.Single(failing.Items);
+        var failingPage = Assert.Single(failingDocs.Children).Item;
+        Assert.Equal(NavigationLocation.NavBar, failingPage.Location);
+        Assert.Equal(AppBarAlignment.Left, failingPage.Alignment);
+        Assert.Equal(SubjectNavigationExtensions.DefaultNavigationIconName, failingPage.Icon);
+        Assert.True(failingDocs.Item.HasNavigationBarPages);
+        Assert.Empty(failing.AppBarItems);
+
+        var healedDocs = Assert.Single(healed.Items);
+        var healedPage = Assert.Single(healedDocs.Children).Item;
+        Assert.Equal(NavigationLocation.AppBar, healedPage.Location);
+        Assert.Equal(AppBarAlignment.Right, healedPage.Alignment);
+        Assert.Equal("Star", healedPage.Icon);
+        Assert.False(healedDocs.Item.HasNavigationBarPages);
+        Assert.Same(page, Assert.Single(healed.AppBarItems).Subject);
+        Assert.Equal(1, builder.StructureBuildCount);
+    }
+
+    [Fact]
+    public void WhenTheRootChanges_ThenTheGraphOfTheNewRootIsWalked()
+    {
+        // Arrange
+        IInterceptorSubject root = CreateFolder(new() { ["Old.md"] = new NavigationTestPage(_context) });
+        var builder = new NavigationTreeBuilder(
+            _componentRegistry, new SubjectPathResolver(_context, () => root), NullLogger.Instance);
+        var first = builder.Build(root, NavigationTree.Empty, pathsVersion: 4, structureVersion: 6);
+        root = CreateFolder(new() { ["New.md"] = new NavigationTestPage(_context) });
+
+        // Act
+        var second = builder.Build(root, first, pathsVersion: 4, structureVersion: 6);
+
+        // Assert
+        Assert.Equal(2, builder.StructureBuildCount);
+        Assert.Same(root, second.Root);
+        Assert.Equal(["/New.md"], second.Items.Select(node => node.Item.Path));
     }
 }
