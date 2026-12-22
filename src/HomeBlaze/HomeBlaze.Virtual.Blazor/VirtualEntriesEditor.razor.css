@@ -48,7 +48,7 @@
         overflow-y: auto;
     }
 
-    .virtual-editor ::deep .virtual-list-column:has(.virtual-tree-stack) {
+    .virtual-editor ::deep .virtual-tree-column {
         display: flex;
         flex-direction: column;
         overflow: hidden;

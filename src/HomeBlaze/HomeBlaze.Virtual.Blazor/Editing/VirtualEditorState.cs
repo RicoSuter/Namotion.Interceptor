@@ -13,9 +13,6 @@ namespace HomeBlaze.Virtual.Blazor.Editing;
 /// </summary>
 internal sealed class VirtualEditorState
 {
-    /// <summary>The message of the exception that a save of an invalid draft throws.</summary>
-    public const string InvalidMessage = "Fix the errors listed in the editor before saving.";
-
     private readonly string? _ownPath;
     private readonly IReadOnlyDictionary<string, VirtualEntries> _otherSubjects;
     private readonly HttpSubjectDraft? _httpDraft;
@@ -109,7 +106,7 @@ internal sealed class VirtualEditorState
         if (!IsValid)
         {
             showIssues();
-            throw new InvalidOperationException(InvalidMessage);
+            throw new InvalidOperationException("Fix the errors listed in the editor before saving.");
         }
 
         apply();

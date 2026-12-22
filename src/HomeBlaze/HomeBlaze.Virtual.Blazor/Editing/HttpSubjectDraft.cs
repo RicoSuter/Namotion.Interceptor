@@ -23,7 +23,7 @@ internal sealed class HttpSubjectDraft
 
     public static HttpSubjectDraft From(HttpSubject subject)
     {
-        List<HttpSourceDraft> sources = [.. (subject.Sources ?? new Dictionary<string, HttpSource>()).Select(source => HttpSourceDraft.From(source.Key, source.Value))];
+        var sources = subject.Sources?.Select(source => HttpSourceDraft.From(source.Key, source.Value)).ToList() ?? [];
         return new HttpSubjectDraft(sources, VirtualSubjectDraft.From(subject.Title, subject.Properties, HttpSubject.EntryRules, sources));
     }
 

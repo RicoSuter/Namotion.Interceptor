@@ -55,9 +55,9 @@
 
     public Task SaveAsync(CancellationToken cancellationToken)
     {
-        if (Subject is HttpSubject subject && _state is { } state && _draft is { } draft)
+        if (Subject is HttpSubject subject && _state is { } state)
         {
-            state.Save(() => draft.ApplyTo(subject), StateHasChanged);
+            state.Save(() => _draft!.ApplyTo(subject), StateHasChanged);
         }
 
         return Task.CompletedTask;
@@ -71,7 +71,6 @@
         }
 
         _fetches.Clear();
-        _answers.Clear();
     }
 
     private RenderFragment SourceList => @<MudStack Spacing="1">
@@ -140,10 +139,6 @@
                                  data-testid="http-source-interval" />
                 @AnswerView(source)
             </MudStack>
-        }
-        else if (_draft!.Sources.Count > 0)
-        {
-            <MudText Typo="Typo.body2" data-testid="http-source-none">Select a source to edit it.</MudText>
         }
     </text>;
 
@@ -240,10 +235,7 @@
 
     private void Edit(Action edit) => _state!.Edit(edit);
 
-    private void AddSource() => Edit(() =>
-    {
-        _state!.SelectedSource = _draft!.AddSource();
-    });
+    private void AddSource() => Edit(() => _state!.SelectedSource = _draft!.AddSource());
 
     private void SelectSource(HttpSourceDraft? source)
     {

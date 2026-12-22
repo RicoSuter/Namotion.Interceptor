@@ -163,11 +163,9 @@ internal sealed class VirtualEntryDraft
     {
         VirtualEntryKind.Expression => property with { Expression = Expression ?? string.Empty },
         VirtualEntryKind.Binding => property with { Path = Path ?? string.Empty },
-        _ => property with { Json = Json ?? string.Empty, Source = GetSourceName(), Aggregate = Aggregate }
+        // An item entry queries the item of its dictionary, so it has no source of its own, whatever the configuration says.
+        _ => property with { Json = Json ?? string.Empty, Source = IsItemEntry ? null : Source?.Name, Aggregate = Aggregate }
     };
-
-    // An item entry queries the item of its dictionary, so it has no source of its own, whatever the configuration says.
-    private string? GetSourceName() => IsItemEntry ? null : Source?.Name;
 
     /// <summary>
     /// Changes what the entry is. A JSON entry without a source gets the only one of <paramref name="sources"/>, when
