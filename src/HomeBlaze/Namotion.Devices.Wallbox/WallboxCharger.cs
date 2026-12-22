@@ -560,9 +560,16 @@ public partial class WallboxCharger : BackgroundService,
                 // The poll or the polling loop has queued the failure.
                 _logger.LogError(exception, "Wallbox {SerialNumber} connection failed", SerialNumber);
 
-                if (await _configChangedSignal.WaitAsync(RetryInterval, stoppingToken))
+                try
                 {
-                    ResetConnection();
+                    if (await _configChangedSignal.WaitAsync(RetryInterval, stoppingToken))
+                    {
+                        ResetConnection();
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
                 }
             }
         }

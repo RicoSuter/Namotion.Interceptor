@@ -148,6 +148,26 @@ public class WallboxChargerServiceTests
         Assert.Equal(requestCount, handler.Requests.Count);
     }
 
+    [Fact]
+    public async Task WhenTheServiceStopsWhileItWaitsToRetryAFailedConnection_ThenItsStatusIsStopped()
+    {
+        // Arrange
+        var (charger, _) = TestCharger.Create(() => Task.FromException<string>(new HttpRequestException("No route to host.")));
+        using var service = charger;
+        charger.Email = "user@example.com";
+        charger.Password = "password";
+        charger.RetryInterval = TimeSpan.FromHours(1);
+        await charger.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.Status == ServiceStatus.Error);
+
+        // Act
+        await charger.StopAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(ServiceStatus.Stopped, charger.Status);
+        Assert.Null(charger.StatusMessage);
+    }
+
     private static int CountSignIns(StubHandler handler) =>
         handler.Requests.Count(request => request.Contains(TestCharger.SignInUrl, StringComparison.Ordinal));
 }
