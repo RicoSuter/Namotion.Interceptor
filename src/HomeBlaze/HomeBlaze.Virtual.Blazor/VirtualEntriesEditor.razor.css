@@ -1,16 +1,13 @@
 .virtual-editor {
     height: calc(100vh - 240px);
     min-height: 360px;
+    display: flex;
+    flex-direction: column;
 }
 
-.virtual-editor ::deep .virtual-stack {
-    height: 100%;
-}
-
-.virtual-editor ::deep .virtual-errors {
-    flex: 0 0 auto;
-    max-height: 8.5rem;
-    overflow-y: auto;
+/* The button of the problems is as narrow as its icon and count, so that it takes little of the row of the tabs. */
+.virtual-editor ::deep .virtual-tabs .mud-tabs-header .mud-button-root {
+    min-width: 0;
 }
 
 /* A scroll area per column applies from the md breakpoint of MudBlazor (960px); below it the columns stack and the dialog scrolls as a whole. */
@@ -71,16 +68,16 @@
         height: auto;
         min-height: 0;
     }
-
-    .virtual-editor ::deep .virtual-stack {
-        height: auto;
-    }
 }
 
-/* Narrower tabs, so that all three fit next to each other in the dialog on a phone. */
+/* Narrower tabs, so that all three and the problems fit next to each other in the dialog on a phone. */
 @media (max-width: 599.98px) {
     .virtual-editor ::deep .virtual-tabs .mud-tab {
-        padding-left: 6px;
-        padding-right: 6px;
+        padding-left: 4px;
+        padding-right: 4px;
+    }
+
+    .virtual-editor ::deep .virtual-tabs .mud-tabs-header .mud-button-icon-start {
+        margin-right: 4px;
     }
 }

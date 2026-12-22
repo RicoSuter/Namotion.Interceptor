@@ -19,6 +19,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
 {
     private readonly BunitContext _context = new();
     private readonly VirtualSubject _subject;
+    private readonly IRenderedComponent<MudPopoverProvider> _popovers;
 
     public VirtualSubjectEditComponentTests()
     {
@@ -30,7 +31,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         var resolver = new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null);
         _context.Services.AddSingleton(resolver);
         _subject = new VirtualSubject(resolver, NullLogger<VirtualSubject>.Instance);
-        _context.Render<MudPopoverProvider>();
+        _popovers = _context.Render<MudPopoverProvider>();
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -42,6 +43,13 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
 
     private static void ShowTab(IRenderedComponent<VirtualSubjectEditComponent> editor, string tab) =>
         editor.Find($"[data-testid=virtual-tab-{tab}]").Click();
+
+    // Opens the list of problems in the row of the tabs and gets its entries.
+    private async Task<IReadOnlyList<AngleSharp.Dom.IElement>> OpenProblemsAsync(IRenderedComponent<VirtualSubjectEditComponent> editor)
+    {
+        await editor.Find("[data-testid=virtual-problems] button").ClickAsync();
+        return _popovers.FindAll("[data-testid=virtual-errors] .mud-menu-item");
+    }
 
     [Fact]
     public void WhenAPropertyIsAdded_ThenTheEditorIsInvalidUntilItsExpressionIsWritten()
@@ -58,6 +66,28 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         // Assert
         Assert.False(isValidWithoutExpression);
         Assert.True(editor.Instance.IsValid);
+    }
+
+    [Fact]
+    public async Task WhenTheIssueOfAnEntryIsFixed_ThenTheProblemsAndTheMarkOfTheTabAreGone()
+    {
+        // Arrange
+        var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+        await ShowTabAsync(editor, "properties");
+        await editor.Find("[data-testid=virtual-add-property]").ClickAsync();
+        var problems = editor.Find("[data-testid=virtual-problems] button").GetAttribute("aria-label");
+        var tab = editor.Find("[data-testid=virtual-tab-properties]");
+        var isTabMarked = tab.QuerySelectorAll(".mud-badge-dot").Length == 1 && tab.GetAttribute("aria-description") == "Has problems";
+
+        // Act
+        await editor.Find("[data-testid=virtual-expression-text]").InputAsync("1 + 1");
+
+        // Assert
+        Assert.Equal("1 problem", problems);
+        Assert.True(isTabMarked);
+        Assert.Empty(editor.FindAll("[data-testid=virtual-problems]"));
+        Assert.Empty(editor.FindAll("[data-testid=virtual-tab-properties] .mud-badge-dot"));
+        Assert.Null(editor.Find("[data-testid=virtual-tab-properties]").GetAttribute("aria-description"));
     }
 
     [Fact]
@@ -196,7 +226,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
     }
 
     [Fact]
-    public void WhenEntriesReadEachOther_ThenTheEditorReportsItAndIsInvalid()
+    public async Task WhenEntriesReadEachOther_ThenTheEditorReportsItAndIsInvalid()
     {
         // Arrange
         _subject.Properties = new Dictionary<string, VirtualProperty>
@@ -210,7 +240,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
 
         // Assert
         Assert.False(editor.Instance.IsValid);
-        Assert.Contains("reads itself", editor.Find("[data-testid=virtual-errors]").TextContent);
+        Assert.Contains((await OpenProblemsAsync(editor)).Select(problem => problem.TextContent), text => text.Contains("reads itself"));
     }
 
     [Fact]
@@ -227,7 +257,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         var isGeneralTabMarked = editor.FindAll("[data-testid=virtual-tab-general] .mud-badge-dot").Count == 1;
 
         // Act
-        await editor.FindAll("[data-testid=virtual-errors] a").First(link => link.TextContent.StartsWith("B:")).ClickAsync();
+        await (await OpenProblemsAsync(editor)).First(problem => problem.TextContent.StartsWith("B:")).ClickAsync();
 
         // Assert
         Assert.True(isPropertiesTabMarked);
@@ -268,7 +298,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
 
         // Assert
         Assert.False(editor.Instance.IsValid);
-        Assert.Contains("A virtual subject cannot read JSON; use an HTTP subject.", editor.Find("[data-testid=virtual-errors]").TextContent);
+        Assert.Contains((await OpenProblemsAsync(editor)).Select(problem => problem.TextContent), text => text.EndsWith("A virtual subject cannot read JSON; use an HTTP subject."));
         await Assert.ThrowsAsync<InvalidOperationException>(() => editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None)));
         Assert.Same(properties, _subject.Properties);
     }

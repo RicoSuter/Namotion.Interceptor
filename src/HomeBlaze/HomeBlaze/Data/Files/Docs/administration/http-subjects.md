@@ -11,7 +11,7 @@ An HTTP subject has the same entries as a [virtual subject](virtual-subjects.md)
 
 ## Quick start
 
-Create a subject of the type **HTTP subject**. A new subject is set up in the create dialog and finished with **Create**; an existing one opens in the same editor with the pencil on the subject panel in the Browser and is finished with **Save**. The editor has three tabs: **General** with the title, **Sources** with the list of sources and the details of the selected one, and **Properties** with the tree of the entries and the details of the selected one. Problems are listed above the tabs, a tab with problems is marked, and selecting a problem opens its tab.
+Create a subject of the type **HTTP subject**. A new subject is set up in the create dialog and finished with **Create**; an existing one opens in the same editor with the pencil on the subject panel in the Browser and is finished with **Save**. The editor is the one of [virtual subjects](virtual-subjects.md#the-editor), with a **Sources** tab for the URLs.
 
 1. On the **Sources** tab, add a source. Give it a name such as `downstream` and the URL of the device.
 2. Select **Fetch**. The editor reads the URL once and shows the answer.

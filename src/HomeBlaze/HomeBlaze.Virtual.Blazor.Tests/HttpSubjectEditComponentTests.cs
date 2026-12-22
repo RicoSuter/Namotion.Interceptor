@@ -45,8 +45,12 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
     private static Task ShowTabAsync(IRenderedComponent<HttpSubjectEditComponent> editor, string tab) =>
         editor.Find($"[data-testid=virtual-tab-{tab}]").ClickAsync();
 
-    private static void ShowTab(IRenderedComponent<HttpSubjectEditComponent> editor, string tab) =>
-        editor.Find($"[data-testid=virtual-tab-{tab}]").Click();
+    // Opens the list of problems in the row of the tabs and gets its entries.
+    private async Task<IReadOnlyList<AngleSharp.Dom.IElement>> OpenProblemsAsync(IRenderedComponent<HttpSubjectEditComponent> editor)
+    {
+        await editor.Find("[data-testid=virtual-problems] button").ClickAsync();
+        return _popovers.FindAll("[data-testid=virtual-errors] .mud-menu-item");
+    }
 
     private IRenderedComponent<HttpSubjectEditComponent> Render(Func<HttpSource, CancellationToken, Task<HttpSourceAnswer>>? fetch = null)
     {
@@ -315,7 +319,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
 
         // Assert
         Assert.False(editor.Instance.IsValid);
-        Assert.Contains("Power: There is no source named meter.", editor.Find("[data-testid=virtual-errors]").TextContent);
+        Assert.Contains((await OpenProblemsAsync(editor)).Select(problem => problem.TextContent), text => text == "Power: There is no source named meter.");
     }
 
     [Fact]
@@ -395,7 +399,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Arrange
         _subject.Sources = new Dictionary<string, HttpSource> { ["modem"] = new() { Url = "ftp://modem.local/status" } };
         var editor = Render();
-        var link = editor.FindAll("[data-testid=virtual-errors] a").Single(element => element.TextContent.StartsWith("Source modem:"));
+        var link = (await OpenProblemsAsync(editor)).Single(element => element.TextContent.StartsWith("Source modem:"));
         var text = link.TextContent;
 
         // Act
@@ -574,7 +578,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
 
         // Assert
         Assert.False(editor.Instance.IsValid);
-        Assert.Contains("Channels[*]/Snr: ", editor.Find("[data-testid=virtual-errors]").TextContent);
+        Assert.Contains((await OpenProblemsAsync(editor)).Select(problem => problem.TextContent), text => text.StartsWith("Channels[*]/Snr: "));
         Assert.NotEmpty(editor.FindAll("[data-testid='virtual-entry-Channels[*]/Snr'] > .mud-treeview-item-content .mud-error-text"));
         Assert.Empty(editor.FindAll("[data-testid=virtual-entry-Channels] > .mud-treeview-item-content .mud-error-text"));
         Assert.NotEmpty(editor.FindAll(".virtual-detail-column .mud-alert-text-error"));
