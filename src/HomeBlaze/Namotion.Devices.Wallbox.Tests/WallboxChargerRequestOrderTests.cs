@@ -315,6 +315,27 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
+    public async Task WhenTheWriteOfTheSerialNumberFailsAfterTheStoreAndAPollRunsWithoutClient_ThenTheFormerChargerIsNotShown()
+    {
+        // Arrange
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""));
+        FailingPropertyWrite.Attach(charger, nameof(WallboxCharger.SerialNumber), failsAfterStore: true);
+        var writeException = Record.Exception(() => charger.SerialNumber = "670000");
+        charger.SetClient(null);
+        var requestsBeforePoll = GetRequests(handler);
+
+        // Act
+        await charger.PollAsync(CancellationToken.None);
+        var refusal = await Record.ExceptionAsync(() => charger.PauseChargingAsync(CancellationToken.None));
+
+        // Assert
+        Assert.IsType<InvalidOperationException>(writeException);
+        Assert.Equal((null, false, null), (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn));
+        Assert.Contains("670000 has not answered yet", Assert.IsType<InvalidOperationException>(refusal).Message);
+        Assert.Equal(requestsBeforePoll, GetRequests(handler));
+    }
+
+    [Fact]
     public async Task WhenAPollWaitsForTheRequestLockWhileTheWriteOfTheSerialNumberFailsAfterTheStore_ThenTheFormerChargerIsNotShownAndACommandIsRefused()
     {
         // Arrange: the command holds the request lock until it is answered, so the poll has compared the numbers before the write and waits.

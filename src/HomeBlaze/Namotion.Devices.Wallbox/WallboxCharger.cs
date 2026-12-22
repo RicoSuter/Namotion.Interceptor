@@ -685,12 +685,12 @@ public partial class WallboxCharger : BackgroundService,
     // has queued the failure.
     internal async Task PollAsync(CancellationToken cancellationToken)
     {
+        // Also without a client, so that the values of the former charger are cleared while the service waits for missing configuration.
+        PublishSerialNumber();
         if (_client is not { } client)
         {
             return;
         }
-
-        PublishSerialNumber();
 
         var serialNumber = string.Empty;
         var applied = new TaskCompletionSource<ChargerStatusResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
