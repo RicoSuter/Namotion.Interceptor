@@ -337,7 +337,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
 
     // The clear only lets detached subjects be collected; the registry's version keeps the entries current, see
     // GetStructureVersion. Published last, so that a component that renders again on the new version computes its paths
-    // again.
+    // again. The navigation tree follows the structure only through this bump, see Docs/architecture/design/navigation.md.
     private void InvalidatePaths()
     {
         var version = Interlocked.Increment(ref _pathsVersionValue);
