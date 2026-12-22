@@ -96,10 +96,6 @@ public sealed class NutServerWidgetAccessTests : WidgetAccessTestBase
         Assert.DoesNotContain("Battery", rendered.Markup, StringComparison.Ordinal);
     }
 
-    // MudBlazor writes random GUIDs into element ids, so a digit pair can appear in the markup by chance.
-    private static string ShownText(IRenderedComponent<NutServerWidget> rendered) =>
-        string.Concat(rendered.Nodes.Select(node => node.TextContent));
-
     private static NutServer CreateServer(params NutUps[] upsList)
     {
         var server = Attach(new NutServer(NullLogger<NutServer>.Instance));

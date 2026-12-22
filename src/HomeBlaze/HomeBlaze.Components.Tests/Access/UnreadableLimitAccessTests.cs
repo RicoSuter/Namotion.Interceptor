@@ -58,7 +58,7 @@ public sealed class UnreadableLimitAccessTests : WidgetAccessTestBase
 
         // Assert
         Assert.Contains(ValueRangeResolver.MissingRangeError, rendered.Markup);
-        Assert.DoesNotContain("3000", rendered.Markup);
+        Assert.DoesNotContain("3000", ShownTextAndAttributes(rendered));
     }
 
     [Fact]

@@ -24,18 +24,18 @@ public sealed class SunSpecDeviceWidgetAccessTests : WidgetAccessTestBase
         var device = Attach(new SunSpecDevice(NullLogger<SunSpecDevice>.Instance));
         var meter = new SunSpecAcMeter(203, 40188, 105) { W = 4321m };
         device.Units = new Dictionary<int, SunSpecUnit> { [1] = new(1) { Devices = [new SunSpecLogicalDevice(1, 0) { Models = [meter] }] } };
-        var shownMarkup = Render<SunSpecDeviceWidget>(parameters => parameters.Add(widget => widget.Subject, device)).Markup;
+        var shown = ShownTextAndAttributes(Render<SunSpecDeviceWidget>(parameters => parameters.Add(widget => widget.Subject, device)));
         Permissions.CannotRead.Add(Member(meter, nameof(IPowerMeter.MeasuredPower)));
         Permissions.CannotRead.Add(Member(device, nameof(SunSpecDevice.IsConnected)));
 
         // Act
-        var rendered = Render<SunSpecDeviceWidget>(parameters => parameters.Add(widget => widget.Subject, device));
+        var hidden = ShownTextAndAttributes(Render<SunSpecDeviceWidget>(parameters => parameters.Add(widget => widget.Subject, device)));
 
         // Assert
-        Assert.Contains("4321", shownMarkup, StringComparison.Ordinal);
-        Assert.Contains("Disconnected", shownMarkup, StringComparison.Ordinal);
-        Assert.DoesNotContain("4321", rendered.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("onnected", rendered.Markup, StringComparison.Ordinal);
+        Assert.Contains("4321", shown, StringComparison.Ordinal);
+        Assert.Contains("Disconnected", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("4321", hidden, StringComparison.Ordinal);
+        Assert.DoesNotContain("onnected", hidden, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -51,11 +51,11 @@ public sealed class SunSpecDeviceWidgetAccessTests : WidgetAccessTestBase
         Permissions.CannotRead.Add(propertyName == nameof(SunSpecDevice.Units) ? Member(device, propertyName) : Member(unit, propertyName));
 
         // Act
-        var rendered = Render<SunSpecDeviceWidget>(parameters => parameters.Add(widget => widget.Subject, device));
+        var hidden = ShownTextAndAttributes(Render<SunSpecDeviceWidget>(parameters => parameters.Add(widget => widget.Subject, device)));
 
         // Assert
-        Assert.DoesNotContain(logicalDevice.Title, rendered.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("4321", rendered.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain(logicalDevice.Title, hidden, StringComparison.Ordinal);
+        Assert.DoesNotContain("4321", hidden, StringComparison.Ordinal);
     }
 
     [Fact]
