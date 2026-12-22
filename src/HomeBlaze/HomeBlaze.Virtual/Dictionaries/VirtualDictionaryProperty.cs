@@ -16,7 +16,8 @@ internal sealed class VirtualDictionaryProperty
     private readonly Action<IInterceptorSubject, object?> _writeChildren;
     private IReadOnlyDictionary<string, VirtualNode> _children = FrozenDictionary<string, VirtualNode>.Empty;
 
-    private VirtualDictionaryProperty(RegisteredSubject subject, string name, Attribute[] attributes)
+    /// <summary>Adds the property to the subject with an empty dictionary.</summary>
+    public VirtualDictionaryProperty(RegisteredSubject subject, string name, Attribute[] attributes)
     {
         _writeChildren = (_, value) => Volatile.Write(ref _children, (IReadOnlyDictionary<string, VirtualNode>)value!);
         _property = subject.AddProperty(name, typeof(IReadOnlyDictionary<string, VirtualNode>), _ => Children, null, attributes);
@@ -24,10 +25,6 @@ internal sealed class VirtualDictionaryProperty
 
     /// <summary>The dictionary the property holds now.</summary>
     public IReadOnlyDictionary<string, VirtualNode> Children => Volatile.Read(ref _children);
-
-    /// <summary>Adds the property to the subject with an empty dictionary.</summary>
-    public static VirtualDictionaryProperty Add(RegisteredSubject subject, string name, Attribute[] attributes) =>
-        new(subject, name, attributes);
 
     /// <summary>Replaces the dictionary through the interceptors, which takes the lifecycle lock.</summary>
     public void Assign(IReadOnlyDictionary<string, VirtualNode> children) =>

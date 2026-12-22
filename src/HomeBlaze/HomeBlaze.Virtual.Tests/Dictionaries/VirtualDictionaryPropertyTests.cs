@@ -27,7 +27,7 @@ public class VirtualDictionaryPropertyTests
             _runtime,
             new VirtualEntryRules("test subject", [], []));
         _graph.Add("Device", _device);
-        _dictionary = VirtualDictionaryProperty.Add(_device.TryGetRegisteredSubject()!, "Channels", []);
+        _dictionary = new VirtualDictionaryProperty(_device.TryGetRegisteredSubject()!, "Channels", []);
     }
 
     [Fact]

@@ -36,7 +36,7 @@ internal static class VirtualDictionaryMaterializer
         }
 
         var itemPath = path + JsonDictionary.ItemPathSuffix;
-        var property = VirtualDictionaryProperty.Add(subject, name, attributes);
+        var property = new VirtualDictionaryProperty(subject, name, attributes);
         runtime.JsonDictionaries.Add(new JsonDictionary(
             path,
             source,
