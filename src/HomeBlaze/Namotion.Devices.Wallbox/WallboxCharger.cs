@@ -34,22 +34,24 @@ public partial class WallboxCharger : BackgroundService,
     IIconProvider,
     ILastUpdatedProvider
 {
+    // A change observer runs on the thread that writes the property, and may call and wait for any operation, also while it holds the lock of
+    // the subject or blocks its synchronization context. So:
+    // - The requests to the cloud run one after the other under _requestLock, on the thread pool, and the holder of the lock writes nothing.
+    // - Every write of the state goes through _stateWrites, outside of any lock. A request queues its result before it releases the lock, so
+    //   the results are applied in the order of the requests. Methods and fields marked as state writes run or are touched only there.
+    // - LastUpdated is written last and cleared first, so that nobody takes old values for those of the new time.
+    // - A result carries the generation of the serial number it was requested for, and is dropped when the number has changed since.
+    // - Every await on the path of a caller uses ConfigureAwait(false), because the caller can block its context until the operation completes.
+    // - A command does not wait for its status to be applied, because a write can wait for a lock that the observer that waits for the command
+    //   holds. The drain that the command starts on the thread pool may still write after the service stopped.
+
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<WallboxCharger> _logger;
     private readonly SemaphoreSlim _configChangedSignal = new(0, 1);
-
-    // Held by a command with its status read and by a poll while they read the status, which they queue as a write before they release it,
-    // so that no status that was requested before a command is applied after it. Its holder writes nothing and runs on the thread pool: a
-    // change observer runs on the writing thread and may wait for a command, also while it blocks its synchronization context.
     private readonly SemaphoreSlim _requestLock = new(1, 1);
-
-    // Applies every write of the state, one after the other and outside of any lock. The methods and fields marked as state writes run or are
-    // touched only there.
     private readonly StateWriteQueue _stateWrites;
 
-    // The serial number with the count of its changes, so that a status that was requested for a former number has an earlier count and is
-    // dropped. The requests read it instead of SerialNumber, which takes the lock of the subject that a caller can hold while it waits for a
-    // command.
+    // The requests read it instead of SerialNumber, which takes the lock of the subject that a caller can hold while it waits for a command.
     private volatile ConfiguredCharger _configuredCharger = new(0, string.Empty);
 
     private volatile WallboxClient? _client;
@@ -325,8 +327,6 @@ public partial class WallboxCharger : BackgroundService,
 
     internal void SetClient(WallboxClient? client) => _client = client;
 
-    // Runs a request on the thread pool after the running one, so that neither it nor a request that waits for it needs the context of its
-    // caller.
     private Task RunRequestAsync(Func<Task> request, CancellationToken cancellationToken)
     {
         // Here and not on the thread pool, so that the requests run in the order of the calls. Only this wait is canceled and not the start on
@@ -346,12 +346,7 @@ public partial class WallboxCharger : BackgroundService,
         }, CancellationToken.None);
     }
 
-    // Sends a command after the running request, for the charger that was configured when it was called, and reads the status once, without
-    // waiting until it is applied. Throws InvalidOperationException when the charger has not answered since its serial number was set, when
-    // another charger was configured while the command waited, when there is no client, or when the cloud did not confirm the command. Once the
-    // cloud accepted the command, a failing status read is logged and does not fail the command, unless the caller canceled.
-    //
-    // Everything that awaits this uses ConfigureAwait(false): the caller can block its context until the command completes.
+    // Reads the status after the command, without waiting until it is applied. Awaited with ConfigureAwait(false) (see the class comment).
     private async Task SendCommandAsync(Func<WallboxClient, string, Task> send, CancellationToken cancellationToken)
     {
         // The caller can have decided the command for the former charger a moment ago, and cannot know that the number has changed since then.
@@ -360,11 +355,6 @@ public partial class WallboxCharger : BackgroundService,
 
         await RunRequestAsync(async () =>
         {
-            if (charger.SerialNumber != _configuredCharger.SerialNumber)
-            {
-                throw new InvalidOperationException($"The command was not sent, because it was for the charger {charger.SerialNumber} and another one is configured now.");
-            }
-
             ThrowIfNotAnswered(charger);
 
             // Not refused while IsConnected is false: it stays false until the next successful poll, also when the cloud is reachable again.
@@ -390,7 +380,6 @@ public partial class WallboxCharger : BackgroundService,
             }
         }, cancellationToken).ConfigureAwait(false);
 
-        // Not awaited: a write can wait for a lock that a change observer holds while it waits for this command.
         _ = Task.Run(_stateWrites.Drain, CancellationToken.None);
     }
 
@@ -398,7 +387,13 @@ public partial class WallboxCharger : BackgroundService,
     // number can still be queued.
     private void ThrowIfNotAnswered(ConfiguredCharger charger)
     {
-        if (charger != _configuredCharger || _answeredCharger != charger)
+        var configured = _configuredCharger;
+        if (charger.SerialNumber != configured.SerialNumber)
+        {
+            throw new InvalidOperationException($"The command was not sent, because it was for the charger {charger.SerialNumber} and another one is configured now.");
+        }
+
+        if (charger != configured || _answeredCharger != charger)
         {
             throw new InvalidOperationException($"The command was not sent, because the charger {charger.SerialNumber} has not answered yet.");
         }
@@ -813,8 +808,8 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
-    // The caller holds the request lock, so that the statuses are queued in the order of their requests. Completes applied with the status once
-    // it is applied, with null when it is dropped and with the exception when applying it failed.
+    // Under the request lock. Completes applied with the status once it is applied, with null when it is dropped and with the exception when
+    // applying it failed.
     private async Task ReadStatusAsync(
         WallboxClient client, ConfiguredCharger charger, TaskCompletionSource<ChargerStatusResponse?>? applied, CancellationToken cancellationToken)
     {
@@ -838,8 +833,6 @@ public partial class WallboxCharger : BackgroundService,
             _answeredCharger = charger;
             ApplyStatus(status);
             ApplyTotalConsumedEnergy();
-
-            // Last, and cleared first in ClearValues, so that nobody takes old values for those of the new time.
             LastUpdated = requestedAt;
         }
         catch (Exception exception)
