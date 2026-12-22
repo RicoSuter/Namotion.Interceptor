@@ -76,6 +76,9 @@ public class JsonPathParseTests
     [InlineData("$['\\u12']", "escape", 3)]
     [InlineData("$['a\tb']", "control character", 4)]
     [InlineData("$.a[?@.b == 1e400]", "number", 12)]
+    [InlineData("$.a[?@.b == 1e-400]", "number that is not exact", 12)]
+    [InlineData("$.a[?@.b == 1e-29]", "number that is not exact", 12)]
+    [InlineData("$.a[?@.b == 0.123456789012345678901234567891]", "number that is not exact", 12)]
     [InlineData("$.a[?@.b == 1.]", "number", 12)]
     [InlineData("$.a[?@.b == yes]", "literal", 12)]
     public void WhenTheQueryUsesAnUnsupportedFeature_ThenTheErrorNamesItAndItsPosition(

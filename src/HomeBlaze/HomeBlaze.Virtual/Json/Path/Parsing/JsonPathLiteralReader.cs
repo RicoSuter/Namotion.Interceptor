@@ -8,6 +8,9 @@ namespace HomeBlaze.Virtual.Json.Path.Parsing;
 /// <summary>Reads string, number and keyword literals as defined by RFC 9535.</summary>
 internal static class JsonPathLiteralReader
 {
+    // The largest coefficient of a decimal, 2^96 - 1.
+    private const string MaximumCoefficient = "79228162514264337593543950335";
+
     public static JsonPathLiteral ReadLiteral(JsonPathReader reader) => reader.Current switch
     {
         '\'' or '"' => new JsonPathLiteral(JsonValueKind.String, ReadString(reader)),
@@ -126,9 +129,52 @@ internal static class JsonPathLiteralReader
             throw JsonPathReader.Unsupported("an invalid number", start);
         }
 
-        return decimal.TryParse(reader.Slice(start), NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+        var text = reader.Slice(start);
+        if (!decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
+        {
+            throw JsonPathReader.Unsupported("a number that is too large", start);
+        }
+
+        return IsExactDecimal(text)
             ? number
-            : throw JsonPathReader.Unsupported("a number that is too large", start);
+            : throw JsonPathReader.Unsupported("a number that is not exact as a decimal", start);
+    }
+
+    // decimal.TryParse rounds a number with more than 28 decimal places or a coefficient beyond 96 bits, so 1e-400 becomes 0.
+    private static bool IsExactDecimal(ReadOnlySpan<char> text)
+    {
+        var exponentIndex = text.IndexOfAny('e', 'E');
+        var mantissa = exponentIndex < 0 ? text : text[..exponentIndex];
+        var exponent = exponentIndex < 0 ? 0 : ReadExponent(text[(exponentIndex + 1)..]);
+
+        var point = mantissa.IndexOf('.');
+        var fractionDigits = point < 0 ? 0 : mantissa.Length - point - 1;
+        var integerPart = point < 0 ? mantissa : mantissa[..point];
+        var fractionPart = point < 0 ? ReadOnlySpan<char>.Empty : mantissa[(point + 1)..];
+        var significant = string.Concat(integerPart.TrimStart('-'), fractionPart).TrimStart('0');
+        var coefficient = significant.TrimEnd('0');
+        if (coefficient.Length == 0)
+        {
+            return true;
+        }
+
+        var lastDigitExponent = exponent - fractionDigits + (significant.Length - coefficient.Length);
+        return lastDigitExponent >= -28 &&
+            (coefficient.Length < MaximumCoefficient.Length ||
+             (coefficient.Length == MaximumCoefficient.Length && string.CompareOrdinal(coefficient, MaximumCoefficient) <= 0));
+    }
+
+    // Clamped so that a long exponent does not overflow; a clamped value is far outside the range of a decimal either way.
+    private static long ReadExponent(ReadOnlySpan<char> text)
+    {
+        var sign = text[0] == '-' ? -1 : 1;
+        var value = 0L;
+        foreach (var character in text.TrimStart("+-"))
+        {
+            value = Math.Min(value * 10 + (character - '0'), 1_000_000);
+        }
+
+        return sign * value;
     }
 
     private static bool TrySkipNumber(JsonPathReader reader)

@@ -174,4 +174,5 @@ HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads o
 - **No self-signed HTTPS.** A certificate that the system does not trust fails the read with `The connection failed, as it could not be secured.` Use `http` on a trusted network instead.
 - **Only JSON.** Other formats such as XML or HTML are not parsed.
 - **Read only.** An HTTP subject does not write to the device.
+- **Numbers are decimals.** Numbers are compared and converted as decimals with about 28 significant digits, so values in an answer beyond that are rounded, for example 1e-400 becomes 0. A query with such a number fails validation.
 - **The [limitations of virtual subjects](virtual-subjects.md#limitations) apply too.**
