@@ -52,7 +52,7 @@ public partial class WallboxCharger : BackgroundService,
     // command.
     private volatile ConfiguredCharger _configuredCharger = new(0, string.Empty);
 
-    private WallboxClient? _client;
+    private volatile WallboxClient? _client;
     private DateTimeOffset _lastSessionsRetrieval = DateTimeOffset.MinValue;
     private readonly Dictionary<int, decimal> _yearlySessionEnergy = new();
 
