@@ -281,6 +281,30 @@ public class HttpSourcePreviewTests
     }
 
     [Fact]
+    public void WhenADictionaryKeyHasAnUnpairedSurrogate_ThenTheItemIsSkippedAndNothingThrows()
+    {
+        // Arrange
+        var answer = CreateAnswer("""{"channels":[{"id":"\ud800","snr":1},{"id":1,"snr":40}]}""");
+
+        // Act
+        var isDictionary = HttpSourcePreview.TryEvaluateDictionary(answer, "$.channels[*]", "$.id", out var dictionaryText);
+        var isItem = HttpSourcePreview.TryEvaluateItem(answer, "$.channels[*]", "$.id", "$.snr", null, VirtualDataType.Number, out var itemText);
+
+        // Assert
+        Assert.True(isDictionary);
+        Assert.True(isItem);
+        Assert.Equal("1 item: 1; skipped 1 item without a usable key", dictionaryText);
+        Assert.Equal("40", itemText);
+    }
+
+    [Fact]
+    public void WhenAFailedReadHasNoError_ThenTheAnswerCannotBeCreated()
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentNullException>(() => new HttpSourceAnswer((string)null!));
+    }
+
+    [Fact]
     public void WhenTheReadFailed_ThenTheDictionaryAndItsItemEntriesShowItsError()
     {
         // Arrange

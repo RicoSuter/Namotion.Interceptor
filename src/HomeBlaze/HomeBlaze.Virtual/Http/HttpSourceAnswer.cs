@@ -27,6 +27,7 @@ public sealed class HttpSourceAnswer
     /// <param name="error">Why the read failed, for the user and without the URL of the source.</param>
     public HttpSourceAnswer(string error)
     {
+        ArgumentNullException.ThrowIfNull(error);
         Error = error;
     }
 
