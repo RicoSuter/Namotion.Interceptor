@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 using HomeBlaze.Virtual.Json.Path.Parsing;
 
 namespace HomeBlaze.Virtual.Json.Path;
@@ -46,6 +47,87 @@ internal sealed class JsonPath
             path = null;
             error = exception.Message;
             return false;
+        }
+    }
+
+    /// <summary>Selects the values of the query from <paramref name="root"/>, in document order.</summary>
+    public JsonPathSelection Select(JsonElement root)
+    {
+        // Up to the first wildcard or filter there is at most one value, so no list is needed yet.
+        var value = root;
+        var index = 0;
+        for (; index < Segments.Length && Segments[index] is JsonPathNameSegment or JsonPathIndexSegment; index++)
+        {
+            if (!Segments[index].TryGetChild(value, out value))
+            {
+                return IsSingular ? JsonPathSelection.Empty : JsonPathSelection.Missing;
+            }
+        }
+
+        if (index == Segments.Length)
+        {
+            return JsonPathSelection.Single(value);
+        }
+
+        if (value.ValueKind is not (JsonValueKind.Array or JsonValueKind.Object))
+        {
+            return JsonPathSelection.Missing;
+        }
+
+        var values = new List<JsonElement>();
+        Collect(value, index, values);
+        return JsonPathSelection.Many(values);
+    }
+
+    private void Collect(JsonElement value, int index, List<JsonElement> values)
+    {
+        if (index == Segments.Length)
+        {
+            values.Add(value);
+            return;
+        }
+
+        switch (Segments[index])
+        {
+            case JsonPathWildcardSegment:
+                CollectChildren(value, null, index + 1, values);
+                break;
+
+            case JsonPathFilterSegment filter:
+                CollectChildren(value, filter, index + 1, values);
+                break;
+
+            case var segment:
+                if (segment.TryGetChild(value, out var child))
+                {
+                    Collect(child, index + 1, values);
+                }
+
+                break;
+        }
+    }
+
+    private void CollectChildren(JsonElement value, JsonPathFilterSegment? filter, int index, List<JsonElement> values)
+    {
+        if (value.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in value.EnumerateArray())
+            {
+                if (filter is null || filter.Matches(item))
+                {
+                    Collect(item, index, values);
+                }
+            }
+        }
+        else if (value.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in value.EnumerateObject())
+            {
+                if (filter is null || filter.Matches(property.Value))
+                {
+                    Collect(property.Value, index, values);
+                }
+            }
         }
     }
 }

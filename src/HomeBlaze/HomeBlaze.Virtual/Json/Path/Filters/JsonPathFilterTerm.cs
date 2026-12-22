@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json;
 
 namespace HomeBlaze.Virtual.Json.Path.Filters;
 
@@ -6,4 +7,22 @@ namespace HomeBlaze.Virtual.Json.Path.Filters;
 /// A condition of a filter on the value at <paramref name="Path"/>, which starts at the filtered item (<c>@</c>)
 /// and contains only name and index segments.
 /// </summary>
-internal abstract record JsonPathFilterTerm(ImmutableArray<JsonPathSegment> Path);
+internal abstract record JsonPathFilterTerm(ImmutableArray<JsonPathSegment> Path)
+{
+    /// <summary>True when the filtered item fulfills the condition.</summary>
+    public abstract bool Matches(JsonElement item);
+
+    protected bool TryGetValue(JsonElement item, out JsonElement value)
+    {
+        value = item;
+        foreach (var segment in Path)
+        {
+            if (!segment.TryGetChild(value, out value))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
