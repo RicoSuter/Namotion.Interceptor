@@ -8,6 +8,7 @@ using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
+using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 
@@ -15,15 +16,21 @@ namespace HomeBlaze.Host.Services.Navigation;
 
 /// <summary>
 /// Builds the navigation tree of a root in one walk over the graph below it. Reads the location of a subject only when
-/// it is a page or has a page below it, and the title and icon only of a subject that becomes a node.
+/// it is a page or has a page below it, and the title and icon only of a subject that becomes a node. A read of a
+/// subject that throws gives its default and is logged once until a build reads the subject without failing.
 /// </summary>
 /// <remarks>Not thread-safe: one build at a time.</remarks>
 internal sealed class NavigationTreeBuilder
 {
     private readonly SubjectComponentRegistry _componentRegistry;
     private readonly SubjectPathResolver _pathResolver;
+    private readonly ILogger _logger;
 
     private readonly Dictionary<Type, TypeFlags> _typeFlags = [];
+
+    // The subjects whose navigation failed to read in the last completed build, and in this build.
+    private HashSet<IInterceptorSubject> _failedSubjects = new(ReferenceEqualityComparer.Instance);
+    private HashSet<IInterceptorSubject> _failingSubjects = new(ReferenceEqualityComparer.Instance);
 
     // Every browsable subject the build reached, and the root, by its position in _states.
     private readonly Dictionary<IInterceptorSubject, int> _stateIndexes = new(ReferenceEqualityComparer.Instance);
@@ -53,10 +60,12 @@ internal sealed class NavigationTreeBuilder
     private readonly List<NavigationItem> _appBarItems = [];
     private readonly Stack<(ImmutableArray<NavigationNode> Nodes, int Position)> _appBarStack = new();
 
-    public NavigationTreeBuilder(SubjectComponentRegistry componentRegistry, SubjectPathResolver pathResolver)
+    public NavigationTreeBuilder(
+        SubjectComponentRegistry componentRegistry, SubjectPathResolver pathResolver, ILogger logger)
     {
         _componentRegistry = componentRegistry;
         _pathResolver = pathResolver;
+        _logger = logger;
     }
 
     /// <summary>
@@ -76,13 +85,12 @@ internal sealed class NavigationTreeBuilder
             var rootIndex = AddState(root, GetTypeFlags(root.GetType()));
             Walk(rootIndex, isSidebarWalk: false);
             var items = BuildItems(rootIndex);
-            if (isSameRoot && items == previous.Items)
-            {
-                return previous;
-            }
+            var tree = isSameRoot && items == previous.Items
+                ? previous
+                : new NavigationTree(root, items, CollectAppBarItems(root, items, isSameRoot ? previous.AppBarItems : default));
 
-            var appBarItems = CollectAppBarItems(root, items, isSameRoot ? previous.AppBarItems : default);
-            return new NavigationTree(root, items, appBarItems);
+            (_failedSubjects, _failingSubjects) = (_failingSubjects, _failedSubjects);
+            return tree;
         }
         finally
         {
@@ -114,6 +122,7 @@ internal sealed class NavigationTreeBuilder
         _appBarVisited.Clear();
         _appBarItems.Clear();
         _appBarStack.Clear();
+        _failingSubjects.Clear();
     }
 
     private void IndexPreviousTree(NavigationTree previous)
@@ -376,14 +385,14 @@ internal sealed class NavigationTreeBuilder
                         index,
                         key,
                         child,
-                        child.GetNavigationTitle(key),
-                        child.GetNavigationIconName(),
+                        ReadTitle(child, key),
+                        ReadIconName(child),
                         path,
                         _states[index].IsPage,
                         hasPages,
                         hasPages && HasSidebarPages(index),
                         GetLocation(index),
-                        child.GetAppBarAlignment()));
+                        ReadAlignment(child)));
                 }
             }
         }
@@ -560,11 +569,75 @@ internal sealed class NavigationTreeBuilder
         ref var state = ref _states[index];
         if (!state.IsLocationRead)
         {
-            state.Location = state.Subject.GetNavigationLocation();
+            state.Location = ReadLocation(state.Subject);
             state.IsLocationRead = true;
         }
 
         return state.Location;
+    }
+
+    // A read runs code of the subject, so one that throws costs its entry only that value and not the whole tree. The
+    // properties read before the throw stay followed, so that a change of one of them builds the entry again.
+    private string ReadTitle(IInterceptorSubject subject, string key)
+    {
+        try
+        {
+            return subject.GetNavigationTitle(key);
+        }
+        catch (Exception exception)
+        {
+            OnReadFailed(subject, exception);
+            return subject.GetDefaultNavigationTitle(key);
+        }
+    }
+
+    private string ReadIconName(IInterceptorSubject subject)
+    {
+        try
+        {
+            return subject.GetNavigationIconName();
+        }
+        catch (Exception exception)
+        {
+            OnReadFailed(subject, exception);
+            return SubjectNavigationExtensions.DefaultNavigationIconName;
+        }
+    }
+
+    private NavigationLocation ReadLocation(IInterceptorSubject subject)
+    {
+        try
+        {
+            return subject.GetNavigationLocation();
+        }
+        catch (Exception exception)
+        {
+            OnReadFailed(subject, exception);
+            return NavigationLocation.NavBar;
+        }
+    }
+
+    private AppBarAlignment ReadAlignment(IInterceptorSubject subject)
+    {
+        try
+        {
+            return subject.GetAppBarAlignment();
+        }
+        catch (Exception exception)
+        {
+            OnReadFailed(subject, exception);
+            return AppBarAlignment.Left;
+        }
+    }
+
+    private void OnReadFailed(IInterceptorSubject subject, Exception exception)
+    {
+        if (_failingSubjects.Add(subject) && !_failedSubjects.Contains(subject))
+        {
+            _logger.LogWarning(exception,
+                "Failed to read the navigation of a {SubjectType}, which shows with defaults until it can be read.",
+                subject.GetType().Name);
+        }
     }
 
     private struct SubjectState

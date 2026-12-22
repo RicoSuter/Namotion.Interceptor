@@ -6,6 +6,7 @@ using HomeBlaze.Host.Services.Navigation;
 using HomeBlaze.Host.Services.Tests.Navigation.Models;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
@@ -36,7 +37,7 @@ public class NavigationTreeBuilderTests
     }
 
     private NavigationTreeBuilder CreateBuilder(IInterceptorSubject root)
-        => new(_componentRegistry, new SubjectPathResolver(_context, () => root));
+        => new(_componentRegistry, new SubjectPathResolver(_context, () => root), NullLogger.Instance);
 
     private NavigationTree Build(IInterceptorSubject root)
         => CreateBuilder(root).Build(root, NavigationTree.Empty);
@@ -549,12 +550,5 @@ public class NavigationTreeBuilderTests
         Assert.Contains(target.Reads, property => ReferenceEquals(property.Subject, docs));
         Assert.DoesNotContain(target.Reads, property => ReferenceEquals(property.Subject, device));
         Assert.DoesNotContain(target.Reads, property => ReferenceEquals(property.Subject, sensor));
-    }
-
-    private sealed class RecordingTarget : IReadPropertyRecorderTarget
-    {
-        public List<PropertyReference> Reads { get; } = [];
-
-        public void OnRead(PropertyReference property) => Reads.Add(property);
     }
 }

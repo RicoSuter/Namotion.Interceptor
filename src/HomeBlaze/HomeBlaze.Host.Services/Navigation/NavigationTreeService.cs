@@ -80,7 +80,7 @@ public sealed class NavigationTreeService : IDisposable
         _logger = logger ?? (ILogger)NullLogger.Instance;
         _timeProvider = timeProvider;
         _startTimestamp = timeProvider.GetTimestamp();
-        _builder = new NavigationTreeBuilder(componentRegistry, pathResolver);
+        _builder = new NavigationTreeBuilder(componentRegistry, pathResolver, _logger);
         _follower = new ChangeFollower(this);
 
         // The timer runs builds for all readers, so it does not take the execution context of whoever created it.
@@ -215,7 +215,6 @@ public sealed class NavigationTreeService : IDisposable
             var tree = BuildConsistent(_root!);
             _builtGeneration = generation;
             _isBuildRequired = false;
-            _backOff = TimeSpan.Zero;
             ReleaseUnread();
 
             if (!ReferenceEquals(tree, _tree))
@@ -226,6 +225,8 @@ public sealed class NavigationTreeService : IDisposable
                 _tree = tree;
                 Interlocked.Increment(ref _publishCount);
             }
+
+            _backOff = TimeSpan.Zero;
         }
         catch (Exception exception)
         {

@@ -26,7 +26,7 @@ public class NavigationTreeServiceTests : IDisposable
     private readonly SubjectPathResolver _pathResolver;
     private readonly FakeTimeProvider _timeProvider = new();
     private readonly NavigationTreeOptions _options = new();
-    private readonly ErrorCountingLogger _logger = new();
+    private readonly CountingLogger _logger = new();
     private IInterceptorSubject? _root;
     private NavigationTreeService? _service;
 
@@ -71,6 +71,27 @@ public class NavigationTreeServiceTests : IDisposable
         };
 
         return (entered.Task, gate);
+    }
+
+    // Gets the tree and subscribes to the holder of the published tree, which GetTree reads before it builds, so that
+    // every write to it counts and throws while the failure is on.
+    private static NavigationTree GetTreeAndFollowPublishes(
+        NavigationTreeService service, IInterceptorSubject root, PublishFailure failure)
+    {
+        var target = new RecordingTarget(property => failure.Subscription ??= property.SubscribeInline(
+            (in SubjectPropertyChange _) =>
+            {
+                Interlocked.Increment(ref failure.WriteCount);
+                if (failure.IsOn)
+                {
+                    throw new InvalidOperationException("The tree cannot be published.");
+                }
+            }));
+
+        using (ReadPropertyRecorder.RecordOnCurrentThread(target))
+        {
+            return service.GetTree(root);
+        }
     }
 
     private NavigationTestFolder CreateFolder(Dictionary<string, IInterceptorSubject> children)
@@ -358,7 +379,7 @@ public class NavigationTreeServiceTests : IDisposable
             service.GetTree(root);
         }
 
-        var property = Assert.Single(reader.Properties.Distinct());
+        var property = Assert.Single(reader.Reads.Distinct());
         var changeCount = 0;
         using var subscription = property.SubscribeInline((in SubjectPropertyChange _) => Interlocked.Increment(ref changeCount));
 
@@ -514,40 +535,82 @@ public class NavigationTreeServiceTests : IDisposable
     }
 
     [Fact]
-    public void WhenATitleGetterThrows_ThenThePreviousTreeStaysAndTheBuildIsRetriedWithBackOff()
+    public void WhenATitleGetterThrows_ThenTheEntryShowsItsDefaultTitleUntilAReadPropertyChanges()
+    {
+        // Arrange
+        var broken = new NavigationTestNamedPage(_context)
+        {
+            Name = "Real",
+            TitleRead = () => throw new InvalidOperationException("The title cannot be read.")
+        };
+        var sibling = new NavigationTestNamedPage(_context) { Name = "Sibling" };
+        var topBarPage = new NavigationTestTopBarPage(_context);
+        var root = CreateFolder(new() { ["broken-page"] = broken, ["Sibling"] = sibling, ["Top"] = topBarPage });
+        var service = CreateService(root);
+
+        // Act
+        var tree = service.GetTree(root);
+        sibling.Name = "Renamed";
+        AdvancePastNextBuild();
+        var siblingRenamed = service.GetTree(root);
+        broken.TitleRead = null;
+        broken.Name = "Healed";
+        AdvancePastNextBuild();
+        var healed = service.GetTree(root);
+
+        // Assert
+        Assert.Equal("Broken Page", GetNode(tree, "/broken-page").Item.Title);
+        Assert.Equal("Sibling", GetNode(tree, "/Sibling").Item.Title);
+        Assert.Same(topBarPage, Assert.Single(tree.AppBarItems).Subject);
+
+        Assert.Equal("Broken Page", GetNode(siblingRenamed, "/broken-page").Item.Title);
+        Assert.Equal("Renamed", GetNode(siblingRenamed, "/Sibling").Item.Title);
+        Assert.Equal(1, _logger.WarningCount);
+        Assert.Equal(0, _logger.ErrorCount);
+
+        Assert.Equal("Healed", GetNode(healed, "/broken-page").Item.Title);
+        Assert.True(siblingRenamed.AppBarItems == healed.AppBarItems);
+    }
+
+    [Fact]
+    public void WhenPublishingThrows_ThenTheBuildIsRetriedWithBackOffAndPublishesAgain()
     {
         // Arrange
         var page = new NavigationTestNamedPage(_context) { Name = "Before" };
         var root = CreateFolder(new() { ["Page"] = page });
         var service = CreateService(root);
-        var before = service.GetTree(root);
+        var failure = new PublishFailure();
+        GetTreeAndFollowPublishes(service, root, failure);
         _timeProvider.Advance(TimeSpan.FromSeconds(5));
+        var backOff = TimeSpan.FromTicks(Math.Max(_options.MinimumGap.Ticks, _options.Debounce.Ticks));
 
         // Act & Assert
-        page.TitleRead = () => throw new InvalidOperationException("The title cannot be read.");
+        failure.IsOn = true;
         page.Name = "After";
         _timeProvider.Advance(_options.Debounce);
         Assert.Equal(2, service.BuildCount);
         Assert.Equal(1, _logger.ErrorCount);
 
-        AssertNextBuildAfter(TimeSpan.FromSeconds(1), expectedBuildCount: 3);
-        AssertNextBuildAfter(TimeSpan.FromSeconds(2), expectedBuildCount: 4);
-        AssertNextBuildAfter(TimeSpan.FromSeconds(4), expectedBuildCount: 5);
+        AssertNextBuildAfter(backOff, expectedBuildCount: 3);
+        AssertNextBuildAfter(backOff * 2, expectedBuildCount: 4);
+        AssertNextBuildAfter(backOff * 4, expectedBuildCount: 5);
         Assert.Equal(4, _logger.ErrorCount);
-        Assert.Same(before, service.GetTree(root));
+        Assert.Equal(5, Volatile.Read(ref failure.WriteCount)); // the first tree and four failed writes
         Assert.Equal(1, service.PublishCount);
 
-        page.TitleRead = null;
-        AssertNextBuildAfter(TimeSpan.FromSeconds(8), expectedBuildCount: 6);
+        failure.IsOn = false;
+        AssertNextBuildAfter(backOff * 8, expectedBuildCount: 6);
+        Assert.Equal(6, Volatile.Read(ref failure.WriteCount));
+        Assert.Equal(2, service.PublishCount);
         Assert.Equal("After", Assert.Single(service.GetTree(root).Items).Item.Title);
 
         // A success resets the back-off.
-        page.TitleRead = () => throw new InvalidOperationException("The title cannot be read.");
+        failure.IsOn = true;
         page.Name = "Again";
-        AssertNextBuildAfter(TimeSpan.FromSeconds(1), expectedBuildCount: 7);
-        AssertNextBuildAfter(TimeSpan.FromSeconds(1), expectedBuildCount: 8);
+        AssertNextBuildAfter(backOff, expectedBuildCount: 7);
+        AssertNextBuildAfter(backOff, expectedBuildCount: 8);
         Assert.Equal(6, _logger.ErrorCount);
-        Assert.Equal("After", Assert.Single(service.GetTree(root).Items).Item.Title);
+        Assert.Equal(2, service.PublishCount);
 
         void AssertNextBuildAfter(TimeSpan delay, int expectedBuildCount)
         {
@@ -559,28 +622,23 @@ public class NavigationTreeServiceTests : IDisposable
     }
 
     [Fact]
-    public void WhenTheFirstBuildOfARootThrows_ThenThePreviousTreeIsReturnedAndTheBuildIsRetried()
+    public void WhenTheFirstPublishThrows_ThenGetTreeReturnsTheEmptyTreeAndTheBuildIsRetried()
     {
         // Arrange
-        var page = new NavigationTestNamedPage(_context)
-        {
-            Name = "Page",
-            TitleRead = () => throw new InvalidOperationException("The title cannot be read.")
-        };
-        var root = CreateFolder(new() { ["Page"] = page });
+        var root = CreateFolder(new() { ["Page"] = new NavigationTestNamedPage(_context) { Name = "Page" } });
         var service = CreateService(root);
+        var failure = new PublishFailure { IsOn = true };
 
         // Act
-        var first = service.GetTree(root);
-        var second = service.GetTree(root);
-        page.TitleRead = null;
-        _timeProvider.Advance(_options.MinimumGap);
+        var first = GetTreeAndFollowPublishes(service, root, failure);
+        failure.IsOn = false;
+        _timeProvider.Advance(TimeSpan.FromTicks(Math.Max(_options.MinimumGap.Ticks, _options.Debounce.Ticks)));
 
         // Assert
         Assert.Same(NavigationTree.Empty, first);
-        Assert.Same(NavigationTree.Empty, second);
         Assert.Equal(1, _logger.ErrorCount);
         Assert.Equal(2, service.BuildCount);
+        Assert.Equal(1, service.PublishCount);
         Assert.Equal("Page", Assert.Single(service.GetTree(root).Items).Item.Title);
     }
 
@@ -687,18 +745,24 @@ public class NavigationTreeServiceTests : IDisposable
             () => new NavigationTreeService(_componentRegistry, _pathResolver, _timeProvider, options));
     }
 
-    private sealed class RecordingTarget : IReadPropertyRecorderTarget
-    {
-        public List<PropertyReference> Properties { get; } = [];
+    private static NavigationNode GetNode(NavigationTree tree, string path)
+        => tree.Items.Single(node => node.Item.Path == path);
 
-        public void OnRead(PropertyReference property) => Properties.Add(property);
+    private sealed class PublishFailure
+    {
+        public volatile bool IsOn;
+        public int WriteCount;
+        public IDisposable? Subscription;
     }
 
-    private sealed class ErrorCountingLogger : ILogger<NavigationTreeService>
+    private sealed class CountingLogger : ILogger<NavigationTreeService>
     {
         private int _errorCount;
+        private int _warningCount;
 
         public int ErrorCount => Volatile.Read(ref _errorCount);
+
+        public int WarningCount => Volatile.Read(ref _warningCount);
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
@@ -710,6 +774,10 @@ public class NavigationTreeServiceTests : IDisposable
             if (logLevel == LogLevel.Error)
             {
                 Interlocked.Increment(ref _errorCount);
+            }
+            else if (logLevel == LogLevel.Warning)
+            {
+                Interlocked.Increment(ref _warningCount);
             }
         }
     }
