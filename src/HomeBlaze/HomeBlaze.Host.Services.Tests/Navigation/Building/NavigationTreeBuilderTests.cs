@@ -507,27 +507,34 @@ public class NavigationTreeBuilderTests
     }
 
     [Fact]
-    public void WhenTheOnlySidebarPageIsBelowAChildWithoutAPath_ThenTheFolderStillHasSidebarPages()
+    public void WhenTheFirstParentOfAFolderLeadsIntoACycle_ThenItsChildIsListedThroughTheNextParent()
     {
         // Arrange
         var start = CreateFolder(new());
         var end = CreateFolder(new());
+        var page = new NavigationTestPage(_context);
 
         // Connected before the root holds them, so that each is the first parent of the other. Start gains a path
-        // through the root later, but a path of End or its page leads through the first parent of Start, which is End.
+        // through the root later, its next parent, which the paths of End and its page follow.
         start.Children = new() { ["End"] = end };
-        end.Children = new() { ["Start"] = start, ["P.md"] = new NavigationTestPage(_context) };
+        end.Children = new() { ["Start"] = start, ["P.md"] = page };
         var root = CreateFolder(new() { ["Start"] = start });
 
         // Act
         var tree = Build(root);
 
         // Assert
-        var node = Assert.Single(tree.Items);
-        Assert.Equal("/Start", node.Item.Path);
-        Assert.True(node.Item.IsFolder);
-        Assert.True(node.Children.IsEmpty);
-        Assert.True(node.Item.HasNavigationBarPages);
+        var startNode = Assert.Single(tree.Items);
+        Assert.Equal("/Start", startNode.Item.Path);
+        Assert.True(startNode.Item.HasNavigationBarPages);
+
+        var endNode = Assert.Single(startNode.Children);
+        Assert.Same(end, endNode.Item.Subject);
+        Assert.Equal("/Start/End", endNode.Item.Path);
+        Assert.True(endNode.Item.HasNavigationBarPages);
+        Assert.Equal(["/Start/End/P.md", "/Start"], endNode.Children.Select(node => node.Item.Path));
+        Assert.True(GetNode(endNode.Children, "/Start").Children.IsEmpty);
+        Assert.Same(page, GetNode(endNode.Children, "/Start/End/P.md").Item.Subject);
     }
 
     [Fact]

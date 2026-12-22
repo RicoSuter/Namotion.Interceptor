@@ -229,7 +229,9 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
     }
 
     /// <summary>
-    /// Gets all paths to the subject (subject can have multiple parents).
+    /// Gets the paths to the subject, one through each parent that has one, the shallowest first and in parent order at
+    /// equal depth. Above that parent a path follows the first parent, in parent order, of each subject from which the
+    /// root is reached; while no root is set, the first parent of each subject up to one without parents.
     /// </summary>
     public IReadOnlyList<string> GetPaths(
         IInterceptorSubject subject,
@@ -524,15 +526,22 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             return Array.Empty<string>();
 
         var paths = new List<string>();
-        var visited = new HashSet<IInterceptorSubject>(ReferenceEqualityComparer.Instance);
+
+        // The subjects on the chain being built, so that a cycle ends it; the subject itself is on every chain.
+        var visited = new HashSet<IInterceptorSubject>(ReferenceEqualityComparer.Instance) { subject };
+        HashSet<IInterceptorSubject>? unreachable = null;
 
         foreach (var parent in parents)
         {
             var pathSegments = new List<string>();
-            if (BuildPathRecursive(subject, parent, pathSegments, visited, registry, root, recorder))
+            if (TryAddPathSegments(parent, pathSegments, visited, ref unreachable, registry, root, recorder))
             {
                 pathSegments.Reverse();
                 paths.Add("/" + string.Join(Separator, pathSegments));
+
+                // A subject found unreachable may reach the root through a subject on this chain, which the chain of
+                // another parent does not pass.
+                unreachable?.Clear();
             }
         }
 
@@ -557,68 +566,111 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         return paths.Count > 0 ? paths : Array.Empty<string>();
     }
 
-    private static bool BuildPathRecursive(
-        IInterceptorSubject currentSubject,
+    // Adds the segment of the parent and those of a chain of its ancestors to the root, or else adds nothing and returns
+    // false.
+    private static bool TryAddPathSegments(
         SubjectPropertyParent parent,
         List<string> pathSegments,
         HashSet<IInterceptorSubject> visited,
+        ref HashSet<IInterceptorSubject>? unreachable,
         ISubjectRegistry registry,
         IInterceptorSubject? root,
         ISubjectPathRecorder? recorder)
     {
-        if (!visited.Add(currentSubject))
+        var parentSubject = parent.Property.Subject;
+        recorder?.AddProperty(parent.Property.Reference);
+
+        var isInlinePathsProperty = InlinePathsAttribute.IsInlinePathsProperty(
+            parentSubject.GetType(), parent.Property.Name);
+
+        string segment;
+        if (parent.Index != null)
+        {
+            // InlinePaths: just the key (dots are fine with / separator)
+            var index = PathExtensions.FormatPathIndex(parent.Index);
+            segment = isInlinePathsProperty ? index :
+                // Regular collection/dict: PropertyName[index]
+                $"{parent.Property.Name}[{index}]";
+        }
+        else
+        {
+            segment = parent.Property.Name;
+        }
+
+        pathSegments.Add(segment);
+        if (TryAddAncestorPathSegments(parentSubject, pathSegments, visited, ref unreachable, registry, root, recorder))
+            return true;
+
+        pathSegments.RemoveAt(pathSegments.Count - 1);
+        return false;
+    }
+
+    // Adds the segments of a chain from the subject up: with a root, through the first parent, in parent order, from which
+    // a chain reaches the root, as the registry builds a path to a root; without one, through the first parent of each
+    // subject to a subject without parents. Adds nothing and returns false when there is no such chain.
+    private static bool TryAddAncestorPathSegments(
+        IInterceptorSubject subject,
+        List<string> pathSegments,
+        HashSet<IInterceptorSubject> visited,
+        ref HashSet<IInterceptorSubject>? unreachable,
+        ISubjectRegistry registry,
+        IInterceptorSubject? root,
+        ISubjectPathRecorder? recorder)
+    {
+        if (root != null && subject == root)
+            return true;
+
+        if (!visited.Add(subject))
+        {
+            // A subject on the cycle may gain a parent that leads to the root, through a property that is not on the
+            // route.
+            if (root != null)
+                recorder?.MarkUnbounded();
+
             return false;
+        }
 
         try
         {
-            var parentSubject = parent.Property.Subject;
-            recorder?.AddProperty(parent.Property.Reference);
+            if (unreachable is not null && unreachable.Contains(subject))
+                return false;
 
-            var isInlinePathsProperty = InlinePathsAttribute.IsInlinePathsProperty(
-                parentSubject.GetType(), parent.Property.Name);
-
-            string segment;
-            if (parent.Index != null)
-            {
-                // InlinePaths: just the key (dots are fine with / separator)
-                var index = PathExtensions.FormatPathIndex(parent.Index);
-                segment = isInlinePathsProperty ? index :
-                    // Regular collection/dict: PropertyName[index]
-                    $"{parent.Property.Name}[{index}]";
-            }
-            else
-            {
-                segment = parent.Property.Name;
-            }
-
-            pathSegments.Add(segment);
-
-            if (root != null && parentSubject == root)
-                return true;
-
-            var parentRegistered = registry.TryGetRegisteredSubject(parentSubject);
-            if (parentRegistered == null)
+            var registered = registry.TryGetRegisteredSubject(subject);
+            if (registered == null)
             {
                 recorder?.MarkUnbounded();
                 return false;
             }
 
             // Read once: a detach between two reads gives a parent and then none.
-            var grandparents = parentRegistered.Parents;
+            var parents = registered.Parents;
 
-            // The first parent of an ancestor stays first when it gains another one, but an ancestor without parents
-            // gains a first one through a property that is not on the route.
-            if (grandparents.Length == 0)
+            // A subject without parents gains a first one through a property that is not on the route.
+            if (parents.Length == 0)
             {
                 recorder?.MarkUnbounded();
-                return true;
+                return root == null;
             }
 
-            return BuildPathRecursive(parentSubject, grandparents[0], pathSegments, visited, registry, root, recorder);
+            // A gained parent is the last one, so it changes no chain through an earlier parent, and a chain that does not
+            // reach the root has marked the route unbounded.
+            var parentCount = root == null ? 1 : parents.Length;
+            for (var i = 0; i < parentCount; i++)
+            {
+                if (TryAddPathSegments(parents[i], pathSegments, visited, ref unreachable, registry, root, recorder))
+                    return true;
+            }
+
+            // A chain from here to the root passes a subject on the chain below, which either reaches the root, ending
+            // the search, or finds no chain either: a later chain that reaches this subject skips it, until a path is found.
+            if (root != null)
+                (unreachable ??= new HashSet<IInterceptorSubject>(ReferenceEqualityComparer.Instance)).Add(subject);
+
+            return false;
         }
         finally
         {
-            visited.Remove(currentSubject);
+            visited.Remove(subject);
         }
     }
 

@@ -502,7 +502,7 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
     }
 
     [Fact]
-    public void WhenAnAncestorHasNoParent_ThenTheRouteOfThePathIsUnbounded()
+    public void WhenAnAncestorWithoutParentsIsNotTheRoot_ThenTheSubjectHasNoPathAndTheRouteIsUnbounded()
     {
         // Arrange
         var child = new TestContainer(Context) { Name = "Child" };
@@ -514,8 +514,27 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
         var (path, route) = GetPath(child);
 
         // Assert
-        Assert.Equal("/Child", path);
+        Assert.Null(path);
         Assert.Equal([Property(detached, nameof(TestContainer.Child))], route.Properties);
+        Assert.True(route.IsUnbounded);
+    }
+
+    // A subject in the cycle may gain a parent that leads to the root, which no property on the route tells.
+    [Fact]
+    public void WhenThePathFollowsTheNextParentOfAnAncestorInACycle_ThenTheRouteIsUnbounded()
+    {
+        // Arrange
+        var (cycleEntry, sharedInCycle, _, root) =
+            SubjectPathResolverGetPathTests.CreateCycleMovedUnderAnotherParent(Context, RootManager);
+
+        // Act
+        var (path, route) = GetPath(cycleEntry);
+
+        // Assert
+        Assert.Equal("/Children[B]/Child", path);
+        Assert.Equal(
+            [Property(sharedInCycle, nameof(TestContainer.Child)), Property(cycleEntry, nameof(TestContainer.Child)), Property(root, nameof(TestContainer.Children))],
+            route.Properties);
         Assert.True(route.IsUnbounded);
     }
 
