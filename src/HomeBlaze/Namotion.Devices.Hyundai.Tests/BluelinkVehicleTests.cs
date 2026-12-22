@@ -42,19 +42,6 @@ public class BluelinkVehicleTests
     }
 
     [Fact]
-    public void WhenStatusHasATime_ThenBatteryLevelIsStampedWithIt()
-    {
-        // Arrange
-        var (vehicle, _) = CreateTracked();
-
-        // Act
-        vehicle.ApplyStatus(FixtureStatus(), ReadTime);
-
-        // Assert
-        Assert.Equal(new DateTimeOffset(2026, 11, 22, 10, 15, 0, TimeSpan.Zero), BatteryLevelWriteTime(vehicle));
-    }
-
-    [Fact]
     public void WhenAStatusWithoutTimeComesBetweenTimedStatuses_ThenTheBatteryLevelFollowsOnlyTheTimedStatuses()
     {
         // Arrange

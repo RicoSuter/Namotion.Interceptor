@@ -29,20 +29,6 @@ public class TeslaChargeStateTests
         ((IInterceptorSubject)charge).GetPropertyReference(nameof(TeslaChargeState.BatteryLevel)).TryGetWriteTimestamp();
 
     [Fact]
-    public void WhenJsonHasATimestamp_ThenBatteryLevelIsStampedWithIt()
-    {
-        // Arrange
-        var charge = CreateTracked();
-        var measured = DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp);
-
-        // Act
-        charge.Update(new TeslaChargeStateDto { BatteryLevel = 70, Timestamp = FixtureLoader.FixtureTimestamp });
-
-        // Assert
-        Assert.Equal(measured, BatteryLevelWriteTime(charge));
-    }
-
-    [Fact]
     public void WhenSnapshotHasATimestamp_ThenBatteryLevelIsStampedWithIt()
     {
         // Arrange
