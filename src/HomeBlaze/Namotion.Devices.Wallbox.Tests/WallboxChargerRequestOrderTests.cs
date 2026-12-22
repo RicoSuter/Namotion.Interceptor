@@ -62,12 +62,12 @@ public class WallboxChargerRequestOrderTests
         pollStatus.Fail(new HttpRequestException("No route to host."));
         var pollException = await Record.ExceptionAsync(() => poll.WaitAsync(TestTimeouts.Default));
         await sending.WaitAsync(TestTimeouts.Default);
-        await AsyncTestHelpers.WaitUntilAsync(() => charger.ChargerStatus == WallboxChargerStatus.Paused);
+        await AsyncTestHelpers.WaitUntilAsync(() => connectionChanges.Count == 2);
 
-        // Assert
+        // Assert: the status of the command writes IsConnected after its other values.
         Assert.IsType<HttpRequestException>(pollException);
         Assert.Equal([false, true], connectionChanges);
-        Assert.Equal((true, ServiceStatus.Error, null), (charger.IsConnected, charger.Status, charger.StatusMessage));
+        Assert.Equal((WallboxChargerStatus.Paused, ServiceStatus.Error, null), (charger.ChargerStatus, charger.Status, charger.StatusMessage));
     }
 
     [Fact]
