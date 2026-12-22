@@ -31,8 +31,6 @@ public class HttpSubjectEditorTests
         await using var server = new LoopbackJsonServer("""{"meter":{"power":57,"phases":[20,17,21]}}""");
         var name = $"Http{Guid.NewGuid():N}";
         var page = await _fixture.CreatePageAsync();
-        await page.GotoAsync($"{_fixture.ServerAddress}browser");
-        await page.WaitUntilInteractiveAsync();
         try
         {
             // Act
@@ -55,7 +53,7 @@ public class HttpSubjectEditorTests
             await dialog.GetByLabel("Aggregate", new() { Exact = true }).ClickAsync();
             await page.GetByRole(AriaRole.Option, new() { Name = "Sum", Exact = true }).ClickAsync();
             await Assertions.Expect(dialog.GetByTestId("http-json-value")).ToHaveTextAsync("Value: 58", new() { Timeout = Timeout });
-            await CreateAsync(page, dialog);
+            await SubjectSetupDialogTests.CreateAsync(page);
 
             // Assert
             var file = await ReadStoredFileAsync(name);
@@ -78,8 +76,6 @@ public class HttpSubjectEditorTests
         await using var server = new LoopbackJsonServer("""{"channels":[{"id":15,"snr":38},{"id":1,"snr":40}]}""");
         var name = $"Http{Guid.NewGuid():N}";
         var page = await _fixture.CreatePageAsync();
-        await page.GotoAsync($"{_fixture.ServerAddress}browser");
-        await page.WaitUntilInteractiveAsync();
         try
         {
             // Act
@@ -100,7 +96,7 @@ public class HttpSubjectEditorTests
             await nameInput.FillAsync("Snr");
             await dialog.GetByTestId("http-json-query").FillAsync("$.snr");
             await Assertions.Expect(dialog.GetByTestId("http-json-value")).ToHaveTextAsync("Value: 38", new() { Timeout = Timeout });
-            await CreateAsync(page, dialog);
+            await SubjectSetupDialogTests.CreateAsync(page);
 
             // Assert
             var file = await ReadStoredFileAsync(name);
@@ -126,13 +122,9 @@ public class HttpSubjectEditorTests
     }
 
     // Opens the create dialog for an HTTP subject, adds a source on the Sources tab with the URL and fetches it until the answer shows the text.
-    private static async Task<ILocator> AddSourceAsync(IPage page, string name, string url, string answerText)
+    private async Task<ILocator> AddSourceAsync(IPage page, string name, string url, string answerText)
     {
-        await page.Locator("#scrollContainer button:has-text('Create')").First.ClickAsync();
-        await SubjectSetupDialogTests.PickTypeAsync(page, "httpsubject");
-        await page.GetByTestId("create-name-input").FillAsync(name);
-        var dialog = SubjectSetupDialogTests.Dialog(page);
-        await Assertions.Expect(dialog.GetByTestId("virtual-editor")).ToBeVisibleAsync(new() { Timeout = Timeout });
+        var dialog = await SubjectSetupDialogTests.OpenEditorAsync(_fixture, page, "httpsubject", name);
         await dialog.GetByTestId("virtual-tab-sources").ClickAsync();
         await dialog.GetByTestId("http-add-source").ClickAsync();
 
@@ -142,13 +134,6 @@ public class HttpSubjectEditorTests
         await dialog.GetByTestId("http-fetch").ClickAsync();
         await Assertions.Expect(dialog.GetByTestId("http-answer")).ToContainTextAsync(answerText, new() { Timeout = Timeout });
         return dialog;
-    }
-
-    private static async Task CreateAsync(IPage page, ILocator dialog)
-    {
-        await Assertions.Expect(SubjectSetupDialogTests.CreateButton(page)).ToBeEnabledAsync(new() { Timeout = Timeout });
-        await SubjectSetupDialogTests.CreateButton(page).ClickAsync();
-        await Assertions.Expect(dialog).Not.ToBeVisibleAsync(new() { Timeout = Timeout });
     }
 
     private async Task<string> ReadStoredFileAsync(string name)

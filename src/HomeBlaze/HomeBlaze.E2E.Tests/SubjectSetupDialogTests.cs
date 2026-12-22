@@ -105,6 +105,27 @@ public class SubjectSetupDialogTests
     }
 
     /// <summary>
+    /// Opens the create dialog, picks the subject type with entries, such as a virtual or an HTTP subject, enters the
+    /// name and waits until the editor of its entries is shown; returns the dialog.
+    /// </summary>
+    internal static async Task<ILocator> OpenEditorAsync(PlaywrightFixture fixture, IPage page, string typeName, string name)
+    {
+        await OpenDialogAsync(fixture, page);
+        await PickTypeAsync(page, typeName);
+        await page.GetByTestId("create-name-input").FillAsync(name);
+        await Assertions.Expect(Dialog(page).GetByTestId("virtual-editor")).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+        return Dialog(page);
+    }
+
+    /// <summary>Selects Create once it is enabled and waits until the dialog has closed.</summary>
+    internal static async Task CreateAsync(IPage page)
+    {
+        await Assertions.Expect(CreateButton(page)).ToBeEnabledAsync(new() { Timeout = ElementVisibilityTimeout });
+        await CreateButton(page).ClickAsync();
+        await Assertions.Expect(Dialog(page)).Not.ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+    }
+
+    /// <summary>
     /// Waits until the configure page of the picked type is shown and, on a device with a fine pointer, its name
     /// field has taken the focus.
     /// </summary>
