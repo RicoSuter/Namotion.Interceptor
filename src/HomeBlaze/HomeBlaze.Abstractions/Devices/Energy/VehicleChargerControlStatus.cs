@@ -1,7 +1,7 @@
 namespace HomeBlaze.Abstractions.Devices.Energy;
 
 /// <summary>
-/// Whether an electric vehicle charger can follow the commands of a controller. When several conditions apply, the most blocking one wins, for example
+/// Whether an electric vehicle charger can follow the commands of a controller. When several conditions apply, the highest value wins, for example
 /// <see cref="Locked"/> over <see cref="SelfControlled"/>.
 /// </summary>
 /// <remarks>

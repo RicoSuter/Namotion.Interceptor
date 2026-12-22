@@ -58,7 +58,7 @@ Setting the limit does not resume a paused session. The limit is kept in the con
 | `IsPluggedIn` | - | Whether a vehicle is plugged in |
 | `IsCharging` | - | Whether actively charging |
 | `IsPaused` | - | Whether charging is paused, null when unknown, for example while the charger is locked or offline, or the cloud cannot be reached |
-| `ControlStatus` | - | Whether the charger follows commands: `Available`, `SelfControlled` (Eco-Smart or a schedule), `Locked`, `Updating` or `Error`; null when unknown, also while the cloud cannot be reached |
+| `ControlStatus` | - | Whether the charger follows commands: `Available`, `SelfControlled` (Eco-Smart or a schedule), `Locked`, `Updating` or `Error`, the last of these that applies; null when unknown, also while the cloud cannot be reached |
 | `IsWaitingForPower` | - | True while the vehicle waits in the queue of power sharing or power boost, where the installation leaves no power for the charger; false for the other statuses, also while the charger withholds power itself because it is paused, locked, scheduled or waits in the queue of Eco-Smart, which `IsPaused` and `ControlStatus` report; null when unknown, also while the cloud cannot be reached |
 | `ChargingPower` | Watt | Current charging power |
 | `ChargingCurrent` | Ampere | Actual charging current, estimated from the power and the phases of the installation, so a third too low for a vehicle that charges on one phase at a three-phase charger |
