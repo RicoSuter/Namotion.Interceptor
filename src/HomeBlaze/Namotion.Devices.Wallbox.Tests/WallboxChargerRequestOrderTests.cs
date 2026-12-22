@@ -313,6 +313,57 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
+    public async Task WhenAPollWaitsForTheRequestLockWhileTheWriteOfTheSerialNumberFailsAfterTheStore_ThenTheFormerChargerIsNotShownAndACommandIsRefused()
+    {
+        // Arrange: the command holds the request lock until it is answered, so the poll has compared the numbers before the write and waits.
+        var answer = new PendingAnswer();
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""), sendCommand: answer.RequestAsync);
+        var sending = charger.PauseChargingAsync(CancellationToken.None);
+        await answer.Requested.WaitAsync(TestTimeouts.Default);
+        var poll = charger.PollAsync(CancellationToken.None);
+        FailingPropertyWrite.Attach(charger, nameof(WallboxCharger.SerialNumber), failsAfterStore: true);
+
+        // Act: the command fails, so that it reads no status and only the poll reads one, of the number that it takes after the write.
+        var writeException = Record.Exception(() => charger.SerialNumber = "670000");
+        answer.Fail(new HttpRequestException("No route to host."));
+        var sendException = await Record.ExceptionAsync(() => sending.WaitAsync(TestTimeouts.Default));
+        await poll.WaitAsync(TestTimeouts.Default);
+        var requestsBeforeRefusal = TestCharger.GetRequestsWithoutSignIn(handler);
+        var refusal = await Record.ExceptionAsync(() => charger.PauseChargingAsync(CancellationToken.None));
+
+        // Assert
+        Assert.IsType<InvalidOperationException>(writeException);
+        Assert.IsType<InvalidOperationException>(sendException);
+        Assert.EndsWith($"chargers/status/{TestCharger.SerialNumber}", requestsBeforeRefusal[^1], StringComparison.Ordinal);
+        Assert.Equal((null, false, null), (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn));
+        Assert.Contains("670000 has not answered yet", Assert.IsType<InvalidOperationException>(refusal).Message);
+        Assert.Equal(requestsBeforeRefusal, TestCharger.GetRequestsWithoutSignIn(handler));
+    }
+
+    [Fact]
+    public async Task WhenTheFormerChargerAnswersDuringAWriteOfTheSerialNumberThatFailsAfterTheStore_ThenACommandIsRefused()
+    {
+        // Arrange: the poll runs after the generation was counted up for the write, and before the number is stored.
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""));
+        var serialNumberWrite = PropertyWriteHook.Attach(charger, nameof(WallboxCharger.SerialNumber));
+        FailingPropertyWrite.Attach(charger, nameof(WallboxCharger.SerialNumber), failsAfterStore: true);
+        serialNumberWrite.RunBeforeNextWrite(() => TestCharger.PollOnDedicatedThreadAsync(charger).GetAwaiter().GetResult());
+
+        // Act
+        var writeException = await Record.ExceptionAsync(() => DedicatedThreadTestHelpers
+            .RunOnDedicatedThreadAsync(() => charger.SerialNumber = "670000", "write")
+            .WaitAsync(TestTimeouts.Default));
+        var refusal = await Record.ExceptionAsync(() => charger.PauseChargingAsync(CancellationToken.None));
+
+        // Assert
+        Assert.IsType<InvalidOperationException>(writeException);
+        Assert.Equal(["GET"], GetRequests(handler));
+        Assert.Contains(
+            $"for the charger {TestCharger.SerialNumber} and another one is configured now",
+            Assert.IsType<InvalidOperationException>(refusal).Message);
+    }
+
+    [Fact]
     public async Task WhenTheSerialNumberChangesWhileTheSessionsAreRead_ThenTheyStayWithTheFormerCharger()
     {
         // Arrange

@@ -4,12 +4,13 @@ using Namotion.Interceptor.Interceptors;
 namespace Namotion.Devices.Wallbox.Tests.Testing;
 
 /// <summary>
-/// Runs an action after the next write of a property of the charger, on the thread that writes it.
+/// Runs an action before or after the next write of a property of the charger, on the thread that writes it.
 /// </summary>
 internal sealed class PropertyWriteHook : IWriteInterceptor
 {
     private readonly string _propertyName;
     private Action? _action;
+    private Action? _actionBeforeWrite;
 
     private PropertyWriteHook(string propertyName)
     {
@@ -29,8 +30,18 @@ internal sealed class PropertyWriteHook : IWriteInterceptor
     /// </summary>
     public void RunAfterNextWrite(Action action) => Volatile.Write(ref _action, action);
 
+    /// <summary>
+    /// Runs the action once, at the next write of the property, before the value is stored.
+    /// </summary>
+    public void RunBeforeNextWrite(Action action) => Volatile.Write(ref _actionBeforeWrite, action);
+
     public void WriteProperty<TProperty>(ref PropertyWriteContext<TProperty> context, WriteInterceptionDelegate<TProperty> next)
     {
+        if (context.Property.Name == _propertyName)
+        {
+            Interlocked.Exchange(ref _actionBeforeWrite, null)?.Invoke();
+        }
+
         next(ref context);
 
         if (context.Property.Name == _propertyName)
