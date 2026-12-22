@@ -30,9 +30,8 @@ internal static class JsonPathFilterParser
         }
         while (reader.TryRead("&&"));
 
-        return reader.Current == '|' && reader.Peek(1) == '|'
-            ? throw JsonPathReader.Unsupported("'||'", reader.Position)
-            : new JsonPathFilterSegment(terms.ToImmutable());
+        RejectOr(reader);
+        return new JsonPathFilterSegment(terms.ToImmutable());
     }
 
     private static JsonPathFilterTerm ReadTerm(JsonPathReader reader)
@@ -63,6 +62,7 @@ internal static class JsonPathFilterParser
         var path = ReadPath(reader);
         if (!TryReadOperator(reader, out var comparisonOperator))
         {
+            RejectOr(reader);
             throw JsonPathReader.Unsupported("a filter term without a comparison or search()", start);
         }
 
@@ -82,6 +82,7 @@ internal static class JsonPathFilterParser
         reader.SkipBlanks();
         if (!TryReadOperator(reader, out var comparisonOperator))
         {
+            RejectOr(reader);
             throw JsonPathReader.Expected("a comparison operator", reader.Position);
         }
 
@@ -149,6 +150,14 @@ internal static class JsonPathFilterParser
         if (what is not null)
         {
             throw JsonPathReader.Unsupported(what, reader.Position);
+        }
+    }
+
+    private static void RejectOr(JsonPathReader reader)
+    {
+        if (reader.Current == '|' && reader.Peek(1) == '|')
+        {
+            throw JsonPathReader.Unsupported("'||'", reader.Position);
         }
     }
 
