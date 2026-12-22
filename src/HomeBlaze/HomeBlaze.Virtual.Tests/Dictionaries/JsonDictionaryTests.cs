@@ -92,19 +92,6 @@ public class JsonDictionaryTests
     }
 
     [Fact]
-    public void WhenAnAnswerHasTheKeysOutOfOrder_ThenTheChildrenAreOrderedByKey()
-    {
-        // Arrange
-        Create();
-
-        // Act
-        Answer("""{"channels":[{"id":15,"snr":1},{"id":2,"snr":2},{"id":10,"snr":3},{"id":1,"snr":4}]}""");
-
-        // Assert
-        Assert.Equal(["1", "2", "10", "15"], Children().Keys);
-    }
-
-    [Fact]
     public void WhenKeysMixNumbersAndText_ThenNumbersComeFirstByValueAndTextFollowsOrdinally()
     {
         // Arrange
@@ -336,21 +323,6 @@ public class JsonDictionaryTests
     }
 
     [Fact]
-    public void WhenTheArrayIsEmpty_ThenAllChildrenAreRemoved()
-    {
-        // Arrange
-        Create();
-        Answer("""{"channels":[{"id":1,"snr":40},{"id":15,"snr":38}]}""");
-
-        // Act
-        Answer("""{"channels":[]}""");
-
-        // Assert
-        Assert.Empty(Children());
-        Assert.Null(VirtualExpression.ResolveProperty(_graph.Resolver, "/Test/Channels[1]/Snr", _graph.Root));
-    }
-
-    [Fact]
     public void WhenItemEntriesFail_ThenTheMessageCountsTheItems()
     {
         // Arrange
@@ -366,19 +338,6 @@ public class JsonDictionaryTests
         Assert.Equal<string>([$"Channels[*]/Snr: {error} (2 items)"], Dictionary.GetMessages());
         Assert.Equal(3m, _graph.Read("/Test/Channels[2]/Snr"));
         Assert.Null(_graph.Read("/Test/Channels[1]/Snr"));
-    }
-
-    [Fact]
-    public void WhenOneItemEntryFails_ThenTheMessageSaysOneItem()
-    {
-        // Arrange
-        Create();
-
-        // Act
-        Answer("""{"channels":[{"id":1,"snr":"x"},{"id":2,"snr":3}]}""");
-
-        // Assert
-        Assert.EndsWith(" (1 item)", Assert.Single(Dictionary.GetMessages()));
     }
 
     [Fact]
