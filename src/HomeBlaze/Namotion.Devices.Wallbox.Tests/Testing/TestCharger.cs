@@ -1,5 +1,9 @@
+using System.Reactive.Concurrency;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Wallbox.Model;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Change;
 
 namespace Namotion.Devices.Wallbox.Tests.Testing;
 
@@ -67,6 +71,16 @@ internal static class TestCharger
         await charger.PollAsync(CancellationToken.None);
         charger.SetClient(CreateClient(handler));
         return (charger, handler);
+    }
+
+    /// <summary>
+    /// Calls the observer with every change of the charger, also of a derived property, on the thread that writes it.
+    /// </summary>
+    public static IDisposable ObserveChanges(WallboxCharger charger, Action<SubjectPropertyChange> observer)
+    {
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking();
+        ((IInterceptorSubject)charger).Context.AddFallbackContext(context);
+        return context.GetPropertyChangeObservable(ImmediateScheduler.Instance).Subscribe(observer);
     }
 
     /// <summary>

@@ -614,18 +614,47 @@ public partial class WallboxCharger : BackgroundService,
     // Null means that there is no status, as before the first one: every value is then unknown and the charger is not connected.
     internal void ApplyStatus(ChargerStatusResponse? status)
     {
-        // Charger status
-        ChargerStatus = status?.Status ?? WallboxChargerStatus.Unknown;
+        var chargerStatus = status?.Status ?? WallboxChargerStatus.Unknown;
 
         // Disconnected means the charger itself has no connection to the cloud (power or network loss);
         // a charger without a car reports Ready. The other values are then the last ones it sent.
-        var isOnline = status is not null && ChargerStatus is not WallboxChargerStatus.Disconnected;
-        IsConnected = isOnline;
-        StatusMessage = ChargerStatus is WallboxChargerStatus.Disconnected ? "Charger is offline" : null;
+        var isConnected = status is not null && chargerStatus is not WallboxChargerStatus.Disconnected;
+
+        // The states derived from the inputs below are unknown or false while the charger is not connected, so it is disconnected before
+        // and connected after their inputs are written: no observer sees a mix of the former and the new status.
+        if (!isConnected)
+        {
+            IsConnected = false;
+        }
+
+        StatusMessage = chargerStatus is WallboxChargerStatus.Disconnected ? "Charger is offline" : null;
+
+        WriteControlInputs(
+            chargerStatus,
+            isLocked: status?.ConfigData?.Locked switch
+            {
+                1 => true,
+                0 => false,
+                _ => null
+            },
+            isEcoSmartEnabled: status?.ConfigData?.Ecosmart?.IsEnabled);
 
         // Ready overrides the Finished flag; all other statuses (including future ones) fall back to it.
-        IsPluggedIn = isOnline ? ChargerStatus is not WallboxChargerStatus.Ready && status?.IsFinished != true : null;
-        IsCharging = isOnline ? ChargerStatus is WallboxChargerStatus.Charging or WallboxChargerStatus.Discharging : null;
+        var isPluggedIn = isConnected ? chargerStatus is not WallboxChargerStatus.Ready && status?.IsFinished != true : (bool?)null;
+        var isCharging = isConnected ? chargerStatus is WallboxChargerStatus.Charging or WallboxChargerStatus.Discharging : (bool?)null;
+
+        // IconColor shows charging over plugged in, so charging is written first when it starts and last when it stops.
+        if (isCharging == true)
+        {
+            IsCharging = isCharging;
+            IsPluggedIn = isPluggedIn;
+        }
+        else
+        {
+            IsPluggedIn = isPluggedIn;
+            IsCharging = isCharging;
+        }
+
         ChargingPower = status?.ChargingPowerInKw * 1000m;
 
         // Workaround: Pulsar MAX firmware always returns charging_speed=0.
@@ -648,15 +677,8 @@ public partial class WallboxCharger : BackgroundService,
             ? maximumCurrent * 230m * currentPhases
             : null;
 
-        IsLocked = status?.ConfigData?.Locked switch
-        {
-            1 => true,
-            0 => false,
-            _ => null
-        };
-
         // Current session
-        Session.IsCharging = IsCharging == true;
+        Session.IsCharging = isCharging == true;
         Session.ChargeLevel = status?.StateOfCharge / 100m;
         Session.AddedEnergy = status?.AddedEnergy * 1000m;
         Session.AddedGreenEnergy = status?.AddedGreenEnergy * 1000m;
@@ -670,7 +692,6 @@ public partial class WallboxCharger : BackgroundService,
         Currency = status?.ConfigData?.Currency?.Symbol;
 
         // Eco-Smart
-        IsEcoSmartEnabled = status?.ConfigData?.Ecosmart?.IsEnabled;
         EcoSmartMode = status?.ConfigData?.Ecosmart is { } eco
             ? eco.IsEnabled ? (WallboxEcoSmartMode)eco.Mode : WallboxEcoSmartMode.Disabled
             : null;
@@ -685,7 +706,52 @@ public partial class WallboxCharger : BackgroundService,
         AvailableSoftwareUpdate = status?.ConfigData?.Software?.IsUpdateAvailable == true
             ? status.ConfigData.Software.LatestVersion
             : null;
+
+        if (isConnected)
+        {
+            IsConnected = true;
+        }
     }
+
+    // ControlStatus takes the first that applies of: a status of rank 1, IsLocked (rank 2), a status of rank 3, IsEcoSmartEnabled (rank 4) and a
+    // status of rank 5. The inputs that start to apply are written from the first rank on, then the ones that stop from the last rank on, so
+    // that every write shows the control status of the former or of the new status.
+    private void WriteControlInputs(WallboxChargerStatus status, bool? isLocked, bool? isEcoSmartEnabled)
+    {
+        var formerRank = GetControlRank(ChargerStatus);
+        var newRank = GetControlRank(status);
+        var statusStep = newRank <= formerRank ? newRank : 10 - formerRank;
+        var lockStep = isLocked == true ? 2 : 8;
+        var ecoSmartStep = isEcoSmartEnabled == true ? 4 : 6;
+        for (var step = 1; step <= 9; step++)
+        {
+            if (step == statusStep)
+            {
+                ChargerStatus = status;
+            }
+
+            if (step == lockStep)
+            {
+                IsLocked = isLocked;
+            }
+
+            if (step == ecoSmartStep)
+            {
+                IsEcoSmartEnabled = isEcoSmartEnabled;
+            }
+        }
+    }
+
+    // The rank of a status in the order of ControlStatus, 6 when it does not decide it.
+    private static int GetControlRank(WallboxChargerStatus status) => status switch
+    {
+        WallboxChargerStatus.Unknown or WallboxChargerStatus.Disconnected or WallboxChargerStatus.Error or WallboxChargerStatus.WaitingMidFailed
+            or WallboxChargerStatus.WaitingMidSafetyMarginExceeded or WallboxChargerStatus.Updating or WallboxChargerStatus.Locked
+            or WallboxChargerStatus.LockedCarConnected => 1,
+        WallboxChargerStatus.Scheduled or WallboxChargerStatus.WaitingInQueueByEcoSmart => 3,
+        WallboxChargerStatus.WaitingInQueueByPowerSharing or WallboxChargerStatus.WaitingInQueueByPowerBoost => 5,
+        _ => 6
+    };
 
     // Returns once the status is applied, or dropped because the serial number changed, and throws when applying it failed.
     internal async Task PollAsync(CancellationToken cancellationToken)

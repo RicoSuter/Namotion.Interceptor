@@ -156,6 +156,71 @@ public class WallboxChargerDerivedPropertyTests
         Assert.True(charger.ResumeCharging_IsEnabled);
     }
 
+    // Transitions
+
+    [Fact]
+    public void WhenAStatusFollowsAnother_ThenEveryDerivedStateChangesOnlyToItsFormerOrItsNewValue()
+    {
+        // Arrange: every status with the lock and Eco-Smart off and on, and no status; without a value, both count as off.
+        int[] statusIds = [0, 14, 161, 164, 165, 166, 177, 178, 180, 183, 185, 187, 188, 189, 194, 196, 210, 999];
+        ChargerStatusResponse?[] statuses =
+        [
+            null,
+            .. from statusId in statusIds
+               from locked in new[] { 0, 1 }
+               from isEcoSmartEnabled in new[] { false, true }
+               select new ChargerStatusResponse
+               {
+                   StatusId = statusId,
+                   ConfigData = new ChargerConfiguration { Locked = locked, Ecosmart = new ChargerEcoSmart { IsEnabled = isEcoSmartEnabled } }
+               }
+        ];
+        var charger = CreateCharger();
+        var changes = new List<(string Name, object? Value)>();
+        using var subscription = TestCharger.ObserveChanges(charger, change =>
+        {
+            if (ReadDerivedStates(charger).ContainsKey(change.Property.Name))
+            {
+                changes.Add((change.Property.Name, change.GetNewValue<object?>()));
+            }
+        });
+        var violations = new List<string>();
+
+        // Act
+        foreach (var former in statuses)
+        {
+            foreach (var next in statuses)
+            {
+                charger.ApplyStatus(former);
+                var before = ReadDerivedStates(charger);
+                changes.Clear();
+                charger.ApplyStatus(next);
+                var after = ReadDerivedStates(charger);
+                violations.AddRange(changes
+                    .Where(change => !Equals(change.Value, before[change.Name]) && !Equals(change.Value, after[change.Name]))
+                    .Select(change => $"{change.Name} was {change.Value} from {Describe(former)} to {Describe(next)}"));
+            }
+        }
+
+        // Assert
+        Assert.Empty(violations);
+    }
+
+    private static Dictionary<string, object?> ReadDerivedStates(WallboxCharger charger) => new()
+    {
+        [nameof(WallboxCharger.ControlStatus)] = charger.ControlStatus,
+        [nameof(WallboxCharger.IsPaused)] = charger.IsPaused,
+        [nameof(WallboxCharger.IconColor)] = charger.IconColor,
+        [nameof(WallboxCharger.Lock_IsEnabled)] = charger.Lock_IsEnabled,
+        [nameof(WallboxCharger.Unlock_IsEnabled)] = charger.Unlock_IsEnabled,
+        [nameof(WallboxCharger.PauseCharging_IsEnabled)] = charger.PauseCharging_IsEnabled,
+        [nameof(WallboxCharger.ResumeCharging_IsEnabled)] = charger.ResumeCharging_IsEnabled
+    };
+
+    private static string Describe(ChargerStatusResponse? status) => status is null
+        ? "no status"
+        : $"{status.StatusId} (locked {status.ConfigData?.Locked}, Eco-Smart {status.ConfigData?.Ecosmart?.IsEnabled})";
+
     // Manufacturer is always "Wallbox"
 
     [Fact]

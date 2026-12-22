@@ -74,4 +74,32 @@ public class WallboxChargerControlStateTests
         // Assert
         Assert.Equal(expected, charger.ControlStatus);
     }
+
+    [Theory]
+    [InlineData(0, true, VehicleChargerControlStatus.SelfControlled)]
+    [InlineData(1, false, VehicleChargerControlStatus.Locked)]
+    public void WhenTheFirstStatusHasEcoSmartOrTheLockOn_ThenTheControlStatusIsNeverAvailable(
+        int locked, bool isEcoSmartEnabled, VehicleChargerControlStatus expected)
+    {
+        // Arrange
+        var charger = TestCharger.CreateWithoutCloud();
+        var changes = new List<VehicleChargerControlStatus?>();
+        using var subscription = TestCharger.ObserveChanges(charger, change =>
+        {
+            if (change.Property.Name == nameof(WallboxCharger.ControlStatus))
+            {
+                changes.Add(change.GetNewValue<VehicleChargerControlStatus?>());
+            }
+        });
+
+        // Act
+        charger.ApplyStatus(new ChargerStatusResponse
+        {
+            StatusId = 194,
+            ConfigData = new ChargerConfiguration { Locked = locked, Ecosmart = new ChargerEcoSmart { IsEnabled = isEcoSmartEnabled } }
+        });
+
+        // Assert
+        Assert.Equal([expected], changes);
+    }
 }
