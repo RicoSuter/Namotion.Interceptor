@@ -12,8 +12,8 @@ The sidebar and the top bar of every browser tab show one shared navigation tree
 
 ## The Tree
 
-- **One walk.** A build walks the graph below the root once, with explicit stacks so that a deep graph cannot overflow the stack. A browsable subject becomes an entry when it is a page or has a page below it. Entries are keyed by their canonical path, a subject reached through several properties is listed once, and the entries of a folder follow its child order.
-- **Few reads.** The location (sidebar or top bar) is read only of subjects that are pages or have a page below them, and the title and the icon only of entries. Device subtrees without pages are never read beyond their structure.
+- **One walk per structure change.** A build walks the graph below the root only when its structure changed since the last walk, see [Kept Structure](#kept-structure), and then once, with explicit stacks so that a deep graph cannot overflow the stack. A browsable subject becomes an entry when it is a page or has a page below it. Entries are keyed by their canonical path, a subject reached through several properties is listed once, and the entries of a folder follow its child order.
+- **Few reads.** The location (sidebar or top bar) is read only of subjects that are pages or have a page below them, and the title and the icon only of entries. Every build reads them again, and the child order of each folder. Device subtrees without pages are never read beyond their structure.
 - **Shared instances.** The tree is immutable. A node that shows the same as in the previous tree is the same instance, and a tree that shows the same as the published one is not published again.
 - **Publishing.** The tree is published through an intercepted property of a holder in a context of its own, so observers of the graph's changes, such as connectors and the history, never see it. The menu and the top bar read it in their render, and Blazor component tracking renders them again when a new tree is published. Home reads it once, when it opens, to find the start page. A folder of the menu skips a render that its parent causes while its node, its expansion and the current page are unchanged.
 - **One root.** The service follows the root of its first request for its lifetime. A request for another root throws.
@@ -23,6 +23,16 @@ The sidebar and the top bar of every browser tab show one shared navigation tree
 - **Recorded reads.** A build runs under a read recorder. It subscribes inline to each intercepted property it reads before the value is read, so that a write after the read is always delivered, and releases what the last build did not read. A title computed from other properties, such as `Title => Name`, is followed through the read of `Name`. The number of subscriptions grows with the size of the menu, not of the graph.
 - **Structure.** Attaching, detaching or moving a subject and adding a property at run time are not property reads. A build reads `SubjectPathResolver.PathsVersion` first, which is bumped on each of these changes. The resolver's lifecycle handler runs after the registry's, so the bump comes after the change is visible in the registry, and the build it triggers sees the change. The navigation depends on this bump following every structural change.
 - **Consistency.** A build is a seqlock reader of `ISubjectRegistry.StructureVersion`. A build that started during a structure change, or overlapped one, may have seen part of it. Its tree is published like any other, because it is still better than the previous or an empty one, and it schedules the next build with the normal timing, which shows the change once the writes settle.
+
+## Kept Structure
+
+The builder keeps the structure of its last walk between builds: the root and every browsable subject that is a page or has a page below it, each with whether it is a page, whether a page is below it, and its children that are such subjects, with their key, their canonical path and whether they become an entry. The walk reads no intercepted property but `PathsVersion`, and it computes nothing from one.
+
+- **Reused while the structure is unchanged.** A build walks again unless the root, `PathsVersion` and `StructureVersion` are those read before the last walk, and that structure version was even. Attaching, detaching or moving a subject changes both versions, so the next build walks. A title, location or child order change reuses the structure and builds the tree from it without a walk.
+- **Never torn.** A walk that overlapped a structure change is kept under the versions read before it, which never come again because the versions only grow, so the next build walks again. A walk that throws leaves no structure behind.
+- **Nothing derived from an intercepted property.** The title, the icon, the location and the alignment of each entry, the child order of each folder and whether a folder has pages in the sidebar, which follows from the locations, are computed again in every build. Those reads run under the recorder, which is what keeps their properties followed: a value kept from an earlier build would not be read, so the build would not follow it, and its next change would go unnoticed.
+- **Types are kept with it.** Whether a type is browsable or has a page component is part of the structure and is not followed. A plugin loaded or unloaded at run time changes it without a structure change, so it must drop the kept structure, not only schedule a build, see [Plugins](plugins.md) item 5.
+- **Memory.** The structure holds the subjects of its nodes until the next walk, which follows every structure change, so a detached subject is released by the build that shows its removal.
 
 ## Timing
 
@@ -39,7 +49,7 @@ The title, the icon, the location and the alignment of an entry come from code o
 
 ## Not Followed
 
-- **Types.** Whether a type is browsable or has a page component is fixed after startup, because plugins load only before the application runs. Loading or unloading a plugin at run time would have to mark the tree stale, see [Plugins](plugins.md).
+- **Types.** Whether a type is browsable or has a page component is fixed after startup, because plugins load only before the application runs. Loading or unloading a plugin at run time would have to mark the tree stale and drop the kept structure, see [Kept Structure](#kept-structure) and [Plugins](plugins.md).
 - **State that is not intercepted.** A title or an icon computed from such state shows with the next build for another reason.
 - **Renders without component tracking.** The menu and the top bar update only where Blazor component tracking records their reads, which is in interactive renders. A prerendered page shows the tree of its request.
 
@@ -49,4 +59,4 @@ A folder that is reached again below itself, as in a cycle of the graph, is a le
 
 ## Diagnostics
 
-Each build logs at debug level its duration, whether it overlapped a structure change, whether it published a new tree, and the number of followed properties.
+Each build logs at debug level its duration, whether it walked the graph, whether it overlapped a structure change, whether it published a new tree, and the number of followed properties.
