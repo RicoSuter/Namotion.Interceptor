@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Devices.Energy;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
@@ -149,6 +150,38 @@ public class WallboxChargerServiceTests
         Assert.Equal(WallboxChargerStatus.Charging, charger.ChargerStatus);
         Assert.Contains("not connected", Assert.IsType<InvalidOperationException>(exception).Message);
         Assert.Equal(requestCount, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task WhenTheConfigurationIsClearedWhileTheServiceRuns_ThenTheChargerIsDisconnectedUntilTheConfigurationIsSetAgain()
+    {
+        // Arrange
+        var (charger, handler) = TestCharger.Create(() => Task.FromResult("""{"status_id":194}"""));
+        using var service = charger;
+        charger.Email = "user@example.com";
+        charger.Password = "password";
+        charger.PollingInterval = TimeSpan.FromHours(1);
+        await charger.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.Status == ServiceStatus.Running && charger.IsConnected);
+
+        // Act
+        charger.Password = string.Empty;
+        await charger.ApplyConfigurationAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.Status == ServiceStatus.Stopped);
+        var missingConfiguration = (charger.IsConnected, charger.StatusMessage, charger.ControlStatus, charger.PauseCharging_IsEnabled);
+        var requestCount = handler.Requests.Count;
+        var exception = await Record.ExceptionAsync(() => charger.PauseChargingAsync(CancellationToken.None));
+        var requestCountAfterCommand = handler.Requests.Count;
+
+        charger.Password = "new-password";
+        await charger.ApplyConfigurationAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.Status == ServiceStatus.Running && charger.IsConnected);
+        await charger.StopAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal((false, "Missing configuration (email, password, or serial number)", (VehicleChargerControlStatus?)null, false), missingConfiguration);
+        Assert.Contains("not connected", Assert.IsType<InvalidOperationException>(exception).Message);
+        Assert.Equal(requestCount, requestCountAfterCommand);
     }
 
     [Fact]
