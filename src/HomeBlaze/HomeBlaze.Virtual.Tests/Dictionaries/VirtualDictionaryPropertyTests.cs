@@ -27,7 +27,18 @@ public class VirtualDictionaryPropertyTests
             _runtime,
             new VirtualEntryRules("test subject", [], []));
         _graph.Add("Device", _device);
-        _dictionary = VirtualDictionaryProperty.Add(_device.TryGetRegisteredSubject()!, "Channels", []);
+        _dictionary = new VirtualDictionaryProperty(_device.TryGetRegisteredSubject()!, "Channels", []);
+    }
+
+    [Fact]
+    public void WhenThePropertyIsAdded_ThenItHasNoSetter()
+    {
+        // Act
+        var property = _device.TryGetRegisteredSubject()!.TryGetProperty("Channels");
+
+        // Assert
+        Assert.NotNull(property);
+        Assert.False(property.HasSetter);
     }
 
     [Fact]

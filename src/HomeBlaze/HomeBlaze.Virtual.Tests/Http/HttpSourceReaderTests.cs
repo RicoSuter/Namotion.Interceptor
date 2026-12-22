@@ -44,6 +44,7 @@ public class HttpSourceReaderTests
     {
         var exception = await Assert.ThrowsAsync<HttpSourceException>(() => (reader ?? CreateReader()).ReadAsync(new Uri(Url), CancellationToken.None));
         Assert.DoesNotContain("secret", exception.Message);
+        Assert.False(exception.IsUnexpected);
         return exception.Message;
     }
 
@@ -264,19 +265,6 @@ public class HttpSourceReaderTests
         Assert.Equal("The read failed unexpectedly (InvalidOperationException).", exception.Message);
         Assert.Same(failure, exception.InnerException);
         Assert.True(exception.IsUnexpected);
-    }
-
-    [Fact]
-    public async Task WhenTheReadFailsAsExpected_ThenItIsNotUnexpected()
-    {
-        // Arrange
-        _handler.Answer(Url, "", HttpStatusCode.InternalServerError);
-
-        // Act
-        var exception = await Assert.ThrowsAsync<HttpSourceException>(() => CreateReader().ReadAsync(new Uri(Url), CancellationToken.None));
-
-        // Assert
-        Assert.False(exception.IsUnexpected);
     }
 
     [Fact]

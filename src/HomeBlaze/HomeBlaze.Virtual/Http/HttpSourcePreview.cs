@@ -165,13 +165,14 @@ public static class HttpSourcePreview
             return false;
         }
 
-        if (!parsed.TryEvaluate(document, dataType, out var value, out var evaluateError))
+        var result = parsed.Evaluate(document, dataType);
+        if (result.Error is { } error)
         {
-            text = evaluateError;
+            text = error;
             return false;
         }
 
-        text = value is null ? NoValueText : RawValueFormatter.Format(value);
+        text = result.Value is null ? NoValueText : RawValueFormatter.Format(result.Value);
         return true;
     }
 }

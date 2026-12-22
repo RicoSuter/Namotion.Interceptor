@@ -18,17 +18,14 @@ internal sealed record JsonPathComparison(
     {
         // A missing value is left as Undefined, which is the kind of no literal, so it is not equal and has no order.
         TryGetValue(item, out var value);
-        var isEqual = IsEqual(value);
-        var order = GetOrder(value);
-
         return Operator switch
         {
-            JsonPathComparisonOperator.Equal => isEqual,
-            JsonPathComparisonOperator.NotEqual => !isEqual,
-            JsonPathComparisonOperator.LessThan => order < 0,
-            JsonPathComparisonOperator.LessThanOrEqual => isEqual || order < 0,
-            JsonPathComparisonOperator.GreaterThan => order > 0,
-            JsonPathComparisonOperator.GreaterThanOrEqual => isEqual || order > 0,
+            JsonPathComparisonOperator.Equal => IsEqual(value),
+            JsonPathComparisonOperator.NotEqual => !IsEqual(value),
+            JsonPathComparisonOperator.LessThan => GetOrder(value) < 0,
+            JsonPathComparisonOperator.LessThanOrEqual => IsEqual(value) || GetOrder(value) < 0,
+            JsonPathComparisonOperator.GreaterThan => GetOrder(value) > 0,
+            JsonPathComparisonOperator.GreaterThanOrEqual => IsEqual(value) || GetOrder(value) > 0,
             _ => throw new InvalidOperationException($"Unknown operator {Operator}.")
         };
     }
@@ -41,19 +38,11 @@ internal sealed record JsonPathComparison(
         _ => true
     };
 
-    // Only numbers and texts have an order. The text of a value is not read for == and !=, which would allocate it.
-    private int? GetOrder(JsonElement value)
+    // Only numbers and texts have an order.
+    private int? GetOrder(JsonElement value) => value.ValueKind != Literal.Kind ? null : Literal.Kind switch
     {
-        if (value.ValueKind != Literal.Kind || Operator is JsonPathComparisonOperator.Equal or JsonPathComparisonOperator.NotEqual)
-        {
-            return null;
-        }
-
-        return Literal.Kind switch
-        {
-            JsonValueKind.Number when value.TryGetDecimal(out var number) => number.CompareTo(Literal.Number),
-            JsonValueKind.String when TryGetText(value, out var text) => string.CompareOrdinal(text, Literal.Text),
-            _ => null
-        };
-    }
+        JsonValueKind.Number when value.TryGetDecimal(out var number) => number.CompareTo(Literal.Number),
+        JsonValueKind.String when JsonValueConverter.TryGetText(value, out var text, out _) => string.CompareOrdinal(text, Literal.Text),
+        _ => null
+    };
 }

@@ -96,11 +96,11 @@ public partial class HttpSubject :
     /// which each subject adds from its <see cref="Sources"/>.
     /// </summary>
     // Not initialized in place: the generated DefaultProperties is initialized after the fields of this file.
-    public static VirtualEntryRules EntryRules => field ??= new("HTTP subject", DefaultProperties.Keys.ToFrozenSet(), FrozenSet<string>.Empty);
+    public static VirtualEntryRules EntryRules => field ??= new("HTTP subject", DefaultProperties.Keys.ToFrozenSet());
 
     VirtualEntries IVirtualEntryOwner.GetEntries() => new(
         Properties,
-        Sources is { Count: > 0 } sources ? EntryRules with { SourceNames = new HashSet<string>(sources.Keys, StringComparer.Ordinal) } : EntryRules);
+        EntryRules with { SourceNames = Sources?.Keys.ToHashSet(StringComparer.Ordinal) ?? [] });
 
     /// <inheritdoc />
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;

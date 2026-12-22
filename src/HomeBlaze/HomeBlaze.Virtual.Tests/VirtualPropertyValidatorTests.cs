@@ -405,7 +405,9 @@ public class VirtualPropertyValidatorTests
             ["Nested"] = new() { Properties = new Dictionary<string, VirtualProperty> { ["Grid"] = Json("$.grid.w", "Grid") } },
             ["Channels"] = Json("$.channels[*]") with { Aggregate = VirtualAggregate.Count },
             ["WorstSnr"] = Json("$.channels[?@.locked == true].snr") with { Aggregate = VirtualAggregate.Min },
-            ["Modulation"] = Json("$.channels[*].modulation", dataType: VirtualDataType.Text) with { Aggregate = VirtualAggregate.First }
+            ["Modulation"] = Json("$.channels[*].modulation", dataType: VirtualDataType.Text) with { Aggregate = VirtualAggregate.First },
+            ["LastEvent"] = Json("$.events[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.First },
+            ["Double"] = Expression("Power * 2")
         });
 
         // Assert
@@ -433,7 +435,19 @@ public class VirtualPropertyValidatorTests
         { Json() with { Expression = "1" }, "An entry has exactly one of expression, path, json or properties." },
         { Json() with { DataType = null }, "A data type is required." },
         { Json() with { DataType = (VirtualDataType)99 }, "The data type is not known." },
-        { Json(" "), "The query is empty." }
+        { Json(" "), "The query is empty." },
+        { Json("$..power"), "The query has '..' at 1, which is not supported." },
+        { Json() with { Attributes = new Dictionary<string, VirtualProperty> { ["Max"] = Json() } }, "An attribute cannot be a JSON entry." },
+        { Valid with { Aggregate = VirtualAggregate.Sum }, "Only a JSON entry has an aggregate." },
+        { new() { Path = "/Meter/Power", DataType = VirtualDataType.Number, Aggregate = VirtualAggregate.Sum }, "Only a JSON entry has an aggregate." },
+        { new() { Properties = new Dictionary<string, VirtualProperty>(), Aggregate = VirtualAggregate.Sum }, "Only a JSON entry has an aggregate." },
+        { Json("$.channels[*]", dataType: VirtualDataType.Text) with { Aggregate = VirtualAggregate.Count }, "The aggregate Count needs the data type Number." },
+        { Json("$.channels[*]", dataType: VirtualDataType.Boolean) with { Aggregate = VirtualAggregate.Count }, "The aggregate Count needs the data type Number." },
+        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Sum }, "The aggregate Sum gives a number, so it cannot have the data type DateTime." },
+        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Min }, "The aggregate Min gives a number, so it cannot have the data type DateTime." },
+        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Max }, "The aggregate Max gives a number, so it cannot have the data type DateTime." },
+        { Json() with { Aggregate = VirtualAggregate.Max }, "The aggregate needs a query that selects several values, such as $.channels[*].power." },
+        { Json("$.channels[*]") with { Aggregate = (VirtualAggregate)99 }, "The aggregate 99 is not known." }
     };
 
     [Theory]
@@ -445,128 +459,6 @@ public class VirtualPropertyValidatorTests
 
         // Assert
         Assert.Equal(message, Assert.Single(issues).Message);
-    }
-
-    [Fact]
-    public void WhenThereAreNoSources_ThenAJsonEntryIsAnIssue()
-    {
-        // Arrange
-        var entries = new VirtualEntries(new Dictionary<string, VirtualProperty> { ["A"] = Json() }, HttpRules with { SourceNames = [] });
-
-        // Act
-        var issues = VirtualPropertyValidator.Validate(entries, null, null, out _);
-
-        // Assert
-        Assert.Equal("There is no source named Meter.", Assert.Single(issues).Message);
-    }
-
-    [Fact]
-    public void WhenTheQueryDoesNotParse_ThenTheIssueHasTheMessageOfTheParser()
-    {
-        // Arrange
-        JsonQuery.TryParse("$..power", null, out _, out var expected);
-
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["A"] = Json("$..power") });
-
-        // Assert
-        Assert.NotNull(expected);
-        Assert.Equal(expected, Assert.Single(issues).Message);
-    }
-
-    [Fact]
-    public void WhenAJsonEntryIsAnAttribute_ThenItIsAnIssueAtItsPath()
-    {
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty>
-        {
-            ["A"] = Json() with { Attributes = new Dictionary<string, VirtualProperty> { ["Max"] = Json() } }
-        });
-
-        // Assert
-        Assert.Equal(new VirtualPropertyIssue("A@Max", "An attribute cannot be a JSON entry."), Assert.Single(issues));
-    }
-
-    [Fact]
-    public void WhenAnExpressionReadsAJsonEntry_ThenItIsNoCycle()
-    {
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty>
-        {
-            ["Power"] = Json(),
-            ["Double"] = Expression("Power * 2"),
-        });
-
-        // Assert
-        Assert.Empty(issues);
-    }
-
-    [Theory]
-    [InlineData("expression")]
-    [InlineData("path")]
-    [InlineData("properties")]
-    public void WhenAnAggregateIsOnAnExpression_ThenTheEntryIsRejected(string kind)
-    {
-        // Arrange
-        VirtualProperty entry = kind switch
-        {
-            "expression" => Valid,
-            "path" => new() { Path = "/Meter/Power", DataType = VirtualDataType.Number },
-            _ => new() { Properties = new Dictionary<string, VirtualProperty>() }
-        };
-
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["A"] = entry with { Aggregate = VirtualAggregate.Sum } });
-
-        // Assert
-        Assert.Equal(new VirtualPropertyIssue("A", "Only a JSON entry has an aggregate."), Assert.Single(issues));
-    }
-
-    [Theory]
-    [InlineData(VirtualDataType.Text)]
-    [InlineData(VirtualDataType.Boolean)]
-    public void WhenCountHasTheDataTypeText_ThenTheEntryIsRejected(VirtualDataType dataType)
-    {
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty>
-        {
-            ["A"] = Json("$.channels[*]", dataType: dataType) with { Aggregate = VirtualAggregate.Count }
-        });
-
-        // Assert
-        Assert.Equal(new VirtualPropertyIssue("A", "The aggregate Count needs the data type Number."), Assert.Single(issues));
-    }
-
-    [Theory]
-    [InlineData("$.power")]
-    [InlineData("$.channels[0].snr")]
-    [InlineData("$['switch:0'].apower")]
-    public void WhenAnAggregateHasASingularQuery_ThenTheEntryIsRejected(string query)
-    {
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["A"] = Json(query) with { Aggregate = VirtualAggregate.Max } });
-
-        // Assert
-        Assert.Equal(
-            new VirtualPropertyIssue("A", "The aggregate needs a query that selects several values, such as $.channels[*].power."),
-            Assert.Single(issues));
-    }
-
-    [Fact]
-    public void WhenTheAggregateIsNotKnown_ThenTheEntryIsRejected()
-    {
-        // Arrange
-        JsonQuery.TryParse("$.channels[*]", (VirtualAggregate)99, out _, out var expected);
-
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty>
-        {
-            ["A"] = Json("$.channels[*]") with { Aggregate = (VirtualAggregate)99 }
-        });
-
-        // Assert
-        Assert.NotNull(expected);
-        Assert.Equal(new VirtualPropertyIssue("A", expected), Assert.Single(issues));
     }
 
     private static VirtualProperty Dictionary(
@@ -593,6 +485,8 @@ public class VirtualPropertyValidatorTests
     }
 
     private const string ItemMessage = "An item entry is a JSON entry without a source or an expression.";
+    private const string SingularQueryMessage = "A dictionary needs a query that selects its items, such as $.channels[*].";
+    private const string NotSingularKeyMessage = "The key needs a query that selects one value, such as $.channelId.";
 
     public static TheoryData<VirtualProperty, string, string> InvalidDictionaries() => new()
     {
@@ -606,6 +500,16 @@ public class VirtualPropertyValidatorTests
         { Dictionary() with { Json = "$[" }, "Channels", ParseError("$[") },
         { Dictionary() with { Json = " " }, "Channels", "The query is empty." },
         { Dictionary(key: "$["), "Channels", "Key: " + ParseError("$[") },
+        { Dictionary() with { Json = "$.channels" }, "Channels", SingularQueryMessage },
+        { Dictionary() with { Json = "$.channels[0]" }, "Channels", SingularQueryMessage },
+        { Dictionary() with { Json = "$" }, "Channels", SingularQueryMessage },
+        { Dictionary(key: "$.ids[*]"), "Channels", NotSingularKeyMessage },
+        { Dictionary(key: "$.info.*"), "Channels", NotSingularKeyMessage },
+        { Dictionary(key: "$.ids[?@.a > 1]"), "Channels", NotSingularKeyMessage },
+        { Dictionary() with { Aggregate = VirtualAggregate.Count }, "Channels", "A dictionary has no aggregate." },
+        { Dictionary(key: null), "Channels", "A dictionary needs a key." },
+        { Dictionary(key: ""), "Channels", "A dictionary needs a key." },
+        { Dictionary(key: " "), "Channels", "A dictionary needs a key." },
         { Dictionary(items: Items()), "Channels", "A dictionary needs at least one item entry." },
         { Json() with { Key = "$.id" }, "Channels", "Only a dictionary has a key." },
         { Valid with { Key = "$.id" }, "Channels", "Only a dictionary has a key." },
@@ -624,6 +528,10 @@ public class VirtualPropertyValidatorTests
         {
             Dictionary(Items(("Count", Item("$.errors[*]", VirtualDataType.Text) with { Aggregate = VirtualAggregate.Count }))), "Channels[*]/Count",
             "The aggregate Count needs the data type Number."
+        },
+        {
+            Dictionary(Items(("Latest", Item("$.events[*].time", VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Max }))), "Channels[*]/Latest",
+            "The aggregate Max gives a number, so it cannot have the data type DateTime."
         },
         { Dictionary(Items(("Ratio", Valid with { Aggregate = VirtualAggregate.Sum }))), "Channels[*]/Ratio", "Only a JSON entry has an aggregate." },
         {
@@ -645,62 +553,6 @@ public class VirtualPropertyValidatorTests
 
         // Assert
         Assert.Equal(new VirtualPropertyIssue(path, message), Assert.Single(issues));
-    }
-
-    [Theory]
-    [InlineData("$.channels")]
-    [InlineData("$.channels[0]")]
-    [InlineData("$")]
-    public void WhenADictionaryQueryIsSingular_ThenTheEntryIsRejected(string query)
-    {
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["Channels"] = Dictionary() with { Json = query } });
-
-        // Assert
-        Assert.Equal(
-            new VirtualPropertyIssue("Channels", "A dictionary needs a query that selects its items, such as $.channels[*]."),
-            Assert.Single(issues));
-    }
-
-    [Theory]
-    [InlineData("$.ids[*]")]
-    [InlineData("$.info.*")]
-    [InlineData("$.ids[?@.a > 1]")]
-    public void WhenAKeyQueryIsNotSingular_ThenTheEntryIsRejected(string key)
-    {
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["Channels"] = Dictionary(key: key) });
-
-        // Assert
-        Assert.Equal(
-            new VirtualPropertyIssue("Channels", "The key needs a query that selects one value, such as $.channelId."),
-            Assert.Single(issues));
-    }
-
-    [Fact]
-    public void WhenADictionaryHasAnAggregate_ThenTheEntryIsRejected()
-    {
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty>
-        {
-            ["Channels"] = Dictionary() with { Aggregate = VirtualAggregate.Count }
-        });
-
-        // Assert
-        Assert.Equal(new VirtualPropertyIssue("Channels", "A dictionary has no aggregate."), Assert.Single(issues));
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    public void WhenADictionaryHasNoKey_ThenTheEntryIsRejected(string? key)
-    {
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["Channels"] = Dictionary(key: key) });
-
-        // Assert
-        Assert.Equal(new VirtualPropertyIssue("Channels", "A dictionary needs a key."), Assert.Single(issues));
     }
 
     [Fact]

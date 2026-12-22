@@ -114,7 +114,7 @@ Without `aggregate`, a query has to select at most one value. No value gives no 
 | `Min`, `Max` | The smallest or largest number; no value when there are none |
 | `First` | The first value in the order of the answer; no value when there is none |
 
-`Sum`, `Min` and `Max` accept numbers only; other values, also text that holds a number, are an error of the entry. `aggregate` needs a query with a wildcard or a filter.
+`Sum`, `Min` and `Max` accept numbers only; other values, also text that holds a number, are an error of the entry. As their result is a number, they cannot have the data type `DateTime`, which is reported when the configuration is checked. `aggregate` needs a query with a wildcard or a filter.
 
 **A missing array is not an empty one.** When the value that the first wildcard or filter applies to is missing, `null` or neither an array nor an object, the entry has no value, so a device that stops sending a list does not record 0. An empty array gives a `Count` and `Sum` of 0. Items that lack the queried field are skipped, so `$.channels[*].power` with `Sum` gives 0 when no item has a `power`. This differs from RFC 9535, which does not tell a missing array from an empty one.
 
@@ -150,12 +150,7 @@ A dictionary turns the items of a JSON array into one nested subject each, keyed
 | `key` | A query on an item that selects one text or number, such as `$.channelId`, where `$` is the item. A number becomes its invariant text, `1` and not `1.0` |
 | `items` | The entries of every item, at least one: JSON entries without `source`, whose query reads the item, and expressions, where `./` is the subject of the item and `../` the subject that holds the dictionary |
 
-`key` is required. When a dictionary is configured wrong, the status says why, such as:
-
-- `A dictionary needs a key.`
-- `A dictionary needs a query that selects its items, such as $.channels[*].` for a `json` query without a wildcard or filter
-- `The key needs a query that selects one value, such as $.channelId.` for a `key` with a wildcard or filter
-- `A dictionary has no aggregate.`
+When a dictionary is configured wrong, the status says why.
 
 The values of an item have paths such as `Downstream/Channels[1]/Snr`, which always means the item with the key 1, so its history stays with it.
 
@@ -165,7 +160,7 @@ The values of an item have paths such as `Downstream/Channels[1]/Snr`, which alw
 - **A missing array is not an empty one.** A failed read keeps the items and empties their values. So does an answer in which the first wildcard or filter of the query finds no array or object, and the status says why: `Downstream/Channels: The query finds no array.` An empty array removes all items.
 - **An error of an item entry is shown once** for all items, such as `Downstream/Channels[*]/Snr: The text is not a number. ... (2 items)`.
 
-Dictionaries are allowed in HTTP subjects only, also in their nested subjects. A dictionary has no `aggregate`, data type, state or attributes, but an item entry can have an `aggregate`. The `items` have no bindings, nested subjects or dictionaries.
+Dictionaries are allowed in HTTP subjects only, also in their nested subjects. A dictionary has no `aggregate`, data type, state or attributes, but an item entry can have an `aggregate`. The `items` have no bindings, nested subjects or dictionaries. A dictionary is read-only like a JSON entry: only the answers of its source set its items.
 
 In the editor, **Dictionary** adds a dictionary to the selected subject, and **Property** with the dictionary or one of its entries selected adds an item entry. After **Fetch**, the dictionary shows how many items it finds, the keys of the first ten in the order of the answer and how many it skips, and each item entry shows its value for the first item with a usable key.
 
@@ -218,8 +213,6 @@ A read fails when there is no answer, the server does not answer with a success 
 | Size of an answer | 1 MB, after decompression |
 | Compressed answers | Accepted (gzip, deflate and Brotli) |
 | Redirects | Not followed. The message names the target without its query |
-| Protocols | `http` and `https` only |
-| Interval | 1 second to 30 days |
 | Answer shown in the editor | The first 100 KB |
 
 ## Security

@@ -13,16 +13,8 @@ public class JsonValueConverterTests
     [InlineData("-3", "-3")]
     public void WhenNumberFits_ThenItIsADecimal(string json, string expected)
     {
-        // Arrange
-        using var document = JsonDocument.Parse(json);
-
-        // Act
-        var success = JsonValueConverter.TryConvert(document.RootElement, VirtualDataType.Number, out var value, out var error);
-
-        // Assert
-        Assert.True(success);
-        Assert.Null(error);
-        Assert.Equal(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), value);
+        // Act & Assert
+        Assert.Equal(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), AssertValue(json, VirtualDataType.Number));
     }
 
     [Theory]
@@ -60,16 +52,8 @@ public class JsonValueConverterTests
     [InlineData("1", true)]
     public void WhenBooleanFits_ThenItIsABoolean(string json, bool expected)
     {
-        // Arrange
-        using var document = JsonDocument.Parse(json);
-
-        // Act
-        var success = JsonValueConverter.TryConvert(document.RootElement, VirtualDataType.Boolean, out var value, out var error);
-
-        // Assert
-        Assert.True(success);
-        Assert.Null(error);
-        Assert.Equal(expected, value);
+        // Act & Assert
+        Assert.Equal(expected, AssertValue(json, VirtualDataType.Boolean));
     }
 
     [Theory]
@@ -88,30 +72,23 @@ public class JsonValueConverterTests
     [InlineData("false", "false")]
     public void WhenTextIsRead_ThenItIsTheTextOrRawJson(string json, string expected)
     {
-        // Arrange
-        using var document = JsonDocument.Parse(json);
-
-        // Act
-        var success = JsonValueConverter.TryConvert(document.RootElement, VirtualDataType.Text, out var value, out var error);
-
-        // Assert
-        Assert.True(success);
-        Assert.Null(error);
-        Assert.Equal(expected, value);
+        // Act & Assert
+        Assert.Equal(expected, AssertValue(json, VirtualDataType.Text));
     }
 
-    [Fact]
-    public void WhenDurationIsANumber_ThenItIsInSeconds()
+    public static TheoryData<string, TimeSpan> FittingDurations() => new()
     {
-        // Arrange
-        using var document = JsonDocument.Parse("525580");
+        { "525580", new TimeSpan(6, 1, 59, 40) },
+        { "922337203685.4775807", TimeSpan.MaxValue },
+        { "-922337203685.4775808", TimeSpan.MinValue }
+    };
 
-        // Act
-        var success = JsonValueConverter.TryConvert(document.RootElement, VirtualDataType.Duration, out var value, out _);
-
-        // Assert
-        Assert.True(success);
-        Assert.Equal(new TimeSpan(6, 1, 59, 40), value);
+    [Theory]
+    [MemberData(nameof(FittingDurations))]
+    public void WhenDurationIsANumber_ThenItIsInSeconds(string json, TimeSpan expected)
+    {
+        // Act & Assert
+        Assert.Equal(expected, AssertValue(json, VirtualDataType.Duration));
     }
 
     [Theory]
@@ -131,15 +108,8 @@ public class JsonValueConverterTests
     [InlineData("\"2026-12-20T15:00:00+01:00\"")]
     public void WhenDateTimeHasAnOffset_ThenItIsTheInstant(string json)
     {
-        // Arrange
-        using var document = JsonDocument.Parse(json);
-
-        // Act
-        var success = JsonValueConverter.TryConvert(document.RootElement, VirtualDataType.DateTime, out var value, out _);
-
-        // Assert
-        Assert.True(success);
-        Assert.Equal(new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.Zero), value);
+        // Act & Assert
+        Assert.Equal(new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.Zero), AssertValue(json, VirtualDataType.DateTime));
     }
 
     [Theory]
@@ -161,16 +131,8 @@ public class JsonValueConverterTests
     [InlineData(VirtualDataType.DateTime)]
     public void WhenJsonIsNull_ThenThereIsNoValueAndNoError(VirtualDataType dataType)
     {
-        // Arrange
-        using var document = JsonDocument.Parse("null");
-
-        // Act
-        var success = JsonValueConverter.TryConvert(document.RootElement, dataType, out var value, out var error);
-
-        // Assert
-        Assert.True(success);
-        Assert.Null(value);
-        Assert.Null(error);
+        // Act & Assert
+        Assert.Null(AssertValue("null", dataType));
     }
 
     [Theory]
@@ -196,22 +158,6 @@ public class JsonValueConverterTests
     {
         // Act & Assert
         AssertError("{}", dataType);
-    }
-
-    [Theory]
-    [InlineData("922337203685.4775807", long.MaxValue)]
-    [InlineData("-922337203685.4775808", long.MinValue)]
-    public void WhenDurationIsAtTheLimit_ThenItIsAccepted(string json, long ticks)
-    {
-        // Arrange
-        using var document = JsonDocument.Parse(json);
-
-        // Act
-        var success = JsonValueConverter.TryConvert(document.RootElement, VirtualDataType.Duration, out var value, out _);
-
-        // Assert
-        Assert.True(success);
-        Assert.Equal(TimeSpan.FromTicks(ticks), value);
     }
 
     [Theory]
@@ -248,6 +194,17 @@ public class JsonValueConverterTests
         // Assert
         Assert.True(success);
         Assert.Equal("text", value);
+    }
+
+    private static object? AssertValue(string json, VirtualDataType dataType)
+    {
+        using var document = JsonDocument.Parse(json);
+
+        var success = JsonValueConverter.TryConvert(document.RootElement, dataType, out var value, out var error);
+
+        Assert.True(success);
+        Assert.Null(error);
+        return value;
     }
 
     private static string AssertError(string json, VirtualDataType dataType)

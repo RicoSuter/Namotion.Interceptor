@@ -335,6 +335,7 @@ public class HttpSourcePreviewTests
     {
         using var document = JsonDocument.Parse(body);
         Assert.True(JsonQuery.TryParse(query, null, out var parsed, out _));
-        return parsed.TryEvaluate(document.RootElement, dataType, out var value, out var error) ? (string)value! : error;
+        var result = parsed.Evaluate(document.RootElement, dataType);
+        return result.Error ?? (string)result.Value!;
     }
 }

@@ -11,12 +11,6 @@ namespace HomeBlaze.Virtual.Tests.Http;
 
 public class HttpPollingTests
 {
-    private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
-
-    // Bounds only the checks that something does not happen.
-    private static readonly TimeSpan ShortTime = TimeSpan.FromMilliseconds(200);
-
     private static TestHttpPolling CreatePowerAndSpeed(ILogger? logger = null)
     {
         var test = new TestHttpPolling(new Dictionary<string, VirtualProperty>
@@ -31,9 +25,6 @@ public class HttpPollingTests
     }
 
     private static HttpResponseMessage CreateAnswer(string text, Action? onRead = null) => new() { Content = new TestHttpContent(text, onRead) };
-
-    private static Task AssertStaysFalseAsync(Func<bool> condition) =>
-        Assert.ThrowsAsync<TimeoutException>(() => AsyncTestHelpers.WaitUntilAsync(condition, ShortTime, TimeSpan.FromMilliseconds(5)));
 
     [Theory]
     [InlineData(60, true, 60)]

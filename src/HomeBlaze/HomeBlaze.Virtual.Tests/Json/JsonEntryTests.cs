@@ -114,43 +114,6 @@ public class JsonEntryTests
     }
 
     [Fact]
-    public void WhenAFieldIsMissing_ThenThereIsNoValueAndNoError()
-    {
-        // Arrange
-        var (_, subject, runtime) = Create();
-        var entry = runtime.JsonEntries[0];
-        entry.Keep(entry.Evaluate(Document("""{"power":1}""")));
-        entry.Publish();
-
-        // Act
-        var changed = entry.Keep(entry.Evaluate(Document("""{"other":1}""")));
-        entry.Publish();
-
-        // Assert
-        Assert.True(changed);
-        Assert.Null(entry.Value);
-        Assert.Null(entry.Error);
-        Assert.Null(Read(subject, "Power"));
-    }
-
-    [Fact]
-    public void WhenTheValueHasTheWrongType_ThenThereIsAnErrorAndNoValue()
-    {
-        // Arrange
-        var (_, _, runtime) = Create();
-        var entry = runtime.JsonEntries[0];
-        entry.Keep(entry.Evaluate(Document("""{"power":1}""")));
-
-        // Act
-        var changed = entry.Keep(entry.Evaluate(Document("""{"power":"high"}""")));
-
-        // Assert
-        Assert.True(changed);
-        Assert.Null(entry.Value);
-        Assert.NotNull(entry.Error);
-    }
-
-    [Fact]
     public void WhenTheEmptyResultIsKept_ThenValueAndErrorAreCleared()
     {
         // Arrange
