@@ -208,6 +208,38 @@ public class WallboxChargerServiceTests
         Assert.Equal(["user@example.com:password", "user@example.com:new-password"], signIns);
     }
 
+    [Fact]
+    public async Task WhenTheStatusOfACommandArrivesAfterTheServiceStopped_ThenTheChargerStaysDisconnectedAndStopped()
+    {
+        // Arrange: the poll of the service answers at once, the status read after the command waits.
+        var commandStatus = new PendingAnswer();
+        var statusReads = 0;
+        var (charger, _) = TestCharger.Create(() =>
+            Interlocked.Increment(ref statusReads) == 1 ? Task.FromResult("""{"status_id":194}""") : commandStatus.RequestAsync());
+        using var service = charger;
+        charger.Email = "user@example.com";
+        charger.Password = "password";
+        charger.PollingInterval = TimeSpan.FromHours(1);
+        await charger.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.Status == ServiceStatus.Running && charger.IsConnected);
+        var sending = charger.PauseChargingAsync(CancellationToken.None);
+        await commandStatus.Requested.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        await charger.StopAsync(CancellationToken.None);
+        commandStatus.Set("""{"status_id":182}""");
+        await sending.WaitAsync(TestTimeouts.Default);
+        var lateWrite = await Record.ExceptionAsync(() => AsyncTestHelpers.WaitUntilAsync(
+            () => charger.IsConnected || charger.ChargerStatus != WallboxChargerStatus.Charging, timeout: TimeSpan.FromMilliseconds(500)));
+
+        // Assert
+        Assert.IsType<TimeoutException>(lateWrite);
+        Assert.False(charger.IsConnected);
+        Assert.Equal(ServiceStatus.Stopped, charger.Status);
+        Assert.Null(charger.StatusMessage);
+        Assert.False(charger.PauseCharging_IsEnabled);
+    }
+
     private static WallboxCharger CreateWithoutClient(StubHandler handler) =>
         new(new StubHttpClientFactory(handler), NullLogger<WallboxCharger>.Instance)
         {

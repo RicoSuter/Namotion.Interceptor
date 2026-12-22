@@ -47,7 +47,8 @@ public partial class WallboxCharger : BackgroundService,
     //   inputs and can show a value of neither the former nor the new status. Every write of an input writes them again (WriteCombinedStates).
     // - Every await on the path of a caller uses ConfigureAwait(false), because the caller can block its context until the operation completes.
     // - A command does not wait for its status to be applied, because a write can wait for a lock that the observer that waits for the command
-    //   holds. The drain that the command starts on the thread pool may still write after the service stopped.
+    //   holds. The drain that the command starts on the thread pool can apply its status after the service stopped, so WriteStatus drops a
+    //   status that arrives after the final write of the service (_isStopped).
     // - The first request takes the serial number, and the instance serves only that number: it cannot show another charger without values of
     //   the former one, so a new number creates it again (RecreateOnChange), and OnSerialNumberChanging refuses a change after the first
     //   request. The hook and the first request decide under _serialNumberLock, so that the hook sees the request and throws, or the request
@@ -77,6 +78,9 @@ public partial class WallboxCharger : BackgroundService,
 
     // Whether the shown values come from a status, which a command requires. Written by the state writes.
     private volatile bool _hasAnswered;
+
+    // State writes only. Set by the final write of the service and cleared when it starts again.
+    private bool _isStopped;
 
     // Configuration
 
@@ -523,6 +527,7 @@ public partial class WallboxCharger : BackgroundService,
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        _stateWrites.Post(() => _isStopped = false);
         while (!stoppingToken.IsCancellationRequested)
         {
             if (string.IsNullOrEmpty(SerialNumber) || string.IsNullOrEmpty(Email) || string.IsNullOrEmpty(Password))
@@ -581,6 +586,7 @@ public partial class WallboxCharger : BackgroundService,
         _client = null;
         _stateWrites.Post(() =>
         {
+            _isStopped = true;
             WriteDisconnected();
             Status = ServiceStatus.Stopped;
             StatusMessage = null;
@@ -807,6 +813,13 @@ public partial class WallboxCharger : BackgroundService,
             if (SerialNumber != serialNumber)
             {
                 SerialNumber = serialNumber;
+            }
+
+            // The status of a command that completed after the service stopped: the charger stays disconnected with its last values.
+            if (_isStopped)
+            {
+                applied?.SetResult((null, null));
+                return;
             }
 
             _hasAnswered = true;
