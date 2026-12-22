@@ -187,7 +187,7 @@ public class JsonQueryTests
         Assert.True(JsonQuery.TryParse(text, aggregate, out var query, out var parseError), parseError);
 
         using var document = JsonDocument.Parse(json);
-        var success = query.TryEvaluate(document.RootElement, dataType, out var value, out var error);
-        return (success, value, error);
+        var result = query.Evaluate(document.RootElement, dataType);
+        return (result.Error is null, result.Value, result.Error);
     }
 }

@@ -208,18 +208,16 @@ internal sealed class JsonDictionary
         for (var index = 0; index < values.Length; index++)
         {
             var itemEntry = ItemEntries[index];
-            if (itemEntry.Query.TryEvaluate(element, itemEntry.DataType, out var value, out var error))
-            {
-                values[index] = value is null ? JsonEntryResult.Empty : new JsonEntryResult(value, null);
-            }
-            else
+            var result = itemEntry.Query.Evaluate(element, itemEntry.DataType);
+            if (result.Error is { } error)
             {
                 itemErrors ??= new (string? First, int Count)[ItemEntries.Length];
                 ref var itemEntryErrors = ref itemErrors[index];
                 itemEntryErrors.First ??= error;
                 itemEntryErrors.Count++;
-                values[index] = new JsonEntryResult(null, error);
             }
+
+            values[index] = result;
         }
 
         return ImmutableCollectionsMarshal.AsImmutableArray(values);

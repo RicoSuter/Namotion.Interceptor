@@ -28,8 +28,7 @@ internal sealed class JsonEntry(PropertyReference property, string path, string 
     public string? Error => _result.Error;
 
     /// <summary>Evaluates the query on the document, without keeping the result. Can be called from any thread.</summary>
-    public JsonEntryResult Evaluate(JsonElement document) =>
-        query.TryEvaluate(document, dataType, out var value, out var error) ? new JsonEntryResult(value, null) : new JsonEntryResult(null, error);
+    public JsonEntryResult Evaluate(JsonElement document) => query.Evaluate(document, dataType);
 
     /// <summary>
     /// Keeps the result as the current one, without publishing it. Returns whether the value changed, which says nothing

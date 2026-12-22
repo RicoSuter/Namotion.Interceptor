@@ -329,7 +329,8 @@ public class JsonDictionaryTests
         Create();
         Assert.True(JsonQuery.TryParse("$.snr", null, out var query, out _));
         using var text = JsonDocument.Parse("""{"snr":"x"}""");
-        Assert.False(query.TryEvaluate(text.RootElement, VirtualDataType.Number, out _, out var error));
+        var error = query.Evaluate(text.RootElement, VirtualDataType.Number).Error;
+        Assert.NotNull(error);
 
         // Act
         Answer("""{"channels":[{"id":1,"snr":"x"},{"id":2,"snr":3},{"id":15,"snr":"x"}]}""");
