@@ -14,12 +14,12 @@ internal sealed class WallboxSessionEnergyReader(TimeProvider timeProvider)
     private DateTimeOffset _lastRead = DateTimeOffset.MinValue;
 
     /// <summary>
-    /// Gets the energy of all finished sessions of the charger, or <c>null</c> when they were read less than 30 minutes ago or
-    /// <paramref name="canRequest"/>, which is called before each request, returned false. Throws when a request fails or the read is canceled.
+    /// Gets the energy of all finished sessions of the charger, or <c>null</c> when they were read less than 30 minutes ago. Throws when a
+    /// request fails or the read is canceled.
     /// <paramref name="hasRunningSession"/> tells whether a session can run at the time of the read, true also when that is unknown.
     /// </summary>
     public async Task<decimal?> ReadAsync(
-        WallboxClient client, ChargerConfiguration configuration, bool hasRunningSession, Func<bool> canRequest, CancellationToken cancellationToken)
+        WallboxClient client, ChargerConfiguration configuration, bool hasRunningSession, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
         if (now <= _lastRead.AddMinutes(30))
@@ -32,11 +32,6 @@ internal sealed class WallboxSessionEnergyReader(TimeProvider timeProvider)
             if (_yearlyEnergy.TryGetValue(year, out var stored) && stored.IsComplete)
             {
                 continue;
-            }
-
-            if (!canRequest())
-            {
-                return null;
             }
 
             // A year read before it ended lacks the sessions that started after the read, so it is read once more over its whole range. The

@@ -282,19 +282,27 @@ public class WallboxChargerStateWriteTests
     [Fact]
     public async Task WhenAStatusIsAppliedAndCleared_ThenLastUpdatedIsWrittenLastAndClearedFirst()
     {
-        // Arrange
+        // Arrange: the second status fails at the write of the model, so that its values are cleared.
         var (charger, _) = TestCharger.Create(() => Task.FromResult("""{"status_id":194}"""));
+        var modelWrite = PropertyWriteHook.Attach(charger, nameof(WallboxCharger.Model));
         var changes = new List<string?>();
+        var isClearing = false;
         charger.PropertyChanged += (_, change) => changes.Add(change.PropertyName);
 
         // Act
         await charger.PollAsync(CancellationToken.None);
         var changesOfTheStatus = changes.ToArray();
-        changes.Clear();
-        charger.SerialNumber = "670000";
-        var changesOfTheClear = changes.Where(propertyName => propertyName != nameof(WallboxCharger.SerialNumber)).ToArray();
+        modelWrite.RunAfterNextWrite(() =>
+        {
+            changes.Clear();
+            isClearing = true;
+            throw new InvalidOperationException("Write failed.");
+        });
+        await Record.ExceptionAsync(() => charger.PollAsync(CancellationToken.None));
+        var changesOfTheClear = changes.ToArray();
 
         // Assert
+        Assert.True(isClearing);
         Assert.Contains(nameof(WallboxCharger.TotalConsumedEnergy), changesOfTheStatus);
         Assert.Equal(nameof(WallboxCharger.LastUpdated), changesOfTheStatus.Last());
         Assert.Contains(nameof(WallboxCharger.TotalConsumedEnergy), changesOfTheClear);
