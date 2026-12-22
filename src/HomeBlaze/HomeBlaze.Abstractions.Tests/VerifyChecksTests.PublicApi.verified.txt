@@ -472,10 +472,10 @@ namespace HomeBlaze.Abstractions.Devices.Energy
     public enum VehicleChargerControlStatus
     {
         Available = 0,
-        SelfControlled = 1,
-        Locked = 2,
-        Updating = 3,
-        Error = 4,
+        SelfControlled = 100,
+        Locked = 200,
+        Updating = 300,
+        Error = 400,
     }
 }
 namespace HomeBlaze.Abstractions.Devices.Light
