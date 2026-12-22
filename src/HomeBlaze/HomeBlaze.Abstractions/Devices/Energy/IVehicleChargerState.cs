@@ -8,12 +8,12 @@ namespace HomeBlaze.Abstractions.Devices.Energy;
 /// State interface for electric vehicle chargers.
 /// </summary>
 /// <remarks>
-/// The <see cref="ILastUpdatedProvider.LastUpdated"/> of a charger, which every <see cref="IVehicleCharger"/> has, is no later than the time at which the
-/// shown state was valid. It is written after the values and cleared before them, so read it first.
+/// The <see cref="ILastUpdatedProvider.LastUpdated"/> of a charger, which every charger state has, also one that takes no commands, is no later than the
+/// time at which the shown state was valid. It is written after the values and cleared before them, so read it first.
 /// </remarks>
 [SubjectAbstraction]
 [Description("Electric vehicle charger state with charge level, power and phases, and whether charging is paused and the charger can follow commands.")]
-public interface IVehicleChargerState : IChargingState
+public interface IVehicleChargerState : IChargingState, ILastUpdatedProvider
 {
     /// <summary>
     /// The current charge level of the connected vehicle (0..1), or null when unknown.

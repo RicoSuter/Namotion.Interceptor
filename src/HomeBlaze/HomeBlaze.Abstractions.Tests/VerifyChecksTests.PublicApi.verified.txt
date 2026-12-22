@@ -455,7 +455,7 @@ namespace HomeBlaze.Abstractions.Devices.Energy
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Electric vehicle charger state with charge level, power and phases, and whether c" +
         "harging is paused and the charger can follow commands.")]
-    public interface IVehicleChargerState : HomeBlaze.Abstractions.Devices.Energy.IChargingState
+    public interface IVehicleChargerState : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.Energy.IChargingState
     {
         [HomeBlaze.Abstractions.Attributes.State(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         decimal? ChargeLevel { get; }
