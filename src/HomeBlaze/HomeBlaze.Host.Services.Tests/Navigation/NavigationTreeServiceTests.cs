@@ -656,7 +656,7 @@ public class NavigationTreeServiceTests : IDisposable
     }
 
     [Fact]
-    public void WhenTheFirstBuildOverlapsAStructureChange_ThenGetTreeReturnsTheEmptyTreeUntilTheNextBuild()
+    public void WhenTheFirstBuildOverlapsAStructureChange_ThenGetTreeReturnsItsTreeAndTheNextBuildPublishesTheChange()
     {
         // Arrange
         var other = CreateFolder(new());
@@ -671,11 +671,15 @@ public class NavigationTreeServiceTests : IDisposable
 
         // Act
         var first = service.GetTree(root);
+        var publishCountAfterFirstBuild = service.PublishCount;
         AdvancePastNextBuild();
 
         // Assert
-        Assert.Same(NavigationTree.Empty, first);
+        Assert.Same(root, first.Root);
+        Assert.Equal(["/Page"], first.Items.Select(node => node.Item.Path));
+        Assert.Equal(1, publishCountAfterFirstBuild);
         Assert.Equal(2, service.BuildCount);
+        Assert.Equal(2, service.PublishCount);
         Assert.Equal(["/Other", "/Page"], service.GetTree(root).Items.Select(node => node.Item.Path).Order());
     }
 

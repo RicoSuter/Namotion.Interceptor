@@ -125,8 +125,9 @@ public sealed partial class NavigationTreeService : IDisposable
     /// <summary>
     /// Gets the tree of <paramref name="root"/>, which the service follows for its lifetime from the first call on. A
     /// render that reads it renders again when a new tree is published. The first call builds the tree on the calling
-    /// thread. Returns <see cref="NavigationTree.Empty"/> until a build of the root is published; after the service is
-    /// disposed, the last tree. Does not throw for the root it follows.
+    /// thread and publishes it, also when a structure change overlapped it. Returns <see cref="NavigationTree.Empty"/>
+    /// until a build of the root is published; after the service is disposed, the last tree. Does not throw for the
+    /// root it follows.
     /// </summary>
     /// <exception cref="InvalidOperationException"><paramref name="root"/> is not the root of the first call.</exception>
     public NavigationTree GetTree(IInterceptorSubject root)
@@ -151,7 +152,7 @@ public sealed partial class NavigationTreeService : IDisposable
 
                 _root = root;
                 _isBuildRequired = true;
-                Build();
+                Build(isFirstBuild: true);
             }
             else if (!ReferenceEquals(_root, root))
             {
@@ -203,7 +204,7 @@ public sealed partial class NavigationTreeService : IDisposable
                 return;
             }
 
-            Build();
+            Build(isFirstBuild: false);
         }
     }
 
@@ -235,8 +236,8 @@ public sealed partial class NavigationTreeService : IDisposable
     // A seqlock reader of the registry's structure version (docs/registry.md): a build that started on an odd version,
     // or after which the version differs, may have seen part of a structure change. It schedules the next build with
     // the normal timing, which shows the change, and publishes nothing unless it is the last of MaximumTornBuilds in a
-    // row.
-    private void Build()
+    // row, or the first build, whose tree is still better than an empty one while the graph loads.
+    private void Build(bool isFirstBuild)
     {
         // A full fence before the generation is read: a change whose increment this read misses arms the timer again.
         Interlocked.Exchange(ref _isScheduled, 0);
@@ -279,7 +280,7 @@ public sealed partial class NavigationTreeService : IDisposable
             else
             {
                 MarkChanged();
-                if (++_tornBuildCount < MaximumTornBuilds)
+                if (++_tornBuildCount < MaximumTornBuilds && !isFirstBuild)
                 {
                     tree = _tree;
                 }

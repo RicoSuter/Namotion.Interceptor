@@ -37,7 +37,7 @@
         var navBarPage = tree.Items.Select(node => node.Item)
             .FirstOrDefault(i => i is { IsPage: true, Location: NavigationLocation.NavBar });
 
-        // The browser opens when the tree has no page yet, also while its first build has not been published.
+        // The browser opens when the tree has no page.
         return navBarPage?.PageUrl ?? "/browser";
     }
 }
