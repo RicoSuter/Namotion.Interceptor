@@ -155,6 +155,20 @@ public class JsonQueryTests
     }
 
     [Theory]
+    [InlineData("$.channels[*].id")]
+    [InlineData("$.channels[0].snr")]
+    public void WhenTheAggregateIsNotKnown_ThenParsingFails(string text)
+    {
+        // Act
+        var success = JsonQuery.TryParse(text, (VirtualAggregate)99, out var query, out var error);
+
+        // Assert
+        Assert.False(success);
+        Assert.Null(query);
+        Assert.Equal("The aggregate 99 is not known.", error);
+    }
+
+    [Theory]
     [InlineData("", "The query is empty.")]
     [InlineData("  ", "The query is empty.")]
     [InlineData("channels", "$")]

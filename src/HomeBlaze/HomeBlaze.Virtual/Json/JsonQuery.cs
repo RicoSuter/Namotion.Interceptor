@@ -20,8 +20,8 @@ internal sealed class JsonQuery
     public JsonPath Path { get; }
 
     /// <summary>
-    /// Parses the query. False when the text is not in the JSONPath subset, or when there is an aggregate and the
-    /// path selects at most one value.
+    /// Parses the query. False when the text is not in the JSONPath subset, when the aggregate is not a defined
+    /// <see cref="VirtualAggregate"/>, or when there is an aggregate and the path selects at most one value.
     /// </summary>
     public static bool TryParse(
         string text,
@@ -30,6 +30,12 @@ internal sealed class JsonQuery
         [NotNullWhen(false)] out string? error)
     {
         query = null;
+
+        if (aggregate is { } value && !Enum.IsDefined(value))
+        {
+            error = $"The aggregate {value} is not known.";
+            return false;
+        }
 
         if (string.IsNullOrWhiteSpace(text))
         {

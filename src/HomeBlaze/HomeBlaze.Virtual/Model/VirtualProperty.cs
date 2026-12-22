@@ -4,7 +4,8 @@ namespace HomeBlaze.Virtual.Model;
 
 /// <summary>
 /// An entry of the properties of a virtual subject: an expression property with <see cref="Expression"/>, a binding
-/// property with <see cref="Path"/>, or a nested subject with <see cref="Properties"/>, exactly one of them.
+/// property with <see cref="Path"/>, a JSON property with <see cref="Json"/>, or a nested subject with
+/// <see cref="Properties"/>, exactly one of them.
 /// </summary>
 public sealed record VirtualProperty
 {
@@ -16,7 +17,25 @@ public sealed record VirtualProperty
     [Configuration]
     public string? Path { get; init; }
 
-    /// <summary>The type of the value of an expression or binding property.</summary>
+    /// <summary>
+    /// The JSONPath query of a read-only property that takes its value from the JSON answer of <see cref="Source"/>; only
+    /// an HTTP subject has such entries.
+    /// </summary>
+    [Configuration]
+    public string? Json { get; init; }
+
+    /// <summary>The name of the source whose answer a JSON entry queries; only a JSON entry has one.</summary>
+    [Configuration]
+    public string? Source { get; init; }
+
+    /// <summary>
+    /// How a JSON entry combines the several values its query selects; null when the query selects at most one value.
+    /// Only a JSON entry has one, and <see cref="VirtualAggregate.Count"/> needs the data type <see cref="VirtualDataType.Number"/>.
+    /// </summary>
+    [Configuration]
+    public VirtualAggregate? Aggregate { get; init; }
+
+    /// <summary>The type of the value of an expression, binding or JSON property.</summary>
     [Configuration]
     public VirtualDataType? DataType { get; init; }
 
@@ -24,7 +43,7 @@ public sealed record VirtualProperty
     [Configuration]
     public VirtualState? State { get; init; }
 
-    /// <summary>The registry attributes of an expression or binding property, by name.</summary>
+    /// <summary>The registry attributes of the property, by name; a nested subject has none.</summary>
     [Configuration]
     public IReadOnlyDictionary<string, VirtualProperty>? Attributes { get; init; }
 
