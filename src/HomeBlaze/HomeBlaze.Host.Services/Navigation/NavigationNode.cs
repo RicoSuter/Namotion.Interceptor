@@ -21,7 +21,8 @@ public sealed class NavigationNode
 
     /// <summary>
     /// Gets the nodes below the item when it is a folder, in navigation order. Empty for a folder whose own entry is still
-    /// being built when the walk reaches it again, as in a cycle; a subject has the same children wherever it appears.
+    /// being built when the walk reaches it again, as in a cycle; otherwise a subject has the same children wherever it
+    /// appears.
     /// </summary>
     public ImmutableArray<NavigationNode> Children { get; }
 }

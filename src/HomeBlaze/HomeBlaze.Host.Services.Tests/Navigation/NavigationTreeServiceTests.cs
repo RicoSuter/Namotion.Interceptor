@@ -4,6 +4,7 @@ using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Components.Abstractions.Pages;
 using HomeBlaze.Host.Services.Navigation;
+using HomeBlaze.Host.Services.Navigation.Building;
 using HomeBlaze.Host.Services.Tests.Navigation.Models;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
@@ -731,6 +732,119 @@ public class NavigationTreeServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenOnlyATitleChanges_ThenTheGraphIsNotWalkedAgain()
+    {
+        // Arrange
+        var page = new NavigationTestNamedPage(_context) { Name = "Agent" };
+        var root = CreateFolder(new() { ["Agent"] = page, ["Device"] = new NavigationTestDevice(_context) });
+        var service = CreateService(root);
+        var before = service.GetTree(root);
+        var structureBuildCount = service.StructureBuildCount;
+
+        // Act
+        page.Name = "Renamed";
+        AdvancePastNextBuild();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root) != before);
+        Assert.Equal(1, structureBuildCount);
+        Assert.Equal(1, service.StructureBuildCount);
+        Assert.Equal(2, service.BuildCount);
+        Assert.Equal("Renamed", Assert.Single(service.GetTree(root).Items).Item.Title);
+    }
+
+    [Fact]
+    public async Task WhenALocationChangesToTheTopBar_ThenSidebarFlagsAndTopBarFollowWithoutWalkingTheGraph()
+    {
+        // Arrange
+        var page = new NavigationTestPage(_context);
+        var property = AddMetadata(page, """{ "location": "NavBar" }""");
+        var root = CreateFolder(new() { ["Docs"] = CreateFolder(new() { ["Page.md"] = page }) });
+        var service = CreateService(root);
+        var before = service.GetTree(root);
+        var structureBuildCount = service.StructureBuildCount;
+
+        // Act
+        property.SetValue(ParseMetadata("""{ "location": "AppBar" }"""));
+        AdvancePastNextBuild();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root) != before);
+        var after = service.GetTree(root);
+        Assert.Equal(structureBuildCount, service.StructureBuildCount);
+        Assert.True(Assert.Single(before.Items).Item.HasNavigationBarPages);
+        Assert.Empty(before.AppBarItems);
+        var docs = Assert.Single(after.Items);
+        Assert.True(docs.Item.IsFolder);
+        Assert.False(docs.Item.HasNavigationBarPages);
+        Assert.Equal(NavigationLocation.AppBar, Assert.Single(docs.Children).Item.Location);
+        Assert.Same(page, Assert.Single(after.AppBarItems).Subject);
+    }
+
+    [Fact]
+    public async Task WhenChildOrderChanges_ThenNodesAreReorderedWithoutWalkingTheGraph()
+    {
+        // Arrange
+        var folder = CreateFolder(new()
+        {
+            ["a.md"] = new NavigationTestPage(_context),
+            ["b.md"] = new NavigationTestPage(_context)
+        });
+        var root = CreateFolder(new() { ["Docs"] = folder });
+        var service = CreateService(root);
+        var before = service.GetTree(root);
+        var structureBuildCount = service.StructureBuildCount;
+
+        // Act
+        folder.ChildOrder = ["b.md", "a.md"];
+        AdvancePastNextBuild();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root) != before);
+        var children = Assert.Single(service.GetTree(root).Items).Children;
+        Assert.Equal(structureBuildCount, service.StructureBuildCount);
+        Assert.Equal(["/Docs/b.md", "/Docs/a.md"], children.Select(node => node.Item.Path));
+        Assert.Same(Assert.Single(before.Items).Children[0], children[1]);
+    }
+
+    [Fact]
+    public async Task WhenABuildOverlapsAStructureChange_ThenTheStructureIsWalkedAgainNextTime()
+    {
+        // Arrange
+        var page = new NavigationTestNamedPage(_context) { Name = "Before" };
+        var root = CreateFolder(new() { ["Page"] = page });
+        var service = CreateService(root);
+        service.GetTree(root);
+
+        // The build of the title change keeps the structure and blocks in the title of the page.
+        var (entered, gate) = BlockNextTitleRead(page);
+        page.Name = "After";
+        var build = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(AdvancePastNextBuild);
+        await entered.WaitAsync(TestTimeouts.Default);
+        var structureBuildCountInTheBuild = service.StructureBuildCount;
+
+        // Act
+        root.Children = new Dictionary<string, IInterceptorSubject>(root.Children) { ["Added.md"] = new NavigationTestPage(_context) };
+        gate.SetResult();
+        await build.WaitAsync(TestTimeouts.Default);
+        AdvancePastNextBuild();
+        var tree = service.GetTree(root);
+        var structureBuildCount = service.StructureBuildCount;
+        page.Name = "Again";
+        AdvancePastNextBuild();
+
+        // Assert
+        Assert.Equal(1, structureBuildCountInTheBuild);
+        Assert.Equal(2, structureBuildCount);
+        Assert.Equal(["/Added.md", "/Page"], tree.Items.Select(node => node.Item.Path).Order());
+        Assert.Equal("After", tree.Items.Single(node => node.Item.Path == "/Page").Item.Title);
+
+        // The build that follows keeps the structure walked after the change.
+        Assert.Equal(4, service.BuildCount);
+        Assert.Equal(2, service.StructureBuildCount);
+    }
+
+    [Fact]
     public void WhenTheStructureChangesDuringEveryBuild_ThenEveryBuildPublishesAndTheTreeSettlesOnceTheChangesStop()
     {
         // Arrange
@@ -1060,8 +1174,9 @@ public class NavigationTreeServiceTests : IDisposable
         await reader.WaitAsync(TestTimeouts.Default);
 
         // Assert
-        var expected = Describe(
-            new NavigationTreeBuilder(_componentRegistry, _pathResolver, NullLogger.Instance).Build(root, NavigationTree.Empty));
+        var freshBuilder = new NavigationTreeBuilder(_componentRegistry, _pathResolver, NullLogger.Instance);
+        var expected = Describe(freshBuilder.Build(
+            root, NavigationTree.Empty, _pathResolver.PathsVersion, _context.GetService<ISubjectRegistry>().StructureVersion));
         await AsyncTestHelpers.WaitUntilAsync(
             () => Describe(service.GetTree(root)) == expected,
             () => $"Expected:\n{expected}\nActual:\n{Describe(service.GetTree(root))}");
