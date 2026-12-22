@@ -27,14 +27,14 @@ public class WallboxSessionEnergyReaderTests
         // Arrange: the last read of 2026 is before the session that starts at 23:50.
         var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 31, 23, 40, 0, TimeSpan.Zero));
         var ranges = new ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)>();
-        var client = CreateClient(ranges);
+        var client = CreateClient(ranges, Sessions);
         var reader = new WallboxSessionEnergyReader(timeProvider);
-        var totalBeforeNewYear = await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, CancellationToken.None);
+        var totalBeforeNewYear = await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, hasRunningSession: false, CancellationToken.None);
         var readsBeforeNewYear = ranges.Count;
 
         // Act
         timeProvider.Advance(TimeSpan.FromMinutes(40));
-        var total = await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, CancellationToken.None);
+        var total = await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, hasRunningSession: false, CancellationToken.None);
 
         // Assert
         Assert.Equal(3000m, totalBeforeNewYear);
@@ -53,16 +53,16 @@ public class WallboxSessionEnergyReaderTests
         // Arrange
         var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 31, 23, 40, 0, TimeSpan.Zero));
         var ranges = new ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)>();
-        var client = CreateClient(ranges);
+        var client = CreateClient(ranges, Sessions);
         var reader = new WallboxSessionEnergyReader(timeProvider);
-        await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, CancellationToken.None);
+        await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, hasRunningSession: false, CancellationToken.None);
         timeProvider.Advance(TimeSpan.FromMinutes(40));
-        await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, CancellationToken.None);
+        await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, hasRunningSession: false, CancellationToken.None);
         var readsAfterNewYear = ranges.Count;
 
         // Act
         timeProvider.Advance(TimeSpan.FromMinutes(31));
-        var total = await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, CancellationToken.None);
+        var total = await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, hasRunningSession: false, CancellationToken.None);
 
         // Assert
         Assert.Equal(
@@ -71,7 +71,47 @@ public class WallboxSessionEnergyReaderTests
         Assert.Equal(3800m, total);
     }
 
-    private static WallboxClient CreateClient(ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)> ranges)
+    [Fact]
+    public async Task WhenASessionRunsAcrossNewYear_ThenTheFormerYearIsReadAgainUntilNoSessionRuns()
+    {
+        // Arrange: the session that starts at 23:50 runs past midnight, and the cloud lists it only once it finished.
+        var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 31, 23, 40, 0, TimeSpan.Zero));
+        var ranges = new ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)>();
+        var sessions = new ConcurrentQueue<(DateTimeOffset Start, decimal Energy)>(Sessions.Take(2));
+        var client = CreateClient(ranges, sessions);
+        var reader = new WallboxSessionEnergyReader(timeProvider);
+        await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, hasRunningSession: false, CancellationToken.None);
+        var readsBeforeNewYear = ranges.Count;
+
+        // Act
+        timeProvider.Advance(TimeSpan.FromMinutes(40));
+        var totalAfterNewYear = await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, hasRunningSession: true, CancellationToken.None);
+        timeProvider.Advance(TimeSpan.FromMinutes(31));
+        var totalWhileRunning = await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, hasRunningSession: true, CancellationToken.None);
+
+        sessions.Enqueue(Sessions[2]);
+        timeProvider.Advance(TimeSpan.FromMinutes(31));
+        var totalAfterSession = await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, hasRunningSession: false, CancellationToken.None);
+
+        timeProvider.Advance(TimeSpan.FromMinutes(31));
+        var total = await reader.ReadAsync(client, TestCharger.SerialNumber, Configuration, hasRunningSession: false, CancellationToken.None);
+
+        // Assert
+        var formerYear = (new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var currentYearStart = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        Assert.Equal((3000m, 3000m, 3500m, 3500m), (totalAfterNewYear, totalWhileRunning, totalAfterSession, total));
+        Assert.Equal(
+            [
+                (currentYearStart, currentYearStart.AddMinutes(20)), formerYear,
+                (currentYearStart, currentYearStart.AddMinutes(51)), formerYear,
+                (currentYearStart, currentYearStart.AddMinutes(82)), formerYear,
+                (currentYearStart, currentYearStart.AddMinutes(113))
+            ],
+            ranges.Skip(readsBeforeNewYear));
+    }
+
+    private static WallboxClient CreateClient(
+        ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)> ranges, IEnumerable<(DateTimeOffset Start, decimal Energy)> sessions)
     {
         var signIn = TestCharger.SignIn;
         return TestCharger.CreateClient(new StubHandler(string (request) =>
@@ -86,7 +126,7 @@ public class WallboxSessionEnergyReaderTests
             var end = ReadFilter(filters, "lt");
             ranges.Enqueue((start, end));
 
-            var energies = Sessions
+            var energies = sessions
                 .Where(session => session.Start >= start && session.Start < end)
                 .Select(session => "{\"attributes\":{\"energy\":" + session.Energy.ToString(CultureInfo.InvariantCulture) + "}}");
             return "{\"data\":[" + string.Join(",", energies) + "]}";
