@@ -1003,13 +1003,24 @@ public class HostedServiceHandlerTests
         await HostingTestHost.RunAsync(async context =>
         {
             var person = new Person(context);
-            var instance = new TrackedBackgroundService();
+
+            // Held, so the start is still running when the canceled wait begins: a wait on a start that
+            // already completed returns it without looking at the token.
+            var releaseStart = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var instance = new TrackedBackgroundService { StartHold = () => releaseStart.Task };
             using var cancellation = new CancellationTokenSource();
             await cancellation.CancelAsync();
 
             // Act
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => person.AttachHostedServiceAsync(() => instance, cancellation.Token));
+            try
+            {
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                    () => person.AttachHostedServiceAsync(() => instance, cancellation.Token));
+            }
+            finally
+            {
+                releaseStart.TrySetResult();
+            }
 
             // Assert - waits for Current rather than for IsStarted, which the instance sets before its
             // StartAsync returns, while the handler records Current only afterwards.

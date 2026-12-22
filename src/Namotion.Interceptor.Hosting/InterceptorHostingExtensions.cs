@@ -83,7 +83,7 @@ public static class InterceptorHostingExtensions
             // Released rather than only untracked, unlike an explicit detach, and the stop is enqueued
             // rather than awaited: docs/design/hosting-service-ownership.md#a-faulted-awaited-attach-releases-instead.
             RemoveAttachment(subject, attachment);
-            _ = MarkDetachedAndEnqueueStop(subject, attachment.Slot, handler, CancellationToken.None);
+            _ = MarkDetachedAndEnqueueStop(subject, attachment.Slot, handler, out _, CancellationToken.None);
             attachment.Slot.ReleaseOwnership(handler);
 
             // Captured rather than rethrown: the fault was raised on the transition thread, and a plain
@@ -184,32 +184,42 @@ public static class InterceptorHostingExtensions
             return false;
         }
 
+        var slot = attachment.GetSlot();
+        stop = MarkDetachedAndEnqueueStop(subject, slot, handler, out var stoppingHandler, cancellationToken);
+
         if (openGate)
         {
-            handler?.OpenGate();
+            stoppingHandler?.OpenGate();
         }
-
-        var slot = attachment.GetSlot();
-        stop = MarkDetachedAndEnqueueStop(subject, slot, handler, cancellationToken);
 
         // Untracked without releasing, and before a caller awaits the stop so a canceled wait cannot skip it:
         // docs/design/hosting-service-ownership.md#an-explicit-detach-untracks-the-slot-for-the-drain-without-releasing-ownership.
-        handler?.UntrackForDrain(slot);
+        stoppingHandler?.UntrackForDrain(slot);
         return true;
     }
 
     /// <summary>
     /// Marks the slot of an attachment already removed from the subject detached and enqueues its
-    /// stop. Returns the stop, or null without a handler.
+    /// stop on <paramref name="stoppingHandler"/>, the slot's owner or else <paramref name="handler"/>.
+    /// Returns the stop, or null without either.
     /// </summary>
     private static Task? MarkDetachedAndEnqueueStop(
-        IInterceptorSubject subject, HostedServiceSlot slot, HostedServiceHandler? handler, CancellationToken cancellationToken)
+        IInterceptorSubject subject,
+        HostedServiceSlot slot,
+        HostedServiceHandler? handler,
+        out HostedServiceHandler? stoppingHandler,
+        CancellationToken cancellationToken)
     {
         // Marked before the stop is enqueued, and that order is the whole guard: an attach that has
         // published this attachment but not yet enqueued its start either reads the mark and enqueues
         // nothing, or enqueues ahead of the stop below, which then stops and disposes what it created.
         slot.MarkDetached();
-        return handler?.EnqueueAttachmentStop(subject, slot, cancellationToken);
+
+        // The owner rather than the caller's lookup: a subject that entered a hosting graph after that
+        // lookup had this attachment started by that graph's handler, and only it can stop it. Read after
+        // the mark, which refuses every later take, so no owner the read misses can still appear.
+        stoppingHandler = slot.Owner ?? handler;
+        return stoppingHandler?.EnqueueAttachmentStop(subject, slot, cancellationToken);
     }
 
     /// <summary>

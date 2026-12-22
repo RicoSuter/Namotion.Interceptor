@@ -26,6 +26,9 @@ public sealed class TrackedBackgroundService : IHostedService, IAsyncDisposable
 
     public bool IsStopped { get; private set; }
 
+    /// <summary>Awaited inside <see cref="StartAsync"/>, before the instance reports itself started.</summary>
+    public Func<Task>? StartHold { get; init; }
+
     /// <summary>
     /// Awaited inside <see cref="StopAsync"/>. Lets a test hold the instance mid stop and read what the
     /// attachment reports while it is still being torn down.
@@ -36,9 +39,14 @@ public sealed class TrackedBackgroundService : IHostedService, IAsyncDisposable
 
     public int DisposeCount => Volatile.Read(ref _disposeCount);
 
-    public Task StartAsync(CancellationToken cancellationToken)
+    public async Task StartAsync(CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _startCount);
+
+        if (StartHold is { } hold)
+        {
+            await hold();
+        }
 
         if (ThrowOnStart)
         {
@@ -46,7 +54,6 @@ public sealed class TrackedBackgroundService : IHostedService, IAsyncDisposable
         }
 
         IsStarted = true;
-        return Task.CompletedTask;
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
