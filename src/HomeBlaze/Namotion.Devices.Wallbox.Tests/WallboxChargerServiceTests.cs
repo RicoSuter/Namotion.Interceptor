@@ -62,4 +62,64 @@ public class WallboxChargerServiceTests
         Assert.Equal(TestCharger.SerialNumber, charger.SerialNumber);
         Assert.All(TestCharger.GetRequestsWithoutSignIn(handler), request => Assert.Contains($"/{TestCharger.SerialNumber}", request));
     }
+
+    [Fact]
+    public async Task WhenTheConfigurationChangesWhileTheServiceRuns_ThenANewClientSignsIn()
+    {
+        // Arrange: the polling interval is long, so that only the applied configuration starts the next read.
+        var statusReads = 0;
+        var (charger, handler) = TestCharger.Create(() =>
+        {
+            Interlocked.Increment(ref statusReads);
+            return Task.FromResult("""{"status_id":194}""");
+        });
+        using var service = charger;
+        charger.Email = "user@example.com";
+        charger.Password = "password";
+        charger.PollingInterval = TimeSpan.FromHours(1);
+        await charger.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.Status == ServiceStatus.Running && charger.LastUpdated is not null);
+
+        // Act
+        charger.Password = "new-password";
+        await charger.ApplyConfigurationAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref statusReads) == 2);
+        await charger.StopAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(2, CountSignIns(handler));
+    }
+
+    [Fact]
+    public async Task WhenAPollOfThePollingLoopFails_ThenTheServiceSendsNoRequestUntilTheRetryIntervalHasPassedOrTheConfigurationChanges()
+    {
+        // Arrange: the first status read succeeds and every later one fails.
+        var statusReads = 0;
+        var (charger, handler) = TestCharger.Create(() => Interlocked.Increment(ref statusReads) == 1
+            ? Task.FromResult("""{"status_id":194}""")
+            : Task.FromException<string>(new HttpRequestException("No route to host.")));
+        using var service = charger;
+        charger.Email = "user@example.com";
+        charger.Password = "password";
+        charger.PollingInterval = TimeSpan.FromMilliseconds(1);
+        charger.RetryInterval = TimeSpan.FromHours(1);
+        await charger.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref statusReads) >= 2 && charger.Status == ServiceStatus.Error);
+
+        // Act: a retry would follow at once.
+        var retry = await Record.ExceptionAsync(() => AsyncTestHelpers.WaitUntilAsync(
+            () => Volatile.Read(ref statusReads) > 2 || CountSignIns(handler) > 1, timeout: TimeSpan.FromMilliseconds(500)));
+        var failedStatus = (charger.Status, charger.IsConnected);
+        charger.Password = "new-password";
+        await charger.ApplyConfigurationAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => CountSignIns(handler) == 2 && Volatile.Read(ref statusReads) == 3);
+        await charger.StopAsync(CancellationToken.None);
+
+        // Assert
+        Assert.IsType<TimeoutException>(retry);
+        Assert.Equal((ServiceStatus.Error, false), failedStatus);
+    }
+
+    private static int CountSignIns(StubHandler handler) =>
+        handler.Requests.Count(request => request.Contains(TestCharger.SignInUrl, StringComparison.Ordinal));
 }

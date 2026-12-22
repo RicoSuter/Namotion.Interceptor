@@ -16,7 +16,7 @@ The Wallbox integration supports Pulsar MAX, Pulsar Plus, Commander 2, Quasar, a
 | `Password` | string | "" | Account password (stored encrypted) |
 | `SerialNumber` | string | "" | Charger serial number; fixed once the first request of the charger starts, and can be set in the edit dialog while it is empty (see [Serial number change](#serial-number-change)) |
 | `PollingInterval` | TimeSpan | 90 seconds | API polling interval (min 60s recommended) |
-| `RetryInterval` | TimeSpan | 60 seconds | Delay after connection error |
+| `RetryInterval` | TimeSpan | 60 seconds | Wait after a failed connection or status read before the next attempt; a change of the configuration ends the wait |
 
 ## Operations
 

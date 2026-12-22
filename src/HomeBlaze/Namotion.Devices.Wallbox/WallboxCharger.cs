@@ -543,7 +543,8 @@ public partial class WallboxCharger : BackgroundService,
             {
                 PostServiceStatus(ServiceStatus.Starting, "Connecting...");
 
-                _client = new WallboxClient(_httpClientFactory, Email, Password);
+                // Kept across retries, so that a retry uses the sign-in of this client. A configuration change sets it to null.
+                _client ??= new WallboxClient(_httpClientFactory, Email, Password);
                 await PollAsync(stoppingToken);
 
                 _stateWrites.Post(() => Status = ServiceStatus.Running);
@@ -559,7 +560,10 @@ public partial class WallboxCharger : BackgroundService,
                 // The poll or the polling loop has queued the failure.
                 _logger.LogError(exception, "Wallbox {SerialNumber} connection failed", SerialNumber);
 
-                await Task.Delay(RetryInterval, stoppingToken);
+                if (await _configChangedSignal.WaitAsync(RetryInterval, stoppingToken))
+                {
+                    ResetConnection();
+                }
             }
         }
 
@@ -581,6 +585,18 @@ public partial class WallboxCharger : BackgroundService,
         StatusMessage = message;
     }
 
+    // After a configuration change, so that the next poll creates a client with the new credentials and reads the sessions again.
+    private void ResetConnection()
+    {
+        _client = null;
+        _sessionEnergyReader.Reset();
+        _stateWrites.Post(() =>
+        {
+            _sessionEnergy = null;
+            TotalConsumedEnergy = null;
+        });
+    }
+
     // Starts with the wait, because the caller has just polled.
     private async Task RunPollingLoopAsync(CancellationToken stoppingToken)
     {
@@ -591,13 +607,7 @@ public partial class WallboxCharger : BackgroundService,
                 var signaled = await _configChangedSignal.WaitAsync(PollingInterval, stoppingToken);
                 if (signaled)
                 {
-                    _client = null;
-                    _sessionEnergyReader.Reset();
-                    _stateWrites.Post(() =>
-                    {
-                        _sessionEnergy = null;
-                        TotalConsumedEnergy = null;
-                    });
+                    ResetConnection();
                     return;
                 }
             }
@@ -611,20 +621,8 @@ public partial class WallboxCharger : BackgroundService,
                 throw;
             }
 
-            try
-            {
-                await PollAsync(stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception exception)
-            {
-                // The poll has queued its failure itself.
-                _logger.LogWarning(exception, "Wallbox {SerialNumber} poll failed", SerialNumber);
-                return;
-            }
+            // A failure, which the poll has queued itself, is thrown to the caller, which waits the retry interval before it polls again.
+            await PollAsync(stoppingToken);
         }
     }
 
