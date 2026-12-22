@@ -59,7 +59,7 @@ The values show as soon as the first answer has arrived. Until then the status i
 | `url` | An absolute `http` or `https` URL without a user name or password |
 | `interval` | The time between two reads, counted from the end of a read. From 1 second to 30 days. Left out, it is 1 minute |
 | `json` | A [query](#queries) on the answer of the source |
-| `source` | The name of the source that the query reads. Required with `json`, also with only one source, and not allowed on other entries |
+| `source` | The name of the source that the query reads. Required with `json`, also with only one source, and not allowed on other entries or on the [items of a dictionary](#dictionaries) |
 | `aggregate` | Optional. Combines the values that the query selects; see [Aggregate](#aggregate) |
 | `dataType` | Required. See [Values](#values) |
 
@@ -109,6 +109,48 @@ Without `aggregate`, a query has to select at most one value. No value gives no 
 
 **A missing array is not an empty one.** When the value that the first wildcard or filter applies to is missing, `null` or neither an array nor an object, the entry has no value, so a device that stops sending a list does not record 0. An empty array gives a `Count` and `Sum` of 0. Items that lack the queried field are skipped, so `$.channels[*].power` with `Sum` gives 0 when no item has a `power`. This differs from RFC 9535, which does not tell a missing array from an empty one.
 
+## Dictionaries
+
+A dictionary turns the items of a JSON array into one nested subject each, keyed by a value of the item, such as one subject per channel of a cable modem. Every item gets the same entries, configured once under `items`:
+
+```json
+{
+  "properties": {
+    "Downstream": {
+      "properties": {
+        "Channels": {
+          "json": "$.downstream.channels[*]",
+          "source": "downstream",
+          "key": "$.channelId",
+          "items": {
+            "FrequencyHz": { "json": "$.frequency", "dataType": "Number" },
+            "Frequency": { "expression": "./FrequencyHz / 1000000", "dataType": "Number", "state": { "title": "Frequency", "unit": "Megahertz" } },
+            "Snr": { "json": "$.snr", "dataType": "Number", "state": { "title": "SNR (dB)" } }
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+| Setting | Meaning |
+|---|---|
+| `json` | A [query](#queries) that selects the items, with a wildcard such as `[*]` or a filter. A filter such as `$.downstream.channels[?@.channelType == 'ofdm']` selects only some of them |
+| `source` | The name of the source that the query reads |
+| `key` | A query on an item that selects one text or number, such as `$.channelId`, where `$` is the item. A number becomes its invariant text, `1` and not `1.0` |
+| `items` | The entries of every item, at least one: JSON entries without `source`, whose query reads the item, and expressions, where `./` is the subject of the item and `../` the subject that holds the dictionary |
+
+The values of an item have paths such as `Downstream/Channels[1]/Snr`, which always means the item with the key 1, so its history stays with it.
+
+- **Each answer sets the items.** A new key adds a subject, a missing key removes it, and the others stay with their history.
+- **The items are ordered by key**, whatever order the answer has: keys that are numbers by their value (1, 2, 10), then the other keys ordinally.
+- **An item is skipped** when its key is missing, is not text or a number, is a number too large to be exact, or has other characters than letters, digits, `_`, `-`, `.` and `:` (or is empty, `.` or `..`), when an earlier item has the same key, and after the first 500 items. The status counts them, such as `Downstream/Channels: 2 items without a usable key`.
+- **A missing array is not an empty one.** A failed read keeps the items and empties their values. So does an answer in which the first wildcard or filter of the query finds no array or object, and the status says why: `Downstream/Channels: The query finds no array.` An empty array removes all items.
+- **An error of an item entry is shown once** for all items, such as `Downstream/Channels[*]/Snr: The text is not a number. ... (2 items)`.
+
+Dictionaries are allowed in HTTP subjects only, also in their nested subjects. A dictionary has no `aggregate`, data type, state or attributes, but an item entry can have an `aggregate`. The `items` have no bindings, nested subjects or dictionaries.
+
 ## Values
 
 A JSON value is converted to the data type of the entry:
@@ -137,6 +179,7 @@ The status describes the reads of all sources.
 | All sources failed | Error | No | Each source with its reason |
 | A source or an entry is not valid | Error | By the last reads | What is wrong, such as an unknown source name |
 | A result does not fit its data type or cannot be aggregated | Unchanged | Unchanged | The path of the entry and why |
+| A dictionary finds no array or skips items | Unchanged | Unchanged | The path of the dictionary and why |
 
 The icon is red for an error, yellow when only some sources fail, and neutral otherwise, also while the subject starts. `LastUpdated` is the time of the last successful read of any source.
 
@@ -169,7 +212,7 @@ HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads o
 
 ## Limitations
 
-- **No dictionaries yet.** An array cannot be turned into one subject per item. Add an entry for each item you need, such as `$.channels[0].power`.
+- **Arrays without a key, mapped by position, are not supported yet.** A [dictionary](#dictionaries) needs a key in each item. Add an entry for each item you need, such as `$.channels[0].power`.
 - **No headers, no login, no POST.** An HTTP subject sends a plain GET request, without cookies and without a proxy. A device that needs a login or a header is not supported yet.
 - **No self-signed HTTPS.** A certificate that the system does not trust fails the read with `The connection failed, as it could not be secured.` Use `http` on a trusted network instead.
 - **Only JSON.** Other formats such as XML or HTML are not parsed.
