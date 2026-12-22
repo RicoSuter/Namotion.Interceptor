@@ -609,24 +609,6 @@ public class NavigationTreeBuilderTests
     }
 
     [Fact]
-    public void WhenTheStructureIsInvalidated_ThenTheNextBuildWalksTheGraph()
-    {
-        // Arrange
-        var root = CreateFolder(new() { ["Readme.md"] = new NavigationTestPage(_context) });
-        var builder = CreateBuilder(root);
-        var first = builder.Build(root, NavigationTree.Empty, pathsVersion: 4, structureVersion: 6);
-        root.Children = new(root.Children) { ["Added.md"] = new NavigationTestPage(_context) };
-
-        // Act
-        builder.InvalidateStructure();
-        var second = builder.Build(root, first, pathsVersion: 4, structureVersion: 6);
-
-        // Assert
-        Assert.Equal(2, builder.StructureBuildCount);
-        Assert.Equal(["/Added.md", "/Readme.md"], second.Items.Select(node => node.Item.Path).Order());
-    }
-
-    [Fact]
     public void WhenTheRootChanges_ThenTheGraphOfTheNewRootIsWalked()
     {
         // Arrange

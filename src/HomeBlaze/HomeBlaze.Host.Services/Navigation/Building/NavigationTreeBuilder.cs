@@ -98,9 +98,6 @@ internal sealed class NavigationTreeBuilder
         }
     }
 
-    /// <summary>Drops the structure, so that the next build walks the graph again.</summary>
-    public void InvalidateStructure() => _structure.Invalidate();
-
     // Clears what a build holds, also when it threw, so that only the structure keeps subjects of the graph alive.
     private void Reset()
     {

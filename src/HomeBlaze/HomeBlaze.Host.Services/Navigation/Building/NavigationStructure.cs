@@ -70,16 +70,15 @@ internal sealed class NavigationStructure
     public bool IsCurrent(IInterceptorSubject root, long pathsVersion, long structureVersion)
         => ReferenceEquals(_root, root) && _pathsVersion == pathsVersion && _structureVersion == structureVersion;
 
-    /// <summary>Marks the structure as not current, so that the next build walks the graph again.</summary>
-    public void Invalidate() => _root = null;
-
     /// <summary>
     /// Walks the graph below <paramref name="root"/>. The structure is current afterwards when
     /// <paramref name="structureVersion"/> is even, the version read before the walk.
     /// </summary>
     public void Build(IInterceptorSubject root, long pathsVersion, long structureVersion)
     {
-        Invalidate();
+        // Not current until the walk completes: a walk that throws leaves part of the nodes overwritten, which must not
+        // match the same versions again.
+        _root = null;
         Array.Clear(_nodes, 0, _nodeCount);
         _nodeCount = 0;
         Array.Clear(_children, 0, _childCount);
