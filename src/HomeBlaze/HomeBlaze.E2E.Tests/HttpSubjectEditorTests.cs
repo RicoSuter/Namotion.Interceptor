@@ -150,7 +150,7 @@ public class HttpSubjectEditorTests
     private async Task<string> ReadStoredFileAsync(string name)
     {
         var filePath = _fixture.GetPagePath($"{name}.json");
-        await AsyncTestHelpers.WaitUntilAsync(() => File.Exists(filePath), timeout: TimeSpan.FromSeconds(30), message: "The HTTP subject file was not written");
+        await AsyncTestHelpers.WaitUntilAsync(() => File.Exists(filePath), timeout: TestTimeouts.Default, message: "The HTTP subject file was not written");
         return await _fixture.ReadFileAsync(filePath);
     }
 
@@ -160,7 +160,7 @@ public class HttpSubjectEditorTests
         var root = _fixture.ServerServices.GetRequiredService<RootManager>().Root!;
         await AsyncTestHelpers.WaitUntilAsync(
             () => VirtualExpression.ResolveProperty(resolver, path, root)?.GetValue() is decimal value && value == expected,
-            timeout: TimeSpan.FromSeconds(30),
+            timeout: TestTimeouts.Default,
             message: message);
     }
 }
