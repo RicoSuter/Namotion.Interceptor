@@ -21,7 +21,7 @@ namespace HomeBlaze.Host.Services.Navigation;
 /// and titles or icons computed from state that is not intercepted. When a build runs, and when one that throws is
 /// retried, is described on <see cref="NavigationTreeOptions"/>; a build that throws keeps the previous tree.
 /// </remarks>
-public sealed class NavigationTreeService : IDisposable
+public sealed partial class NavigationTreeService : IDisposable
 {
     private static readonly long MaximumBackOffTicks = TimeSpan.FromSeconds(30).Ticks;
     private static readonly long MaximumDebounceTicks = TimeSpan.FromMinutes(1).Ticks;
@@ -247,6 +247,8 @@ public sealed class NavigationTreeService : IDisposable
 
         var startTicks = GetNowTicks();
         Exception? failure = null;
+        var isTorn = false;
+        var isPublished = false;
         try
         {
             var registry = _root!.Context.TryGetService<ISubjectRegistry>();
@@ -263,7 +265,7 @@ public sealed class NavigationTreeService : IDisposable
 
             // The registry reads of the build complete before the version is read again.
             Interlocked.MemoryBarrier();
-            var isTorn = (structureVersion & 1) != 0 || structureVersion != (registry?.StructureVersion ?? 0);
+            isTorn = (structureVersion & 1) != 0 || structureVersion != (registry?.StructureVersion ?? 0);
 
             _builtGeneration = generation;
             _isBuildRequired = false;
@@ -293,6 +295,7 @@ public sealed class NavigationTreeService : IDisposable
                 _holder.Tree = tree;
                 _tree = tree;
                 Interlocked.Increment(ref _publishCount);
+                isPublished = true;
             }
 
             _backOffTicks = 0;
@@ -305,7 +308,14 @@ public sealed class NavigationTreeService : IDisposable
 
         _lastBuildEndTicks = GetNowTicks();
         _lastBuildDurationTicks = _lastBuildEndTicks - startTicks;
-        if (failure is not null)
+        if (failure is null)
+        {
+            if (_logger.IsEnabled(LogLevel.Debug))
+            {
+                LogBuild(_logger, TimeSpan.FromTicks(_lastBuildDurationTicks), isTorn, isPublished, _subscriptions.Count);
+            }
+        }
+        else
         {
             // The subscriptions stay, so that a change still schedules a build, which waits for the back-off.
             _backOffTicks = _backOffTicks == 0
@@ -393,6 +403,11 @@ public sealed class NavigationTreeService : IDisposable
     }
 
     private long GetNowTicks() => _timeProvider.GetElapsedTime(_startTimestamp).Ticks;
+
+    [LoggerMessage(Level = LogLevel.Debug,
+        Message = "Built the navigation tree in {Duration} (torn: {IsTorn}, published: {IsPublished}, followed properties: {SubscriptionCount}).")]
+    private static partial void LogBuild(
+        ILogger logger, TimeSpan duration, bool isTorn, bool isPublished, int subscriptionCount);
 
     private static long GetTicks(TimeSpan value, long minimumTicks, long maximumTicks, string name)
     {

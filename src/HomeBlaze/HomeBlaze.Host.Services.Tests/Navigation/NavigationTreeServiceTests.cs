@@ -144,6 +144,7 @@ public class NavigationTreeServiceTests : IDisposable
 
         // Assert
         Assert.Equal(1, service.BuildCount);
+        Assert.Equal(1, _logger.DebugCount);
         Assert.Same(first, second);
         Assert.Same(root, first.Root);
         Assert.Equal(["/Page.md"], first.Items.Select(node => node.Item.Path));
@@ -903,10 +904,13 @@ public class NavigationTreeServiceTests : IDisposable
     {
         private int _errorCount;
         private int _warningCount;
+        private int _debugCount;
 
         public int ErrorCount => Volatile.Read(ref _errorCount);
 
         public int WarningCount => Volatile.Read(ref _warningCount);
+
+        public int DebugCount => Volatile.Read(ref _debugCount);
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
@@ -922,6 +926,10 @@ public class NavigationTreeServiceTests : IDisposable
             else if (logLevel == LogLevel.Warning)
             {
                 Interlocked.Increment(ref _warningCount);
+            }
+            else if (logLevel == LogLevel.Debug)
+            {
+                Interlocked.Increment(ref _debugCount);
             }
         }
     }
