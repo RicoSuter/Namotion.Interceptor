@@ -70,6 +70,10 @@ public sealed partial class NavigationTreeService : IDisposable
     private long _firstChangeTicks;
     private long _lastChangeTicks;
 
+    // Written under the build lock and read by renders without it. Set before the readers are told of a failed build and
+    // cleared before they are told of one that succeeded, so that the render that follows sees it.
+    private volatile bool _isFailing;
+
     private volatile bool _isDisposed;
     private int _buildCount;
     private int _publishCount;
@@ -173,9 +177,22 @@ public sealed partial class NavigationTreeService : IDisposable
     /// <summary>
     /// Makes a render that calls this, and <see cref="GetTree"/>, render again after every build, also after one that
     /// publishes no tree and after one that throws, which leaves the last tree to filter. A build follows every change of
-    /// the structure of the graph, on which what a viewer may read depends as well.
+    /// the structure of the graph, on which what a viewer may read depends as well. While builds fail, the render follows
+    /// the structure itself, because the next build can be the longest back-off away.
     /// </summary>
-    internal void TrackBuilds() => _ = _holder.UnpublishedBuildNumber;
+    /// <remarks>
+    /// Call it after <see cref="GetTree"/> and before filtering. When called before, a build that succeeds in between can
+    /// leave the render following the structure until it renders again.
+    /// </remarks>
+    internal void TrackBuilds()
+    {
+        // Before the flag, so that a build that changes the flag after it is read makes the render run again.
+        _ = _holder.UnpublishedBuildNumber;
+        if (_isFailing)
+        {
+            _ = _pathResolver.PathsVersion;
+        }
+    }
 
     /// <summary>
     /// Stops following the graph. A build that runs now completes; no build starts after this returns.
@@ -302,6 +319,7 @@ public sealed partial class NavigationTreeService : IDisposable
                 MarkChanged();
             }
 
+            _isFailing = false;
             if (!ReferenceEquals(tree, _tree))
             {
                 // Outside the recording of the build, so that the service does not follow its own holder. Written
@@ -322,6 +340,7 @@ public sealed partial class NavigationTreeService : IDisposable
         {
             failure = exception;
             _isBuildRequired = true;
+            _isFailing = true;
             NotifyOfFailedBuild();
         }
 

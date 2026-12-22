@@ -57,9 +57,11 @@ public sealed class ViewerNavigation
     public NavigationTree GetTree(IInterceptorSubject root)
     {
         // What the permissions answer depends on the structure of the graph as well, so a render that calls this renders
-        // again after every build, also after one that changes nothing in the shared tree.
+        // again after every build, also after one that changes nothing in the shared tree. Between the read of the tree and
+        // the filter, see TrackBuilds.
+        var sharedTree = _treeService.GetTree(root);
         _treeService.TrackBuilds();
-        var tree = NavigationTreeFilter.Filter(_treeService.GetTree(root), _previous, _permissions, OnCheckFailed);
+        var tree = NavigationTreeFilter.Filter(sharedTree, _previous, _permissions, OnCheckFailed);
         _previous = tree;
         return tree;
     }
