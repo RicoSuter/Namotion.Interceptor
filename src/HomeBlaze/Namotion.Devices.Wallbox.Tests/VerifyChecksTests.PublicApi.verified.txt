@@ -114,14 +114,14 @@ namespace Namotion.Devices.Wallbox
         public string Manufacturer { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=7, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
         [System.ComponentModel.Category("Charging")]
-        public decimal? MaximumAvailableChargingCurrent { get; }
+        public decimal? MaximumChargingCurrentLimit { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=9, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
         [System.ComponentModel.Category("Charging")]
         public decimal? MaximumChargingPower { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=6, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Charging")]
-        public decimal? MinimumAvailableChargingCurrent { get; }
+        public decimal? MinimumChargingCurrentLimit { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=21)]
         public string? Model { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]

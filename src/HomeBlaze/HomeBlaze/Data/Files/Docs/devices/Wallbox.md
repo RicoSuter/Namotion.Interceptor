@@ -61,8 +61,8 @@ Setting the limit does not resume a paused session. The limit is kept in the con
 | `ControlStatus` | - | Whether the charger follows commands: `Available`, `WaitingForPower` (power sharing or power boost leaves nothing), `SelfControlled` (Eco-Smart or a schedule), `Locked`, `Updating` or `Error`; null when unknown, also while the cloud cannot be reached |
 | `ChargingPower` | Watt | Current charging power |
 | `ChargingCurrent` | Ampere | Actual charging current, estimated from the power and the phases of the installation, so a third too low for a vehicle that charges on one phase at a three-phase charger |
-| `MinimumAvailableChargingCurrent` | Ampere | Lowest current that the charger can offer a vehicle, always 6 A |
-| `MaximumAvailableChargingCurrent` | Ampere | Highest current that the installation and the charger allow |
+| `MinimumChargingCurrentLimit` | Ampere | Lowest limit that `Set Charging Current Limit` accepts, the lowest current that the charger can offer a vehicle, always 6 A |
+| `MaximumChargingCurrentLimit` | Ampere | Highest limit that `Set Charging Current Limit` accepts, the highest current that the installation and the charger allow; null while the charger does not report it, and the limit can then be set up to 32 A |
 | `ChargingCurrentLimit` | Ampere | Limit that is set at the charger, the most current that the vehicle may draw; power sharing, Eco-Smart or the ICP limit can offer less |
 | `MaximumChargingPower` | Watt | Hardware maximum power (current × 230 V × phases of the installation) |
 | `ChargingPhases` | - | Always null: the cloud reports the phases of the installation, not those that the vehicle charges on |
@@ -96,7 +96,7 @@ The `Session` child subject describes the current charging session.
 ## Interfaces
 
 - `IVehicleCharger` - EV charger state with the charging phases, and control (pause/resume)
-- `IVehicleChargerCurrentLimitState` - The limits of the charging current
+- `IVehicleChargerCurrentLimitState` - The limit of the charging current and the range in which it can be set
 - `IVehicleChargerCurrentLimitController` - Sets the limit of the charging current
 - `IPowerSensor` - Power and energy consumption
 - `IConnectionState` - Cloud connectivity

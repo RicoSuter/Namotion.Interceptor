@@ -17,9 +17,12 @@ public interface IVehicleChargerCurrentLimitController
     /// <summary>
     /// Sets <see cref="IVehicleChargerCurrentLimitState.ChargingCurrentLimit"/>. It does not resume a paused charger: the limit applies once charging resumes.
     /// </summary>
-    /// <param name="amperes">The current per phase in amperes, from the lowest to the highest one that the charger supports.</param>
+    /// <param name="amperes">
+    /// The current per phase in amperes, from <see cref="IVehicleChargerCurrentLimitState.MinimumChargingCurrentLimit"/> to
+    /// <see cref="IVehicleChargerCurrentLimitState.MaximumChargingCurrentLimit"/>. A current outside this range is refused.
+    /// </param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <exception cref="ArgumentOutOfRangeException">The charger does not support this current, for example because it takes only whole amperes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The current is outside the range, or the charger does not support it, for example because it takes only whole amperes.</exception>
     /// <exception cref="InvalidOperationException">The command was not sent or not confirmed. An unconfirmed command may still take effect.</exception>
     /// <exception cref="OperationCanceledException">The caller canceled. The command may still take effect.</exception>
     [Operation(Title = "Set Charging Current Limit")]

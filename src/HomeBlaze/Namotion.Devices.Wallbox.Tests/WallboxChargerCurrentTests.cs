@@ -38,7 +38,7 @@ public class WallboxChargerCurrentTests
     [InlineData(6, true)]
     [InlineData(32, true)]
     [InlineData(33, false)]
-    public async Task WhenMaximumAvailableCurrentIsUnknown_ThenFrom6To32AmperesAreAccepted(int amperes, bool isAccepted)
+    public async Task WhenTheMaximumChargingCurrentLimitIsUnknown_ThenFrom6To32AmperesAreAccepted(int amperes, bool isAccepted)
     {
         // Arrange: the answered status reports no maximum.
         var (charger, handler) = await CreateAnsweredAsync();

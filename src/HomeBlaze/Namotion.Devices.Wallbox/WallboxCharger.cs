@@ -113,12 +113,12 @@ public partial class WallboxCharger : BackgroundService,
     [Derived]
     [State(Unit = StateUnit.Ampere, Position = 6, IsHistorized = false)]
     [Category("Charging")]
-    public decimal? MinimumAvailableChargingCurrent => 6m;
+    public decimal? MinimumChargingCurrentLimit => 6m;
 
     // max_available_power from the API is actually the hardware max current in amps
     [State(Unit = StateUnit.Ampere, Position = 7)]
     [Category("Charging")]
-    public partial decimal? MaximumAvailableChargingCurrent { get; internal set; }
+    public partial decimal? MaximumChargingCurrentLimit { get; internal set; }
 
     [State(Unit = StateUnit.Ampere, Position = 8)]
     [Category("Charging")]
@@ -252,8 +252,8 @@ public partial class WallboxCharger : BackgroundService,
     [PropertyAttribute("ResumeCharging", KnownAttributes.IsEnabled)]
     public partial bool ResumeCharging_IsEnabled { get; internal set; }
 
-    // The highest current of a charger that does not report its maximum.
-    private const int FallbackHighestChargingCurrent = 32;
+    // The highest limit that a charger accepts while it does not report its maximum.
+    private const int FallbackMaximumChargingCurrentLimit = 32;
 
     // Constructor
 
@@ -279,7 +279,7 @@ public partial class WallboxCharger : BackgroundService,
         IsCharging = null;
         ChargingPower = null;
         ChargingCurrent = null;
-        MaximumAvailableChargingCurrent = null;
+        MaximumChargingCurrentLimit = null;
         ChargingCurrentLimit = null;
         MaximumChargingPower = null;
         IsLocked = null;
@@ -401,11 +401,11 @@ public partial class WallboxCharger : BackgroundService,
 
     public async Task SetChargingCurrentLimitAsync(decimal amperes, CancellationToken cancellationToken)
     {
-        var highestCurrent = MaximumAvailableChargingCurrent ?? FallbackHighestChargingCurrent;
-        if (amperes < MinimumAvailableChargingCurrent || amperes > highestCurrent)
+        var maximumLimit = MaximumChargingCurrentLimit ?? FallbackMaximumChargingCurrentLimit;
+        if (amperes < MinimumChargingCurrentLimit || amperes > maximumLimit)
         {
             throw new ArgumentOutOfRangeException(nameof(amperes), amperes,
-                $"The current must be from {MinimumAvailableChargingCurrent} A to {highestCurrent} A.");
+                $"The current must be from {MinimumChargingCurrentLimit} A to {maximumLimit} A.");
         }
 
         if (amperes != decimal.Truncate(amperes))
@@ -639,7 +639,7 @@ public partial class WallboxCharger : BackgroundService,
                     : 0;
 
         // max_available_power from the API is actually the hardware max current in amps
-        MaximumAvailableChargingCurrent = status?.MaxAvailablePower > 0
+        MaximumChargingCurrentLimit = status?.MaxAvailablePower > 0
             ? status.MaxAvailablePower
             : null;
 

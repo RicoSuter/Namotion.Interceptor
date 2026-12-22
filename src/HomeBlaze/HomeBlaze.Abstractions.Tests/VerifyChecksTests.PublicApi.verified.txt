@@ -436,7 +436,7 @@ namespace HomeBlaze.Abstractions.Devices.Energy
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Reports the limit of the charging current that is set, and the lowest and highest" +
-        " current that the charger can offer.")]
+        " limit that can be set.")]
     public interface IVehicleChargerCurrentLimitState
     {
         [HomeBlaze.Abstractions.Attributes.State(Position=333, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
@@ -444,10 +444,10 @@ namespace HomeBlaze.Abstractions.Devices.Energy
         decimal? ChargingCurrentLimit { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=334, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
         [System.ComponentModel.Category("Charging")]
-        decimal? MaximumAvailableChargingCurrent { get; }
+        decimal? MaximumChargingCurrentLimit { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=335, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
         [System.ComponentModel.Category("Charging")]
-        decimal? MinimumAvailableChargingCurrent { get; }
+        decimal? MinimumChargingCurrentLimit { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Electric vehicle charger state with charge level, power and phases, and whether c" +

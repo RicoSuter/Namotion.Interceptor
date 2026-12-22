@@ -207,7 +207,7 @@ public class WallboxChargerPollTests
 
         // Assert — 16A × 230V × 3 phases = 11040W
         Assert.Equal(11040m, charger.MaximumChargingPower);
-        Assert.Equal(16m, charger.MaximumAvailableChargingCurrent);
+        Assert.Equal(16m, charger.MaximumChargingCurrentLimit);
     }
 
     [Fact]
@@ -222,7 +222,7 @@ public class WallboxChargerPollTests
 
         // Assert
         Assert.Null(charger.MaximumChargingPower);
-        Assert.Equal(16m, charger.MaximumAvailableChargingCurrent);
+        Assert.Equal(16m, charger.MaximumChargingCurrentLimit);
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public class WallboxChargerPollTests
 
         // Assert
         Assert.Null(charger.MaximumChargingPower);
-        Assert.Null(charger.MaximumAvailableChargingCurrent);
+        Assert.Null(charger.MaximumChargingCurrentLimit);
     }
 
     // ChargingCurrentLimit (from config)
