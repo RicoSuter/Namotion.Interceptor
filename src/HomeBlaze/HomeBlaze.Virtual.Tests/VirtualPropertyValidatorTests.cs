@@ -11,6 +11,13 @@ public class VirtualPropertyValidatorTests
 
     private static VirtualProperty Expression(string text) => new() { Expression = text, DataType = VirtualDataType.Number };
 
+    private static VirtualEntries Entries(IReadOnlyDictionary<string, VirtualProperty>? properties) => new(properties, VirtualSubject.EntryRules);
+
+    // Validates the entries of a virtual subject.
+    private static ImmutableArray<VirtualPropertyIssue> Validate(
+        IReadOnlyDictionary<string, VirtualProperty>? properties, string? ownPath = null, IReadOnlyDictionary<string, VirtualEntries>? otherSubjects = null) =>
+        VirtualPropertyValidator.Validate(Entries(properties), ownPath, otherSubjects);
+
     [Fact]
     public void WhenEveryEntryIsValid_ThenThereIsNoIssue()
     {
@@ -26,7 +33,7 @@ public class VirtualPropertyValidatorTests
         };
 
         // Act
-        var issues = VirtualPropertyValidator.Validate(properties, "/Solar");
+        var issues = Validate(properties, "/Solar");
 
         // Assert
         Assert.Empty(issues);
@@ -45,10 +52,10 @@ public class VirtualPropertyValidatorTests
     {
         // Arrange
         var properties = new Dictionary<string, VirtualProperty> { ["Power"] = entry! };
-        var otherSubjects = new Dictionary<string, IReadOnlyDictionary<string, VirtualProperty>?> { ["/Other"] = properties };
+        var otherSubjects = new Dictionary<string, VirtualEntries> { ["/Other"] = Entries(properties) };
 
         // Act
-        var issues = VirtualPropertyValidator.Validate(properties, "/Solar", otherSubjects);
+        var issues = Validate(properties, "/Solar", otherSubjects);
 
         // Assert
         Assert.Equal(new VirtualPropertyIssue(path, "An entry has exactly one of expression, path, json or properties."), Assert.Single(issues));
@@ -61,7 +68,7 @@ public class VirtualPropertyValidatorTests
     public void WhenANameIsNoIdentifier_ThenItIsAnIssue(string name)
     {
         // Act
-        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty> { [name] = Valid });
+        var issues = Validate(new Dictionary<string, VirtualProperty> { [name] = Valid });
 
         // Assert
         Assert.Single(issues);
@@ -77,7 +84,7 @@ public class VirtualPropertyValidatorTests
     public void WhenARootNameIsTakenByTheVirtualSubject_ThenItIsAnIssue(string name)
     {
         // Act
-        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty> { [name] = Valid });
+        var issues = Validate(new Dictionary<string, VirtualProperty> { [name] = Valid });
 
         // Assert
         var issue = Assert.Single(issues);
@@ -95,7 +102,7 @@ public class VirtualPropertyValidatorTests
         };
 
         // Act
-        var issues = VirtualPropertyValidator.Validate(properties);
+        var issues = Validate(properties);
 
         // Assert
         var issue = Assert.Single(issues);
@@ -108,7 +115,7 @@ public class VirtualPropertyValidatorTests
     public void WhenAnEntryIsMalformed_ThenTheIssueSaysWhy(VirtualProperty entry, string message)
     {
         // Act
-        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty> { ["A"] = entry });
+        var issues = Validate(new Dictionary<string, VirtualProperty> { ["A"] = entry });
 
         // Assert
         Assert.Equal(message, Assert.Single(issues).Message);
@@ -129,7 +136,7 @@ public class VirtualPropertyValidatorTests
     public void WhenAnAttributeHoldsProperties_ThenItIsAnIssueAtItsPath()
     {
         // Act
-        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty>
+        var issues = Validate(new Dictionary<string, VirtualProperty>
         {
             ["A"] = Valid with { Attributes = new Dictionary<string, VirtualProperty> { ["Max"] = new() { Properties = new Dictionary<string, VirtualProperty>() } } }
         });
@@ -144,7 +151,7 @@ public class VirtualPropertyValidatorTests
     public void WhenAnExpressionDoesNotParse_ThenTheIssueHasTheMessageOfTheParser()
     {
         // Act
-        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty> { ["A"] = Expression("(1") });
+        var issues = Validate(new Dictionary<string, VirtualProperty> { ["A"] = Expression("(1") });
 
         // Assert
         Assert.Contains("at position", Assert.Single(issues).Message);
@@ -154,7 +161,7 @@ public class VirtualPropertyValidatorTests
     public void WhenAnEntryIsInvalid_ThenItsChildrenAreNotChecked()
     {
         // Act
-        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty>
+        var issues = Validate(new Dictionary<string, VirtualProperty>
         {
             ["1bad"] = new() { Properties = new Dictionary<string, VirtualProperty> { ["2bad"] = Valid } }
         });
@@ -167,7 +174,7 @@ public class VirtualPropertyValidatorTests
     public void WhenSiblingsReadEachOther_ThenBothAreIssues()
     {
         // Act
-        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty> { ["A"] = Expression("B + 1"), ["B"] = Expression("A + 1") });
+        var issues = Validate(new Dictionary<string, VirtualProperty> { ["A"] = Expression("B + 1"), ["B"] = Expression("A + 1") });
 
         // Assert
         Assert.Equal(["A", "B"], issues.Select(issue => issue.Path).Order());
@@ -178,7 +185,7 @@ public class VirtualPropertyValidatorTests
     public void WhenAnEntryReadsItselfThroughTheAbsolutePathOfTheSubject_ThenItIsAnIssue()
     {
         // Act
-        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty> { ["A"] = Expression("/Solar/A + 1") }, "/Solar");
+        var issues = Validate(new Dictionary<string, VirtualProperty> { ["A"] = Expression("/Solar/A + 1") }, "/Solar");
 
         // Assert
         Assert.Equal("A", Assert.Single(issues).Path);
@@ -195,7 +202,7 @@ public class VirtualPropertyValidatorTests
         };
 
         // Act
-        var issues = VirtualPropertyValidator.Validate(properties);
+        var issues = Validate(properties);
 
         // Assert
         Assert.Equal(["B", "Pv/A"], issues.Select(issue => issue.Path).Order());
@@ -216,7 +223,7 @@ public class VirtualPropertyValidatorTests
         };
 
         // Act
-        var issues = VirtualPropertyValidator.Validate(properties, "/Solar");
+        var issues = Validate(properties, "/Solar");
 
         // Assert
         Assert.Equal("Pv/A", Assert.Single(issues).Path);
@@ -228,7 +235,7 @@ public class VirtualPropertyValidatorTests
     public void WhenARelativePathLeavesTheSubjectAndComesBack_ThenTheCycleIsFound(string first, string second, string expected)
     {
         // Act
-        var issues = VirtualPropertyValidator.Validate(
+        var issues = Validate(
             new Dictionary<string, VirtualProperty> { ["A"] = Expression(first), ["B"] = Expression(second) }, "/Solar");
 
         // Assert
@@ -242,7 +249,7 @@ public class VirtualPropertyValidatorTests
     public void WhenAnEntryReadsAPathOutsideTheSubject_ThenItIsNoCycle(string path)
     {
         // Act
-        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty> { ["A"] = Expression(path + " + 1") }, "/Solar");
+        var issues = Validate(new Dictionary<string, VirtualProperty> { ["A"] = Expression(path + " + 1") }, "/Solar");
 
         // Assert
         Assert.Empty(issues);
@@ -252,7 +259,7 @@ public class VirtualPropertyValidatorTests
     public void WhenAnAttributeReadsItself_ThenItIsAnIssue()
     {
         // Act
-        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty>
+        var issues = Validate(new Dictionary<string, VirtualProperty>
         {
             ["A"] = Valid with { Attributes = new Dictionary<string, VirtualProperty> { ["Max"] = Expression("A@Max + 1") } }
         });
@@ -265,7 +272,7 @@ public class VirtualPropertyValidatorTests
     public void WhenAnEntryReadsACycleWithoutBeingPartOfIt_ThenOnlyTheEntriesOfTheCycleAreIssues()
     {
         // Act
-        var issues = VirtualPropertyValidator.Validate(
+        var issues = Validate(
             new Dictionary<string, VirtualProperty> { ["A"] = Expression("B"), ["B"] = Expression("A"), ["C"] = Expression("A") });
 
         // Assert
@@ -276,14 +283,14 @@ public class VirtualPropertyValidatorTests
     public void WhenAnEntryReadsAnotherVirtualSubjectThatReadsIt_ThenTheIssueNamesTheChain()
     {
         // Arrange
-        var otherSubjects = new Dictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>
+        var otherSubjects = new Dictionary<string, VirtualEntries>
         {
-            ["/Second"] = new Dictionary<string, VirtualProperty> { ["B"] = Expression("/Third/C + 1") },
-            ["/Third"] = new Dictionary<string, VirtualProperty> { ["C"] = Expression("/First/A + 1") }
+            ["/Second"] = Entries(new Dictionary<string, VirtualProperty> { ["B"] = Expression("/Third/C + 1") }),
+            ["/Third"] = Entries(new Dictionary<string, VirtualProperty> { ["C"] = Expression("/First/A + 1") })
         };
 
         // Act
-        var issues = VirtualPropertyValidator.Validate(
+        var issues = Validate(
             new Dictionary<string, VirtualProperty> { ["A"] = Expression("/Second/B + 1"), ["Other"] = Valid }, "/First", otherSubjects);
 
         // Assert
@@ -296,9 +303,9 @@ public class VirtualPropertyValidatorTests
     public void WhenABindingReadsAnotherVirtualSubjectThatReadsIt_ThenItIsAnIssue()
     {
         // Arrange
-        var otherSubjects = new Dictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>
+        var otherSubjects = new Dictionary<string, VirtualEntries>
         {
-            ["/Second"] = new Dictionary<string, VirtualProperty> { ["B"] = Expression("../First/Pv/A") }
+            ["/Second"] = Entries(new Dictionary<string, VirtualProperty> { ["B"] = Expression("../First/Pv/A") })
         };
         var properties = new Dictionary<string, VirtualProperty>
         {
@@ -306,7 +313,7 @@ public class VirtualPropertyValidatorTests
         };
 
         // Act
-        var issues = VirtualPropertyValidator.Validate(properties, "/First", otherSubjects);
+        var issues = Validate(properties, "/First", otherSubjects);
 
         // Assert
         var issue = Assert.Single(issues);
@@ -318,13 +325,13 @@ public class VirtualPropertyValidatorTests
     public void WhenAVirtualSubjectInACollectionReadsAnotherThatReadsIt_ThenItIsAnIssue()
     {
         // Arrange
-        var otherSubjects = new Dictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>
+        var otherSubjects = new Dictionary<string, VirtualEntries>
         {
-            ["/Second"] = new Dictionary<string, VirtualProperty> { ["B"] = Expression("/Items[0]/A + 1") }
+            ["/Second"] = Entries(new Dictionary<string, VirtualProperty> { ["B"] = Expression("/Items[0]/A + 1") })
         };
 
         // Act
-        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty> { ["A"] = Expression("/Second/B + 1") }, "/Items[0]", otherSubjects);
+        var issues = Validate(new Dictionary<string, VirtualProperty> { ["A"] = Expression("/Second/B + 1") }, "/Items[0]", otherSubjects);
 
         // Assert
         Assert.Equal("The entry reads itself through /Second/B.", Assert.Single(issues).Message);
@@ -334,16 +341,37 @@ public class VirtualPropertyValidatorTests
     public void WhenAnEntryReadsAnotherVirtualSubjectThatReadsADevice_ThenItIsNoIssue()
     {
         // Arrange
-        var otherSubjects = new Dictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>
+        var otherSubjects = new Dictionary<string, VirtualEntries>
         {
-            ["/Second"] = new Dictionary<string, VirtualProperty> { ["B"] = Expression("/Meter/Power + 1") }
+            ["/Second"] = Entries(new Dictionary<string, VirtualProperty> { ["B"] = Expression("/Meter/Power + 1") })
         };
 
         // Act
-        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty> { ["A"] = Expression("/Second/B + 1") }, "/First", otherSubjects);
+        var issues = Validate(new Dictionary<string, VirtualProperty> { ["A"] = Expression("/Second/B + 1") }, "/First", otherSubjects);
 
         // Assert
         Assert.Empty(issues);
+    }
+
+    [Fact]
+    public void WhenAnotherSubjectHasOtherReservedNames_ThenACycleThroughItIsFound()
+    {
+        // Arrange
+        var checkedRules = new VirtualEntryRules("first subject", ["Power"]);
+        var otherRules = new VirtualEntryRules("second subject", ["Status"]);
+        var otherSubjects = new Dictionary<string, VirtualEntries>
+        {
+            ["/Second"] = new(new Dictionary<string, VirtualProperty> { ["Power"] = Expression("/First/A + 1") }, otherRules)
+        };
+        var entries = new VirtualEntries(new Dictionary<string, VirtualProperty> { ["A"] = Expression("/Second/Power + 1") }, checkedRules);
+
+        // Act
+        var issues = VirtualPropertyValidator.Validate(entries, "/First", otherSubjects);
+
+        // Assert
+        var issue = Assert.Single(issues);
+        Assert.Equal("A", issue.Path);
+        Assert.Equal("The entry reads itself through /Second/Power.", issue.Message);
     }
 
     [Fact]
@@ -388,7 +416,7 @@ public class VirtualPropertyValidatorTests
     public void WhenAJsonEntryIsInAVirtualSubject_ThenItIsAnIssue()
     {
         // Act
-        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty> { ["Power"] = Json() });
+        var issues = Validate(new Dictionary<string, VirtualProperty> { ["Power"] = Json() });
 
         // Assert
         Assert.Equal(new VirtualPropertyIssue("Power", "A virtual subject cannot read JSON; use an HTTP subject."), Assert.Single(issues));
@@ -694,7 +722,7 @@ public class VirtualPropertyValidatorTests
     public void WhenADictionaryIsInAVirtualSubject_ThenItIsAnIssueWithoutKindMessage()
     {
         // Act
-        var issues = VirtualPropertyValidator.Validate(new Dictionary<string, VirtualProperty> { ["Channels"] = Dictionary() });
+        var issues = Validate(new Dictionary<string, VirtualProperty> { ["Channels"] = Dictionary() });
 
         // Assert
         Assert.Equal(new VirtualPropertyIssue("Channels", "A virtual subject cannot have dictionaries; use an HTTP subject."), Assert.Single(issues));

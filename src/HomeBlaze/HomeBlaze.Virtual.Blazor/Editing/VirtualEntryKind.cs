@@ -10,5 +10,8 @@ internal enum VirtualEntryKind
     Expression,
 
     /// <summary>A property that reads and writes another property.</summary>
-    Binding
+    Binding,
+
+    /// <summary>A read-only property that takes its value from the JSON answer of a source of an HTTP subject.</summary>
+    Json
 }

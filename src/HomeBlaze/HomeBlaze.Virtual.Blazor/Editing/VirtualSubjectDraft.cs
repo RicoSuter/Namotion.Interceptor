@@ -4,26 +4,46 @@ using HomeBlaze.Virtual.Validation;
 
 namespace HomeBlaze.Virtual.Blazor.Editing;
 
-/// <summary>An editable copy of the configuration of a virtual subject, applied to it on save.</summary>
+/// <summary>
+/// An editable copy of the title and the entries of a virtual subject, applied to it on save, or of the entries of another
+/// subject type with entries, such as an HTTP subject.
+/// </summary>
 internal sealed class VirtualSubjectDraft
 {
-    private VirtualSubjectDraft(string? title)
+    private readonly VirtualEntryRules _rules;
+
+    private VirtualSubjectDraft(string? title, VirtualEntryRules rules, IReadOnlyList<HttpSourceDraft>? sources)
     {
         Title = title;
+        _rules = rules;
+        Sources = sources;
     }
 
     public string? Title { get; set; }
 
     public List<VirtualEntryDraft> Properties { get; } = [];
 
-    public static VirtualSubjectDraft From(string? title, IReadOnlyDictionary<string, VirtualProperty>? properties)
+    /// <summary>The sources that JSON entries can read, which the owner of the draft edits; null for a subject type without them.</summary>
+    public IReadOnlyList<HttpSourceDraft>? Sources { get; }
+
+    /// <summary>Creates the draft of a virtual subject.</summary>
+    public static VirtualSubjectDraft From(string? title, IReadOnlyDictionary<string, VirtualProperty>? properties) =>
+        From(title, properties, VirtualSubject.EntryRules, sources: null);
+
+    /// <summary>Creates the draft of the entries of a subject type with the given rules.</summary>
+    /// <param name="title">The title of the subject.</param>
+    /// <param name="properties">The entries.</param>
+    /// <param name="rules">The rules of the subject type; their source names are replaced by those of <paramref name="sources"/>.</param>
+    /// <param name="sources">The sources that JSON entries can read, or null for a subject type without them.</param>
+    public static VirtualSubjectDraft From(
+        string? title, IReadOnlyDictionary<string, VirtualProperty>? properties, VirtualEntryRules rules, IReadOnlyList<HttpSourceDraft>? sources)
     {
-        var draft = new VirtualSubjectDraft(title);
+        var draft = new VirtualSubjectDraft(title, rules, sources);
         if (properties is not null)
         {
             foreach (var (name, property) in properties)
             {
-                draft.Properties.Add(VirtualEntryDraft.From(name, property, isAttribute: false, parent: null));
+                draft.Properties.Add(VirtualEntryDraft.From(name, property, isAttribute: false, parent: null, sources));
             }
         }
 
@@ -39,24 +59,33 @@ internal sealed class VirtualSubjectDraft
     public Dictionary<string, VirtualProperty>? ToProperties() => VirtualEntryDraft.ToDictionary(Properties);
 
     /// <summary>Gets the issues of the draft; the parameters are those of <see cref="VirtualPropertyValidator.Validate"/>.</summary>
-    public ImmutableArray<VirtualPropertyIssue> Validate(string? ownPath = null, IReadOnlyDictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>? otherSubjects = null)
+    public ImmutableArray<VirtualPropertyIssue> Validate(string? ownPath = null, IReadOnlyDictionary<string, VirtualEntries>? otherSubjects = null)
     {
         var issues = new List<VirtualPropertyIssue>();
         FindDuplicateNames(Properties, issues);
-        issues.AddRange(VirtualPropertyValidator.Validate(ToProperties(), ownPath, otherSubjects));
+        var rules = Sources is null ? _rules : _rules with { SourceNames = Sources.Select(source => source.Name).ToHashSet(StringComparer.Ordinal) };
+        issues.AddRange(VirtualPropertyValidator.Validate(new VirtualEntries(ToProperties(), rules), ownPath, otherSubjects));
         return [.. issues];
     }
 
-    /// <summary>Adds an expression property to the subject that holds <paramref name="selected"/>, or to the root.</summary>
+    /// <summary>
+    /// Adds a property to the subject that holds <paramref name="selected"/>, or to the root: a JSON entry when there are
+    /// sources, otherwise an expression.
+    /// </summary>
     public VirtualEntryDraft AddProperty(VirtualEntryDraft? selected)
     {
         var owner = FindSubject(selected);
         var siblings = owner?.Properties ?? Properties;
-        var entry = new VirtualEntryDraft(UniqueName(siblings, "Property"), VirtualEntryKind.Expression, isAttribute: false, owner)
+        var entry = new VirtualEntryDraft(UniqueName(siblings.Select(sibling => sibling.Name), "Property"), VirtualEntryKind.Expression, isAttribute: false, owner)
         {
             DataType = VirtualDataType.Number,
             IsState = true
         };
+        if (Sources is { Count: > 0 })
+        {
+            entry.SetKind(VirtualEntryKind.Json, Sources);
+        }
+
         siblings.Add(entry);
         return entry;
     }
@@ -66,7 +95,7 @@ internal sealed class VirtualSubjectDraft
     {
         var owner = FindSubject(selected);
         var siblings = owner?.Properties ?? Properties;
-        var entry = new VirtualEntryDraft(UniqueName(siblings, "Group"), VirtualEntryKind.Subject, isAttribute: false, owner);
+        var entry = new VirtualEntryDraft(UniqueName(siblings.Select(sibling => sibling.Name), "Group"), VirtualEntryKind.Subject, isAttribute: false, owner);
         siblings.Add(entry);
         return entry;
     }
@@ -74,7 +103,7 @@ internal sealed class VirtualSubjectDraft
     /// <summary>Adds a constant attribute to an expression or binding property.</summary>
     public VirtualEntryDraft AddAttribute(VirtualEntryDraft property)
     {
-        var entry = new VirtualEntryDraft(UniqueName(property.Attributes, "Minimum"), VirtualEntryKind.Expression, isAttribute: true, property)
+        var entry = new VirtualEntryDraft(UniqueName(property.Attributes.Select(attribute => attribute.Name), "Minimum"), VirtualEntryKind.Expression, isAttribute: true, property)
         {
             Expression = "0",
             DataType = VirtualDataType.Number
@@ -133,11 +162,13 @@ internal sealed class VirtualSubjectDraft
         return current;
     }
 
-    private static string UniqueName(List<VirtualEntryDraft> siblings, string baseName)
+    /// <summary>Gets the base name, or the base name with the first number from 2 on that no name has.</summary>
+    public static string UniqueName(IEnumerable<string> names, string baseName)
     {
+        var taken = names.ToHashSet(StringComparer.Ordinal);
         var name = baseName;
         var number = 2;
-        while (siblings.Exists(entry => entry.Name == name))
+        while (taken.Contains(name))
         {
             name = baseName + number;
             number++;

@@ -4,7 +4,7 @@ using HomeBlaze.Virtual.Model;
 namespace HomeBlaze.Virtual.Validation;
 
 /// <summary>Checks the sources of an HTTP subject.</summary>
-internal static class HttpSourceValidator
+public static class HttpSourceValidator
 {
     private static readonly TimeSpan MinimumInterval = TimeSpan.FromSeconds(1);
 
@@ -15,7 +15,7 @@ internal static class HttpSourceValidator
     /// Gets the first issue of each invalid source, with the name of the source as <see cref="VirtualPropertyIssue.Path"/>.
     /// A message never contains the URL or a part of it.
     /// </summary>
-    public static ImmutableArray<VirtualPropertyIssue> Validate(IReadOnlyDictionary<string, HttpSource>? sources)
+    internal static ImmutableArray<VirtualPropertyIssue> Validate(IReadOnlyDictionary<string, HttpSource>? sources)
     {
         var issues = ImmutableArray.CreateBuilder<VirtualPropertyIssue>();
         if (sources is null)

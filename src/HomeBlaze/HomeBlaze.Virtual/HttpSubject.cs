@@ -91,8 +91,12 @@ public partial class HttpSubject :
         _ => "Default"
     };
 
-    // Without sources. Not initialized in place: the generated DefaultProperties is initialized after the fields of this file.
-    private static VirtualEntryRules EntryRules => field ??= new("HTTP subject", DefaultProperties.Keys.ToFrozenSet(), FrozenSet<string>.Empty);
+    /// <summary>
+    /// The rules of the entries of an HTTP subject: its declared properties are reserved. Without the names of its sources,
+    /// which each subject adds from its <see cref="Sources"/>.
+    /// </summary>
+    // Not initialized in place: the generated DefaultProperties is initialized after the fields of this file.
+    public static VirtualEntryRules EntryRules => field ??= new("HTTP subject", DefaultProperties.Keys.ToFrozenSet(), FrozenSet<string>.Empty);
 
     VirtualEntries IVirtualEntryOwner.GetEntries() => new(
         Properties,

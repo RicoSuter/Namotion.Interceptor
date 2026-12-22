@@ -1,6 +1,21 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Virtual.Tests")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace HomeBlaze.Virtual.Http
+{
+    public sealed class HttpSourceAnswer
+    {
+        public HttpSourceAnswer(System.Text.Json.JsonElement root) { }
+        public HttpSourceAnswer(string error) { }
+        public string? DisplayText { get; }
+        public string? Error { get; }
+    }
+    public static class HttpSourcePreview
+    {
+        public static System.Threading.Tasks.Task<HomeBlaze.Virtual.Http.HttpSourceAnswer> FetchAsync(HomeBlaze.Virtual.Model.HttpSource source, System.Threading.CancellationToken cancellationToken) { }
+        public static bool TryEvaluate(HomeBlaze.Virtual.Http.HttpSourceAnswer answer, string query, HomeBlaze.Virtual.Model.VirtualAggregate? aggregate, HomeBlaze.Virtual.Model.VirtualDataType dataType, out string text) { }
+    }
+}
 namespace HomeBlaze.Virtual
 {
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("Http")]
@@ -30,6 +45,7 @@ namespace HomeBlaze.Virtual
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Title { get; set; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public static HomeBlaze.Virtual.Validation.VirtualEntryRules EntryRules { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
@@ -58,10 +74,10 @@ namespace HomeBlaze.Virtual
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Title { get; set; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public static HomeBlaze.Virtual.Validation.VirtualEntryRules EntryRules { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
-        public System.Collections.Generic.IReadOnlyDictionary<string, System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Virtual.Model.VirtualProperty>?> GetOtherVirtualSubjects() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
@@ -156,6 +172,23 @@ namespace HomeBlaze.Virtual.Runtime
 }
 namespace HomeBlaze.Virtual.Validation
 {
+    public static class HttpSourceValidator
+    {
+        public static string? Validate(string name, HomeBlaze.Virtual.Model.HttpSource? source) { }
+    }
+    public sealed class VirtualEntries : System.IEquatable<HomeBlaze.Virtual.Validation.VirtualEntries>
+    {
+        public VirtualEntries(System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Virtual.Model.VirtualProperty>? Properties, HomeBlaze.Virtual.Validation.VirtualEntryRules Rules) { }
+        public System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Virtual.Model.VirtualProperty>? Properties { get; init; }
+        public HomeBlaze.Virtual.Validation.VirtualEntryRules Rules { get; init; }
+    }
+    public sealed class VirtualEntryRules : System.IEquatable<HomeBlaze.Virtual.Validation.VirtualEntryRules>
+    {
+        public VirtualEntryRules(string SubjectName, System.Collections.Generic.IReadOnlyCollection<string> ReservedNames, System.Collections.Generic.IReadOnlyCollection<string>? SourceNames = null) { }
+        public System.Collections.Generic.IReadOnlyCollection<string> ReservedNames { get; init; }
+        public System.Collections.Generic.IReadOnlyCollection<string>? SourceNames { get; init; }
+        public string SubjectName { get; init; }
+    }
     public sealed class VirtualPropertyIssue : System.IEquatable<HomeBlaze.Virtual.Validation.VirtualPropertyIssue>
     {
         public VirtualPropertyIssue(string Path, string Message) { }
@@ -164,6 +197,7 @@ namespace HomeBlaze.Virtual.Validation
     }
     public static class VirtualPropertyValidator
     {
-        public static System.Collections.Immutable.ImmutableArray<HomeBlaze.Virtual.Validation.VirtualPropertyIssue> Validate(System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Virtual.Model.VirtualProperty>? properties, string? ownPath = null, System.Collections.Generic.IReadOnlyDictionary<string, System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Virtual.Model.VirtualProperty>?>? otherSubjects = null) { }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Virtual.Validation.VirtualEntries> GetOtherSubjects(Namotion.Interceptor.IInterceptorSubject subject, HomeBlaze.Services.SubjectPathResolver resolver) { }
+        public static System.Collections.Immutable.ImmutableArray<HomeBlaze.Virtual.Validation.VirtualPropertyIssue> Validate(HomeBlaze.Virtual.Validation.VirtualEntries entries, string? ownPath = null, System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Virtual.Validation.VirtualEntries>? otherSubjects = null) { }
     }
 }

@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Virtual.Blazor.Editing;
 using HomeBlaze.Virtual.Model;
+using HomeBlaze.Virtual.Validation;
 
 namespace HomeBlaze.Virtual.Blazor.Tests.Editing;
 
@@ -37,6 +38,30 @@ public class VirtualSubjectDraftTests
         Assert.Equal(VirtualDataType.Number, power.DataType);
         Assert.Equal(new VirtualState { Title = "PV", Unit = StateUnit.Watt, IsCumulative = true }, power.State);
         Assert.Equal("10", power.Attributes!["Maximum"].Expression);
+    }
+
+    [Fact]
+    public void WhenEntriesAreNull_ThenTheDraftHasThemAsEmptyExpressions()
+    {
+        // Arrange
+        var properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Null"] = null!,
+            ["Pv"] = new() { Properties = new Dictionary<string, VirtualProperty> { ["Null"] = null! } },
+            ["Power"] = new()
+            {
+                Expression = "1",
+                DataType = VirtualDataType.Number,
+                Attributes = new Dictionary<string, VirtualProperty> { ["Null"] = null! }
+            }
+        };
+
+        // Act
+        var draft = VirtualSubjectDraft.From("Solar", properties);
+
+        // Assert
+        Assert.All(["Null", "Pv/Null", "Power@Null"], path => Assert.Equal(VirtualEntryKind.Expression, draft.Find(path)!.Kind));
+        Assert.Equal(["Null", "Pv/Null", "Power@Null"], draft.Validate().Select(issue => issue.Path));
     }
 
     [Fact]
@@ -178,9 +203,9 @@ public class VirtualSubjectDraftTests
         {
             ["A"] = new() { Expression = "/Second/B + 1", DataType = VirtualDataType.Number }
         });
-        var otherSubjects = new Dictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>
+        var otherSubjects = new Dictionary<string, VirtualEntries>
         {
-            ["/Second"] = new Dictionary<string, VirtualProperty> { ["B"] = new() { Expression = "/First/A + 1", DataType = VirtualDataType.Number } }
+            ["/Second"] = new VirtualEntries(new Dictionary<string, VirtualProperty> { ["B"] = new() { Expression = "/First/A + 1", DataType = VirtualDataType.Number } }, VirtualSubject.EntryRules)
         };
 
         // Act
@@ -190,5 +215,48 @@ public class VirtualSubjectDraftTests
         var issue = Assert.Single(issues);
         Assert.Equal("A", issue.Path);
         Assert.Equal("The entry reads itself through /Second/B.", issue.Message);
+    }
+
+    [Fact]
+    public void WhenADraftWithAJsonEntryIsConvertedBack_ThenTheEntryIsTheSameAndReportedAsAnIssue()
+    {
+        // Arrange
+        var json = new VirtualProperty
+        {
+            Json = "$.channels[*].power",
+            Source = "meter",
+            Aggregate = VirtualAggregate.Max,
+            DataType = VirtualDataType.Number,
+            State = new VirtualState()
+        };
+        var properties = new Dictionary<string, VirtualProperty> { ["Power"] = json };
+
+        // Act
+        var draft = VirtualSubjectDraft.From("Solar", properties);
+
+        // Assert: a virtual subject cannot read JSON, so Save stays disabled, and the entry is not lost.
+        Assert.Equal(VirtualEntryKind.Json, draft.Find("Power")!.Kind);
+        Assert.Equal(json, draft.ToProperties()!["Power"]);
+        Assert.Contains(draft.Validate(), issue => issue.Path == "Power" && issue.Message == "A virtual subject cannot read JSON; use an HTTP subject.");
+    }
+
+    [Fact]
+    public void WhenAJsonEntryBecomesAnExpressionAndBack_ThenItKeepsItsQuerySourceAndAggregate()
+    {
+        // Arrange
+        var json = new VirtualProperty { Json = "$.channels[*]", Source = "meter", Aggregate = VirtualAggregate.Count, DataType = VirtualDataType.Number };
+        var draft = VirtualSubjectDraft.From(null, new Dictionary<string, VirtualProperty> { ["Power"] = json });
+        var entry = draft.Find("Power")!;
+
+        // Act
+        entry.SetKind(VirtualEntryKind.Expression);
+        var asExpression = draft.ToProperties()!["Power"];
+        entry.SetKind(VirtualEntryKind.Json);
+
+        // Assert
+        Assert.Null(asExpression.Json);
+        Assert.Null(asExpression.Source);
+        Assert.Null(asExpression.Aggregate);
+        Assert.Equal(json, draft.ToProperties()!["Power"]);
     }
 }

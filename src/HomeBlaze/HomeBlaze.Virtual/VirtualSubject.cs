@@ -9,7 +9,6 @@ using HomeBlaze.Virtual.Validation;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
-using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Virtual;
@@ -39,7 +38,7 @@ public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitlePr
 
     /// <summary>The rules of the entries of a virtual subject: its declared properties are reserved, and it has no sources.</summary>
     // Not initialized in place: the generated DefaultProperties is initialized after the fields of this file.
-    internal static VirtualEntryRules EntryRules => field ??= new("virtual subject", DefaultProperties.Keys.ToFrozenSet());
+    public static VirtualEntryRules EntryRules => field ??= new("virtual subject", DefaultProperties.Keys.ToFrozenSet());
 
     /// <summary>The title of the subject.</summary>
     [Configuration]
@@ -63,28 +62,6 @@ public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitlePr
     /// <inheritdoc />
     [Derived]
     public string? IconColor => Status == ServiceStatus.Error ? "Error" : null;
-
-    /// <summary>
-    /// Gets the entries of the other virtual subjects in the graph of this one by their canonical paths, to find cycles
-    /// across virtual subjects with <see cref="VirtualPropertyValidator"/>. Empty while this subject is in no graph.
-    /// </summary>
-    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, VirtualProperty>?> GetOtherVirtualSubjects()
-    {
-        var subjects = new Dictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>(StringComparer.Ordinal);
-        if (((IInterceptorSubject)this).Context.TryGetService<ISubjectRegistry>() is { } registry)
-        {
-            foreach (var subject in registry.KnownSubjects.Keys)
-            {
-                if (subject is VirtualSubject other && !ReferenceEquals(other, this) &&
-                    _runtime.Resolver.GetPath(other, PathStyle.Canonical) is { } path)
-                {
-                    subjects[path] = other.Properties;
-                }
-            }
-        }
-
-        return subjects;
-    }
 
     VirtualEntries IVirtualEntryOwner.GetEntries() => new(Properties, EntryRules);
 

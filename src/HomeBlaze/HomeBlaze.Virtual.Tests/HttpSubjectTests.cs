@@ -5,6 +5,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
 using HomeBlaze.Virtual.Tests.Testing;
+using HomeBlaze.Virtual.Validation;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -411,6 +412,25 @@ public class HttpSubjectTests
         // Assert
         AssertStatus(device, ServiceStatus.Running, true, "Snr: The query finds 2 values; set aggregate to combine them.", "Default");
         Assert.Null(_graph.Read("/Device/Snr"));
+    }
+
+    [Fact]
+    public void WhenAVirtualSubjectAndAnHttpSubjectReadEachOther_ThenTheValidatorFindsTheCycleFromBothSides()
+    {
+        // Arrange
+        var device = AddDevice(Sources(("Meter", Meter)), ("Power", Json("$.power", "Meter")), ("A", Expression("/Virtual/B + Power")));
+        var virtualSubject = _graph.CreateVirtualSubject(new Dictionary<string, VirtualProperty> { ["B"] = Expression("/Device/A + 1") });
+        _graph.Add("Virtual", virtualSubject);
+
+        // Act
+        var deviceIssues = VirtualPropertyValidator.Validate(
+            ((IVirtualEntryOwner)device).GetEntries(), "/Device", VirtualPropertyValidator.GetOtherSubjects(device, _graph.Resolver));
+        var virtualSubjectIssues = VirtualPropertyValidator.Validate(
+            ((IVirtualEntryOwner)virtualSubject).GetEntries(), "/Virtual", VirtualPropertyValidator.GetOtherSubjects(virtualSubject, _graph.Resolver));
+
+        // Assert
+        Assert.Equal(new VirtualPropertyIssue("A", "The entry reads itself through /Virtual/B."), Assert.Single(deviceIssues));
+        Assert.Equal(new VirtualPropertyIssue("B", "The entry reads itself through /Device/A."), Assert.Single(virtualSubjectIssues));
     }
 
     [Fact]

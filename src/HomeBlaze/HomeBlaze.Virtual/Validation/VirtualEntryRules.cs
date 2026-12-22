@@ -4,7 +4,7 @@ namespace HomeBlaze.Virtual.Validation;
 /// <param name="SubjectName">How messages name the subject type, such as "virtual subject".</param>
 /// <param name="ReservedNames">The names of the properties that the subject type declares itself; no entry may have one.</param>
 /// <param name="SourceNames">The names of the sources that JSON entries can read; null when the subject type has no JSON entries.</param>
-internal sealed record VirtualEntryRules(
+public sealed record VirtualEntryRules(
     string SubjectName,
     IReadOnlyCollection<string> ReservedNames,
     IReadOnlyCollection<string>? SourceNames = null);

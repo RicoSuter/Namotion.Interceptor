@@ -198,4 +198,39 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         Assert.False(editor.Instance.IsValid);
         Assert.Contains("reads itself", editor.Find("[data-testid=virtual-errors]").TextContent);
     }
+
+    [Fact]
+    public async Task WhenAPropertyIsSelected_ThenJsonIsNotOffered()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty> { ["A"] = new() { Expression = "1", DataType = VirtualDataType.Number } };
+        var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+
+        // Act
+        await editor.Find("[data-testid=virtual-entry-A] > .mud-treeview-item-content").ClickAsync();
+
+        // Assert
+        Assert.NotEmpty(editor.FindAll("[data-testid=virtual-source]"));
+        Assert.Empty(editor.FindAll("[data-testid=virtual-source-json]"));
+    }
+
+    [Fact]
+    public async Task WhenAnEntryReadsJson_ThenItIsShownWithItsIssueAndKeptAsItIs()
+    {
+        // Arrange
+        var json = new VirtualProperty { Json = "$.power", Source = "meter", DataType = VirtualDataType.Number };
+        var properties = new Dictionary<string, VirtualProperty> { ["Power"] = json };
+        _subject.Properties = properties;
+        var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+
+        // Act
+        await editor.Find("[data-testid=virtual-entry-Power] > .mud-treeview-item-content").ClickAsync();
+        await editor.Find("[data-testid=virtual-title]").InputAsync("Meter");
+
+        // Assert
+        Assert.False(editor.Instance.IsValid);
+        Assert.Contains("A virtual subject cannot read JSON; use an HTTP subject.", editor.Find("[data-testid=virtual-errors]").TextContent);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None)));
+        Assert.Same(properties, _subject.Properties);
+    }
 }

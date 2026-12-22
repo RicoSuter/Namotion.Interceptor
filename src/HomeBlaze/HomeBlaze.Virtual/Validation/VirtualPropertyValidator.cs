@@ -1,12 +1,17 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using HomeBlaze.Abstractions;
+using HomeBlaze.Services;
 using HomeBlaze.Virtual.Dictionaries;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Virtual.Validation;
 
-/// <summary>Checks the properties of a virtual subject; the editor and the runtime use the same rules.</summary>
+/// <summary>Checks the entries of a subject that has virtual properties; the editor and the runtime use the same rules.</summary>
 public static class VirtualPropertyValidator
 {
     private const string CycleMessage = "The entry reads itself through other entries.";
@@ -17,25 +22,48 @@ public static class VirtualPropertyValidator
     private const int MaximumChainLength = 64;
 
     // The editor passes the same dictionary on every keystroke, so its entries are parsed once and released with it.
-    private static readonly ConditionalWeakTable<IReadOnlyDictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>, Dictionary<string, GraphEntry>> OtherSubjectGraphs = [];
+    private static readonly ConditionalWeakTable<IReadOnlyDictionary<string, VirtualEntries>, Dictionary<string, GraphEntry>> OtherSubjectGraphs = [];
 
     /// <summary>
     /// Gets the issues of a tree: each invalid entry, without the entries below it, and each entry that reads itself
     /// through other entries of the same subject or, with <paramref name="ownPath"/> and
-    /// <paramref name="otherSubjects"/>, through entries of other virtual subjects.
+    /// <paramref name="otherSubjects"/>, through entries of other subjects.
     /// </summary>
-    /// <param name="properties">The entries of the virtual subject.</param>
-    /// <param name="ownPath">The canonical path of the virtual subject, to follow absolute paths into it; null when it has none.</param>
-    /// <param name="otherSubjects">The entries of the other virtual subjects by their canonical paths; see <see cref="VirtualSubject.GetOtherVirtualSubjects"/>.</param>
+    /// <param name="entries">The entries of the subject with the rules of its subject type.</param>
+    /// <param name="ownPath">The canonical path of the subject, to follow absolute paths into it; null when it has none.</param>
+    /// <param name="otherSubjects">The entries of the other subjects by their canonical paths; see <see cref="GetOtherSubjects"/>.</param>
     /// <remarks>
     /// The entries of <paramref name="otherSubjects"/> are read on the first call with that dictionary and reused on
     /// later calls with the same instance, so pass a new dictionary instead of changing one that was passed.
     /// </remarks>
     public static ImmutableArray<VirtualPropertyIssue> Validate(
-        IReadOnlyDictionary<string, VirtualProperty>? properties,
+        VirtualEntries entries,
         string? ownPath = null,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>? otherSubjects = null) =>
-        Validate(new VirtualEntries(properties, VirtualSubject.EntryRules), ownPath, otherSubjects, out _);
+        IReadOnlyDictionary<string, VirtualEntries>? otherSubjects = null) =>
+        Validate(entries, ownPath, otherSubjects, out _);
+
+    /// <summary>
+    /// Gets the entries of the other virtual and HTTP subjects in the graph of <paramref name="subject"/> by their
+    /// canonical paths, to find cycles across subjects with <see cref="Validate(VirtualEntries, string?, IReadOnlyDictionary{string, VirtualEntries}?)"/>.
+    /// Empty while the subject is in no graph.
+    /// </summary>
+    public static IReadOnlyDictionary<string, VirtualEntries> GetOtherSubjects(IInterceptorSubject subject, SubjectPathResolver resolver)
+    {
+        var subjects = new Dictionary<string, VirtualEntries>(StringComparer.Ordinal);
+        if (subject.Context.TryGetService<ISubjectRegistry>() is { } registry)
+        {
+            foreach (var known in registry.KnownSubjects.Keys)
+            {
+                if (known is IVirtualEntryOwner other && !ReferenceEquals(other, subject) &&
+                    resolver.GetPath(other, PathStyle.Canonical) is { } path)
+                {
+                    subjects[path] = other.GetEntries();
+                }
+            }
+        }
+
+        return subjects;
+    }
 
     /// <summary>
     /// Gets the issues of a tree and the paths of the entries to skip. An entry whose name is no identifier is not among
@@ -43,7 +71,7 @@ public static class VirtualPropertyValidator
     /// </summary>
     internal static ImmutableArray<VirtualPropertyIssue> Validate(
         VirtualEntries entries, string? ownPath,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>? otherSubjects, out ImmutableHashSet<string> rejected)
+        IReadOnlyDictionary<string, VirtualEntries>? otherSubjects, out ImmutableHashSet<string> rejected)
     {
         var findings = new Findings(entries.Rules);
         var issues = findings.Issues;
@@ -167,13 +195,12 @@ public static class VirtualPropertyValidator
         }
     }
 
-    private static Dictionary<string, GraphEntry> CreateOtherSubjectGraph(
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, VirtualProperty>?> otherSubjects)
+    private static Dictionary<string, GraphEntry> CreateOtherSubjectGraph(IReadOnlyDictionary<string, VirtualEntries> otherSubjects)
     {
         var graph = new Dictionary<string, GraphEntry>(StringComparer.Ordinal);
-        foreach (var (subjectPath, properties) in otherSubjects)
+        foreach (var (subjectPath, entries) in otherSubjects)
         {
-            AddEntries(graph, subjectPath, Collect(new VirtualEntries(properties, VirtualSubject.EntryRules)));
+            AddEntries(graph, subjectPath, Collect(entries));
         }
 
         return graph;

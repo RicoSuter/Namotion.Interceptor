@@ -1,0 +1,419 @@
+using System.Text.Json;
+using Bunit;
+using Microsoft.AspNetCore.Components.Web;
+using HomeBlaze.Components.Abstractions.TimeZones;
+using HomeBlaze.Components.Inputs;
+using HomeBlaze.Services;
+using HomeBlaze.Virtual.Http;
+using HomeBlaze.Virtual.Model;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using MudBlazor.Services;
+using Namotion.Interceptor;
+
+namespace HomeBlaze.Virtual.Blazor.Tests;
+
+// Owns the context instead of deriving from it, for the reason given in VirtualSubjectEditComponentTests.
+public class HttpSubjectEditComponentTests : IAsyncLifetime
+{
+    private const string Url = "http://meter.local/status";
+    private const string Answer = """{"meter":{"power":57},"channels":[{"snr":40},{"snr":38}],"note":"<b>bold</b>"}""";
+
+    private readonly BunitContext _context = new();
+    private readonly IRenderedComponent<MudBlazor.MudPopoverProvider> _popovers;
+    private readonly HttpSubject _subject;
+    private readonly List<(HttpSource Source, CancellationToken CancellationToken)> _fetches = [];
+
+    public HttpSubjectEditComponentTests()
+    {
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
+        _context.Services.AddMudServices();
+        _context.Services.AddSingleton(TimeProvider.System);
+        _context.Services.AddScoped<PreviewTicker>();
+        _context.Services.AddScoped<ITimeZoneDisplay, TimeZoneDisplayService>();
+        var resolver = new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null);
+        _context.Services.AddSingleton(resolver);
+        _subject = new HttpSubject(resolver, NullLogger<HttpSubject>.Instance);
+        _popovers = _context.Render<MudBlazor.MudPopoverProvider>();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _context.DisposeAsync().AsTask();
+
+    private IRenderedComponent<HttpSubjectEditComponent> Render(Func<HttpSource, CancellationToken, Task<HttpSourceAnswer>>? fetch = null)
+    {
+        var editor = _context.Render<HttpSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+        editor.Instance.Fetch = (source, cancellationToken) =>
+        {
+            _fetches.Add((source, cancellationToken));
+            return fetch?.Invoke(source, cancellationToken) ?? Task.FromResult(new HttpSourceAnswer(JsonElement.Parse(Answer)));
+        };
+        return editor;
+    }
+
+    private void UseMeter(params (string Name, VirtualProperty Property)[] properties)
+    {
+        _subject.Sources = new Dictionary<string, HttpSource> { ["meter"] = new() { Url = Url } };
+        _subject.Properties = properties.Length == 0 ? null : properties.ToDictionary(entry => entry.Name, entry => entry.Property);
+    }
+
+    private static VirtualProperty Json(string query) => new() { Json = query, Source = "meter", DataType = VirtualDataType.Number, State = new VirtualState() };
+
+    [Fact]
+    public async Task WhenASourceAndAJsonEntryAreAddedAndSaved_ThenTheSubjectReadsThem()
+    {
+        // Arrange
+        var editor = Render();
+
+        // Act
+        await editor.Find("[data-testid=http-add-source]").ClickAsync();
+        await editor.Find("[data-testid=http-source-url]").InputAsync(Url);
+        await editor.Find("[data-testid=virtual-add-property]").ClickAsync();
+        await editor.Find("[data-testid=http-json-query]").InputAsync("$.meter.power");
+        var isValid = editor.Instance.IsValid;
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.True(isValid);
+        Assert.Equal(new HttpSource { Url = Url }, _subject.Sources!["Source"]);
+        var property = _subject.Properties!["Property"];
+        Assert.Equal("$.meter.power", property.Json);
+        Assert.Null(property.Aggregate);
+        Assert.Equal("Source", property.Source);
+        Assert.False(editor.Instance.IsDirty);
+    }
+
+    [Fact]
+    public async Task WhenTheEditorIsSavedWithAnInvalidSource_ThenItThrowsAndShowsTheIssueAndTheSubjectIsUnchanged()
+    {
+        // Arrange
+        UseMeter();
+        var sources = _subject.Sources;
+        var editor = Render();
+        await editor.Find("[data-testid=http-add-source]").ClickAsync();
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None)));
+
+        // Assert
+        Assert.Equal("Fix the errors listed in the editor before saving.", exception.Message);
+        Assert.Same(sources, _subject.Sources);
+        Assert.True(editor.Instance.IsDirty);
+        Assert.Equal("The URL must be an absolute http or https URL.", editor.Find("[data-testid=http-source-issue]").TextContent);
+    }
+
+    [Fact]
+    public async Task WhenASourceIsFetched_ThenItsAnswerIsShownAsText()
+    {
+        // Arrange
+        UseMeter();
+        var editor = Render();
+        await editor.Find("[data-testid=http-source-meter]").ClickAsync();
+
+        // Act
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+
+        // Assert
+        var answer = editor.Find("[data-testid=http-answer]");
+        Assert.Equal("region", answer.GetAttribute("role"));
+        Assert.Equal("Answer of the source", answer.GetAttribute("aria-label"));
+        Assert.Contains("\"note\": \"<b>bold</b>\"", answer.TextContent);
+        Assert.Empty(answer.QuerySelectorAll("b"));
+        Assert.Equal(new HttpSource { Url = Url }, Assert.Single(_fetches).Source);
+    }
+
+    [Fact]
+    public async Task WhenQueriesAreTyped_ThenThePreviewShowsTheValueNoValueOrTheError()
+    {
+        // Arrange
+        UseMeter(("Power", Json("$.meter.power")));
+        var editor = Render();
+        await editor.Find("[data-testid=virtual-entry-Power] > .mud-treeview-item-content").ClickAsync();
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+        var query = editor.Find("[data-testid=http-json-query]");
+
+        // Act
+        var value = editor.Find("[data-testid=http-json-value]").TextContent;
+        await query.InputAsync("$.meter.missing");
+        var missing = editor.Find("[data-testid=http-json-value]").TextContent;
+        await editor.Find("[data-testid=http-json-query]").InputAsync("$.meter.[");
+
+        // Assert
+        Assert.Equal("Value: 57", value);
+        Assert.Equal("Value: No value", missing);
+        Assert.Empty(editor.FindAll("[data-testid=http-json-value]"));
+        HttpSourcePreview.TryEvaluate(new HttpSourceAnswer(JsonElement.Parse(Answer)), "$.meter.[", null, VirtualDataType.Number, out var expected);
+        var error = editor.Find("[data-testid=http-json-error]");
+        Assert.Equal(expected, error.TextContent);
+        Assert.Contains("mud-error-text", error.ClassList);
+    }
+
+    [Fact]
+    public async Task WhenTheFetchFails_ThenItsMessageIsShown()
+    {
+        // Arrange
+        UseMeter();
+        var editor = Render((_, _) => Task.FromResult(new HttpSourceAnswer("The server answered 500.")));
+        await editor.Find("[data-testid=http-source-meter]").ClickAsync();
+
+        // Act
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+
+        // Assert
+        Assert.Equal("The server answered 500.", editor.Find("[aria-live=polite] [data-testid=http-fetch-error]").TextContent);
+        Assert.Empty(editor.FindAll("[data-testid=http-answer]"));
+    }
+
+    [Fact]
+    public async Task WhenTheEditorIsDisposedDuringAFetch_ThenTheFetchIsCanceled()
+    {
+        // Arrange
+        UseMeter();
+        var answer = new TaskCompletionSource<HttpSourceAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var editor = Render((_, _) => answer.Task);
+        await editor.Find("[data-testid=http-source-meter]").ClickAsync();
+        var fetch = editor.Find("[data-testid=http-fetch]").ClickAsync();
+        var cancellationToken = Assert.Single(_fetches).CancellationToken;
+        Assert.Equal("Reading the source", editor.Find("[role=progressbar]").GetAttribute("aria-label"));
+
+        // Act
+        await _context.DisposeComponentsAsync();
+        answer.SetResult(new HttpSourceAnswer(JsonElement.Parse(Answer)));
+        await fetch;
+
+        // Assert
+        Assert.True(cancellationToken.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task WhenASourceIsFetchedAgainDuringAFetch_ThenTheFirstFetchIsCanceledAndOnlyTheSecondAnswerIsShown()
+    {
+        // Arrange
+        UseMeter();
+        var answers = new Queue<TaskCompletionSource<HttpSourceAnswer>>([new(), new()]);
+        var pending = answers.ToArray();
+        var editor = Render((_, _) => answers.Dequeue().Task);
+        await editor.Find("[data-testid=http-source-meter]").ClickAsync();
+        var firstFetch = editor.Find("[data-testid=http-fetch]").ClickAsync();
+
+        // Act
+        var secondFetch = editor.Find("[data-testid=http-fetch]").ClickAsync();
+        await editor.InvokeAsync(() => pending[1].SetResult(new HttpSourceAnswer(JsonElement.Parse("""{"second":2}"""))));
+        await editor.InvokeAsync(() => pending[0].SetResult(new HttpSourceAnswer(JsonElement.Parse("""{"first":1}"""))));
+        await Task.WhenAll(firstFetch, secondFetch);
+
+        // Assert
+        Assert.True(_fetches[0].CancellationToken.IsCancellationRequested);
+        Assert.False(_fetches[1].CancellationToken.IsCancellationRequested);
+        Assert.Contains("second", editor.Find("[data-testid=http-answer]").TextContent);
+    }
+
+    [Fact]
+    public async Task WhenTheUrlOfAFetchedSourceChanges_ThenItsAnswerIsDropped()
+    {
+        // Arrange
+        UseMeter();
+        var editor = Render();
+        await editor.Find("[data-testid=http-source-meter]").ClickAsync();
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+        var wasShown = editor.FindAll("[data-testid=http-answer]").Count == 1;
+
+        // Act
+        await editor.Find("[data-testid=http-source-url]").InputAsync("http://other.local/status");
+
+        // Assert
+        Assert.True(wasShown);
+        Assert.Empty(editor.FindAll("[data-testid=http-answer]"));
+    }
+
+    [Fact]
+    public async Task WhenASourceHasNoUrl_ThenItsIssueIsShownNextToItAndTheEditorIsInvalid()
+    {
+        // Arrange
+        var editor = Render();
+
+        // Act
+        await editor.Find("[data-testid=http-add-source]").ClickAsync();
+
+        // Assert
+        Assert.False(editor.Instance.IsValid);
+        Assert.Equal("The URL must be an absolute http or https URL.", editor.Find("[data-testid=http-source-Source] [data-testid=http-source-issue]").TextContent);
+    }
+
+    [Fact]
+    public async Task WhenAnIntervalIsEntered_ThenItIsSavedInSecondsAndEmptyIsTheDefault()
+    {
+        // Arrange
+        UseMeter();
+        var editor = Render();
+        await editor.Find("[data-testid=http-source-meter]").ClickAsync();
+
+        // Act
+        await editor.Find("[data-testid=http-source-interval]").InputAsync("90");
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+        var interval = _subject.Sources!["meter"].Interval;
+        await editor.Find("[data-testid=http-source-interval]").InputAsync("");
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal(TimeSpan.FromSeconds(90), interval);
+        Assert.Null(_subject.Sources["meter"].Interval);
+    }
+
+    [Fact]
+    public async Task WhenAPropertyOrAnAttributeIsSelected_ThenJsonIsOfferedForThePropertyOnly()
+    {
+        // Arrange
+        var property = Json("$.meter.power") with
+        {
+            Attributes = new Dictionary<string, VirtualProperty> { ["Minimum"] = new() { Expression = "0", DataType = VirtualDataType.Number } }
+        };
+        UseMeter(("Power", property));
+        var editor = Render();
+
+        // Act
+        await editor.Find("[data-testid=virtual-entry-Power] > .mud-treeview-item-content").ClickAsync();
+        var isOfferedForProperty = editor.FindAll("[data-testid=virtual-source-json]").Count == 1;
+        await editor.Find("[data-testid='virtual-entry-Power@Minimum'] > .mud-treeview-item-content").ClickAsync();
+
+        // Assert
+        Assert.True(isOfferedForProperty);
+        Assert.Empty(editor.FindAll("[data-testid=virtual-source-json]"));
+    }
+
+    [Fact]
+    public async Task WhenAUsedSourceIsDeleted_ThenTheEntryReportsItAndTheEditorIsInvalid()
+    {
+        // Arrange
+        UseMeter(("Power", Json("$.meter.power")));
+        var editor = Render();
+        await editor.Find("[data-testid=http-source-meter]").ClickAsync();
+
+        // Act
+        await editor.Find("[data-testid=http-source-delete]").ClickAsync();
+
+        // Assert
+        Assert.False(editor.Instance.IsValid);
+        Assert.Contains("Power: There is no source named meter.", editor.Find("[data-testid=virtual-errors]").TextContent);
+    }
+
+    [Fact]
+    public async Task WhenAnEntryAndThenASourceAreSelected_ThenTheDetailsOfTheSourceAreShown()
+    {
+        // Arrange
+        _subject.Sources = new Dictionary<string, HttpSource> { ["meter"] = new() { Url = Url }, ["modem"] = new() { Url = Url } };
+        _subject.Properties = new Dictionary<string, VirtualProperty> { ["Power"] = Json("$.meter.power") };
+        var editor = Render();
+        await editor.Find("[data-testid=http-source-meter]").ClickAsync();
+        await editor.Find("[data-testid=virtual-entry-Power] > .mud-treeview-item-content").ClickAsync();
+        var isSourceShownWithEntry = editor.FindAll("[data-testid=http-source-detail]").Count == 1;
+
+        // Act
+        await editor.Find("[data-testid=http-source-modem]").ClickAsync();
+
+        // Assert
+        Assert.False(isSourceShownWithEntry);
+        Assert.Equal("modem", editor.Find("[data-testid=http-source-name]").GetAttribute("value"));
+        Assert.Equal("false", editor.Find("[data-testid=http-source-meter]").GetAttribute("aria-selected"));
+        Assert.Equal("true", editor.Find("[data-testid=http-source-modem]").GetAttribute("aria-selected"));
+    }
+
+    [Fact]
+    public async Task WhenASourceAndThenTheRootAreSelected_ThenTheDetailsOfTheRootAreShown()
+    {
+        // Arrange
+        UseMeter(("Power", Json("$.meter.power")));
+        var editor = Render();
+        await editor.Find("[data-testid=http-source-meter]").ClickAsync();
+
+        // Act
+        await editor.Find("[data-testid=virtual-entry-root] > .mud-treeview-item-content").ClickAsync();
+
+        // Assert
+        Assert.Empty(editor.FindAll("[data-testid=http-source-detail]"));
+        Assert.Contains("become properties of the subject", editor.Find("[data-testid=virtual-root-detail]").TextContent);
+        Assert.Equal("false", editor.Find("[data-testid=http-source-meter]").GetAttribute("aria-selected"));
+    }
+
+    [Fact]
+    public async Task WhenAJsonAttributeIsSelected_ThenItsIssueIsShownWithoutJsonFields()
+    {
+        // Arrange
+        var property = Json("$.meter.power") with
+        {
+            Attributes = new Dictionary<string, VirtualProperty> { ["Maximum"] = Json("$.meter.maximum") with { State = null } }
+        };
+        UseMeter(("Power", property));
+        var editor = Render();
+
+        // Act
+        await editor.Find("[data-testid='virtual-entry-Power@Maximum'] > .mud-treeview-item-content").ClickAsync();
+
+        // Assert
+        Assert.Empty(editor.FindAll("[data-testid=http-json-query]"));
+        Assert.Contains("An attribute cannot be a JSON entry.", editor.Find(".virtual-detail-column").TextContent);
+    }
+
+    [Fact]
+    public async Task WhenASourceHasAnIssue_ThenTheListOfIssuesLinksToIt()
+    {
+        // Arrange
+        _subject.Sources = new Dictionary<string, HttpSource> { ["modem"] = new() { Url = "ftp://modem.local/status" } };
+        var editor = Render();
+        var link = editor.FindAll("[data-testid=virtual-errors] a").Single(element => element.TextContent.StartsWith("Source modem:"));
+        var text = link.TextContent;
+
+        // Act
+        await link.ClickAsync();
+
+        // Assert
+        Assert.Equal("Source modem: The URL must be an absolute http or https URL.", text);
+        Assert.Equal("modem", editor.Find("[data-testid=http-source-name]").GetAttribute("value"));
+    }
+
+    // Opens the select of the aggregate and clicks the choice with the text, as a user does.
+    private async Task ChooseAggregateAsync(IRenderedComponent<HttpSubjectEditComponent> editor, string text)
+    {
+        await editor.Find("[data-testid=virtual-aggregate]").Closest(".mud-select")!.MouseDownAsync(new MouseEventArgs());
+        await _popovers.FindAll(".mud-list-item").Single(item => item.TextContent.Trim() == text).ClickAsync();
+    }
+
+    [Fact]
+    public async Task WhenAnAggregateIsChosen_ThenTheEntrySavesIt()
+    {
+        // Arrange
+        UseMeter(("Snr", Json("$.channels[*].snr")));
+        var editor = Render();
+        await editor.Find("[data-testid=virtual-entry-Snr] > .mud-treeview-item-content").ClickAsync();
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+        var errorWithoutAggregate = editor.Find("[data-testid=http-json-error]").TextContent;
+
+        // Act
+        await ChooseAggregateAsync(editor, "Max");
+        var preview = editor.Find("[data-testid=http-json-value]").TextContent;
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal("The query finds 2 values; set aggregate to combine them.", errorWithoutAggregate);
+        Assert.Equal("Value: 40", preview);
+        Assert.Equal(Json("$.channels[*].snr") with { Aggregate = VirtualAggregate.Max }, _subject.Properties!["Snr"]);
+    }
+
+    [Fact]
+    public async Task WhenTheAggregateIsNone_ThenTheEntrySavesNoAggregate()
+    {
+        // Arrange
+        UseMeter(("Snr", Json("$.channels[*].snr") with { Aggregate = VirtualAggregate.Max }));
+        var editor = Render();
+        await editor.Find("[data-testid=virtual-entry-Snr] > .mud-treeview-item-content").ClickAsync();
+
+        // Act
+        await ChooseAggregateAsync(editor, "None");
+        await editor.Find("[data-testid=http-json-query]").InputAsync("$.channels[0].snr");
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal(Json("$.channels[0].snr"), _subject.Properties!["Snr"]);
+    }
+}
