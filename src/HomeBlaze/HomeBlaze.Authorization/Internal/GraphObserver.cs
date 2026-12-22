@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
@@ -16,8 +17,10 @@ namespace HomeBlaze.Authorization.Internal;
 // and so that the version changes once the registry holds the change. The context has no way to remove a service, so
 // Detach lets go of a disposed service while the observer stays. The root provider is not asked here whether the
 // subject is the root: resolving it can construct services while the lifecycle lock is held, so the service compares
-// it on the thread pool.
+// it on the thread pool. Before the path resolver, whose PathsVersion makes components render again and the navigation
+// build again: what they then ask about the graph must not be answered for the version before the change.
 [RunsAfter(typeof(SubjectRegistry))]
+[RunsBefore(typeof(SubjectPathResolver))]
 internal sealed class GraphObserver(Action rolesChanged, Action parentlessSubjectChanged)
     : ILifecycleHandler, IPropertyLifecycleHandler, IChildIndexHandler
 {

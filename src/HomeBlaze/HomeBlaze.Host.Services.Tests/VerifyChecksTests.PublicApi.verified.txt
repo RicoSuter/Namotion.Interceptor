@@ -1,4 +1,5 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Host.Services.Tests")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace HomeBlaze.Host.Services.Display
 {
@@ -51,12 +52,34 @@ namespace HomeBlaze.Host.Services.Navigation
         public required string Title { get; init; }
         public bool IsPageUrlOf(string baseRelativeUrl) { }
     }
-    public class NavigationItemResolver
+    public sealed class NavigationNode
     {
-        public NavigationItemResolver(HomeBlaze.Services.Components.SubjectComponentRegistry componentRegistry, HomeBlaze.Services.SubjectPathResolver pathResolver, System.TimeProvider timeProvider) { }
-        public System.Collections.Generic.IReadOnlyList<HomeBlaze.Host.Services.Navigation.NavigationItem> GetAppBarItems(Namotion.Interceptor.IInterceptorSubject root, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
-        public System.Collections.Generic.IEnumerable<HomeBlaze.Host.Services.Navigation.NavigationItem> GetChildItems(Namotion.Interceptor.IInterceptorSubject parent, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
-        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Host.Services.Navigation.NavigationItem> GetRecentAppBarItems(Namotion.Interceptor.IInterceptorSubject root, System.TimeSpan maximumAge, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, System.Collections.Immutable.ImmutableArray<HomeBlaze.Host.Services.Navigation.NavigationItem> previous = default) { }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Host.Services.Navigation.NavigationNode> Children { get; }
+        public HomeBlaze.Host.Services.Navigation.NavigationItem Item { get; }
+    }
+    public sealed class NavigationTree
+    {
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Host.Services.Navigation.NavigationItem> AppBarItems { get; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Host.Services.Navigation.NavigationNode> Items { get; }
+        public Namotion.Interceptor.IInterceptorSubject? Root { get; }
+        public static HomeBlaze.Host.Services.Navigation.NavigationTree Empty { get; }
+    }
+    public sealed class NavigationTreeOptions
+    {
+        public NavigationTreeOptions() { }
+        public System.TimeSpan Debounce { get; set; }
+        public System.TimeSpan MaximumDelay { get; set; }
+        public System.TimeSpan MinimumGap { get; set; }
+    }
+    public sealed class NavigationTreeService : System.IDisposable
+    {
+        public NavigationTreeService(HomeBlaze.Services.Components.SubjectComponentRegistry componentRegistry, HomeBlaze.Services.SubjectPathResolver pathResolver, System.TimeProvider timeProvider, HomeBlaze.Host.Services.Navigation.NavigationTreeOptions? options = null, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Host.Services.Navigation.NavigationTreeService>? logger = null) { }
+        public void Dispose() { }
+    }
+    public sealed class ViewerNavigation
+    {
+        public ViewerNavigation(HomeBlaze.Host.Services.Navigation.NavigationTreeService treeService, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Host.Services.Navigation.ViewerNavigation> logger) { }
+        public HomeBlaze.Host.Services.Navigation.NavigationTree GetTree(Namotion.Interceptor.IInterceptorSubject root) { }
     }
 }
 namespace HomeBlaze.Host.Services
