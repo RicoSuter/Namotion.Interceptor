@@ -144,7 +144,7 @@ namespace Namotion.Devices.Wallbox
         public bool ResumeCharging_IsEnabled { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public System.TimeSpan RetryInterval { get; set; }
-        [HomeBlaze.Abstractions.Attributes.Configuration]
+        [HomeBlaze.Abstractions.Attributes.Configuration(RecreateOnChange=true)]
         public string SerialNumber { get; set; }
         [HomeBlaze.Abstractions.Attributes.State]
         public Namotion.Devices.Wallbox.WallboxChargingSession Session { get; }

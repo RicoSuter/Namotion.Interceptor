@@ -45,13 +45,24 @@ public partial class WallboxCharger : BackgroundService,
     // - Every await on the path of a caller uses ConfigureAwait(false), because the caller can block its context until the operation completes.
     // - A command does not wait for its status to be applied, because a write can wait for a lock that the observer that waits for the command
     //   holds. The drain that the command starts on the thread pool may still write after the service stopped.
+    // - The first request takes the serial number, and a change of the number after it retires the instance for good (WriteRetirement): the
+    //   instance cannot show the new charger without values of the former one, so HomeBlaze creates it again (RecreateOnChange). Each request
+    //   compares the stored number under _serialNumberLock right before it is sent, so that nothing reaches the former charger also when the
+    //   write of the number has not reached OnSerialNumberChanged yet, or never does because it failed after the store.
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<WallboxCharger> _logger;
     private readonly SemaphoreSlim _configChangedSignal = new(0, 1);
     private readonly SemaphoreSlim _requestLock = new(1, 1);
     private readonly StateWriteQueue _stateWrites;
-    private readonly ConfiguredChargerTracker _chargerTracker;
+
+    // Guards _requestedSerialNumber and the set of _isRetired, and nothing else is called while it is held.
+    private readonly Lock _serialNumberLock = new();
+
+    // The number that the requests go to, null before the first request.
+    private string? _requestedSerialNumber;
+
+    private volatile bool _isRetired;
 
     private volatile WallboxClient? _client;
 
@@ -59,7 +70,10 @@ public partial class WallboxCharger : BackgroundService,
     private readonly WallboxSessionEnergyReader _sessionEnergyReader = new(TimeProvider.System);
 
     // State writes only.
-    private SessionEnergy? _sessionEnergy;
+    private decimal? _sessionEnergy;
+
+    // Whether the shown values come from a status, which a command requires. Written by the state writes only.
+    private volatile bool _hasAnswered;
 
     // Configuration
 
@@ -72,7 +86,11 @@ public partial class WallboxCharger : BackgroundService,
     [Configuration(IsSecret = true)]
     public partial string Password { get; set; }
 
-    [Configuration]
+    /// <summary>
+    /// Gets or sets the serial number of the charger. A change after the first request to the cloud retires this instance: it clears its values,
+    /// refuses every operation with an <see cref="InvalidOperationException"/> and sends no request anymore.
+    /// </summary>
+    [Configuration(RecreateOnChange = true)]
     public partial string SerialNumber { get; set; }
 
     [Configuration]
@@ -253,6 +271,8 @@ public partial class WallboxCharger : BackgroundService,
     // The highest limit that a charger accepts while it does not report its maximum.
     private const int FallbackMaximumChargingCurrentLimit = 32;
 
+    internal const string RetiredMessage = "The serial number of this charger changed; HomeBlaze creates the charger again with the new number.";
+
     // Constructor
 
     public WallboxCharger(IHttpClientFactory httpClientFactory, ILogger<WallboxCharger> logger)
@@ -260,7 +280,6 @@ public partial class WallboxCharger : BackgroundService,
         _httpClientFactory = httpClientFactory;
         _logger = logger;
         _stateWrites = new StateWriteQueue(logger);
-        _chargerTracker = new ConfiguredChargerTracker(_stateWrites);
 
         Name = string.Empty;
         Email = string.Empty;
@@ -329,38 +348,96 @@ public partial class WallboxCharger : BackgroundService,
     // Reads the status after the command, without waiting until it is applied. Awaited with ConfigureAwait(false) (see the class comment).
     private async Task SendCommandAsync(Func<WallboxClient, string, Task> send, CancellationToken cancellationToken)
     {
-        // The caller can have decided the command for the former charger a moment ago, and cannot know that the number has changed since then.
-        var charger = _chargerTracker.Configured;
-        _chargerTracker.ThrowIfNotAnswered(charger, SerialNumber);
-
-        await RunRequestAsync(async () =>
+        try
         {
-            _chargerTracker.ThrowIfNotAnswered(charger);
+            GetCommandSerialNumber(isRequest: false);
+            await RunRequestAsync(async () =>
+            {
+                var serialNumber = GetCommandSerialNumber(isRequest: true);
 
-            // Not refused while IsConnected is false: it stays false until the next successful poll, also when the cloud is reachable again.
-            var client = _client ?? throw new InvalidOperationException("The charger is not connected.");
-            try
+                // Not refused while IsConnected is false: it stays false until the next successful poll, also when the cloud is reachable again.
+                var client = _client ?? throw new InvalidOperationException("The charger is not connected.");
+                try
+                {
+                    await send(client, serialNumber);
+                }
+                catch (Exception exception) when (
+                    exception is HttpRequestException ||
+                    (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+                {
+                    throw new InvalidOperationException($"The Wallbox cloud did not confirm the command: {exception.Message}", exception);
+                }
+
+                // The command reached the charger, but a retired one sends no further request.
+                if (!TryGetRequestSerialNumber(isRequest: true, out _))
+                {
+                    return;
+                }
+
+                try
+                {
+                    await ReadStatusAsync(client, serialNumber, applied: null, cancellationToken);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    _logger.LogWarning(exception, "Wallbox {SerialNumber} accepted a command, but reading its status afterwards failed", serialNumber);
+                }
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Also after a refusal, which can have queued the retirement.
+            _ = Task.Run(_stateWrites.Drain, CancellationToken.None);
+        }
+    }
+
+    // On the thread of the caller and again under the request lock, where isRequest takes the serial number for the requests at the first one.
+    private string GetCommandSerialNumber(bool isRequest)
+    {
+        if (!TryGetRequestSerialNumber(isRequest, out var serialNumber))
+        {
+            throw new InvalidOperationException(RetiredMessage);
+        }
+
+        if (!_hasAnswered)
+        {
+            throw new InvalidOperationException($"The command was not sent, because the charger {serialNumber} has not answered yet.");
+        }
+
+        return serialNumber;
+    }
+
+    // Returns false once the instance is retired, and retires it when the stored number is not the one that the requests go to. With
+    // isRequest, the first call takes the stored number for the requests.
+    private bool TryGetRequestSerialNumber(bool isRequest, out string serialNumber)
+    {
+        lock (_serialNumberLock)
+        {
+            // The field and not the property, whose read can take the lock of the subject, which the caller can hold.
+            serialNumber = Volatile.Read(ref _SerialNumber);
+            if (_isRetired)
             {
-                await send(client, charger.SerialNumber);
-            }
-            catch (Exception exception) when (
-                exception is HttpRequestException ||
-                (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
-            {
-                throw new InvalidOperationException($"The Wallbox cloud did not confirm the command: {exception.Message}", exception);
+                return false;
             }
 
-            try
+            if (_requestedSerialNumber is null)
             {
-                await ReadStatusAsync(client, charger, applied: null, cancellationToken);
+                _requestedSerialNumber = isRequest ? serialNumber : null;
+                return true;
             }
-            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-            {
-                _logger.LogWarning(exception, "Wallbox {SerialNumber} accepted a command, but reading its status afterwards failed", charger.SerialNumber);
-            }
-        }, cancellationToken).ConfigureAwait(false);
 
-        _ = Task.Run(_stateWrites.Drain, CancellationToken.None);
+            if (_requestedSerialNumber == serialNumber)
+            {
+                return true;
+            }
+
+            _isRetired = true;
+        }
+
+        // Once, by the call that retired the instance. The caller drains.
+        _stateWrites.Enqueue(WriteRetirement);
+        SignalConfigurationChange();
+        return false;
     }
 
     // IVehicleChargerController: title, icon and units of the operations come from the interfaces.
@@ -471,7 +548,8 @@ public partial class WallboxCharger : BackgroundService,
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        while (!stoppingToken.IsCancellationRequested)
+        // A retired charger ends here, also when it waits for missing configuration, because the retirement signals a change of it.
+        while (!stoppingToken.IsCancellationRequested && !_isRetired)
         {
             if (string.IsNullOrEmpty(SerialNumber) || string.IsNullOrEmpty(Email) || string.IsNullOrEmpty(Password))
             {
@@ -494,7 +572,13 @@ public partial class WallboxCharger : BackgroundService,
                 _client = new WallboxClient(_httpClientFactory, Email, Password);
                 await PollAsync(stoppingToken);
 
-                _stateWrites.Post(() => Status = ServiceStatus.Running);
+                _stateWrites.Post(() =>
+                {
+                    if (!_isRetired)
+                    {
+                        Status = ServiceStatus.Running;
+                    }
+                });
 
                 await RunPollingLoopAsync(stoppingToken);
             }
@@ -514,15 +598,24 @@ public partial class WallboxCharger : BackgroundService,
         PostServiceStatus(ServiceStatus.Stopped, null);
     }
 
+    // A retired charger keeps the status that says why.
     private void PostServiceStatus(ServiceStatus status, string? message) => _stateWrites.Post(() =>
     {
-        Status = status;
-        StatusMessage = message;
+        if (!_isRetired)
+        {
+            Status = status;
+            StatusMessage = message;
+        }
     });
 
     private void WriteFailure(string message)
     {
         _stateWrites.ThrowIfNotDraining();
+        if (_isRetired)
+        {
+            return;
+        }
+
         IsConnected = false;
         WriteCombinedStates(WallboxStatusMapper.MapCombinedStates(isConnected: false, ChargerStatus, IsLocked, IsEcoSmartEnabled, IsPluggedIn, IsCharging));
         Status = ServiceStatus.Error;
@@ -577,7 +670,7 @@ public partial class WallboxCharger : BackgroundService,
     }
 
     // For tests only. Applies a status that no request has read, as a state write: on this thread, unless another thread is applying the state
-    // writes. It skips the check of the generation, because no request took a charger whose serial number could have changed since.
+    // writes.
     internal void PostStatus(ChargerStatusResponse? status) => _stateWrites.Post(() => ApplyStatus(status));
 
     // Null means that there is no status, as before the first one: every value is then unknown and the charger is not connected.
@@ -654,12 +747,10 @@ public partial class WallboxCharger : BackgroundService,
         ResumeCharging_IsEnabled = states.IsResumeChargingEnabled;
     }
 
-    // Returns once the status is applied, or dropped because the serial number changed, and throws when reading or applying it failed, after it
-    // has queued the failure.
+    // Returns once the status is applied, or dropped or not requested because the charger is retired, and throws when reading or applying it
+    // failed, after it has queued the failure.
     internal async Task PollAsync(CancellationToken cancellationToken)
     {
-        // Also without a client, so that the values of the former charger are cleared while the service waits for missing configuration.
-        PublishSerialNumber();
         if (_client is not { } client)
         {
             return;
@@ -671,11 +762,15 @@ public partial class WallboxCharger : BackgroundService,
         {
             await RunRequestAsync(async () =>
             {
-                var charger = _chargerTracker.Configured;
-                serialNumber = charger.SerialNumber;
+                if (!TryGetRequestSerialNumber(isRequest: true, out serialNumber))
+                {
+                    applied.SetResult(null);
+                    return;
+                }
+
                 try
                 {
-                    await ReadStatusAsync(client, charger, applied, cancellationToken);
+                    await ReadStatusAsync(client, serialNumber, applied, cancellationToken);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
@@ -705,44 +800,54 @@ public partial class WallboxCharger : BackgroundService,
             throw;
         }
 
-        // Not while the request lock is held, because it can take long and a command must not wait for it.
-        if (status?.ConfigData is { GroupId: > 0, ChargerId: > 0 } configuration)
+        if (status?.ConfigData is not { GroupId: > 0, ChargerId: > 0 } configuration)
         {
-            await ReadSessionEnergyAsync(client, serialNumber, configuration, cancellationToken);
+            return;
         }
+
+        if (!TryGetRequestSerialNumber(isRequest: true, out _))
+        {
+            _stateWrites.Drain();
+            return;
+        }
+
+        // Not while the request lock is held, because it can take long and a command must not wait for it. A read that has started when the
+        // charger is retired still finishes, but its energy is not applied.
+        await ReadSessionEnergyAsync(client, serialNumber, configuration, cancellationToken);
     }
 
     // Under the request lock. Completes applied with the status once it is applied, with null when it is dropped and with the exception when
     // applying it failed.
     private async Task ReadStatusAsync(
-        WallboxClient client, ConfiguredCharger charger, TaskCompletionSource<ChargerStatusResponse?>? applied, CancellationToken cancellationToken)
+        WallboxClient client, string serialNumber, TaskCompletionSource<ChargerStatusResponse?>? applied, CancellationToken cancellationToken)
     {
         var requestedAt = DateTimeOffset.UtcNow;
-        var status = await client.GetChargerStatusAsync(charger.SerialNumber, cancellationToken);
-        _stateWrites.Enqueue(() => WriteStatus(charger, requestedAt, status, applied));
+        var status = await client.GetChargerStatusAsync(serialNumber, cancellationToken);
+        _stateWrites.Enqueue(() => WriteStatus(serialNumber, requestedAt, status, applied));
     }
 
     private void WriteStatus(
-        ConfiguredCharger charger, DateTimeOffset requestedAt, ChargerStatusResponse status, TaskCompletionSource<ChargerStatusResponse?>? applied)
+        string serialNumber, DateTimeOffset requestedAt, ChargerStatusResponse status, TaskCompletionSource<ChargerStatusResponse?>? applied)
     {
         _stateWrites.ThrowIfNotDraining();
+
+        // The retirement is queued after _isRetired is set, so that no status is applied after it.
+        if (_isRetired)
+        {
+            applied?.SetResult(null);
+            return;
+        }
+
         try
         {
-            // The number can have been stored after the request took the charger, by a write that then failed before OnSerialNumberChanged.
-            PublishSerialNumber();
-            if (!_chargerTracker.TrySetAnswered(charger))
-            {
-                applied?.SetResult(null);
-                return;
-            }
-
+            _hasAnswered = true;
             ApplyStatus(status);
             ApplyTotalConsumedEnergy();
             LastUpdated = requestedAt;
         }
         catch (Exception exception)
         {
-            WriteStatusFailure(charger, exception, applied);
+            WriteStatusFailure(serialNumber, exception, applied);
             return;
         }
 
@@ -750,7 +855,7 @@ public partial class WallboxCharger : BackgroundService,
     }
 
     // Each step runs also when the one before throws, because the caller of a poll relies on the failure being written.
-    private void WriteStatusFailure(ConfiguredCharger charger, Exception exception, TaskCompletionSource<ChargerStatusResponse?>? applied)
+    private void WriteStatusFailure(string serialNumber, Exception exception, TaskCompletionSource<ChargerStatusResponse?>? applied)
     {
         _stateWrites.ThrowIfNotDraining();
         try
@@ -768,7 +873,7 @@ public partial class WallboxCharger : BackgroundService,
             {
                 if (applied is null)
                 {
-                    _logger.LogWarning(exception, "Applying the status of Wallbox {SerialNumber} failed", charger.SerialNumber);
+                    _logger.LogWarning(exception, "Applying the status of Wallbox {SerialNumber} failed", serialNumber);
                 }
                 else
                 {
@@ -787,8 +892,11 @@ public partial class WallboxCharger : BackgroundService,
             {
                 _stateWrites.Post(() =>
                 {
-                    _sessionEnergy = new SessionEnergy(serialNumber, energy);
-                    ApplyTotalConsumedEnergy();
+                    if (!_isRetired)
+                    {
+                        _sessionEnergy = energy;
+                        ApplyTotalConsumedEnergy();
+                    }
                 });
             }
         }
@@ -799,62 +907,44 @@ public partial class WallboxCharger : BackgroundService,
     }
 
     // A state write, so the current session comes from the last applied status. Adds the energy of the current session, which is not yet in
-    // the sessions. The sessions can have been read for a former charger, whose energy must not be shown.
+    // the sessions. Without a shown status, the total stays empty as the other values.
     private void ApplyTotalConsumedEnergy()
     {
         _stateWrites.ThrowIfNotDraining();
-        var sessions = _sessionEnergy;
         TotalConsumedEnergy = GetTotalConsumedEnergy(
             TotalConsumedEnergy,
-            sessions?.SerialNumber == _chargerTracker.Answered?.SerialNumber ? sessions?.Energy : null,
+            _hasAnswered ? _sessionEnergy : null,
             IsPluggedIn == true ? Session.AddedEnergy ?? 0 : 0);
     }
 
-    partial void OnSerialNumberChanging(ref string newValue, ref bool cancel)
+    // Setting the same number changes nothing, also in a context without an equality check.
+    partial void OnSerialNumberChanging(ref string newValue, ref bool cancel) => cancel = newValue == SerialNumber;
+
+    partial void OnSerialNumberChanged(string newValue)
     {
-        // Setting the same number changes nothing, also in a context without an equality check.
-        cancel = newValue == SerialNumber;
-        if (cancel)
+        // A request would retire the instance as well, but the values are cleared now.
+        if (!TryGetRequestSerialNumber(isRequest: false, out _))
         {
-            return;
-        }
-
-        // Before the write, so that also a change observer of the number cannot send a command to the former charger.
-        _chargerTracker.CountUpBeforeSerialNumberChange();
-    }
-
-    partial void OnSerialNumberChanged(string newValue) => PublishSerialNumber();
-
-    // Also called by the polls, because a write of the number that failed after the number was stored has not reached OnSerialNumberChanged.
-    private void PublishSerialNumber()
-    {
-        if (_chargerTracker.PublishSerialNumber(ref _SerialNumber) is { } charger)
-        {
-            _stateWrites.Post(() => WriteSerialNumberChange(charger.Generation));
+            _stateWrites.Drain();
         }
     }
 
-    private void WriteSerialNumberChange(long generation)
+    private void WriteRetirement()
     {
         _stateWrites.ThrowIfNotDraining();
-        // Without a status there is nothing to clear, also while the constructor sets the first number before Session exists. A status that
-        // was requested for the new number can have been applied before the change queued this.
-        if (_chargerTracker.HasAnsweredBefore(generation))
-        {
-            ClearValues();
-        }
+        ClearValues();
+        Status = ServiceStatus.Stopped;
+        StatusMessage = RetiredMessage;
     }
 
     private void ClearValues()
     {
         _stateWrites.ThrowIfNotDraining();
-        _chargerTracker.ClearAnswered();
+        _hasAnswered = false;
         LastUpdated = null;
         ApplyStatus(null);
         TotalConsumedEnergy = null;
     }
-
-    private sealed record SessionEnergy(string SerialNumber, decimal Energy);
 
     /// <summary>
     /// Gets the lifetime energy from the finished sessions and the current one, or <c>null</c> before the sessions were read.
@@ -871,9 +961,14 @@ public partial class WallboxCharger : BackgroundService,
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default)
     {
+        SignalConfigurationChange();
+        return Task.CompletedTask;
+    }
+
+    private void SignalConfigurationChange()
+    {
         try { _configChangedSignal.Release(); }
         catch (SemaphoreFullException) { }
-        return Task.CompletedTask;
     }
 
     public override void Dispose()

@@ -229,64 +229,6 @@ public class WallboxChargerStateWriteTests
         await AsyncTestHelpers.WaitUntilAsync(() => charger.ChargerStatus == WallboxChargerStatus.WaitingForCarDemand);
     }
 
-    [Fact]
-    public async Task WhenTheSerialNumberHasChangedAndBackAndTheValuesAreNotClearedYet_ThenANewCommandIsRefused()
-    {
-        // Arrange: the clearing stays queued while the observer runs.
-        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""));
-        Exception? exception = null;
-        DateTimeOffset? lastUpdatedAtRefusal = null;
-        TestCharger.RunOnFirstChange(charger, nameof(WallboxCharger.LastUpdated), () =>
-        {
-            charger.SerialNumber = "670000";
-            charger.SerialNumber = TestCharger.SerialNumber;
-            exception = Record.Exception(() => charger.PauseChargingAsync(CancellationToken.None).GetAwaiter().GetResult());
-            lastUpdatedAtRefusal = charger.LastUpdated;
-        });
-
-        // Act
-        await TestCharger.PollOnDedicatedThreadAsync(charger);
-
-        // Assert
-        Assert.NotNull(lastUpdatedAtRefusal);
-        Assert.Contains($"{TestCharger.SerialNumber} has not answered yet", Assert.IsType<InvalidOperationException>(exception).Message);
-        Assert.DoesNotContain(handler.Requests, request => request.StartsWith("POST", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task WhenTheSerialNumberChangesAndBackWhileACommandWaitsAndTheValuesAreNotClearedYet_ThenTheCommandIsRefused()
-    {
-        // Arrange: the clearing stays queued while the observer runs, and the command waits for the second poll.
-        var pollStatus = new PendingAnswer();
-        var statusReads = 0;
-        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() =>
-            Interlocked.Increment(ref statusReads) == 2 ? pollStatus.RequestAsync() : Task.FromResult("""{"status_id":194}"""));
-        Task? secondPoll = null;
-        Exception? exception = null;
-        DateTimeOffset? lastUpdatedAtRefusal = null;
-        TestCharger.RunOnFirstChange(charger, nameof(WallboxCharger.LastUpdated), () =>
-        {
-            secondPoll = charger.PollAsync(CancellationToken.None);
-            pollStatus.Requested.WaitAsync(TestTimeouts.Default).GetAwaiter().GetResult();
-            var sending = charger.PauseChargingAsync(CancellationToken.None);
-            charger.SerialNumber = "670000";
-            charger.SerialNumber = TestCharger.SerialNumber;
-            pollStatus.Set("""{"status_id":194}""");
-            exception = Record.Exception(() => sending.GetAwaiter().GetResult());
-            lastUpdatedAtRefusal = charger.LastUpdated;
-        });
-
-        // Act
-        await TestCharger.PollOnDedicatedThreadAsync(charger);
-        await (secondPoll ?? Task.CompletedTask).WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        Assert.NotNull(lastUpdatedAtRefusal);
-        Assert.Contains($"{TestCharger.SerialNumber} has not answered yet", Assert.IsType<InvalidOperationException>(exception).Message);
-        Assert.DoesNotContain(handler.Requests, request => request.StartsWith("POST", StringComparison.Ordinal));
-        Assert.Null(charger.LastUpdated);
-    }
-
     [Theory]
     [InlineData("poll", 194)]
     [InlineData("pause", 194)]
