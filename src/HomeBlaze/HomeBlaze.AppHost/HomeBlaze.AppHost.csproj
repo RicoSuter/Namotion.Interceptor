@@ -12,6 +12,8 @@
 
     <ItemGroup>
         <PackageReference Include="Aspire.Hosting.Seq" />
+        <!-- Lifts the transitive YamlDotNet (GHSA-r5w3-c3gf-w53h); remove once Aspire.Hosting depends on a patched version. -->
+        <PackageReference Include="YamlDotNet" />
     </ItemGroup>
 
 </Project>
