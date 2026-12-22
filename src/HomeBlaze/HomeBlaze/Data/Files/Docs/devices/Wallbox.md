@@ -53,6 +53,7 @@ Setting the limit does not resume a paused session. The limit is kept in the con
 | Property | Unit | Description |
 |----------|------|-------------|
 | `IsConnected` | - | Cloud API connection status |
+| `Status`, `StatusMessage` | - | Service status and its message, such as the error of a failed status read or "Charger is offline"; after a failed status read, the status read after a command can clear `StatusMessage` while `Status` stays `Error` until the next poll |
 | `LastUpdated` | - | When the status was requested that the other values come from |
 | `ChargerStatus` | - | Detailed charger status (Ready, Charging, Paused, etc.) |
 | `IsPluggedIn` | - | Whether a vehicle is plugged in |
