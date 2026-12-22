@@ -247,7 +247,7 @@ public sealed partial class NavigationTreeService : IDisposable
     // A seqlock reader of the registry's structure version (docs/registry.md): a build that started on an odd version,
     // or after which the version differs, may have seen part of a structure change. It is published like any other, and
     // schedules the next build with the normal timing, which shows the change. The builder keeps the structure of a walk
-    // under the versions read before it, so a torn walk is never reused: versions only grow.
+    // under the versions read before it, so a torn walk is never reused, because the structure version only grows.
     private void Build(bool isFirstBuild)
     {
         // A full fence before the generation is read: a change whose increment this read misses arms the timer again.
