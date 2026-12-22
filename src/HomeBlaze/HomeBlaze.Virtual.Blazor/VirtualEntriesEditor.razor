@@ -54,20 +54,7 @@
                              BadgeData="@_propertiesTab.GetBadge(Issues.Length)" BadgeColor="Color.Error">
                     <MudGrid Spacing="3" Class="virtual-grid">
                         <MudItem xs="12" md="5" Class="virtual-list-column">
-                            <MudStack Spacing="1" Class="virtual-list-stack">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                                    <MudText Typo="Typo.subtitle2" Class="flex-grow-1">Properties</MudText>
-                                    <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                                               OnClick="@(() => Add(() => draft.AddProperty(Selected)))" data-testid="virtual-add-property">Property</MudButton>
-                                    <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                                               OnClick="@(() => Add(() => draft.AddSubject(Selected)))" data-testid="virtual-add-subject">Subject</MudButton>
-                                    @if (draft.Sources is not null)
-                                    {
-                                        <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                                                   OnClick="@(() => Add(() => draft.AddDictionary(Selected)))" data-testid="virtual-add-dictionary">Dictionary</MudButton>
-                                    }
-                                </MudStack>
-                                <MudText Typo="Typo.caption" data-testid="virtual-add-target">@GetAddTargetText(draft)</MudText>
+                            <div class="virtual-list-stack">
                                 <MudPaper Outlined="true" Class="pa-1 virtual-list-box">
                                     <MudTreeView T="TreeNode" Items="@_items" SelectionMode="SelectionMode.SingleSelection"
                                                  SelectedValue="@(new TreeNode(Selected))" SelectedValueChanged="@SelectNode" Hover="true" Dense="true">
@@ -95,7 +82,21 @@
                                         <MudText Typo="Typo.body2" Class="pa-6" Align="Align.Center">No properties yet. Add a property or a subject.</MudText>
                                     }
                                 </MudPaper>
-                            </MudStack>
+                                <div class="virtual-list-actions">
+                                    <MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary" data-testid="virtual-add-target">@GetAddTargetText(draft)</MudText>
+                                    <div class="d-flex flex-wrap gap-2 mt-1">
+                                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add"
+                                                   OnClick="@(() => Add(() => draft.AddProperty(Selected)))" data-testid="virtual-add-property">Property</MudButton>
+                                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add"
+                                                   OnClick="@(() => Add(() => draft.AddSubject(Selected)))" data-testid="virtual-add-subject">Subject</MudButton>
+                                        @if (draft.Sources is not null)
+                                        {
+                                            <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add"
+                                                       OnClick="@(() => Add(() => draft.AddDictionary(Selected)))" data-testid="virtual-add-dictionary">Dictionary</MudButton>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
                         </MudItem>
                         <MudItem xs="12" md="7" Class="virtual-detail-column">
                             @* Outside of the scrolling body, so that it stays at the top while the fields scroll. *@

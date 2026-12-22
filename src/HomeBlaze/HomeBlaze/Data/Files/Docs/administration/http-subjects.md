@@ -13,7 +13,7 @@ An HTTP subject has the same entries as a [virtual subject](virtual-subjects.md)
 
 Create a subject of the type **HTTP subject**. A new subject is set up in the create dialog and finished with **Create**; an existing one opens in the same editor with the pencil on the subject panel in the Browser and is finished with **Save**. The editor is the one of [virtual subjects](virtual-subjects.md#the-editor), with a **Sources** tab for the URLs. A source with an issue is marked in the list, and the issue shows under the field it is about, such as the URL.
 
-1. On the **Sources** tab, add a source. Give it a name such as `downstream` and the URL of the device.
+1. On the **Sources** tab, add a source with **Source** below the list. Give it a name such as `downstream` and the URL of the device.
 2. Select **Fetch**. The editor reads the URL once and shows the answer.
 3. On the **Properties** tab, select the subject at the top of the tree and add a property. Choose **JSON**, pick the source, enter a [query](#queries) such as `$.downstream.channels[*]`, choose the aggregate `Count` and the data type. The editor shows the value that the query gives for the fetched answer.
 4. Select **Create**, or **Save** for an existing subject.

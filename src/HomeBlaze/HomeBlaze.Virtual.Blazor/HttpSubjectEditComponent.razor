@@ -74,12 +74,8 @@
         _fetches.Clear();
     }
 
-    private RenderFragment SourceList => @<MudStack Spacing="1" Class="virtual-list-stack">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudText Typo="Typo.subtitle2" Class="flex-grow-1">Sources</MudText>
-            <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                       OnClick="AddSource" data-testid="http-add-source">Source</MudButton>
-        </MudStack>
+    // The list column of VirtualEntriesEditor, whose styles lay it out.
+    private RenderFragment SourceList => @<div class="virtual-list-stack">
         <MudPaper Outlined="true" Class="pa-1 virtual-list-box">
             @if (_draft!.Sources.Count == 0)
             {
@@ -106,7 +102,10 @@
                 </MudList>
             }
         </MudPaper>
-    </MudStack>;
+        <div class="virtual-list-actions d-flex flex-wrap gap-2 mt-2">
+            <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="AddSource" data-testid="http-add-source">Source</MudButton>
+        </div>
+    </div>;
 
     // The header and the body of the details column of VirtualEntriesEditor, whose styles lay them out.
     private RenderFragment SourceDetail => @<text>

@@ -39,7 +39,7 @@
     white-space: nowrap;
 }
 
-/* From the md breakpoint of MudBlazor (960px) the list box fills its column and scrolls, and the fields of the details scroll below their header; below it the columns stack, each as high as its content, and the dialog scrolls as a whole. */
+/* From the md breakpoint of MudBlazor (960px) the list box fills its column above its add buttons and scrolls, and the fields of the details scroll below their header; below it the columns stack, each as high as its content, and the dialog scrolls as a whole. */
 @media (min-width: 960px) {
     .virtual-editor {
         overflow: hidden;
@@ -79,12 +79,19 @@
     .virtual-editor ::deep .virtual-list-stack {
         flex: 1 1 0;
         min-height: 0;
+        display: flex;
+        flex-direction: column;
     }
 
     .virtual-editor ::deep .virtual-list-box {
         flex: 1 1 0;
         min-height: 0;
         overflow-y: auto;
+    }
+
+    /* The add buttons below the list box stay in view at the bottom of the column. */
+    .virtual-editor ::deep .virtual-list-actions {
+        flex: none;
     }
 
     .virtual-editor ::deep .virtual-detail-header {
