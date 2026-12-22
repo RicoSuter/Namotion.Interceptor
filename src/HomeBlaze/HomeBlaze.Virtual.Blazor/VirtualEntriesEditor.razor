@@ -83,7 +83,9 @@
                                     }
                                 </MudPaper>
                                 <div class="virtual-list-actions">
-                                    <MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary" data-testid="virtual-add-target">@GetAddTargetText(draft)</MudText>
+                                    @{ var addTargetText = GetAddTargetText(draft); }
+                                    @* One line, cut with an ellipsis, so the tree above keeps its height when the selection changes; the title shows all of it. *@
+                                    <MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary virtual-add-target" title="@addTargetText" data-testid="virtual-add-target">@addTargetText</MudText>
                                     <div class="d-flex flex-wrap gap-2 mt-1">
                                         <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add"
                                                    OnClick="@(() => Add(() => draft.AddProperty(Selected)))" data-testid="virtual-add-property">Property</MudButton>

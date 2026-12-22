@@ -157,3 +157,9 @@
         min-width: 32px;
     }
 }
+
+.virtual-editor ::deep .virtual-add-target {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
