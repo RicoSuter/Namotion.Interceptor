@@ -11,11 +11,6 @@ internal static class JsonPathParser
 {
     public static ImmutableArray<JsonPathSegment> Parse(string text)
     {
-        if (text.Length == 0)
-        {
-            throw new FormatException("The query is empty.");
-        }
-
         var reader = new JsonPathReader(text);
         if (!reader.TryRead('$'))
         {

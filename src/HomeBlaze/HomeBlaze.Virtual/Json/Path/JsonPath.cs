@@ -11,15 +11,11 @@ namespace HomeBlaze.Virtual.Json.Path;
 /// </summary>
 internal sealed class JsonPath
 {
-    private JsonPath(string text, ImmutableArray<JsonPathSegment> segments)
+    private JsonPath(ImmutableArray<JsonPathSegment> segments)
     {
-        Text = text;
         Segments = segments;
         IsSingular = segments.All(segment => segment is JsonPathNameSegment or JsonPathIndexSegment);
     }
-
-    /// <summary>The query as it was written.</summary>
-    public string Text { get; }
 
     /// <summary>The steps of the query after the root, in order.</summary>
     public ImmutableArray<JsonPathSegment> Segments { get; }
@@ -38,7 +34,7 @@ internal sealed class JsonPath
     {
         try
         {
-            path = new JsonPath(text, JsonPathParser.Parse(text));
+            path = new JsonPath(JsonPathParser.Parse(text));
             error = null;
             return true;
         }

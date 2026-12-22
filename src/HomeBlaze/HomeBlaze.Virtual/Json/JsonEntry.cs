@@ -7,9 +7,8 @@ using Namotion.Interceptor.Tracking.Derived;
 namespace HomeBlaze.Virtual.Json;
 
 /// <summary>
-/// The value of a JSON property: the result of its query on the latest answer of its source. <see cref="HttpPolling"/>
-/// calls <see cref="Keep"/> under its lock, so never on two threads at once. The getter of the property reads
-/// <see cref="Value"/> from any thread.
+/// The value of a JSON property: the result of its query on the latest answer of its source. The getter of the
+/// property reads <see cref="Value"/> from any thread.
 /// </summary>
 internal sealed class JsonEntry(PropertyReference property, string path, string source, JsonQuery query, VirtualDataType dataType)
 {
@@ -34,7 +33,7 @@ internal sealed class JsonEntry(PropertyReference property, string path, string 
 
     /// <summary>
     /// Keeps the result as the current one, without publishing it. Returns whether the value changed, which says nothing
-    /// about a changed error. Not to be called by two threads at once.
+    /// about a changed error. Only under the lock of <see cref="HttpPolling"/>, so never on two threads at once.
     /// </summary>
     public bool Keep(JsonEntryResult result)
     {

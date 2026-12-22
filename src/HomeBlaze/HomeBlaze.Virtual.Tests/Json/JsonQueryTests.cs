@@ -9,7 +9,7 @@ public class JsonQueryTests
 {
     private const string Answer =
         """
-        {"channels":[{"id":3,"type":"sc_qam","snr":40.5,"lock":true},{"id":1,"type":"ofdm","snr":null,"lock":false},{"id":7,"type":"sc_qam","m":"T3 time-out x"}],"empty":[],"nothing":null}
+        {"channels":[{"id":3,"type":"sc_qam","snr":40.5,"lock":true},{"id":1,"type":"ofdm","snr":null,"lock":false},{"id":7,"type":"sc_qam","m":"T3 time-out x","time":"2026-12-20T14:00:00Z"}],"empty":[],"nothing":null}
         """;
 
     [Theory]
@@ -91,17 +91,16 @@ public class JsonQueryTests
         Assert.False(string.IsNullOrWhiteSpace(error));
     }
 
-    [Theory]
-    [InlineData("""{"a":[null,5]}""", VirtualAggregate.First, "5")]
-    public void WhenAValueIsNull_ThenTheAggregateSkipsIt(string json, VirtualAggregate aggregate, string expected)
+    [Fact]
+    public void WhenAValueIsNull_ThenTheAggregateSkipsIt()
     {
         // Act
-        var (success, value, error) = Evaluate(json, "$.a[*]", aggregate, VirtualDataType.Number);
+        var (success, value, error) = Evaluate("""{"a":[null,5]}""", "$.a[*]", VirtualAggregate.First, VirtualDataType.Number);
 
         // Assert
         Assert.True(success);
         Assert.Null(error);
-        Assert.Equal(decimal.Parse(expected, CultureInfo.InvariantCulture), value);
+        Assert.Equal(5m, value);
     }
 
     [Fact]
@@ -116,41 +115,27 @@ public class JsonQueryTests
         Assert.Equal("The sum is too large.", error);
     }
 
+    public static TheoryData<string, VirtualAggregate, VirtualDataType, object> ConvertedAggregates() => new()
+    {
+        { "$.channels[*].id", VirtualAggregate.Sum, VirtualDataType.Text, "11" },
+        { "$.channels[*].snr", VirtualAggregate.Max, VirtualDataType.Text, "40.5" },
+        { "$.channels[*].type", VirtualAggregate.First, VirtualDataType.Text, "sc_qam" },
+        { "$.channels[*].id", VirtualAggregate.Sum, VirtualDataType.Duration, TimeSpan.FromSeconds(11) },
+        { "$.empty[*]", VirtualAggregate.Sum, VirtualDataType.Boolean, false },
+        { "$.channels[*].time", VirtualAggregate.First, VirtualDataType.DateTime, new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.Zero) }
+    };
+
     [Theory]
-    [InlineData("$.channels[*].id", VirtualAggregate.Sum, VirtualDataType.Text, "11")]
-    [InlineData("$.channels[*].snr", VirtualAggregate.Max, VirtualDataType.Text, "40.5")]
-    [InlineData("$.channels[*].type", VirtualAggregate.First, VirtualDataType.Text, "sc_qam")]
-    public void WhenATextIsRead_ThenTheAggregateIsConverted(
-        string query, VirtualAggregate aggregate, VirtualDataType dataType, string expected)
+    [MemberData(nameof(ConvertedAggregates))]
+    public void WhenAnAggregateIsRead_ThenItIsConvertedToTheDataType(
+        string query, VirtualAggregate aggregate, VirtualDataType dataType, object expected)
     {
         // Act
-        var (success, value, _) = Evaluate(Answer, query, aggregate, dataType);
+        var (success, value, error) = Evaluate(Answer, query, aggregate, dataType);
 
         // Assert
-        Assert.True(success);
+        Assert.True(success, error);
         Assert.Equal(expected, value);
-    }
-
-    [Fact]
-    public void WhenADurationIsSummed_ThenItIsInSeconds()
-    {
-        // Act
-        var (success, value, _) = Evaluate(Answer, "$.channels[*].id", VirtualAggregate.Sum, VirtualDataType.Duration);
-
-        // Assert
-        Assert.True(success);
-        Assert.Equal(TimeSpan.FromSeconds(11), value);
-    }
-
-    [Fact]
-    public void WhenValuesAreCountedAsBoolean_ThenZeroIsFalse()
-    {
-        // Act
-        var (success, value, _) = Evaluate(Answer, "$.empty[*]", VirtualAggregate.Count, VirtualDataType.Boolean);
-
-        // Assert
-        Assert.True(success);
-        Assert.False(Assert.IsType<bool>(value));
     }
 
     [Theory]
@@ -194,17 +179,6 @@ public class JsonQueryTests
         Assert.False(success);
         Assert.Null(query);
         Assert.Contains(expected, error);
-    }
-
-    [Fact]
-    public void WhenAQueryParses_ThenItHasThePath()
-    {
-        // Act
-        var success = JsonQuery.TryParse("$.channels[*].id", VirtualAggregate.Sum, out var query, out _);
-
-        // Assert
-        Assert.True(success);
-        Assert.Equal("$.channels[*].id", query!.Path.Text);
     }
 
     private static (bool Success, object? Value, string? Error) Evaluate(

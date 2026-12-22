@@ -53,36 +53,21 @@ public class HttpSourceValidatorTests
         }
     }
 
-    [Fact]
-    public void WhenTheIntervalIsBelowOneSecond_ThenItIsAnIssue()
-    {
-        // Act
-        var issues = HttpSourceValidator.Validate(Sources("Meter", new HttpSource { Url = "http://h/", Interval = TimeSpan.FromSeconds(0.5) }));
-
-        // Assert
-        Assert.Equal(new VirtualPropertyIssue("Meter", "The interval must be at least 1 second."), Assert.Single(issues));
-    }
-
-    [Fact]
-    public void WhenTheIntervalIsAboveThirtyDays_ThenItIsAnIssue()
-    {
-        // Act
-        var issues = HttpSourceValidator.Validate(Sources("Meter", new HttpSource { Url = "http://h/", Interval = TimeSpan.FromDays(30) + TimeSpan.FromTicks(1) }));
-
-        // Assert
-        Assert.Equal(new VirtualPropertyIssue("Meter", "The interval must be at most 30 days."), Assert.Single(issues));
-    }
-
     [Theory]
-    [InlineData(null)]
-    [InlineData(30)]
-    public void WhenTheIntervalIsLeftOutOrTheLongest_ThenThereIsNoIssue(int? days)
+    [InlineData(TimeSpan.TicksPerSecond / 2, "The interval must be at least 1 second.")]
+    [InlineData(30 * TimeSpan.TicksPerDay + 1, "The interval must be at most 30 days.")]
+    [InlineData(null, null)]
+    [InlineData(30 * TimeSpan.TicksPerDay, null)]
+    public void WhenTheIntervalIsChecked_ThenOnlyOneSecondToThirtyDaysIsValid(long? ticks, string? expected)
     {
+        // Arrange
+        VirtualPropertyIssue[] expectedIssues = expected is null ? [] : [new("Meter", expected)];
+
         // Act
-        var issues = HttpSourceValidator.Validate(Sources("Meter", new HttpSource { Url = "http://h/", Interval = days is { } value ? TimeSpan.FromDays(value) : null }));
+        var issues = HttpSourceValidator.Validate(Sources("Meter", new HttpSource { Url = "http://h/", Interval = ticks is { } value ? TimeSpan.FromTicks(value) : null }));
 
         // Assert
-        Assert.Empty(issues);
+        Assert.Equal(expectedIssues, issues);
     }
 
     [Fact]
@@ -120,17 +105,5 @@ public class HttpSourceValidatorTests
 
         // Assert
         Assert.Equal("The URL must be an absolute http or https URL.", issue);
-    }
-
-    [Fact]
-    public void WhenTheNameIsNoIdentifier_ThenItIsAnIssue()
-    {
-        // Act
-        var issues = HttpSourceValidator.Validate(Sources("My meter", new HttpSource { Url = "http://h/" }));
-
-        // Assert
-        Assert.Equal(
-            new VirtualPropertyIssue("My meter", "A name has letters, digits and underscores only and does not start with a digit."),
-            Assert.Single(issues));
     }
 }

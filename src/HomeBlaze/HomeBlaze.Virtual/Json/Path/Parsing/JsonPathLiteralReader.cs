@@ -106,18 +106,13 @@ internal static class JsonPathLiteralReader
 
     private static char ReadCodeUnit(JsonPathReader reader, int escapeStart)
     {
-        var value = 0;
-        for (var i = 0; i < 4; i++)
+        var digits = reader.PeekSpan(4);
+        if (digits.Length < 4 || !ushort.TryParse(digits, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var value))
         {
-            if (!char.IsAsciiHexDigit(reader.Current))
-            {
-                throw InvalidEscape(escapeStart);
-            }
-
-            value = value * 16 + Convert.ToInt32(char.ToString(reader.Current), 16);
-            reader.Advance();
+            throw InvalidEscape(escapeStart);
         }
 
+        reader.Advance(4);
         return (char)value;
     }
 
