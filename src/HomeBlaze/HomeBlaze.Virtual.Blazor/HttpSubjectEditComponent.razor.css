@@ -52,7 +52,7 @@
 
     .http-answer-fill {
         flex: 1 1 0;
-        min-height: 200px;
+        min-height: 180px;
         max-height: none;
     }
 }
