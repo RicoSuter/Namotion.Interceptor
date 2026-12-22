@@ -609,6 +609,35 @@ public class NavigationTreeBuilderTests
     }
 
     [Fact]
+    public void WhenAWalkThrowsAtTheSameVersions_ThenTheNextBuildWalksAgain()
+    {
+        // Arrange
+        var root = CreateFolder(new() { ["Docs"] = CreateFolder(new() { ["Readme.md"] = new NavigationTestPage(_context) }) });
+        var otherRoot = CreateFolder(new() { ["Other.md"] = new NavigationTestPage(_context) });
+        var isPathResolutionBroken = false;
+        var pathResolver = new SubjectPathResolver(
+            _context, () => isPathResolutionBroken ? throw new InvalidOperationException("Broken.") : root);
+        var builder = new NavigationTreeBuilder(_componentRegistry, pathResolver, NullLogger.Instance);
+        builder.Build(root, NavigationTree.Empty, pathsVersion: 4, structureVersion: 6);
+
+        // The walk of another root at the same versions throws after it overwrote the root's node.
+        isPathResolutionBroken = true;
+        Assert.Throws<InvalidOperationException>(
+            () => builder.Build(otherRoot, NavigationTree.Empty, pathsVersion: 4, structureVersion: 6));
+        isPathResolutionBroken = false;
+
+        // Act
+        var tree = builder.Build(root, NavigationTree.Empty, pathsVersion: 4, structureVersion: 6);
+
+        // Assert
+        Assert.Equal(3, builder.StructureBuildCount);
+        Assert.Same(root, tree.Root);
+        var docs = Assert.Single(tree.Items);
+        Assert.Equal("/Docs", docs.Item.Path);
+        Assert.Equal(["/Docs/Readme.md"], docs.Children.Select(node => node.Item.Path));
+    }
+
+    [Fact]
     public void WhenTheRootChanges_ThenTheGraphOfTheNewRootIsWalked()
     {
         // Arrange
