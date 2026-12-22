@@ -7,10 +7,10 @@ namespace HomeBlaze.Host.Services.Navigation;
 /// The first change after a quiet period builds the tree right away. Changes that come while a build is pending or
 /// within the gap after a build are built together once the graph is quiet for <see cref="Debounce"/>, at most
 /// <see cref="MaximumDelay"/> after the first of them, and not before the gap after the end of the last build: the
-/// longer of <see cref="MinimumGap"/> and 20 times the shorter of the last two builds, so that builds take at most
-/// about 5% of one core, and at most 30 seconds. The first build, which runs cold, does not count. The gap wins over
-/// <see cref="MaximumDelay"/>. A build that throws is retried after the longer of the gap and <see cref="Debounce"/>,
-/// which doubles with each further consecutive failure up to 30 seconds.
+/// longer of <see cref="MinimumGap"/> and 20 times the shorter of the last two builds capped at 30 seconds. Builds of
+/// up to 1.5 seconds so take at most about 5% of one core; longer ones take more. The first build, which runs cold,
+/// does not count. The gap wins over <see cref="MaximumDelay"/>. A build that throws is retried after the longer of the
+/// gap and <see cref="Debounce"/>, which doubles with each further consecutive failure up to 30 seconds.
 /// </remarks>
 public sealed class NavigationTreeOptions
 {

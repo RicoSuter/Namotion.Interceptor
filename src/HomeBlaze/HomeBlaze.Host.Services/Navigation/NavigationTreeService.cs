@@ -24,12 +24,14 @@ namespace HomeBlaze.Host.Services.Navigation;
 public sealed partial class NavigationTreeService : IDisposable
 {
     private static readonly long MaximumBackOffTicks = TimeSpan.FromSeconds(30).Ticks;
+    private static readonly long MaximumAdaptiveGapTicks = TimeSpan.FromSeconds(30).Ticks;
     private static readonly long DebounceLimitTicks = TimeSpan.FromMinutes(1).Ticks;
     private static readonly long MinimumGapLimitTicks = TimeSpan.FromMinutes(1).Ticks;
     private static readonly long MaximumDelayLimitTicks = TimeSpan.FromMinutes(10).Ticks;
 
-    // The gap after a build is at least this many times the shorter of the last two builds, so that builds take at most
-    // about 5% of a core, and at most the longest back-off, so that one slow build cannot stall the tree for long.
+    // The gap after a build is at least this many times the shorter of the last two builds, so that builds of up to
+    // 1.5 s take at most about 5% of a core; that part is at most MaximumAdaptiveGapTicks, so that slow builds cannot
+    // stall the tree for long.
     private const int GapPerBuildDuration = 20;
 
     private readonly SubjectPathResolver _pathResolver;
@@ -231,7 +233,7 @@ public sealed partial class NavigationTreeService : IDisposable
             ? Math.Max(_lastBuildDurationTicks, 0)
             : Math.Min(_lastBuildDurationTicks, _previousBuildDurationTicks);
 
-        return Math.Min(MaximumBackOffTicks, Math.Max(_minimumGapTicks, durationTicks * GapPerBuildDuration));
+        return Math.Max(_minimumGapTicks, Math.Min(MaximumAdaptiveGapTicks, durationTicks * GapPerBuildDuration));
     }
 
     // Under the build lock. Builds the tree of _root, unless it is not required and nothing changed since the last

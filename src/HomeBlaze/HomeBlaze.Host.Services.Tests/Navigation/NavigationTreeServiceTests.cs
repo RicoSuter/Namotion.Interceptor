@@ -99,6 +99,20 @@ public class NavigationTreeServiceTests : IDisposable
     private NavigationTestFolder CreateFolder(Dictionary<string, IInterceptorSubject> children)
         => new(_context) { Children = children };
 
+    // Advances the clock a millisecond at a time until the next build runs, and returns how many it took.
+    private int AdvanceUntilNextBuild(NavigationTreeService service)
+    {
+        var buildCount = service.BuildCount;
+        var milliseconds = 0;
+        while (service.BuildCount == buildCount && milliseconds < 60_000)
+        {
+            _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
+            milliseconds++;
+        }
+
+        return milliseconds;
+    }
+
     private void AttachPage(NavigationTestFolder folder)
         => folder.Children = new Dictionary<string, IInterceptorSubject>(folder.Children)
         {
@@ -492,7 +506,7 @@ public class NavigationTreeServiceTests : IDisposable
     }
 
     [Fact]
-    public void WhenTwoBuildsAreSlow_ThenTheGapIsTwentyTimesTheShorterOfThem()
+    public void WhenBuildsAreSlow_ThenTheGapIsTwentyTimesTheShorterOfTheLastTwo()
     {
         // Arrange
         var page = new NavigationTestNamedPage(_context) { Name = "Page" };
@@ -500,11 +514,13 @@ public class NavigationTreeServiceTests : IDisposable
         var service = CreateService(root);
         service.GetTree(root);
         _timeProvider.Advance(TimeSpan.FromSeconds(5));
+
         // The title getter runs more than once per build, so each build spends its time once.
         var durations = new Dictionary<int, TimeSpan>
         {
             [2] = TimeSpan.FromMilliseconds(50),
-            [3] = TimeSpan.FromMilliseconds(40)
+            [3] = TimeSpan.FromMilliseconds(40),
+            [4] = TimeSpan.FromMilliseconds(50)
         };
         page.TitleRead = () =>
         {
@@ -514,25 +530,41 @@ public class NavigationTreeServiceTests : IDisposable
             }
         };
 
-        // Act & Assert
+        // Act
         page.Name = "First";
         _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
-        Assert.Equal(2, service.BuildCount);
-
-        page.Name = "Second";
-        AssertNextBuildAfter(TimeSpan.FromMilliseconds(1000), expectedBuildCount: 3); // 20 x 50 ms
-
-        page.Name = "Third";
-        AssertNextBuildAfter(TimeSpan.FromMilliseconds(800), expectedBuildCount: 4); // 20 x 40 ms
-        Assert.Equal("Third", Assert.Single(service.GetTree(root).Items).Item.Title);
-
-        void AssertNextBuildAfter(TimeSpan delay, int expectedBuildCount)
+        var gaps = new List<int>();
+        foreach (var name in new[] { "Second", "Third", "Fourth" })
         {
-            _timeProvider.Advance(delay - TimeSpan.FromMilliseconds(1));
-            Assert.Equal(expectedBuildCount - 1, service.BuildCount);
-            _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
-            Assert.Equal(expectedBuildCount, service.BuildCount);
+            page.Name = name;
+            gaps.Add(AdvanceUntilNextBuild(service));
         }
+
+        // Assert
+        Assert.Equal([1000, 800, 800], gaps); // 20 x 50 ms, then 20 x the shorter of 50 and 40 ms, and of 40 and 50 ms
+        Assert.Equal(5, service.BuildCount);
+        Assert.Equal("Fourth", Assert.Single(service.GetTree(root).Items).Item.Title);
+    }
+
+    [Fact]
+    public void WhenTheMinimumGapIsLongerThanTheAdaptiveCap_ThenItIsHonored()
+    {
+        // Arrange
+        _options.MinimumGap = TimeSpan.FromSeconds(45);
+        var page = new NavigationTestNamedPage(_context) { Name = "Page" };
+        var root = CreateFolder(new() { ["Page"] = page });
+        var service = CreateService(root);
+        service.GetTree(root);
+
+        // Act
+        page.Name = "After";
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(44_999));
+        var buildCountBeforeTheGap = service.BuildCount;
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
+
+        // Assert
+        Assert.Equal(1, buildCountBeforeTheGap);
+        Assert.Equal(2, service.BuildCount);
     }
 
     [Fact]
@@ -727,6 +759,47 @@ public class NavigationTreeServiceTests : IDisposable
         Assert.Equal(8, service.PublishCount);
         var otherNode = service.GetTree(root).Items.Single(node => node.Item.Path == "/Other");
         Assert.Equal(other.Children.Count, otherNode.Children.Length);
+    }
+
+    [Fact]
+    public async Task WhenAStructureChangeDuringABuildIsNotSignaledOtherwise_ThenTheNextBuildStillShowsIt()
+    {
+        // Arrange
+        // A path resolver that is not a lifecycle handler of the graph never bumps PathsVersion, and a property added at
+        // run time on another thread is not a write to a property the build read, so only the build's own check of the
+        // structure version notices the change.
+        var context = InterceptorSubjectContext
+            .Create()
+            .WithFullPropertyTracking()
+            .WithReadPropertyRecorder()
+            .WithRegistry();
+        var other = new NavigationTestFolder(context);
+        var page = new NavigationTestNamedPage(context) { Name = "Page" };
+        var root = new NavigationTestFolder(context)
+        {
+            Children = new Dictionary<string, IInterceptorSubject> { ["Page"] = page, ["Other"] = other }
+        };
+        var pathResolver = new SubjectPathResolver(context, () => root);
+        var service = _service = new NavigationTreeService(_componentRegistry, pathResolver, _timeProvider, _options, _logger);
+        service.GetTree(root);
+
+        var (entered, gate) = BlockNextTitleRead(page);
+        page.Name = "After";
+        var build = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(AdvancePastNextBuild);
+        await entered.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        var addedPage = new NavigationTestPage(context);
+        other.TryGetRegisteredSubject()!.AddProperty("Added", typeof(NavigationTestPage), _ => addedPage, null);
+        gate.SetResult();
+        await build.WaitAsync(TestTimeouts.Default);
+        var tornTree = service.GetTree(root);
+        AdvancePastNextBuild();
+
+        // Assert
+        Assert.Equal(["/Page"], tornTree.Items.Select(node => node.Item.Path));
+        Assert.Equal(3, service.BuildCount);
+        Assert.Equal(["/Other", "/Page"], service.GetTree(root).Items.Select(node => node.Item.Path).Order());
     }
 
     [Fact]
