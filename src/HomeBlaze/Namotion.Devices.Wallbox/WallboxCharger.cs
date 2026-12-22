@@ -869,12 +869,18 @@ public partial class WallboxCharger : BackgroundService,
 
     partial void OnSerialNumberChanged(string newValue)
     {
-        // Under the lock that the writes of the number take, so that concurrent changes count up in turn and the last one holds the number
-        // that was written last.
+        // Under the lock that the writes of the number take, and from the field instead of newValue, which was read after that lock was
+        // released, so that concurrent changes count up in turn and the last one holds the number that was written last.
         ConfiguredCharger charger;
         lock (((IInterceptorSubject)this).SyncRoot)
         {
-            charger = new ConfiguredCharger(_configuredCharger.Generation + 1, SerialNumber);
+            // A catch-up has published the number already, and the new charger can have answered since.
+            if (_configuredCharger.SerialNumber == _SerialNumber)
+            {
+                return;
+            }
+
+            charger = new ConfiguredCharger(_configuredCharger.Generation + 1, _SerialNumber);
             _configuredCharger = charger;
         }
 

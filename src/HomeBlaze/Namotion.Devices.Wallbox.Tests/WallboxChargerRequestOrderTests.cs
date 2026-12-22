@@ -364,6 +364,25 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
+    public async Task WhenAPollPublishesTheNewNumberAndItsChargerAnswersBeforeTheChangeHookOfTheWrite_ThenItsValuesStayAndItTakesCommands()
+    {
+        // Arrange: the poll runs after the number is stored and before the write returns.
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""));
+        var serialNumberWrite = PropertyWriteHook.Attach(charger, nameof(WallboxCharger.SerialNumber));
+        serialNumberWrite.RunAfterNextWrite(() => TestCharger.PollOnDedicatedThreadAsync(charger).GetAwaiter().GetResult());
+
+        // Act
+        await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => charger.SerialNumber = "670000", "write").WaitAsync(TestTimeouts.Default);
+        await charger.PauseChargingAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal((true, true), (charger.IsConnected, charger.IsPluggedIn));
+        Assert.NotNull(charger.LastUpdated);
+        Assert.Equal(["GET", "POST", "GET"], GetRequests(handler));
+        Assert.All(TestCharger.GetRequestsWithoutSignIn(handler), request => Assert.Contains("/670000", request));
+    }
+
+    [Fact]
     public async Task WhenTheSerialNumberChangesWhileTheSessionsAreRead_ThenTheyStayWithTheFormerCharger()
     {
         // Arrange
