@@ -69,24 +69,52 @@ internal sealed class VirtualSubjectDraft
     }
 
     /// <summary>
-    /// Adds a property to the subject that holds <paramref name="selected"/>, or to the root: a JSON entry when there are
-    /// sources, otherwise an expression.
+    /// Adds a property to the dictionary that <paramref name="selected"/> is or is in, as a JSON item entry without a
+    /// source; otherwise to the subject that holds it, or to the root: a JSON entry when there are sources, otherwise an
+    /// expression.
     /// </summary>
     public VirtualEntryDraft AddProperty(VirtualEntryDraft? selected)
     {
+        var owner = FindDictionary(selected) ?? FindSubject(selected);
+        var siblings = owner?.Properties ?? Properties;
+        var entry = CreateProperty(owner, UniqueName(siblings.Select(sibling => sibling.Name), "Property"));
+        siblings.Add(entry);
+        return entry;
+    }
+
+    /// <summary>
+    /// Adds a dictionary with the only source, if there is one, an empty query and key, and an item entry <c>Value</c>, to
+    /// the subject that holds <paramref name="selected"/> (never into a dictionary), or to the root.
+    /// </summary>
+    public VirtualEntryDraft AddDictionary(VirtualEntryDraft? selected)
+    {
         var owner = FindSubject(selected);
         var siblings = owner?.Properties ?? Properties;
-        var entry = new VirtualEntryDraft(UniqueName(siblings.Select(sibling => sibling.Name), "Property"), VirtualEntryKind.Expression, isAttribute: false, owner)
+        var dictionary = new VirtualEntryDraft(UniqueName(siblings.Select(sibling => sibling.Name), "Dictionary"), VirtualEntryKind.Dictionary, isAttribute: false, owner)
+        {
+            Json = string.Empty,
+            Key = string.Empty,
+            Source = Sources is [var onlySource] ? onlySource : null
+        };
+        dictionary.Properties.Add(CreateProperty(dictionary, "Value"));
+        siblings.Add(dictionary);
+        return dictionary;
+    }
+
+    private VirtualEntryDraft CreateProperty(VirtualEntryDraft? owner, string name)
+    {
+        var entry = new VirtualEntryDraft(name, VirtualEntryKind.Expression, isAttribute: false, owner)
         {
             DataType = VirtualDataType.Number,
             IsState = true
         };
-        if (Sources is { Count: > 0 })
+
+        // An item entry reads its item, so it is a JSON entry also while there are no sources.
+        if (Sources is { Count: > 0 } || entry.IsItemEntry)
         {
             entry.SetKind(VirtualEntryKind.Json, Sources);
         }
 
-        siblings.Add(entry);
         return entry;
     }
 
@@ -145,6 +173,26 @@ internal sealed class VirtualSubjectDraft
             {
                 return found;
             }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Finds the dictionary that <paramref name="selected"/> is, or is an item entry or an attribute of one in, without
+    /// leaving its subject; null when there is none.
+    /// </summary>
+    public static VirtualEntryDraft? FindDictionary(VirtualEntryDraft? selected)
+    {
+        var current = selected;
+        while (current is not null && current.Kind != VirtualEntryKind.Subject)
+        {
+            if (current.Kind == VirtualEntryKind.Dictionary)
+            {
+                return current;
+            }
+
+            current = current.Parent;
         }
 
         return null;

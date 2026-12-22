@@ -19,9 +19,15 @@ internal sealed class VirtualEntryDraft
 
     public VirtualEntryKind Kind { get; set; }
 
+    /// <summary>The query of the key of a dictionary; the item entries of a dictionary are its <see cref="Properties"/>.</summary>
+    public string? Key { get; set; }
+
     public bool IsAttribute { get; }
 
     public VirtualEntryDraft? Parent { get; }
+
+    /// <summary>Whether the entry is an item entry of a dictionary, and not an attribute of one.</summary>
+    public bool IsItemEntry => !IsAttribute && Parent?.Kind == VirtualEntryKind.Dictionary;
 
     /// <summary>The expression of an expression entry, kept when the kind changes.</summary>
     public string? Expression { get; set; }
@@ -59,7 +65,10 @@ internal sealed class VirtualEntryDraft
 
     public List<VirtualEntryDraft> Attributes { get; } = [];
 
-    /// <summary>The path in the tree, such as <c>Pv/Power@Maximum</c>, as the validator reports issues.</summary>
+    /// <summary>
+    /// The path in the tree, such as <c>Pv/Power@Maximum</c> or <c>Channels[*]/Snr</c> for an item entry, as the validator
+    /// reports issues.
+    /// </summary>
     public string GetPath()
     {
         if (Parent is null)
@@ -67,8 +76,12 @@ internal sealed class VirtualEntryDraft
             return Name;
         }
 
-        var separator = IsAttribute ? '@' : '/';
-        return Parent.GetPath() + separator + Name;
+        if (IsAttribute)
+        {
+            return Parent.GetPath() + '@' + Name;
+        }
+
+        return Parent.GetPath() + (IsItemEntry ? "[*]/" : "/") + Name;
     }
 
     /// <summary>Creates the draft of an entry; one that is null in the configuration becomes an empty expression.</summary>
@@ -86,6 +99,7 @@ internal sealed class VirtualEntryDraft
             Expression = property.Expression,
             Path = property.Path,
             Json = property.Json,
+            Key = property.Key,
             Source = property.Source is { } sourceName
                 ? sources?.FirstOrDefault(source => source.Name == sourceName) ?? new HttpSourceDraft(sourceName)
                 : null,
@@ -98,7 +112,8 @@ internal sealed class VirtualEntryDraft
             entry.SetState(state);
         }
 
-        if (property.Properties is { } children)
+        // The items of a dictionary are the entries below it, as the properties are of a nested subject.
+        if ((entry.Kind == VirtualEntryKind.Dictionary ? property.Items : property.Properties) is { } children)
         {
             foreach (var (childName, child) in children)
             {
@@ -124,6 +139,17 @@ internal sealed class VirtualEntryDraft
             return new VirtualProperty { Properties = ToDictionary(Properties) ?? new Dictionary<string, VirtualProperty>() };
         }
 
+        if (Kind == VirtualEntryKind.Dictionary)
+        {
+            return new VirtualProperty
+            {
+                Json = Json ?? string.Empty,
+                Source = Source?.Name,
+                Key = Key ?? string.Empty,
+                Items = ToDictionary(Properties) ?? new Dictionary<string, VirtualProperty>()
+            };
+        }
+
         return WithValueSource(new VirtualProperty
         {
             DataType = DataType,
@@ -137,17 +163,20 @@ internal sealed class VirtualEntryDraft
     {
         VirtualEntryKind.Expression => property with { Expression = Expression ?? string.Empty },
         VirtualEntryKind.Binding => property with { Path = Path ?? string.Empty },
-        _ => property with { Json = Json ?? string.Empty, Source = Source?.Name, Aggregate = Aggregate }
+        _ => property with { Json = Json ?? string.Empty, Source = GetSourceName(), Aggregate = Aggregate }
     };
+
+    // An item entry queries the item of its dictionary, so it has no source of its own, whatever the configuration says.
+    private string? GetSourceName() => IsItemEntry ? null : Source?.Name;
 
     /// <summary>
     /// Changes what the entry is. A JSON entry without a source gets the only one of <paramref name="sources"/>, when
-    /// there is exactly one.
+    /// there is exactly one, unless it is an item entry.
     /// </summary>
     public void SetKind(VirtualEntryKind kind, IReadOnlyList<HttpSourceDraft>? sources = null)
     {
         Kind = kind;
-        if (kind == VirtualEntryKind.Json && Source is null && sources is [var onlySource])
+        if (kind == VirtualEntryKind.Json && Source is null && !IsItemEntry && sources is [var onlySource])
         {
             Source = onlySource;
         }
@@ -200,6 +229,11 @@ internal sealed class VirtualEntryDraft
         if (property.Properties is not null)
         {
             return VirtualEntryKind.Subject;
+        }
+
+        if (property.Items is not null)
+        {
+            return VirtualEntryKind.Dictionary;
         }
 
         if (property.Json is not null)

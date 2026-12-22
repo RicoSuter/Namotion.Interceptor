@@ -19,8 +19,13 @@
                                    OnClick="@(() => Add(() => draft.AddProperty(Selected)))" data-testid="virtual-add-property">Property</MudButton>
                         <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
                                    OnClick="@(() => Add(() => draft.AddSubject(Selected)))" data-testid="virtual-add-subject">Subject</MudButton>
+                        @if (draft.Sources is not null)
+                        {
+                            <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                                       OnClick="@(() => Add(() => draft.AddDictionary(Selected)))" data-testid="virtual-add-dictionary">Dictionary</MudButton>
+                        }
                     </MudStack>
-                    <MudText Typo="Typo.caption" data-testid="virtual-add-target">New entries go into @GetAddTargetText(draft)</MudText>
+                    <MudText Typo="Typo.caption" data-testid="virtual-add-target">@GetAddTargetText(draft)</MudText>
                     <div class="virtual-tree-scroll">
                     <MudPaper Outlined="true" Class="pa-1" Style="min-height: 320px">
                         <MudTreeView T="TreeNode" Items="@_items" SelectionMode="SelectionMode.SingleSelection"
@@ -104,11 +109,24 @@
                             <MudText Typo="Typo.body2">A nested subject. Its entries become properties of @selected.GetPath().</MudText>
                             @EntryList(selected.Properties)
                         }
+                        else if (selected.Kind == VirtualEntryKind.Dictionary)
+                        {
+                            @* Only a property of an HTTP subject is a dictionary; for anything else its issue says so, and the entry is kept as it is. *@
+                            @if (OffersJson(draft, selected))
+                            {
+                                @JsonFields
+                            }
+                            <MudText Typo="Typo.body2">Each item with a usable key becomes a child subject of @selected.GetPath(), named by its key. The entries of the dictionary become properties of each child and query its item.</MudText>
+                            @EntryList(selected.Properties)
+                        }
                         else
                         {
                             <MudToggleGroup T="VirtualEntryKind" Value="@selected.Kind" Color="Color.Primary" Outlined="true"
                                             ValueChanged="@((VirtualEntryKind kind) => Edit(() => selected.SetKind(kind, draft.Sources)))" data-testid="virtual-source">
-                                <MudToggleItem Value="@VirtualEntryKind.Binding" Text="Binding" />
+                                @if (!IsInDictionary(selected))
+                                {
+                                    <MudToggleItem Value="@VirtualEntryKind.Binding" Text="Binding" />
+                                }
                                 <MudToggleItem Value="@VirtualEntryKind.Expression" Text="Expression" />
                                 @if (OffersJson(draft, selected))
                                 {
@@ -229,7 +247,7 @@
     /// <summary>Shown in place of the details of an entry while a source is selected.</summary>
     [Parameter] public RenderFragment? SourceDetail { get; set; }
 
-    /// <summary>The fields of the selected JSON entry; nothing when null.</summary>
+    /// <summary>The fields of the selected JSON entry or dictionary; nothing when null.</summary>
     [Parameter] public RenderFragment? JsonFields { get; set; }
 
     private VirtualEntryDraft? Selected => State?.SelectedEntry;
@@ -368,8 +386,13 @@
     private static string GetTitleText(VirtualSubjectDraft draft, string fallback) =>
         string.IsNullOrWhiteSpace(draft.Title) ? fallback : draft.Title.Trim();
 
-    private string GetAddTargetText(VirtualSubjectDraft draft) =>
-        VirtualSubjectDraft.FindSubject(Selected)?.GetPath() ?? GetTitleText(draft, "the subject");
+    private string GetAddTargetText(VirtualSubjectDraft draft)
+    {
+        var subject = VirtualSubjectDraft.FindSubject(Selected)?.GetPath() ?? GetTitleText(draft, "the subject");
+        return VirtualSubjectDraft.FindDictionary(Selected) is { } dictionary
+            ? $"New properties go into the items of {dictionary.GetPath()}, subjects and dictionaries into {subject}"
+            : $"New entries go into {subject}";
+    }
 
     private RenderFragment EntryList(List<VirtualEntryDraft> entries) => @<div>
         @foreach (var entry in entries)
@@ -381,6 +404,9 @@
     // JSON is offered for the properties of a subject type with sources, not for attributes.
     private static bool OffersJson(VirtualSubjectDraft draft, VirtualEntryDraft entry) => draft.Sources is not null && !entry.IsAttribute;
 
+    // An item entry of a dictionary, or an attribute of one, which reads only its item: never a binding.
+    private static bool IsInDictionary(VirtualEntryDraft entry) => VirtualSubjectDraft.FindDictionary(entry) is { } dictionary && dictionary != entry;
+
     private static string GetTreeText(VirtualEntryDraft entry) => entry.IsAttribute ? "@" + entry.Name : entry.Name;
 
     private static string GetIcon(VirtualEntryDraft entry) => entry.Kind switch
@@ -388,6 +414,7 @@
         VirtualEntryKind.Subject => Icons.Material.Filled.AccountTree,
         VirtualEntryKind.Binding => Icons.Material.Filled.SyncAlt,
         VirtualEntryKind.Json => Icons.Material.Filled.DataObject,
+        VirtualEntryKind.Dictionary => Icons.Material.Filled.ViewList,
         _ => Icons.Material.Filled.Functions
     };
 
@@ -395,21 +422,24 @@
     {
         VirtualEntryKind.Binding => Color.Info,
         VirtualEntryKind.Expression => Color.Warning,
-        VirtualEntryKind.Json => Color.Primary,
+        VirtualEntryKind.Json or VirtualEntryKind.Dictionary => Color.Primary,
         _ => Color.Default
     };
 
     private static string GetHeading(VirtualEntryDraft entry) => entry switch
     {
         { Kind: VirtualEntryKind.Subject } => "Subject",
+        { Kind: VirtualEntryKind.Dictionary } => "Dictionary",
         { IsAttribute: true } => $"Attribute of {entry.Parent?.Name}",
+        { IsItemEntry: true } => "Property of each item",
         _ => "Property"
     };
 
-    // The live value of an entry that is saved already; entries added in this edit have none yet.
+    // The live value of an entry that is saved already; entries added in this edit have none yet, and a dictionary and
+    // its entries have one per item.
     private string? GetValueText(VirtualEntryDraft entry)
     {
-        if (entry.Kind == VirtualEntryKind.Subject || Subject is null)
+        if (entry.Kind == VirtualEntryKind.Subject || Subject is null || VirtualSubjectDraft.FindDictionary(entry) is not null)
         {
             return null;
         }
@@ -453,7 +483,9 @@
 
     private Func<ExpressionPreview>? PrepareValuePreview(string text)
     {
-        if (!VirtualExpression.TryParse(text, out var expression, out _) || ResolveScope(Selected) is not { } scope)
+        // An entry of a dictionary reads the item of each child, so no single scope previews it.
+        if (!VirtualExpression.TryParse(text, out var expression, out _) || VirtualSubjectDraft.FindDictionary(Selected) is not null ||
+            ResolveScope(Selected) is not { } scope)
         {
             return null;
         }

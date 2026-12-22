@@ -14,6 +14,8 @@ namespace HomeBlaze.Virtual.Http
     {
         public static System.Threading.Tasks.Task<HomeBlaze.Virtual.Http.HttpSourceAnswer> FetchAsync(HomeBlaze.Virtual.Model.HttpSource source, System.Threading.CancellationToken cancellationToken) { }
         public static bool TryEvaluate(HomeBlaze.Virtual.Http.HttpSourceAnswer answer, string query, HomeBlaze.Virtual.Model.VirtualAggregate? aggregate, HomeBlaze.Virtual.Model.VirtualDataType dataType, out string text) { }
+        public static bool TryEvaluateDictionary(HomeBlaze.Virtual.Http.HttpSourceAnswer answer, string query, string key, out string text) { }
+        public static bool TryEvaluateItem(HomeBlaze.Virtual.Http.HttpSourceAnswer answer, string query, string key, string itemQuery, HomeBlaze.Virtual.Model.VirtualAggregate? aggregate, HomeBlaze.Virtual.Model.VirtualDataType dataType, out string text) { }
     }
 }
 namespace HomeBlaze.Virtual

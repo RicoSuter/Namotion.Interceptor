@@ -142,44 +142,64 @@
         }
     </text>;
 
+    // The fields of a JSON entry; of a dictionary, which has a key and no aggregate; or of an item entry of a dictionary,
+    // which queries an item of the answer of the source of its dictionary and so has no source of its own.
     private RenderFragment JsonFields => @<text>
         @if (_state?.SelectedEntry is { } entry)
         {
-            var source = _draft!.ResolveSource(entry);
-            <MudSelect T="HttpSourceDraft" Label="Source" Variant="Variant.Outlined" Value="@source" ToStringFunc="@(item => item?.Name)"
-                       ValueChanged="@((HttpSourceDraft? selected) => Edit(() => entry.Source = selected))" data-testid="http-json-source">
-                @foreach (var item in _draft.Sources)
-                {
-                    <MudSelectItem T="HttpSourceDraft" Value="@item">@item.Name</MudSelectItem>
-                }
-            </MudSelect>
+            var isDictionary = entry.Kind == VirtualEntryKind.Dictionary;
+            var dictionary = entry.IsItemEntry && !isDictionary ? entry.Parent : null;
+            var source = _draft!.ResolveSource(dictionary ?? entry);
+            @if (dictionary is null)
+            {
+                <MudSelect T="HttpSourceDraft" Label="Source" Variant="Variant.Outlined" Value="@source" ToStringFunc="@(item => item?.Name)"
+                           ValueChanged="@((HttpSourceDraft? selected) => Edit(() => entry.Source = selected))" data-testid="http-json-source">
+                    @foreach (var item in _draft.Sources)
+                    {
+                        <MudSelectItem T="HttpSourceDraft" Value="@item">@item.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
             <MudTextField T="string" Label="Query" Variant="Variant.Outlined" Value="@entry.Json" Immediate="true"
                           ValueChanged="@((string? query) => Edit(() => entry.Json = query))" data-testid="http-json-query" />
             <MudText Typo="Typo.caption">
                 A <MudLink Href="https://www.rfc-editor.org/rfc/rfc9535" Target="_blank" rel="noopener noreferrer" Typo="Typo.caption">JSONPath</MudLink>
-                query on the answer of the source, such as $.meter.power or $.channels[*].power with an aggregate.
+                @GetQueryText(entry)
             </MudText>
-            <MudSelect T="VirtualAggregate?" Label="Aggregate" Variant="Variant.Outlined" Value="@entry.Aggregate"
-                       ToStringFunc="@(aggregate => aggregate?.ToString() ?? NoAggregateText)"
-                       HelperText="Combines the values that the query selects. None when it selects at most one value."
-                       ValueChanged="@((VirtualAggregate? aggregate) => Edit(() => entry.Aggregate = aggregate))" data-testid="virtual-aggregate">
-                <MudSelectItem T="VirtualAggregate?" Value="@((VirtualAggregate?)null)">@NoAggregateText</MudSelectItem>
-                @foreach (var aggregate in Enum.GetValues<VirtualAggregate>())
-                {
-                    <MudSelectItem T="VirtualAggregate?" Value="@aggregate">@aggregate</MudSelectItem>
-                }
-            </MudSelect>
+            @if (isDictionary)
+            {
+                <MudTextField T="string" Label="Key" Variant="Variant.Outlined" Value="@entry.Key" Immediate="true"
+                              HelperText="A JSONPath query on one item, where $ is the item, that selects its key, such as $.channelId. Each key names the subject of its item."
+                              ValueChanged="@((string? key) => Edit(() => entry.Key = key))" data-testid="http-dictionary-key" />
+            }
+            else
+            {
+                <MudSelect T="VirtualAggregate?" Label="Aggregate" Variant="Variant.Outlined" Value="@entry.Aggregate"
+                           ToStringFunc="@(aggregate => aggregate?.ToString() ?? NoAggregateText)"
+                           HelperText="Combines the values that the query selects. None when it selects at most one value."
+                           ValueChanged="@((VirtualAggregate? aggregate) => Edit(() => entry.Aggregate = aggregate))" data-testid="virtual-aggregate">
+                    <MudSelectItem T="VirtualAggregate?" Value="@((VirtualAggregate?)null)">@NoAggregateText</MudSelectItem>
+                    @foreach (var aggregate in Enum.GetValues<VirtualAggregate>())
+                    {
+                        <MudSelectItem T="VirtualAggregate?" Value="@aggregate">@aggregate</MudSelectItem>
+                    }
+                </MudSelect>
+            }
             @if (source is not null)
             {
-                @if (GetPreview(source, entry) is { } preview)
+                @if (GetPreview(source, entry, dictionary) is { } preview)
                 {
-                    @if (preview.IsValue)
+                    @if (!preview.IsValue)
                     {
-                        <MudText Typo="Typo.body2" data-testid="http-json-value">Value: @preview.Text</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Error" data-testid="http-json-error">@preview.Text</MudText>
+                    }
+                    else if (isDictionary)
+                    {
+                        <MudText Typo="Typo.body2" data-testid="http-dictionary-preview">@preview.Text</MudText>
                     }
                     else
                     {
-                        <MudText Typo="Typo.body2" Color="Color.Error" data-testid="http-json-error">@preview.Text</MudText>
+                        <MudText Typo="Typo.body2" data-testid="http-json-value">Value: @preview.Text</MudText>
                     }
                 }
                 @AnswerView(source)
@@ -289,28 +309,78 @@
         }
     }
 
-    // Null while there is nothing to show: no answer yet, a failed read, which the answer shows, or no query or data type.
-    private Preview? GetPreview(HttpSourceDraft source, VirtualEntryDraft entry)
+    // Null while there is nothing to show: no answer yet, a failed read, which the answer shows, or no query, key or data
+    // type. The dictionary of an item entry is given, as its query and key find the item.
+    private Preview? GetPreview(HttpSourceDraft source, VirtualEntryDraft entry, VirtualEntryDraft? dictionary)
     {
-        if (_answers.GetValueOrDefault(source) is not { Error: null } answer || string.IsNullOrWhiteSpace(entry.Json) ||
-            entry.DataType is not { } dataType)
+        if (_answers.GetValueOrDefault(source) is not { Error: null } answer || GetPreviewQuery(entry, dictionary) is not { } query)
         {
             return null;
         }
 
-        if (_preview is not { } preview || !ReferenceEquals(preview.Answer, answer) ||
-            preview.Query != entry.Json || preview.Aggregate != entry.Aggregate || preview.DataType != dataType)
+        if (_preview is not { } preview || !ReferenceEquals(preview.Answer, answer) || preview.Query != query)
         {
-            var isValue = HttpSourcePreview.TryEvaluate(answer, entry.Json, entry.Aggregate, dataType, out var text);
-            _preview = preview = new Preview(answer, entry.Json, entry.Aggregate, dataType, isValue, text);
+            var isValue = Evaluate(answer, query, out var text);
+            _preview = preview = new Preview(answer, query, isValue, text);
         }
 
         return preview;
     }
 
+    private static PreviewQuery? GetPreviewQuery(VirtualEntryDraft entry, VirtualEntryDraft? dictionary)
+    {
+        if (string.IsNullOrWhiteSpace(entry.Json))
+        {
+            return null;
+        }
+
+        if (entry.Kind == VirtualEntryKind.Dictionary)
+        {
+            return string.IsNullOrWhiteSpace(entry.Key) ? null : new PreviewQuery(entry.Json, entry.Key, null, null, null);
+        }
+
+        if (entry.DataType is not { } dataType)
+        {
+            return null;
+        }
+
+        if (dictionary is null)
+        {
+            return new PreviewQuery(entry.Json, null, null, entry.Aggregate, dataType);
+        }
+
+        return string.IsNullOrWhiteSpace(dictionary.Json) || string.IsNullOrWhiteSpace(dictionary.Key)
+            ? null
+            : new PreviewQuery(dictionary.Json, dictionary.Key, entry.Json, entry.Aggregate, dataType);
+    }
+
+    private static bool Evaluate(HttpSourceAnswer answer, PreviewQuery query, out string text) => query switch
+    {
+        { Key: null, DataType: { } dataType } => HttpSourcePreview.TryEvaluate(answer, query.Query, query.Aggregate, dataType, out text),
+        { Key: { } key, ItemQuery: { } itemQuery, DataType: { } dataType } =>
+            HttpSourcePreview.TryEvaluateItem(answer, query.Query, key, itemQuery, query.Aggregate, dataType, out text),
+        _ => HttpSourcePreview.TryEvaluateDictionary(answer, query.Query, query.Key!, out text)
+    };
+
+    private static string GetQueryText(VirtualEntryDraft entry)
+    {
+        if (entry.Kind == VirtualEntryKind.Dictionary)
+        {
+            return "query on the answer of the source that selects the items, such as $.channels[*].";
+        }
+
+        return entry.IsItemEntry
+            ? "query on one item of the dictionary, where $ is the item, such as $.snr."
+            : "query on the answer of the source, such as $.meter.power or $.channels[*].power with an aggregate.";
+    }
+
     private static string GetIntervalText(HttpSourceDraft source) =>
         $"every {source.IntervalSeconds?.ToString("0.###", CultureInfo.InvariantCulture) ?? DefaultIntervalText} s";
 
-    // What a query with its aggregate and data type gives for an answer: the value as text, or the error.
-    private sealed record Preview(HttpSourceAnswer Answer, string Query, VirtualAggregate? Aggregate, VirtualDataType DataType, bool IsValue, string Text);
+    // What a preview evaluates: a query with its aggregate and data type; a dictionary query with its key; or an item
+    // query with its aggregate and data type on the first item of a dictionary.
+    private sealed record PreviewQuery(string Query, string? Key, string? ItemQuery, VirtualAggregate? Aggregate, VirtualDataType? DataType);
+
+    // What a query gives for an answer: the value or the items as text, or the error.
+    private sealed record Preview(HttpSourceAnswer Answer, PreviewQuery Query, bool IsValue, string Text);
 }

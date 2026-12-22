@@ -18,6 +18,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
 {
     private const string Url = "http://meter.local/status";
     private const string Answer = """{"meter":{"power":57},"channels":[{"snr":40},{"snr":38}],"note":"<b>bold</b>"}""";
+    private const string ModemAnswer = """{"channels":[{"channelId":15,"snr":40,"levels":[3,7]},{"channelId":1,"snr":38,"levels":[2]}]}""";
 
     private readonly BunitContext _context = new();
     private readonly IRenderedComponent<MudBlazor.MudPopoverProvider> _popovers;
@@ -415,5 +416,131 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
 
         // Assert
         Assert.Equal(Json("$.channels[0].snr"), _subject.Properties!["Snr"]);
+    }
+
+    private static VirtualProperty Dictionary(params (string Name, VirtualProperty Item)[] items) => new()
+    {
+        Json = "$.channels[*]",
+        Source = "meter",
+        Key = "$.channelId",
+        Items = items.ToDictionary(item => item.Name, item => item.Item)
+    };
+
+    private static VirtualProperty Item(string query) => new() { Json = query, DataType = VirtualDataType.Number };
+
+    [Fact]
+    public async Task WhenADictionaryIsAddedFetchedAndSaved_ThenTheSubjectHasTheDictionary()
+    {
+        // Arrange
+        var editor = Render((_, _) => Task.FromResult(new HttpSourceAnswer(JsonElement.Parse(ModemAnswer))));
+        await editor.Find("[data-testid=http-add-source]").ClickAsync();
+        await editor.Find("[data-testid=http-source-url]").InputAsync(Url);
+
+        // Act
+        await editor.Find("[data-testid=virtual-add-dictionary]").ClickAsync();
+        var addTarget = editor.Find("[data-testid=virtual-add-target]").TextContent;
+        var hasAggregate = editor.FindAll("[data-testid=virtual-aggregate]").Count > 0;
+        await editor.Find("[data-testid=http-json-query]").InputAsync("$.channels[*]");
+        await editor.Find("[data-testid=http-dictionary-key]").InputAsync("$.channelId");
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+        var dictionaryPreview = editor.Find("[data-testid=http-dictionary-preview]").TextContent;
+        await editor.Find("[data-testid='virtual-entry-Dictionary[*]/Value'] > .mud-treeview-item-content").ClickAsync();
+        var hasItemSourceSelect = editor.FindAll("[data-testid=http-json-source]").Count > 0;
+        await editor.Find("[data-testid=http-json-query]").InputAsync("$.snr");
+        var itemPreview = editor.Find("[data-testid=http-json-value]").TextContent;
+        var isValid = editor.Instance.IsValid;
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal("New properties go into the items of Dictionary, subjects and dictionaries into the subject", addTarget);
+        Assert.False(hasAggregate);
+        Assert.Equal("2 items: 15, 1", dictionaryPreview);
+        Assert.False(hasItemSourceSelect);
+        Assert.Equal("Value: 40", itemPreview);
+        Assert.True(isValid);
+        var dictionary = _subject.Properties!["Dictionary"];
+        Assert.Equal("$.channels[*]", dictionary.Json);
+        Assert.Equal("Source", dictionary.Source);
+        Assert.Equal("$.channelId", dictionary.Key);
+        var (itemName, item) = Assert.Single(dictionary.Items!);
+        Assert.Equal("Value", itemName);
+        Assert.Equal("$.snr", item.Json);
+        Assert.Null(item.Source);
+    }
+
+    [Fact]
+    public async Task WhenAnAggregateIsChosenForAnItemEntry_ThenThePreviewCombinesTheValuesOfTheFirstItem()
+    {
+        // Arrange
+        UseMeter(("Channels", Dictionary(("Level", Item("$.levels[*]")))));
+        var editor = Render((_, _) => Task.FromResult(new HttpSourceAnswer(JsonElement.Parse(ModemAnswer))));
+        await editor.Find("[data-testid='virtual-entry-Channels[*]/Level'] > .mud-treeview-item-content").ClickAsync();
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+        var errorWithoutAggregate = editor.Find("[data-testid=http-json-error]").TextContent;
+
+        // Act
+        await ChooseAggregateAsync(editor, "Max");
+        var preview = editor.Find("[data-testid=http-json-value]").TextContent;
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal("The query finds 2 values; set aggregate to combine them.", errorWithoutAggregate);
+        Assert.Equal("Value: 7", preview);
+        Assert.Equal(Item("$.levels[*]") with { Aggregate = VirtualAggregate.Max }, _subject.Properties!["Channels"].Items!["Level"]);
+    }
+
+    [Fact]
+    public async Task WhenTheKeyOfADictionaryIsNotAValidQuery_ThenThePreviewShowsTheError()
+    {
+        // Arrange
+        UseMeter(("Channels", Dictionary(("Snr", Item("$.snr")))));
+        var editor = Render((_, _) => Task.FromResult(new HttpSourceAnswer(JsonElement.Parse(ModemAnswer))));
+        await editor.Find("[data-testid=virtual-entry-Channels] > .mud-treeview-item-content").ClickAsync();
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+        var preview = editor.Find("[data-testid=http-dictionary-preview]").TextContent;
+
+        // Act
+        await editor.Find("[data-testid=http-dictionary-key]").InputAsync("$.channelId[");
+
+        // Assert
+        Assert.Equal("2 items: 15, 1", preview);
+        Assert.Empty(editor.FindAll("[data-testid=http-dictionary-preview]"));
+        Assert.StartsWith("Key: ", editor.Find("[data-testid=http-json-error]").TextContent);
+    }
+
+    [Fact]
+    public async Task WhenAnItemEntryHasAnIssue_ThenItsRowShowsIt()
+    {
+        // Arrange
+        UseMeter(("Channels", Dictionary(("Snr", Item("$.snr[")))));
+
+        // Act
+        var editor = Render();
+        await editor.Find("[data-testid='virtual-entry-Channels[*]/Snr'] > .mud-treeview-item-content").ClickAsync();
+
+        // Assert
+        Assert.False(editor.Instance.IsValid);
+        Assert.Contains("Channels[*]/Snr: ", editor.Find("[data-testid=virtual-errors]").TextContent);
+        Assert.NotEmpty(editor.FindAll("[data-testid='virtual-entry-Channels[*]/Snr'] > .mud-treeview-item-content .mud-error-text"));
+        Assert.Empty(editor.FindAll("[data-testid=virtual-entry-Channels] > .mud-treeview-item-content .mud-error-text"));
+        Assert.NotEmpty(editor.FindAll(".virtual-detail-column .mud-alert-text-error"));
+    }
+
+    [Fact]
+    public async Task WhenAnItemEntryIsSelected_ThenOnlyExpressionAndJsonAreOffered()
+    {
+        // Arrange
+        UseMeter(("Channels", Dictionary(("Snr", Item("$.snr")))));
+        var editor = Render();
+
+        // Act
+        await editor.Find("[data-testid='virtual-entry-Channels[*]/Snr'] > .mud-treeview-item-content").ClickAsync();
+
+        // Assert
+        var kinds = editor.FindAll("[data-testid=virtual-source] .mud-toggle-item").Select(item => item.TextContent.Trim());
+        Assert.Equal(["Expression", "JSON"], kinds);
+        var captions = editor.FindAll(".virtual-detail-column .mud-typography-caption")
+            .Select(caption => string.Join(' ', caption.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+        Assert.Contains("A JSONPath query on one item of the dictionary, where $ is the item, such as $.snr.", captions);
     }
 }

@@ -233,4 +233,15 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         await Assert.ThrowsAsync<InvalidOperationException>(() => editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None)));
         Assert.Same(properties, _subject.Properties);
     }
+
+    [Fact]
+    public void WhenTheVirtualSubjectEditorIsShown_ThenItOffersNoDictionary()
+    {
+        // Act
+        var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+
+        // Assert
+        Assert.NotEmpty(editor.FindAll("[data-testid=virtual-add-property]"));
+        Assert.Empty(editor.FindAll("[data-testid=virtual-add-dictionary]"));
+    }
 }

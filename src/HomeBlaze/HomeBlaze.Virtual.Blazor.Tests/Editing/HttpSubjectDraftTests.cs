@@ -263,4 +263,209 @@ public class HttpSubjectDraftTests
         // Assert
         Assert.Equal(TimeSpan.FromTicks(expectedTicks), source.Interval);
     }
+
+    private static Dictionary<string, VirtualProperty> CreateDictionaryProperties() => new()
+    {
+        ["Downstream"] = new()
+        {
+            Properties = new Dictionary<string, VirtualProperty>
+            {
+                ["Channels"] = new()
+                {
+                    Json = "$.downstream.channels[*]",
+                    Source = "downstream",
+                    Key = "$.channelId",
+                    Items = new Dictionary<string, VirtualProperty>
+                    {
+                        ["FrequencyHz"] = new() { Json = "$.frequency", DataType = VirtualDataType.Number },
+                        ["Frequency"] = new() { Expression = "./FrequencyHz / 1000000", DataType = VirtualDataType.Number, State = new VirtualState { Title = "Frequency" } },
+                        ["Snr"] = new()
+                        {
+                            Json = "$.snr",
+                            DataType = VirtualDataType.Number,
+                            State = new VirtualState { Title = "SNR (dB)" },
+                            Attributes = new Dictionary<string, VirtualProperty> { ["Minimum"] = new() { Expression = "0", DataType = VirtualDataType.Number } }
+                        },
+                        ["WorstLevel"] = new() { Json = "$.levels[*]", Aggregate = VirtualAggregate.Min, DataType = VirtualDataType.Number }
+                    }
+                }
+            }
+        }
+    };
+
+    private static Dictionary<string, HttpSource> CreateDownstreamSources() =>
+        new() { ["downstream"] = new HttpSource { Url = "http://modem.local/downstream" } };
+
+    [Fact]
+    public void WhenADraftWithADictionaryIsAppliedUnchanged_ThenTheDictionaryIsEqual()
+    {
+        // Arrange
+        var properties = CreateDictionaryProperties();
+        var draft = CreateDraft(CreateDownstreamSources(), properties);
+
+        // Act
+        draft.ApplyTo(_subject);
+
+        // Assert
+        var expected = properties["Downstream"].Properties!["Channels"];
+        var actual = _subject.Properties!["Downstream"].Properties!["Channels"];
+        Assert.Equal(expected.Json, actual.Json);
+        Assert.Equal(expected.Source, actual.Source);
+        Assert.Equal(expected.Key, actual.Key);
+        Assert.Null(actual.Aggregate);
+        Assert.Null(actual.Properties);
+        Assert.Equal(expected.Items!.Keys, actual.Items!.Keys);
+        foreach (var (name, item) in expected.Items)
+        {
+            Assert.Equal(item with { Attributes = null }, actual.Items[name] with { Attributes = null });
+            Assert.Equal(item.Attributes?.ToList(), actual.Items[name].Attributes?.ToList());
+        }
+
+        Assert.Empty(draft.Entries.Validate());
+    }
+
+    [Fact]
+    public void WhenAnItemEntryIsNotValid_ThenItsIssueFindsItsDraft()
+    {
+        // Arrange
+        var properties = CreateDictionaryProperties();
+        ((Dictionary<string, VirtualProperty>)properties["Downstream"].Properties!["Channels"].Items!)["Snr"] =
+            new VirtualProperty { Json = "$.snr[", DataType = VirtualDataType.Number };
+        var draft = CreateDraft(CreateDownstreamSources(), properties);
+
+        // Act
+        var issues = draft.Entries.Validate();
+
+        // Assert
+        var issue = Assert.Single(issues);
+        Assert.Equal("Downstream/Channels[*]/Snr", issue.Path);
+        var found = draft.Entries.Find(issue.Path);
+        Assert.NotNull(found);
+        Assert.Equal("Snr", found.Name);
+        Assert.Equal(VirtualEntryKind.Json, found.Kind);
+        Assert.Equal(issue.Path, found.GetPath());
+    }
+
+    [Fact]
+    public void WhenAnAttributeOfAnItemEntryIsNotValid_ThenItsIssueFindsItsDraft()
+    {
+        // Arrange
+        var properties = CreateDictionaryProperties();
+        var items = (Dictionary<string, VirtualProperty>)properties["Downstream"].Properties!["Channels"].Items!;
+        items["Snr"] = items["Snr"] with
+        {
+            Attributes = new Dictionary<string, VirtualProperty> { ["Minimum"] = new() { Json = "$.minimum", DataType = VirtualDataType.Number } }
+        };
+        var draft = CreateDraft(CreateDownstreamSources(), properties);
+
+        // Act
+        var issues = draft.Entries.Validate();
+
+        // Assert
+        var issue = Assert.Single(issues);
+        Assert.Equal("Downstream/Channels[*]/Snr@Minimum", issue.Path);
+        var found = draft.Entries.Find(issue.Path);
+        Assert.NotNull(found);
+        Assert.True(found.IsAttribute);
+        Assert.False(found.IsItemEntry);
+    }
+
+    [Fact]
+    public void WhenADictionaryIsAdded_ThenItHasTheOnlySourceAndAnItemEntry()
+    {
+        // Arrange
+        var draft = CreateDraft(new Dictionary<string, HttpSource> { ["meter"] = new() { Url = "http://meter.local" } }, null);
+
+        // Act
+        var dictionary = draft.Entries.AddDictionary(null);
+        var second = draft.Entries.AddDictionary(dictionary.Properties[0]);
+
+        // Assert
+        Assert.Equal(VirtualEntryKind.Dictionary, dictionary.Kind);
+        Assert.Equal("Dictionary", dictionary.Name);
+        Assert.Equal("Dictionary2", second.Name);
+        Assert.Null(second.Parent);
+        Assert.Same(draft.Sources[0], dictionary.Source);
+        Assert.Equal(string.Empty, dictionary.Json);
+        Assert.Equal(string.Empty, dictionary.Key);
+        var item = Assert.Single(dictionary.Properties);
+        Assert.Equal("Value", item.Name);
+        Assert.Equal(VirtualEntryKind.Json, item.Kind);
+        Assert.True(item.IsItemEntry);
+        Assert.Null(item.Source);
+        Assert.Equal(VirtualDataType.Number, item.DataType);
+        Assert.True(item.IsState);
+        Assert.Equal("Dictionary[*]/Value", item.GetPath());
+    }
+
+    [Fact]
+    public void WhenADictionaryIsAddedWithoutSources_ThenItsItemIsAJsonEntryWithoutSource()
+    {
+        // Arrange
+        var draft = CreateDraft(null, null);
+
+        // Act
+        var dictionary = draft.Entries.AddDictionary(null);
+
+        // Assert
+        Assert.Null(dictionary.Source);
+        var item = Assert.Single(dictionary.Properties);
+        Assert.Equal(VirtualEntryKind.Json, item.Kind);
+        Assert.Null(item.Source);
+    }
+
+    [Fact]
+    public void WhenAPropertyIsAddedWithADictionarySelected_ThenItIsAJsonItemEntryWithoutSource()
+    {
+        // Arrange
+        var draft = CreateDraft(CreateDownstreamSources(), CreateDictionaryProperties());
+        var dictionary = draft.Entries.Find("Downstream/Channels")!;
+
+        // Act
+        var fromDictionary = draft.Entries.AddProperty(dictionary);
+        var fromItem = draft.Entries.AddProperty(dictionary.Properties[0]);
+        var subject = draft.Entries.AddSubject(dictionary.Properties[0]);
+
+        // Assert
+        Assert.Same(dictionary, fromDictionary.Parent);
+        Assert.Same(dictionary, fromItem.Parent);
+        Assert.Equal(VirtualEntryKind.Json, fromDictionary.Kind);
+        Assert.Null(fromDictionary.Source);
+        Assert.Equal("Property2", fromItem.Name);
+        Assert.Equal(6, dictionary.Properties.Count);
+        Assert.Same(dictionary.Parent, subject.Parent);
+        Assert.Contains(subject, dictionary.Parent!.Properties);
+    }
+
+    [Fact]
+    public void WhenAnItemEntryBecomesJson_ThenItGetsNoSource()
+    {
+        // Arrange
+        var draft = CreateDraft(CreateDownstreamSources(), CreateDictionaryProperties());
+        var item = draft.Entries.Find("Downstream/Channels[*]/Frequency")!;
+
+        // Act
+        item.SetKind(VirtualEntryKind.Json, draft.Sources);
+
+        // Assert
+        Assert.Equal(VirtualEntryKind.Json, item.Kind);
+        Assert.Null(item.Source);
+    }
+
+    [Fact]
+    public void WhenAnItemEntryHasASourceInTheConfiguration_ThenItSavesWithoutIt()
+    {
+        // Arrange
+        var properties = CreateDictionaryProperties();
+        var items = (Dictionary<string, VirtualProperty>)properties["Downstream"].Properties!["Channels"].Items!;
+        items["FrequencyHz"] = items["FrequencyHz"] with { Source = "downstream" };
+        var draft = CreateDraft(CreateDownstreamSources(), properties);
+
+        // Act
+        var saved = draft.Entries.ToProperties()!["Downstream"].Properties!["Channels"];
+
+        // Assert
+        Assert.Equal("downstream", saved.Source);
+        Assert.Equal(new VirtualProperty { Json = "$.frequency", DataType = VirtualDataType.Number }, saved.Items!["FrequencyHz"]);
+    }
 }

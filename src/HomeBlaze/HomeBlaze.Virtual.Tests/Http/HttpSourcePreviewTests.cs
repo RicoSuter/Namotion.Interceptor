@@ -198,6 +198,105 @@ public class HttpSourcePreviewTests
         Assert.Equal("2", Evaluate(answer, "$.n", VirtualDataType.Number));
     }
 
+    [Theory]
+    [InlineData("""{"channels":[{"id":15},{"id":1},{"id":"a/b"},{"id":1},{}]}""", "2 items: 15, 1; skipped 2 items without a usable key, 1 item with a key used before")]
+    [InlineData("""{"channels":[{"id":1}]}""", "1 item: 1")]
+    [InlineData("""{"channels":[]}""", "0 items")]
+    public void WhenADictionaryIsEvaluated_ThenTheCountTheKeysInAnswerOrderAndTheSkippedItemsAreShown(string json, string expected)
+    {
+        // Arrange
+        var answer = CreateAnswer(json);
+
+        // Act
+        var isValue = HttpSourcePreview.TryEvaluateDictionary(answer, "$.channels[*]", "$.id", out var text);
+
+        // Assert
+        Assert.True(isValue);
+        Assert.Equal(expected, text);
+    }
+
+    [Fact]
+    public void WhenADictionaryHasMoreThanTenItems_ThenTheFirstTenKeysAreShown()
+    {
+        // Arrange
+        var answer = CreateAnswer($$"""{"channels":[{{string.Join(",", Enumerable.Range(1, 12).Select(id => $$"""{"id":{{id}}}"""))}}]}""");
+
+        // Act
+        HttpSourcePreview.TryEvaluateDictionary(answer, "$.channels[*]", "$.id", out var text);
+
+        // Assert
+        Assert.Equal("12 items: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, ...", text);
+    }
+
+    [Theory]
+    [InlineData("$.channels[*]", "$.id[", "Key: ")]
+    [InlineData("$.channels[*]", "$.ids[*]", "The key needs a query that selects one value, such as $.channelId.")]
+    [InlineData("$.channels", "$.id", "A dictionary needs a query that selects its items, such as $.channels[*].")]
+    [InlineData("$.missing[*]", "$.id", "The query finds no array.")]
+    public void WhenADictionaryCannotBeRead_ThenTheErrorIsShown(string query, string key, string expected)
+    {
+        // Arrange
+        var answer = CreateAnswer("""{"channels":[{"id":1}]}""");
+
+        // Act
+        var isValue = HttpSourcePreview.TryEvaluateDictionary(answer, query, key, out var text);
+
+        // Assert
+        Assert.False(isValue);
+        Assert.StartsWith(expected, text);
+    }
+
+    [Theory]
+    [InlineData("$.snr", null, "40")]
+    [InlineData("$.levels[*]", VirtualAggregate.Max, "7")]
+    [InlineData("$.missing", null, "No value")]
+    public void WhenAnItemEntryIsEvaluated_ThenItHasTheValueOfTheFirstItemWithAUsableKey(string itemQuery, VirtualAggregate? aggregate, string expected)
+    {
+        // Arrange
+        var answer = CreateAnswer("""{"channels":[{"snr":1},{"id":15,"snr":40,"levels":[3,7]},{"id":1,"snr":38}]}""");
+
+        // Act
+        var isValue = HttpSourcePreview.TryEvaluateItem(answer, "$.channels[*]", "$.id", itemQuery, aggregate, VirtualDataType.Number, out var text);
+
+        // Assert
+        Assert.True(isValue);
+        Assert.Equal(expected, text);
+    }
+
+    [Theory]
+    [InlineData("""{"channels":[{"snr":1}]}""", "$.snr", "The dictionary has no usable item.")]
+    [InlineData("""{"channels":[{"id":1,"levels":[3,7]}]}""", "$.levels[*]", "The query finds 2 values; set aggregate to combine them.")]
+    [InlineData("""{"other":1}""", "$.snr", "The query finds no array.")]
+    public void WhenAnItemEntryCannotBeEvaluated_ThenTheErrorIsShown(string json, string itemQuery, string expected)
+    {
+        // Arrange
+        var answer = CreateAnswer(json);
+
+        // Act
+        var isValue = HttpSourcePreview.TryEvaluateItem(answer, "$.channels[*]", "$.id", itemQuery, null, VirtualDataType.Number, out var text);
+
+        // Assert
+        Assert.False(isValue);
+        Assert.Equal(expected, text);
+    }
+
+    [Fact]
+    public void WhenTheReadFailed_ThenTheDictionaryAndItsItemEntriesShowItsError()
+    {
+        // Arrange
+        var answer = new HttpSourceAnswer("The server answered 500.");
+
+        // Act
+        var isDictionary = HttpSourcePreview.TryEvaluateDictionary(answer, "$.channels[*]", "$.id", out var dictionaryText);
+        var isItem = HttpSourcePreview.TryEvaluateItem(answer, "$.channels[*]", "$.id", "$.snr", null, VirtualDataType.Number, out var itemText);
+
+        // Assert
+        Assert.False(isDictionary);
+        Assert.False(isItem);
+        Assert.Equal("The server answered 500.", dictionaryText);
+        Assert.Equal("The server answered 500.", itemText);
+    }
+
     // An element of its own document, which needs no disposing.
     private static HttpSourceAnswer CreateAnswer(string json) => new(JsonElement.Parse(json));
 
