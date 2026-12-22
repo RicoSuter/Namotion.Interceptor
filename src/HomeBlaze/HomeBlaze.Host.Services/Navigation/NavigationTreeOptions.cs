@@ -29,10 +29,4 @@ public sealed class NavigationTreeOptions
     /// changing within <see cref="Debounce"/>. Zero to ten minutes.
     /// </summary>
     public TimeSpan MaximumDelay { get; set; } = TimeSpan.FromSeconds(2);
-
-    /// <summary>
-    /// Gets or sets how often a build that overlapped a structure change of the graph runs, before the last one is
-    /// published anyway and another build is scheduled.
-    /// </summary>
-    public int MaximumAttempts { get; set; } = 3;
 }

@@ -31,11 +31,14 @@ public sealed class NavigationTreeService : IDisposable
     // The gap after a build is at least this many times its duration, so that builds take at most about 5% of a core.
     private const int GapPerBuildDuration = 20;
 
+    // A build that overlapped a structure change publishes nothing, unless this many in a row did, so that a graph that
+    // never stops changing still updates the tree.
+    private const int MaximumTornBuilds = 3;
+
     private readonly SubjectPathResolver _pathResolver;
     private readonly long _debounceTicks;
     private readonly long _minimumGapTicks;
     private readonly long _maximumDelayTicks;
-    private readonly int _maximumAttempts;
     private readonly ILogger _logger;
     private readonly TimeProvider _timeProvider;
     private readonly long _startTimestamp;
@@ -43,7 +46,6 @@ public sealed class NavigationTreeService : IDisposable
     private readonly ChangeFollower _follower;
     private readonly ITimer _timer;
     private readonly NavigationTreeHolder _holder = new(InterceptorSubjectContext.Create()
-        .WithEqualityCheck()
         .WithPropertyChangeSubscriptions()
         .WithReadPropertyRecorder());
 
@@ -52,7 +54,7 @@ public sealed class NavigationTreeService : IDisposable
     private readonly Dictionary<PropertyReference, Subscription> _subscriptions = [];
     private IInterceptorSubject? _root;
     private NavigationTree _tree = NavigationTree.Empty;
-    private int _buildNumber;
+    private int _tornBuildCount;
     private long _builtGeneration;
     private bool _isBuildRequired;
     private long _lastBuildEndTicks;
@@ -84,8 +86,6 @@ public sealed class NavigationTreeService : IDisposable
         _debounceTicks = GetTicks(options.Debounce, 1, MaximumDebounceTicks, "options.Debounce");
         _minimumGapTicks = GetTicks(options.MinimumGap, 0, MaximumMinimumGapTicks, "options.MinimumGap");
         _maximumDelayTicks = GetTicks(options.MaximumDelay, 0, MaximumMaximumDelayTicks, "options.MaximumDelay");
-        _maximumAttempts = options.MaximumAttempts;
-        ArgumentOutOfRangeException.ThrowIfLessThan(_maximumAttempts, 1, "options.MaximumAttempts");
 
         _logger = logger ?? (ILogger)NullLogger.Instance;
         _timeProvider = timeProvider;
@@ -104,7 +104,7 @@ public sealed class NavigationTreeService : IDisposable
         }
     }
 
-    /// <summary>Gets the number of builds.</summary>
+    /// <summary>Gets the number of builds, each one walk over the graph.</summary>
     internal int BuildCount => Volatile.Read(ref _buildCount);
 
     /// <summary>Gets the number of published trees.</summary>
@@ -123,29 +123,40 @@ public sealed class NavigationTreeService : IDisposable
     }
 
     /// <summary>
-    /// Gets the tree of <paramref name="root"/>. A render that reads it renders again when a new tree is published.
-    /// Builds the tree on the calling thread when this root is not followed yet, and from then on follows this root.
-    /// Returns the last published tree, which can be of another root, while the build of this root fails or after
-    /// the service is disposed.
+    /// Gets the tree of <paramref name="root"/>, which the service follows for its lifetime from the first call on. A
+    /// render that reads it renders again when a new tree is published. The first call builds the tree on the calling
+    /// thread. Returns <see cref="NavigationTree.Empty"/> until a build of the root is published; after the service is
+    /// disposed, the last tree. Does not throw for the root it follows.
     /// </summary>
+    /// <exception cref="InvalidOperationException"><paramref name="root"/> is not the root of the first call.</exception>
     public NavigationTree GetTree(IInterceptorSubject root)
     {
         ArgumentNullException.ThrowIfNull(root);
 
         // Read through the holder, so that a render that calls this records the tree.
         var tree = _holder.Tree;
-        if (ReferenceEquals(tree.Root, root) || _isDisposed)
+        if (ReferenceEquals(tree.Root, root))
         {
             return tree;
         }
 
         lock (_buildLock)
         {
-            if (!_isDisposed && !ReferenceEquals(_root, root))
+            if (_root is null)
             {
+                if (_isDisposed)
+                {
+                    return NavigationTree.Empty;
+                }
+
                 _root = root;
                 _isBuildRequired = true;
                 Build();
+            }
+            else if (!ReferenceEquals(_root, root))
+            {
+                throw new InvalidOperationException(
+                    "The navigation tree service follows one root for its lifetime, the root of the first request.");
             }
 
             return _tree;
@@ -172,7 +183,6 @@ public sealed class NavigationTreeService : IDisposable
             }
 
             _subscriptions.Clear();
-            _root = null;
         }
     }
 
@@ -221,6 +231,10 @@ public sealed class NavigationTreeService : IDisposable
 
     // Under the build lock. Builds the tree of _root, unless it is not required and nothing changed since the last
     // build. A build that throws keeps the previous tree and is retried with back-off.
+    //
+    // A seqlock reader of the registry's structure version (docs/registry.md): a build that started on an odd version, or
+    // after which the version differs, may have seen part of a structure change. It schedules the next build with the
+    // normal timing, which shows the change, and publishes nothing unless it is the last of MaximumTornBuilds in a row.
     private void Build()
     {
         // A full fence before the generation is read: a change whose increment this read misses arms the timer again.
@@ -235,10 +249,42 @@ public sealed class NavigationTreeService : IDisposable
         Exception? failure = null;
         try
         {
-            var tree = BuildConsistent(_root!);
+            var registry = _root!.Context.TryGetService<ISubjectRegistry>();
+            var structureVersion = registry?.StructureVersion ?? 0;
+            Interlocked.Increment(ref _buildCount);
+
+            NavigationTree tree;
+            using (ReadPropertyRecorder.RecordOnCurrentThread(_follower))
+            {
+                // First, so that a structure change from here on schedules the next build.
+                _ = _pathResolver.PathsVersion;
+                tree = _builder.Build(_root, _tree);
+            }
+
+            // The registry reads of the build complete before the version is read again.
+            Interlocked.MemoryBarrier();
+            var isTorn = (structureVersion & 1) != 0 || structureVersion != (registry?.StructureVersion ?? 0);
+
             _builtGeneration = generation;
             _isBuildRequired = false;
             ReleaseUnread();
+
+            if (!isTorn)
+            {
+                _tornBuildCount = 0;
+            }
+            else
+            {
+                MarkChanged();
+                if (++_tornBuildCount < MaximumTornBuilds)
+                {
+                    tree = _tree;
+                }
+                else
+                {
+                    _tornBuildCount = 0;
+                }
+            }
 
             if (!ReferenceEquals(tree, _tree))
             {
@@ -273,52 +319,6 @@ public sealed class NavigationTreeService : IDisposable
         }
     }
 
-    // A seqlock reader of the registry's structure version (docs/registry.md): a build counts only when it started on an
-    // even version that is unchanged after it. The last attempt is published anyway and another build is scheduled.
-    private NavigationTree BuildConsistent(IInterceptorSubject root)
-    {
-        var registry = root.Context.TryGetService<ISubjectRegistry>();
-        for (var attempt = 1; ; attempt++)
-        {
-            var structureVersion = registry?.StructureVersion ?? 0;
-
-            // Waits briefly for a structure change to end; a build that starts during one is repeated.
-            var spinWait = new SpinWait();
-            while ((structureVersion & 1) != 0 && !spinWait.NextSpinWillYield)
-            {
-                spinWait.SpinOnce();
-                structureVersion = registry!.StructureVersion;
-            }
-
-            var tree = BuildOnce(root);
-
-            // The registry reads of the build complete before the version is read again.
-            Interlocked.MemoryBarrier();
-            if ((structureVersion & 1) == 0 && structureVersion == (registry?.StructureVersion ?? 0))
-            {
-                return tree;
-            }
-
-            if (attempt >= _maximumAttempts)
-            {
-                MarkChanged();
-                return tree;
-            }
-        }
-    }
-
-    private NavigationTree BuildOnce(IInterceptorSubject root)
-    {
-        _buildNumber++;
-        Interlocked.Increment(ref _buildCount);
-        using (ReadPropertyRecorder.RecordOnCurrentThread(_follower))
-        {
-            // First, so that a structure change from here on schedules the next build.
-            _ = _pathResolver.PathsVersion;
-            return _builder.Build(root, _tree);
-        }
-    }
-
     // On the build thread under the build lock, before the value of the property is read.
     private void OnRead(PropertyReference property)
     {
@@ -339,7 +339,7 @@ public sealed class NavigationTreeService : IDisposable
             }
         }
 
-        subscription.BuildNumber = _buildNumber;
+        subscription.BuildNumber = _buildCount;
     }
 
     // Under the build lock. Releases what the last build did not read.
@@ -348,7 +348,7 @@ public sealed class NavigationTreeService : IDisposable
         // Removing the current entry while enumerating is supported by Dictionary.
         foreach (var (property, subscription) in _subscriptions)
         {
-            if (subscription.BuildNumber != _buildNumber)
+            if (subscription.BuildNumber != _buildCount)
             {
                 _subscriptions.Remove(property);
                 subscription.Handle?.Dispose();

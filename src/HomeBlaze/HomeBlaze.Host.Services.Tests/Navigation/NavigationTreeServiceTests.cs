@@ -97,6 +97,12 @@ public class NavigationTreeServiceTests : IDisposable
     private NavigationTestFolder CreateFolder(Dictionary<string, IInterceptorSubject> children)
         => new(_context) { Children = children };
 
+    private void AttachPage(NavigationTestFolder folder)
+        => folder.Children = new Dictionary<string, IInterceptorSubject>(folder.Children)
+        {
+            [$"Page{folder.Children.Count}.md"] = new NavigationTestPage(_context)
+        };
+
     private static ImmutableDictionary<string, JsonElement> ParseMetadata(string json)
         => JsonElement.Parse(json).EnumerateObject()
             .ToImmutableDictionary(property => property.Name, property => property.Value);
@@ -334,34 +340,18 @@ public class NavigationTreeServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenRootIsReplaced_ThenTreeOfTheNewRootIsBuiltAndOldSubscriptionsAreReleased()
+    public void WhenAnotherRootIsRequested_ThenGetTreeThrowsAndTheFollowedRootStays()
     {
         // Arrange
-        var oldPage = new NavigationTestNamedPage(_context) { Name = "Old" };
-        var oldRoot = CreateFolder(new() { ["Old"] = oldPage });
-        var service = CreateService(oldRoot);
-        var oldTree = service.GetTree(oldRoot);
+        var root = CreateFolder(new() { ["Page.md"] = new NavigationTestPage(_context) });
+        var service = CreateService(root);
+        var tree = service.GetTree(root);
+        var otherRoot = CreateFolder(new() { ["Other.md"] = new NavigationTestPage(_context) });
 
-        var newRoot = CreateFolder(new() { ["New"] = new NavigationTestNamedPage(_context) { Name = "New" } });
-        _root = newRoot;
-
-        // Act
-        var newTree = service.GetTree(newRoot);
-        oldPage.Name = "Renamed";
-        AdvancePastNextBuild();
-
-        // Assert
-        Assert.Same(oldRoot, oldTree.Root);
-        Assert.Same(newRoot, newTree.Root);
-        Assert.Equal("New", Assert.Single(newTree.Items).Item.Title);
-        Assert.Equal(2, service.BuildCount);
-        Assert.Same(newTree, service.GetTree(newRoot));
-
-        // A change in the new graph is still followed.
-        ((NavigationTestNamedPage)newRoot.Children["New"]).Name = "Renamed";
-        AdvancePastNextBuild();
-        await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(newRoot) != newTree);
-        Assert.Equal("Renamed", Assert.Single(service.GetTree(newRoot).Items).Item.Title);
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => service.GetTree(otherRoot));
+        Assert.Same(tree, service.GetTree(root));
+        Assert.Equal(1, service.BuildCount);
     }
 
     [Fact]
@@ -597,13 +587,13 @@ public class NavigationTreeServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenTheStructureChangesDuringABuild_ThenTheBuildIsRepeatedAndAnotherBuildFollows()
+    public async Task WhenTheStructureChangesDuringABuild_ThenThatBuildPublishesNothingAndTheNextBuildShowsTheChange()
     {
         // Arrange
         var page = new NavigationTestNamedPage(_context) { Name = "Before" };
         var root = CreateFolder(new() { ["Page"] = page });
         var service = CreateService(root);
-        service.GetTree(root);
+        var before = service.GetTree(root);
 
         var (entered, gate) = BlockNextTitleRead(page);
         page.Name = "After";
@@ -614,16 +604,76 @@ public class NavigationTreeServiceTests : IDisposable
         root.Children = new Dictionary<string, IInterceptorSubject>(root.Children) { ["Added.md"] = new NavigationTestPage(_context) };
         gate.SetResult();
         await build.WaitAsync(TestTimeouts.Default);
-        var tree = service.GetTree(root);
-        var buildCount = service.BuildCount;
+        var afterTornBuild = service.GetTree(root);
+        var buildCountAfterTornBuild = service.BuildCount;
+        var publishCountAfterTornBuild = service.PublishCount;
         AdvancePastNextBuild();
 
         // Assert
+        Assert.Same(before, afterTornBuild);
+        Assert.Equal(2, buildCountAfterTornBuild);
+        Assert.Equal(1, publishCountAfterTornBuild);
+
+        var tree = service.GetTree(root);
         Assert.Equal(["/Added.md", "/Page"], tree.Items.Select(node => node.Item.Path).Order());
         Assert.Equal("After", tree.Items.Single(node => node.Item.Path == "/Page").Item.Title);
-        Assert.Equal(3, buildCount);
-        await AsyncTestHelpers.WaitUntilAsync(() => service.BuildCount == 4);
-        Assert.Same(tree, service.GetTree(root));
+        Assert.Equal(3, service.BuildCount);
+        Assert.Equal(2, service.PublishCount);
+    }
+
+    [Fact]
+    public void WhenTheStructureChangesDuringEveryBuild_ThenEveryThirdBuildIsPublishedAnyway()
+    {
+        // Arrange
+        var page = new NavigationTestNamedPage(_context) { Name = "Before" };
+        var other = CreateFolder(new());
+        var root = CreateFolder(new() { ["Page"] = page, ["Other"] = other });
+        var service = CreateService(root);
+        service.GetTree(root);
+        page.TitleRead = () => AttachPage(other);
+        var publishCounts = new List<int>();
+
+        // Act
+        page.Name = "After";
+        for (var index = 0; index < 6; index++)
+        {
+            AdvancePastNextBuild();
+            publishCounts.Add(service.PublishCount);
+        }
+
+        page.TitleRead = null;
+        AdvancePastNextBuild();
+
+        // Assert
+        Assert.Equal(8, service.BuildCount);
+        Assert.Equal([1, 1, 2, 2, 2, 3], publishCounts);
+        Assert.Equal(4, service.PublishCount);
+        var otherNode = service.GetTree(root).Items.Single(node => node.Item.Path == "/Other");
+        Assert.Equal(other.Children.Count, otherNode.Children.Length);
+    }
+
+    [Fact]
+    public void WhenTheFirstBuildOverlapsAStructureChange_ThenGetTreeReturnsTheEmptyTreeUntilTheNextBuild()
+    {
+        // Arrange
+        var other = CreateFolder(new());
+        var page = new NavigationTestNamedPage(_context) { Name = "Page" };
+        page.TitleRead = () =>
+        {
+            page.TitleRead = null;
+            AttachPage(other);
+        };
+        var root = CreateFolder(new() { ["Page"] = page, ["Other"] = other });
+        var service = CreateService(root);
+
+        // Act
+        var first = service.GetTree(root);
+        AdvancePastNextBuild();
+
+        // Assert
+        Assert.Same(NavigationTree.Empty, first);
+        Assert.Equal(2, service.BuildCount);
+        Assert.Equal(["/Other", "/Page"], service.GetTree(root).Items.Select(node => node.Item.Path).Order());
     }
 
     [Fact]
@@ -794,11 +844,10 @@ public class NavigationTreeServiceTests : IDisposable
         // Act
         service.Dispose();
         var sameRoot = service.GetTree(root);
-        var otherRoot = service.GetTree(CreateFolder(new()));
 
         // Assert
         Assert.Same(tree, sameRoot);
-        Assert.Same(tree, otherRoot);
+        Assert.Throws<InvalidOperationException>(() => service.GetTree(CreateFolder(new())));
         Assert.Equal(1, service.BuildCount);
     }
 

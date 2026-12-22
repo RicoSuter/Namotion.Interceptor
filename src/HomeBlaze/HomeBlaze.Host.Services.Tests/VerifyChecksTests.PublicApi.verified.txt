@@ -68,7 +68,6 @@ namespace HomeBlaze.Host.Services.Navigation
     {
         public NavigationTreeOptions() { }
         public System.TimeSpan Debounce { get; set; }
-        public int MaximumAttempts { get; set; }
         public System.TimeSpan MaximumDelay { get; set; }
         public System.TimeSpan MinimumGap { get; set; }
     }
