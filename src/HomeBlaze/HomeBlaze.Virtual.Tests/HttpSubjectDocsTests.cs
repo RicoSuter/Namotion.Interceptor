@@ -23,7 +23,7 @@ public partial class HttpSubjectDocsTests
 
         // Assert
         Assert.NotEmpty(exampleQueries);
-        Assert.NotEmpty(recipeQueries);
+        Assert.Equal(7, recipeQueries.Count);
         Assert.All(exampleQueries.Concat(recipeQueries), entry =>
         {
             var isParsed = JsonQuery.TryParse(entry.Query, entry.Aggregate, out _, out var error);

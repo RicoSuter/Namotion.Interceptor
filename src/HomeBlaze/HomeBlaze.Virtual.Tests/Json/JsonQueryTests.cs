@@ -91,6 +91,19 @@ public class JsonQueryTests
         Assert.False(string.IsNullOrWhiteSpace(error));
     }
 
+    [Theory]
+    [InlineData("""{"a":[null,5]}""", VirtualAggregate.First, "5")]
+    public void WhenAValueIsNull_ThenTheAggregateSkipsIt(string json, VirtualAggregate aggregate, string expected)
+    {
+        // Act
+        var (success, value, error) = Evaluate(json, "$.a[*]", aggregate, VirtualDataType.Number);
+
+        // Assert
+        Assert.True(success);
+        Assert.Null(error);
+        Assert.Equal(decimal.Parse(expected, CultureInfo.InvariantCulture), value);
+    }
+
     [Fact]
     public void WhenASumOverflowsDecimal_ThenTheEntryHasAnError()
     {
