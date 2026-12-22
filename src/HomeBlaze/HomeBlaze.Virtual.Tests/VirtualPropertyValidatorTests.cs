@@ -565,6 +565,8 @@ public class VirtualPropertyValidatorTests
     }
 
     private const string ItemMessage = "An item entry is a JSON entry without a source or an expression.";
+    private const string SingularQueryMessage = "A dictionary needs a query that selects its items, such as $.channels[*].";
+    private const string NotSingularKeyMessage = "The key needs a query that selects one value, such as $.channelId.";
 
     public static TheoryData<VirtualProperty, string, string> InvalidDictionaries() => new()
     {
@@ -578,6 +580,16 @@ public class VirtualPropertyValidatorTests
         { Dictionary() with { Json = "$[" }, "Channels", ParseError("$[") },
         { Dictionary() with { Json = " " }, "Channels", "The query is empty." },
         { Dictionary(key: "$["), "Channels", "Key: " + ParseError("$[") },
+        { Dictionary() with { Json = "$.channels" }, "Channels", SingularQueryMessage },
+        { Dictionary() with { Json = "$.channels[0]" }, "Channels", SingularQueryMessage },
+        { Dictionary() with { Json = "$" }, "Channels", SingularQueryMessage },
+        { Dictionary(key: "$.ids[*]"), "Channels", NotSingularKeyMessage },
+        { Dictionary(key: "$.info.*"), "Channels", NotSingularKeyMessage },
+        { Dictionary(key: "$.ids[?@.a > 1]"), "Channels", NotSingularKeyMessage },
+        { Dictionary() with { Aggregate = VirtualAggregate.Count }, "Channels", "A dictionary has no aggregate." },
+        { Dictionary(key: null), "Channels", "A dictionary needs a key." },
+        { Dictionary(key: ""), "Channels", "A dictionary needs a key." },
+        { Dictionary(key: " "), "Channels", "A dictionary needs a key." },
         { Dictionary(items: Items()), "Channels", "A dictionary needs at least one item entry." },
         { Json() with { Key = "$.id" }, "Channels", "Only a dictionary has a key." },
         { Valid with { Key = "$.id" }, "Channels", "Only a dictionary has a key." },
@@ -617,62 +629,6 @@ public class VirtualPropertyValidatorTests
 
         // Assert
         Assert.Equal(new VirtualPropertyIssue(path, message), Assert.Single(issues));
-    }
-
-    [Theory]
-    [InlineData("$.channels")]
-    [InlineData("$.channels[0]")]
-    [InlineData("$")]
-    public void WhenADictionaryQueryIsSingular_ThenTheEntryIsRejected(string query)
-    {
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["Channels"] = Dictionary() with { Json = query } });
-
-        // Assert
-        Assert.Equal(
-            new VirtualPropertyIssue("Channels", "A dictionary needs a query that selects its items, such as $.channels[*]."),
-            Assert.Single(issues));
-    }
-
-    [Theory]
-    [InlineData("$.ids[*]")]
-    [InlineData("$.info.*")]
-    [InlineData("$.ids[?@.a > 1]")]
-    public void WhenAKeyQueryIsNotSingular_ThenTheEntryIsRejected(string key)
-    {
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["Channels"] = Dictionary(key: key) });
-
-        // Assert
-        Assert.Equal(
-            new VirtualPropertyIssue("Channels", "The key needs a query that selects one value, such as $.channelId."),
-            Assert.Single(issues));
-    }
-
-    [Fact]
-    public void WhenADictionaryHasAnAggregate_ThenTheEntryIsRejected()
-    {
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty>
-        {
-            ["Channels"] = Dictionary() with { Aggregate = VirtualAggregate.Count }
-        });
-
-        // Assert
-        Assert.Equal(new VirtualPropertyIssue("Channels", "A dictionary has no aggregate."), Assert.Single(issues));
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    public void WhenADictionaryHasNoKey_ThenTheEntryIsRejected(string? key)
-    {
-        // Act
-        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["Channels"] = Dictionary(key: key) });
-
-        // Assert
-        Assert.Equal(new VirtualPropertyIssue("Channels", "A dictionary needs a key."), Assert.Single(issues));
     }
 
     [Fact]
