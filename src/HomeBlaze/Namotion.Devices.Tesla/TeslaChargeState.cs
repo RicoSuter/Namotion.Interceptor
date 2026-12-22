@@ -159,7 +159,7 @@ public partial class TeslaChargeState : IVehicleChargingState, ILastUpdatedProvi
     [State(Unit = StateUnit.Watt, Position = 51)]
     public decimal? MaximumChargingPower => ChargerVoltage * GetMaximumChargingCurrent() * GetChargingPhases();
 
-    /// <summary>The measurement time of the latest charge data with a time that carried the battery level and wrote the charging state, which the plug state comes from, also when neither has changed; null until such data arrived. Both are written before it, so read it first; data without a time does not change it.</summary>
+    /// <summary>The measurement time of the latest charge data that carried the battery level and the charging state, which the plug state comes from; see <see cref="IVehicleChargingState"/>.</summary>
     [State(Position = 52)] public partial DateTimeOffset? LastUpdated { get; internal set; }
 
     internal TeslaChargeState(ILogger logger)
@@ -226,9 +226,9 @@ public partial class TeslaChargeState : IVehicleChargingState, ILastUpdatedProvi
         UpdateChargerFromJson(dto);
         UpdateScheduleFromJson(dto);
 
-        if (dto.BatteryLevel is not null)
+        if (dto.BatteryLevel is not null && measured is not null)
         {
-            WriteLastUpdated(measured);
+            LastUpdated = measured;
         }
     }
 
@@ -240,6 +240,9 @@ public partial class TeslaChargeState : IVehicleChargingState, ILastUpdatedProvi
             return;
         }
 
+        // An unset timestamp reads as the epoch.
+        measured = measured > DateTimeOffset.UnixEpoch ? measured : null;
+
         UpdateBatteryFromProtobuf(proto, measured);
         UpdateRangeFromProtobuf(proto);
         UpdatePowerFromProtobuf(proto);
@@ -247,17 +250,9 @@ public partial class TeslaChargeState : IVehicleChargingState, ILastUpdatedProvi
         UpdateScheduleFromProtobuf(proto);
         UpdateScheduleDaysFromProtobuf(proto);
 
-        // A value that the snapshot does not carry keeps its old state, which the new time would not describe.
-        if (proto.ChargingState is not null && proto.OptionalBatteryLevelCase != ChargeState.OptionalBatteryLevelOneofCase.None)
-        {
-            WriteLastUpdated(measured);
-        }
-    }
-
-    // Last, so that a reader that reads this time first never gets an old level or plug with a new time.
-    private void WriteLastUpdated(DateTimeOffset? measured)
-    {
-        if (measured > DateTimeOffset.UnixEpoch)
+        // Last, so that a reader that reads this time first never gets an old level or plug with a new time. A value that the snapshot does
+        // not carry keeps its old state, which the new time would not describe.
+        if (proto.ChargingState is not null && proto.OptionalBatteryLevelCase != ChargeState.OptionalBatteryLevelOneofCase.None && measured is not null)
         {
             LastUpdated = measured;
         }
@@ -324,12 +319,12 @@ public partial class TeslaChargeState : IVehicleChargingState, ILastUpdatedProvi
         PreconditioningDays = TeslaValues.Enum<TeslaScheduleDays>(dto.PreconditioningTimes, _logger);
     }
 
-    // Without a measurement time (an unset protobuf timestamp reads as the epoch) the level can be of any age, and its write timestamp would claim it fresh.
+    // Without a measurement time the level can be of any age, and its write timestamp would claim it fresh.
     private void WriteBatteryLevel(decimal? batteryLevel, DateTimeOffset? measured)
     {
-        if (measured > DateTimeOffset.UnixEpoch)
+        if (measured is { } time)
         {
-            using (SubjectChangeContext.WithChangedTimestamp(measured))
+            using (SubjectChangeContext.WithChangedTimestamp(time))
             {
                 BatteryLevel = batteryLevel;
             }
