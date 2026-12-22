@@ -45,10 +45,13 @@ public partial class WallboxCharger : BackgroundService,
     // - Every await on the path of a caller uses ConfigureAwait(false), because the caller can block its context until the operation completes.
     // - A command does not wait for its status to be applied, because a write can wait for a lock that the observer that waits for the command
     //   holds. The drain that the command starts on the thread pool may still write after the service stopped.
-    // - The first request takes the serial number, and a change of the number after it retires the instance for good (WriteRetirement): the
-    //   instance cannot show the new charger without values of the former one, so it is created again (RecreateOnChange). Each request
-    //   compares the stored number under _serialNumberLock right before it is sent, so that nothing reaches the former charger also when the
-    //   write of the number has not reached OnSerialNumberChanged yet, or never does because it failed after the store.
+    // - The first request takes the serial number, and the instance serves only that number: it cannot show another charger without values of
+    //   the former one, so a new number creates it again (RecreateOnChange). While the stored number differs, as until the new instance
+    //   replaces this one, it is paused: it refuses every operation, starts no request, drops the results that arrive and shows no values,
+    //   which WritePause clears once when it pauses. When the stored number is that number again, as after a failed save of a new one, it
+    //   resumes: the change wakes the service, and the next status shows the values again. Each check compares the stored number under
+    //   _serialNumberLock (TryGetRequestSerialNumber), right before each request, so that nothing reaches another charger also when the write
+    //   of the number has not reached OnSerialNumberChanged yet, or never does because it failed after the store.
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<WallboxCharger> _logger;
@@ -56,13 +59,15 @@ public partial class WallboxCharger : BackgroundService,
     private readonly SemaphoreSlim _requestLock = new(1, 1);
     private readonly StateWriteQueue _stateWrites;
 
-    // Guards _requestedSerialNumber and the set of _isRetired, and nothing else is called while it is held.
+    // Guards _requestedSerialNumber and _isPaused. Only fields and the queue of the state writes are touched while it is held.
     private readonly Lock _serialNumberLock = new();
 
     // The number that the requests go to, null before the first request.
     private string? _requestedSerialNumber;
 
-    private volatile bool _isRetired;
+    // Whether the last check found another number stored, so that a pause clears the values once and a resume wakes the service once. Whether
+    // the charger is paused depends on the stored number alone.
+    private bool _isPaused;
 
     private volatile WallboxClient? _client;
 
@@ -72,7 +77,7 @@ public partial class WallboxCharger : BackgroundService,
     // State writes only.
     private decimal? _sessionEnergy;
 
-    // Whether the shown values come from a status, which a command requires. Written by the state writes only.
+    // Whether the shown values come from a status, which a command requires. Written by the state writes, and cleared by a pause.
     private volatile bool _hasAnswered;
 
     // Configuration
@@ -87,8 +92,9 @@ public partial class WallboxCharger : BackgroundService,
     public partial string Password { get; set; }
 
     /// <summary>
-    /// Gets or sets the serial number of the charger. A change after the first request to the cloud retires this instance: it clears its values,
-    /// refuses every operation with an <see cref="InvalidOperationException"/> and sends no request anymore.
+    /// Gets or sets the serial number of the charger. The first request to the cloud takes the number, and the instance serves only that one:
+    /// while another number is set, it is paused. It then shows no values, refuses every operation with an
+    /// <see cref="InvalidOperationException"/> and starts no request, until that number is set again.
     /// </summary>
     [Configuration(RecreateOnChange = true)]
     public partial string SerialNumber { get; set; }
@@ -271,7 +277,8 @@ public partial class WallboxCharger : BackgroundService,
     // The highest limit that a charger accepts while it does not report its maximum.
     private const int FallbackMaximumChargingCurrentLimit = 32;
 
-    internal const string RetiredMessage = "The serial number of this charger changed; create the charger again with the new number.";
+    internal const string PausedMessage =
+        "The serial number of this charger changed: it is created again with the new number, or works again once the former number is configured again.";
 
     // Constructor
 
@@ -371,7 +378,7 @@ public partial class WallboxCharger : BackgroundService,
                     throw new InvalidOperationException($"The Wallbox cloud did not confirm the command: {exception.Message}", exception);
                 }
 
-                // The command reached the charger, but a retired one sends no further request.
+                // The command reached the charger, but a paused one starts no further request.
                 if (!TryGetRequestSerialNumber(isRequest: true, out _))
                 {
                     return;
@@ -389,7 +396,7 @@ public partial class WallboxCharger : BackgroundService,
         }
         finally
         {
-            // Also after a refusal, which can have queued the retirement.
+            // Also after a refusal, which can have queued the clearing of a pause.
             _ = Task.Run(_stateWrites.Drain, CancellationToken.None);
         }
     }
@@ -399,7 +406,7 @@ public partial class WallboxCharger : BackgroundService,
     {
         if (!TryGetRequestSerialNumber(isRequest, out var serialNumber))
         {
-            throw new InvalidOperationException(RetiredMessage);
+            throw new InvalidOperationException(PausedMessage);
         }
 
         if (!_hasAnswered)
@@ -410,38 +417,46 @@ public partial class WallboxCharger : BackgroundService,
         return serialNumber;
     }
 
-    // Returns false once the instance is retired, and retires it when the stored number is not the one that the requests go to. With
-    // isRequest, the first call takes the stored number for the requests.
+    // Returns false while the charger is paused, that is while the stored number is not the one that the requests go to. With isRequest, the
+    // first call takes the stored number for the requests. The caller drains, because a pause queues the clearing of the values.
     private bool TryGetRequestSerialNumber(bool isRequest, out string serialNumber)
     {
+        bool isPaused;
+        bool isResumed;
         lock (_serialNumberLock)
         {
             // The field and not the property, whose read can take the lock of the subject, which the caller can hold.
             serialNumber = Volatile.Read(ref _SerialNumber);
-            if (_isRetired)
-            {
-                return false;
-            }
-
             if (_requestedSerialNumber is null)
             {
                 _requestedSerialNumber = isRequest ? serialNumber : null;
                 return true;
             }
 
-            if (_requestedSerialNumber == serialNumber)
+            isPaused = _requestedSerialNumber != serialNumber;
+            isResumed = _isPaused && !isPaused;
+            if (isPaused && !_isPaused)
             {
-                return true;
+                // Under the lock, so that the clearing is queued before the writes of a status that a later resume requests, and a command is
+                // refused from here on until a status has answered again.
+                _hasAnswered = false;
+                _stateWrites.Enqueue(WritePause);
             }
 
-            _isRetired = true;
+            _isPaused = isPaused;
         }
 
-        // Once, by the call that retired the instance. The caller drains.
-        _stateWrites.Enqueue(WriteRetirement);
-        SignalConfigurationChange();
-        return false;
+        if (isResumed)
+        {
+            // The service polls at once and not only after its interval.
+            SignalConfigurationChange();
+        }
+
+        return !isPaused;
     }
+
+    // A check of TryGetRequestSerialNumber that does not take the number. The caller drains.
+    private bool IsServing() => TryGetRequestSerialNumber(isRequest: false, out _);
 
     // IVehicleChargerController: title, icon and units of the operations come from the interfaces.
 
@@ -515,7 +530,7 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Lock")]
     public async Task ToggleChargePortLockAsync(CancellationToken cancellationToken)
     {
-        ThrowIfRetired();
+        ThrowIfPaused();
         if (ChargerStatus == WallboxChargerStatus.Paused)
             await ResumeChargingAsync(cancellationToken).ConfigureAwait(false);
         else
@@ -526,7 +541,7 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Lock")]
     public async Task LockChargePortAsync(CancellationToken cancellationToken)
     {
-        ThrowIfRetired();
+        ThrowIfPaused();
 
         // Resume charging to re-engage the connector latch
         if (ChargerStatus == WallboxChargerStatus.Paused)
@@ -537,7 +552,7 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Lock")]
     public async Task UnlockChargePortAsync(CancellationToken cancellationToken)
     {
-        ThrowIfRetired();
+        ThrowIfPaused();
 
         // The Type 2 connector latch disengages when the session is paused.
         // If actively charging, we pause to release the latch. If idle but plugged in
@@ -552,14 +567,14 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
-    // For the charge port operations, which can return without sending a command, the check that would refuse a retired charger.
-    private void ThrowIfRetired()
+    // For the charge port operations, which can return without sending a command, the check that would refuse a paused charger.
+    private void ThrowIfPaused()
     {
-        if (!TryGetRequestSerialNumber(isRequest: false, out _))
+        if (!IsServing())
         {
-            // On the thread pool as after a command, because this call can have queued the retirement.
+            // On the thread pool as after a command, because this call can have queued the clearing of a pause.
             _ = Task.Run(_stateWrites.Drain, CancellationToken.None);
-            throw new InvalidOperationException(RetiredMessage);
+            throw new InvalidOperationException(PausedMessage);
         }
     }
 
@@ -567,8 +582,7 @@ public partial class WallboxCharger : BackgroundService,
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // A retired charger ends here, also when it waits for missing configuration, because the retirement signals a change of it.
-        while (!stoppingToken.IsCancellationRequested && !_isRetired)
+        while (!stoppingToken.IsCancellationRequested)
         {
             if (string.IsNullOrEmpty(SerialNumber) || string.IsNullOrEmpty(Email) || string.IsNullOrEmpty(Password))
             {
@@ -593,7 +607,7 @@ public partial class WallboxCharger : BackgroundService,
 
                 _stateWrites.Post(() =>
                 {
-                    if (!_isRetired)
+                    if (IsServing())
                     {
                         Status = ServiceStatus.Running;
                     }
@@ -617,10 +631,10 @@ public partial class WallboxCharger : BackgroundService,
         PostServiceStatus(ServiceStatus.Stopped, null);
     }
 
-    // A retired charger keeps the status that says why.
+    // A paused charger keeps the status that says why.
     private void PostServiceStatus(ServiceStatus status, string? message) => _stateWrites.Post(() =>
     {
-        if (!_isRetired)
+        if (IsServing())
         {
             Status = status;
             StatusMessage = message;
@@ -630,7 +644,7 @@ public partial class WallboxCharger : BackgroundService,
     private void WriteFailure(string message)
     {
         _stateWrites.ThrowIfNotDraining();
-        if (_isRetired)
+        if (!IsServing())
         {
             return;
         }
@@ -766,7 +780,7 @@ public partial class WallboxCharger : BackgroundService,
         ResumeCharging_IsEnabled = states.IsResumeChargingEnabled;
     }
 
-    // Returns once the status is applied, or dropped or not requested because the charger is retired, and throws when reading or applying it
+    // Returns once the status is applied, or dropped or not requested because the charger is paused, and throws when reading or applying it
     // failed, after it has queued the failure.
     internal async Task PollAsync(CancellationToken cancellationToken)
     {
@@ -824,15 +838,8 @@ public partial class WallboxCharger : BackgroundService,
             return;
         }
 
-        if (!TryGetRequestSerialNumber(isRequest: true, out _))
-        {
-            _stateWrites.Drain();
-            return;
-        }
-
-        // Not while the request lock is held, because it can take long and a command must not wait for it. A read that has started when the
-        // charger is retired still finishes, but its energy is not applied. Unknown, as for an offline charger, counts as a running session,
-        // so that the former year is not taken as complete too early.
+        // Not while the request lock is held, because it can take long and a command must not wait for it. Unknown, as for an offline charger,
+        // counts as a running session, so that the former year is not taken as complete too early.
         var hasRunningSession = WallboxStatusMapper.Map(status).IsPluggedIn != false;
         await ReadSessionEnergyAsync(client, configuration, hasRunningSession, cancellationToken);
     }
@@ -852,8 +859,8 @@ public partial class WallboxCharger : BackgroundService,
     {
         _stateWrites.ThrowIfNotDraining();
 
-        // The retirement is queued after _isRetired is set, so that no status is applied after it.
-        if (_isRetired)
+        // A status that arrives while the charger is paused belongs to the values that the pause clears.
+        if (!IsServing())
         {
             applied?.SetResult(null);
             return;
@@ -909,11 +916,12 @@ public partial class WallboxCharger : BackgroundService,
     {
         try
         {
-            if (await _sessionEnergyReader.ReadAsync(client, configuration, hasRunningSession, cancellationToken) is { } energy)
+            // Checked before each request, so that a read stops before its next request when the charger pauses.
+            if (await _sessionEnergyReader.ReadAsync(client, configuration, hasRunningSession, IsServing, cancellationToken) is { } energy)
             {
-                _stateWrites.Post(() =>
+                _stateWrites.Enqueue(() =>
                 {
-                    if (!_isRetired)
+                    if (IsServing())
                     {
                         _sessionEnergy = energy;
                         ApplyTotalConsumedEnergy();
@@ -924,6 +932,10 @@ public partial class WallboxCharger : BackgroundService,
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(exception, "Failed to retrieve charging sessions");
+        }
+        finally
+        {
+            _stateWrites.Drain();
         }
     }
 
@@ -938,24 +950,37 @@ public partial class WallboxCharger : BackgroundService,
             IsPluggedIn == true ? Session.AddedEnergy ?? 0 : 0);
     }
 
-    // Setting the same number changes nothing, also in a context without an equality check.
+    // Cancels the write of the same number, so that it raises no change event and runs no change hook, also in a context without an equality
+    // check.
     partial void OnSerialNumberChanging(ref string newValue, ref bool cancel) => cancel = newValue == SerialNumber;
 
     partial void OnSerialNumberChanged(string newValue)
     {
-        // A request would retire the instance as well, but the values are cleared now.
-        if (!TryGetRequestSerialNumber(isRequest: false, out _))
-        {
-            _stateWrites.Drain();
-        }
+        // The next check would pause or resume as well, but the values are cleared and the service polls now.
+        IsServing();
+        _stateWrites.Drain();
     }
 
-    private void WriteRetirement()
+    // Also when the charger has resumed since it was queued, so that the values that stay do not depend on when the queue is drained: the
+    // resume polls again. Each step runs also when the one before throws, so that no value stays shown without the reason.
+    private void WritePause()
     {
         _stateWrites.ThrowIfNotDraining();
-        ClearValues();
-        Status = ServiceStatus.Stopped;
-        StatusMessage = RetiredMessage;
+        try
+        {
+            ClearValues();
+        }
+        finally
+        {
+            try
+            {
+                Status = ServiceStatus.Stopped;
+            }
+            finally
+            {
+                StatusMessage = PausedMessage;
+            }
+        }
     }
 
     private void ClearValues()
@@ -990,6 +1015,9 @@ public partial class WallboxCharger : BackgroundService,
     {
         try { _configChangedSignal.Release(); }
         catch (SemaphoreFullException) { }
+
+        // A check in a state write can find a resume after the service is disposed, and must not fail that write.
+        catch (ObjectDisposedException) { }
     }
 
     public override void Dispose()

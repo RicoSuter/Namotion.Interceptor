@@ -29,12 +29,12 @@ public class WallboxSessionEnergyReaderTests
         var ranges = new ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)>();
         var client = CreateClient(ranges, Sessions);
         var reader = new WallboxSessionEnergyReader(timeProvider);
-        var totalBeforeNewYear = await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+        var totalBeforeNewYear = await reader.ReadAsync(client, Configuration, hasRunningSession: false, () => true, CancellationToken.None);
         var readsBeforeNewYear = ranges.Count;
 
         // Act
         timeProvider.Advance(TimeSpan.FromMinutes(40));
-        var total = await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+        var total = await reader.ReadAsync(client, Configuration, hasRunningSession: false, () => true, CancellationToken.None);
 
         // Assert
         Assert.Equal(3000m, totalBeforeNewYear);
@@ -55,14 +55,14 @@ public class WallboxSessionEnergyReaderTests
         var ranges = new ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)>();
         var client = CreateClient(ranges, Sessions);
         var reader = new WallboxSessionEnergyReader(timeProvider);
-        await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+        await reader.ReadAsync(client, Configuration, hasRunningSession: false, () => true, CancellationToken.None);
         timeProvider.Advance(TimeSpan.FromMinutes(40));
-        await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+        await reader.ReadAsync(client, Configuration, hasRunningSession: false, () => true, CancellationToken.None);
         var readsAfterNewYear = ranges.Count;
 
         // Act
         timeProvider.Advance(TimeSpan.FromMinutes(31));
-        var total = await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+        var total = await reader.ReadAsync(client, Configuration, hasRunningSession: false, () => true, CancellationToken.None);
 
         // Assert
         Assert.Equal(
@@ -80,21 +80,21 @@ public class WallboxSessionEnergyReaderTests
         var sessions = new ConcurrentQueue<(DateTimeOffset Start, decimal Energy)>(Sessions.Take(2));
         var client = CreateClient(ranges, sessions);
         var reader = new WallboxSessionEnergyReader(timeProvider);
-        await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+        await reader.ReadAsync(client, Configuration, hasRunningSession: false, () => true, CancellationToken.None);
         var readsBeforeNewYear = ranges.Count;
 
         // Act
         timeProvider.Advance(TimeSpan.FromMinutes(40));
-        var totalAfterNewYear = await reader.ReadAsync(client, Configuration, hasRunningSession: true, CancellationToken.None);
+        var totalAfterNewYear = await reader.ReadAsync(client, Configuration, hasRunningSession: true, () => true, CancellationToken.None);
         timeProvider.Advance(TimeSpan.FromMinutes(31));
-        var totalWhileRunning = await reader.ReadAsync(client, Configuration, hasRunningSession: true, CancellationToken.None);
+        var totalWhileRunning = await reader.ReadAsync(client, Configuration, hasRunningSession: true, () => true, CancellationToken.None);
 
         sessions.Enqueue(Sessions[2]);
         timeProvider.Advance(TimeSpan.FromMinutes(31));
-        var totalAfterSession = await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+        var totalAfterSession = await reader.ReadAsync(client, Configuration, hasRunningSession: false, () => true, CancellationToken.None);
 
         timeProvider.Advance(TimeSpan.FromMinutes(31));
-        var total = await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+        var total = await reader.ReadAsync(client, Configuration, hasRunningSession: false, () => true, CancellationToken.None);
 
         // Assert
         var formerYear = (new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero));
@@ -108,6 +108,27 @@ public class WallboxSessionEnergyReaderTests
                 (currentYearStart, currentYearStart.AddMinutes(113))
             ],
             ranges.Skip(readsBeforeNewYear));
+    }
+
+    [Fact]
+    public async Task WhenARequestIsNotAllowedAnymore_ThenTheReadStopsBeforeItAndTheNextReadStartsAgain()
+    {
+        // Arrange
+        var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 31, 23, 40, 0, TimeSpan.Zero));
+        var ranges = new ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)>();
+        var client = CreateClient(ranges, Sessions);
+        var reader = new WallboxSessionEnergyReader(timeProvider);
+        var allowedRequests = 1;
+
+        // Act
+        var stopped = await reader.ReadAsync(client, Configuration, hasRunningSession: false, () => allowedRequests-- > 0, CancellationToken.None);
+        var readsOfStopped = ranges.Count;
+        var total = await reader.ReadAsync(client, Configuration, hasRunningSession: false, () => true, CancellationToken.None);
+
+        // Assert
+        Assert.Null(stopped);
+        Assert.Equal(1, readsOfStopped);
+        Assert.Equal(3000m, total);
     }
 
     private static WallboxClient CreateClient(
