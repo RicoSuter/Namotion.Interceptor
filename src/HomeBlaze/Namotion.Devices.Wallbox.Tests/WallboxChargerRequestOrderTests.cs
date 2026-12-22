@@ -273,7 +273,7 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
-    public async Task WhenTheWriteOfTheSerialNumberIsRejected_ThenTheChargerKeepsWorkingWithTheFormerNumber()
+    public async Task WhenTheWriteOfTheSerialNumberIsRejected_ThenTheFormerNumberStaysAndTakesCommandsAgainAfterTheNextPoll()
     {
         // Arrange
         var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""));
@@ -282,6 +282,7 @@ public class WallboxChargerRequestOrderTests
         // Act
         var writeException = Record.Exception(() => charger.SerialNumber = "670000");
         var lastUpdatedAfterRejection = charger.LastUpdated;
+        var refusal = await Record.ExceptionAsync(() => charger.PauseChargingAsync(CancellationToken.None));
         await charger.PollAsync(CancellationToken.None);
         await charger.PauseChargingAsync(CancellationToken.None);
 
@@ -289,6 +290,7 @@ public class WallboxChargerRequestOrderTests
         Assert.IsType<InvalidOperationException>(writeException);
         Assert.Equal(TestCharger.SerialNumber, charger.SerialNumber);
         Assert.NotNull(lastUpdatedAfterRejection);
+        Assert.Contains($"{TestCharger.SerialNumber} has not answered yet", Assert.IsType<InvalidOperationException>(refusal).Message);
         Assert.Equal(["GET", "POST", "GET"], GetRequests(handler));
         Assert.All(TestCharger.GetRequestsWithoutSignIn(handler), request => Assert.Contains($"/{TestCharger.SerialNumber}", request));
     }
