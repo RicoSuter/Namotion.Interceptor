@@ -85,12 +85,17 @@ internal sealed class NavigationTreeBuilder
             var rootIndex = AddState(root, GetTypeFlags(root.GetType()));
             Walk(rootIndex, isSidebarWalk: false);
             var items = BuildItems(rootIndex);
-            var tree = isSameRoot && items == previous.Items
-                ? previous
-                : new NavigationTree(root, items, CollectAppBarItems(root, items, isSameRoot ? previous.AppBarItems : default));
 
+            // After the last read of a subject: a failure is logged again only after a build that read the subject
+            // without one.
             (_failedSubjects, _failingSubjects) = (_failingSubjects, _failedSubjects);
-            return tree;
+            if (isSameRoot && items == previous.Items)
+            {
+                return previous;
+            }
+
+            var appBarItems = CollectAppBarItems(root, items, isSameRoot ? previous.AppBarItems : default);
+            return new NavigationTree(root, items, appBarItems);
         }
         finally
         {

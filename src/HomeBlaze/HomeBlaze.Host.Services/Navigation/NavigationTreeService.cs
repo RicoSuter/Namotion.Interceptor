@@ -24,9 +24,9 @@ namespace HomeBlaze.Host.Services.Navigation;
 public sealed partial class NavigationTreeService : IDisposable
 {
     private static readonly long MaximumBackOffTicks = TimeSpan.FromSeconds(30).Ticks;
-    private static readonly long MaximumDebounceTicks = TimeSpan.FromMinutes(1).Ticks;
-    private static readonly long MaximumMinimumGapTicks = TimeSpan.FromMinutes(1).Ticks;
-    private static readonly long MaximumMaximumDelayTicks = TimeSpan.FromMinutes(10).Ticks;
+    private static readonly long DebounceLimitTicks = TimeSpan.FromMinutes(1).Ticks;
+    private static readonly long MinimumGapLimitTicks = TimeSpan.FromMinutes(1).Ticks;
+    private static readonly long MaximumDelayLimitTicks = TimeSpan.FromMinutes(10).Ticks;
 
     // The gap after a build is at least this many times its duration, so that builds take at most about 5% of a core.
     private const int GapPerBuildDuration = 20;
@@ -83,9 +83,9 @@ public sealed partial class NavigationTreeService : IDisposable
     {
         _pathResolver = pathResolver;
         options ??= new NavigationTreeOptions();
-        _debounceTicks = GetTicks(options.Debounce, 1, MaximumDebounceTicks, "options.Debounce");
-        _minimumGapTicks = GetTicks(options.MinimumGap, 0, MaximumMinimumGapTicks, "options.MinimumGap");
-        _maximumDelayTicks = GetTicks(options.MaximumDelay, 0, MaximumMaximumDelayTicks, "options.MaximumDelay");
+        _debounceTicks = GetTicks(options.Debounce, 1, DebounceLimitTicks, "options.Debounce");
+        _minimumGapTicks = GetTicks(options.MinimumGap, 0, MinimumGapLimitTicks, "options.MinimumGap");
+        _maximumDelayTicks = GetTicks(options.MaximumDelay, 0, MaximumDelayLimitTicks, "options.MaximumDelay");
 
         _logger = logger ?? (ILogger)NullLogger.Instance;
         _timeProvider = timeProvider;
@@ -232,9 +232,10 @@ public sealed partial class NavigationTreeService : IDisposable
     // Under the build lock. Builds the tree of _root, unless it is not required and nothing changed since the last
     // build. A build that throws keeps the previous tree and is retried with back-off.
     //
-    // A seqlock reader of the registry's structure version (docs/registry.md): a build that started on an odd version, or
-    // after which the version differs, may have seen part of a structure change. It schedules the next build with the
-    // normal timing, which shows the change, and publishes nothing unless it is the last of MaximumTornBuilds in a row.
+    // A seqlock reader of the registry's structure version (docs/registry.md): a build that started on an odd version,
+    // or after which the version differs, may have seen part of a structure change. It schedules the next build with
+    // the normal timing, which shows the change, and publishes nothing unless it is the last of MaximumTornBuilds in a
+    // row.
     private void Build()
     {
         // A full fence before the generation is read: a change whose increment this read misses arms the timer again.
