@@ -141,6 +141,13 @@ A dictionary turns the items of a JSON array into one nested subject each, keyed
 | `key` | A query on an item that selects one text or number, such as `$.channelId`, where `$` is the item. A number becomes its invariant text, `1` and not `1.0` |
 | `items` | The entries of every item, at least one: JSON entries without `source`, whose query reads the item, and expressions, where `./` is the subject of the item and `../` the subject that holds the dictionary |
 
+`key` is required. When a dictionary is configured wrong, the status says why, such as:
+
+- `A dictionary needs a key.`
+- `A dictionary needs a query that selects its items, such as $.channels[*].` for a `json` query without a wildcard or filter
+- `The key needs a query that selects one value, such as $.channelId.` for a `key` with a wildcard or filter
+- `A dictionary has no aggregate.`
+
 The values of an item have paths such as `Downstream/Channels[1]/Snr`, which always means the item with the key 1, so its history stays with it.
 
 - **Each answer sets the items.** A new key adds a subject, a missing key removes it, and the others stay with their history.
