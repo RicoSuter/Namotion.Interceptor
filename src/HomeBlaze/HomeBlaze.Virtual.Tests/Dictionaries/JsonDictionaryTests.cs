@@ -98,10 +98,10 @@ public class JsonDictionaryTests
         Create();
 
         // Act
-        Answer("""{"channels":[{"id":"b"},{"id":"10"},{"id":"B"},{"id":"1"},{"id":"-1"},{"id":"1.5"},{"id":"01"},{"id":"a"}]}""");
+        Answer("""{"channels":[{"id":"b"},{"id":"10"},{"id":"B"},{"id":"1"},{"id":"-1"},{"id":"1.5"},{"id":"01"},{"id":"a"},{"id":"9"}]}""");
 
         // Assert
-        Assert.Equal(["-1", "01", "1", "1.5", "10", "B", "a", "b"], Children().Keys);
+        Assert.Equal(["-1", "01", "1", "1.5", "9", "10", "B", "a", "b"], Children().Keys);
     }
 
     [Fact]
