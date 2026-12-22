@@ -1,0 +1,226 @@
+using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Tests.Access;
+using HomeBlaze.Host.Services.Navigation;
+using HomeBlaze.Host.Services.Tests.Navigation.Models;
+using HomeBlaze.Services;
+using HomeBlaze.Services.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Testing;
+using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Change;
+using Namotion.Interceptor.Tracking.Recorder;
+using Xunit;
+
+namespace HomeBlaze.Host.Services.Tests.Navigation;
+
+/// <summary>The navigation of viewers over one shared tree.</summary>
+public sealed class ViewerNavigationTests : IDisposable
+{
+    private readonly IInterceptorSubjectContext _context;
+    private readonly NavigationTreeOptions _options = new();
+    private readonly FakeTimeProvider _timeProvider = new();
+    private readonly NavigationTreeService _service;
+    private readonly NavigationTestPage _kitchen;
+    private readonly NavigationTestPage _garage;
+    private readonly NavigationTestTopBarPage _topBarGarage;
+    private readonly NavigationTestFolder _root;
+
+    public ViewerNavigationTests()
+    {
+        _context = InterceptorSubjectContext
+            .Create()
+            .WithFullPropertyTracking()
+            .WithReadPropertyRecorder()
+            .WithRegistry();
+
+        var typeProvider = new TypeProvider();
+        typeProvider.AddAssembly(typeof(ViewerNavigationTests).Assembly);
+        var pathResolver = new SubjectPathResolver(_context, () => _root);
+        _context.AddService<ISubjectPathResolver>(pathResolver);
+        _service = new NavigationTreeService(new SubjectComponentRegistry(typeProvider), pathResolver, _timeProvider, _options);
+
+        _kitchen = new NavigationTestPage(_context);
+        _garage = new NavigationTestPage(_context);
+        _topBarGarage = new NavigationTestTopBarPage(_context);
+        _root = new NavigationTestFolder(_context)
+        {
+            Children = new() { ["Garage"] = _garage, ["Kitchen"] = _kitchen, ["TopBarGarage"] = _topBarGarage }
+        };
+    }
+
+    public void Dispose() => _service.Dispose();
+
+    private ViewerNavigation CreateNavigation(IUserPermissions permissions)
+        => new(_service, permissions, NullLogger<ViewerNavigation>.Instance);
+
+    private void AdvancePastNextBuild() => _timeProvider.Advance(_options.MinimumGap + _options.Debounce);
+
+    private static string[] GetPaths(NavigationTree tree)
+        => tree.Items.Select(node => node.Item.Path).Concat(tree.AppBarItems.Select(item => "top bar " + item.Path)).ToArray();
+
+    [Fact]
+    public void WhenTwoViewersShareTheTree_ThenEachIsShownOnlyItsPagesFromOneBuild()
+    {
+        // Arrange
+        var administrator = CreateNavigation(new TestUserPermissions());
+        var guest = CreateNavigation(new TestUserPermissions { NotReadable = { _garage, _topBarGarage } });
+
+        // Act
+        var administratorPaths = GetPaths(administrator.GetTree(_root));
+        var guestPaths = GetPaths(guest.GetTree(_root));
+        var administratorPathsAgain = GetPaths(administrator.GetTree(_root));
+
+        // Assert
+        Assert.Equal(["/Garage", "/Kitchen", "/TopBarGarage", "top bar /TopBarGarage"], administratorPaths);
+        Assert.Equal(["/Kitchen"], guestPaths);
+        Assert.Equal(administratorPaths, administratorPathsAgain);
+        Assert.Equal(1, _service.BuildCount);
+    }
+
+    [Fact]
+    public async Task WhenViewersReadTheTreeConcurrently_ThenNoneIsShownThePagesOfAnother()
+    {
+        // Arrange
+        var guests = Enumerable.Range(0, 8)
+            .Select(index => (Hidden: index % 2 == 0 ? _garage : _kitchen, Shown: index % 2 == 0 ? "/Kitchen" : "/Garage"))
+            .Select(guest => (Navigation: CreateNavigation(new TestUserPermissions { NotReadable = { guest.Hidden, _topBarGarage } }), guest.Shown))
+            .ToList();
+
+        // Act
+        var results = await Task.WhenAll(guests.Select(guest => DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
+        {
+            for (var iteration = 0; iteration < 2_000; iteration++)
+            {
+                if (GetPaths(guest.Navigation.GetTree(_root)) is not [var path] || path != guest.Shown)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        })));
+
+        // Assert
+        Assert.All(results, Assert.True);
+    }
+
+    [Fact]
+    public void WhenThePermissionsChange_ThenTheNextTreeFollowsThemWithoutABuild()
+    {
+        // Arrange
+        var permissions = new TestUserPermissions();
+        var navigation = CreateNavigation(permissions);
+        var before = navigation.GetTree(_root);
+
+        // Act
+        permissions.NotReadable.UnionWith([_garage, _topBarGarage]);
+        var restricted = navigation.GetTree(_root);
+        permissions.NotReadable.Clear();
+        var restored = navigation.GetTree(_root);
+
+        // Assert
+        Assert.Equal(["/Kitchen"], GetPaths(restricted));
+        Assert.Equal(GetPaths(before), GetPaths(restored));
+        Assert.Equal(1, _service.BuildCount);
+    }
+
+    [Fact]
+    public void WhenNothingChanged_ThenTheSameTreeIsReturned()
+    {
+        // Arrange
+        var navigation = CreateNavigation(new TestUserPermissions { NotReadable = { _garage } });
+        var before = navigation.GetTree(_root);
+
+        // Act
+        var after = navigation.GetTree(_root);
+
+        // Assert
+        Assert.Same(before, after);
+        Assert.Equal(1, _service.BuildCount);
+    }
+
+    [Fact]
+    public void WhenABuildPublishesNoTree_ThenAReaderOfTheNavigationIsStillNotified()
+    {
+        // Arrange: what a viewer may read can depend on a subject that the navigation does not show.
+        var navigation = CreateNavigation(new TestUserPermissions());
+        navigation.GetTree(_root);
+        var reader = new RecordingTarget();
+        using (ReadPropertyRecorder.RecordOnCurrentThread(reader))
+        {
+            navigation.GetTree(_root);
+        }
+
+        var changeCount = 0;
+        var subscriptions = reader.Reads.Distinct()
+            .Select(property => property.SubscribeInline((in SubjectPropertyChange _) => Interlocked.Increment(ref changeCount)))
+            .ToList();
+
+        // Act
+        _root.Children = new Dictionary<string, IInterceptorSubject>(_root.Children) { ["Device"] = new NavigationTestDevice(_context) };
+        AdvancePastNextBuild();
+
+        // Assert
+        Assert.Equal(2, _service.BuildCount);
+        Assert.Equal(1, _service.PublishCount);
+        Assert.Equal(1, Volatile.Read(ref changeCount));
+        subscriptions.ForEach(subscription => subscription.Dispose());
+    }
+
+    [Fact]
+    public void WhenAPageIsAttached_ThenOnlyAViewerWhoMayReadItIsShownIt()
+    {
+        // Arrange
+        var added = new NavigationTestPage(_context);
+        var administrator = CreateNavigation(new TestUserPermissions());
+        var guest = CreateNavigation(new TestUserPermissions { NotReadable = { added } });
+        administrator.GetTree(_root);
+        var guestBefore = guest.GetTree(_root);
+
+        // Act
+        _root.Children = new Dictionary<string, IInterceptorSubject>(_root.Children) { ["Added"] = added };
+        AdvancePastNextBuild();
+
+        // Assert
+        Assert.Contains("/Added", GetPaths(administrator.GetTree(_root)));
+        Assert.Equal(GetPaths(guestBefore), GetPaths(guest.GetTree(_root)));
+    }
+
+    [Fact]
+    public void WhenTheHostServicesAreRegistered_ThenEachScopeHasANavigationOfItsOwnAndSeesNothingByDefault()
+    {
+        // Arrange
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddHomeBlazeHostServices();
+        services.AddSingleton(_service);
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var first = provider.CreateScope();
+        using var second = provider.CreateScope();
+
+        // Act
+        var navigation = first.ServiceProvider.GetRequiredService<ViewerNavigation>();
+
+        // Assert
+        Assert.NotSame(navigation, second.ServiceProvider.GetRequiredService<ViewerNavigation>());
+        Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<ViewerNavigation>());
+        Assert.Empty(GetPaths(navigation.GetTree(_root)));
+    }
+
+    [Fact]
+    public void WhenAnotherAssemblyUsesTheTreeService_ThenItGetsNoUnfilteredTree()
+    {
+        // Act
+        var publicMembers = typeof(NavigationTreeService).GetMembers()
+            .Where(member => member is System.Reflection.MethodInfo { ReturnType: var type } && type == typeof(NavigationTree));
+
+        // Assert
+        Assert.Empty(publicMembers);
+    }
+}

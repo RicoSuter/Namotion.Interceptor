@@ -173,6 +173,8 @@ The navigation follows pages that are added, removed or changed while a browser 
 - **Sidebar.** The menu updates right after a page is added, removed or changed, including the contents of every expanded folder. A folder appears once it contains a page for the sidebar, at any depth.
 - **Top bar.** The top bar, including the entries of its menu, updates right after a page is added, removed or changed. It shows the pages with `location: AppBar` and the subjects whose metadata sets `location` to `AppBar`, from every folder.
 
+Each person sees only the pages their roles allow them to read, and only the folders that lead to one, see [Authorization](authorization.md). A change of the roles updates open tabs right away.
+
 How the navigation follows changes, how quickly, and what it does not follow is described in [Navigation](../architecture/design/navigation.md).
 
 ---

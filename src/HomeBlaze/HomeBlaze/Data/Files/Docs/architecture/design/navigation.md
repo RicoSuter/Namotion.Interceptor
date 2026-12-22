@@ -8,15 +8,28 @@ status: Implemented
 
 ## Overview
 
-The sidebar and the top bar of every browser tab show one shared navigation tree. `NavigationTreeService` builds it from the subject graph, keeps it as an immutable `NavigationTree`, and builds it again only when something a build read may have changed. One build serves all tabs, and an open tab costs nothing while nothing changes: no walk, no allocation, no timer.
+The sidebar and the top bar of every browser tab show what its viewer may read of one shared navigation tree. `NavigationTreeService` builds the tree without a viewer from the subject graph, keeps it as an immutable `NavigationTree`, and builds it again only when something a build read may have changed. One build serves all tabs, `ViewerNavigation` filters it for each, see [What a Viewer Is Shown](#what-a-viewer-is-shown), and an open tab costs nothing while nothing changes: no walk, no allocation, no timer.
 
 ## The Tree
 
 - **One walk per structure change.** A build walks the graph below the root only when its structure changed since the last walk, see [Kept Structure](#kept-structure), and then once, with explicit stacks so that a deep graph cannot overflow the stack. A browsable subject becomes an entry when it is a page or has a page below it. Entries are keyed by their canonical path, a subject reached through several properties is listed once, and the entries of a folder follow its child order.
 - **Few reads.** The location (sidebar or top bar) is read only of subjects that are pages or have a page below them, and the title and the icon only of entries. Every build reads them again, and the child order of each folder. Device subtrees without pages are never read beyond their structure.
 - **Shared instances.** The tree is immutable. A node that shows the same as in the previous tree is the same instance, and a tree that shows the same as the published one is not published again.
-- **Publishing.** The tree is published through an intercepted property of a holder in a context of its own, so observers of the graph's changes, such as connectors and the history, never see it. The menu and the top bar read it in their render, and Blazor component tracking renders them again when a new tree is published. Home reads it once, when it opens, to find the start page. A folder of the menu skips a render that its parent causes while its node, its expansion and the current page are unchanged.
+- **Publishing.** The tree is published through an intercepted property of a holder in a context of its own, so observers of the graph's changes, such as connectors and the history, never see it. The menu and the top bar read it in their render, through `ViewerNavigation`, and Blazor component tracking renders them again when a new tree is published. Home reads it when it opens, or when a viewer who could see nothing gets roles, to find the start page. A folder of the menu skips a render that its parent causes while its node, its expansion and the current page are unchanged.
 - **One root.** The service follows the root of its first request for its lifetime. A request for another root throws.
+
+## What a Viewer Is Shown
+
+The shared tree holds every page, also those a viewer may not see, so `NavigationTreeService.GetTree` is internal and components get a tree only from `ViewerNavigation`, which is scoped as the permissions are, per circuit and per request. `NavigationTreeFilter` builds the tree again from the entries the viewer may read, as if the others did not exist:
+
+- **Entries.** A subject that `IUserPermissions.CanRead(subject)` does not allow is left out with everything below it. A readable page below an unreadable folder, which must have another, readable holder, shows only below that one. A folder that is no page and leads to no page the viewer is shown is left out as well, so no empty folder tells of a hidden page.
+- **Flags.** Whether an entry has pages below it, and whether it has pages in the sidebar, is computed again from what the viewer is shown. The flags of the shared tree count every page.
+- **Top bar.** The top bar shows each top bar page the viewer may read, in the order of the shared tree. Home opens the first page of the top bar, or else of the sidebar, that the viewer is shown.
+- **Title and icon.** A readable subject shows its title and its icon also when the viewer may not read these properties, as its path shows its name. The path is the first one of the subject, which can name a hidden folder, see [Known Limits](../../administration/authorization.md#known-limits).
+- **Built again, not pruned.** In a cycle, the shared tree expands a folder at the place its walk reached first. When that place is hidden, the folder must be expanded at another one.
+- **No answer is kept.** Each render of the menu or the top bar asks the permissions about every entry again, which `PrincipalPermissions` answers from memory. The last tree of the viewer only gives its instances for nodes that show the same, so a folder can skip its render and an unchanged result is the same tree. A tree is therefore never served to another viewer or after a change of the permissions. A check that throws hides its entry and is logged.
+- **When a tab filters again.** On `IUserPermissions.Changed`, which the roles, the rules and the signed-in person raise, without a build. After every build, also one that publishes nothing, because what a viewer may read depends on the structure of the graph as well: a page can become unreadable through a place the navigation does not show. And on each change of the address.
+- **Order of the graph changes.** The graph version of the authorization, which ends the answers kept in memory, changes before `PathsVersion` does, because `GraphObserver` runs before `SubjectPathResolver`. A build that a structure change started is therefore never filtered with answers from before that change.
 
 ## What Is Followed
 

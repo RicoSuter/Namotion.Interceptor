@@ -188,7 +188,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 **Purpose**: UI rendering support without MudBlazor dependency.
 
 **Features**:
-- **Navigation Tree**: The items of the sidebar and the top bar from the subject graph (`NavigationTreeService`)
+- **Navigation Tree**: The items of the sidebar and the top bar from the subject graph (`NavigationTreeService`), filtered for the viewer (`ViewerNavigation`), see [Navigation](design/navigation.md)
 - **Property Panel Layout**: The row layout of the property panel that a browser chose (`PropertyRowLayoutService`) and the grouping of the values and methods of a subject by category (`SubjectMemberGrouping`), in the namespace `HomeBlaze.Host.Services.Display`
 - **Registration**: `AddHomeBlazeHostServices` adds these, the component registry and `MetadataLinkResolver` to the base services
 
@@ -320,7 +320,7 @@ services.AddHomeBlazePlugins(pluginConfigPath);
 | Method | Services |
 |--------|----------|
 | `AddHomeBlazeServices()` | `TypeProvider`, `SubjectTypeRegistry`, `ConfigurableSubjectSerializer`, `SubjectPathResolver`, `RootManager` |
-| `AddHomeBlazeHostServices()` | `SubjectComponentRegistry`, `NavigationTreeService`, `DeveloperModeService` |
+| `AddHomeBlazeHostServices()` | `SubjectComponentRegistry`, `NavigationTreeService`, `ViewerNavigation`, `DeveloperModeService` |
 | `AddHomeBlazeHost()` | MudBlazor services + all above |
 | `AddHomeBlazePlugins(path)` | `PluginLoader` (reads `Files/Plugins.json`, loads NuGet plugins at startup) |
 

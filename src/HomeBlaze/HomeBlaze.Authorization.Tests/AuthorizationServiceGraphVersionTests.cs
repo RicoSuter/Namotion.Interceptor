@@ -1,8 +1,12 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Tests.Subjects;
+using HomeBlaze.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Paths;
+using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Change;
+using Namotion.Interceptor.Tracking.Recorder;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Tests;
@@ -85,5 +89,49 @@ public sealed class AuthorizationServiceGraphVersionTests : IDisposable
         // Assert
         Assert.Equal(beforeValue, afterValue);
         Assert.NotEqual(afterValue, _service.GraphVersion);
+    }
+
+    [Fact]
+    public void WhenThePathsVersionChanges_ThenTheGraphVersionChangedBeforeIt()
+    {
+        // Arrange: the resolver is in the context before the service, as in the application.
+        var context = TestContext.Create();
+        TestRoot? root = null;
+        var resolver = new SubjectPathResolver(context, () => root);
+        context.AddService<ISubjectPathResolver>(resolver);
+        using var service = new AuthorizationService(context, () => root);
+        root = new TestRoot(context);
+        var device = new TagTestSubject();
+
+        // What a reader of the paths version would be answered, right when it is told that the version changed.
+        var versions = new List<long>();
+        var pathsVersion = new List<PropertyReference>();
+        using (ReadPropertyRecorder.RecordOnCurrentThread(new RecordingTarget(pathsVersion)))
+        {
+            _ = resolver.PathsVersion;
+        }
+
+        using var subscription = Assert.Single(pathsVersion).SubscribeInline((in SubjectPropertyChange _) => versions.Add(service.GraphVersion));
+
+        // Act: an attached subject, a moved one and a property added at run time.
+        var beforeAttach = service.GraphVersion;
+        root.Children = new Dictionary<string, IInterceptorSubject> { ["Device"] = device };
+        var atAttach = versions[^1];
+        var beforeMove = service.GraphVersion;
+        root.Children = new Dictionary<string, IInterceptorSubject> { ["Renamed"] = device };
+        var atMove = versions[^1];
+        var beforeAdd = service.GraphVersion;
+        device.TryGetRegisteredSubject()!.AddProperty<string>("Added", _ => "value");
+        var atAdd = versions[^1];
+
+        // Assert
+        Assert.True(atAttach > beforeAttach);
+        Assert.True(atMove > beforeMove);
+        Assert.True(atAdd > beforeAdd);
+    }
+
+    private sealed class RecordingTarget(List<PropertyReference> reads) : IReadPropertyRecorderTarget
+    {
+        public void OnRead(PropertyReference property) => reads.Add(property);
     }
 }
