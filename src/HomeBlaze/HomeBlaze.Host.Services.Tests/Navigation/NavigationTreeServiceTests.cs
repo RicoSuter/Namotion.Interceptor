@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Components.Abstractions.Pages;
@@ -7,6 +8,7 @@ using HomeBlaze.Host.Services.Tests.Navigation.Models;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -865,6 +867,168 @@ public class NavigationTreeServiceTests : IDisposable
 
         // Assert
         Assert.Equal(1, service.BuildCount);
+    }
+
+    [Fact]
+    public async Task WhenFourWritersChangeTheGraphConcurrently_ThenTheTreeConvergesToAFreshBuild()
+    {
+        // Arrange
+        var sharedTopBarPage = new NavigationTestTopBarPage(_context);
+        var folders = Enumerable.Range(0, 4).Select(_ => CreateFolder(new())).ToArray();
+        var root = CreateFolder(folders
+            .Select((folder, index) => (folder, index))
+            .ToDictionary(entry => $"Folder{entry.index}", entry => (IInterceptorSubject)entry.folder));
+        _root = root;
+        var options = new NavigationTreeOptions
+        {
+            Debounce = TimeSpan.FromMilliseconds(2),
+            MinimumGap = TimeSpan.Zero,
+            MaximumDelay = TimeSpan.FromMilliseconds(10)
+        };
+        var service = _service = new NavigationTreeService(
+            _componentRegistry, _pathResolver, TimeProvider.System, options, _logger);
+        service.GetTree(root);
+        var isWriting = true;
+
+        // Act
+        var writers = folders
+            .Select((folder, index) => DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(
+                () => WriteConcurrently(folder, sharedTopBarPage, seed: index), $"Navigation writer {index}"))
+            .ToArray();
+        var reader = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
+        {
+            while (Volatile.Read(ref isWriting))
+            {
+                service.GetTree(root);
+            }
+        }, "Navigation reader");
+
+        await Task.WhenAll(writers).WaitAsync(TestTimeouts.Default);
+        Volatile.Write(ref isWriting, false);
+        await reader.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var expected = Describe(
+            new NavigationTreeBuilder(_componentRegistry, _pathResolver, NullLogger.Instance).Build(root, NavigationTree.Empty));
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => Describe(service.GetTree(root)) == expected,
+            () => $"Expected:\n{expected}\nActual:\n{Describe(service.GetTree(root))}");
+        Assert.Equal(0, _logger.ErrorCount);
+    }
+
+    // Changes the folder in every way the navigation follows, and attaches and detaches a top bar page that other
+    // writers attach to their folders too.
+    private void WriteConcurrently(NavigationTestFolder folder, NavigationTestTopBarPage sharedTopBarPage, int seed)
+    {
+        const string sharedKey = "Shared";
+        var random = new Random(seed);
+        var namedPages = new List<NavigationTestNamedPage>();
+        var metadataProperties = new Dictionary<string, RegisteredSubjectProperty>();
+        var next = 0;
+        for (var iteration = 0; iteration < 2000; iteration++)
+        {
+            var children = new Dictionary<string, IInterceptorSubject>(folder.Children);
+            switch (random.Next(8))
+            {
+                case 0:
+                    var page = new NavigationTestPage(_context);
+                    var pageKey = $"page{next++}.md";
+                    children[pageKey] = page;
+                    folder.Children = children;
+                    if (random.Next(2) == 0)
+                    {
+                        metadataProperties[pageKey] = AddMetadata(page, CreateRandomMetadata(random, next++));
+                    }
+
+                    break;
+                case 1:
+                    if (children.Count > 0)
+                    {
+                        var removedKey = children.Keys.ElementAt(random.Next(children.Count));
+                        children.Remove(removedKey);
+                        metadataProperties.Remove(removedKey);
+                        folder.Children = children;
+                    }
+
+                    break;
+                case 2:
+                    children[$"device{next++}"] = CreateDeviceChain(_context, 3);
+                    folder.Children = children;
+                    break;
+                case 3:
+                    var namedPage = new NavigationTestNamedPage(_context) { Name = $"Named{next++}" };
+                    namedPages.Add(namedPage);
+                    children[$"folder{next++}"] = CreateFolder(new()
+                    {
+                        ["named"] = namedPage,
+                        ["page.md"] = new NavigationTestPage(_context)
+                    });
+                    folder.Children = children;
+                    break;
+                case 4:
+                    if (namedPages.Count > 0)
+                    {
+                        namedPages[random.Next(namedPages.Count)].Name = $"Renamed{next++}";
+                    }
+
+                    break;
+                case 5:
+                    folder.ChildOrder = [.. children.Keys.OrderBy(_ => random.Next())];
+                    break;
+                case 6:
+                    if (metadataProperties.Count > 0)
+                    {
+                        var property = metadataProperties.Values.ElementAt(random.Next(metadataProperties.Count));
+                        property.SetValue(ParseMetadata(CreateRandomMetadata(random, next++)));
+                    }
+
+                    break;
+                default:
+                    if (!children.Remove(sharedKey))
+                    {
+                        children[sharedKey] = sharedTopBarPage;
+                    }
+
+                    folder.Children = children;
+                    break;
+            }
+        }
+    }
+
+    private static string CreateRandomMetadata(Random random, int number)
+        => random.Next(3) switch
+        {
+            0 => $$"""{ "navTitle": "Title{{number}}" }""",
+            1 => $$"""{ "navTitle": "Title{{number}}", "location": "AppBar", "alignment": "Right" }""",
+            _ => """{ "location": "NavBar", "icon": "Lightbulb" }"""
+        };
+
+    // Every value the tree shows, without its instances.
+    private static string Describe(NavigationTree tree)
+    {
+        var builder = new StringBuilder();
+        DescribeNodes(builder, tree.Items, depth: 0);
+        builder.AppendLine("Top bar:");
+        foreach (var item in tree.AppBarItems)
+        {
+            DescribeItem(builder, item, depth: 1);
+        }
+
+        return builder.ToString();
+
+        static void DescribeNodes(StringBuilder builder, ImmutableArray<NavigationNode> nodes, int depth)
+        {
+            foreach (var node in nodes)
+            {
+                DescribeItem(builder, node.Item, depth);
+                DescribeNodes(builder, node.Children, depth + 1);
+            }
+        }
+
+        static void DescribeItem(StringBuilder builder, NavigationItem item, int depth)
+            => builder.Append(' ', depth * 2).AppendLine(
+                $"{item.Path} {item.Title} {item.Icon} {item.IsPage} {item.IsFolder} {item.HasNavigationBarPages} " +
+                $"{item.Location} {item.Alignment}");
     }
 
     [Theory]
