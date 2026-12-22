@@ -1,11 +1,16 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Common;
 
 namespace HomeBlaze.Abstractions.Devices.Energy;
 
 /// <summary>
 /// State interface for electric vehicle chargers.
 /// </summary>
+/// <remarks>
+/// A charger that takes commands also implements <see cref="ILastUpdatedProvider"/>. Its <c>LastUpdated</c> is no later than the time at which the shown
+/// state was valid. It is written after the values and cleared before them, so read it first.
+/// </remarks>
 [SubjectAbstraction]
 [Description("Electric vehicle charger state with charge level, power and phases, and whether charging is paused and the charger can follow commands.")]
 public interface IVehicleChargerState : IChargingState
@@ -32,7 +37,7 @@ public interface IVehicleChargerState : IChargingState
     VehicleChargerControlStatus? ControlStatus { get; }
 
     /// <summary>
-    /// The number of phases that the vehicle charges on, or null when unknown.
+    /// The number of phases that the vehicle charges on, 1, 2 or 3, or null while the vehicle does not charge or when unknown.
     /// </summary>
     [State(Position = 332)]
     [Category("Charging")]

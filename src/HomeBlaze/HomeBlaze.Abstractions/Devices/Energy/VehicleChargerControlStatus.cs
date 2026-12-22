@@ -1,8 +1,12 @@
 namespace HomeBlaze.Abstractions.Devices.Energy;
 
 /// <summary>
-/// Whether an electric vehicle charger can follow the commands of a controller.
+/// Whether an electric vehicle charger can follow the commands of a controller. When several conditions apply, the most blocking one wins, for example
+/// <see cref="Locked"/> over <see cref="SelfControlled"/>.
 /// </summary>
+/// <remarks>
+/// Treat a value that you do not know as not controllable, because values can be added.
+/// </remarks>
 public enum VehicleChargerControlStatus
 {
     /// <summary>The charger follows commands.</summary>
@@ -16,7 +20,7 @@ public enum VehicleChargerControlStatus
     /// </summary>
     SelfControlled,
 
-    /// <summary>The charger is locked and charges only after it was unlocked.</summary>
+    /// <summary>The charger is locked, or waits for an authorization such as an RFID card, and charges only after it was unlocked or authorized.</summary>
     Locked,
 
     /// <summary>The charger installs an update.</summary>

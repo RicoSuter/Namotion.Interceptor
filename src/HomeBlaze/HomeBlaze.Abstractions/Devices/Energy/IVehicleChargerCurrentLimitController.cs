@@ -19,7 +19,8 @@ public interface IVehicleChargerCurrentLimitController
     /// </summary>
     /// <param name="amperes">
     /// The current per phase in amperes, from <see cref="IVehicleChargerCurrentLimitState.MinimumChargingCurrentLimit"/> to
-    /// <see cref="IVehicleChargerCurrentLimitState.MaximumChargingCurrentLimit"/>. A current outside this range is refused.
+    /// <see cref="IVehicleChargerCurrentLimitState.MaximumChargingCurrentLimit"/>. A current outside this range is refused, and every whole number of
+    /// amperes within it is accepted.
     /// </param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="ArgumentOutOfRangeException">The current is outside the range, or the charger does not support it, for example because it takes only whole amperes.</exception>
