@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
@@ -119,6 +120,22 @@ public class NavigationTreeServiceTests : IDisposable
         {
             [$"Page{folder.Children.Count}.md"] = new NavigationTestPage(_context)
         };
+
+    // In a method of its own, so that no local of the test keeps the page alive.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private WeakReference AttachNamedPage(NavigationTestFolder folder, string key)
+    {
+        var page = new NavigationTestNamedPage(_context) { Name = key };
+        folder.Children = new Dictionary<string, IInterceptorSubject>(folder.Children) { [key] = page };
+        return new WeakReference(page);
+    }
+
+    private static void DetachChild(NavigationTestFolder folder, string key)
+    {
+        var children = new Dictionary<string, IInterceptorSubject>(folder.Children);
+        children.Remove(key);
+        folder.Children = children;
+    }
 
     private static ImmutableDictionary<string, JsonElement> ParseMetadata(string json)
         => JsonElement.Parse(json).EnumerateObject()
@@ -375,6 +392,57 @@ public class NavigationTreeServiceTests : IDisposable
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => service.BuildCount == 2);
         Assert.Equal(subscriptionCount, service.SubscriptionCount);
+    }
+
+    [Fact]
+    public async Task WhenAPageIsDetached_ThenItsPropertiesAreNoLongerFollowed()
+    {
+        // Arrange
+        var removed = new NavigationTestNamedPage(_context) { Name = "Removed" };
+        var root = CreateFolder(new() { ["Kept"] = new NavigationTestNamedPage(_context) { Name = "Kept" } });
+        var service = CreateService(root);
+        service.GetTree(root);
+        var subscriptionCount = service.SubscriptionCount;
+
+        root.Children = new Dictionary<string, IInterceptorSubject>(root.Children) { ["Removed"] = removed };
+        AdvancePastNextBuild();
+        await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root).Items.Length == 2);
+        Assert.True(service.SubscriptionCount > subscriptionCount);
+
+        // Act
+        DetachChild(root, "Removed");
+        AdvancePastNextBuild();
+        await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root).Items.Length == 1);
+        var buildCount = service.BuildCount;
+        removed.Name = "Renamed";
+        _timeProvider.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        Assert.Equal(subscriptionCount, service.SubscriptionCount);
+        Assert.Equal(buildCount, service.BuildCount);
+    }
+
+    [Fact]
+    public async Task WhenAPageIsDetached_ThenTheServiceDoesNotKeepItAlive()
+    {
+        // Arrange
+        var root = CreateFolder(new() { ["Kept"] = new NavigationTestNamedPage(_context) { Name = "Kept" } });
+        var service = CreateService(root);
+        service.GetTree(root);
+        var removed = AttachNamedPage(root, "Removed");
+        AdvancePastNextBuild();
+        await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root).Items.Length == 2);
+
+        // Act
+        DetachChild(root, "Removed");
+        AdvancePastNextBuild();
+        await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root).Items.Length == 1);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        // Assert
+        Assert.False(removed.IsAlive);
     }
 
     [Fact]
