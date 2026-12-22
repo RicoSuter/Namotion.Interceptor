@@ -23,7 +23,7 @@
                             }
                             @foreach (var issue in Issues)
                             {
-                                <MudMenuItem OnClick="@(() => Select(draft.Find(issue.Path)))">@issue.Path: @issue.Message</MudMenuItem>
+                                <MudMenuItem OnClick="@(() => Select(draft.Find(issue.Path)))">@issue.ToText()</MudMenuItem>
                             }
                         </div>
                     </MudMenu>
@@ -279,8 +279,8 @@
 @code {
     private static readonly Dictionary<string, object> GeneralTab = new() { ["data-testid"] = "virtual-tab-general" };
 
-    private readonly ProblemTab _sourcesTab = new("virtual-tab-sources");
-    private readonly ProblemTab _propertiesTab = new("virtual-tab-properties");
+    private readonly ProblemTab _sourcesTab = new("Sources", "virtual-tab-sources");
+    private readonly ProblemTab _propertiesTab = new("Properties", "virtual-tab-properties");
 
     private List<ITreeItemData<TreeNode>> _items = [];
     private int _tabIndex;
@@ -545,9 +545,10 @@
         return () => ExpressionDisplay.ToPreview(evaluate, TimeZone);
     }
 
-    // The header of a tab with the count of its problems as a badge, and as a description for assistive technology, which
-    // reads the badge as a bare number. Created again only when the count changes, as the editor renders on each keystroke.
-    private sealed class ProblemTab(string testId)
+    // The header of a tab with the count of its problems as a badge, and with a label for assistive technology that names
+    // the tab and the count, as the badge alone reads as a bare number run into the text, such as "Properties1". Created
+    // again only when the count changes, as the editor renders on each keystroke.
+    private sealed class ProblemTab(string text, string testId)
     {
         private readonly Dictionary<string, object> _withoutProblems = new() { ["data-testid"] = testId };
         private Dictionary<string, object>? _withProblems;
@@ -583,8 +584,8 @@
             }
 
             _badge = count;
-            var description = count == 1 ? "1 problem" : $"{count} problems";
-            _withProblems = new Dictionary<string, object>(_withoutProblems) { ["aria-description"] = description };
+            var label = count == 1 ? $"{text}, 1 problem" : $"{text}, {count} problems";
+            _withProblems = new Dictionary<string, object>(_withoutProblems) { ["aria-label"] = label };
         }
     }
 

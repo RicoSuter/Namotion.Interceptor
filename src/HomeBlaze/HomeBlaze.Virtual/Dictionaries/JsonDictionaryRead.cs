@@ -29,7 +29,12 @@ internal sealed record JsonDictionaryRead(OrderedDictionary<string, JsonElement>
         [NotNullWhen(false)] out string? error)
     {
         parsedKey = null;
-        return TryParseItemsQuery(query, out parsedQuery, out error) && TryParseKey(key, out parsedKey, out error);
+        if (!TryParseItemsQuery(query, out parsedQuery, out error))
+        {
+            return false;
+        }
+
+        return TryParseKey(key, "Key: ", out parsedKey, out error);
     }
 
     /// <summary>Parses the query of a dictionary, which needs a wildcard or filter.</summary>
@@ -51,13 +56,18 @@ internal sealed record JsonDictionaryRead(OrderedDictionary<string, JsonElement>
         return true;
     }
 
-    /// <summary>Parses the key of a dictionary, which selects at most one value. The parse error starts with "Key: ".</summary>
-    public static bool TryParseKey(string key, [NotNullWhen(true)] out JsonPath? parsedKey, [NotNullWhen(false)] out string? error)
+    /// <summary>Parses the key of a dictionary, which selects at most one value.</summary>
+    public static bool TryParseKey(string key, [NotNullWhen(true)] out JsonPath? parsedKey, [NotNullWhen(false)] out string? error) =>
+        TryParseKey(key, parseErrorPrefix: string.Empty, out parsedKey, out error);
+
+    // The prefix tells a parse error of the key from one of the query where both show as one message.
+    private static bool TryParseKey(
+        string key, string parseErrorPrefix, [NotNullWhen(true)] out JsonPath? parsedKey, [NotNullWhen(false)] out string? error)
     {
         parsedKey = null;
         if (!JsonQuery.TryParse(key, aggregate: null, out var keyQuery, out var keyError))
         {
-            error = "Key: " + keyError;
+            error = parseErrorPrefix + keyError;
             return false;
         }
 

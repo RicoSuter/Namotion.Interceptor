@@ -121,6 +121,68 @@ public class HttpSubjectEditorTests
         }
     }
 
+    [Fact]
+    public async Task WhenBothTabsHaveProblemsOnAPhone_ThenTheTabsAndTheProblemsFitInOneRow()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+        var dialog = await SubjectSetupDialogTests.OpenEditorAsync(_fixture, page, "httpsubject", $"Http{Guid.NewGuid():N}");
+        await dialog.GetByTestId("virtual-tab-sources").ClickAsync();
+        await dialog.GetByTestId("http-add-source").ClickAsync();
+        await Assertions.Expect(dialog.GetByTestId("http-source-name")).ToHaveValueAsync("Source", new() { Timeout = Timeout });
+        await dialog.GetByTestId("virtual-tab-properties").ClickAsync();
+        await dialog.GetByTestId("virtual-add-property").ClickAsync();
+        await Assertions.Expect(dialog.GetByTestId("virtual-name")).ToHaveValueAsync("Property", new() { Timeout = Timeout });
+
+        // Act - 360px is the narrowest common phone, narrower than the 375px of an iPhone.
+        await page.SetViewportSizeAsync(360, 800);
+
+        // Assert
+        var tabs = dialog.Locator(".virtual-tabs");
+        await Assertions.Expect(tabs.Locator(".mud-tab-badge .mud-badge")).ToHaveCountAsync(2, new() { Timeout = Timeout });
+        var boxes = await PageGeometry.GetBoxesAsync(
+            tabs.Locator(".mud-tabs-tabbar"),
+            tabs.GetByTestId("virtual-tab-properties"),
+            tabs.GetByTestId("virtual-tab-properties").Locator(".mud-badge"),
+            tabs.Locator("[data-testid=virtual-problems] button"));
+        var (bar, propertiesTab, propertiesBadge, problems) = (boxes[0], boxes[1], boxes[2], boxes[3]);
+        Assert.True(bar.Width <= 360, $"The row of the tabs is {bar.Width}px wide on a phone of 360px.");
+        Assert.True(propertiesBadge.Left + propertiesBadge.Width <= propertiesTab.Left + propertiesTab.Width + 0.5, "The count of the Properties tab sticks out of the tab.");
+        Assert.True(propertiesTab.Left + propertiesTab.Width <= problems.Left + 0.5, "The Properties tab reaches under the problems.");
+        Assert.True(problems.Left + problems.Width <= bar.Left + bar.Width + 0.5, "The problems stick out of the row of the tabs.");
+        await Assertions.Expect(tabs.Locator(".mud-tabs-scroll-button")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task WhenAKeyIsTypedIntoANewDictionary_ThenTheKeyFieldStaysWhereItIs()
+    {
+        // Arrange
+        await using var server = new LoopbackJsonServer("""{"channels":[{"id":15,"snr":38}]}""");
+        var page = await _fixture.CreatePageAsync();
+        var dialog = await AddSourceAsync(page, $"Http{Guid.NewGuid():N}", server.Url, "\"snr\": 38");
+        await dialog.GetByTestId("virtual-tab-properties").ClickAsync();
+        await dialog.GetByTestId("virtual-add-dictionary").ClickAsync();
+        await Assertions.Expect(dialog.GetByTestId("virtual-name")).ToHaveValueAsync("Dictionary", new() { Timeout = Timeout });
+        var query = dialog.GetByTestId("http-json-query").Locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' mud-input-control ')][1]");
+        await Assertions.Expect(query).ToContainTextAsync("The query is empty.", new() { Timeout = Timeout });
+        var key = dialog.GetByTestId("http-dictionary-key");
+        var nameInput = dialog.GetByTestId("virtual-name");
+
+        // Relative to the name, the top of the details, as filling a field scrolls the dialog to it.
+        var before = await PageGeometry.GetBoxesAsync(nameInput, key);
+
+        // Act
+        await key.FillAsync("$.id");
+
+        // Assert - typing the key changes nothing that shows, so a rename after it gives a render to wait for; the server
+        // handles the events of the page in order.
+        await nameInput.FillAsync("Channels");
+        await Assertions.Expect(dialog.Locator("[data-testid='virtual-entry-Channels']")).ToBeVisibleAsync(new() { Timeout = Timeout });
+        await Assertions.Expect(query).ToContainTextAsync("The query is empty.");
+        var after = await PageGeometry.GetBoxesAsync(nameInput, key);
+        Assert.Equal(before[1].Top - before[0].Top, after[1].Top - after[0].Top, 0.5);
+    }
+
     // Opens the create dialog for an HTTP subject, adds a source on the Sources tab with the URL and fetches it until the answer shows the text.
     private async Task<ILocator> AddSourceAsync(IPage page, string name, string url, string answerText)
     {

@@ -6,7 +6,13 @@ using EntryIssue = (HomeBlaze.Virtual.Validation.VirtualIssueField Field, string
 
 namespace HomeBlaze.Virtual.Validation;
 
-/// <summary>The rules for one entry with a valid name, not for the entries below it.</summary>
+/// <summary>
+/// The rules for one entry with a valid name, not for the entries below it. Only the first issue of an entry is reported,
+/// so the checks run in the order in which the editor shows the fields they are about, top to bottom, and a check reads
+/// only its own field and the fields above it. An issue that appears while the user types in a field then shows at that
+/// field or below it, never above, so the field being typed in does not move. An issue about the entry as a whole, or
+/// about a field that the editor does not show for the entry, shows at the name, so its check runs first.
+/// </summary>
 internal static class VirtualEntryChecks
 {
     private const string KindMessage = "An entry has exactly one of expression, path, json or properties.";
@@ -62,10 +68,10 @@ internal static class VirtualEntryChecks
             : null;
     }
 
-    // The message of the issue of a dictionary; null when it is valid.
+    // The editor shows the source, the query and the key of a dictionary below its name; the other issues show at the name.
     private static EntryIssue? CheckDictionary(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
     {
-        if (rules.SourceNames is null)
+        if (rules.SourceNames is not { } sourceNames)
         {
             return (VirtualIssueField.Kind, $"A {rules.SubjectName} cannot have dictionaries; use an HTTP subject.");
         }
@@ -80,24 +86,19 @@ internal static class VirtualEntryChecks
             return (VirtualIssueField.Kind, ItemMessage);
         }
 
-        if (property.Json is null)
-        {
-            return (VirtualIssueField.Value, "A dictionary needs a json query.");
-        }
+        return CheckDictionaryEntry(property) ?? CheckSource(property.Source, sourceNames) ?? CheckDictionaryQueries(property.Json, property.Key);
+    }
 
+    private static EntryIssue? CheckDictionaryEntry(VirtualProperty property)
+    {
         if (property.DataType is not null || property.State is not null || property.Attributes is not null)
         {
             return (VirtualIssueField.Entry, "A dictionary has no data type, state or attributes.");
         }
 
-        return CheckDictionaryQueries(property, rules, place);
-    }
-
-    private static EntryIssue? CheckDictionaryQueries(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
-    {
-        if (CheckKind(property, rules, place) is { } kindIssue)
+        if (property.Expression is not null || property.Path is not null || property.Properties is not null)
         {
-            return kindIssue;
+            return (VirtualIssueField.Kind, KindMessage);
         }
 
         if (property.Aggregate is not null)
@@ -105,24 +106,30 @@ internal static class VirtualEntryChecks
             return (VirtualIssueField.Aggregate, "A dictionary has no aggregate.");
         }
 
-        if (string.IsNullOrWhiteSpace(property.Key))
+        return property.Items!.Count == 0 ? (VirtualIssueField.Entry, "A dictionary needs at least one item entry.") : null;
+    }
+
+    private static EntryIssue? CheckDictionaryQueries(string? query, string? key)
+    {
+        if (query is null)
         {
-            return (VirtualIssueField.Key, "A dictionary needs a key.");
+            return (VirtualIssueField.Value, "A dictionary needs a json query.");
         }
 
-        if (!JsonDictionaryRead.TryParseItemsQuery(property.Json!, out _, out var queryError))
+        if (!JsonDictionaryRead.TryParseItemsQuery(query, out _, out var queryError))
         {
             return (VirtualIssueField.Value, queryError);
         }
 
-        if (!JsonDictionaryRead.TryParseKey(property.Key, out _, out var keyError))
+        if (string.IsNullOrWhiteSpace(key))
         {
-            return (VirtualIssueField.Key, keyError);
+            return (VirtualIssueField.Key, "A dictionary needs a key.");
         }
 
-        return property.Items!.Count == 0 ? (VirtualIssueField.Entry, "A dictionary needs at least one item entry.") : null;
+        return JsonDictionaryRead.TryParseKey(key, out _, out var keyError) ? null : (VirtualIssueField.Key, keyError);
     }
 
+    // The fields these are about are not shown for an entry that is not a dictionary, or for an item entry.
     private static EntryIssue? CheckNoDictionary(VirtualProperty property, VirtualEntryPlace place)
     {
         if (property.Key is not null)
@@ -145,11 +152,7 @@ internal static class VirtualEntryChecks
 
     private static EntryIssue? CheckKind(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
     {
-        if (CountSet(property.Expression) + CountSet(property.Path) + CountSet(property.Json) + CountSet(property.Properties) != 1)
-        {
-            return (VirtualIssueField.Kind, KindMessage);
-        }
-
+        // The source and the aggregate are shown only for a JSON entry, so these show at the name, above the kind.
         if (property.Json is null)
         {
             if (property.Source is not null)
@@ -157,10 +160,18 @@ internal static class VirtualEntryChecks
                 return (VirtualIssueField.Source, "Only a JSON entry has a source.");
             }
 
-            return property.Aggregate is not null ? (VirtualIssueField.Aggregate, "Only a JSON entry has an aggregate.") : null;
+            if (property.Aggregate is not null)
+            {
+                return (VirtualIssueField.Aggregate, "Only a JSON entry has an aggregate.");
+            }
         }
 
-        return CheckJsonEntry(property, rules, place);
+        if (CountSet(property.Expression) + CountSet(property.Path) + CountSet(property.Json) + CountSet(property.Properties) != 1)
+        {
+            return (VirtualIssueField.Kind, KindMessage);
+        }
+
+        return property.Json is null ? null : CheckJsonEntry(property, rules, place);
     }
 
     private static int CountSet(object? value) => value is null ? 0 : 1;
@@ -178,17 +189,17 @@ internal static class VirtualEntryChecks
         }
 
         // An item entry queries the item, not the answer of a source.
-        if (place == VirtualEntryPlace.Item)
-        {
-            return null;
-        }
+        return place == VirtualEntryPlace.Item ? null : CheckSource(property.Source, sourceNames);
+    }
 
-        if (string.IsNullOrWhiteSpace(property.Source))
+    private static EntryIssue? CheckSource(string? source, IReadOnlyCollection<string> sourceNames)
+    {
+        if (string.IsNullOrWhiteSpace(source))
         {
             return (VirtualIssueField.Source, "A JSON entry needs a source.");
         }
 
-        return sourceNames.Contains(property.Source) ? null : (VirtualIssueField.Source, $"There is no source named {property.Source}.");
+        return sourceNames.Contains(source) ? null : (VirtualIssueField.Source, $"There is no source named {source}.");
     }
 
     private static EntryIssue? CheckNestedEntry(VirtualProperty property, VirtualEntryPlace place)
@@ -203,8 +214,14 @@ internal static class VirtualEntryChecks
             : (VirtualIssueField.Entry, "A nested subject has no data type, state or attributes.");
     }
 
+    // The editor shows the expression, path or query, then the aggregate, then the data type.
     private static EntryIssue? CheckValueEntry(VirtualProperty property)
     {
+        if (CheckValue(property) is { } valueIssue)
+        {
+            return valueIssue;
+        }
+
         if (property.DataType is not { } dataType)
         {
             return (VirtualIssueField.DataType, "A data type is required.");
@@ -215,34 +232,35 @@ internal static class VirtualEntryChecks
             return (VirtualIssueField.DataType, "The data type is not known.");
         }
 
-        if (property.Path is { } path && string.IsNullOrWhiteSpace(path))
+        // At the data type, the lower of the two fields, so that choosing an aggregate adds no issue above it.
+        if (property.Aggregate == VirtualAggregate.Count && dataType != VirtualDataType.Number)
         {
-            return (VirtualIssueField.Value, "A path is required.");
+            return (VirtualIssueField.DataType, "The aggregate Count needs the data type Number.");
         }
 
-        if (property.Json is { } query)
-        {
-            return CheckJsonQuery(query, property.Aggregate, dataType);
-        }
-
-        return CheckExpression(property.Expression);
+        return property.Aggregate is VirtualAggregate.Sum or VirtualAggregate.Min or VirtualAggregate.Max && dataType == VirtualDataType.DateTime
+            ? (VirtualIssueField.DataType, $"The aggregate {property.Aggregate} gives a number, so it cannot have the data type DateTime.")
+            : null;
     }
 
-    private static EntryIssue? CheckJsonQuery(string query, VirtualAggregate? aggregate, VirtualDataType dataType)
+    private static EntryIssue? CheckValue(VirtualProperty property)
     {
-        if (!JsonQuery.TryParse(query, aggregate, out _, out var error))
+        if (property.Path is { } path)
+        {
+            return string.IsNullOrWhiteSpace(path) ? (VirtualIssueField.Value, "A path is required.") : null;
+        }
+
+        if (property.Json is not { } query)
+        {
+            return CheckExpression(property.Expression);
+        }
+
+        if (!JsonQuery.TryParse(query, aggregate: null, out var parsed, out var error))
         {
             return (VirtualIssueField.Value, error);
         }
 
-        if (aggregate == VirtualAggregate.Count && dataType != VirtualDataType.Number)
-        {
-            return (VirtualIssueField.Aggregate, "The aggregate Count needs the data type Number.");
-        }
-
-        return aggregate is VirtualAggregate.Sum or VirtualAggregate.Min or VirtualAggregate.Max && dataType == VirtualDataType.DateTime
-            ? (VirtualIssueField.Aggregate, $"The aggregate {aggregate} gives a number, so it cannot have the data type DateTime.")
-            : null;
+        return JsonQuery.GetAggregateError(parsed.Path, property.Aggregate) is { } aggregateError ? (VirtualIssueField.Aggregate, aggregateError) : null;
     }
 
     private static EntryIssue? CheckExpression(string? text)

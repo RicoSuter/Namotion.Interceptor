@@ -444,13 +444,13 @@ public class VirtualPropertyValidatorTests
         { Valid with { Aggregate = VirtualAggregate.Sum }, "Only a JSON entry has an aggregate.", VirtualIssueField.Aggregate },
         { new() { Path = "/Meter/Power", DataType = VirtualDataType.Number, Aggregate = VirtualAggregate.Sum }, "Only a JSON entry has an aggregate.", VirtualIssueField.Aggregate },
         { new() { Properties = new Dictionary<string, VirtualProperty>(), Aggregate = VirtualAggregate.Sum }, "Only a JSON entry has an aggregate.", VirtualIssueField.Aggregate },
-        { Json("$.channels[*]", dataType: VirtualDataType.Text) with { Aggregate = VirtualAggregate.Count }, "The aggregate Count needs the data type Number.", VirtualIssueField.Aggregate },
-        { Json("$.channels[*]", dataType: VirtualDataType.Boolean) with { Aggregate = VirtualAggregate.Count }, "The aggregate Count needs the data type Number.", VirtualIssueField.Aggregate },
-        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Sum }, "The aggregate Sum gives a number, so it cannot have the data type DateTime.", VirtualIssueField.Aggregate },
-        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Min }, "The aggregate Min gives a number, so it cannot have the data type DateTime.", VirtualIssueField.Aggregate },
-        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Max }, "The aggregate Max gives a number, so it cannot have the data type DateTime.", VirtualIssueField.Aggregate },
-        { Json() with { Aggregate = VirtualAggregate.Max }, "The aggregate needs a query that selects several values, such as $.channels[*].power.", VirtualIssueField.Value },
-        { Json("$.channels[*]") with { Aggregate = (VirtualAggregate)99 }, "The aggregate 99 is not known.", VirtualIssueField.Value }
+        { Json("$.channels[*]", dataType: VirtualDataType.Text) with { Aggregate = VirtualAggregate.Count }, "The aggregate Count needs the data type Number.", VirtualIssueField.DataType },
+        { Json("$.channels[*]", dataType: VirtualDataType.Boolean) with { Aggregate = VirtualAggregate.Count }, "The aggregate Count needs the data type Number.", VirtualIssueField.DataType },
+        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Sum }, "The aggregate Sum gives a number, so it cannot have the data type DateTime.", VirtualIssueField.DataType },
+        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Min }, "The aggregate Min gives a number, so it cannot have the data type DateTime.", VirtualIssueField.DataType },
+        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Max }, "The aggregate Max gives a number, so it cannot have the data type DateTime.", VirtualIssueField.DataType },
+        { Json() with { Aggregate = VirtualAggregate.Max }, "The aggregate needs a query that selects several values, such as $.channels[*].power.", VirtualIssueField.Aggregate },
+        { Json("$.channels[*]") with { Aggregate = (VirtualAggregate)99 }, "The aggregate 99 is not known.", VirtualIssueField.Aggregate }
     };
 
     [Theory]
@@ -503,7 +503,7 @@ public class VirtualPropertyValidatorTests
         { Dictionary() with { Expression = "1" }, "Channels", "An entry has exactly one of expression, path, json or properties.", VirtualIssueField.Kind },
         { Dictionary() with { Json = "$[" }, "Channels", ParseError("$["), VirtualIssueField.Value },
         { Dictionary() with { Json = " " }, "Channels", "The query is empty.", VirtualIssueField.Value },
-        { Dictionary(key: "$["), "Channels", "Key: " + ParseError("$["), VirtualIssueField.Key },
+        { Dictionary(key: "$["), "Channels", ParseError("$["), VirtualIssueField.Key },
         { Dictionary() with { Json = "$.channels" }, "Channels", SingularQueryMessage, VirtualIssueField.Value },
         { Dictionary() with { Json = "$.channels[0]" }, "Channels", SingularQueryMessage, VirtualIssueField.Value },
         { Dictionary() with { Json = "$" }, "Channels", SingularQueryMessage, VirtualIssueField.Value },
@@ -527,15 +527,15 @@ public class VirtualPropertyValidatorTests
         { Dictionary(Items(("Snr", Item("$[")))), "Channels[*]/Snr", ParseError("$["), VirtualIssueField.Value },
         {
             Dictionary(Items(("Snr", Item() with { Aggregate = VirtualAggregate.Max }))), "Channels[*]/Snr",
-            "The aggregate needs a query that selects several values, such as $.channels[*].power.", VirtualIssueField.Value
+            "The aggregate needs a query that selects several values, such as $.channels[*].power.", VirtualIssueField.Aggregate
         },
         {
             Dictionary(Items(("Count", Item("$.errors[*]", VirtualDataType.Text) with { Aggregate = VirtualAggregate.Count }))), "Channels[*]/Count",
-            "The aggregate Count needs the data type Number.", VirtualIssueField.Aggregate
+            "The aggregate Count needs the data type Number.", VirtualIssueField.DataType
         },
         {
             Dictionary(Items(("Latest", Item("$.events[*].time", VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Max }))), "Channels[*]/Latest",
-            "The aggregate Max gives a number, so it cannot have the data type DateTime.", VirtualIssueField.Aggregate
+            "The aggregate Max gives a number, so it cannot have the data type DateTime.", VirtualIssueField.DataType
         },
         { Dictionary(Items(("Ratio", Valid with { Aggregate = VirtualAggregate.Sum }))), "Channels[*]/Ratio", "Only a JSON entry has an aggregate.", VirtualIssueField.Aggregate },
         {
@@ -557,6 +557,37 @@ public class VirtualPropertyValidatorTests
 
         // Assert
         Assert.Equal(new VirtualPropertyIssue(path, field, message), Assert.Single(issues));
+    }
+
+    // Each entry has two issues, at two fields; the one of the field the editor shows higher up is reported, so that an
+    // issue appearing while the user types in a field never shows above it.
+    public static TheoryData<VirtualProperty, string, VirtualIssueField> EntriesWithIssuesAtTwoFields() => new()
+    {
+        { Dictionary(items: Items(), source: null), "A dictionary needs at least one item entry.", VirtualIssueField.Entry },
+        { Dictionary(source: null) with { Json = " " }, "A JSON entry needs a source.", VirtualIssueField.Source },
+        { Dictionary(key: "") with { Json = " " }, "The query is empty.", VirtualIssueField.Value },
+        { Dictionary(key: "$[") with { Json = "$.channels" }, SingularQueryMessage, VirtualIssueField.Value },
+        { Json(" ", source: null), "A JSON entry needs a source.", VirtualIssueField.Source },
+        { Json(" ") with { Aggregate = VirtualAggregate.Max }, "The query is empty.", VirtualIssueField.Value },
+        { Json(" ") with { DataType = null }, "The query is empty.", VirtualIssueField.Value },
+        {
+            Json("$.power", dataType: VirtualDataType.Text) with { Aggregate = VirtualAggregate.Count },
+            "The aggregate needs a query that selects several values, such as $.channels[*].power.", VirtualIssueField.Aggregate
+        },
+        { Expression(" ") with { DataType = null }, "An expression is required.", VirtualIssueField.Value },
+        { new() { Path = " " }, "A path is required.", VirtualIssueField.Value },
+        { Json() with { Expression = "1", DataType = null }, "An entry has exactly one of expression, path, json or properties.", VirtualIssueField.Kind }
+    };
+
+    [Theory]
+    [MemberData(nameof(EntriesWithIssuesAtTwoFields))]
+    public void WhenAnEntryHasIssuesAtTwoFields_ThenTheIssueOfTheFieldShownFirstIsReported(VirtualProperty entry, string message, VirtualIssueField field)
+    {
+        // Act
+        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["Channels"] = entry });
+
+        // Assert
+        Assert.Equal(new VirtualPropertyIssue("Channels", field, message), Assert.Single(issues));
     }
 
     [Fact]

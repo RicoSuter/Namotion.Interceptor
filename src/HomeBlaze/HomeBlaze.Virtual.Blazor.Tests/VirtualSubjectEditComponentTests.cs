@@ -57,7 +57,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
 
         // Assert
         Assert.Equal("1 problem", problems);
-        Assert.Equal(("1", "1 problem"), tabProblems);
+        Assert.Equal(("1", "Properties, 1 problem"), tabProblems);
         Assert.Equal("An expression is required.", error);
         Assert.Empty(editor.FindAll("[data-testid=virtual-problems]"));
         Assert.Equal(((string?)null, (string?)null), editor.GetTabProblems("properties"));
@@ -382,7 +382,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         await (await _context.OpenProblemsAsync(editor)).First(problem => problem.TextContent.StartsWith("B:")).ClickAsync();
 
         // Assert
-        Assert.Equal(("2", "2 problems"), propertiesTabProblems);
+        Assert.Equal(("2", "Properties, 2 problems"), propertiesTabProblems);
         Assert.Equal("B", editor.Find("[data-testid=virtual-name]").GetAttribute("value"));
     }
 

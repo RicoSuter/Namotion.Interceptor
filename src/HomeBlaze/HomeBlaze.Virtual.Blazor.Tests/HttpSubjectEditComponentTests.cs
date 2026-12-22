@@ -346,7 +346,8 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
 
         // Assert
         Assert.Empty(editor.FindAll("[data-testid=http-json-query]"));
-        Assert.Contains("An attribute cannot be a JSON entry.", editor.Find(".virtual-detail-column").TextContent);
+        Assert.Equal("An attribute cannot be a JSON entry.", editor.Find("[data-testid=virtual-kind-error]").TextContent.Trim());
+        Assert.Null(editor.GetFieldError("virtual-name"));
     }
 
     [Fact]
@@ -395,7 +396,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         var editor = Render();
 
         // Assert
-        Assert.Equal(("2", "2 problems"), editor.GetTabProblems("sources"));
+        Assert.Equal(("2", "Sources, 2 problems"), editor.GetTabProblems("sources"));
         Assert.Equal(((string?)null, (string?)null), editor.GetTabProblems("properties"));
     }
 
@@ -416,7 +417,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         Assert.Equal("JSON properties name the source they read.", helperText);
         Assert.Equal("The name is used by another source.", editor.GetFieldError("http-source-name"));
         Assert.Null(editor.GetFieldError("http-source-url"));
-        Assert.Equal(("2", "2 problems"), editor.GetTabProblems("sources"));
+        Assert.Equal(("2", "Sources, 2 problems"), editor.GetTabProblems("sources"));
     }
 
     [Fact]
@@ -464,12 +465,129 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         await editor.Find("[data-testid=http-dictionary-key]").InputAsync("$.channelId[");
 
         // Assert
-        Assert.StartsWith("Key: ", editor.GetFieldError("http-dictionary-key"));
+        var keyError = editor.GetFieldError("http-dictionary-key");
+        Assert.NotNull(keyError);
+        Assert.DoesNotContain("Key", keyError);
         Assert.Null(editor.GetFieldError("http-json-query"));
+        Assert.Contains((await _context.OpenProblemsAsync(editor)).Select(problem => problem.TextContent), text => text == "Channels (key): " + keyError);
     }
 
     [Fact]
-    public async Task WhenAnAggregateDoesNotFitTheDataType_ThenTheAggregateFieldShowsTheIssue()
+    public async Task WhenAKeyIsTypedIntoANewDictionary_ThenTheIssueOfTheQueryStaysAtTheQuery()
+    {
+        // Arrange
+        UseMeter();
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+        await editor.Find("[data-testid=virtual-add-dictionary]").ClickAsync();
+        var queryErrorBefore = editor.GetFieldError("http-json-query");
+        var keyErrorBefore = editor.GetFieldError("http-dictionary-key");
+
+        // Act
+        await editor.Find("[data-testid=http-dictionary-key]").InputAsync("$");
+
+        // Assert
+        Assert.Equal("The query is empty.", queryErrorBefore);
+        Assert.Null(keyErrorBefore);
+        Assert.Equal("The query is empty.", editor.GetFieldError("http-json-query"));
+        Assert.Null(editor.GetFieldError("http-dictionary-key"));
+        Assert.Null(editor.GetFieldError("virtual-name"));
+    }
+
+    [Fact]
+    public async Task WhenTheQueryOfANewDictionaryBecomesValid_ThenTheIssueOfTheKeyShowsBelowIt()
+    {
+        // Arrange
+        UseMeter();
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+        await editor.Find("[data-testid=virtual-add-dictionary]").ClickAsync();
+
+        // Act
+        await editor.Find("[data-testid=http-json-query]").InputAsync("$.channels[*]");
+
+        // Assert
+        Assert.Null(editor.GetFieldError("http-json-query"));
+        Assert.Equal("A dictionary needs a key.", editor.GetFieldError("http-dictionary-key"));
+    }
+
+    [Fact]
+    public async Task WhenADictionaryWithoutItemEntriesIsEdited_ThenItsIssueStaysAtTheName()
+    {
+        // Arrange
+        UseMeter(("Channels", Dictionary()));
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+        await editor.SelectEntryAsync("Channels");
+        var nameErrorBefore = editor.GetFieldError("virtual-name");
+
+        // Act
+        await editor.Find("[data-testid=http-json-query]").InputAsync("$.channels");
+        await editor.Find("[data-testid=http-dictionary-key]").InputAsync("$.channelId[");
+
+        // Assert
+        Assert.Equal("A dictionary needs at least one item entry.", nameErrorBefore);
+        Assert.Equal(nameErrorBefore, editor.GetFieldError("virtual-name"));
+        Assert.Null(editor.GetFieldError("http-json-query"));
+        Assert.Null(editor.GetFieldError("http-dictionary-key"));
+    }
+
+    [Fact]
+    public async Task WhenAnAggregateIsChosenForASingularQuery_ThenTheAggregateShowsTheIssueAndNotTheQuery()
+    {
+        // Arrange
+        UseMeter(("Power", Json("$.meter.power")));
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+        await editor.SelectEntryAsync("Power");
+
+        // Act
+        await ChooseAggregateAsync(editor, "Max");
+
+        // Assert
+        Assert.Null(editor.GetFieldError("http-json-query"));
+        Assert.Equal("The aggregate needs a query that selects several values, such as $.channels[*].power.", editor.GetFieldError("virtual-aggregate"));
+    }
+
+    [Fact]
+    public async Task WhenAnotherEntryIsSelected_ThenItsFieldsShowItsOwnIssues()
+    {
+        // Arrange
+        UseMeter(("A", Json(" ")), ("B", Json("$.meter.power") with { Source = "other" }));
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+        await editor.SelectEntryAsync("A");
+        var queryErrorOfA = editor.GetFieldError("http-json-query");
+
+        // Act
+        await editor.SelectEntryAsync("B");
+
+        // Assert
+        Assert.Equal("The query is empty.", queryErrorOfA);
+        Assert.Null(editor.GetFieldError("http-json-query"));
+        Assert.Equal("There is no source named other.", editor.GetFieldError("http-json-source"));
+    }
+
+    [Fact]
+    public async Task WhenAnEntryHasTwoIssuesAtItsName_ThenTheNameShowsBoth()
+    {
+        // Arrange
+        UseMeter(("Title", Json("$.meter.power")));
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+        await editor.Find("[data-testid=virtual-add-property]").ClickAsync();
+
+        // Act
+        await editor.Find("[data-testid=virtual-name]").InputAsync("Title");
+
+        // Assert
+        var nameError = editor.GetFieldError("virtual-name");
+        Assert.Contains("The name is used twice at this level.", nameError);
+        Assert.Contains("The name Title is taken by a property of the HTTP subject.", nameError);
+    }
+
+    [Fact]
+    public async Task WhenAnAggregateDoesNotFitTheDataType_ThenTheDataTypeFieldShowsTheIssue()
     {
         // Arrange
         UseMeter(("Count", new VirtualProperty
@@ -483,8 +601,8 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         await editor.SelectEntryAsync("Count");
 
         // Assert
-        Assert.Equal("The aggregate Count needs the data type Number.", editor.GetFieldError("virtual-aggregate"));
-        Assert.Null(editor.GetFieldError("virtual-data-type"));
+        Assert.Equal("The aggregate Count needs the data type Number.", editor.GetFieldError("virtual-data-type"));
+        Assert.Null(editor.GetFieldError("virtual-aggregate"));
     }
 
     // Opens the select of the aggregate and clicks the choice with the text, as a user does.
@@ -543,6 +661,57 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
     };
 
     private static VirtualProperty Item(string query) => new() { Json = query, DataType = VirtualDataType.Number };
+
+    // An entry with an issue at each field the editor can show, and at fields it does not show for the entry.
+    public static TheoryData<VirtualProperty, string> EntriesWithAnIssue() => new()
+    {
+        { Json(" "), "E" },
+        { Json("$.meter.power") with { Source = null }, "E" },
+        { Json("$.meter.power") with { Aggregate = VirtualAggregate.Max }, "E" },
+        { Json("$.channels[*]") with { Aggregate = VirtualAggregate.Count, DataType = VirtualDataType.Text }, "E" },
+        { Json("$.meter.power") with { DataType = null }, "E" },
+        { new VirtualProperty { Expression = " ", DataType = VirtualDataType.Number }, "E" },
+        { new VirtualProperty { Path = " ", DataType = VirtualDataType.Number }, "E" },
+        { Dictionary(), "E" },
+        { Dictionary(("Snr", Item("$.snr"))) with { Source = null }, "E" },
+        { Dictionary(("Snr", Item("$.snr"))) with { Json = "$.channels" }, "E" },
+        { Dictionary(("Snr", Item("$.snr"))) with { Key = " " }, "E" },
+        { Dictionary(("Snr", Item("$.snr"))) with { Key = "$.ids[*]" }, "E" },
+        { Dictionary(("Snr", Item("$.snr["))), "E[*]/Snr" },
+        { Dictionary(("Snr", Item("$.snr") with { Aggregate = VirtualAggregate.Max })), "E[*]/Snr" },
+        { Dictionary(("Snr", Item("$.snr") with { DataType = null })), "E[*]/Snr" },
+        { Dictionary(("Title", Item("$.title"))), "E[*]/Title" },
+        { Json("$.meter.power") with { Attributes = new Dictionary<string, VirtualProperty> { ["Max"] = Json("$.max") with { State = null } } }, "E@Max" },
+        { Json("$.meter.power") with { Attributes = new Dictionary<string, VirtualProperty> { ["Max"] = new() { Expression = "(", DataType = VirtualDataType.Number } } }, "E@Max" },
+        { new VirtualProperty { Properties = new Dictionary<string, VirtualProperty> { ["Title"] = Json("$.title") } }, "E/Title" },
+        { new VirtualProperty { Properties = new Dictionary<string, VirtualProperty> { ["A"] = Json(" ") } }, "E/A" }
+    };
+
+    // The editor decides apart from the razor which field shows an issue, so this fails when the two drift apart.
+    [Theory]
+    [MemberData(nameof(EntriesWithAnIssue))]
+    public async Task WhenAnEntryWithAnIssueIsSelected_ThenEachOfItsIssuesShowsAtExactlyOneField(VirtualProperty property, string path)
+    {
+        // Arrange
+        UseMeter(("E", property));
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+
+        // Act
+        await editor.SelectEntryAsync(path);
+        var fieldErrors = editor.FindAll(".virtual-detail-column .mud-input-helper-text.mud-input-error, .virtual-detail-column [data-testid=virtual-expression-error]")
+            .Select(error => error.TextContent.Trim())
+            .ToList();
+        var problems = (await _context.OpenProblemsAsync(editor)).Select(problem => problem.TextContent.Trim()).ToList();
+
+        // Assert
+        var messages = problems
+            .Where(problem => problem.StartsWith(path + ": ", StringComparison.Ordinal) || problem.StartsWith(path + " (key): ", StringComparison.Ordinal))
+            .Select(problem => problem[(problem.IndexOf(": ", StringComparison.Ordinal) + 2)..])
+            .ToList();
+        Assert.NotEmpty(messages);
+        Assert.All(messages, message => Assert.Single(fieldErrors, error => error.Contains(message, StringComparison.Ordinal)));
+    }
 
     [Fact]
     public async Task WhenADictionaryIsAddedFetchedAndSaved_ThenTheSubjectHasTheDictionary()

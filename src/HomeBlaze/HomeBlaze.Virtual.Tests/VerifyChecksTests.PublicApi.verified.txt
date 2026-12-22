@@ -210,6 +210,7 @@ namespace HomeBlaze.Virtual.Validation
         public HomeBlaze.Virtual.Validation.VirtualIssueField Field { get; init; }
         public string Message { get; init; }
         public string Path { get; init; }
+        public string ToText() { }
     }
     public static class VirtualPropertyValidator
     {

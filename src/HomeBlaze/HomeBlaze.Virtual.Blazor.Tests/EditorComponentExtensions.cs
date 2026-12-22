@@ -20,12 +20,12 @@ internal static class EditorComponentExtensions
         where TComponent : IComponent, ISubjectEditComponent =>
         editor.Find($"[data-testid={testId}]").Closest(".mud-input-control")!.QuerySelector(".mud-input-helper-text.mud-input-error")?.TextContent.Trim();
 
-    /// <summary>Gets the count in the badge of the tab and its description for assistive technology; nulls without a badge.</summary>
-    public static (string? Count, string? Description) GetTabProblems<TComponent>(this IRenderedComponent<TComponent> editor, string tab)
+    /// <summary>Gets the count in the badge of the tab and its label for assistive technology; nulls without a badge.</summary>
+    public static (string? Count, string? Label) GetTabProblems<TComponent>(this IRenderedComponent<TComponent> editor, string tab)
         where TComponent : IComponent, ISubjectEditComponent
     {
         var header = editor.Find($"[data-testid=virtual-tab-{tab}]");
-        return (header.QuerySelector(".mud-badge")?.TextContent.Trim(), header.GetAttribute("aria-description"));
+        return (header.QuerySelector(".mud-badge")?.TextContent.Trim(), header.GetAttribute("aria-label"));
     }
 
     public static Task SaveAsync<TComponent>(this IRenderedComponent<TComponent> editor)

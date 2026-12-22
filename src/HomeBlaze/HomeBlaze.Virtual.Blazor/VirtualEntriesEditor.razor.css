@@ -10,7 +10,7 @@
     min-width: 0;
 }
 
-/* The count of the problems of a tab follows its text instead of overlapping its corner, so that the tab makes room for it; the narrow tabs on a phone would otherwise cut it off. */
+/* The count of the problems of a tab follows its text instead of overlapping its corner, so that the tab makes room for it and the next tab or the edge of the row does not cover it. */
 .virtual-editor ::deep .virtual-tabs .mud-tab-badge .mud-badge-wrapper,
 .virtual-editor ::deep .virtual-tabs .mud-tab-badge .mud-badge {
     position: static;
@@ -76,18 +76,37 @@
     }
 }
 
-/* Narrower tabs, so that all three and the problems fit next to each other in the dialog on a phone. */
+/* Narrower tabs, smaller counts and the problems as an icon only, so that all three tabs and the problems fit next to each other in the dialog on a phone 360px wide; MudTabs shows scroll buttons and hides a tab when they do not. The tabs show the counts, and the label of the button tells assistive technology the number. */
 @media (max-width: 599.98px) {
     .virtual-editor ::deep .virtual-tabs .mud-tab {
         padding-left: 4px;
         padding-right: 4px;
-    }
-
-    .virtual-editor ::deep .virtual-tabs .mud-tabs-header .mud-button-icon-start {
-        margin-right: 4px;
+        letter-spacing: 0;
     }
 
     .virtual-editor ::deep .virtual-tabs .mud-tab-badge {
         margin-left: 4px;
+    }
+
+    .virtual-editor ::deep .virtual-tabs .mud-tab-badge .mud-badge {
+        height: 16px;
+        min-width: 16px;
+        padding: 2px 4px;
+        border-radius: 8px;
+        font-size: 0.6875rem;
+        line-height: 12px;
+    }
+
+    /* Hides the count, a text node next to the icon; the icon sets a font size of its own. */
+    .virtual-editor ::deep .virtual-tabs .mud-tabs-header .mud-button-label {
+        font-size: 0;
+    }
+
+    .virtual-editor ::deep .virtual-tabs .mud-tabs-header .mud-button-icon-start {
+        margin-right: 0;
+    }
+
+    .virtual-editor ::deep .virtual-tabs .mud-tabs-header .mud-button-root {
+        min-width: 32px;
     }
 }
