@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using HomeBlaze.Services;
 using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Json.Path;
 using HomeBlaze.Virtual.Runtime;
@@ -96,14 +98,31 @@ internal sealed class JsonDictionary
         }
 
         var items = new OrderedDictionary<string, ImmutableArray<JsonEntryResult>>(read.Items!.Count, StringComparer.Ordinal);
-        var itemErrors = new JsonDictionaryItemErrors(ItemEntries.Length);
+        // Per item entry, the first error in answer order and the number of items with one; allocated on the first error.
+        (string? First, int Count)[]? itemErrors = null;
         foreach (var (itemKey, element) in read.Items)
         {
-            items.Add(itemKey, EvaluateItem(element, itemErrors));
+            items.Add(itemKey, EvaluateItem(element, ref itemErrors));
         }
 
-        var errorLines = itemErrors.Describe(Path, ItemEntries);
-        return new JsonDictionaryResult(items, read.Skipped is { } skipped ? [$"{Path}: {skipped}", .. errorLines] : errorLines);
+        ImmutableArray<string> messages = read.Skipped is { } skipped ? [$"{Path}: {skipped}"] : [];
+        if (itemErrors is not null)
+        {
+            // One line per item entry with an error, in item entry order, such as Channels[*]/Snr: error (2 items).
+            var lines = messages.ToBuilder();
+            for (var index = 0; index < itemErrors.Length; index++)
+            {
+                if (itemErrors[index] is { First: { } itemError, Count: var errorCount })
+                {
+                    lines.Add(
+                        $"{Path}{ItemPathSuffix}{SubjectPathResolver.Separator}{ItemEntries[index].Name}: {itemError} ({JsonDictionaryRead.DescribeItemCount(errorCount)})");
+                }
+            }
+
+            messages = lines.ToImmutable();
+        }
+
+        return new JsonDictionaryResult(items, messages);
     }
 
     /// <summary>
@@ -131,10 +150,9 @@ internal sealed class JsonDictionary
     /// <summary>
     /// Makes the children follow the keys of the result: adds a child for a new key, with the values of the result, and
     /// removes the child of a missing key. Assigns the property only when its keys change, with the children ordered by
-    /// <see cref="JsonDictionaryKeyComparer"/>, so the order never depends on the answer. Does nothing when the result
-    /// has no items. Never under the polling lock, as assigning the children takes the lifecycle lock. Throws when
-    /// assigning the property throws, such as by an observer of it; the values of the next result then reach the children
-    /// the property holds.
+    /// key: numbers first by their value, then the other keys ordinally. Does nothing when the result has no items. Never
+    /// under the polling lock, as assigning the children takes the lifecycle lock. Throws when assigning the property
+    /// throws, such as by an observer of it.
     /// </summary>
     /// <remarks>
     /// A result of an ended run that is reconciled after one of the current run can add a child with the ended run's
@@ -158,12 +176,15 @@ internal sealed class JsonDictionary
 
             var keys = new string[result.Items.Count];
             result.Items.Keys.CopyTo(keys, 0);
-            Array.Sort(keys, JsonDictionaryKeyComparer.Instance);
+            Array.Sort(keys, CompareKeys);
             var newChildren = new OrderedDictionary<string, VirtualNode>(keys.Length, StringComparer.Ordinal);
             foreach (var itemKey in keys)
             {
                 newChildren.Add(
-                    itemKey, children.TryGetValue(itemKey, out var existing) ? existing : CreateNode(itemKey, result.Items[itemKey]));
+                    itemKey,
+                    children.TryGetValue(itemKey, out var existing)
+                        ? existing
+                        : _createNode(new JsonDictionaryItem(this, itemKey, result.Items[itemKey])));
             }
 
             try
@@ -181,7 +202,7 @@ internal sealed class JsonDictionary
     /// <summary>The messages of the last result that was kept. Only under the polling lock.</summary>
     public ImmutableArray<string> GetMessages() => _messages;
 
-    private ImmutableArray<JsonEntryResult> EvaluateItem(JsonElement element, JsonDictionaryItemErrors itemErrors)
+    private ImmutableArray<JsonEntryResult> EvaluateItem(JsonElement element, ref (string? First, int Count)[]? itemErrors)
     {
         var values = new JsonEntryResult[ItemEntries.Length];
         for (var index = 0; index < values.Length; index++)
@@ -193,7 +214,10 @@ internal sealed class JsonDictionary
             }
             else
             {
-                itemErrors.Add(index, error);
+                itemErrors ??= new (string? First, int Count)[ItemEntries.Length];
+                ref var itemEntryErrors = ref itemErrors[index];
+                itemEntryErrors.First ??= error;
+                itemEntryErrors.Count++;
                 values[index] = new JsonEntryResult(null, error);
             }
         }
@@ -235,6 +259,22 @@ internal sealed class JsonDictionary
         _map = map;
     }
 
-    private VirtualNode CreateNode(string key, ImmutableArray<JsonEntryResult> values) =>
-        _createNode(new JsonDictionaryItem(this, key, values));
+    // Keys that are numbers first, by their value, then the other keys ordinally. Two numbers of the same value, such as
+    // 01 and 1, are ordered ordinally.
+    private static int CompareKeys(string x, string y)
+    {
+        var xIsNumber = decimal.TryParse(x, NumberStyles.Float, CultureInfo.InvariantCulture, out var xNumber);
+        var yIsNumber = decimal.TryParse(y, NumberStyles.Float, CultureInfo.InvariantCulture, out var yNumber);
+        if (xIsNumber != yIsNumber)
+        {
+            return xIsNumber ? -1 : 1;
+        }
+
+        if (xIsNumber && xNumber.CompareTo(yNumber) is var byValue and not 0)
+        {
+            return byValue;
+        }
+
+        return string.CompareOrdinal(x, y);
+    }
 }
