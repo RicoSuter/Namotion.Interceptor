@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
@@ -9,8 +10,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Moq;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Change;
@@ -60,6 +63,21 @@ public sealed class ViewerNavigationTests : IDisposable
         => new(_service, permissions, NullLogger<ViewerNavigation>.Instance);
 
     private void AdvancePastNextBuild() => _timeProvider.Advance(_options.MinimumGap + _options.Debounce);
+
+    // The properties that a render of a component that shows the navigation reads.
+    private List<PropertyReference> GetReadProperties(ViewerNavigation navigation)
+    {
+        var reader = new RecordingTarget();
+        using (ReadPropertyRecorder.RecordOnCurrentThread(reader))
+        {
+            navigation.GetTree(_root);
+        }
+
+        return reader.Reads.Distinct().ToList();
+    }
+
+    private void AttachToRoot(string key, IInterceptorSubject subject)
+        => _root.Children = new Dictionary<string, IInterceptorSubject>(_root.Children) { [key] = subject };
 
     private static string[] GetPaths(NavigationTree tree)
         => tree.Items.Select(node => node.Item.Path).Concat(tree.AppBarItems.Select(item => "top bar " + item.Path)).ToArray();
@@ -145,32 +163,178 @@ public sealed class ViewerNavigationTests : IDisposable
         Assert.Equal(1, _service.BuildCount);
     }
 
-    [Fact]
-    public void WhenABuildPublishesNoTree_ThenAReaderOfTheNavigationIsStillNotified()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenABuildEnds_ThenAReaderOfTheNavigationIsNotifiedOnceWhetherItPublishesATreeOrNot(bool isPublished)
     {
-        // Arrange: what a viewer may read can depend on a subject that the navigation does not show.
+        // Arrange: what a viewer may read can depend on a subject that the navigation does not show. The menu and the top
+        // bar are readers of their own, so a tab filters twice for each build.
         var navigation = CreateNavigation(new TestUserPermissions());
         navigation.GetTree(_root);
-        var reader = new RecordingTarget();
-        using (ReadPropertyRecorder.RecordOnCurrentThread(reader))
-        {
-            navigation.GetTree(_root);
-        }
-
         var changeCount = 0;
-        var subscriptions = reader.Reads.Distinct()
+        var subscriptions = GetReadProperties(navigation)
             .Select(property => property.SubscribeInline((in SubjectPropertyChange _) => Interlocked.Increment(ref changeCount)))
             .ToList();
 
         // Act
-        _root.Children = new Dictionary<string, IInterceptorSubject>(_root.Children) { ["Device"] = new NavigationTestDevice(_context) };
+        AttachToRoot("Added", isPublished ? new NavigationTestPage(_context) : new NavigationTestDevice(_context));
         AdvancePastNextBuild();
 
         // Assert
         Assert.Equal(2, _service.BuildCount);
-        Assert.Equal(1, _service.PublishCount);
+        Assert.Equal(isPublished ? 2 : 1, _service.PublishCount);
         Assert.Equal(1, Volatile.Read(ref changeCount));
         subscriptions.ForEach(subscription => subscription.Dispose());
+    }
+
+    [Fact]
+    public void WhenBuildsKeepFailing_ThenAReaderIsNotifiedAfterEachAndTheLastTreeIsFilteredAgain()
+    {
+        // Arrange
+        var failing = new NavigationTestFailingFolder(_context) { Children = new() { ["Page"] = new NavigationTestPage(_context) } };
+        AttachToRoot("Failing", failing);
+        var permissions = new TestUserPermissions();
+        var navigation = CreateNavigation(permissions);
+        var shown = GetPaths(navigation.GetTree(_root));
+        var changeCount = 0;
+        var subscriptions = GetReadProperties(navigation)
+            .Select(property => property.SubscribeInline((in SubjectPropertyChange _) => Interlocked.Increment(ref changeCount)))
+            .ToList();
+
+        // Act: the structure change that fails the builds also makes a page unreadable.
+        failing.IsFailing = true;
+        permissions.NotReadable.Add(_garage);
+        AttachToRoot("Added", new NavigationTestPage(_context));
+        AdvancePastNextBuild();
+        var buildCountAfterFirstFailure = _service.BuildCount;
+        var changeCountAfterFirstFailure = Volatile.Read(ref changeCount);
+        _timeProvider.Advance(TimeSpan.FromMinutes(1));
+
+        // Assert
+        Assert.Equal(1, _service.PublishCount);
+        Assert.Equal(buildCountAfterFirstFailure - 1, changeCountAfterFirstFailure);
+        Assert.True(_service.BuildCount > buildCountAfterFirstFailure);
+        Assert.Equal(_service.BuildCount - 1, Volatile.Read(ref changeCount));
+        Assert.Equal(shown.Except(["/Garage"]), GetPaths(navigation.GetTree(_root)));
+
+        // Act & Assert: a build that succeeds shows the change.
+        failing.IsFailing = false;
+        _timeProvider.Advance(TimeSpan.FromMinutes(1));
+        Assert.Contains("/Added", GetPaths(navigation.GetTree(_root)));
+        subscriptions.ForEach(subscription => subscription.Dispose());
+    }
+
+    [Fact]
+    public void WhenNothingCanBePublished_ThenTheBuildIsRetriedUntilTheReadersAreNotified()
+    {
+        // Arrange
+        var navigation = CreateNavigation(new TestUserPermissions());
+        navigation.GetTree(_root);
+        var isFailing = true;
+        var changeCount = 0;
+        var subscriptions = GetReadProperties(navigation)
+            .Select(property => property.SubscribeInline((in SubjectPropertyChange _) =>
+            {
+                if (Volatile.Read(ref isFailing))
+                {
+                    throw new InvalidOperationException("Nothing can be published.");
+                }
+
+                Interlocked.Increment(ref changeCount);
+            }))
+            .ToList();
+
+        // Act
+        AttachToRoot("Added", new NavigationTestPage(_context));
+        _timeProvider.Advance(TimeSpan.FromMinutes(1));
+        var publishCountWhileFailing = _service.PublishCount;
+        Volatile.Write(ref isFailing, false);
+        _timeProvider.Advance(TimeSpan.FromMinutes(1));
+
+        // Assert
+        Assert.Equal(1, publishCountWhileFailing);
+        Assert.Equal(2, _service.PublishCount);
+        Assert.Equal(1, Volatile.Read(ref changeCount));
+        Assert.Contains("/Added", GetPaths(navigation.GetTree(_root)));
+        subscriptions.ForEach(subscription => subscription.Dispose());
+    }
+
+    [Fact]
+    public void WhenTheCheckOfASubjectKeepsThrowing_ThenEachViewerLogsItOnce()
+    {
+        // Arrange
+        var permissions = CreatePermissionsThatFailFor<NavigationTestTopBarPage>();
+        var logger = new Mock<ILogger<ViewerNavigation>>();
+        var navigation = new ViewerNavigation(_service, permissions.Object, logger.Object);
+        var otherLogger = new Mock<ILogger<ViewerNavigation>>();
+        var otherNavigation = new ViewerNavigation(_service, permissions.Object, otherLogger.Object);
+
+        // Act
+        var first = navigation.GetTree(_root);
+        var second = navigation.GetTree(_root);
+        AttachToRoot("AnotherTopBarPage", new NavigationTestTopBarPage(_context));
+        AdvancePastNextBuild();
+        navigation.GetTree(_root);
+        navigation.GetTree(_root);
+        otherNavigation.GetTree(_root);
+
+        // Assert
+        Assert.Equal(["/Garage", "/Kitchen"], GetPaths(first));
+        Assert.Same(first, second);
+        Assert.Equal(2, logger.Invocations.Count(invocation => invocation.Method.Name == nameof(ILogger.Log)));
+        Assert.Equal(2, otherLogger.Invocations.Count(invocation => invocation.Method.Name == nameof(ILogger.Log)));
+    }
+
+    [Fact]
+    public void WhenASubjectWhoseCheckThrewIsDetached_ThenItIsReleased()
+    {
+        // Arrange
+        var permissions = CreatePermissionsThatFailFor<NavigationTestNamedPage>();
+        var navigation = new ViewerNavigation(_service, permissions.Object, NullLogger<ViewerNavigation>.Instance);
+        var failing = AttachFailingPageAndGetTree(navigation);
+
+        // Act
+        DetachFromRoot("Failing");
+        AdvancePastNextBuild();
+        navigation.GetTree(_root);
+        permissions.Invocations.Clear();
+        for (var attempt = 0; attempt < 10 && failing.IsAlive; attempt++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        // Assert
+        Assert.False(failing.IsAlive);
+        GC.KeepAlive(navigation);
+    }
+
+    // These two are methods of their own, so that no local of the test keeps the page alive.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void DetachFromRoot(string key)
+    {
+        var children = new Dictionary<string, IInterceptorSubject>(_root.Children);
+        children.Remove(key);
+        _root.Children = children;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private WeakReference AttachFailingPageAndGetTree(ViewerNavigation navigation)
+    {
+        var failing = new NavigationTestNamedPage(_context);
+        AttachToRoot("Failing", failing);
+        Assert.DoesNotContain("/Failing", GetPaths(navigation.GetTree(_root)));
+        return new WeakReference(failing);
+    }
+
+    private static Mock<IUserPermissions> CreatePermissionsThatFailFor<TSubject>()
+    {
+        var permissions = new Mock<IUserPermissions>();
+        permissions
+            .Setup(viewer => viewer.CanRead(It.IsAny<RegisteredSubject>()))
+            .Returns((RegisteredSubject subject) => subject.Subject is TSubject ? throw new InvalidOperationException() : true);
+        return permissions;
     }
 
     [Fact]
@@ -184,7 +348,7 @@ public sealed class ViewerNavigationTests : IDisposable
         var guestBefore = guest.GetTree(_root);
 
         // Act
-        _root.Children = new Dictionary<string, IInterceptorSubject>(_root.Children) { ["Added"] = added };
+        AttachToRoot("Added", added);
         AdvancePastNextBuild();
 
         // Assert

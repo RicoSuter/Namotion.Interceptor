@@ -25,19 +25,7 @@ public partial class NavigationAuthorizationTests : IAsyncLifetime
     }
 
     // The guest reads the controls page and the members that lead to it, and nothing else.
-    public async Task InitializeAsync()
-    {
-        var result = await _fixture.CreateRoleAdministration().SaveRoleAsync(null, new AuthorizationRole
-        {
-            Name = _guestRole,
-            Allow =
-            [
-                new PermissionRule { Paths = ["Demo/Controls.md/**"], Actions = [PermissionAction.Read] },
-                new PermissionRule { Paths = ["Children", "Demo/Children"], Actions = [PermissionAction.Read] }
-            ]
-        }, null, CancellationToken.None);
-        Assert.True(result.Succeeded, result.Error);
-    }
+    public Task InitializeAsync() => SaveGuestRoleAsync(isNew: true);
 
     public async Task DisposeAsync()
     {
@@ -87,6 +75,57 @@ public partial class NavigationAuthorizationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenTheFirstPageOfTheTopBarIsNotReadable_ThenHomeOpensTheNextOneThatIs()
+    {
+        // Arrange: the dashboard is on the left of the top bar, the other page in its menu.
+        await SaveGuestRoleAsync(isNew: false, "MenuPage.md");
+        await SetRolesAsync(NameRules.AnonymousUserName, _guestRole);
+        var page = await _fixture.CreatePageAsync(SignedInAs.None);
+
+        // Act
+        await page.GotoAsync(_fixture.ServerAddress);
+
+        // Assert
+        await _fixture.WaitForUrlAsync(page, url => new Uri(url).AbsolutePath != "/");
+        Assert.Equal("/pages/MenuPage.md", new Uri(page.Url).AbsolutePath);
+    }
+
+    [Fact]
+    public async Task WhenNoPageOfTheTopBarIsReadable_ThenHomeOpensTheFirstReadablePageOfTheSidebar()
+    {
+        // Arrange: two pages next to the folders, of which the guest reads the second.
+        var name = TestNames.Create("start");
+        var (secretPath, openPath) = (_fixture.GetPagePath($"{name}-a.md"), _fixture.GetPagePath($"{name}-b.md"));
+        await SaveGuestRoleAsync(isNew: false, $"{name}-b.md");
+        await SetRolesAsync(NameRules.AnonymousUserName, _guestRole);
+        try
+        {
+            await File.WriteAllTextAsync(secretPath, "# Secret\n");
+            await File.WriteAllTextAsync(openPath, "# Open\n");
+            await _fixture.ReconcileStorageAsync();
+
+            // Home opens a page once, so the navigation must hold the new pages before.
+            var page = await _fixture.CreatePageAsync(SignedInAs.None);
+            await page.GotoAsync($"{_fixture.ServerAddress}{AllowedPage}");
+            await Assertions.Expect(page.Locator($".mud-navmenu a[href='pages/{name}-b.md']")).ToHaveCountAsync(1);
+            await Assertions.Expect(page.Locator($".mud-navmenu a[href='pages/{name}-a.md']")).ToHaveCountAsync(0);
+
+            // Act
+            await page.GotoAsync(_fixture.ServerAddress);
+
+            // Assert
+            await _fixture.WaitForUrlAsync(page, url => new Uri(url).AbsolutePath != "/");
+            Assert.Equal($"/pages/{name}-b.md", new Uri(page.Url).AbsolutePath);
+        }
+        finally
+        {
+            File.Delete(secretPath);
+            File.Delete(openPath);
+            await _fixture.ReconcileStorageAsync();
+        }
+    }
+
+    [Fact]
     public async Task WhenTheRolesOfAPersonChange_ThenTheirOpenTabFollowsAndTheTabOfAnotherStays()
     {
         // Arrange
@@ -132,12 +171,31 @@ public partial class NavigationAuthorizationTests : IAsyncLifetime
         await AssertShowsOtherPagesAsync(page);
         await page.WaitUntilInteractiveAsync();
 
-        // Act & Assert: signed out
+        // Act & Assert: signed out, which loads Home again by itself
         await page.GetByTestId("user-menu").ClickAsync();
         await page.Locator(".mud-popover-open").GetByRole(AriaRole.Menuitem, new() { Name = "Sign out" }).ClickAsync();
         await Assertions.Expect(page.GetByTestId("user-menu-sign-in")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(".mud-navmenu").GetByRole(AriaRole.Button)).ToHaveCountAsync(1);
+        await Assertions.Expect(GetSidebarLinks(page)).ToHaveCountAsync(0);
+        await Assertions.Expect(GetDashboardButton(page)).ToHaveCountAsync(0);
         await page.GotoAsync($"{_fixture.ServerAddress}{AllowedPage}");
         await AssertShowsOnlyTheAllowedPageAsync(page);
+    }
+
+    // The guest also reads these pages of the root, given by their file names.
+    private async Task SaveGuestRoleAsync(bool isNew, params string[] pages)
+    {
+        var roleStore = _fixture.CreateRoleAdministration();
+        var result = await roleStore.SaveRoleAsync(isNew ? null : _guestRole, new AuthorizationRole
+        {
+            Name = _guestRole,
+            Allow =
+            [
+                new PermissionRule { Paths = ["Demo/Controls.md/**", .. pages.Select(page => page + "/**")], Actions = [PermissionAction.Read] },
+                new PermissionRule { Paths = ["Children", "Demo/Children"], Actions = [PermissionAction.Read] }
+            ]
+        }, isNew ? null : roleStore.GetConcurrencyStamp(_guestRole), CancellationToken.None);
+        Assert.True(result.Succeeded, result.Error);
     }
 
     private async Task SetRolesAsync(string userName, params string[] roles)
