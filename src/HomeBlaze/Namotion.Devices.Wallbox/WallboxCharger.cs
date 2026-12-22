@@ -690,7 +690,7 @@ public partial class WallboxCharger : BackgroundService,
             return;
         }
 
-        CatchUpWithSerialNumber();
+        PublishSerialNumber();
 
         var serialNumber = string.Empty;
         var applied = new TaskCompletionSource<ChargerStatusResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -756,7 +756,7 @@ public partial class WallboxCharger : BackgroundService,
         try
         {
             // The number can have been stored after the request took the charger, by a write that then failed before OnSerialNumberChanged.
-            CatchUpWithSerialNumber();
+            PublishSerialNumber();
             if (charger.Generation != _configuredCharger.Generation)
             {
                 applied?.SetResult(null);
@@ -858,23 +858,17 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
-    // A write of the number that failed after the number was stored has not reached OnSerialNumberChanged.
-    private void CatchUpWithSerialNumber()
-    {
-        if (SerialNumber != _configuredCharger.SerialNumber)
-        {
-            OnSerialNumberChanged(SerialNumber);
-        }
-    }
+    partial void OnSerialNumberChanged(string newValue) => PublishSerialNumber();
 
-    partial void OnSerialNumberChanged(string newValue)
+    // Also called by the polls, because a write of the number that failed after the number was stored has not reached OnSerialNumberChanged.
+    private void PublishSerialNumber()
     {
         // Under the lock that the writes of the number take, and from the field instead of newValue, which was read after that lock was
         // released, so that concurrent changes count up in turn and the last one holds the number that was written last.
         ConfiguredCharger charger;
         lock (((IInterceptorSubject)this).SyncRoot)
         {
-            // A catch-up has published the number already, and the new charger can have answered since.
+            // A poll or another change has published the number already, and the new charger can have answered since.
             if (_configuredCharger.SerialNumber == _SerialNumber)
             {
                 return;
