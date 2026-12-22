@@ -38,15 +38,16 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
     public Task DisposeAsync() => _context.DisposeAsync().AsTask();
 
     [Fact]
-    public void WhenAPropertyIsAdded_ThenTheEditorIsInvalidUntilItsExpressionIsWritten()
+    public async Task WhenAPropertyIsAdded_ThenTheEditorIsInvalidUntilItsExpressionIsWritten()
     {
         // Arrange
         var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
 
         // Act
-        editor.Find("[data-testid=virtual-add-property]").Click();
+        // Click() and Input() do not wait: they only queue the event while the preview tick of the editor occupies the renderer.
+        await editor.Find("[data-testid=virtual-add-property]").ClickAsync();
         var isValidWithoutExpression = editor.Instance.IsValid;
-        editor.Find("[data-testid=virtual-expression-text]").Input("1 + 1");
+        await editor.Find("[data-testid=virtual-expression-text]").InputAsync("1 + 1");
 
         // Assert
         Assert.False(isValidWithoutExpression);
