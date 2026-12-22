@@ -18,16 +18,24 @@ namespace HomeBlaze.Host.Services.Navigation;
 /// <remarks>
 /// Follows the intercepted properties a build reads, and the structure of the graph through
 /// <see cref="SubjectPathResolver.PathsVersion"/>. Not followed: whether a type is browsable or has a page component,
-/// and titles or icons computed from state that is not intercepted. A build that throws keeps the previous tree and is
-/// retried after the longer of <see cref="NavigationTreeOptions.MinimumGap"/> and
-/// <see cref="NavigationTreeOptions.Debounce"/>, which doubles with each further consecutive failure up to 30 seconds.
+/// and titles or icons computed from state that is not intercepted. When a build runs, and when one that throws is
+/// retried, is described on <see cref="NavigationTreeOptions"/>; a build that throws keeps the previous tree.
 /// </remarks>
 public sealed class NavigationTreeService : IDisposable
 {
-    private static readonly TimeSpan MaximumBackOff = TimeSpan.FromSeconds(30);
+    private static readonly long MaximumBackOffTicks = TimeSpan.FromSeconds(30).Ticks;
+    private static readonly long MaximumDebounceTicks = TimeSpan.FromMinutes(1).Ticks;
+    private static readonly long MaximumMinimumGapTicks = TimeSpan.FromMinutes(1).Ticks;
+    private static readonly long MaximumMaximumDelayTicks = TimeSpan.FromMinutes(10).Ticks;
+
+    // The gap after a build is at least this many times its duration, so that builds take at most about 5% of a core.
+    private const int GapPerBuildDuration = 20;
 
     private readonly SubjectPathResolver _pathResolver;
-    private readonly NavigationTreeOptions _options;
+    private readonly long _debounceTicks;
+    private readonly long _minimumGapTicks;
+    private readonly long _maximumDelayTicks;
+    private readonly int _maximumAttempts;
     private readonly ILogger _logger;
     private readonly TimeProvider _timeProvider;
     private readonly long _startTimestamp;
@@ -48,7 +56,8 @@ public sealed class NavigationTreeService : IDisposable
     private long _builtGeneration;
     private bool _isBuildRequired;
     private long _lastBuildEndTicks;
-    private TimeSpan _backOff;
+    private long _lastBuildDurationTicks;
+    private long _backOffTicks;
 
     // Written by change callbacks without a lock. The times are ticks since the service was created.
     private long _generation;
@@ -71,11 +80,12 @@ public sealed class NavigationTreeService : IDisposable
         ILogger<NavigationTreeService>? logger = null)
     {
         _pathResolver = pathResolver;
-        _options = options ?? new NavigationTreeOptions();
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(_options.Debounce, TimeSpan.Zero, nameof(options));
-        ArgumentOutOfRangeException.ThrowIfLessThan(_options.MinimumGap, TimeSpan.Zero, nameof(options));
-        ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaximumDelay, TimeSpan.Zero, nameof(options));
-        ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaximumAttempts, 1, nameof(options));
+        options ??= new NavigationTreeOptions();
+        _debounceTicks = GetTicks(options.Debounce, 1, MaximumDebounceTicks, "options.Debounce");
+        _minimumGapTicks = GetTicks(options.MinimumGap, 0, MaximumMinimumGapTicks, "options.MinimumGap");
+        _maximumDelayTicks = GetTicks(options.MaximumDelay, 0, MaximumMaximumDelayTicks, "options.MaximumDelay");
+        _maximumAttempts = options.MaximumAttempts;
+        ArgumentOutOfRangeException.ThrowIfLessThan(_maximumAttempts, 1, "options.MaximumAttempts");
 
         _logger = logger ?? (ILogger)NullLogger.Instance;
         _timeProvider = timeProvider;
@@ -179,7 +189,7 @@ public sealed class NavigationTreeService : IDisposable
             var dueTicks = GetDueTicks();
             if (now < dueTicks)
             {
-                Arm(TimeSpan.FromTicks(dueTicks - now));
+                Arm(dueTicks - now);
                 return;
             }
 
@@ -187,16 +197,27 @@ public sealed class NavigationTreeService : IDisposable
         }
     }
 
-    // Under the build lock. The debounce after the last change, at most the maximum delay after the first, and not
-    // before the gap, or the back-off of a failed build, after the end of the last build.
+    // Under the build lock. The first change after the gap, or the back-off of a failed build, is due right away. A
+    // change within it is due after the debounce after the last change, at most the maximum delay after the first, and
+    // not before the gap ends.
     private long GetDueTicks()
     {
-        var debounceDue = Math.Min(
-            Volatile.Read(ref _lastChangeTicks) + _options.Debounce.Ticks,
-            Volatile.Read(ref _firstChangeTicks) + _options.MaximumDelay.Ticks);
+        var gapEndTicks = _lastBuildEndTicks + Math.Max(GetGapTicks(), _backOffTicks);
+        var firstChangeTicks = Volatile.Read(ref _firstChangeTicks);
+        if (firstChangeTicks >= gapEndTicks)
+        {
+            return firstChangeTicks;
+        }
 
-        return Math.Max(debounceDue, _lastBuildEndTicks + Math.Max(_options.MinimumGap.Ticks, _backOff.Ticks));
+        var debounceDueTicks = Math.Min(
+            Volatile.Read(ref _lastChangeTicks) + _debounceTicks,
+            firstChangeTicks + _maximumDelayTicks);
+
+        return Math.Max(debounceDueTicks, gapEndTicks);
     }
+
+    // Under the build lock.
+    private long GetGapTicks() => Math.Max(_minimumGapTicks, _lastBuildDurationTicks * GapPerBuildDuration);
 
     // Under the build lock. Builds the tree of _root, unless it is not required and nothing changed since the last
     // build. A build that throws keeps the previous tree and is retried with back-off.
@@ -210,6 +231,8 @@ public sealed class NavigationTreeService : IDisposable
             return;
         }
 
+        var startTicks = GetNowTicks();
+        Exception? failure = null;
         try
         {
             var tree = BuildConsistent(_root!);
@@ -226,23 +249,28 @@ public sealed class NavigationTreeService : IDisposable
                 Interlocked.Increment(ref _publishCount);
             }
 
-            _backOff = TimeSpan.Zero;
+            _backOffTicks = 0;
         }
         catch (Exception exception)
         {
-            // The subscriptions stay, so that a change still schedules a build, which waits for the back-off.
+            failure = exception;
             _isBuildRequired = true;
-            _backOff = _backOff == TimeSpan.Zero
-                ? TimeSpan.FromTicks(Math.Max(_options.MinimumGap.Ticks, _options.Debounce.Ticks))
-                : TimeSpan.FromTicks(Math.Min(_backOff.Ticks * 2, MaximumBackOff.Ticks));
-
-            _logger.LogError(exception, "Failed to build the navigation tree, retrying in {BackOff}.",
-                TimeSpan.FromTicks(Math.Max(_options.MinimumGap.Ticks, _backOff.Ticks)));
-
-            Schedule(GetNowTicks());
         }
 
         _lastBuildEndTicks = GetNowTicks();
+        _lastBuildDurationTicks = _lastBuildEndTicks - startTicks;
+        if (failure is not null)
+        {
+            // The subscriptions stay, so that a change still schedules a build, which waits for the back-off.
+            _backOffTicks = _backOffTicks == 0
+                ? Math.Max(GetGapTicks(), _debounceTicks)
+                : Math.Min(_backOffTicks * 2, MaximumBackOffTicks);
+
+            _logger.LogError(failure, "Failed to build the navigation tree, retrying in {BackOff}.",
+                TimeSpan.FromTicks(Math.Max(GetGapTicks(), _backOffTicks)));
+
+            Schedule(_lastBuildEndTicks);
+        }
     }
 
     // A seqlock reader of the registry's structure version (docs/registry.md): a build counts only when it started on an
@@ -271,7 +299,7 @@ public sealed class NavigationTreeService : IDisposable
                 return tree;
             }
 
-            if (attempt >= _options.MaximumAttempts)
+            if (attempt >= _maximumAttempts)
             {
                 MarkChanged();
                 return tree;
@@ -337,18 +365,23 @@ public sealed class NavigationTreeService : IDisposable
         Schedule(now);
     }
 
-    // Arms the timer once per batch of changes, until a build takes the batch.
+    // Arms the timer once per batch of changes, until a build takes the batch. The timer decides when the batch is
+    // due, so that nothing is computed or built on the writing thread.
     private void Schedule(long now)
     {
         if (Interlocked.CompareExchange(ref _isScheduled, 1, 0) == 0)
         {
             Volatile.Write(ref _firstChangeTicks, now);
-            Arm(_options.Debounce);
+            Arm(TimeSpan.TicksPerMillisecond);
         }
     }
 
-    private void Arm(TimeSpan delay)
+    private void Arm(long delayTicks)
     {
+        // Rounded up to whole milliseconds, at least one: a system timer truncates a shorter delay to zero, which fires
+        // at once and finds the build not due yet, again and again.
+        var delay = TimeSpan.FromMilliseconds(
+            Math.Max(1, (delayTicks + TimeSpan.TicksPerMillisecond - 1) / TimeSpan.TicksPerMillisecond));
         try
         {
             _timer.Change(delay, Timeout.InfiniteTimeSpan);
@@ -360,6 +393,13 @@ public sealed class NavigationTreeService : IDisposable
     }
 
     private long GetNowTicks() => _timeProvider.GetElapsedTime(_startTimestamp).Ticks;
+
+    private static long GetTicks(TimeSpan value, long minimumTicks, long maximumTicks, string name)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(value.Ticks, minimumTicks, name);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value.Ticks, maximumTicks, name);
+        return value.Ticks;
+    }
 
     // Receives the reads of a build and the changes of what it read, without exposing either on the service.
     private sealed class ChangeFollower(NavigationTreeService service) : IReadPropertyRecorderTarget, IPropertyChangeObserver

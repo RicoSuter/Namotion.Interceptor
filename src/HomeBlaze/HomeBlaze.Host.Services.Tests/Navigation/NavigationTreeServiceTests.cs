@@ -399,6 +399,26 @@ public class NavigationTreeServiceTests : IDisposable
     }
 
     [Fact]
+    public void WhenAPageIsAttachedAfterAQuietPeriod_ThenItIsBuiltWithinOneMillisecond()
+    {
+        // Arrange
+        var root = CreateFolder(new());
+        var service = CreateService(root);
+        service.GetTree(root);
+        _timeProvider.Advance(TimeSpan.FromSeconds(5));
+
+        // Act
+        root.Children = new Dictionary<string, IInterceptorSubject> { ["Page.md"] = new NavigationTestPage(_context) };
+        var buildCountOnTheWritingThread = service.BuildCount;
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
+
+        // Assert
+        Assert.Equal(1, buildCountOnTheWritingThread);
+        Assert.Equal(2, service.BuildCount);
+        Assert.Equal(["/Page.md"], service.GetTree(root).Items.Select(node => node.Item.Path));
+    }
+
+    [Fact]
     public void WhenFiveHundredPagesAreAttachedInABurst_ThenAtMostTwoBuildsRun()
     {
         // Arrange
@@ -414,7 +434,7 @@ public class NavigationTreeServiceTests : IDisposable
             {
                 [$"Page{index}.md"] = new NavigationTestPage(_context)
             };
-            _timeProvider.Advance(TimeSpan.FromMilliseconds(5));
+            _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
         }
 
         _timeProvider.Advance(TimeSpan.FromSeconds(5));
@@ -433,23 +453,26 @@ public class NavigationTreeServiceTests : IDisposable
         var service = CreateService(root);
         service.GetTree(root);
         _timeProvider.Advance(TimeSpan.FromSeconds(5));
+        page.Name = "First";
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.Equal(2, service.BuildCount);
         var buildCounts = new List<int>();
 
         // Act
-        for (var index = 0; index < 15; index++)
+        for (var index = 0; index < 150; index++)
         {
             page.Name = $"Page{index}";
-            _timeProvider.Advance(TimeSpan.FromMilliseconds(200));
+            _timeProvider.Advance(TimeSpan.FromMilliseconds(20));
             buildCounts.Add(service.BuildCount);
         }
 
         // Assert
-        Assert.Equal(1, buildCounts[8]); // 1.8 s after the first change
-        Assert.Equal(2, buildCounts[9]); // 2 s after the first change
+        Assert.Equal(2, buildCounts[98]); // 1.98 s after the first change of the batch
+        Assert.Equal(3, buildCounts[99]); // 2 s after it
     }
 
     [Fact]
-    public void WhenTwoChangesAreLessThanTheMinimumGapApart_ThenTheSecondBuildWaitsForTheGap()
+    public void WhenAChangeComesShortlyAfterABuild_ThenItsBuildWaitsForTheGap()
     {
         // Arrange
         var page = new NavigationTestNamedPage(_context) { Name = "Page" };
@@ -459,13 +482,13 @@ public class NavigationTreeServiceTests : IDisposable
         _timeProvider.Advance(TimeSpan.FromSeconds(5));
 
         page.Name = "First";
-        _timeProvider.Advance(_options.Debounce);
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
         Assert.Equal(2, service.BuildCount);
 
         // Act
-        _timeProvider.Advance(TimeSpan.FromMilliseconds(250));
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(10));
         page.Name = "Second";
-        _timeProvider.Advance(TimeSpan.FromMilliseconds(749));
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(89));
         var buildCountBeforeTheGap = service.BuildCount;
         _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
 
@@ -473,6 +496,75 @@ public class NavigationTreeServiceTests : IDisposable
         Assert.Equal(2, buildCountBeforeTheGap);
         Assert.Equal(3, service.BuildCount);
         Assert.Equal("Second", Assert.Single(service.GetTree(root).Items).Item.Title);
+    }
+
+    [Fact]
+    public void WhenABuildIsSlow_ThenTheGapIsTwentyTimesItsDuration()
+    {
+        // Arrange
+        var page = new NavigationTestNamedPage(_context) { Name = "Page" };
+        page.TitleRead = () =>
+        {
+            page.TitleRead = null;
+            _timeProvider.Advance(TimeSpan.FromMilliseconds(50));
+        };
+        var root = CreateFolder(new() { ["Page"] = page });
+        var service = CreateService(root);
+        service.GetTree(root);
+
+        // Act
+        page.Name = "After";
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(999));
+        var buildCountBeforeTheGap = service.BuildCount;
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
+
+        // Assert
+        Assert.Equal(1, buildCountBeforeTheGap);
+        Assert.Equal(2, service.BuildCount);
+        Assert.Equal("After", Assert.Single(service.GetTree(root).Items).Item.Title);
+    }
+
+    [Fact]
+    public void WhenTheTimeToTheBuildIsNotAWholeMillisecond_ThenTheTimerWaitsUntilTheNextWholeMillisecond()
+    {
+        // Arrange
+        var page = new NavigationTestNamedPage(_context) { Name = "Page" };
+        var root = CreateFolder(new() { ["Page"] = page });
+        var service = CreateService(root);
+        service.GetTree(root);
+
+        // Act
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(0.5));
+        page.Name = "After";
+
+        // The timer first fires 1 ms after the change and arms itself for the remaining 98.5 ms.
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(98.5));
+        var buildCountWhenDue = service.BuildCount;
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(0.5));
+
+        // Assert
+        Assert.Equal(1, buildCountWhenDue);
+        Assert.Equal(2, service.BuildCount);
+    }
+
+    [Fact]
+    public void WhenOptionsChangeAfterTheServiceIsCreated_ThenTheServiceKeepsTheirFirstValues()
+    {
+        // Arrange
+        var page = new NavigationTestNamedPage(_context) { Name = "Page" };
+        var root = CreateFolder(new() { ["Page"] = page });
+        var service = CreateService(root);
+        service.GetTree(root);
+
+        // Act
+        _options.MinimumGap = TimeSpan.FromHours(1);
+        _options.Debounce = TimeSpan.Zero;
+        page.Name = "After";
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(100));
+
+        // Assert
+        Assert.Equal(2, service.BuildCount);
     }
 
     [Fact]
@@ -587,7 +679,7 @@ public class NavigationTreeServiceTests : IDisposable
         // Act & Assert
         failure.IsOn = true;
         page.Name = "After";
-        _timeProvider.Advance(_options.Debounce);
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
         Assert.Equal(2, service.BuildCount);
         Assert.Equal(1, _logger.ErrorCount);
 
@@ -726,10 +818,13 @@ public class NavigationTreeServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0, 1000, 2000)]
-    [InlineData(-1, 1000, 2000)]
-    [InlineData(250, -1, 2000)]
-    [InlineData(250, 1000, -1)]
+    [InlineData(0, 100, 2000)]
+    [InlineData(-1, 100, 2000)]
+    [InlineData(60_001, 100, 2000)]
+    [InlineData(50, -1, 2000)]
+    [InlineData(50, 60_001, 2000)]
+    [InlineData(50, 100, -1)]
+    [InlineData(50, 100, 600_001)]
     public void WhenATimeOptionIsOutOfRange_ThenTheConstructorThrows(int debounce, int minimumGap, int maximumDelay)
     {
         // Arrange
