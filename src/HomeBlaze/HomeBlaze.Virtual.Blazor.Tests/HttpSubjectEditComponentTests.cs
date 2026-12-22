@@ -42,6 +42,12 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
 
     public Task DisposeAsync() => _context.DisposeAsync().AsTask();
 
+    private static Task ShowTabAsync(IRenderedComponent<HttpSubjectEditComponent> editor, string tab) =>
+        editor.Find($"[data-testid=virtual-tab-{tab}]").ClickAsync();
+
+    private static void ShowTab(IRenderedComponent<HttpSubjectEditComponent> editor, string tab) =>
+        editor.Find($"[data-testid=virtual-tab-{tab}]").Click();
+
     private IRenderedComponent<HttpSubjectEditComponent> Render(Func<HttpSource, CancellationToken, Task<HttpSourceAnswer>>? fetch = null)
     {
         var editor = _context.Render<HttpSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
@@ -68,8 +74,10 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         var editor = Render();
 
         // Act
+        await ShowTabAsync(editor, "sources");
         await editor.Find("[data-testid=http-add-source]").ClickAsync();
         await editor.Find("[data-testid=http-source-url]").InputAsync(Url);
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid=virtual-add-property]").ClickAsync();
         await editor.Find("[data-testid=http-json-query]").InputAsync("$.meter.power");
         var isValid = editor.Instance.IsValid;
@@ -92,6 +100,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         UseMeter();
         var sources = _subject.Sources;
         var editor = Render();
+        await ShowTabAsync(editor, "sources");
         await editor.Find("[data-testid=http-add-source]").ClickAsync();
 
         // Act
@@ -110,6 +119,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Arrange
         UseMeter();
         var editor = Render();
+        await ShowTabAsync(editor, "sources");
         await editor.Find("[data-testid=http-source-meter]").ClickAsync();
 
         // Act
@@ -130,6 +140,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Arrange
         UseMeter(("Power", Json("$.meter.power")));
         var editor = Render();
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid=virtual-entry-Power] > .mud-treeview-item-content").ClickAsync();
         await editor.Find("[data-testid=http-fetch]").ClickAsync();
         var query = editor.Find("[data-testid=http-json-query]");
@@ -156,6 +167,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Arrange
         UseMeter();
         var editor = Render((_, _) => Task.FromResult(new HttpSourceAnswer("The server answered 500.")));
+        await ShowTabAsync(editor, "sources");
         await editor.Find("[data-testid=http-source-meter]").ClickAsync();
 
         // Act
@@ -173,6 +185,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         UseMeter();
         var answer = new TaskCompletionSource<HttpSourceAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
         var editor = Render((_, _) => answer.Task);
+        await ShowTabAsync(editor, "sources");
         await editor.Find("[data-testid=http-source-meter]").ClickAsync();
         var fetch = editor.Find("[data-testid=http-fetch]").ClickAsync();
         var cancellationToken = Assert.Single(_fetches).CancellationToken;
@@ -195,6 +208,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         var answers = new Queue<TaskCompletionSource<HttpSourceAnswer>>([new(), new()]);
         var pending = answers.ToArray();
         var editor = Render((_, _) => answers.Dequeue().Task);
+        await ShowTabAsync(editor, "sources");
         await editor.Find("[data-testid=http-source-meter]").ClickAsync();
         var firstFetch = editor.Find("[data-testid=http-fetch]").ClickAsync();
 
@@ -216,6 +230,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Arrange
         UseMeter();
         var editor = Render();
+        await ShowTabAsync(editor, "sources");
         await editor.Find("[data-testid=http-source-meter]").ClickAsync();
         await editor.Find("[data-testid=http-fetch]").ClickAsync();
         var wasShown = editor.FindAll("[data-testid=http-answer]").Count == 1;
@@ -235,6 +250,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         var editor = Render();
 
         // Act
+        await ShowTabAsync(editor, "sources");
         await editor.Find("[data-testid=http-add-source]").ClickAsync();
 
         // Assert
@@ -248,6 +264,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Arrange
         UseMeter();
         var editor = Render();
+        await ShowTabAsync(editor, "sources");
         await editor.Find("[data-testid=http-source-meter]").ClickAsync();
 
         // Act
@@ -274,6 +291,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         var editor = Render();
 
         // Act
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid=virtual-entry-Power] > .mud-treeview-item-content").ClickAsync();
         var isOfferedForProperty = editor.FindAll("[data-testid=virtual-source-json]").Count == 1;
         await editor.Find("[data-testid='virtual-entry-Power@Minimum'] > .mud-treeview-item-content").ClickAsync();
@@ -289,6 +307,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Arrange
         UseMeter(("Power", Json("$.meter.power")));
         var editor = Render();
+        await ShowTabAsync(editor, "sources");
         await editor.Find("[data-testid=http-source-meter]").ClickAsync();
 
         // Act
@@ -300,41 +319,54 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAnEntryAndThenASourceAreSelected_ThenTheDetailsOfTheSourceAreShown()
+    public async Task WhenASourceAndThenAnEntryAreSelected_ThenEachTabKeepsItsSelection()
     {
         // Arrange
         _subject.Sources = new Dictionary<string, HttpSource> { ["meter"] = new() { Url = Url }, ["modem"] = new() { Url = Url } };
         _subject.Properties = new Dictionary<string, VirtualProperty> { ["Power"] = Json("$.meter.power") };
         var editor = Render();
-        await editor.Find("[data-testid=http-source-meter]").ClickAsync();
-        await editor.Find("[data-testid=virtual-entry-Power] > .mud-treeview-item-content").ClickAsync();
-        var isSourceShownWithEntry = editor.FindAll("[data-testid=http-source-detail]").Count == 1;
-
-        // Act
+        await ShowTabAsync(editor, "sources");
         await editor.Find("[data-testid=http-source-modem]").ClickAsync();
 
+        // Act
+        await ShowTabAsync(editor, "properties");
+        await editor.Find("[data-testid=virtual-entry-Power] > .mud-treeview-item-content").ClickAsync();
+        var entryName = editor.Find("[data-testid=virtual-name]").GetAttribute("value");
+        await ShowTabAsync(editor, "sources");
+
         // Assert
-        Assert.False(isSourceShownWithEntry);
+        Assert.Equal("Power", entryName);
         Assert.Equal("modem", editor.Find("[data-testid=http-source-name]").GetAttribute("value"));
-        Assert.Equal("false", editor.Find("[data-testid=http-source-meter]").GetAttribute("aria-selected"));
         Assert.Equal("true", editor.Find("[data-testid=http-source-modem]").GetAttribute("aria-selected"));
     }
 
     [Fact]
-    public async Task WhenASourceAndThenTheRootAreSelected_ThenTheDetailsOfTheRootAreShown()
+    public async Task WhenTheEditorOpens_ThenTheFirstSourceIsSelected()
     {
         // Arrange
-        UseMeter(("Power", Json("$.meter.power")));
+        _subject.Sources = new Dictionary<string, HttpSource> { ["meter"] = new() { Url = Url }, ["modem"] = new() { Url = Url } };
         var editor = Render();
-        await editor.Find("[data-testid=http-source-meter]").ClickAsync();
 
         // Act
-        await editor.Find("[data-testid=virtual-entry-root] > .mud-treeview-item-content").ClickAsync();
+        await ShowTabAsync(editor, "sources");
 
         // Assert
-        Assert.Empty(editor.FindAll("[data-testid=http-source-detail]"));
-        Assert.Contains("become properties of the subject", editor.Find("[data-testid=virtual-root-detail]").TextContent);
-        Assert.Equal("false", editor.Find("[data-testid=http-source-meter]").GetAttribute("aria-selected"));
+        Assert.Equal("meter", editor.Find("[data-testid=http-source-name]").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task WhenTheSelectedSourceIsDeleted_ThenTheNextRemainingSourceIsSelected()
+    {
+        // Arrange
+        _subject.Sources = new Dictionary<string, HttpSource> { ["meter"] = new() { Url = Url }, ["modem"] = new() { Url = Url } };
+        var editor = Render();
+        await ShowTabAsync(editor, "sources");
+
+        // Act
+        await editor.Find("[data-testid=http-source-delete]").ClickAsync();
+
+        // Assert
+        Assert.Equal("modem", editor.Find("[data-testid=http-source-name]").GetAttribute("value"));
     }
 
     [Fact]
@@ -349,6 +381,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         var editor = Render();
 
         // Act
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid='virtual-entry-Power@Maximum'] > .mud-treeview-item-content").ClickAsync();
 
         // Assert
@@ -373,6 +406,20 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         Assert.Equal("modem", editor.Find("[data-testid=http-source-name]").GetAttribute("value"));
     }
 
+    [Fact]
+    public void WhenOnlyASourceHasAnIssue_ThenOnlyTheSourcesTabIsMarked()
+    {
+        // Arrange
+        _subject.Sources = new Dictionary<string, HttpSource> { ["modem"] = new() { Url = "ftp://modem.local/status" } };
+
+        // Act
+        var editor = Render();
+
+        // Assert
+        Assert.Single(editor.FindAll("[data-testid=virtual-tab-sources] .mud-badge-dot"));
+        Assert.Empty(editor.FindAll("[data-testid=virtual-tab-properties] .mud-badge-dot"));
+    }
+
     // Opens the select of the aggregate and clicks the choice with the text, as a user does.
     private async Task ChooseAggregateAsync(IRenderedComponent<HttpSubjectEditComponent> editor, string text)
     {
@@ -386,6 +433,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Arrange
         UseMeter(("Snr", Json("$.channels[*].snr")));
         var editor = Render();
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid=virtual-entry-Snr] > .mud-treeview-item-content").ClickAsync();
         await editor.Find("[data-testid=http-fetch]").ClickAsync();
         var errorWithoutAggregate = editor.Find("[data-testid=http-json-error]").TextContent;
@@ -407,6 +455,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Arrange
         UseMeter(("Snr", Json("$.channels[*].snr") with { Aggregate = VirtualAggregate.Max }));
         var editor = Render();
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid=virtual-entry-Snr] > .mud-treeview-item-content").ClickAsync();
 
         // Act
@@ -433,10 +482,12 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
     {
         // Arrange
         var editor = Render((_, _) => Task.FromResult(new HttpSourceAnswer(JsonElement.Parse(ModemAnswer))));
+        await ShowTabAsync(editor, "sources");
         await editor.Find("[data-testid=http-add-source]").ClickAsync();
         await editor.Find("[data-testid=http-source-url]").InputAsync(Url);
 
         // Act
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid=virtual-add-dictionary]").ClickAsync();
         var addTarget = editor.Find("[data-testid=virtual-add-target]").TextContent;
         var hasAggregate = editor.FindAll("[data-testid=virtual-aggregate]").Count > 0;
@@ -474,6 +525,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Arrange
         UseMeter(("Channels", Dictionary(("Level", Item("$.levels[*]")))));
         var editor = Render((_, _) => Task.FromResult(new HttpSourceAnswer(JsonElement.Parse(ModemAnswer))));
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid='virtual-entry-Channels[*]/Level'] > .mud-treeview-item-content").ClickAsync();
         await editor.Find("[data-testid=http-fetch]").ClickAsync();
         var errorWithoutAggregate = editor.Find("[data-testid=http-json-error]").TextContent;
@@ -495,6 +547,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Arrange
         UseMeter(("Channels", Dictionary(("Snr", Item("$.snr")))));
         var editor = Render((_, _) => Task.FromResult(new HttpSourceAnswer(JsonElement.Parse(ModemAnswer))));
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid=virtual-entry-Channels] > .mud-treeview-item-content").ClickAsync();
         await editor.Find("[data-testid=http-fetch]").ClickAsync();
         var preview = editor.Find("[data-testid=http-dictionary-preview]").TextContent;
@@ -516,6 +569,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
 
         // Act
         var editor = Render();
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid='virtual-entry-Channels[*]/Snr'] > .mud-treeview-item-content").ClickAsync();
 
         // Assert
@@ -534,6 +588,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         var editor = Render();
 
         // Act
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid='virtual-entry-Channels[*]/Snr'] > .mud-treeview-item-content").ClickAsync();
 
         // Assert

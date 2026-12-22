@@ -44,7 +44,10 @@
         if (Subject is HttpSubject subject)
         {
             _draft = HttpSubjectDraft.From(subject);
-            _state = new VirtualEditorState(subject, "HTTP subject", _draft.Entries, PathResolver, _draft);
+            _state = new VirtualEditorState(subject, "HTTP subject", _draft.Entries, PathResolver, _draft)
+            {
+                SelectedSource = _draft.Sources.FirstOrDefault()
+            };
             _state.IsValidChanged += isValid => IsValidChanged?.Invoke(isValid);
             _state.IsDirtyChanged += isDirty => IsDirtyChanged?.Invoke(isDirty);
         }
@@ -77,38 +80,36 @@
             <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
                        OnClick="AddSource" data-testid="http-add-source">Source</MudButton>
         </MudStack>
-        <div class="http-source-list">
-            <MudPaper Outlined="true" Class="pa-1">
-                @if (_draft!.Sources.Count == 0)
-                {
-                    <MudText Typo="Typo.body2" Class="pa-3" Align="Align.Center">No sources yet. Add a URL that answers JSON.</MudText>
-                }
-                else
-                {
-                    <MudList T="HttpSourceDraft" Dense="true" SelectionMode="SelectionMode.SingleSelection"
-                             SelectedValue="@_state!.SelectedSource" SelectedValueChanged="SelectSource">
-                        @foreach (var source in _draft.Sources)
-                        {
-                            var issue = _state.SourceIssues.GetValueOrDefault(source);
-                            <MudListItem T="HttpSourceDraft" Value="@source" Icon="@Icons.Material.Filled.Http"
-                                         IconColor="@(issue is null ? Color.Default : Color.Error)" data-testid="@($"http-source-{source.Name}")">
-                                <div class="http-source-item">
-                                    <div class="http-source-text">
-                                        <MudText Typo="Typo.body2">@source.Name</MudText>
-                                        <div class="http-source-url"><MudText Typo="Typo.caption">@source.Url</MudText></div>
-                                        @if (issue is not null)
-                                        {
-                                            <MudText Typo="Typo.caption" Color="Color.Error" data-testid="http-source-issue">@issue</MudText>
-                                        }
-                                    </div>
-                                    <div class="http-source-interval"><MudText Typo="Typo.caption">@GetIntervalText(source)</MudText></div>
+        <MudPaper Outlined="true" Class="pa-1">
+            @if (_draft!.Sources.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="pa-3" Align="Align.Center">No sources yet. Add a URL that answers JSON.</MudText>
+            }
+            else
+            {
+                <MudList T="HttpSourceDraft" Dense="true" SelectionMode="SelectionMode.SingleSelection"
+                         SelectedValue="@_state!.SelectedSource" SelectedValueChanged="SelectSource">
+                    @foreach (var source in _draft.Sources)
+                    {
+                        var issue = _state.SourceIssues.GetValueOrDefault(source);
+                        <MudListItem T="HttpSourceDraft" Value="@source" Icon="@Icons.Material.Filled.Http"
+                                     IconColor="@(issue is null ? Color.Default : Color.Error)" data-testid="@($"http-source-{source.Name}")">
+                            <div class="http-source-item">
+                                <div class="http-source-text">
+                                    <MudText Typo="Typo.body2">@source.Name</MudText>
+                                    <div class="http-source-url"><MudText Typo="Typo.caption">@source.Url</MudText></div>
+                                    @if (issue is not null)
+                                    {
+                                        <MudText Typo="Typo.caption" Color="Color.Error" data-testid="http-source-issue">@issue</MudText>
+                                    }
                                 </div>
-                            </MudListItem>
-                        }
-                    </MudList>
-                }
-            </MudPaper>
-        </div>
+                                <div class="http-source-interval"><MudText Typo="Typo.caption">@GetIntervalText(source)</MudText></div>
+                            </div>
+                        </MudListItem>
+                    }
+                </MudList>
+            }
+        </MudPaper>
     </MudStack>;
 
     private RenderFragment SourceDetail => @<text>
@@ -139,6 +140,10 @@
                                  data-testid="http-source-interval" />
                 @AnswerView(source)
             </MudStack>
+        }
+        else if (_draft!.Sources.Count > 0)
+        {
+            <MudText Typo="Typo.body2" data-testid="http-source-none">Select a source to edit it.</MudText>
         }
     </text>;
 
@@ -238,7 +243,6 @@
     private void AddSource() => Edit(() =>
     {
         _state!.SelectedSource = _draft!.AddSource();
-        _state.SelectedEntry = null;
     });
 
     private void SelectSource(HttpSourceDraft? source)
@@ -246,7 +250,6 @@
         if (source is not null)
         {
             _state!.SelectedSource = source;
-            _state.SelectedEntry = null;
         }
     }
 
@@ -256,7 +259,7 @@
         Edit(() =>
         {
             _draft!.RemoveSource(source);
-            _state!.SelectedSource = null;
+            _state!.SelectedSource = _draft.Sources.FirstOrDefault();
         });
     }
 

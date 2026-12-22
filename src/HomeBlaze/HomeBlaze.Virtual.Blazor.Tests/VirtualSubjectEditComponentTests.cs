@@ -37,6 +37,12 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
 
     public Task DisposeAsync() => _context.DisposeAsync().AsTask();
 
+    private static Task ShowTabAsync(IRenderedComponent<VirtualSubjectEditComponent> editor, string tab) =>
+        editor.Find($"[data-testid=virtual-tab-{tab}]").ClickAsync();
+
+    private static void ShowTab(IRenderedComponent<VirtualSubjectEditComponent> editor, string tab) =>
+        editor.Find($"[data-testid=virtual-tab-{tab}]").Click();
+
     [Fact]
     public void WhenAPropertyIsAdded_ThenTheEditorIsInvalidUntilItsExpressionIsWritten()
     {
@@ -44,6 +50,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
 
         // Act
+        ShowTab(editor, "properties");
         editor.Find("[data-testid=virtual-add-property]").Click();
         var isValidWithoutExpression = editor.Instance.IsValid;
         editor.Find("[data-testid=virtual-expression-text]").Input("1 + 1");
@@ -58,6 +65,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
     {
         // Arrange
         var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid=virtual-add-property]").ClickAsync();
         await editor.Find("[data-testid=virtual-expression-text]").InputAsync("1 + 1");
 
@@ -76,6 +84,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         var properties = new Dictionary<string, VirtualProperty> { ["A"] = new() { Expression = "1", DataType = VirtualDataType.Number } };
         _subject.Properties = properties;
         var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid=virtual-add-property]").ClickAsync();
 
         // Act & Assert
@@ -95,6 +104,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
 
         // Act
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid=virtual-entry-Target] > .mud-treeview-item-content").ClickAsync();
 
         // Assert
@@ -110,6 +120,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
             ["Group"] = new() { Properties = new Dictionary<string, VirtualProperty> { ["A"] = new() { Expression = "1", DataType = VirtualDataType.Number } } }
         };
         var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid=virtual-entry-Group] > .mud-treeview-item-content").ClickAsync();
         await editor.Find("[data-testid=virtual-entry-Group] .mud-treeview-item-arrow button").ClickAsync();
         var isCollapsed = !editor.Find("[data-testid=virtual-entry-Group] .mud-treeview-item-arrow button").ClassList.Contains("mud-transform");
@@ -132,6 +143,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
             ["Group"] = new() { Properties = new Dictionary<string, VirtualProperty> { ["A"] = new() { Expression = "1", DataType = VirtualDataType.Number } } }
         };
         var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid='virtual-entry-Group/A'] > .mud-treeview-item-content").ClickAsync();
 
         // Act
@@ -153,6 +165,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
             ["Group"] = new() { Properties = new Dictionary<string, VirtualProperty> { ["A"] = new() { Expression = "1", DataType = VirtualDataType.Number } } }
         };
         var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+        await ShowTabAsync(editor, "properties");
         var initialTarget = editor.Find("[data-testid=virtual-add-target]").TextContent;
         var isRootSelectedInitially = editor.Find("[data-testid=virtual-entry-root] > .mud-treeview-item-content").ClassList.Contains("mud-treeview-item-selected");
 
@@ -171,6 +184,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         // Arrange
         _subject.Properties = new Dictionary<string, VirtualProperty> { ["A"] = new() { Expression = "1", DataType = VirtualDataType.Number } };
         var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid=virtual-entry-A] > .mud-treeview-item-content").ClickAsync();
 
         // Act
@@ -200,6 +214,28 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenAnIssueOfAnEntryIsClicked_ThenThePropertiesTabIsMarkedAndShowsTheEntry()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty>
+        {
+            ["A"] = new() { Expression = "B", DataType = VirtualDataType.Number },
+            ["B"] = new() { Expression = "A", DataType = VirtualDataType.Number }
+        };
+        var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+        var isPropertiesTabMarked = editor.FindAll("[data-testid=virtual-tab-properties] .mud-badge-dot").Count == 1;
+        var isGeneralTabMarked = editor.FindAll("[data-testid=virtual-tab-general] .mud-badge-dot").Count == 1;
+
+        // Act
+        await editor.FindAll("[data-testid=virtual-errors] a").First(link => link.TextContent.StartsWith("B:")).ClickAsync();
+
+        // Assert
+        Assert.True(isPropertiesTabMarked);
+        Assert.False(isGeneralTabMarked);
+        Assert.Equal("B", editor.Find("[data-testid=virtual-name]").GetAttribute("value"));
+    }
+
+    [Fact]
     public async Task WhenAPropertyIsSelected_ThenJsonIsNotOffered()
     {
         // Arrange
@@ -207,6 +243,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
 
         // Act
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid=virtual-entry-A] > .mud-treeview-item-content").ClickAsync();
 
         // Assert
@@ -224,7 +261,9 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
 
         // Act
+        await ShowTabAsync(editor, "properties");
         await editor.Find("[data-testid=virtual-entry-Power] > .mud-treeview-item-content").ClickAsync();
+        await ShowTabAsync(editor, "general");
         await editor.Find("[data-testid=virtual-title]").InputAsync("Meter");
 
         // Assert
@@ -241,6 +280,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
 
         // Assert
+        ShowTab(editor, "properties");
         Assert.NotEmpty(editor.FindAll("[data-testid=virtual-add-property]"));
         Assert.Empty(editor.FindAll("[data-testid=virtual-add-dictionary]"));
     }

@@ -46,12 +46,12 @@ internal sealed class VirtualEditorState
     public VirtualSubjectDraft Draft { get; }
 
     /// <summary>
-    /// The selected entry; null while the root, the subject itself, or a source is selected. The draft adds to the root for
-    /// a null selection.
+    /// The selected entry; null while the root, the subject itself, is selected. The draft adds to the root for a null
+    /// selection.
     /// </summary>
     public VirtualEntryDraft? SelectedEntry { get; set; }
 
-    /// <summary>The selected source of an HTTP subject, or null.</summary>
+    /// <summary>The selected source of an HTTP subject, or null; selected independently of the entry.</summary>
     public HttpSourceDraft? SelectedSource { get; set; }
 
     /// <summary>The issues of the entries as of the last edit.</summary>

@@ -1,9 +1,3 @@
-/* Many sources would push the properties out of view, so their list scrolls on its own. */
-.http-source-list {
-    max-height: 30vh;
-    overflow-y: auto;
-}
-
 .http-source-item {
     display: flex;
     align-items: flex-start;

@@ -37,6 +37,7 @@ public class HttpSubjectEditorTests
         {
             // Act
             var dialog = await AddSourceAsync(page, name, server.Url, "\"power\": 57");
+            await dialog.GetByTestId("virtual-tab-properties").ClickAsync();
 
             await dialog.GetByTestId("virtual-add-property").ClickAsync();
             var nameInput = dialog.GetByTestId("virtual-name");
@@ -83,6 +84,7 @@ public class HttpSubjectEditorTests
         {
             // Act
             var dialog = await AddSourceAsync(page, name, server.Url, "\"snr\": 38");
+            await dialog.GetByTestId("virtual-tab-properties").ClickAsync();
 
             // The added dictionary is selected, so its form shows the suggested name once the click has been handled.
             await dialog.GetByTestId("virtual-add-dictionary").ClickAsync();
@@ -109,6 +111,7 @@ public class HttpSubjectEditorTests
             var browser = await SubjectBrowserPage.OpenAsync(_fixture, name);
             await browser.Locator("#scrollContainer [data-testid='subject-pane']").Last.GetByTestId("edit-subject-button").ClickAsync();
             var editDialog = browser.Locator(".mud-dialog");
+            await editDialog.GetByTestId("virtual-tab-properties").ClickAsync();
             await editDialog.Locator("[data-testid='virtual-entry-Channels'] > .mud-treeview-item-content").ClickAsync();
             await Assertions.Expect(editDialog.GetByTestId("http-dictionary-key")).ToHaveValueAsync("$.id", new() { Timeout = Timeout });
             await Assertions.Expect(editDialog.GetByTestId("http-json-query")).ToHaveValueAsync("$.channels[*]", new() { Timeout = Timeout });
@@ -122,7 +125,7 @@ public class HttpSubjectEditorTests
         }
     }
 
-    // Opens the create dialog for an HTTP subject, adds a source with the URL and fetches it until the answer shows the text.
+    // Opens the create dialog for an HTTP subject, adds a source on the Sources tab with the URL and fetches it until the answer shows the text.
     private static async Task<ILocator> AddSourceAsync(IPage page, string name, string url, string answerText)
     {
         await page.Locator("#scrollContainer button:has-text('Create')").First.ClickAsync();
@@ -130,6 +133,7 @@ public class HttpSubjectEditorTests
         await page.GetByTestId("create-name-input").FillAsync(name);
         var dialog = SubjectSetupDialogTests.Dialog(page);
         await Assertions.Expect(dialog.GetByTestId("virtual-editor")).ToBeVisibleAsync(new() { Timeout = Timeout });
+        await dialog.GetByTestId("virtual-tab-sources").ClickAsync();
         await dialog.GetByTestId("http-add-source").ClickAsync();
 
         // The added source is selected, so its form shows the suggested name once the click has been handled.

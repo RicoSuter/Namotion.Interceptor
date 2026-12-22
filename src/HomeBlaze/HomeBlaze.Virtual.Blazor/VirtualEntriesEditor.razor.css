@@ -7,14 +7,31 @@
     height: 100%;
 }
 
+.virtual-editor ::deep .virtual-errors {
+    flex: 0 0 auto;
+    max-height: 8.5rem;
+    overflow-y: auto;
+}
+
 /* A scroll area per column applies from the md breakpoint of MudBlazor (960px); below it the columns stack and the dialog scrolls as a whole. */
 @media (min-width: 960px) {
     .virtual-editor {
         overflow: hidden;
     }
 
-    .virtual-editor ::deep .virtual-title {
-        flex: 0 0 auto;
+    .virtual-editor ::deep .virtual-tabs {
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .virtual-editor ::deep .virtual-tab-panels {
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
     }
 
     .virtual-editor ::deep .virtual-grid {
@@ -23,11 +40,17 @@
         flex-wrap: nowrap;
     }
 
-    .virtual-editor ::deep .virtual-tree-column {
-        display: flex;
-        flex-direction: column;
+    .virtual-editor ::deep .virtual-list-column,
+    .virtual-editor ::deep .virtual-detail-column {
         min-height: 0;
         min-width: 0;
+        max-height: 100%;
+        overflow-y: auto;
+    }
+
+    .virtual-editor ::deep .virtual-list-column:has(.virtual-tree-stack) {
+        display: flex;
+        flex-direction: column;
         overflow: hidden;
     }
 
@@ -41,12 +64,6 @@
         min-height: 0;
         overflow-y: auto;
     }
-
-    .virtual-editor ::deep .virtual-detail-column {
-        min-height: 0;
-        min-width: 0;
-        overflow-y: auto;
-    }
 }
 
 @media (max-width: 959.98px) {
@@ -57,5 +74,13 @@
 
     .virtual-editor ::deep .virtual-stack {
         height: auto;
+    }
+}
+
+/* Narrower tabs, so that all three fit next to each other in the dialog on a phone. */
+@media (max-width: 599.98px) {
+    .virtual-editor ::deep .virtual-tabs .mud-tab {
+        padding-left: 6px;
+        padding-right: 6px;
     }
 }
