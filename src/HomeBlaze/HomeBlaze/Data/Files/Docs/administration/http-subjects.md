@@ -157,8 +157,6 @@ A read fails when there is no answer, the server does not answer with a success 
 | Size of an answer | 1 MB, after decompression |
 | Compressed answers | Accepted (gzip, deflate and Brotli) |
 | Redirects | Not followed. The message names the target without its query |
-| Protocols | `http` and `https` only |
-| Interval | 1 second to 30 days |
 
 ## Security
 
