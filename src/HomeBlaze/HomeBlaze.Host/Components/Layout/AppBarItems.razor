@@ -2,7 +2,7 @@
 @using HomeBlaze.Components.Abstractions.Pages
 @using Microsoft.Extensions.Logging
 
-@inject NavigationItemResolver NavigationResolver
+@inject NavigationTreeService NavigationTreeService
 @inject NavigationManager NavigationManager
 @inject ILogger<AppBarItems> Logger
 
@@ -37,30 +37,16 @@
     [Parameter]
     public EventCallback OnToggleDarkMode { get; set; }
 
-    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(5);
-
-    private Timer? _refreshTimer;
     private ImmutableArray<NavigationItem> _items = [];
 
     protected override void OnInitialized()
     {
-        // Refreshed as NavMenu is, so that a change of the tree or of metadata shows, and rendered only on a change.
-        _refreshTimer = new Timer(_ => InvokeAsync(RefreshItems),
-            null, RefreshInterval, RefreshInterval);
-
         NavigationManager.LocationChanged += OnLocationChanged;
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         InvokeAsync(StateHasChanged);
-    }
-
-    private void RefreshItems()
-    {
-        var shownItems = _items;
-        if (GetItems() != shownItems)
-            StateHasChanged();
     }
 
     private ImmutableArray<NavigationItem> GetItems()
@@ -70,14 +56,12 @@
 
         try
         {
-            // Shared with every other tab, so that the tree is not walked once per tab. At most half an interval old,
-            // so that a tab shows a change within one and a half intervals.
-            _items = NavigationResolver.GetRecentAppBarItems(Root, RefreshInterval / 2);
+            _items = NavigationTreeService.GetTree(Root).AppBarItems;
         }
         catch (Exception exception)
         {
-            // The graph changes on other threads while this reads it. An exception escaping here would end the
-            // circuit or fail the prerendering, also of the error page, so the previous items stay until the next render.
+            // An exception escaping the render would end the circuit or fail the prerendering, also of the error
+            // page, so the previous items stay.
             Logger.LogWarning(exception, "Error getting the top bar items");
         }
 
@@ -95,7 +79,6 @@
 
     public void Dispose()
     {
-        _refreshTimer?.Dispose();
         NavigationManager.LocationChanged -= OnLocationChanged;
     }
 }

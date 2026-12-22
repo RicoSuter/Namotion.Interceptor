@@ -52,13 +52,6 @@ namespace HomeBlaze.Host.Services.Navigation
         public required string Title { get; init; }
         public bool IsPageUrlOf(string baseRelativeUrl) { }
     }
-    public class NavigationItemResolver
-    {
-        public NavigationItemResolver(HomeBlaze.Services.Components.SubjectComponentRegistry componentRegistry, HomeBlaze.Services.SubjectPathResolver pathResolver, System.TimeProvider timeProvider) { }
-        public System.Collections.Generic.IReadOnlyList<HomeBlaze.Host.Services.Navigation.NavigationItem> GetAppBarItems(Namotion.Interceptor.IInterceptorSubject root) { }
-        public System.Collections.Generic.IEnumerable<HomeBlaze.Host.Services.Navigation.NavigationItem> GetChildItems(Namotion.Interceptor.IInterceptorSubject parent) { }
-        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Host.Services.Navigation.NavigationItem> GetRecentAppBarItems(Namotion.Interceptor.IInterceptorSubject root, System.TimeSpan maximumAge) { }
-    }
     public sealed class NavigationNode
     {
         public System.Collections.Immutable.ImmutableArray<HomeBlaze.Host.Services.Navigation.NavigationNode> Children { get; }

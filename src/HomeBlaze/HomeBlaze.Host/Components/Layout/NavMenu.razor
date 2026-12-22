@@ -1,29 +1,34 @@
 @using HomeBlaze.Components.Abstractions.Pages
 @using Microsoft.Extensions.Logging
 
-@inject NavigationItemResolver NavigationResolver
+@inject NavigationTreeService NavigationTreeService
 @inject NavigationManager NavigationManager
 @inject ILogger<NavMenu> Logger
 
 @implements IDisposable
 
+@{
+    // Read by this component's own render, not inside the content of MudNavMenu, so that a new tree renders it again.
+    var tree = GetTree();
+}
+
 <MudNavMenu>
-    @if (Root != null)
+    @foreach (var node in tree.Items.Where(node => node.Item.Location == NavigationLocation.NavBar))
     {
-        @foreach (var item in GetRootItems().Where(i => i.Location == NavigationLocation.NavBar))
+        var item = node.Item;
+
+        // A folder that is reached again below itself has no children, so it is at most a link.
+        @if (item.HasNavigationBarPages && !node.Children.IsEmpty)
         {
-            @if (item.HasNavigationBarPages)
-            {
-                <NavFolder @key="item.Path" Item="item" NavigationResolver="NavigationResolver" CurrentPath="@_currentPath" />
-            }
-            else if (item.IsPage)
-            {
-                <MudNavLink Href="@item.PageUrl"
-                            Match="NavLinkMatch.All"
-                            Icon="@SubjectIconExtensions.ResolveMudBlazorIcon(item.Icon)">
-                    @item.Title
-                </MudNavLink>
-            }
+            <NavFolder @key="item.Path" Node="node" CurrentPath="@_currentPath" />
+        }
+        else if (item.IsPage)
+        {
+            <MudNavLink Href="@item.PageUrl"
+                        Match="NavLinkMatch.All"
+                        Icon="@SubjectIconExtensions.ResolveMudBlazorIcon(item.Icon)">
+                @item.Title
+            </MudNavLink>
         }
     }
 
@@ -41,15 +46,11 @@
     [Parameter]
     public IInterceptorSubject? Root { get; set; }
 
-    private Timer? _refreshTimer;
+    private NavigationTree _tree = NavigationTree.Empty;
     private string _currentPath = string.Empty;
 
     protected override void OnInitialized()
     {
-        // Periodically refresh to catch new files
-        _refreshTimer = new Timer(_ => InvokeAsync(StateHasChanged),
-            null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
-
         NavigationManager.LocationChanged += OnLocationChanged;
         UpdateCurrentPath();
     }
@@ -65,25 +66,26 @@
         _currentPath = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
     }
 
-    private IEnumerable<NavigationItem> GetRootItems()
+    private NavigationTree GetTree()
     {
         if (Root == null)
-            return Enumerable.Empty<NavigationItem>();
+            return NavigationTree.Empty;
 
         try
         {
-            return NavigationResolver.GetChildItems(Root);
+            _tree = NavigationTreeService.GetTree(Root);
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            Logger.LogWarning(ex, "Error getting navigation items");
-            return Enumerable.Empty<NavigationItem>();
+            // An exception escaping the render would end the circuit, so the previous tree stays.
+            Logger.LogWarning(exception, "Error getting the navigation tree");
         }
+
+        return _tree;
     }
 
     public void Dispose()
     {
-        _refreshTimer?.Dispose();
         NavigationManager.LocationChanged -= OnLocationChanged;
     }
 }

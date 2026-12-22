@@ -5,7 +5,7 @@
 
 @inherits HomeBlazorComponentBase
 
-@inject NavigationItemResolver NavigationResolver
+@inject NavigationTreeService NavigationTreeService
 @inject NavigationManager Navigation
 @inject ILogger<Home> Logger
 
@@ -31,14 +31,15 @@
         {
             // The first page of the top bar as it shows it: left aligned first, then right, then the menu, each in
             // navigation order.
-            var appBarItems = NavigationResolver.GetAppBarItems(root);
+            var tree = NavigationTreeService.GetTree(root);
+            var appBarItems = tree.AppBarItems;
             var appBarPage = appBarItems.FirstOrDefault(i => i.Alignment == AppBarAlignment.Left) ??
                 appBarItems.FirstOrDefault(i => i.Alignment == AppBarAlignment.Right) ??
                 appBarItems.FirstOrDefault();
             if (appBarPage != null)
                 return appBarPage.PageUrl;
 
-            var navBarPage = NavigationResolver.GetChildItems(root)
+            var navBarPage = tree.Items.Select(node => node.Item)
                 .FirstOrDefault(i => i is { IsPage: true, Location: NavigationLocation.NavBar });
             if (navBarPage != null)
                 return navBarPage.PageUrl;

@@ -1,23 +1,23 @@
 @using HomeBlaze.Components.Abstractions.Pages
-@using Microsoft.Extensions.Logging
 
-@inject ILogger<NavFolder> Logger
-
-<MudNavGroup Title="@Item.Title" Icon="@SubjectIconExtensions.ResolveMudBlazorIcon(Item.Icon)" Expanded="_expanded" ExpandedChanged="OnExpandedChanged">
-    @if (_expanded && _children != null)
+<MudNavGroup Title="@Node.Item.Title" Icon="@SubjectIconExtensions.ResolveMudBlazorIcon(Node.Item.Icon)" Expanded="_expanded" ExpandedChanged="OnExpandedChanged">
+    @if (_expanded)
     {
-        @foreach (var child in _children.Where(c => c.Location == NavigationLocation.NavBar))
+        @foreach (var node in Node.Children.Where(node => node.Item.Location == NavigationLocation.NavBar))
         {
-            @if (child.HasNavigationBarPages)
+            var item = node.Item;
+
+            // A folder that is reached again below itself has no children, so it is at most a link.
+            @if (item.HasNavigationBarPages && !node.Children.IsEmpty)
             {
-                <NavFolder @key="child.Path" Item="child" NavigationResolver="NavigationResolver" CurrentPath="@CurrentPath" />
+                <NavFolder @key="item.Path" Node="node" CurrentPath="@CurrentPath" />
             }
-            else if (child.IsPage)
+            else if (item.IsPage)
             {
-                <MudNavLink Href="@child.PageUrl"
+                <MudNavLink Href="@item.PageUrl"
                             Match="NavLinkMatch.All"
-                            Icon="@SubjectIconExtensions.ResolveMudBlazorIcon(child.Icon)">
-                    @child.Title
+                            Icon="@SubjectIconExtensions.ResolveMudBlazorIcon(item.Icon)">
+                    @item.Title
                 </MudNavLink>
             }
         }
@@ -26,17 +26,17 @@
 
 @code {
     [Parameter, EditorRequired]
-    public required NavigationItem Item { get; set; }
-
-    [Parameter, EditorRequired]
-    public required NavigationItemResolver NavigationResolver { get; set; }
+    public required NavigationNode Node { get; set; }
 
     [Parameter]
     public string CurrentPath { get; set; } = string.Empty;
 
     private bool _expanded;
-    private List<NavigationItem>? _children;
     private string? _lastCurrentPath;
+
+    private NavigationNode? _renderedNode;
+    private string? _renderedCurrentPath;
+    private bool _renderedExpanded;
 
     protected override void OnParametersSet()
     {
@@ -49,35 +49,31 @@
                 _expanded = true;
             }
         }
-
-        // Nothing observes the folder's children, so they are re-read on every parent render:
-        // NavMenu's refresh timer is what makes pages added or removed later show up here.
-        if (_expanded)
-        {
-            RefreshChildren();
-        }
     }
 
-    private void RefreshChildren()
+    // Blazor sets an object parameter again on every render of the parent. Nodes are immutable, so the same node,
+    // path and expansion show the same.
+    protected override bool ShouldRender()
     {
-        try
+        if (ReferenceEquals(Node, _renderedNode) &&
+            ReferenceEquals(CurrentPath, _renderedCurrentPath) &&
+            _expanded == _renderedExpanded)
         {
-            _children = NavigationResolver.GetChildItems(Item.Subject).ToList();
+            return false;
         }
-        catch (Exception exception)
-        {
-            // The graph changes on other threads while this runs on every refresh. An exception
-            // escaping here would end the circuit, so the previous list stays until the next refresh.
-            Logger.LogWarning(exception, "Error getting navigation items for {Path}", Item.Path);
-        }
+
+        _renderedNode = Node;
+        _renderedCurrentPath = CurrentPath;
+        _renderedExpanded = _expanded;
+        return true;
     }
 
     private bool IsCurrentPageInFolder()
     {
         // Check if current path starts with this folder's path
-        // Item.PageUrl is like "pages/Children/demo" for a folder
+        // PageUrl is like "pages/Children/demo" for a folder
         // CurrentPath would be like "pages/Children/demo/Children/Setup.md"
-        var folderPath = Item.PageUrl.TrimEnd('/');
+        var folderPath = Node.Item.PageUrl.TrimEnd('/');
         return CurrentPath.StartsWith(folderPath + "/", StringComparison.OrdinalIgnoreCase) ||
                CurrentPath.Equals(folderPath, StringComparison.OrdinalIgnoreCase);
     }
@@ -85,9 +81,5 @@
     private void OnExpandedChanged(bool expanded)
     {
         _expanded = expanded;
-        if (_expanded)
-        {
-            RefreshChildren();
-        }
     }
 }
