@@ -76,7 +76,7 @@ alignment: Menu
 
 The entries follow the navigation order, like the icons in the bar.
 
-The start page, which Home opens, is the first top bar page in navigation order on the left, else on the right, else in the menu. Without one it is the first sidebar page at the top level of the data folder, and without any page the subject browser. Pages that a person may not read do not count for them.
+The start page, which Home opens, is the first top bar page in navigation order on the left, else on the right, else in the menu. Without one it is the first sidebar page at the top level of the data folder, and without any page the subject browser. Pages that a person may not read are skipped.
 
 ---
 
