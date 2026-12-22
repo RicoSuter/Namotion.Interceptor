@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;
@@ -118,6 +119,33 @@ public class WallboxChargerServiceTests
         // Assert
         Assert.IsType<TimeoutException>(retry);
         Assert.Equal((ServiceStatus.Error, false), failedStatus);
+    }
+
+    [Fact]
+    public async Task WhenTheServiceStops_ThenTheChargerIsDisconnectedAndACommandIsRefusedWithoutARequest()
+    {
+        // Arrange
+        var (charger, handler) = TestCharger.Create(() => Task.FromResult("""{"status_id":194}"""));
+        using var service = charger;
+        charger.Email = "user@example.com";
+        charger.Password = "password";
+        charger.PollingInterval = TimeSpan.FromHours(1);
+        await charger.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.Status == ServiceStatus.Running && charger.IsConnected);
+        var requestCount = handler.Requests.Count;
+
+        // Act
+        await charger.StopAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.Status == ServiceStatus.Stopped);
+        var exception = await Record.ExceptionAsync(() => charger.PauseChargingAsync(CancellationToken.None));
+
+        // Assert
+        Assert.False(charger.IsConnected);
+        Assert.Null(charger.ControlStatus);
+        Assert.False(charger.PauseCharging_IsEnabled);
+        Assert.Equal(WallboxChargerStatus.Charging, charger.ChargerStatus);
+        Assert.Contains("not connected", Assert.IsType<InvalidOperationException>(exception).Message);
+        Assert.Equal(requestCount, handler.Requests.Count);
     }
 
     private static int CountSignIns(StubHandler handler) =>

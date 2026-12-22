@@ -38,7 +38,7 @@ Operations that require confirmation cannot be called through MCP, neither by [A
 
 Every operation that sends a command follows these rules:
 
-- **Failures**: The operation fails with an error before the integration has set up its access to the cloud, which happens at the start and again after a change of the configuration. It also fails before the first status of the charger is shown, and after a status could not be applied until the next one is. It also fails when the command cannot be sent or the Wallbox cloud does not confirm it, for example while the cloud is unreachable. A command that was not confirmed may still take effect. Commands are also sent while `IsConnected` is false, because it stays false until the next successful status read, also when the cloud is reachable again.
+- **Failures**: The operation fails with an error before the integration has set up its access to the cloud, which happens at the start and again after a change of the configuration, and after the integration has stopped. It also fails before the first status of the charger is shown, and after a status could not be applied until the next one is. It also fails when the command cannot be sent or the Wallbox cloud does not confirm it, for example while the cloud is unreachable. A command that was not confirmed may still take effect. Commands are also sent while `IsConnected` is false, because it stays false until the next successful status read, also when the cloud is reachable again.
 - **Status afterwards**: The status of the charger is read after every command. Once the cloud has accepted the command, a failing status read afterwards does not fail the operation. The operation normally returns before that status is shown, so decide from the state properties, such as `IsPaused` and `IsPluggedIn`, and not from the completion of the operation.
 - **Cancellation**: When the caller cancels, the operation fails with a cancellation, also when the cloud has already accepted the command and only the status read afterwards is canceled.
 - **Order**: Commands and status reads run one after the other, so a command waits for a running status read. The statuses are shown in the order they were requested, so a status that was requested before a command is never shown after the status of the command. The read of the charging sessions does not hold a command back.
@@ -57,7 +57,7 @@ A number that is set before the first request, such as when the charger is loade
 
 | Property | Unit | Description |
 |----------|------|-------------|
-| `IsConnected` | - | Cloud API connection status |
+| `IsConnected` | - | Cloud API connection status; false after the integration has stopped, while the last values stay visible |
 | `Status`, `StatusMessage` | - | Service status and its message, such as the error of a failed status read or "Charger is offline"; after a failed status read, a status read after a command sets `Status` from `Error` back to `Running` together with its message |
 | `LastUpdated` | - | When the status was requested that the other values come from |
 | `ChargerStatus` | - | Detailed charger status (Ready, Charging, Paused, etc.) |

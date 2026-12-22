@@ -567,7 +567,14 @@ public partial class WallboxCharger : BackgroundService,
             }
         }
 
-        PostServiceStatus(ServiceStatus.Stopped, null);
+        // Before the write, so that a command after the stop sends nothing. The last values stay visible.
+        _client = null;
+        _stateWrites.Post(() =>
+        {
+            WriteDisconnected();
+            Status = ServiceStatus.Stopped;
+            StatusMessage = null;
+        });
     }
 
     private void PostServiceStatus(ServiceStatus status, string? message) => _stateWrites.Post(() =>
@@ -579,10 +586,16 @@ public partial class WallboxCharger : BackgroundService,
     private void WriteFailure(string message)
     {
         _stateWrites.ThrowIfNotDraining();
-        IsConnected = false;
-        WriteCombinedStates(WallboxStatusMapper.MapCombinedStates(isConnected: false, ChargerStatus, IsLocked, IsEcoSmartEnabled, IsPluggedIn, IsCharging));
+        WriteDisconnected();
         Status = ServiceStatus.Error;
         StatusMessage = message;
+    }
+
+    private void WriteDisconnected()
+    {
+        _stateWrites.ThrowIfNotDraining();
+        IsConnected = false;
+        WriteCombinedStates(WallboxStatusMapper.MapCombinedStates(isConnected: false, ChargerStatus, IsLocked, IsEcoSmartEnabled, IsPluggedIn, IsCharging));
     }
 
     // After a configuration change, so that the next poll creates a client with the new credentials and reads the sessions again.
