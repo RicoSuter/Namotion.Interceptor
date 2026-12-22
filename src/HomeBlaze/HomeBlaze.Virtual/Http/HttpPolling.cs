@@ -9,10 +9,9 @@ namespace HomeBlaze.Virtual.Http;
 
 /// <summary>
 /// Reads the sources of an HTTP subject while started, each in its own loop: at once, then after its interval, counted from
-/// the end of a read. An answer sets the entries and dictionaries of its source; a failed read empties the entries and the
-/// values of the children of the dictionaries, keeps the children and is tried again sooner. The subject starts it when its
-/// context attaches, after the entries became properties, and stops it on detach, both under the lifecycle lock, and
-/// updates its status afterwards.
+/// the end of a read. An answer sets the entries and dictionaries of its source; a failed read empties their values and is
+/// tried again sooner. The subject starts it when its context attaches, after the entries became properties, and stops it
+/// on detach, both under the lifecycle lock, and updates its status afterwards.
 /// </summary>
 internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProvider, ILogger logger)
 {
