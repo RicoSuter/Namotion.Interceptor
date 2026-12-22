@@ -566,9 +566,9 @@ internal sealed class HostedServiceHandler : IHostedService, ILifecycleHandler, 
             {
                 if (waitFor is not null)
                 {
-                    // Orders a subject's stop ahead of its attachments. Acyclic: the subject's queue
-                    // waits on nothing. A hosted service must therefore not detach an attachment from
-                    // inside its own stop path, or this becomes a cycle.
+                    // Orders a subject's stop ahead of its attachments. Acyclic only while the subject's
+                    // queue waits on none of its attachments' queues: a hosted service must therefore not
+                    // detach an attachment from inside its own stop path or await one from its own start.
                     await waitFor.ConfigureAwait(false);
                 }
 
