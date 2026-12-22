@@ -53,11 +53,9 @@ public partial class WallboxCharger : BackgroundService,
     private volatile ConfiguredCharger _configuredCharger = new(0, string.Empty);
 
     private volatile WallboxClient? _client;
-    private DateTimeOffset _lastSessionsRetrieval = DateTimeOffset.MinValue;
-    private readonly Dictionary<int, decimal> _yearlySessionEnergy = new();
 
-    // The charger that the sessions belong to. Only used by the polling loop, like the energy per year.
-    private string? _sessionsSerialNumber;
+    // Used by the polling loop only.
+    private readonly WallboxSessionEnergyReader _sessionEnergyReader = new();
 
     // State writes only.
     private SessionEnergy? _sessionEnergy;
@@ -596,7 +594,7 @@ public partial class WallboxCharger : BackgroundService,
                 if (signaled)
                 {
                     _client = null;
-                    _sessionsSerialNumber = null;
+                    _sessionEnergyReader.Reset();
                     _stateWrites.Post(() =>
                     {
                         _sessionEnergy = null;
@@ -811,7 +809,7 @@ public partial class WallboxCharger : BackgroundService,
         // Not while the request lock is held, because it can take long and a command must not wait for it.
         if (status?.ConfigData is { GroupId: > 0, ChargerId: > 0 } configuration)
         {
-            await ReadSessionsAsync(client, serialNumber, configuration, cancellationToken);
+            await ReadSessionEnergyAsync(client, serialNumber, configuration, cancellationToken);
         }
     }
 
@@ -873,59 +871,19 @@ public partial class WallboxCharger : BackgroundService,
         applied?.SetResult(status);
     }
 
-    // Session energy aggregation per year. Completed years are fetched once
-    // and cached for the service lifetime. Only the current year is re-fetched
-    // every 30 min. Session energy values are in Wh.
-    private async Task ReadSessionsAsync(
+    private async Task ReadSessionEnergyAsync(
         WallboxClient client, string serialNumber, ChargerConfiguration configuration, CancellationToken cancellationToken)
     {
-        if (_sessionsSerialNumber != serialNumber)
-        {
-            _sessionsSerialNumber = serialNumber;
-            _lastSessionsRetrieval = DateTimeOffset.MinValue;
-            _yearlySessionEnergy.Clear();
-        }
-
-        if (DateTimeOffset.UtcNow <= _lastSessionsRetrieval.AddMinutes(30))
-        {
-            return;
-        }
-
         try
         {
-            var currentYear = DateTimeOffset.UtcNow.Year;
-
-            // Cache completed years (fetched once per service lifetime)
-            for (var year = currentYear - 1; year >= 2019; year--)
+            if (await _sessionEnergyReader.ReadAsync(client, serialNumber, configuration, cancellationToken) is { } energy)
             {
-                if (_yearlySessionEnergy.ContainsKey(year))
-                    continue;
-
-                var yearStart = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
-                var yearEnd = new DateTimeOffset(year + 1, 1, 1, 0, 0, 0, TimeSpan.Zero);
-                var sessions = await client.GetChargingSessionsAsync(
-                    configuration.GroupId, configuration.ChargerId, yearStart, yearEnd, cancellationToken);
-                _yearlySessionEnergy[year] = sessions.Sum(s => s.Attributes?.Energy ?? 0);
+                _stateWrites.Post(() =>
+                {
+                    _sessionEnergy = new SessionEnergy(serialNumber, energy);
+                    ApplyTotalConsumedEnergy();
+                });
             }
-
-            // Always re-fetch current year
-            {
-                var yearStart = new DateTimeOffset(currentYear, 1, 1, 0, 0, 0, TimeSpan.Zero);
-                var sessions = await client.GetChargingSessionsAsync(
-                    configuration.GroupId, configuration.ChargerId, yearStart, DateTimeOffset.UtcNow, cancellationToken);
-                _yearlySessionEnergy[currentYear] = sessions.Sum(s => s.Attributes?.Energy ?? 0);
-            }
-
-            // A request can return without observing the cancellation.
-            cancellationToken.ThrowIfCancellationRequested();
-
-            _lastSessionsRetrieval = DateTimeOffset.UtcNow;
-            var energy = _yearlySessionEnergy.Values.Sum();
-            _stateWrites.Post(() =>
-            {
-                _sessionEnergy = new SessionEnergy(serialNumber, energy);
-                ApplyTotalConsumedEnergy();
-            });
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
