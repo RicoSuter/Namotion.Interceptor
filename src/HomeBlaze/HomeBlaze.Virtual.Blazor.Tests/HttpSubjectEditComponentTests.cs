@@ -835,4 +835,68 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
             .Select(caption => string.Join(' ', caption.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
         Assert.Contains("A JSONPath query on one item of the dictionary, where $ is the item, such as $.snr.", captions);
     }
+
+    [Theory]
+    [InlineData("Channels", "Channels", "Dictionary")]
+    [InlineData("Channels[*]/Snr", "Snr", "Property of each item in Channels")]
+    [InlineData("Upstream", "Upstream", "Nested subject")]
+    [InlineData("Upstream/Lines", "Lines", "Dictionary in Upstream")]
+    [InlineData("Upstream/Power", "Power", "Property in Upstream")]
+    public async Task WhenAnEntryIsSelected_ThenTheHeaderShowsItsNameAndWhatItIsAndWhereItSits(string path, string title, string kind)
+    {
+        // Arrange
+        UseMeter(
+            ("Channels", Dictionary(("Snr", Item("$.snr")))),
+            ("Upstream", new VirtualProperty
+            {
+                Properties = new Dictionary<string, VirtualProperty>
+                {
+                    ["Lines"] = Dictionary(("Level", Item("$.level"))),
+                    ["Power"] = Json("$.meter.power")
+                }
+            }));
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+
+        // Act
+        await editor.SelectEntryAsync(path);
+
+        // Assert
+        Assert.Equal(title, editor.Find("[data-testid=virtual-detail-title]").TextContent);
+        Assert.Equal(kind, editor.Find("[data-testid=virtual-detail-kind]").TextContent);
+    }
+
+    [Fact]
+    public async Task WhenTheRootIsSelected_ThenTheHeaderNamesTheHttpSubject()
+    {
+        // Arrange
+        UseMeter();
+        var editor = Render();
+
+        // Act
+        await editor.ShowTabAsync("properties");
+
+        // Assert
+        Assert.Equal("Subject", editor.Find("[data-testid=virtual-detail-title]").TextContent);
+        Assert.Equal("HTTP subject", editor.Find("[data-testid=virtual-detail-kind]").TextContent);
+    }
+
+    [Fact]
+    public async Task WhenTheNameOfASourceIsTyped_ThenItsHeaderFollowsIt()
+    {
+        // Arrange
+        UseMeter();
+        var editor = Render();
+        await editor.ShowTabAsync("sources");
+        var initialTitle = editor.Find("[data-testid=http-source-title]").TextContent;
+
+        // Act
+        await editor.Find("[data-testid=http-source-name]").InputAsync("modem");
+
+        // Assert
+        Assert.Equal("meter", initialTitle);
+        Assert.Equal("modem", editor.Find("[data-testid=http-source-title]").TextContent);
+        Assert.Equal("Source", editor.Find("[data-testid=http-source-kind]").TextContent);
+        Assert.NotNull(editor.Find("[data-testid=http-source-header] [data-testid=http-source-delete]"));
+    }
 }

@@ -16,7 +16,30 @@
     position: static;
 }
 
-/* A scroll area per column applies from the md breakpoint of MudBlazor (960px); below it the columns stack and the dialog scrolls as a whole. */
+/* The header of the selected entry or source: its name, what it is and its Delete button. */
+.virtual-editor ::deep .virtual-detail-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--mud-palette-divider);
+    background-color: var(--mud-palette-surface);
+}
+
+.virtual-editor ::deep .virtual-detail-heading {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* One line each, so that typing a name never changes the height of the header and moves the fields below it. */
+.virtual-editor ::deep .virtual-detail-heading > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* From the md breakpoint of MudBlazor (960px) the list box fills its column and scrolls, and the fields of the details scroll below their header; below it the columns stack, each as high as its content, and the dialog scrolls as a whole. */
 @media (min-width: 960px) {
     .virtual-editor {
         overflow: hidden;
@@ -48,24 +71,32 @@
         min-height: 0;
         min-width: 0;
         max-height: 100%;
-        overflow-y: auto;
-    }
-
-    .virtual-editor ::deep .virtual-tree-column {
         display: flex;
         flex-direction: column;
         overflow: hidden;
     }
 
-    .virtual-editor ::deep .virtual-tree-stack {
+    .virtual-editor ::deep .virtual-list-stack {
         flex: 1 1 0;
         min-height: 0;
     }
 
-    .virtual-editor ::deep .virtual-tree-scroll {
+    .virtual-editor ::deep .virtual-list-box {
         flex: 1 1 0;
         min-height: 0;
         overflow-y: auto;
+    }
+
+    .virtual-editor ::deep .virtual-detail-header {
+        flex: none;
+    }
+
+    /* The top padding keeps the label of the first outlined field, which sits on its border, inside the scroll area. */
+    .virtual-editor ::deep .virtual-detail-body {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow-y: auto;
+        padding-top: 4px;
     }
 }
 
@@ -73,6 +104,15 @@
     .virtual-editor {
         height: auto;
         min-height: 0;
+    }
+
+    /* Sticks to the top of the dialog content, which scrolls, while the details below it scroll by; above the outlined fields and their labels. The 8px are the top padding of the dialog content of MudBlazor, which the header covers so that no field shows above it, without moving it at rest. */
+    .virtual-editor ::deep .virtual-detail-header {
+        position: sticky;
+        top: -8px;
+        z-index: 3;
+        margin-top: -8px;
+        padding-top: 8px;
     }
 }
 

@@ -74,13 +74,13 @@
         _fetches.Clear();
     }
 
-    private RenderFragment SourceList => @<MudStack Spacing="1">
+    private RenderFragment SourceList => @<MudStack Spacing="1" Class="virtual-list-stack">
         <MudStack Row="true" AlignItems="AlignItems.Center">
             <MudText Typo="Typo.subtitle2" Class="flex-grow-1">Sources</MudText>
             <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
                        OnClick="AddSource" data-testid="http-add-source">Source</MudButton>
         </MudStack>
-        <MudPaper Outlined="true" Class="pa-1">
+        <MudPaper Outlined="true" Class="pa-1 virtual-list-box">
             @if (_draft!.Sources.Count == 0)
             {
                 <MudText Typo="Typo.body2" Class="pa-3" Align="Align.Center">No sources yet. Add a URL that answers JSON.</MudText>
@@ -108,37 +108,40 @@
         </MudPaper>
     </MudStack>;
 
+    // The header and the body of the details column of VirtualEntriesEditor, whose styles lay them out.
     private RenderFragment SourceDetail => @<text>
         @if (_state?.SelectedSource is { } source)
         {
-            <MudStack Spacing="3" data-testid="http-source-detail">
-                <MudStack Row="true" AlignItems="AlignItems.Center">
-                    <MudStack Spacing="0" Class="flex-grow-1">
-                        <MudText Typo="Typo.caption">Source</MudText>
-                        <MudText Typo="Typo.subtitle1">@source.Name</MudText>
-                    </MudStack>
-                    <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
-                               OnClick="@(() => RemoveSource(source))" data-testid="http-source-delete">Delete</MudButton>
+            <div class="virtual-detail-header" data-testid="http-source-header">
+                <div class="virtual-detail-heading">
+                    <MudText Typo="Typo.subtitle1" data-testid="http-source-title">@VirtualEntriesEditor.GetNameText(source.Name)</MudText>
+                    <MudText Typo="Typo.caption" Class="d-block" data-testid="http-source-kind">Source</MudText>
+                </div>
+                <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
+                           OnClick="@(() => RemoveSource(source))" data-testid="http-source-delete">Delete</MudButton>
+            </div>
+            <div class="virtual-detail-body">
+                <MudStack Spacing="3" Class="http-source-fields" data-testid="http-source-detail">
+                    @* An error takes the place of the helper text of its field, so the fields stay where they are as it comes and goes. *@
+                    @{
+                        var nameError = _state.GetErrorText(source, VirtualIssueField.Name);
+                        var urlError = _state.GetErrorText(source, VirtualIssueField.Url);
+                        var intervalError = _state.GetErrorText(source, VirtualIssueField.Interval);
+                    }
+                    <MudTextField T="string" Label="Name" Variant="Variant.Outlined" Value="@source.Name" Immediate="true"
+                                  HelperText="JSON properties name the source they read." Error="@(nameError is not null)" ErrorText="@nameError"
+                                  ValueChanged="@((string? name) => Edit(() => source.Name = name ?? string.Empty))" data-testid="http-source-name" />
+                    <MudTextField T="string" Label="URL" Variant="Variant.Outlined" Value="@source.Url" Immediate="true" Placeholder="http://device.local/status"
+                                  HelperText="An http or https address that answers JSON. A token in it is stored as plain text."
+                                  Error="@(urlError is not null)" ErrorText="@urlError"
+                                  ValueChanged="@((string? url) => SetUrl(source, url))" data-testid="http-source-url" />
+                    <MudNumericField T="decimal?" Label="Interval in seconds" Variant="Variant.Outlined" Value="@source.IntervalSeconds" Immediate="true"
+                                     Placeholder="@DefaultIntervalText" HelperText="@IntervalHelperText" Error="@(intervalError is not null)" ErrorText="@intervalError"
+                                     HideSpinButtons="true" ValueChanged="@((decimal? seconds) => Edit(() => source.IntervalSeconds = seconds))"
+                                     data-testid="http-source-interval" />
+                    @AnswerView(source, fillsColumn: true)
                 </MudStack>
-                @* An error takes the place of the helper text of its field, so the fields stay where they are as it comes and goes. *@
-                @{
-                    var nameError = _state.GetErrorText(source, VirtualIssueField.Name);
-                    var urlError = _state.GetErrorText(source, VirtualIssueField.Url);
-                    var intervalError = _state.GetErrorText(source, VirtualIssueField.Interval);
-                }
-                <MudTextField T="string" Label="Name" Variant="Variant.Outlined" Value="@source.Name" Immediate="true"
-                              HelperText="JSON properties name the source they read." Error="@(nameError is not null)" ErrorText="@nameError"
-                              ValueChanged="@((string? name) => Edit(() => source.Name = name ?? string.Empty))" data-testid="http-source-name" />
-                <MudTextField T="string" Label="URL" Variant="Variant.Outlined" Value="@source.Url" Immediate="true" Placeholder="http://device.local/status"
-                              HelperText="An http or https address that answers JSON. A token in it is stored as plain text."
-                              Error="@(urlError is not null)" ErrorText="@urlError"
-                              ValueChanged="@((string? url) => SetUrl(source, url))" data-testid="http-source-url" />
-                <MudNumericField T="decimal?" Label="Interval in seconds" Variant="Variant.Outlined" Value="@source.IntervalSeconds" Immediate="true"
-                                 Placeholder="@DefaultIntervalText" HelperText="@IntervalHelperText" Error="@(intervalError is not null)" ErrorText="@intervalError"
-                                 HideSpinButtons="true" ValueChanged="@((decimal? seconds) => Edit(() => source.IntervalSeconds = seconds))"
-                                 data-testid="http-source-interval" />
-                @AnswerView(source)
-            </MudStack>
+            </div>
         }
     </text>;
 
@@ -210,12 +213,13 @@
                         <MudText Typo="Typo.body2" data-testid="http-json-value">Value: @preview.Text</MudText>
                     }
                 }
-                @AnswerView(source)
+                @AnswerView(source, fillsColumn: false)
             }
         }
     </text>;
 
-    private RenderFragment AnswerView(HttpSourceDraft source) => @<MudStack Spacing="1">
+    // The answer fills the rest of the details column where it comes last, as on the Sources tab.
+    private RenderFragment AnswerView(HttpSourceDraft source, bool fillsColumn) => @<MudStack Spacing="1" Class="@(fillsColumn ? "http-answer-view" : null)">
         <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
             <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Download"
                        OnClick="@(() => FetchAsync(source))" data-testid="http-fetch">Fetch</MudButton>
@@ -237,7 +241,7 @@
         </div>
         @if (_answers.GetValueOrDefault(source) is { Error: null } answer)
         {
-            <pre class="http-answer" tabindex="0" role="region" aria-label="Answer of the source" data-testid="http-answer">@answer.DisplayText</pre>
+            <pre class="@(fillsColumn ? "http-answer http-answer-fill" : "http-answer")" tabindex="0" role="region" aria-label="Answer of the source" data-testid="http-answer">@answer.DisplayText</pre>
         }
     </MudStack>;
 

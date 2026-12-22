@@ -425,4 +425,82 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         await Assert.ThrowsAsync<InvalidOperationException>(() => editor.SaveAsync());
         Assert.Same(properties, _subject.Properties);
     }
+
+    [Theory]
+    [InlineData("Power", "Power", "Property")]
+    [InlineData("Power@Minimum", "Minimum", "Attribute of Power")]
+    [InlineData("Internet", "Internet", "Nested subject")]
+    [InlineData("Internet/Locked", "Locked", "Property in Internet")]
+    [InlineData("Internet/Weather", "Weather", "Nested subject in Internet")]
+    [InlineData("Internet/Weather/Rain@Maximum", "Maximum", "Attribute of Rain")]
+    public async Task WhenAnEntryIsSelected_ThenTheHeaderShowsItsNameAndWhatItIsAndWhereItSits(string path, string title, string kind)
+    {
+        // Arrange
+        static VirtualProperty Number(IReadOnlyDictionary<string, VirtualProperty>? attributes = null) =>
+            new() { Expression = "1", DataType = VirtualDataType.Number, Attributes = attributes };
+
+        _subject.Properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Power"] = Number(new Dictionary<string, VirtualProperty> { ["Minimum"] = Number() }),
+            ["Internet"] = new()
+            {
+                Properties = new Dictionary<string, VirtualProperty>
+                {
+                    ["Locked"] = Number(),
+                    ["Weather"] = new()
+                    {
+                        Properties = new Dictionary<string, VirtualProperty> { ["Rain"] = Number(new Dictionary<string, VirtualProperty> { ["Maximum"] = Number() }) }
+                    }
+                }
+            }
+        };
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+
+        // Act
+        await editor.SelectEntryAsync(path);
+
+        // Assert
+        Assert.Equal(title, editor.Find("[data-testid=virtual-detail-title]").TextContent);
+        Assert.Equal(kind, editor.Find("[data-testid=virtual-detail-kind]").TextContent);
+        Assert.NotNull(editor.Find("[data-testid=virtual-detail-header] [data-testid=virtual-delete]"));
+    }
+
+    [Theory]
+    [InlineData(null, "Subject")]
+    [InlineData("Pump overview", "Pump overview")]
+    public async Task WhenTheRootIsSelected_ThenTheHeaderShowsTheTitleOfTheSubjectAndNoDelete(string? subjectTitle, string title)
+    {
+        // Arrange
+        _subject.Title = subjectTitle;
+        var editor = Render();
+
+        // Act
+        await editor.ShowTabAsync("properties");
+
+        // Assert
+        Assert.Equal(title, editor.Find("[data-testid=virtual-detail-title]").TextContent);
+        Assert.Equal("Virtual subject", editor.Find("[data-testid=virtual-detail-kind]").TextContent);
+        Assert.Empty(editor.FindAll("[data-testid=virtual-delete]"));
+    }
+
+    [Fact]
+    public async Task WhenTheNameIsTyped_ThenTheHeaderFollowsIt()
+    {
+        // Arrange
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+        await editor.Find("[data-testid=virtual-add-property]").ClickAsync();
+        var initialTitle = editor.Find("[data-testid=virtual-detail-title]").TextContent;
+
+        // Act
+        await editor.Find("[data-testid=virtual-name]").InputAsync("Pressure");
+        var typedTitle = editor.Find("[data-testid=virtual-detail-title]").TextContent;
+        await editor.Find("[data-testid=virtual-name]").InputAsync("");
+
+        // Assert
+        Assert.Equal("Property", initialTitle);
+        Assert.Equal("Pressure", typedTitle);
+        Assert.Equal("Unnamed", editor.Find("[data-testid=virtual-detail-title]").TextContent);
+    }
 }

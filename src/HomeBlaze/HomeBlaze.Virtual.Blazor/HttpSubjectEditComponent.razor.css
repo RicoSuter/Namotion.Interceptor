@@ -32,3 +32,30 @@
     border-radius: var(--mud-default-borderradius);
     background-color: var(--mud-palette-surface);
 }
+
+/* On a desktop the answer of a source fills the rest of the details column below its fields, which stay in view, so that only the answer scrolls; the column scrolls only when it is too short for the fields and the smallest answer box. */
+@media (min-width: 960px) {
+    .virtual-detail-body {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .virtual-detail-body ::deep .http-source-fields,
+    .virtual-detail-body ::deep .http-answer-view {
+        flex: 1 0 auto;
+    }
+
+    .http-answer-fill {
+        flex: 1 1 0;
+        min-height: 200px;
+        max-height: none;
+    }
+}
+
+/* Below it the dialog scrolls as a whole, and a long answer scrolls in a box of its own instead of making the page endless. */
+@media (max-width: 959.98px) {
+    .http-answer {
+        max-height: 60vh;
+        max-height: 60dvh;
+    }
+}

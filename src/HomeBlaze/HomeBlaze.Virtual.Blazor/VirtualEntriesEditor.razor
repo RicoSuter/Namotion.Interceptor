@@ -53,8 +53,8 @@
                 <MudTabPanel Text="Properties" TabHeaderAttributes="@_propertiesTab.GetAttributes(Issues.Length)"
                              BadgeData="@_propertiesTab.GetBadge(Issues.Length)" BadgeColor="Color.Error">
                     <MudGrid Spacing="3" Class="virtual-grid">
-                        <MudItem xs="12" md="5" Class="virtual-list-column virtual-tree-column">
-                            <MudStack Spacing="1" Class="virtual-tree-stack">
+                        <MudItem xs="12" md="5" Class="virtual-list-column">
+                            <MudStack Spacing="1" Class="virtual-list-stack">
                                 <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
                                     <MudText Typo="Typo.subtitle2" Class="flex-grow-1">Properties</MudText>
                                     <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
@@ -68,8 +68,7 @@
                                     }
                                 </MudStack>
                                 <MudText Typo="Typo.caption" data-testid="virtual-add-target">@GetAddTargetText(draft)</MudText>
-                                <div class="virtual-tree-scroll">
-                                <MudPaper Outlined="true" Class="pa-1" Style="min-height: 320px">
+                                <MudPaper Outlined="true" Class="pa-1 virtual-list-box">
                                     <MudTreeView T="TreeNode" Items="@_items" SelectionMode="SelectionMode.SingleSelection"
                                                  SelectedValue="@(new TreeNode(Selected))" SelectedValueChanged="@SelectNode" Hover="true" Dense="true">
                                         <ItemTemplate>
@@ -96,178 +95,180 @@
                                         <MudText Typo="Typo.body2" Class="pa-6" Align="Align.Center">No properties yet. Add a property or a subject.</MudText>
                                     }
                                 </MudPaper>
-                                </div>
                             </MudStack>
                         </MudItem>
                         <MudItem xs="12" md="7" Class="virtual-detail-column">
-                            @if (Selected is not { } selected)
-                            {
-                                <MudStack Spacing="3" data-testid="virtual-root-detail">
-                                    <MudStack Spacing="0">
-                                        <MudText Typo="Typo.caption">@State.TypeName</MudText>
-                                        <MudText Typo="Typo.subtitle1">@GetTitleText(draft, State.TypeName)</MudText>
+                            @* Outside of the scrolling body, so that it stays at the top while the fields scroll. *@
+                            @{ var (headerTitle, headerKind) = GetHeader(draft); }
+                            <div class="virtual-detail-header" data-testid="virtual-detail-header">
+                                <div class="virtual-detail-heading">
+                                    <MudText Typo="Typo.subtitle1" data-testid="virtual-detail-title">@headerTitle</MudText>
+                                    <MudText Typo="Typo.caption" Class="d-block" data-testid="virtual-detail-kind">@headerKind</MudText>
+                                </div>
+                                @if (Selected is { } deletable)
+                                {
+                                    <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
+                                               OnClick="@(() => Remove(draft, deletable))" data-testid="virtual-delete">Delete</MudButton>
+                                }
+                            </div>
+                            <div class="virtual-detail-body">
+                                @if (Selected is not { } selected)
+                                {
+                                    <MudStack Spacing="3" data-testid="virtual-root-detail">
+                                        <MudText Typo="Typo.body2">Entries added here become properties of @GetTitleText(draft, "the subject").</MudText>
+                                        @EntryList(draft.Properties)
                                     </MudStack>
-                                    <MudText Typo="Typo.body2">Entries added here become properties of @GetTitleText(draft, "the subject").</MudText>
-                                    @EntryList(draft.Properties)
-                                </MudStack>
-                            }
-                            else
-                            {
-                                <MudStack Spacing="3">
-                                    <MudStack Row="true" AlignItems="AlignItems.Center">
-                                        <MudStack Spacing="0" Class="flex-grow-1">
-                                            <MudText Typo="Typo.caption">@selected.GetPath()</MudText>
-                                            <MudText Typo="Typo.subtitle1">@GetHeading(selected)</MudText>
-                                        </MudStack>
-                                        <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
-                                                   OnClick="@(() => Remove(draft, selected))" data-testid="virtual-delete">Delete</MudButton>
-                                    </MudStack>
-                                    @* Each issue shows below the field it is about, so that a field being typed in stays where it is as its issue comes and goes. *@
-                                    @{ var nameError = State.GetErrorText(selected, VirtualIssueField.Name); }
-                                    <MudTextField T="string" Label="Name" Variant="Variant.Outlined" Value="@selected.Name" Immediate="true"
-                                                  Error="@(nameError is not null)" ErrorText="@nameError"
-                                                  ValueChanged="@((string? name) => Edit(() => selected.Name = name ?? string.Empty))" data-testid="virtual-name" />
-                                    @if (selected.Kind == VirtualEntryKind.Subject)
-                                    {
-                                        <MudText Typo="Typo.body2">A nested subject. Its entries become properties of @selected.GetPath().</MudText>
-                                        @EntryList(selected.Properties)
-                                    }
-                                    else if (selected.Kind == VirtualEntryKind.Dictionary)
-                                    {
-                                        @* Only a property of an HTTP subject is a dictionary; for anything else its issue says so, and the entry is kept as it is. *@
-                                        @if (OffersJson(draft, selected))
+                                }
+                                else
+                                {
+                                    <MudStack Spacing="3">
+                                        @* Each issue shows below the field it is about, so that a field being typed in stays where it is as its issue comes and goes. *@
+                                        @{ var nameError = State.GetErrorText(selected, VirtualIssueField.Name); }
+                                        <MudTextField T="string" Label="Name" Variant="Variant.Outlined" Value="@selected.Name" Immediate="true"
+                                                      Error="@(nameError is not null)" ErrorText="@nameError"
+                                                      ValueChanged="@((string? name) => Edit(() => selected.Name = name ?? string.Empty))" data-testid="virtual-name" />
+                                        @if (selected.Kind == VirtualEntryKind.Subject)
                                         {
-                                            @JsonFields
+                                            <MudText Typo="Typo.body2">A nested subject. Its entries become properties of @selected.GetPath().</MudText>
+                                            @EntryList(selected.Properties)
                                         }
-                                        <MudText Typo="Typo.body2">Each item with a usable key becomes a child subject of @selected.GetPath(), named by its key. The entries of the dictionary become properties of each child and query its item.</MudText>
-                                        @EntryList(selected.Properties)
-                                    }
-                                    else
-                                    {
-                                        <div>
-                                            <MudToggleGroup T="VirtualEntryKind" Value="@selected.Kind" Color="Color.Primary" Outlined="true"
-                                                            ValueChanged="@((VirtualEntryKind kind) => Edit(() => selected.SetKind(kind, draft.Sources)))" data-testid="virtual-source">
-                                                @if (!IsInDictionary(selected))
-                                                {
-                                                    <MudToggleItem Value="@VirtualEntryKind.Binding" Text="Binding" />
-                                                }
-                                                <MudToggleItem Value="@VirtualEntryKind.Expression" Text="Expression" />
-                                                @if (OffersJson(draft, selected))
-                                                {
-                                                    <MudToggleItem Value="@VirtualEntryKind.Json" Text="JSON" data-testid="virtual-source-json" />
-                                                }
-                                            </MudToggleGroup>
-                                            @* The toggle group has no error text, so this is the markup of the error text of an outlined field. *@
-                                            @if (State.GetErrorText(selected, VirtualIssueField.Kind) is { } kindError)
-                                            {
-                                                <div class="mud-input-control-helper-container px-2">
-                                                    <div class="d-flex mud-input-helper-text mud-input-error">
-                                                        <div class="me-auto" data-testid="virtual-kind-error">@kindError</div>
-                                                    </div>
-                                                </div>
-                                            }
-                                        </div>
-                                        @if (selected.Kind == VirtualEntryKind.Binding)
+                                        else if (selected.Kind == VirtualEntryKind.Dictionary)
                                         {
-                                            <SubjectPathField Label="Path" Variant="Variant.Outlined" Value="@selected.Path" CanSelectProperty="@VirtualExpression.CanBind"
-                                                              ErrorText="@State.GetErrorText(selected, VirtualIssueField.Value)"
-                                                              ValueChanged="@((string? path) => Edit(() => selected.Path = path))" />
-                                            <MudText Typo="Typo.caption">Reads from the target and writes through to it, converted to the target's type.</MudText>
-                                            @if (ResolveTarget(selected) is { } target)
-                                            {
-                                                <MudAlert Severity="Severity.Info" Dense="true">
-                                                    @GetTargetText(target)
-                                                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => Edit(() => UseTarget(selected, target)))">Use type and unit</MudButton>
-                                                </MudAlert>
-                                            }
-                                            else if (!string.IsNullOrWhiteSpace(selected.Path))
-                                            {
-                                                <MudAlert Severity="Severity.Warning" Dense="true">The path does not resolve right now. The value stays empty until it does, and writes are rejected.</MudAlert>
-                                            }
-                                        }
-                                        else if (selected.Kind == VirtualEntryKind.Json)
-                                        {
-                                            @* Only the property of an HTTP subject is a JSON entry; for anything else its issue says so, and the entry is kept as it is. *@
+                                            @* Only a property of an HTTP subject is a dictionary; for anything else its issue says so, and the entry is kept as it is. *@
                                             @if (OffersJson(draft, selected))
                                             {
                                                 @JsonFields
                                             }
+                                            <MudText Typo="Typo.body2">Each item with a usable key becomes a child subject of @selected.GetPath(), named by its key. The entries of the dictionary become properties of each child and query its item.</MudText>
+                                            @EntryList(selected.Properties)
                                         }
                                         else
                                         {
-                                            @* Keyed by the entry, so that selecting another entry starts the field afresh. *@
-                                            <ExpressionField @key="selected" Kind="ExpressionFieldKind.Value" Label="Expression" Value="@selected.Expression"
-                                                             ValueChanged="@((string? text) => Edit(() => selected.Expression = text))"
-                                                             Validate="@ValidateExpression" Preview="@PrepareValuePreview"
-                                                             ErrorText="@State.GetErrorText(selected, VirtualIssueField.Value)"
-                                                             Variables="@(ImmutableArray<string>.Empty)" TestId="virtual-expression" />
-                                        }
-                                        var dataTypeError = State.GetErrorText(selected, VirtualIssueField.DataType);
-                                        <MudSelect T="VirtualDataType?" Label="Data type" Variant="Variant.Outlined" Value="@selected.DataType" Clearable="true"
-                                                   Error="@(dataTypeError is not null)" ErrorText="@dataTypeError"
-                                                   ValueChanged="@((VirtualDataType? dataType) => Edit(() => selected.DataType = dataType))" data-testid="virtual-data-type">
-                                            @foreach (var dataType in Enum.GetValues<VirtualDataType>())
+                                            <div>
+                                                <MudToggleGroup T="VirtualEntryKind" Value="@selected.Kind" Color="Color.Primary" Outlined="true"
+                                                                ValueChanged="@((VirtualEntryKind kind) => Edit(() => selected.SetKind(kind, draft.Sources)))" data-testid="virtual-source">
+                                                    @if (!IsInDictionary(selected))
+                                                    {
+                                                        <MudToggleItem Value="@VirtualEntryKind.Binding" Text="Binding" />
+                                                    }
+                                                    <MudToggleItem Value="@VirtualEntryKind.Expression" Text="Expression" />
+                                                    @if (OffersJson(draft, selected))
+                                                    {
+                                                        <MudToggleItem Value="@VirtualEntryKind.Json" Text="JSON" data-testid="virtual-source-json" />
+                                                    }
+                                                </MudToggleGroup>
+                                                @* The toggle group has no error text, so this is the markup of the error text of an outlined field. *@
+                                                @if (State.GetErrorText(selected, VirtualIssueField.Kind) is { } kindError)
+                                                {
+                                                    <div class="mud-input-control-helper-container px-2">
+                                                        <div class="d-flex mud-input-helper-text mud-input-error">
+                                                            <div class="me-auto" data-testid="virtual-kind-error">@kindError</div>
+                                                        </div>
+                                                    </div>
+                                                }
+                                            </div>
+                                            @if (selected.Kind == VirtualEntryKind.Binding)
                                             {
-                                                <MudSelectItem T="VirtualDataType?" Value="@dataType">@dataType</MudSelectItem>
+                                                <SubjectPathField Label="Path" Variant="Variant.Outlined" Value="@selected.Path" CanSelectProperty="@VirtualExpression.CanBind"
+                                                                  ErrorText="@State.GetErrorText(selected, VirtualIssueField.Value)"
+                                                                  ValueChanged="@((string? path) => Edit(() => selected.Path = path))" />
+                                                <MudText Typo="Typo.caption">Reads from the target and writes through to it, converted to the target's type.</MudText>
+                                                @if (ResolveTarget(selected) is { } target)
+                                                {
+                                                    <MudAlert Severity="Severity.Info" Dense="true">
+                                                        @GetTargetText(target)
+                                                        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => Edit(() => UseTarget(selected, target)))">Use type and unit</MudButton>
+                                                    </MudAlert>
+                                                }
+                                                else if (!string.IsNullOrWhiteSpace(selected.Path))
+                                                {
+                                                    <MudAlert Severity="Severity.Warning" Dense="true">The path does not resolve right now. The value stays empty until it does, and writes are rejected.</MudAlert>
+                                                }
                                             }
-                                        </MudSelect>
-                                        <MudDivider />
-                                        <MudCheckBox T="bool" Value="@selected.IsState" ValueChanged="@((bool isState) => Edit(() => selected.IsState = isState))"
-                                                     Label="State (shown in the UI, recorded in history, exposed over OPC UA and MCP)" data-testid="virtual-state" />
-                                        @if (selected.IsState)
-                                        {
-                                            <MudGrid Spacing="2">
-                                                <MudItem xs="12" sm="6">
-                                                    <MudTextField T="string" Label="Title" Variant="Variant.Outlined" Value="@selected.Title" Immediate="true"
-                                                                  Placeholder="@selected.Name" ValueChanged="@((string? title) => Edit(() => selected.Title = title))" />
-                                                </MudItem>
-                                                <MudItem xs="12" sm="6">
-                                                    <MudSelect T="StateUnit?" Label="Unit" Variant="Variant.Outlined" Value="@selected.Unit" Clearable="true"
-                                                               ValueChanged="@((StateUnit? unit) => Edit(() => selected.Unit = unit))">
-                                                        @foreach (var unit in Enum.GetValues<StateUnit>())
-                                                        {
-                                                            <MudSelectItem T="StateUnit?" Value="@unit">@unit</MudSelectItem>
-                                                        }
-                                                    </MudSelect>
-                                                </MudItem>
-                                                <MudItem xs="12" sm="6">
-                                                    <MudTextField T="string" Label="Category" Variant="Variant.Outlined" Value="@selected.Category" Immediate="true"
-                                                                  ValueChanged="@((string? category) => Edit(() => selected.Category = category))" />
-                                                </MudItem>
-                                                <MudItem xs="12" sm="6">
-                                                    <MudNumericField T="int?" Label="Position" Variant="Variant.Outlined" Value="@selected.Position"
-                                                                     ValueChanged="@((int? position) => Edit(() => selected.Position = position))" />
-                                                </MudItem>
-                                                <MudItem xs="12">
-                                                    <MudStack Row="true" Wrap="Wrap.Wrap">
-                                                        <MudCheckBox T="bool" Label="Cumulative" Value="@selected.IsCumulative" ValueChanged="@((bool value) => Edit(() => selected.IsCumulative = value))" />
-                                                        <MudCheckBox T="bool" Label="Discrete" Value="@selected.IsDiscrete" ValueChanged="@((bool value) => Edit(() => selected.IsDiscrete = value))" />
-                                                        <MudCheckBox T="bool" Label="Estimated" Value="@selected.IsEstimated" ValueChanged="@((bool value) => Edit(() => selected.IsEstimated = value))" />
-                                                    </MudStack>
-                                                </MudItem>
-                                            </MudGrid>
+                                            else if (selected.Kind == VirtualEntryKind.Json)
+                                            {
+                                                @* Only the property of an HTTP subject is a JSON entry; for anything else its issue says so, and the entry is kept as it is. *@
+                                                @if (OffersJson(draft, selected))
+                                                {
+                                                    @JsonFields
+                                                }
+                                            }
+                                            else
+                                            {
+                                                @* Keyed by the entry, so that selecting another entry starts the field afresh. *@
+                                                <ExpressionField @key="selected" Kind="ExpressionFieldKind.Value" Label="Expression" Value="@selected.Expression"
+                                                                 ValueChanged="@((string? text) => Edit(() => selected.Expression = text))"
+                                                                 Validate="@ValidateExpression" Preview="@PrepareValuePreview"
+                                                                 ErrorText="@State.GetErrorText(selected, VirtualIssueField.Value)"
+                                                                 Variables="@(ImmutableArray<string>.Empty)" TestId="virtual-expression" />
+                                            }
+                                            var dataTypeError = State.GetErrorText(selected, VirtualIssueField.DataType);
+                                            <MudSelect T="VirtualDataType?" Label="Data type" Variant="Variant.Outlined" Value="@selected.DataType" Clearable="true"
+                                                       Error="@(dataTypeError is not null)" ErrorText="@dataTypeError"
+                                                       ValueChanged="@((VirtualDataType? dataType) => Edit(() => selected.DataType = dataType))" data-testid="virtual-data-type">
+                                                @foreach (var dataType in Enum.GetValues<VirtualDataType>())
+                                                {
+                                                    <MudSelectItem T="VirtualDataType?" Value="@dataType">@dataType</MudSelectItem>
+                                                }
+                                            </MudSelect>
+                                            <MudDivider />
+                                            <MudCheckBox T="bool" Value="@selected.IsState" ValueChanged="@((bool isState) => Edit(() => selected.IsState = isState))"
+                                                         Label="State (shown in the UI, recorded in history, exposed over OPC UA and MCP)" data-testid="virtual-state" />
+                                            @if (selected.IsState)
+                                            {
+                                                <MudGrid Spacing="2">
+                                                    <MudItem xs="12" sm="6">
+                                                        <MudTextField T="string" Label="Title" Variant="Variant.Outlined" Value="@selected.Title" Immediate="true"
+                                                                      Placeholder="@selected.Name" ValueChanged="@((string? title) => Edit(() => selected.Title = title))" />
+                                                    </MudItem>
+                                                    <MudItem xs="12" sm="6">
+                                                        <MudSelect T="StateUnit?" Label="Unit" Variant="Variant.Outlined" Value="@selected.Unit" Clearable="true"
+                                                                   ValueChanged="@((StateUnit? unit) => Edit(() => selected.Unit = unit))">
+                                                            @foreach (var unit in Enum.GetValues<StateUnit>())
+                                                            {
+                                                                <MudSelectItem T="StateUnit?" Value="@unit">@unit</MudSelectItem>
+                                                            }
+                                                        </MudSelect>
+                                                    </MudItem>
+                                                    <MudItem xs="12" sm="6">
+                                                        <MudTextField T="string" Label="Category" Variant="Variant.Outlined" Value="@selected.Category" Immediate="true"
+                                                                      ValueChanged="@((string? category) => Edit(() => selected.Category = category))" />
+                                                    </MudItem>
+                                                    <MudItem xs="12" sm="6">
+                                                        <MudNumericField T="int?" Label="Position" Variant="Variant.Outlined" Value="@selected.Position"
+                                                                         ValueChanged="@((int? position) => Edit(() => selected.Position = position))" />
+                                                    </MudItem>
+                                                    <MudItem xs="12">
+                                                        <MudStack Row="true" Wrap="Wrap.Wrap">
+                                                            <MudCheckBox T="bool" Label="Cumulative" Value="@selected.IsCumulative" ValueChanged="@((bool value) => Edit(() => selected.IsCumulative = value))" />
+                                                            <MudCheckBox T="bool" Label="Discrete" Value="@selected.IsDiscrete" ValueChanged="@((bool value) => Edit(() => selected.IsDiscrete = value))" />
+                                                            <MudCheckBox T="bool" Label="Estimated" Value="@selected.IsEstimated" ValueChanged="@((bool value) => Edit(() => selected.IsEstimated = value))" />
+                                                        </MudStack>
+                                                    </MudItem>
+                                                </MudGrid>
+                                            }
+                                            else
+                                            {
+                                                <MudText Typo="Typo.body2">Helper property: hidden from the UI, history and OPC UA, but other expressions can read it.</MudText>
+                                            }
+                                            <MudDivider />
+                                            <MudStack Row="true" AlignItems="AlignItems.Center">
+                                                <MudText Typo="Typo.subtitle2" Class="flex-grow-1">Attributes</MudText>
+                                                <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                                                           OnClick="@(() => Add(() => draft.AddAttribute(selected)))" data-testid="virtual-add-attribute">Attribute</MudButton>
+                                            </MudStack>
+                                            @if (selected.Attributes.Count == 0)
+                                            {
+                                                <MudText Typo="Typo.body2">None. Attributes such as Minimum, Maximum or IsEnabled are defined like properties.</MudText>
+                                            }
+                                            else
+                                            {
+                                                @EntryList(selected.Attributes)
+                                            }
                                         }
-                                        else
-                                        {
-                                            <MudText Typo="Typo.body2">Helper property: hidden from the UI, history and OPC UA, but other expressions can read it.</MudText>
-                                        }
-                                        <MudDivider />
-                                        <MudStack Row="true" AlignItems="AlignItems.Center">
-                                            <MudText Typo="Typo.subtitle2" Class="flex-grow-1">Attributes</MudText>
-                                            <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                                                       OnClick="@(() => Add(() => draft.AddAttribute(selected)))" data-testid="virtual-add-attribute">Attribute</MudButton>
-                                        </MudStack>
-                                        @if (selected.Attributes.Count == 0)
-                                        {
-                                            <MudText Typo="Typo.body2">None. Attributes such as Minimum, Maximum or IsEnabled are defined like properties.</MudText>
-                                        }
-                                        else
-                                        {
-                                            @EntryList(selected.Attributes)
-                                        }
-                                    }
-                                </MudStack>
-                            }
+                                    </MudStack>
+                                }
+                            </div>
                         </MudItem>
                     </MudGrid>
                 </MudTabPanel>
@@ -477,13 +478,36 @@
         _ => Color.Default
     };
 
-    private static string GetHeading(VirtualEntryDraft entry) => entry switch
+    // The title and the line under it of the header of the details: the selected entry, or the subject for the root.
+    private (string Title, string Kind) GetHeader(VirtualSubjectDraft draft) => Selected is { } entry
+        ? (GetNameText(entry.Name), GetKindText(entry))
+        : (GetTitleText(draft, "Subject"), State!.TypeName);
+
+    // The title of the header of an entry or a source, which still names one whose name is being typed.
+    internal static string GetNameText(string name) => string.IsNullOrWhiteSpace(name) ? "Unnamed" : name;
+
+    // What an entry is and where it sits, such as "Property in Internet" or "Attribute of Power".
+    private static string GetKindText(VirtualEntryDraft entry)
     {
-        { Kind: VirtualEntryKind.Subject } => "Subject",
-        { Kind: VirtualEntryKind.Dictionary } => "Dictionary",
-        { IsAttribute: true } => $"Attribute of {entry.Parent?.Name}",
-        { IsItemEntry: true } => "Property of each item",
-        _ => "Property"
+        if (entry.Parent is not { } parent)
+        {
+            return GetKindName(entry);
+        }
+
+        var parentName = GetNameText(parent.Name);
+        return entry switch
+        {
+            { IsAttribute: true } => $"Attribute of {parentName}",
+            { IsItemEntry: true, Kind: not (VirtualEntryKind.Subject or VirtualEntryKind.Dictionary) } => $"Property of each item in {parentName}",
+            _ => $"{GetKindName(entry)} in {parentName}"
+        };
+    }
+
+    private static string GetKindName(VirtualEntryDraft entry) => entry.Kind switch
+    {
+        VirtualEntryKind.Subject => "Nested subject",
+        VirtualEntryKind.Dictionary => "Dictionary",
+        _ => entry.IsAttribute ? "Attribute" : "Property"
     };
 
     // The live value of an entry that is saved already; entries added in this edit have none yet, and a dictionary and
