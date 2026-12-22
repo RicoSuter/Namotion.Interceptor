@@ -825,10 +825,25 @@ public partial class WallboxCharger : BackgroundService,
         }
         catch (Exception exception)
         {
+            WriteStatusFailure(charger, exception, applied);
+            return;
+        }
+
+        applied?.SetResult(status);
+    }
+
+    // A state write. Each step runs also when the one before throws, because the caller of a poll relies on the failure being written.
+    private void WriteStatusFailure(ConfiguredCharger charger, Exception exception, TaskCompletionSource<ChargerStatusResponse?>? applied)
+    {
+        try
+        {
+            // Values partly from this status and partly from the former one must not be shown as a status of this charger.
+            ClearValues();
+        }
+        finally
+        {
             try
             {
-                // Values partly from this status and partly from the former one must not be shown as a status of this charger.
-                ClearValues();
                 if (applied is not null)
                 {
                     WriteFailure(exception.Message);
@@ -845,11 +860,7 @@ public partial class WallboxCharger : BackgroundService,
                     applied.SetException(exception);
                 }
             }
-
-            return;
         }
-
-        applied?.SetResult(status);
     }
 
     private async Task ReadSessionEnergyAsync(

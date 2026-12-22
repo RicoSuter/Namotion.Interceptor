@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Reactive.Concurrency;
+using HomeBlaze.Abstractions;
 using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Namotion.Interceptor;
@@ -66,6 +67,21 @@ public class WallboxChargerStateWriteTests
         Assert.Equal([6m, 10m, null, 16m], limitChanges);
         Assert.Equal((true, 16m), (charger.IsConnected, charger.ChargingCurrentLimit));
         Assert.NotNull(charger.LastUpdated);
+    }
+
+    [Fact]
+    public async Task WhenApplyingThePolledStatusAndClearingItsValuesFail_ThenTheFailureIsWritten()
+    {
+        // Arrange: the status and the clearing both write the model.
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""));
+        FailingPropertyWrite.Attach(charger, nameof(WallboxCharger.Model), failsAfterStore: true);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => charger.PollAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal("The write of Model failed.", Assert.IsType<InvalidOperationException>(exception).Message);
+        Assert.Equal((false, ServiceStatus.Error, "The write of Model failed."), (charger.IsConnected, charger.Status, charger.StatusMessage));
     }
 
     [Fact]
