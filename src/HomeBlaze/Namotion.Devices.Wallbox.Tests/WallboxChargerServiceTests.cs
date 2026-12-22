@@ -1,4 +1,7 @@
+using System.Collections.Concurrent;
+using System.Text;
 using HomeBlaze.Abstractions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Namotion.Interceptor.Testing;
@@ -167,6 +170,51 @@ public class WallboxChargerServiceTests
         Assert.Equal(ServiceStatus.Stopped, charger.Status);
         Assert.Null(charger.StatusMessage);
     }
+
+    [Fact]
+    public async Task WhenTheCredentialsAreMissingAfterAFailedPollAndThenSetAgain_ThenANewClientSignsInWithTheNewCredentials()
+    {
+        // Arrange: every status read fails, so the service waits the retry interval with the client that has signed in. That client renews
+        // its token with the refresh token, so only a new client signs in with the password.
+        var signIns = new ConcurrentQueue<string>();
+        var signIn = TestCharger.CreateSignIn("test-token", refreshToken: "refresh-token");
+        var handler = new StubHandler(string (request) =>
+        {
+            switch (request.RequestUri!.AbsoluteUri)
+            {
+                case TestCharger.SignInUrl:
+                    signIns.Enqueue(Encoding.UTF8.GetString(Convert.FromBase64String(request.Headers.Authorization!.Parameter!)));
+                    return signIn;
+                case TestCharger.RefreshUrl:
+                    return signIn;
+                default:
+                    throw new HttpRequestException("No route to host.");
+            }
+        });
+        using var charger = CreateWithoutClient(handler);
+        charger.RetryInterval = TimeSpan.FromMilliseconds(10);
+        await charger.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.Status == ServiceStatus.Error);
+
+        // Act: the password is written before the configuration is applied, so the retry finds it missing.
+        charger.Password = string.Empty;
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.StatusMessage?.StartsWith("Missing configuration", StringComparison.Ordinal) == true);
+        charger.Password = "new-password";
+        await charger.ApplyConfigurationAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => signIns.Count >= 2);
+        await charger.StopAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(["user@example.com:password", "user@example.com:new-password"], signIns);
+    }
+
+    private static WallboxCharger CreateWithoutClient(StubHandler handler) =>
+        new(new StubHttpClientFactory(handler), NullLogger<WallboxCharger>.Instance)
+        {
+            SerialNumber = TestCharger.SerialNumber,
+            Email = "user@example.com",
+            Password = "password"
+        };
 
     private static int CountSignIns(StubHandler handler) =>
         handler.Requests.Count(request => request.Contains(TestCharger.SignInUrl, StringComparison.Ordinal));

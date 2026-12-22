@@ -527,6 +527,9 @@ public partial class WallboxCharger : BackgroundService,
         {
             if (string.IsNullOrEmpty(SerialNumber) || string.IsNullOrEmpty(Email) || string.IsNullOrEmpty(Password))
             {
+                // The wait consumes the signal of a configuration change, so the client with the former credentials is dropped here, which also
+                // refuses commands meanwhile.
+                ResetConnection();
                 PostServiceStatus(ServiceStatus.Stopped, "Missing configuration (email, password, or serial number)");
                 try
                 {
