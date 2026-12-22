@@ -67,7 +67,7 @@ public class WallboxChargerRequestOrderTests
         // Assert: the status of the command writes IsConnected after its other values.
         Assert.IsType<HttpRequestException>(pollException);
         Assert.Equal([false, true], connectionChanges);
-        Assert.Equal((WallboxChargerStatus.Paused, ServiceStatus.Error, null), (charger.ChargerStatus, charger.Status, charger.StatusMessage));
+        Assert.Equal((WallboxChargerStatus.Paused, ServiceStatus.Running, null), (charger.ChargerStatus, charger.Status, charger.StatusMessage));
     }
 
     [Fact]

@@ -626,6 +626,12 @@ public partial class WallboxCharger : BackgroundService,
             IsConnected = false;
         }
 
+        // A command can read a status while the service waits to retry a failed poll, and the service sets Running only after its next poll.
+        if (status is not null && Status == ServiceStatus.Error)
+        {
+            Status = ServiceStatus.Running;
+        }
+
         StatusMessage = values.StatusMessage;
 
         ChargerStatus = values.ChargerStatus;

@@ -1,5 +1,7 @@
+using HomeBlaze.Abstractions;
 using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Wallbox.Tests;
@@ -515,5 +517,29 @@ public class WallboxChargerPollTests
             (null, false, null, null, null, WallboxChargerStatus.Unknown),
             (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn, charger.ChargingCurrentLimit, charger.Model, charger.ChargerStatus));
         Assert.Contains($"{TestCharger.SerialNumber} has not answered yet", Assert.IsType<InvalidOperationException>(sendException).Message);
+    }
+
+    [Fact]
+    public async Task WhenACommandReadsAStatusAfterAFailedPoll_ThenTheServiceRunsAgainOnceTheChargerIsConnected()
+    {
+        // Arrange: the poll fails and the status read after the command succeeds.
+        var statusReads = 0;
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => Interlocked.Increment(ref statusReads) == 1
+            ? throw new HttpRequestException("No route to host.")
+            : Task.FromResult("""{"status_id":194}"""));
+        var pollException = await Record.ExceptionAsync(() => charger.PollAsync(CancellationToken.None));
+        var statusAfterPoll = (charger.IsConnected, charger.Status, charger.StatusMessage);
+        var statusAtConnection = new TaskCompletionSource<(ServiceStatus, string?)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        TestCharger.RunOnFirstChange(charger, nameof(WallboxCharger.IsConnected),
+            () => statusAtConnection.SetResult((charger.Status, charger.StatusMessage)));
+
+        // Act
+        await charger.PauseChargingAsync(CancellationToken.None);
+
+        // Assert
+        Assert.IsType<HttpRequestException>(pollException);
+        Assert.Equal((false, ServiceStatus.Error, "No route to host."), statusAfterPoll);
+        Assert.Equal((ServiceStatus.Running, null), await statusAtConnection.Task.WaitAsync(TestTimeouts.Default));
+        Assert.True(charger.IsConnected);
     }
 }
