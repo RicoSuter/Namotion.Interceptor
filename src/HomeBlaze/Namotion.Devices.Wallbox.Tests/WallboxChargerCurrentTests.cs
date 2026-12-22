@@ -72,15 +72,14 @@ public class WallboxChargerCurrentTests
         await charger.SetChargingCurrentLimitAsync(10, CancellationToken.None);
 
         // Assert
-        var requests = handler.Requests.Where(request => !request.Contains("signin")).ToArray();
         Assert.Equal(
             [
                 $"PUT https://api.wall-box.com/v2/charger/{TestCharger.SerialNumber} {{\"maxChargingCurrent\":10}}",
                 $"GET https://api.wall-box.com/chargers/status/{TestCharger.SerialNumber}"
             ],
-            requests);
+            TestCharger.GetRequestsWithoutSignIn(handler));
     }
 
     private static Task<(WallboxCharger Charger, StubHandler Handler)> CreateAnsweredAsync() =>
-        TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194,"max_available_power":16,"current_mode":3}"""));
+        TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""));
 }

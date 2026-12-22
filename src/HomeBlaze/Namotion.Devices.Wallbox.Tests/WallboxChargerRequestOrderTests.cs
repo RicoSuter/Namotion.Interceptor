@@ -169,23 +169,35 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
-    public async Task WhenTheSerialNumberChanges_ThenTheValuesOfTheFormerChargerAreCleared()
+    public async Task WhenTheSerialNumberChanges_ThenTheValuesOfTheFormerChargerAreClearedWithoutAnOfflineState()
     {
         // Arrange
-        var (charger, _) = TestCharger.Create(
-            () => Task.FromResult("""{"status_id":182,"max_available_power":16,"config_data":{"group_id":1,"charger_id":2,"max_charging_current":6}}"""));
+        var (charger, _) = TestCharger.Create(() => Task.FromResult(
+            """{"status_id":182,"max_available_power":16,"charging_power":2.3,"current_mode":1,"config_data":{"group_id":1,"charger_id":2,"max_charging_current":6}}"""));
         await charger.PollAsync(CancellationToken.None);
-        var before = (charger.IsPaused, charger.ChargingCurrentLimit);
+        var before = (charger.IsPaused, charger.ChargingCurrentLimit, charger.ChargingCurrent);
+        var changes = new List<(string? PropertyName, object? Value)>();
+        charger.PropertyChanged += (_, change) => changes.Add(change.PropertyName switch
+        {
+            nameof(WallboxCharger.ChargerStatus) => (change.PropertyName, charger.ChargerStatus),
+            nameof(WallboxCharger.StatusMessage) => (change.PropertyName, charger.StatusMessage),
+            nameof(WallboxCharger.ChargingCurrent) => (change.PropertyName, charger.ChargingCurrent),
+            _ => (change.PropertyName, null)
+        });
 
         // Act
         charger.SerialNumber = "670000";
 
         // Assert
-        Assert.Equal((true, 6m), before);
+        Assert.Equal((true, 6m, 10m), before);
         Assert.Equal(
             (null, false, null, null, null, null),
             (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn, charger.IsPaused, charger.ChargingCurrentLimit, charger.TotalConsumedEnergy));
         Assert.Equal((WallboxChargerStatus.Unknown, null), (charger.ChargerStatus, charger.ChargingCurrent));
+        Assert.Contains((nameof(WallboxCharger.ChargerStatus), (object?)WallboxChargerStatus.Unknown), changes);
+        Assert.DoesNotContain((nameof(WallboxCharger.ChargerStatus), (object?)WallboxChargerStatus.Disconnected), changes);
+        Assert.DoesNotContain((nameof(WallboxCharger.StatusMessage), (object?)"Charger is offline"), changes);
+        Assert.DoesNotContain((nameof(WallboxCharger.ChargingCurrent), (object?)0m), changes);
     }
 
     [Fact]
@@ -209,54 +221,10 @@ public class WallboxChargerRequestOrderTests
         Assert.Equal(["POST", "GET"], GetRequests(handler));
     }
 
-    [Fact]
-    public async Task WhenTheSerialNumberChanges_ThenNoOfflineStateIsPublishedMeanwhile()
-    {
-        // Arrange
-        var (charger, _) = TestCharger.Create(() => Task.FromResult("""{"status_id":194,"charging_power":2.3,"current_mode":1}"""));
-        await charger.PollAsync(CancellationToken.None);
-        var currentBefore = charger.ChargingCurrent;
-        var changes = new List<(string? PropertyName, object? Value)>();
-        charger.PropertyChanged += (_, change) => changes.Add(change.PropertyName switch
-        {
-            nameof(WallboxCharger.ChargerStatus) => (change.PropertyName, charger.ChargerStatus),
-            nameof(WallboxCharger.StatusMessage) => (change.PropertyName, charger.StatusMessage),
-            nameof(WallboxCharger.ChargingCurrent) => (change.PropertyName, charger.ChargingCurrent),
-            _ => (change.PropertyName, null)
-        });
-
-        // Act
-        charger.SerialNumber = "670000";
-
-        // Assert
-        Assert.Equal(10m, currentBefore);
-        Assert.Contains((nameof(WallboxCharger.ChargerStatus), (object?)WallboxChargerStatus.Unknown), changes);
-        Assert.DoesNotContain((nameof(WallboxCharger.ChargerStatus), (object?)WallboxChargerStatus.Disconnected), changes);
-        Assert.DoesNotContain((nameof(WallboxCharger.StatusMessage), (object?)"Charger is offline"), changes);
-        Assert.DoesNotContain((nameof(WallboxCharger.ChargingCurrent), (object?)0m), changes);
-    }
-
-    [Fact]
-    public async Task WhenTheSerialNumberChangesAndBackWhileAStatusIsRead_ThenThatStatusIsNotShown()
-    {
-        // Arrange
-        var status = new PendingAnswer();
-        var (charger, _) = TestCharger.Create(status.RequestAsync);
-        var poll = charger.PollAsync(CancellationToken.None);
-        await status.Requested.WaitAsync(TestTimeouts.Default);
-
-        // Act: the status was requested before the change, so it can be older than what was configured in between.
-        charger.SerialNumber = "670000";
-        charger.SerialNumber = TestCharger.SerialNumber;
-        status.Set("""{"status_id":194}""");
-        await poll.WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        Assert.Equal((null, null), (charger.LastUpdated, charger.IsPluggedIn));
-    }
-
-    [Fact]
-    public async Task WhenTheSerialNumberChangesWhileAStatusIsRead_ThenTheValuesAreClearedAndThatStatusIsNotApplied()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenTheSerialNumberChangesWhileAStatusIsRead_ThenTheValuesAreClearedAndThatStatusIsNotApplied(bool isChangedBack)
     {
         // Arrange
         var status = new PendingAnswer();
@@ -264,8 +232,13 @@ public class WallboxChargerRequestOrderTests
         var poll = charger.PollAsync(CancellationToken.None);
         await status.Requested.WaitAsync(TestTimeouts.Default);
 
-        // Act
+        // Act: the status was requested before the change, so it can be older than what was configured in between.
         charger.SerialNumber = "670000";
+        if (isChangedBack)
+        {
+            charger.SerialNumber = TestCharger.SerialNumber;
+        }
+
         var afterChange = (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn);
         status.Set("""{"status_id":194}""");
         await poll.WaitAsync(TestTimeouts.Default);
@@ -274,7 +247,7 @@ public class WallboxChargerRequestOrderTests
         // Assert
         Assert.Equal((null, false, null), afterChange);
         Assert.Equal((null, false, null), (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn));
-        Assert.Contains("670000 has not answered yet", Assert.IsType<InvalidOperationException>(sendException).Message);
+        Assert.Contains($"{charger.SerialNumber} has not answered yet", Assert.IsType<InvalidOperationException>(sendException).Message);
     }
 
     [Fact]
@@ -348,8 +321,7 @@ public class WallboxChargerRequestOrderTests
         };
 
         // Act: the observer runs on the thread that writes the total of the sessions.
-        await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => charger.PollAsync(CancellationToken.None).GetAwaiter().GetResult(), "poll")
-            .WaitAsync(TestTimeouts.Default);
+        await TestCharger.PollOnDedicatedThreadAsync(charger);
 
         // Assert
         Assert.NotNull(totalAtChange);
@@ -378,13 +350,14 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Theory]
-    [InlineData("pause")]
-    [InlineData("resume")]
-    [InlineData("current")]
-    [InlineData("lock")]
-    [InlineData("price")]
-    [InlineData("reboot")]
-    public async Task WhenTheSerialNumberChangesWhileACommandWaits_ThenTheCommandIsRefused(string command)
+    [InlineData("pause", false)]
+    [InlineData("resume", false)]
+    [InlineData("current", false)]
+    [InlineData("lock", false)]
+    [InlineData("price", false)]
+    [InlineData("reboot", false)]
+    [InlineData("pause", true)]
+    public async Task WhenTheSerialNumberChangesWhileACommandWaits_ThenTheCommandIsRefused(string command, bool isChangedBack)
     {
         // Arrange
         var status = new PendingAnswer();
@@ -393,36 +366,23 @@ public class WallboxChargerRequestOrderTests
         await status.Requested.WaitAsync(TestTimeouts.Default);
         var sending = TestCharger.SendAsync(charger, command, CancellationToken.None);
 
-        // Act & Assert
-        charger.SerialNumber = "670000";
-        status.Set("""{"status_id":194}""");
-        await poll.WaitAsync(TestTimeouts.Default);
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => sending.WaitAsync(TestTimeouts.Default));
-        Assert.Contains(TestCharger.SerialNumber, exception.Message);
-        Assert.Equal(["GET"], GetRequests(handler));
-        Assert.Equal((null, null), (charger.LastUpdated, charger.IsPluggedIn));
-    }
-
-    [Fact]
-    public async Task WhenTheSerialNumberChangesAndBackWhileACommandWaits_ThenTheCommandIsRefused()
-    {
-        // Arrange
-        var status = new PendingAnswer();
-        var (charger, handler) = await TestCharger.CreateAnsweredAsync(status.RequestAsync);
-        var poll = charger.PollAsync(CancellationToken.None);
-        await status.Requested.WaitAsync(TestTimeouts.Default);
-        var sending = charger.PauseChargingAsync(CancellationToken.None);
-
         // Act: the status of the poll was requested before the change, so the charger has not answered since then.
         charger.SerialNumber = "670000";
-        charger.SerialNumber = TestCharger.SerialNumber;
+        if (isChangedBack)
+        {
+            charger.SerialNumber = TestCharger.SerialNumber;
+        }
+
         status.Set("""{"status_id":194}""");
         await poll.WaitAsync(TestTimeouts.Default);
         var exception = await Record.ExceptionAsync(() => sending.WaitAsync(TestTimeouts.Default));
 
         // Assert
-        Assert.Contains($"{TestCharger.SerialNumber} has not answered yet", Assert.IsType<InvalidOperationException>(exception).Message);
+        Assert.Contains(
+            isChangedBack ? $"{TestCharger.SerialNumber} has not answered yet" : $"for the charger {TestCharger.SerialNumber} and another one is configured now",
+            Assert.IsType<InvalidOperationException>(exception).Message);
         Assert.Equal(["GET"], GetRequests(handler));
+        Assert.Equal((null, null), (charger.LastUpdated, charger.IsPluggedIn));
     }
 
     [Theory]
@@ -490,5 +450,5 @@ public class WallboxChargerRequestOrderTests
 
     // Without the sign in, only the methods of the requests.
     private static string[] GetRequests(StubHandler handler) =>
-        [.. handler.Requests.Where(request => !request.Contains("signin")).Select(request => request.Split(' ')[0])];
+        [.. TestCharger.GetRequestsWithoutSignIn(handler).Select(request => request.Split(' ')[0])];
 }

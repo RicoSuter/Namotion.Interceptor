@@ -2,6 +2,7 @@ using System.Reactive.Concurrency;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Wallbox.Model;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Change;
 
@@ -72,6 +73,34 @@ internal static class TestCharger
         charger.SetClient(CreateClient(handler));
         return (charger, handler);
     }
+
+    /// <summary>
+    /// Polls on a thread of its own, which also runs the change observers of the writes that the poll applies, and waits for it.
+    /// </summary>
+    public static Task PollOnDedicatedThreadAsync(WallboxCharger charger) =>
+        DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => charger.PollAsync(CancellationToken.None).GetAwaiter().GetResult(), "poll")
+            .WaitAsync(TestTimeouts.Default);
+
+    /// <summary>
+    /// Runs the action in a change observer of the property, once, at its first change.
+    /// </summary>
+    public static void RunOnFirstChange(WallboxCharger charger, string propertyName, Action action)
+    {
+        var isArmed = 1;
+        charger.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == propertyName && Interlocked.Exchange(ref isArmed, 0) == 1)
+            {
+                action();
+            }
+        };
+    }
+
+    /// <summary>
+    /// Gets the requests received so far without the sign-ins.
+    /// </summary>
+    public static string[] GetRequestsWithoutSignIn(StubHandler handler) =>
+        [.. handler.Requests.Where(request => !request.Contains(SignInUrl, StringComparison.Ordinal))];
 
     /// <summary>
     /// Calls the observer with every change of the charger, also of a derived property, on the thread that writes it.
