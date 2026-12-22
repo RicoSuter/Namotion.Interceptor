@@ -63,6 +63,17 @@ public class WallboxChargerCurrentTests
     }
 
     [Fact]
+    public async Task WhenTheChargerHasNotAnswered_ThenAnInvalidCurrentThrowsArgumentOutOfRangeException()
+    {
+        // Arrange
+        var (charger, handler) = TestCharger.Create(() => Task.FromResult("""{"status_id":194}"""));
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => charger.SetChargingCurrentLimitAsync(5, CancellationToken.None));
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
     public async Task WhenCurrentIsSet_ThenItIsSentAndTheStatusIsRead()
     {
         // Arrange

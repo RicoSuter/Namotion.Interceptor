@@ -428,6 +428,11 @@ public partial class WallboxCharger : BackgroundService,
     public Task UnlockAsync(CancellationToken cancellationToken) =>
         SendCommandAsync((client, serialNumber) => client.UnlockAsync(serialNumber, cancellationToken), cancellationToken);
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// The current is checked first: a current that is out of range or not a whole number of amperes throws
+    /// <see cref="ArgumentOutOfRangeException"/> also while the charger takes no command.
+    /// </remarks>
     public async Task SetChargingCurrentLimitAsync(decimal amperes, CancellationToken cancellationToken)
     {
         var maximumLimit = MaximumChargingCurrentLimit ?? FallbackMaximumChargingCurrentLimit;
