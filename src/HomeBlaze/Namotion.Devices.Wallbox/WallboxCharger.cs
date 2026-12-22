@@ -918,10 +918,4 @@ public partial class WallboxCharger : BackgroundService,
         catch (SemaphoreFullException) { }
         return Task.CompletedTask;
     }
-
-    public override void Dispose()
-    {
-        _configChangedSignal.Dispose();
-        base.Dispose();
-    }
 }
