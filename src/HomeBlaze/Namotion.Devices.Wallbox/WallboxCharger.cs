@@ -547,8 +547,8 @@ public partial class WallboxCharger : BackgroundService,
             }
             catch (Exception exception)
             {
+                // The poll or the polling loop has queued the failure.
                 _logger.LogError(exception, "Wallbox {SerialNumber} connection failed", SerialNumber);
-                PostFailure(exception.Message);
 
                 await Task.Delay(RetryInterval, stoppingToken);
             }
@@ -563,12 +563,13 @@ public partial class WallboxCharger : BackgroundService,
         StatusMessage = message;
     });
 
-    private void PostFailure(string message) => _stateWrites.Post(() =>
+    // A state write.
+    private void WriteFailure(string message)
     {
         IsConnected = false;
         Status = ServiceStatus.Error;
         StatusMessage = message;
-    });
+    }
 
     private async Task RunPollingLoopAsync(CancellationToken stoppingToken)
     {
@@ -584,8 +585,8 @@ public partial class WallboxCharger : BackgroundService,
             }
             catch (Exception exception)
             {
+                // The poll has queued its failure itself.
                 _logger.LogWarning(exception, "Wallbox {SerialNumber} poll failed", SerialNumber);
-                PostFailure(exception.Message);
                 return;
             }
 
@@ -607,6 +608,11 @@ public partial class WallboxCharger : BackgroundService,
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 break;
+            }
+            catch (Exception exception)
+            {
+                _stateWrites.Post(() => WriteFailure(exception.Message));
+                throw;
             }
         }
     }
@@ -753,7 +759,8 @@ public partial class WallboxCharger : BackgroundService,
         _ => 6
     };
 
-    // Returns once the status is applied, or dropped because the serial number changed, and throws when applying it failed.
+    // Returns once the status is applied, or dropped because the serial number changed, and throws when reading or applying it failed, after it
+    // has queued the failure.
     internal async Task PollAsync(CancellationToken cancellationToken)
     {
         if (_client is not { } client)
@@ -763,13 +770,28 @@ public partial class WallboxCharger : BackgroundService,
 
         var serialNumber = string.Empty;
         var applied = new TaskCompletionSource<ChargerStatusResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        await RunRequestAsync(async () =>
+        try
         {
-            var charger = _configuredCharger;
-            serialNumber = charger.SerialNumber;
-            await ReadStatusAsync(client, charger, applied, cancellationToken);
-        }, cancellationToken);
-        _stateWrites.Drain();
+            await RunRequestAsync(async () =>
+            {
+                var charger = _configuredCharger;
+                serialNumber = charger.SerialNumber;
+                try
+                {
+                    await ReadStatusAsync(client, charger, applied, cancellationToken);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    // Under the lock, so that the status of a command that runs after this poll is applied after the failure.
+                    _stateWrites.Enqueue(() => WriteFailure(exception.Message));
+                    throw;
+                }
+            }, cancellationToken);
+        }
+        finally
+        {
+            _stateWrites.Drain();
+        }
 
         // Another thread can be applying the writes, and the caller expects to see the status.
         ChargerStatusResponse? status;
@@ -828,6 +850,10 @@ public partial class WallboxCharger : BackgroundService,
             {
                 // Values partly from this status and partly from the former one must not be shown as a status of this charger.
                 ClearValues();
+                if (applied is not null)
+                {
+                    WriteFailure(exception.Message);
+                }
             }
             finally
             {

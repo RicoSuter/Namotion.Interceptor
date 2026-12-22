@@ -26,4 +26,9 @@ internal sealed class PendingAnswer
     /// Answers every request received so far and later ones.
     /// </summary>
     public void Set(string body) => _answer.SetResult(body);
+
+    /// <summary>
+    /// Fails every request received so far and later ones.
+    /// </summary>
+    public void Fail(Exception exception) => _answer.SetException(exception);
 }

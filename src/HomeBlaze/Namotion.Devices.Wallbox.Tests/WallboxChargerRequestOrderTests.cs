@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using HomeBlaze.Abstractions;
 using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Namotion.Interceptor.Testing;
@@ -35,6 +36,38 @@ public class WallboxChargerRequestOrderTests
         // Assert
         Assert.Equal(["GET"], requestsDuringPoll);
         Assert.Equal(3, GetRequests(handler).Length);
+    }
+
+    [Fact]
+    public async Task WhenAPollFailsWhileACommandWaits_ThenTheFailureIsAppliedBeforeTheStatusOfTheCommand()
+    {
+        // Arrange
+        var pollStatus = new PendingAnswer();
+        var statusReads = 0;
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() =>
+            Interlocked.Increment(ref statusReads) == 1 ? pollStatus.RequestAsync() : Task.FromResult("""{"status_id":182}"""));
+        var connectionChanges = new ConcurrentQueue<bool>();
+        charger.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(WallboxCharger.IsConnected))
+            {
+                connectionChanges.Enqueue(charger.IsConnected);
+            }
+        };
+        var poll = charger.PollAsync(CancellationToken.None);
+        await pollStatus.Requested.WaitAsync(TestTimeouts.Default);
+        var sending = charger.PauseChargingAsync(CancellationToken.None);
+
+        // Act
+        pollStatus.Fail(new HttpRequestException("No route to host."));
+        var pollException = await Record.ExceptionAsync(() => poll.WaitAsync(TestTimeouts.Default));
+        await sending.WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.ChargerStatus == WallboxChargerStatus.Paused);
+
+        // Assert
+        Assert.IsType<HttpRequestException>(pollException);
+        Assert.Equal([false, true], connectionChanges);
+        Assert.Equal((true, ServiceStatus.Error, null), (charger.IsConnected, charger.Status, charger.StatusMessage));
     }
 
     [Fact]
