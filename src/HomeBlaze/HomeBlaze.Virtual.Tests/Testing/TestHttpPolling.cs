@@ -54,7 +54,7 @@ internal sealed class TestHttpPolling : IDisposable
     /// <summary>How long the loops wait after each read, in the order in which they began to wait.</summary>
     public IReadOnlyList<TimeSpan> Delays => _time.ReadDelays;
 
-    /// <summary>Asserts that the condition does not become true within a short time, which bounds only checks that something does not happen.</summary>
+    /// <summary>Asserts that the condition stays false for a short time; only for checks that something does not happen.</summary>
     public static Task AssertStaysFalseAsync(Func<bool> condition) => Assert.ThrowsAsync<TimeoutException>(
         () => AsyncTestHelpers.WaitUntilAsync(condition, TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(5)));
 
