@@ -507,6 +507,30 @@ public class NavigationTreeBuilderTests
     }
 
     [Fact]
+    public void WhenTheOnlySidebarPageIsBelowAChildWithoutAPath_ThenTheFolderStillHasSidebarPages()
+    {
+        // Arrange
+        var start = CreateFolder(new());
+        var end = CreateFolder(new());
+
+        // Connected before the root holds them, so that each is the first parent of the other. Start gains a path
+        // through the root later, but a path of End or its page leads through the first parent of Start, which is End.
+        start.Children = new() { ["End"] = end };
+        end.Children = new() { ["Start"] = start, ["P.md"] = new NavigationTestPage(_context) };
+        var root = CreateFolder(new() { ["Start"] = start });
+
+        // Act
+        var tree = Build(root);
+
+        // Assert
+        var node = Assert.Single(tree.Items);
+        Assert.Equal("/Start", node.Item.Path);
+        Assert.True(node.Item.IsFolder);
+        Assert.True(node.Children.IsEmpty);
+        Assert.True(node.Item.HasNavigationBarPages);
+    }
+
+    [Fact]
     public void WhenADeviceSubtreeIsDeep_ThenBuildDoesNotOverflowTheStack()
     {
         // Arrange
