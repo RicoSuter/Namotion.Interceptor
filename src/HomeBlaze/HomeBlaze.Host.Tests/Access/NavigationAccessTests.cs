@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.ComponentModel;
 using Bunit;
 using HomeBlaze.Authorization;
@@ -7,6 +8,7 @@ using HomeBlaze.Host.Services.Navigation;
 using HomeBlaze.Host.TimeZones;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Clients;
+using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Blazor.Tests;
 using HomeBlaze.Storage.Files;
 using Microsoft.AspNetCore.Components;
@@ -30,6 +32,21 @@ public partial class NavigationAccessFolder
     public partial Dictionary<string, IInterceptorSubject> Children { get; set; }
 
     public NavigationAccessFolder() => Children = [];
+}
+
+/// <summary>A folder whose child order throws while <see cref="IsFailing"/> is set, which fails every build of the navigation.</summary>
+[InterceptorSubject]
+public partial class NavigationAccessFailingFolder : IMetadataContainer
+{
+    [InlinePaths]
+    public partial Dictionary<string, IInterceptorSubject> Children { get; set; }
+
+    public bool IsFailing { get; set; }
+
+    public ImmutableArray<string> ChildOrder
+        => IsFailing ? throw new InvalidOperationException("The child order cannot be read.") : [];
+
+    public NavigationAccessFailingFolder() => Children = [];
 }
 
 /// <summary>A subject that holds another one and that the navigation does not walk.</summary>
@@ -123,6 +140,24 @@ public sealed class NavigationAccessTests : BrowserTestContext
         Permissions.RaiseChanged();
     }
 
+    // The viewer reads everything but what is below /Archive, decided from the graph as in the application.
+    private AuthorizationService UseRoleWithoutArchive()
+    {
+        var context = ((IInterceptorSubject)_graph.Storage).Context;
+        var service = new AuthorizationService(context, () => _graph.Storage);
+        new Authorization.Authorization(context).ReplaceRoles(
+        [
+            new AuthorizationRole
+            {
+                Name = "no-archive",
+                Includes = [BuiltInRoles.ReaderName],
+                Deny = [new PermissionRule { Paths = ["Archive/**"], Actions = [PermissionAction.Read] }]
+            }
+        ]);
+        Services.AddSingleton<IUserPermissions>(PrincipalPermissions.Create(service, ["no-archive"], PrincipalKind.Person, isAdministrator: false));
+        return service;
+    }
+
     [Fact]
     public async Task WhenPagesAreNotReadable_ThenTheMenuShowsNeitherThemNorTheFoldersThatHoldOnlyThem()
     {
@@ -169,6 +204,23 @@ public sealed class NavigationAccessTests : BrowserTestContext
     }
 
     [Fact]
+    public async Task WhenAPageBecomesUnreadableWhileItsFolderIsCollapsed_ThenTheExpandedFolderDoesNotShowIt()
+    {
+        // Arrange
+        var menu = RenderMenu();
+        Assert.Contains("Mixed", ShownTextAndAttributes(menu), StringComparison.Ordinal);
+
+        // Act
+        HideSecrets();
+        await ExpandAsync(menu, "Mixed");
+
+        // Assert
+        var shown = ShownTextAndAttributes(menu);
+        Assert.Contains("open", shown, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("secret", shown, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void WhenThePermissionsChangeInAnOpenTab_ThenTheTopBarAndItsMenuFollowInBothDirections()
     {
         // Arrange
@@ -212,18 +264,7 @@ public sealed class NavigationAccessTests : BrowserTestContext
     public void WhenOnlyWhatTheRolesMatchChangesInTheGraph_ThenTheMenuOfAnOpenTabFollows()
     {
         // Arrange: the page becomes unreadable by a place that the navigation does not show, so the shared tree stays.
-        var context = ((IInterceptorSubject)_graph.Storage).Context;
-        using var service = new AuthorizationService(context, () => _graph.Storage);
-        new Authorization.Authorization(context).ReplaceRoles(
-        [
-            new AuthorizationRole
-            {
-                Name = "no-archive",
-                Includes = [BuiltInRoles.ReaderName],
-                Deny = [new PermissionRule { Paths = ["Archive/**"], Actions = [PermissionAction.Read] }]
-            }
-        ]);
-        Services.AddSingleton<IUserPermissions>(PrincipalPermissions.Create(service, ["no-archive"], PrincipalKind.Person, isAdministrator: false));
+        using var service = UseRoleWithoutArchive();
         _graph.Storage.Children = new Dictionary<string, IInterceptorSubject> { ["open.md"] = _open, ["secret.md"] = _secret };
         var menu = RenderMenu();
         Assert.Contains("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal);
@@ -238,6 +279,33 @@ public sealed class NavigationAccessTests : BrowserTestContext
 
         _graph.Storage.Children = new Dictionary<string, IInterceptorSubject> { ["open.md"] = _open, ["secret.md"] = _secret };
         menu.WaitForAssertion(() => Assert.Contains("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void WhenBuildsKeepFailingAndAPageBecomesUnreadable_ThenTheMenuOfAnOpenTabStillDropsIt()
+    {
+        // Arrange
+        using var service = UseRoleWithoutArchive();
+        var failing = new NavigationAccessFailingFolder { Children = new() { ["open.md"] = _open } };
+        _graph.Storage.Children = new Dictionary<string, IInterceptorSubject>
+        {
+            ["Failing"] = failing, ["open.md"] = _open, ["secret.md"] = _secret
+        };
+        var menu = RenderMenu();
+        Assert.Contains("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal);
+
+        // Act: no build succeeds from here on.
+        failing.IsFailing = true;
+        _graph.Storage.Children = new Dictionary<string, IInterceptorSubject>(_graph.Storage.Children)
+        {
+            ["Added"] = new NavigationAccessFolder { Children = new() { ["open.md"] = _open } },
+            ["Archive"] = new NavigationAccessHiddenHolder { Content = _secret }
+        };
+
+        // Assert: the last tree stays, without the page.
+        menu.WaitForAssertion(() => Assert.DoesNotContain("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal));
+        Assert.Contains("open.md", ShownTextAndAttributes(menu), StringComparison.Ordinal);
+        Assert.DoesNotContain("Added", ShownTextAndAttributes(menu), StringComparison.Ordinal);
     }
 
     [Fact]

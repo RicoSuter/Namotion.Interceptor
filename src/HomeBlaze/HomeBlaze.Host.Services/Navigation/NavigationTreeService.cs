@@ -172,8 +172,8 @@ public sealed partial class NavigationTreeService : IDisposable
 
     /// <summary>
     /// Makes a render that calls this, and <see cref="GetTree"/>, render again after every build, also after one that
-    /// publishes no tree. A build follows every change of the structure of the graph, on which what a viewer may read
-    /// depends as well.
+    /// publishes no tree and after one that throws, which leaves the last tree to filter. A build follows every change of
+    /// the structure of the graph, on which what a viewer may read depends as well.
     /// </summary>
     internal void TrackBuilds() => _ = _holder.UnpublishedBuildNumber;
 
@@ -272,12 +272,12 @@ public sealed partial class NavigationTreeService : IDisposable
         var isTorn = false;
         var isPublished = false;
         var isWalked = false;
+        Interlocked.Increment(ref _buildCount);
         try
         {
             var registry = _root!.Context.TryGetService<ISubjectRegistry>();
             var structureVersion = registry?.StructureVersion ?? 0;
             var structureBuildCount = _builder.StructureBuildCount;
-            Interlocked.Increment(ref _buildCount);
 
             NavigationTree tree;
             using (ReadPropertyRecorder.RecordOnCurrentThread(_follower))
@@ -322,6 +322,7 @@ public sealed partial class NavigationTreeService : IDisposable
         {
             failure = exception;
             _isBuildRequired = true;
+            NotifyOfFailedBuild();
         }
 
         _lastBuildEndTicks = GetNowTicks();
@@ -350,6 +351,21 @@ public sealed partial class NavigationTreeService : IDisposable
                 TimeSpan.FromTicks(Math.Max(GetGapTicks(), _backOffTicks)));
 
             Schedule(_lastBuildEndTicks);
+        }
+    }
+
+    // Under the build lock. The change that started the build can have made a page unreadable, so readers filter the last
+    // tree again although it stays.
+    private void NotifyOfFailedBuild()
+    {
+        try
+        {
+            _holder.UnpublishedBuildNumber = _buildCount;
+        }
+        catch (Exception exception)
+        {
+            // Publishing may be what threw. The build is retried, which notifies the readers again.
+            _logger.LogWarning(exception, "The readers of the navigation tree could not be told of a failed build.");
         }
     }
 
