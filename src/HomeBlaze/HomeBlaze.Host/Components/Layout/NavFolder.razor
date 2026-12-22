@@ -49,6 +49,12 @@
                 _expanded = true;
             }
         }
+
+        // The first render follows the first call of this without asking ShouldRender.
+        if (_renderedNode is null)
+        {
+            RecordRendered();
+        }
     }
 
     // Blazor sets an object parameter again on every render of the parent. Nodes are immutable, so the same node,
@@ -62,10 +68,15 @@
             return false;
         }
 
+        RecordRendered();
+        return true;
+    }
+
+    private void RecordRendered()
+    {
         _renderedNode = Node;
         _renderedCurrentPath = CurrentPath;
         _renderedExpanded = _expanded;
-        return true;
     }
 
     private bool IsCurrentPageInFolder()

@@ -1,15 +1,13 @@
 @using HomeBlaze.Components.Abstractions.Pages
-@using Microsoft.Extensions.Logging
 
 @inject NavigationTreeService NavigationTreeService
 @inject NavigationManager NavigationManager
-@inject ILogger<NavMenu> Logger
 
 @implements IDisposable
 
 @{
     // Read by this component's own render, not inside the content of MudNavMenu, so that a new tree renders it again.
-    var tree = GetTree();
+    var tree = Root is null ? NavigationTree.Empty : NavigationTreeService.GetTree(Root);
 }
 
 <MudNavMenu>
@@ -46,7 +44,6 @@
     [Parameter]
     public IInterceptorSubject? Root { get; set; }
 
-    private NavigationTree _tree = NavigationTree.Empty;
     private string _currentPath = string.Empty;
 
     protected override void OnInitialized()
@@ -64,24 +61,6 @@
     private void UpdateCurrentPath()
     {
         _currentPath = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
-    }
-
-    private NavigationTree GetTree()
-    {
-        if (Root == null)
-            return NavigationTree.Empty;
-
-        try
-        {
-            _tree = NavigationTreeService.GetTree(Root);
-        }
-        catch (Exception exception)
-        {
-            // An exception escaping the render would end the circuit, so the previous tree stays.
-            Logger.LogWarning(exception, "Error getting the navigation tree");
-        }
-
-        return _tree;
     }
 
     public void Dispose()

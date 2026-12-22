@@ -1,15 +1,16 @@
 @using System.Collections.Immutable
 @using HomeBlaze.Components.Abstractions.Pages
-@using Microsoft.Extensions.Logging
 
 @inject NavigationTreeService NavigationTreeService
 @inject NavigationManager NavigationManager
-@inject ILogger<AppBarItems> Logger
 
 @implements IDisposable
 
 @{
     var items = GetItems();
+    _renderedItems = items;
+    _renderedUri = NavigationManager.Uri;
+    _renderedIsDarkMode = IsDarkMode;
 }
 
 @foreach (var item in items.Where(item => item.Alignment == AppBarAlignment.Left))
@@ -37,7 +38,9 @@
     [Parameter]
     public EventCallback OnToggleDarkMode { get; set; }
 
-    private ImmutableArray<NavigationItem> _items = [];
+    private ImmutableArray<NavigationItem> _renderedItems;
+    private string? _renderedUri;
+    private bool _renderedIsDarkMode;
 
     protected override void OnInitialized()
     {
@@ -49,24 +52,13 @@
         InvokeAsync(StateHasChanged);
     }
 
-    private ImmutableArray<NavigationItem> GetItems()
-    {
-        if (Root == null)
-            return [];
+    // A new tree renders this again because the render read it, also when the tree's top bar items are the same
+    // instance, which show the same.
+    protected override bool ShouldRender() =>
+        GetItems() != _renderedItems || NavigationManager.Uri != _renderedUri || IsDarkMode != _renderedIsDarkMode;
 
-        try
-        {
-            _items = NavigationTreeService.GetTree(Root).AppBarItems;
-        }
-        catch (Exception exception)
-        {
-            // An exception escaping the render would end the circuit or fail the prerendering, also of the error
-            // page, so the previous items stay.
-            Logger.LogWarning(exception, "Error getting the top bar items");
-        }
-
-        return _items;
-    }
+    private ImmutableArray<NavigationItem> GetItems() =>
+        Root is null ? ImmutableArray<NavigationItem>.Empty : NavigationTreeService.GetTree(Root).AppBarItems;
 
     private bool IsActive(NavigationItem item) =>
         item.IsPageUrlOf(NavigationManager.ToBaseRelativePath(NavigationManager.Uri));
