@@ -315,8 +315,8 @@ public partial class WallboxCharger : BackgroundService,
 
     private Task RunRequestAsync(Func<Task> request, CancellationToken cancellationToken)
     {
-        // Here and not on the thread pool, so that the requests run in the order of the calls. Only this wait is canceled and not the start on
-        // the thread pool, which has to release the lock.
+        // Here and not on the thread pool, so that the requests run in the order of the calls: SemaphoreSlim serves the waiters of WaitAsync first
+        // in, first out. Only this wait is canceled and not the start on the thread pool, which has to release the lock.
         var entering = _requestLock.WaitAsync(cancellationToken);
         return Task.Run(async () =>
         {
@@ -610,7 +610,8 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
-    // Applies a status that no request has read, as a state write: on this thread, unless another thread is applying the state writes.
+    // For tests only. Applies a status that no request has read, as a state write: on this thread, unless another thread is applying the state
+    // writes. It skips the check of the generation, because no request took a charger whose serial number could have changed since.
     internal void PostStatus(ChargerStatusResponse? status) => _stateWrites.Post(() => ApplyStatus(status));
 
     // Null means that there is no status, as before the first one: every value is then unknown and the charger is not connected.
