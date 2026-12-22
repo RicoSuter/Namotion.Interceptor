@@ -8,9 +8,6 @@
 
 @{
     var items = GetItems();
-    _renderedItems = items;
-    _renderedUri = NavigationManager.Uri;
-    _renderedIsDarkMode = IsDarkMode;
 }
 
 @foreach (var item in items.Where(item => item.Alignment == AppBarAlignment.Left))
@@ -38,10 +35,6 @@
     [Parameter]
     public EventCallback OnToggleDarkMode { get; set; }
 
-    private ImmutableArray<NavigationItem> _renderedItems;
-    private string? _renderedUri;
-    private bool _renderedIsDarkMode;
-
     protected override void OnInitialized()
     {
         NavigationManager.LocationChanged += OnLocationChanged;
@@ -51,11 +44,6 @@
     {
         InvokeAsync(StateHasChanged);
     }
-
-    // A new tree renders this again because the render read it, also when the tree's top bar items are the same
-    // instance, which show the same.
-    protected override bool ShouldRender() =>
-        GetItems() != _renderedItems || NavigationManager.Uri != _renderedUri || IsDarkMode != _renderedIsDarkMode;
 
     private ImmutableArray<NavigationItem> GetItems() =>
         Root is null ? ImmutableArray<NavigationItem>.Empty : NavigationTreeService.GetTree(Root).AppBarItems;
