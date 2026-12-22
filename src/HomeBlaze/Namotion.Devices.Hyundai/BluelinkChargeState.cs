@@ -40,29 +40,36 @@ public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargi
     [State(IsDiscrete = true, Position = 2)] public partial bool? IsPluggedIn { get; internal set; }
     [Category("")]
     [State(IsDiscrete = true, Position = 3)] public partial bool? IsCharging { get; internal set; }
-    [Category("")]
-    [State(Unit = StateUnit.Watt, Position = 4)] public partial decimal? ChargingPower { get; internal set; }
-
-    /// <summary>The charge limit for AC charging.</summary>
-    [Category("")]
-    [State(Unit = StateUnit.Percent, Position = 5)] public partial decimal? ChargeLimit { get; internal set; }
-
-    /// <summary>The charge limit for DC fast charging.</summary>
-    [State(Unit = StateUnit.Percent, Position = 6)] public partial decimal? FastChargeLimit { get; internal set; }
-
-    [Category("")]
-    [State(Position = 7)] public partial TimeSpan? RemainingChargingTime { get; internal set; }
-    [Category("")]
-    [State(Unit = StateUnit.Kilometer, Position = 8)] public partial decimal? Range { get; internal set; }
 
     /// <summary>Not reported by the Bluelink API; always null.</summary>
     [Derived]
     [Category("")]
-    [State(Unit = StateUnit.Watt, Position = 9)]
+    [State(IsDiscrete = true, Position = 4)]
+    public bool? IsWaitingForPower => null;
+
+    [Category("")]
+    [State(Unit = StateUnit.Watt, Position = 5)] public partial decimal? ChargingPower { get; internal set; }
+
+    /// <summary>The charge limit for AC charging.</summary>
+    [Category("")]
+    [State(Unit = StateUnit.Percent, Position = 6)] public partial decimal? ChargeLimit { get; internal set; }
+
+    /// <summary>The charge limit for DC fast charging.</summary>
+    [State(Unit = StateUnit.Percent, Position = 7)] public partial decimal? FastChargeLimit { get; internal set; }
+
+    [Category("")]
+    [State(Position = 8)] public partial TimeSpan? RemainingChargingTime { get; internal set; }
+    [Category("")]
+    [State(Unit = StateUnit.Kilometer, Position = 9)] public partial decimal? Range { get; internal set; }
+
+    /// <summary>Not reported by the Bluelink API; always null.</summary>
+    [Derived]
+    [Category("")]
+    [State(Unit = StateUnit.Watt, Position = 10)]
     public decimal? MaximumChargingPower => null;
 
     /// <summary>The measurement time of the latest status that carried the battery level; see <see cref="IVehicleChargingState"/>.</summary>
-    [State(Position = 10)] public partial DateTimeOffset? LastUpdated { get; internal set; }
+    [State(Position = 11)] public partial DateTimeOffset? LastUpdated { get; internal set; }
 
     [Derived]
     [PropertyAttribute("StartCharging", KnownAttributes.IsEnabled)]

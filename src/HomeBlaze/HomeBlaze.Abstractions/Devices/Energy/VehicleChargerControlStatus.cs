@@ -12,9 +12,6 @@ public enum VehicleChargerControlStatus
     /// <summary>The charger follows commands.</summary>
     Available,
 
-    /// <summary>The charger follows commands, but the installation has no power left for it, for example because other chargers use it.</summary>
-    WaitingForPower,
-
     /// <summary>
     /// The charger decides itself when or how much it charges, for example with its own solar mode or a schedule, and commands would interfere.
     /// </summary>

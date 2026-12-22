@@ -85,7 +85,7 @@ namespace Namotion.Devices.Wallbox
         [HomeBlaze.Abstractions.Attributes.State(Position=14)]
         [System.ComponentModel.Category("Energy")]
         public decimal? EnergyPrice { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=23)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=24)]
         public string? HardwareRevision { get; }
         public string? IconColor { get; }
         [Namotion.Interceptor.Attributes.Derived]
@@ -105,11 +105,14 @@ namespace Namotion.Devices.Wallbox
         public bool? IsPaused { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=2)]
         public bool? IsPluggedIn { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=20)]
+        [System.ComponentModel.Category("Charging")]
+        public bool? IsWaitingForPower { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=33)]
         public System.DateTimeOffset? LastUpdated { get; }
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Lock", "IsEnabled")]
         public bool Lock_IsEnabled { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=20)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=21)]
         [Namotion.Interceptor.Attributes.Derived]
         public string Manufacturer { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=7, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
@@ -122,7 +125,7 @@ namespace Namotion.Devices.Wallbox
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Charging")]
         public decimal? MinimumChargingCurrentLimit { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=21)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=22)]
         public string? Model { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string Name { get; set; }
@@ -135,7 +138,7 @@ namespace Namotion.Devices.Wallbox
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Energy")]
         public decimal? Power { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=22)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=23)]
         public string? ProductCode { get; }
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("ResumeCharging", "IsEnabled")]
         public bool ResumeCharging_IsEnabled { get; }

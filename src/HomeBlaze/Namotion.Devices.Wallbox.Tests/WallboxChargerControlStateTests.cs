@@ -6,8 +6,8 @@ using Xunit;
 namespace Namotion.Devices.Wallbox.Tests;
 
 /// <summary>
-/// The states that a charger computes from the complete status: whether it is paused and follows commands, which operations are enabled and
-/// the color of its icon.
+/// The states that a charger computes from the complete status: whether it is paused, follows commands and waits for power, which operations
+/// are enabled and the color of its icon.
 /// </summary>
 public class WallboxChargerControlStateTests
 {
@@ -29,7 +29,7 @@ public class WallboxChargerControlStateTests
         Assert.IsType<HttpRequestException>(exception);
         Assert.Equal((true, VehicleChargerControlStatus.Available, true, true), before);
         Assert.Equal((WallboxChargerStatus.Paused, "Warning"), (charger.ChargerStatus, charger.IconColor));
-        Assert.Equal((null, null), (charger.IsPaused, charger.ControlStatus));
+        Assert.Equal((null, null, null), (charger.IsPaused, charger.ControlStatus, charger.IsWaitingForPower));
         Assert.Equal(
             (false, false, false, false),
             (charger.Lock_IsEnabled, charger.Unlock_IsEnabled, charger.PauseCharging_IsEnabled, charger.ResumeCharging_IsEnabled));
@@ -47,8 +47,8 @@ public class WallboxChargerControlStateTests
     [InlineData(177, false, VehicleChargerControlStatus.SelfControlled)]
     [InlineData(182, true, VehicleChargerControlStatus.Available)]
     [InlineData(180, false, VehicleChargerControlStatus.Available)]
-    [InlineData(183, false, VehicleChargerControlStatus.WaitingForPower)]
-    [InlineData(185, false, VehicleChargerControlStatus.WaitingForPower)]
+    [InlineData(183, false, VehicleChargerControlStatus.Available)]
+    [InlineData(185, false, VehicleChargerControlStatus.Available)]
     [InlineData(187, false, VehicleChargerControlStatus.Error)]
     [InlineData(188, false, VehicleChargerControlStatus.Error)]
     [InlineData(189, false, VehicleChargerControlStatus.SelfControlled)]
@@ -63,6 +63,45 @@ public class WallboxChargerControlStateTests
 
         // Assert
         Assert.Equal((isPaused, expected), (charger.IsPaused, charger.ControlStatus));
+    }
+
+    [Theory]
+    [InlineData(183, true)]
+    [InlineData(184, true)]
+    [InlineData(185, true)]
+    [InlineData(186, true)]
+    [InlineData(161, false)]
+    [InlineData(165, false)]
+    [InlineData(182, false)]
+    [InlineData(189, false)]
+    [InlineData(194, false)]
+    [InlineData(14, false)]
+    [InlineData(0, null)]
+    [InlineData(999, null)]
+    public void WhenAStatusIsReported_ThenTheVehicleWaitsForPowerOnlyInTheQueueOfPowerSharingOrPowerBoost(int statusId, bool? expected)
+    {
+        // Arrange
+        var charger = TestCharger.CreateWithoutCloud();
+
+        // Act
+        charger.ApplyStatus(new ChargerStatusResponse { StatusId = statusId });
+
+        // Assert
+        Assert.Equal(expected, charger.IsWaitingForPower);
+    }
+
+    [Fact]
+    public void WhenNoStatusIsApplied_ThenWhetherTheVehicleWaitsForPowerIsUnknown()
+    {
+        // Arrange
+        var charger = TestCharger.CreateWithoutCloud();
+        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 183 });
+
+        // Act
+        charger.ApplyStatus(null);
+
+        // Assert
+        Assert.Null(charger.IsWaitingForPower);
     }
 
     [Theory]
@@ -223,6 +262,7 @@ public class WallboxChargerControlStateTests
     {
         [nameof(WallboxCharger.ControlStatus)] = charger.ControlStatus,
         [nameof(WallboxCharger.IsPaused)] = charger.IsPaused,
+        [nameof(WallboxCharger.IsWaitingForPower)] = charger.IsWaitingForPower,
         [nameof(WallboxCharger.IconColor)] = charger.IconColor,
         [nameof(WallboxCharger.Lock_IsEnabled)] = charger.Lock_IsEnabled,
         [nameof(WallboxCharger.Unlock_IsEnabled)] = charger.Unlock_IsEnabled,

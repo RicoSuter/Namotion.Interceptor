@@ -179,19 +179,23 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Charging")]
     public partial VehicleChargerControlStatus? ControlStatus { get; internal set; }
 
+    [State(IsDiscrete = true, Position = 20)]
+    [Category("Charging")]
+    public partial bool? IsWaitingForPower { get; internal set; }
+
     // IDeviceInfo
 
     [Derived]
-    [State(Position = 20)]
+    [State(Position = 21)]
     public string Manufacturer => "Wallbox";
 
-    [State(Position = 21)]
+    [State(Position = 22)]
     public partial string? Model { get; internal set; }
 
-    [State(Position = 22)]
+    [State(Position = 23)]
     public partial string? ProductCode { get; internal set; }
 
-    [State(Position = 23)]
+    [State(Position = 24)]
     public partial string? HardwareRevision { get; internal set; }
 
     // ISoftwareState
@@ -285,6 +289,7 @@ public partial class WallboxCharger : BackgroundService,
         IsLocked = null;
         IsPaused = null;
         ControlStatus = null;
+        IsWaitingForPower = null;
         IconColor = null;
         Lock_IsEnabled = false;
         Unlock_IsEnabled = false;
@@ -713,9 +718,14 @@ public partial class WallboxCharger : BackgroundService,
             _ when isLocked == true => VehicleChargerControlStatus.Locked,
             WallboxChargerStatus.Scheduled or WallboxChargerStatus.WaitingInQueueByEcoSmart => VehicleChargerControlStatus.SelfControlled,
             _ when isEcoSmartEnabled == true => VehicleChargerControlStatus.SelfControlled,
-            WallboxChargerStatus.WaitingInQueueByPowerSharing or WallboxChargerStatus.WaitingInQueueByPowerBoost =>
-                VehicleChargerControlStatus.WaitingForPower,
             _ => VehicleChargerControlStatus.Available
+        };
+
+        IsWaitingForPower = !isConnected ? null : status switch
+        {
+            WallboxChargerStatus.Unknown => null,
+            WallboxChargerStatus.WaitingInQueueByPowerSharing or WallboxChargerStatus.WaitingInQueueByPowerBoost => true,
+            _ => false
         };
 
         IconColor = isCharging == true ? "Success" : isPluggedIn == true ? "Warning" : null;

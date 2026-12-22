@@ -145,9 +145,20 @@ public partial class TeslaChargeState : IVehicleChargingState, ILastUpdatedProvi
         _ => false
     };
 
+    /// <summary>Whether the vehicle is plugged in but the charger gives it no power, from the charging state.</summary>
+    [Derived]
+    [Category("")]
+    [State(IsDiscrete = true, Position = 50)]
+    public bool? IsWaitingForPower => ChargingState switch
+    {
+        null or TeslaChargingState.Unknown => null,
+        TeslaChargingState.NoPower => true,
+        _ => false
+    };
+
     /// <summary>The usable battery capacity, estimated from the energy and the ideal range added while charging.</summary>
     [Derived]
-    [State(Unit = StateUnit.WattHour, IsEstimated = true, Position = 50)]
+    [State(Unit = StateUnit.WattHour, IsEstimated = true, Position = 51)]
     public decimal? EstimatedBatteryCapacity => GetEstimatedBatteryCapacity();
 
     /// <summary>
@@ -156,11 +167,11 @@ public partial class TeslaChargeState : IVehicleChargingState, ILastUpdatedProvi
     /// </summary>
     [Derived]
     [Category("")]
-    [State(Unit = StateUnit.Watt, Position = 51)]
+    [State(Unit = StateUnit.Watt, Position = 52)]
     public decimal? MaximumChargingPower => ChargerVoltage * GetMaximumChargingCurrent() * GetChargingPhases();
 
     /// <summary>The measurement time of the latest charge data that carried the battery level and the charging state, which the plug state comes from; see <see cref="IVehicleChargingState"/>.</summary>
-    [State(Position = 52)] public partial DateTimeOffset? LastUpdated { get; internal set; }
+    [State(Position = 53)] public partial DateTimeOffset? LastUpdated { get; internal set; }
 
     internal TeslaChargeState(ILogger logger)
     {

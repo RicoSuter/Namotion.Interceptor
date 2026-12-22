@@ -380,8 +380,8 @@ namespace HomeBlaze.Abstractions.Devices.Energy
         bool? IsBatteryLow { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Reports whether a charging cable is plugged in, whether it charges and with which" +
-        " power.")]
+    [System.ComponentModel.Description("Reports whether a charging cable is plugged in, whether it charges or waits for p" +
+        "ower, and with which power.")]
     public interface IChargingState
     {
         [HomeBlaze.Abstractions.Attributes.State(Position=330, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
@@ -393,6 +393,9 @@ namespace HomeBlaze.Abstractions.Devices.Energy
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=101)]
         [System.ComponentModel.Category("Charging")]
         bool? IsPluggedIn { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=106)]
+        [System.ComponentModel.Category("Charging")]
+        bool? IsWaitingForPower { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=331, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
         [System.ComponentModel.Category("Charging")]
         decimal? MaximumChargingPower { get; }
@@ -469,11 +472,10 @@ namespace HomeBlaze.Abstractions.Devices.Energy
     public enum VehicleChargerControlStatus
     {
         Available = 0,
-        WaitingForPower = 1,
-        SelfControlled = 2,
-        Locked = 3,
-        Updating = 4,
-        Error = 5,
+        SelfControlled = 1,
+        Locked = 2,
+        Updating = 3,
+        Error = 4,
     }
 }
 namespace HomeBlaze.Abstractions.Devices.Light

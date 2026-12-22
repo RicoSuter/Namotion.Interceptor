@@ -137,7 +137,7 @@ namespace Namotion.Devices.Tesla
         public decimal? ChargingPower { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=1)]
         public Namotion.Devices.Tesla.TeslaChargingState? ChargingState { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsEstimated=true, Position=50, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.WattHour)]
+        [HomeBlaze.Abstractions.Attributes.State(IsEstimated=true, Position=51, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.WattHour)]
         [Namotion.Interceptor.Attributes.Derived]
         public decimal? EstimatedBatteryCapacity { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsEstimated=true, Position=10, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Kilometer)]
@@ -177,11 +177,15 @@ namespace Namotion.Devices.Tesla
         public bool? IsSuperchargerSessionFromTripPlanner { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=36)]
         public bool? IsTripCharging { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=52)]
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=50)]
+        [Namotion.Interceptor.Attributes.Derived]
+        [System.ComponentModel.Category("")]
+        public bool? IsWaitingForPower { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=53)]
         public System.DateTimeOffset? LastUpdated { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=6, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         public decimal? MaximumChargeLimit { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=51, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=52, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("")]
         public decimal? MaximumChargingPower { get; }

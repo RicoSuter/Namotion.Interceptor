@@ -181,6 +181,52 @@ public class TeslaChargeStateTests
         Assert.False(charge.IsCharging);
     }
 
+    [Theory]
+    [InlineData("NoPower", true)]
+    [InlineData("Charging", false)]
+    [InlineData("Stopped", false)]
+    [InlineData("Disconnected", false)]
+    [InlineData("something new", null)]
+    [InlineData(null, null)]
+    public void WhenJsonReportsAChargingState_ThenIsWaitingForPowerIsTrueOnlyForNoPower(string? chargingState, bool? expected)
+    {
+        // Arrange
+        var charge = new TeslaChargeState(NullLogger.Instance);
+
+        // Act
+        charge.Update(new TeslaChargeStateDto { BatteryLevel = 65, ChargingState = chargingState, Timestamp = FixtureLoader.FixtureTimestamp });
+
+        // Assert
+        Assert.Equal(expected, charge.IsWaitingForPower);
+    }
+
+    [Theory]
+    [InlineData("no power", true)]
+    [InlineData("charging", false)]
+    [InlineData("stopped", false)]
+    [InlineData("unset", null)]
+    [InlineData("absent", null)]
+    public void WhenSnapshotReportsAChargingState_ThenIsWaitingForPowerIsTrueOnlyForNoPower(string chargingState, bool? expected)
+    {
+        // Arrange
+        var charge = new TeslaChargeState(NullLogger.Instance);
+        var snapshot = VehicleDataBuilder.Create(DateTimeOffset.FromUnixTimeMilliseconds(FixtureLoader.FixtureTimestamp));
+        snapshot.ChargeState.ChargingState = chargingState switch
+        {
+            "no power" => new ChargeState.Types.ChargingState { NoPower = new CarServer.Void() },
+            "charging" => new ChargeState.Types.ChargingState { Charging = new CarServer.Void() },
+            "stopped" => new ChargeState.Types.ChargingState { Stopped = new CarServer.Void() },
+            "unset" => new ChargeState.Types.ChargingState(),
+            _ => null
+        };
+
+        // Act
+        charge.Update(snapshot.ChargeState);
+
+        // Assert
+        Assert.Equal(expected, charge.IsWaitingForPower);
+    }
+
     [Fact]
     public void WhenCachedSnapshotIsNewer_ThenItUpdatesAndAbsentFieldsStay()
     {
