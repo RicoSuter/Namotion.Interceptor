@@ -75,31 +75,21 @@ public class HttpSubjectDraftTests
         Assert.Null(_subject.Sources);
     }
 
-    [Fact]
-    public void WhenAPropertyIsAddedWithOneSource_ThenItIsAJsonEntryOfThatSource()
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    public void WhenAPropertyIsAdded_ThenItIsAJsonEntryOfTheOnlySourceOrAnExpressionWithoutSources(int sourceCount, bool isJson)
     {
         // Arrange
-        var draft = CreateDraft(new Dictionary<string, HttpSource> { ["meter"] = new() { Url = "http://meter.local" } }, null);
+        var sources = Enumerable.Range(1, sourceCount).ToDictionary(number => $"source{number}", _ => new HttpSource { Url = "http://meter.local" });
+        var draft = CreateDraft(sources, null);
 
         // Act
         var entry = draft.Entries.AddProperty(null);
 
         // Assert
-        Assert.Equal(VirtualEntryKind.Json, entry.Kind);
-        Assert.Same(draft.Sources[0], entry.Source);
-    }
-
-    [Fact]
-    public void WhenAPropertyIsAddedWithoutSources_ThenItIsAnExpression()
-    {
-        // Arrange
-        var draft = CreateDraft(null, null);
-
-        // Act
-        var entry = draft.Entries.AddProperty(null);
-
-        // Assert
-        Assert.Equal(VirtualEntryKind.Expression, entry.Kind);
+        Assert.Equal(isJson ? VirtualEntryKind.Json : VirtualEntryKind.Expression, entry.Kind);
+        Assert.Same(draft.Sources.FirstOrDefault(), entry.Source);
     }
 
     [Theory]
@@ -370,11 +360,14 @@ public class HttpSubjectDraftTests
         Assert.False(found.IsItemEntry);
     }
 
-    [Fact]
-    public void WhenADictionaryIsAdded_ThenItHasTheOnlySourceAndAnItemEntry()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(0)]
+    public void WhenADictionaryIsAdded_ThenItHasTheOnlySourceAndAnItemEntry(int sourceCount)
     {
         // Arrange
-        var draft = CreateDraft(new Dictionary<string, HttpSource> { ["meter"] = new() { Url = "http://meter.local" } }, null);
+        var sources = Enumerable.Range(1, sourceCount).ToDictionary(number => $"source{number}", _ => new HttpSource { Url = "http://meter.local" });
+        var draft = CreateDraft(sources, null);
 
         // Act
         var dictionary = draft.Entries.AddDictionary(null);
@@ -385,7 +378,7 @@ public class HttpSubjectDraftTests
         Assert.Equal("Dictionary", dictionary.Name);
         Assert.Equal("Dictionary2", second.Name);
         Assert.Null(second.Parent);
-        Assert.Same(draft.Sources[0], dictionary.Source);
+        Assert.Same(draft.Sources.FirstOrDefault(), dictionary.Source);
         Assert.Equal(string.Empty, dictionary.Json);
         Assert.Equal(string.Empty, dictionary.Key);
         var item = Assert.Single(dictionary.Properties);
@@ -396,22 +389,6 @@ public class HttpSubjectDraftTests
         Assert.Equal(VirtualDataType.Number, item.DataType);
         Assert.True(item.IsState);
         Assert.Equal("Dictionary[*]/Value", item.GetPath());
-    }
-
-    [Fact]
-    public void WhenADictionaryIsAddedWithoutSources_ThenItsItemIsAJsonEntryWithoutSource()
-    {
-        // Arrange
-        var draft = CreateDraft(null, null);
-
-        // Act
-        var dictionary = draft.Entries.AddDictionary(null);
-
-        // Assert
-        Assert.Null(dictionary.Source);
-        var item = Assert.Single(dictionary.Properties);
-        Assert.Equal(VirtualEntryKind.Json, item.Kind);
-        Assert.Null(item.Source);
     }
 
     [Fact]
