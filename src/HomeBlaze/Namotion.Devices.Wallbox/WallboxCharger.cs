@@ -43,7 +43,6 @@ public partial class WallboxCharger : BackgroundService,
     // - LastUpdated is written last and cleared first, so that nobody takes old values for those of the new time.
     // - The states that combine several values, such as ControlStatus, are stored and not derived: a derived one changes with each of its
     //   inputs and can show a value of neither the former nor the new status. Every write of an input writes them again (WriteCombinedStates).
-    // - A result carries the generation of the serial number it was requested for, and is dropped when the number has changed since.
     // - Every await on the path of a caller uses ConfigureAwait(false), because the caller can block its context until the operation completes.
     // - A command does not wait for its status to be applied, because a write can wait for a lock that the observer that waits for the command
     //   holds. The drain that the command starts on the thread pool may still write after the service stopped.
@@ -53,9 +52,7 @@ public partial class WallboxCharger : BackgroundService,
     private readonly SemaphoreSlim _configChangedSignal = new(0, 1);
     private readonly SemaphoreSlim _requestLock = new(1, 1);
     private readonly StateWriteQueue _stateWrites;
-
-    // The requests read it instead of SerialNumber, which takes the lock of the subject that a caller can hold while it waits for a command.
-    private volatile ConfiguredCharger _configuredCharger = new(0, string.Empty);
+    private readonly ConfiguredChargerTracker _chargerTracker;
 
     private volatile WallboxClient? _client;
 
@@ -64,9 +61,6 @@ public partial class WallboxCharger : BackgroundService,
 
     // State writes only.
     private SessionEnergy? _sessionEnergy;
-
-    // The charger that the values come from, or null without a status. Written by the state writes only.
-    private volatile ConfiguredCharger? _answeredCharger;
 
     // Configuration
 
@@ -267,6 +261,7 @@ public partial class WallboxCharger : BackgroundService,
         _httpClientFactory = httpClientFactory;
         _logger = logger;
         _stateWrites = new StateWriteQueue(logger);
+        _chargerTracker = new ConfiguredChargerTracker(_stateWrites, ((IInterceptorSubject)this).SyncRoot);
 
         Name = string.Empty;
         Email = string.Empty;
@@ -336,12 +331,12 @@ public partial class WallboxCharger : BackgroundService,
     private async Task SendCommandAsync(Func<WallboxClient, string, Task> send, CancellationToken cancellationToken)
     {
         // The caller can have decided the command for the former charger a moment ago, and cannot know that the number has changed since then.
-        var charger = _configuredCharger;
-        ThrowIfNotAnswered(charger, SerialNumber);
+        var charger = _chargerTracker.Configured;
+        _chargerTracker.ThrowIfNotAnswered(charger, SerialNumber);
 
         await RunRequestAsync(async () =>
         {
-            ThrowIfNotAnswered(charger);
+            _chargerTracker.ThrowIfNotAnswered(charger);
 
             // Not refused while IsConnected is false: it stays false until the next successful poll, also when the cloud is reachable again.
             var client = _client ?? throw new InvalidOperationException("The charger is not connected.");
@@ -367,34 +362,6 @@ public partial class WallboxCharger : BackgroundService,
         }, cancellationToken).ConfigureAwait(false);
 
         _ = Task.Run(_stateWrites.Drain, CancellationToken.None);
-    }
-
-    // The charger is also compared with the configured one, because the write that clears the answered charger after a change of the serial
-    // number can still be queued. The caller thread also passes the stored number: a write of the number that failed after the number was
-    // stored has not reached OnSerialNumberChanged, and the former charger can have answered for the generation that OnSerialNumberChanging
-    // counted up before the store.
-    private void ThrowIfNotAnswered(ConfiguredCharger charger, string? storedSerialNumber = null)
-    {
-        var configured = _configuredCharger;
-        if (charger.SerialNumber != configured.SerialNumber)
-        {
-            ThrowForAnotherCharger(charger);
-        }
-
-        if (charger != configured || _answeredCharger != charger)
-        {
-            throw new InvalidOperationException($"The command was not sent, because the charger {charger.SerialNumber} has not answered yet.");
-        }
-
-        if (storedSerialNumber is not null && charger.SerialNumber != storedSerialNumber)
-        {
-            ThrowForAnotherCharger(charger);
-        }
-    }
-
-    private static void ThrowForAnotherCharger(ConfiguredCharger charger)
-    {
-        throw new InvalidOperationException($"The command was not sent, because it was for the charger {charger.SerialNumber} and another one is configured now.");
     }
 
     // IVehicleChargerController: title, icon and units of the operations come from the interfaces.
@@ -705,7 +672,7 @@ public partial class WallboxCharger : BackgroundService,
         {
             await RunRequestAsync(async () =>
             {
-                var charger = _configuredCharger;
+                var charger = _chargerTracker.Configured;
                 serialNumber = charger.SerialNumber;
                 try
                 {
@@ -764,13 +731,12 @@ public partial class WallboxCharger : BackgroundService,
         {
             // The number can have been stored after the request took the charger, by a write that then failed before OnSerialNumberChanged.
             PublishSerialNumber();
-            if (charger.Generation != _configuredCharger.Generation)
+            if (!_chargerTracker.TrySetAnswered(charger))
             {
                 applied?.SetResult(null);
                 return;
             }
 
-            _answeredCharger = charger;
             ApplyStatus(status);
             ApplyTotalConsumedEnergy();
             LastUpdated = requestedAt;
@@ -841,7 +807,7 @@ public partial class WallboxCharger : BackgroundService,
         var sessions = _sessionEnergy;
         TotalConsumedEnergy = GetTotalConsumedEnergy(
             TotalConsumedEnergy,
-            sessions?.SerialNumber == _answeredCharger?.SerialNumber ? sessions?.Energy : null,
+            sessions?.SerialNumber == _chargerTracker.Answered?.SerialNumber ? sessions?.Energy : null,
             IsPluggedIn == true ? Session.AddedEnergy ?? 0 : 0);
     }
 
@@ -854,12 +820,8 @@ public partial class WallboxCharger : BackgroundService,
             return;
         }
 
-        // Before the write, so that a command started during it, also by a change observer of the number, is refused until the new charger
-        // answers. The number stays, because an interceptor can still reject the write: the next status of that number is then answered again.
-        lock (((IInterceptorSubject)this).SyncRoot)
-        {
-            _configuredCharger = _configuredCharger with { Generation = _configuredCharger.Generation + 1 };
-        }
+        // Before the write, so that also a change observer of the number cannot send a command to the former charger.
+        _chargerTracker.CountUpBeforeSerialNumberChange();
     }
 
     partial void OnSerialNumberChanged(string newValue) => PublishSerialNumber();
@@ -867,22 +829,10 @@ public partial class WallboxCharger : BackgroundService,
     // Also called by the polls, because a write of the number that failed after the number was stored has not reached OnSerialNumberChanged.
     private void PublishSerialNumber()
     {
-        // Under the lock that the writes of the number take, and from the field instead of newValue, which was read after that lock was
-        // released, so that concurrent changes count up in turn and the last one holds the number that was written last.
-        ConfiguredCharger charger;
-        lock (((IInterceptorSubject)this).SyncRoot)
+        if (_chargerTracker.PublishSerialNumber(ref _SerialNumber) is { } charger)
         {
-            // A poll or another change has published the number already, and the new charger can have answered since.
-            if (_configuredCharger.SerialNumber == _SerialNumber)
-            {
-                return;
-            }
-
-            charger = new ConfiguredCharger(_configuredCharger.Generation + 1, _SerialNumber);
-            _configuredCharger = charger;
+            _stateWrites.Post(() => WriteSerialNumberChange(charger.Generation));
         }
-
-        _stateWrites.Post(() => WriteSerialNumberChange(charger.Generation));
     }
 
     private void WriteSerialNumberChange(long generation)
@@ -890,25 +840,20 @@ public partial class WallboxCharger : BackgroundService,
         _stateWrites.ThrowIfNotDraining();
         // Without a status there is nothing to clear, also while the constructor sets the first number before Session exists. A status that
         // was requested for the new number can have been applied before the change queued this.
-        if (_answeredCharger is not { } charger || charger.Generation >= generation)
+        if (_chargerTracker.HasAnsweredBefore(generation))
         {
-            return;
+            ClearValues();
         }
-
-        ClearValues();
     }
 
     private void ClearValues()
     {
         _stateWrites.ThrowIfNotDraining();
-        _answeredCharger = null;
+        _chargerTracker.ClearAnswered();
         LastUpdated = null;
         ApplyStatus(null);
         TotalConsumedEnergy = null;
     }
-
-    // A serial number and the count of its changes, so that a former charger differs from the same one configured again.
-    private sealed record ConfiguredCharger(long Generation, string SerialNumber);
 
     private sealed record SessionEnergy(string SerialNumber, decimal Energy);
 
