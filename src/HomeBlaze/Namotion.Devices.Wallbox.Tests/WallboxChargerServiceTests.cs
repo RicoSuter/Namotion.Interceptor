@@ -167,7 +167,7 @@ public class WallboxChargerServiceTests
         // Act
         charger.Password = string.Empty;
         await charger.ApplyConfigurationAsync(CancellationToken.None);
-        await AsyncTestHelpers.WaitUntilAsync(() => charger.Status == ServiceStatus.Stopped);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.StatusMessage?.StartsWith("Missing configuration", StringComparison.Ordinal) == true);
         var missingConfiguration = (charger.IsConnected, charger.StatusMessage, charger.ControlStatus, charger.PauseCharging_IsEnabled);
         var requestCount = handler.Requests.Count;
         var exception = await Record.ExceptionAsync(() => charger.PauseChargingAsync(CancellationToken.None));
