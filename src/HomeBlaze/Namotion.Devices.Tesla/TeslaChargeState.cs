@@ -145,7 +145,7 @@ public partial class TeslaChargeState : IVehicleChargingState, ILastUpdatedProvi
         _ => false
     };
 
-    /// <summary>Whether the vehicle is plugged in but the charger gives it no power, from the charging state.</summary>
+    /// <summary>Whether no power arrives at the plug although the vehicle is ready to charge, whatever the cause, from the charging state.</summary>
     [Derived]
     [Category("")]
     [State(IsDiscrete = true, Position = 50)]
