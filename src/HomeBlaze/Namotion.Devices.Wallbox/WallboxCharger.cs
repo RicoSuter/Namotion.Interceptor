@@ -90,9 +90,10 @@ public partial class WallboxCharger : BackgroundService,
     public partial string Password { get; set; }
 
     /// <summary>
-    /// Gets or sets the serial number of the charger. It can change only until the charger sends its first request to the cloud, such as
-    /// while the charger is loaded or set up. After that, setting another number throws an <see cref="InvalidOperationException"/> and the
-    /// number stays, so another charger is added as a new charger. Setting the same number changes nothing.
+    /// Gets or sets the serial number of the charger. It can change only until the first request of the charger to the cloud starts, such as
+    /// while the charger is loaded or set up, or while it is empty, because a charger without a number sends no request. Once that request
+    /// has started, also if it fails (for example at the sign-in), setting another number throws an <see cref="InvalidOperationException"/>
+    /// and the number stays, so another charger is added as a new charger. Setting the same number changes nothing.
     /// </summary>
     [Configuration(RecreateOnChange = true)]
     public partial string SerialNumber { get; set; }
@@ -276,7 +277,7 @@ public partial class WallboxCharger : BackgroundService,
     private const int FallbackMaximumChargingCurrentLimit = 32;
 
     internal const string SerialNumberChangeMessage =
-        "The serial number of a charger cannot change once it has sent a request; add another charger instead.";
+        "The serial number of a charger cannot change once its first request has started; add another charger instead.";
 
     // Constructor
 

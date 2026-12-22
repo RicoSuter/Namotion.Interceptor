@@ -14,7 +14,7 @@ The Wallbox integration supports Pulsar MAX, Pulsar Plus, Commander 2, Quasar, a
 | `Name` | string | "" | Display name |
 | `Email` | string | "" | Wallbox cloud account email |
 | `Password` | string | "" | Account password (stored encrypted) |
-| `SerialNumber` | string | "" | Charger serial number; fixed once the charger has sent a request (see [Serial number change](#serial-number-change)) |
+| `SerialNumber` | string | "" | Charger serial number; fixed once the first request of the charger starts, and can be set in the edit dialog while it is empty (see [Serial number change](#serial-number-change)) |
 | `PollingInterval` | TimeSpan | 90 seconds | API polling interval (min 60s recommended) |
 | `RetryInterval` | TimeSpan | 60 seconds | Delay after connection error |
 
@@ -49,7 +49,7 @@ Setting the limit does not resume a paused session. The limit is kept in the con
 
 ## Serial number change
 
-A charger sends every request to the cloud with the serial number of its first request, so the number cannot change after that request: setting another number then fails with an error, and the charger keeps its number and its values and takes commands as before. To use another charger, add it as a new charger. The edit dialog shows the number read-only.
+A charger sends every request to the cloud with the serial number of its first request, so the number is fixed once that request starts, also if the request fails, for example at the sign-in: setting another number then fails with an error, and the charger keeps its number and its values and takes commands as before. To use another charger, add it as a new charger. The edit dialog shows the number read-only, unless it is empty: a charger without a serial number sends no request, so its number can be set there.
 
 A number that is set before the first request, such as when the charger is loaded or set up, is taken as it is. Setting the same number again changes nothing. When the serial number in the configuration file is edited by hand, the charger is created again with the new number, as after a restart, so the former instance never shows values of another charger.
 

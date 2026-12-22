@@ -36,7 +36,9 @@ internal sealed class WallboxSessionEnergyReader(TimeProvider timeProvider)
 
             // A year read before it ended lacks the sessions that started after the read, so it is read once more over its whole range. The
             // cloud lists a session only once it finished, so the former year also lacks a running session that started before midnight,
-            // until a read at which no session runs.
+            // until a read at which no session runs. So while a session may run (a vehicle is plugged in, or the charger is offline), the former
+            // year is read again at every read, one request more for a charger that always has a vehicle plugged in, so that a charge across
+            // midnight is never lost.
             var yearStart = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
             var yearEnd = yearStart.AddYears(1);
             var hasEnded = now >= yearEnd;
