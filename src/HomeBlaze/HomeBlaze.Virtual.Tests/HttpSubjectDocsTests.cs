@@ -20,6 +20,8 @@ public partial class HttpSubjectDocsTests
         var exampleEntries = JsonBlock().Matches(page).SelectMany(block => ReadEntries(block.Groups["json"].Value)).ToList();
         var exampleQueries = exampleEntries.Where(entry => entry.Key is null).Select(entry => (entry.Query, entry.Aggregate)).ToList();
         var dictionaryQueries = exampleEntries.Where(entry => entry.Key is not null).ToList();
+        var dictionaryFilter = DictionaryFilter().Match(page);
+        dictionaryQueries.Add((dictionaryFilter.Groups["query"].Value, null, "$.channelId"));
         var recipeQueries = RecipeRow().Matches(page)
             .Select(row => (Query: row.Groups["query"].Value, Aggregate: ParseAggregate(row.Groups["aggregate"].Value)))
             .ToList();
@@ -27,6 +29,7 @@ public partial class HttpSubjectDocsTests
         // Assert
         Assert.NotEmpty(exampleQueries);
         Assert.Equal(7, recipeQueries.Count);
+        Assert.True(dictionaryFilter.Success);
         Assert.NotEmpty(dictionaryQueries);
         Assert.All(dictionaryQueries, entry =>
         {
@@ -89,4 +92,8 @@ public partial class HttpSubjectDocsTests
     // A row of the recipe table: the wish, a query that starts at the root, and the aggregate, which may be empty.
     [GeneratedRegex(@"^\|[^|\n]*\| `(?<query>\$[^`]*)` \|(?: `(?<aggregate>\w+)`)? *\|", RegexOptions.Multiline)]
     private static partial Regex RecipeRow();
+
+    // The filter in the row of the dictionary settings that describes the query of the items.
+    [GeneratedRegex(@"^\| `json` \| A \[query\]\(#queries\) that selects the items.*? `(?<query>\$[^`]*\[\?[^`]*)` ", RegexOptions.Multiline)]
+    private static partial Regex DictionaryFilter();
 }

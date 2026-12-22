@@ -152,7 +152,7 @@ The values of an item have paths such as `Downstream/Channels[1]/Snr`, which alw
 
 - **Each answer sets the items.** A new key adds a subject, a missing key removes it, and the others stay with their history.
 - **The items are ordered by key**, whatever order the answer has: keys that are numbers by their value (1, 2, 10), then the other keys ordinally.
-- **An item is skipped** when its key is missing, is not text or a number, is a number too large to be exact, or has other characters than letters, digits, `_`, `-`, `.` and `:` (or is empty, `.` or `..`), when an earlier item has the same key, and after the first 500 items. The status counts them, such as `Downstream/Channels: 2 items without a usable key`.
+- **An item is skipped** when its key is missing, is not text or a number, is a number too large to be exact, or has other characters than letters, digits, `_`, `-`, `.` and `:` (or is empty, `.` or `..`), when an earlier item has the same key, and after 500 items with a usable key. The status counts them, such as `Downstream/Channels: 2 items without a usable key`.
 - **A missing array is not an empty one.** A failed read keeps the items and empties their values. So does an answer in which the first wildcard or filter of the query finds no array or object, and the status says why: `Downstream/Channels: The query finds no array.` An empty array removes all items.
 - **An error of an item entry is shown once** for all items, such as `Downstream/Channels[*]/Snr: The text is not a number. ... (2 items)`.
 
