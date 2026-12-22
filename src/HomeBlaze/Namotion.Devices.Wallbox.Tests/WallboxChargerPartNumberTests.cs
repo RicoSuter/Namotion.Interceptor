@@ -19,35 +19,33 @@ public class WallboxChargerPartNumberTests
     public void WhenKnownPartNumber_ThenMapsToModelName(string partNumber, string expectedModel)
     {
         // Arrange
-        var charger = CreateCharger();
         var status = new ChargerStatusResponse
         {
             ConfigData = new ChargerConfiguration { PartNumber = partNumber }
         };
 
         // Act
-        charger.ApplyStatus(status);
+        var values = WallboxStatusMapper.Map(status);
 
         // Assert
-        Assert.Equal(expectedModel, charger.Model);
-        Assert.Equal(partNumber, charger.ProductCode);
+        Assert.Equal(expectedModel, values.Model);
+        Assert.Equal(partNumber, values.ProductCode);
     }
 
     [Fact]
     public void WhenUnknownPartNumber_ThenReturnsPartNumberAsModel()
     {
         // Arrange
-        var charger = CreateCharger();
         var status = new ChargerStatusResponse
         {
             ConfigData = new ChargerConfiguration { PartNumber = "XYZ1-0-0-0-0-001" }
         };
 
         // Act
-        charger.ApplyStatus(status);
+        var values = WallboxStatusMapper.Map(status);
 
         // Assert
-        Assert.Equal("XYZ1-0-0-0-0-001", charger.Model);
+        Assert.Equal("XYZ1-0-0-0-0-001", values.Model);
     }
 
     [Fact]
@@ -68,36 +66,29 @@ public class WallboxChargerPartNumberTests
     public void WhenPartNumberNull_ThenModelNull()
     {
         // Arrange
-        var charger = CreateCharger();
         var status = new ChargerStatusResponse
         {
             ConfigData = new ChargerConfiguration { PartNumber = null }
         };
 
         // Act
-        charger.ApplyStatus(status);
+        var values = WallboxStatusMapper.Map(status);
 
         // Assert
-        Assert.Null(charger.Model);
-        Assert.Null(charger.ProductCode);
+        Assert.Null(values.Model);
+        Assert.Null(values.ProductCode);
     }
 
     [Fact]
     public void WhenNoConfigData_ThenModelNull()
     {
         // Arrange
-        var charger = CreateCharger();
         var status = new ChargerStatusResponse();
 
         // Act
-        charger.ApplyStatus(status);
+        var values = WallboxStatusMapper.Map(status);
 
         // Assert
-        Assert.Null(charger.Model);
-    }
-
-    private static WallboxCharger CreateCharger()
-    {
-        return TestCharger.CreateWithoutCloud();
+        Assert.Null(values.Model);
     }
 }

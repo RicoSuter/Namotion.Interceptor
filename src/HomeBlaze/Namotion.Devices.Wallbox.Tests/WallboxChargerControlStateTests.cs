@@ -6,7 +6,7 @@ using Xunit;
 namespace Namotion.Devices.Wallbox.Tests;
 
 /// <summary>
-/// The states that a charger computes from the complete status: whether it is paused, follows commands and waits for power, which operations
+/// The states that a charger computes from the complete status, as mapped and as published: whether it is paused, follows commands and waits for power, which operations
 /// are enabled and the color of its icon.
 /// </summary>
 public class WallboxChargerControlStateTests
@@ -56,13 +56,13 @@ public class WallboxChargerControlStateTests
     public void WhenAStatusIsReported_ThenItTellsWhetherTheChargerFollowsCommands(int statusId, bool? isPaused, VehicleChargerControlStatus? expected)
     {
         // Arrange
-        var charger = TestCharger.CreateWithoutCloud();
+        var status = new ChargerStatusResponse { StatusId = statusId };
 
         // Act
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = statusId });
+        var states = WallboxStatusMapper.Map(status).CombinedStates;
 
         // Assert
-        Assert.Equal((isPaused, expected), (charger.IsPaused, charger.ControlStatus));
+        Assert.Equal((isPaused, expected), (states.IsPaused, states.ControlStatus));
     }
 
     [Theory]
@@ -81,27 +81,23 @@ public class WallboxChargerControlStateTests
     public void WhenAStatusIsReported_ThenTheVehicleWaitsForPowerOnlyInTheQueueOfPowerSharingOrPowerBoost(int statusId, bool? expected)
     {
         // Arrange
-        var charger = TestCharger.CreateWithoutCloud();
+        var status = new ChargerStatusResponse { StatusId = statusId };
 
         // Act
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = statusId });
+        var states = WallboxStatusMapper.Map(status).CombinedStates;
 
         // Assert
-        Assert.Equal(expected, charger.IsWaitingForPower);
+        Assert.Equal(expected, states.IsWaitingForPower);
     }
 
     [Fact]
-    public void WhenNoStatusIsApplied_ThenWhetherTheVehicleWaitsForPowerIsUnknown()
+    public void WhenThereIsNoStatus_ThenWhetherTheVehicleWaitsForPowerIsUnknown()
     {
-        // Arrange
-        var charger = TestCharger.CreateWithoutCloud();
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 183 });
-
         // Act
-        charger.ApplyStatus(null);
+        var states = WallboxStatusMapper.Map(null).CombinedStates;
 
         // Assert
-        Assert.Null(charger.IsWaitingForPower);
+        Assert.Null(states.IsWaitingForPower);
     }
 
     [Theory]
@@ -115,17 +111,17 @@ public class WallboxChargerControlStateTests
         int statusId, int locked, bool isEcoSmartEnabled, VehicleChargerControlStatus expected)
     {
         // Arrange
-        var charger = TestCharger.CreateWithoutCloud();
-
-        // Act
-        charger.ApplyStatus(new ChargerStatusResponse
+        var status = new ChargerStatusResponse
         {
             StatusId = statusId,
             ConfigData = new ChargerConfiguration { Locked = locked, Ecosmart = new ChargerEcoSmart { IsEnabled = isEcoSmartEnabled } }
-        });
+        };
+
+        // Act
+        var states = WallboxStatusMapper.Map(status).CombinedStates;
 
         // Assert
-        Assert.Equal(expected, charger.ControlStatus);
+        Assert.Equal(expected, states.ControlStatus);
     }
 
     [Theory]
@@ -164,13 +160,13 @@ public class WallboxChargerControlStateTests
     public void WhenAStatusIsReported_ThenTheIconShowsChargingOverPluggedIn(int statusId, string? expected)
     {
         // Arrange
-        var charger = TestCharger.CreateWithoutCloud();
+        var status = new ChargerStatusResponse { StatusId = statusId };
 
         // Act
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = statusId });
+        var states = WallboxStatusMapper.Map(status).CombinedStates;
 
         // Assert
-        Assert.Equal(expected, charger.IconColor);
+        Assert.Equal(expected, states.IconColor);
     }
 
     [Theory]
@@ -183,31 +179,27 @@ public class WallboxChargerControlStateTests
         int statusId, int locked, bool isLockEnabled, bool isUnlockEnabled, bool isPauseEnabled, bool isResumeEnabled)
     {
         // Arrange
-        var charger = TestCharger.CreateWithoutCloud();
+        var status = new ChargerStatusResponse { StatusId = statusId, ConfigData = new ChargerConfiguration { Locked = locked } };
 
         // Act
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = statusId, ConfigData = new ChargerConfiguration { Locked = locked } });
+        var states = WallboxStatusMapper.Map(status).CombinedStates;
 
         // Assert
         Assert.Equal(
             (isLockEnabled, isUnlockEnabled, isPauseEnabled, isResumeEnabled),
-            (charger.Lock_IsEnabled, charger.Unlock_IsEnabled, charger.PauseCharging_IsEnabled, charger.ResumeCharging_IsEnabled));
+            (states.IsLockEnabled, states.IsUnlockEnabled, states.IsPauseChargingEnabled, states.IsResumeChargingEnabled));
     }
 
     [Fact]
-    public void WhenNoStatusIsApplied_ThenNoOperationIsEnabled()
+    public void WhenThereIsNoStatus_ThenNoOperationIsEnabled()
     {
-        // Arrange
-        var charger = TestCharger.CreateWithoutCloud();
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 182, ConfigData = new ChargerConfiguration { Locked = 1 } });
-
         // Act
-        charger.ApplyStatus(null);
+        var states = WallboxStatusMapper.Map(null).CombinedStates;
 
         // Assert
         Assert.Equal(
             (false, false, false, false, null),
-            (charger.Lock_IsEnabled, charger.Unlock_IsEnabled, charger.PauseCharging_IsEnabled, charger.ResumeCharging_IsEnabled, charger.IconColor));
+            (states.IsLockEnabled, states.IsUnlockEnabled, states.IsPauseChargingEnabled, states.IsResumeChargingEnabled, states.IconColor));
     }
 
     [Fact]

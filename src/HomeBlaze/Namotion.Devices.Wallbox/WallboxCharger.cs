@@ -544,7 +544,7 @@ public partial class WallboxCharger : BackgroundService,
     private void WriteFailure(string message)
     {
         IsConnected = false;
-        WriteCombinedStates(isConnected: false, ChargerStatus, IsLocked, IsEcoSmartEnabled, IsPluggedIn, IsCharging);
+        WriteCombinedStates(WallboxStatusMapper.MapCombinedStates(isConnected: false, ChargerStatus, IsLocked, IsEcoSmartEnabled, IsPluggedIn, IsCharging));
         Status = ServiceStatus.Error;
         StatusMessage = message;
     }
@@ -599,140 +599,68 @@ public partial class WallboxCharger : BackgroundService,
     // Null means that there is no status, as before the first one: every value is then unknown and the charger is not connected.
     internal void ApplyStatus(ChargerStatusResponse? status)
     {
-        var chargerStatus = status?.Status ?? WallboxChargerStatus.Unknown;
-
-        // Disconnected means the charger itself has no connection to the cloud (power or network loss);
-        // a charger without a car reports Ready. The other values are then the last ones it sent.
-        var isConnected = status is not null && chargerStatus is not WallboxChargerStatus.Disconnected;
+        var values = WallboxStatusMapper.Map(status);
 
         // Disconnected before and connected after the values are written, so that an observer that sees the charger connected sees the
         // values of this status.
-        if (!isConnected)
+        if (!values.IsConnected)
         {
             IsConnected = false;
         }
 
-        StatusMessage = chargerStatus is WallboxChargerStatus.Disconnected ? "Charger is offline" : null;
+        StatusMessage = values.StatusMessage;
 
-        bool? isLocked = status?.ConfigData?.Locked switch
-        {
-            1 => true,
-            0 => false,
-            _ => null
-        };
-        var isEcoSmartEnabled = status?.ConfigData?.Ecosmart?.IsEnabled;
+        ChargerStatus = values.ChargerStatus;
+        IsLocked = values.IsLocked;
+        IsEcoSmartEnabled = values.IsEcoSmartEnabled;
+        IsPluggedIn = values.IsPluggedIn;
+        IsCharging = values.IsCharging;
 
-        // Ready overrides the Finished flag; all other statuses (including future ones) fall back to it.
-        var isPluggedIn = isConnected ? chargerStatus is not WallboxChargerStatus.Ready && status?.IsFinished != true : (bool?)null;
-        var isCharging = isConnected ? chargerStatus is WallboxChargerStatus.Charging or WallboxChargerStatus.Discharging : (bool?)null;
+        ChargingPower = values.ChargingPower;
+        ChargingCurrent = values.ChargingCurrent;
+        MaximumChargingCurrentLimit = values.MaximumChargingCurrentLimit;
+        ChargingCurrentLimit = values.ChargingCurrentLimit;
+        MaximumChargingPower = values.MaximumChargingPower;
 
-        ChargerStatus = chargerStatus;
-        IsLocked = isLocked;
-        IsEcoSmartEnabled = isEcoSmartEnabled;
-        IsPluggedIn = isPluggedIn;
-        IsCharging = isCharging;
+        Session.IsCharging = values.IsCharging == true;
+        Session.ChargeLevel = values.SessionChargeLevel;
+        Session.AddedEnergy = values.SessionAddedEnergy;
+        Session.AddedGreenEnergy = values.SessionAddedGreenEnergy;
+        Session.AddedGridEnergy = values.SessionAddedGridEnergy;
+        Session.AddedRange = values.SessionAddedRange;
+        Session.ChargingTime = values.SessionChargingTime;
+        Session.SessionCost = values.SessionCost;
 
-        ChargingPower = status?.ChargingPowerInKw * 1000m;
+        EnergyPrice = values.EnergyPrice;
+        Currency = values.Currency;
+        EcoSmartMode = values.EcoSmartMode;
 
-        // Workaround: Pulsar MAX firmware always returns charging_speed=0.
-        ChargingCurrent = status is null
-            ? null
-            : status.ChargingCurrent > 0
-                ? status.ChargingCurrent
-                : status is { CurrentMode: { } phases and > 0, ChargingPowerInKw: { } powerInKw and > 0 }
-                    ? Math.Round(powerInKw * 1000m / (230m * phases), 1)
-                    : 0;
-
-        // max_available_power from the API is actually the hardware max current in amps
-        MaximumChargingCurrentLimit = status?.MaxAvailablePower > 0
-            ? status.MaxAvailablePower
-            : null;
-
-        ChargingCurrentLimit = status?.ConfigData?.MaximumChargingCurrent;
-
-        MaximumChargingPower = status is { MaxAvailablePower: { } maximumCurrent and > 0, CurrentMode: { } currentPhases and > 0 }
-            ? maximumCurrent * 230m * currentPhases
-            : null;
-
-        // Current session
-        Session.IsCharging = isCharging == true;
-        Session.ChargeLevel = status?.StateOfCharge / 100m;
-        Session.AddedEnergy = status?.AddedEnergy * 1000m;
-        Session.AddedGreenEnergy = status?.AddedGreenEnergy * 1000m;
-        Session.AddedGridEnergy = status?.AddedGridEnergy * 1000m;
-        Session.AddedRange = status?.AddedRange;
-        Session.ChargingTime = status?.ChargingTime is { } chargingSeconds ? TimeSpan.FromSeconds(chargingSeconds) : null;
-        Session.SessionCost = status is { AddedEnergy: > 0, Cost: 0 } ? null : status?.Cost;
-
-        // Energy pricing
-        EnergyPrice = status?.ConfigData?.EnergyPrice;
-        Currency = status?.ConfigData?.Currency?.Symbol;
-
-        // Eco-Smart
-        EcoSmartMode = status?.ConfigData?.Ecosmart is { } eco
-            ? eco.IsEnabled ? (WallboxEcoSmartMode)eco.Mode : WallboxEcoSmartMode.Disabled
-            : null;
-
-        // Device info
-        ProductCode = status?.ConfigData?.PartNumber;
-        Model = MapPartNumberToModel(status?.ConfigData?.PartNumber);
+        ProductCode = values.ProductCode;
+        Model = values.Model;
         HardwareRevision = null; // Not available from API
 
-        // Software
-        SoftwareVersion = status?.ConfigData?.Software?.CurrentVersion;
-        AvailableSoftwareUpdate = status?.ConfigData?.Software?.IsUpdateAvailable == true
-            ? status.ConfigData.Software.LatestVersion
-            : null;
+        SoftwareVersion = values.SoftwareVersion;
+        AvailableSoftwareUpdate = values.AvailableSoftwareUpdate;
 
-        WriteCombinedStates(isConnected, chargerStatus, isLocked, isEcoSmartEnabled, isPluggedIn, isCharging);
+        WriteCombinedStates(values.CombinedStates);
 
-        if (isConnected)
+        if (values.IsConnected)
         {
             IsConnected = true;
         }
     }
 
-    // A state write. Takes the values instead of reading the properties, because ApplyStatus writes IsConnected only after it.
-    private void WriteCombinedStates(
-        bool isConnected, WallboxChargerStatus status, bool? isLocked, bool? isEcoSmartEnabled, bool? isPluggedIn, bool? isCharging)
+    // A state write.
+    private void WriteCombinedStates(WallboxCombinedStates states)
     {
-        IsPaused = !isConnected ? null : status switch
-        {
-            WallboxChargerStatus.Paused => true,
-
-            // These hide whether charging is also paused.
-            WallboxChargerStatus.Unknown or WallboxChargerStatus.Disconnected or WallboxChargerStatus.Error or WallboxChargerStatus.Updating
-                or WallboxChargerStatus.Locked or WallboxChargerStatus.LockedCarConnected => null,
-            _ => false
-        };
-
-        ControlStatus = !isConnected ? null : status switch
-        {
-            WallboxChargerStatus.Unknown or WallboxChargerStatus.Disconnected => null,
-
-            // Without its energy meter (MID) the charger does not charge.
-            WallboxChargerStatus.Error or WallboxChargerStatus.WaitingMidFailed or WallboxChargerStatus.WaitingMidSafetyMarginExceeded =>
-                VehicleChargerControlStatus.Error,
-            WallboxChargerStatus.Updating => VehicleChargerControlStatus.Updating,
-            WallboxChargerStatus.Locked or WallboxChargerStatus.LockedCarConnected => VehicleChargerControlStatus.Locked,
-            _ when isLocked == true => VehicleChargerControlStatus.Locked,
-            WallboxChargerStatus.Scheduled or WallboxChargerStatus.WaitingInQueueByEcoSmart => VehicleChargerControlStatus.SelfControlled,
-            _ when isEcoSmartEnabled == true => VehicleChargerControlStatus.SelfControlled,
-            _ => VehicleChargerControlStatus.Available
-        };
-
-        IsWaitingForPower = !isConnected ? null : status switch
-        {
-            WallboxChargerStatus.Unknown => null,
-            WallboxChargerStatus.WaitingInQueueByPowerSharing or WallboxChargerStatus.WaitingInQueueByPowerBoost => true,
-            _ => false
-        };
-
-        IconColor = isCharging == true ? "Success" : isPluggedIn == true ? "Warning" : null;
-        Lock_IsEnabled = isConnected && isLocked != true;
-        Unlock_IsEnabled = isConnected && isLocked == true;
-        PauseCharging_IsEnabled = isConnected && isCharging == true;
-        ResumeCharging_IsEnabled = isConnected && status == WallboxChargerStatus.Paused;
+        IsPaused = states.IsPaused;
+        ControlStatus = states.ControlStatus;
+        IsWaitingForPower = states.IsWaitingForPower;
+        IconColor = states.IconColor;
+        Lock_IsEnabled = states.IsLockEnabled;
+        Unlock_IsEnabled = states.IsUnlockEnabled;
+        PauseCharging_IsEnabled = states.IsPauseChargingEnabled;
+        ResumeCharging_IsEnabled = states.IsResumeChargingEnabled;
     }
 
     // Returns once the status is applied, or dropped because the serial number changed, and throws when reading or applying it failed, after it
@@ -964,29 +892,6 @@ public partial class WallboxCharger : BackgroundService,
         // After unplugging, the finished session appears in the sessions only at the next refresh (up to 30 min).
         var value = sessionsEnergy.Value + currentSessionEnergy;
         return currentValue > value ? currentValue : value;
-    }
-
-    private static string? MapPartNumberToModel(string? partNumber)
-    {
-        if (string.IsNullOrEmpty(partNumber))
-            return null;
-
-        if (partNumber.Length < 3)
-            return partNumber;
-
-        return partNumber[..3] switch
-        {
-            "PLP" => "Pulsar MAX",
-            "PLM" => "Pulsar MAX",
-            "PLS" => "Pulsar Plus",
-            "CPB" => "Commander 2",
-            "CPC" => "Commander 2",
-            "QSA" => "Quasar",
-            "QSB" => "Quasar 2",
-            "SPB" => "Supernova",
-            "CMX" => "Copper SB",
-            _ => partNumber
-        };
     }
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default)
