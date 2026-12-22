@@ -52,7 +52,8 @@ public partial class WallboxCharger : BackgroundService,
     //   the former one, so a new number creates it again (RecreateOnChange), and OnSerialNumberChanging refuses a change after the first
     //   request. The hook and the first request decide under _serialNumberLock, so that the hook sees the request and throws, or the request
     //   takes the number that is stored. A write whose hook ran before the first request can still store its number after it, so
-    //   OnSerialNumberChanged checks again under the lock and sets the number of the requests back.
+    //   OnSerialNumberChanged checks again under the lock and sets the number of the requests back, and so does WriteStatus, because a write
+    //   that throws after its store does not run OnSerialNumberChanged.
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<WallboxCharger> _logger;
@@ -780,6 +781,12 @@ public partial class WallboxCharger : BackgroundService,
         WallboxStatusValues values;
         try
         {
+            // A write that passed OnSerialNumberChanging before the first request and failed after its store has not set the number back.
+            if (SerialNumber != serialNumber)
+            {
+                SerialNumber = serialNumber;
+            }
+
             _hasAnswered = true;
             values = ApplyStatus(status);
             ApplyTotalConsumedEnergy();

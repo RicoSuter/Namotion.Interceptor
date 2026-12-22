@@ -46,6 +46,7 @@ public class WallboxChargerSerialNumberTests
         // Act
         var exception = Record.Exception(() => charger.SerialNumber = NewSerialNumber);
         var changesOfTheWrite = changes.ToArray();
+        var afterTheWrite = (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn, charger.ChargerStatus);
         await charger.PauseChargingAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
@@ -53,7 +54,7 @@ public class WallboxChargerSerialNumberTests
         Assert.Equal(TestCharger.SerialNumber, charger.SerialNumber);
         Assert.Empty(changesOfTheWrite);
         Assert.NotNull(before.LastUpdated);
-        Assert.Equal(before, (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn, charger.ChargerStatus));
+        Assert.Equal(before, afterTheWrite);
         Assert.Equal(["POST", "GET"], GetRequests(handler));
         Assert.All(TestCharger.GetRequestsWithoutSignIn(handler), request => Assert.Contains($"/{TestCharger.SerialNumber}", request));
     }
@@ -122,6 +123,30 @@ public class WallboxChargerSerialNumberTests
         Assert.Equal([NewSerialNumber, TestCharger.SerialNumber], serialNumbers);
         Assert.NotNull(charger.LastUpdated);
         Assert.Equal(["GET", "POST", "GET"], GetRequests(handler));
+        Assert.All(TestCharger.GetRequestsWithoutSignIn(handler), request => Assert.Contains($"/{TestCharger.SerialNumber}", request));
+    }
+
+    [Fact]
+    public async Task WhenAWriteOfTheSerialNumberThrowsAfterItStoredAfterTheFirstRequest_ThenTheNextPollShowsTheNumberOfTheRequestsAgain()
+    {
+        // Arrange: the first request runs after the changing hook of the write has passed, and the write throws after it has stored the
+        // number, so that OnSerialNumberChanged does not run.
+        var (charger, handler) = TestCharger.Create(() => Task.FromResult("""{"status_id":194}"""));
+        var serialNumberWrite = PropertyWriteHook.Attach(charger, nameof(WallboxCharger.SerialNumber));
+        serialNumberWrite.RunBeforeNextWrite(() => Task.Run(() => charger.PollAsync(CancellationToken.None))
+            .WaitAsync(TestTimeouts.Default).GetAwaiter().GetResult());
+        serialNumberWrite.RunAfterNextWrite(() => throw new InvalidOperationException("The write failed after the store."));
+        var exception = Record.Exception(() => charger.SerialNumber = NewSerialNumber);
+        var serialNumberAfterTheWrite = charger.SerialNumber;
+
+        // Act
+        await charger.PollAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal("The write failed after the store.", Assert.IsType<InvalidOperationException>(exception).Message);
+        Assert.Equal(NewSerialNumber, serialNumberAfterTheWrite);
+        Assert.Equal(TestCharger.SerialNumber, charger.SerialNumber);
+        Assert.Equal(["GET", "GET"], GetRequests(handler));
         Assert.All(TestCharger.GetRequestsWithoutSignIn(handler), request => Assert.Contains($"/{TestCharger.SerialNumber}", request));
     }
 
