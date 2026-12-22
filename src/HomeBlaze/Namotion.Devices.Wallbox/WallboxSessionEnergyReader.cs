@@ -15,8 +15,8 @@ internal sealed class WallboxSessionEnergyReader(TimeProvider timeProvider)
 
     /// <summary>
     /// Gets the energy of all finished sessions of the charger, or <c>null</c> when they were read less than 30 minutes ago. Throws when a
-    /// request fails or the read is canceled. <paramref name="hasRunningSession"/> tells whether the status of the poll shows a session whose energy the
-    /// charger adds to the total itself.
+    /// request fails or the read is canceled. <paramref name="hasRunningSession"/> tells whether a session can run at the time of the read, true
+    /// also when that is unknown.
     /// </summary>
     public async Task<decimal?> ReadAsync(
         WallboxClient client, ChargerConfiguration configuration, bool hasRunningSession, CancellationToken cancellationToken)

@@ -67,7 +67,7 @@ public partial class WallboxCharger : BackgroundService,
     private volatile WallboxClient? _client;
 
     // Used by the polling loop only.
-    private readonly WallboxSessionEnergyReader _sessionEnergyReader = new(TimeProvider.System);
+    private WallboxSessionEnergyReader _sessionEnergyReader = new(TimeProvider.System);
 
     // State writes only.
     private decimal? _sessionEnergy;
@@ -323,6 +323,9 @@ public partial class WallboxCharger : BackgroundService,
     }
 
     internal void SetClient(WallboxClient? client) => _client = client;
+
+    // For tests only, before the first poll.
+    internal void SetSessionsTimeProvider(TimeProvider timeProvider) => _sessionEnergyReader = new WallboxSessionEnergyReader(timeProvider);
 
     internal bool IsRequestRunning => _requestLock.CurrentCount == 0;
 
@@ -828,8 +831,9 @@ public partial class WallboxCharger : BackgroundService,
         }
 
         // Not while the request lock is held, because it can take long and a command must not wait for it. A read that has started when the
-        // charger is retired still finishes, but its energy is not applied. A session runs by the rule by which ApplyTotalConsumedEnergy adds it.
-        var hasRunningSession = WallboxStatusMapper.Map(status).IsPluggedIn == true;
+        // charger is retired still finishes, but its energy is not applied. Unknown, as for an offline charger, counts as a running session,
+        // so that the former year is not taken as complete too early.
+        var hasRunningSession = WallboxStatusMapper.Map(status).IsPluggedIn != false;
         await ReadSessionEnergyAsync(client, configuration, hasRunningSession, cancellationToken);
     }
 
