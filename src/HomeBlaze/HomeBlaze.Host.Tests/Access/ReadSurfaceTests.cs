@@ -68,7 +68,8 @@ public sealed partial class ReadSurfaceTests : BrowserTestContext
 
     public ReadSurfaceTests()
     {
-        Services.AddSingleton<NavigationItemResolver>();
+        Services.AddSingleton<NavigationTreeService>();
+        Services.AddScoped<ViewerNavigation>();
     }
 
     public override async Task InitializeAsync()

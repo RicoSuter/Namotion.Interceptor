@@ -22,3 +22,19 @@ pre.mermaid[data-mermaid-state="pending"] {
 ul, ol {
     padding-inline-start: 0.9em;
 }
+
+/* A dialog with the class full-screen-on-phone, such as the edit and create dialogs of a subject (HomeBlaze.Components),
+   fills the screen of a phone, so that an editor gets its full width; small dialogs such as a confirmation keep their
+   size. The container in the selector outweighs the height rule of the create dialog. */
+@media (max-width: 599.98px) {
+    .mud-dialog-container .mud-dialog.full-screen-on-phone {
+        width: 100%;
+        max-width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        max-height: 100vh;
+        max-height: 100dvh;
+        margin: 0;
+        border-radius: 0;
+    }
+}

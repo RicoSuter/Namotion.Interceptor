@@ -9,7 +9,7 @@
 
 @implements IDisposable
 
-@inject NavigationItemResolver NavigationResolver
+@inject ViewerNavigation ViewerNavigation
 @inject NavigationManager Navigation
 @inject ILogger<Home> Logger
 @inject IUserPermissions Permissions
@@ -50,7 +50,6 @@
         if (_showsNothing)
             return;
 
-        // Outside the try: during prerendering a navigation throws to redirect the response.
         Navigation.NavigateTo(GetDefaultPageUrl(Root), replace: true);
     }
 
@@ -70,29 +69,21 @@
 
     private string GetDefaultPageUrl(IInterceptorSubject root)
     {
-        try
-        {
-            // The first page of the top bar as it shows it to the viewer: left aligned first, then right, then the menu,
-            // each in navigation order.
-            var appBarItems = NavigationResolver.GetAppBarItems(root, Permissions);
-            var appBarPage = appBarItems.FirstOrDefault(i => i.Alignment == AppBarAlignment.Left) ??
-                appBarItems.FirstOrDefault(i => i.Alignment == AppBarAlignment.Right) ??
-                appBarItems.FirstOrDefault();
-            if (appBarPage != null)
-                return appBarPage.PageUrl;
+        // The first page of the top bar as it shows it to the viewer: left aligned first, then right, then the menu, each
+        // in navigation order.
+        var tree = ViewerNavigation.GetTree(root);
+        var appBarItems = tree.AppBarItems;
+        var appBarPage = appBarItems.FirstOrDefault(i => i.Alignment == AppBarAlignment.Left) ??
+            appBarItems.FirstOrDefault(i => i.Alignment == AppBarAlignment.Right) ??
+            appBarItems.FirstOrDefault();
+        if (appBarPage != null)
+            return appBarPage.PageUrl;
 
-            var navBarPage = NavigationResolver.GetChildItems(root, Permissions)
-                .FirstOrDefault(i => i is { IsPage: true, Location: NavigationLocation.NavBar });
-            if (navBarPage != null)
-                return navBarPage.PageUrl;
-        }
-        catch (Exception exception)
-        {
-            // The graph changes on other threads while this reads it, and the browser always opens.
-            Logger.LogWarning(exception, "Error getting the default page");
-        }
+        var navBarPage = tree.Items.Select(node => node.Item)
+            .FirstOrDefault(i => i is { IsPage: true, Location: NavigationLocation.NavBar });
 
-        return "/browser";
+        // The browser opens when the viewer is shown no page.
+        return navBarPage?.PageUrl ?? "/browser";
     }
 
     public void Dispose()
