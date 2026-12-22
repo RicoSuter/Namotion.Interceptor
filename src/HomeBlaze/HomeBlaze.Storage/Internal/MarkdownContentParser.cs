@@ -12,7 +12,6 @@ using HomeBlaze.Storage.Pages;
 using Markdig.Extensions.Footnotes;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Hosting;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Storage.Internal;
@@ -378,7 +377,8 @@ public sealed partial class MarkdownContentParser
         }
 
         // Held until the parse has released the subjects it does not use, which then never start a hosted service.
-        using var startup = ((IInterceptorSubject)parent).Context.DeferHostedServiceStarts();
+        // From the context the serializer creates them in: a page the storage loads is parsed before it is attached.
+        using var startup = _serializer.DeferHostedServiceStarts();
 
         var page = MarkdownPageParser.Parse(content);
         var basePath = GetLinkBasePath(parent);

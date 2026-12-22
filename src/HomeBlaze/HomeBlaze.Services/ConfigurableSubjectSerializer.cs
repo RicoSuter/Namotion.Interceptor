@@ -215,7 +215,7 @@ public class ConfigurableSubjectSerializer
         // Work that a lifecycle handler starts for the subject does not carry the flow of the caller, and
         // the subject is released before the deferral ends, so its hosted services never start.
         using var suppressedFlow = ExecutionContext.IsFlowSuppressed() ? (AsyncFlowControl?)null : ExecutionContext.SuppressFlow();
-        using var startup = _serviceProvider.GetService<IInterceptorSubjectContext>()?.DeferHostedServiceStarts();
+        using var startup = DeferHostedServiceStarts();
 
         IInterceptorSubject? subject = null;
         try
@@ -310,7 +310,7 @@ public class ConfigurableSubjectSerializer
             return null;
         }
 
-        using var startup = _serviceProvider.GetService<IInterceptorSubjectContext>()?.DeferHostedServiceStarts();
+        using var startup = DeferHostedServiceStarts();
         // Create instance using ActivatorUtilities for DI-aware construction
         var subject = ActivatorUtilities.CreateInstance(_serviceProvider, type) as IConfigurable;
         if (subject == null)
@@ -331,6 +331,14 @@ public class ConfigurableSubjectSerializer
         (subject as IInterceptorSubject)?.ActivateHostedService(_serviceProvider);
         return subject;
     }
+
+    /// <summary>
+    /// Holds the hosted service starts of the subjects this serializer creates until the returned deferral is disposed,
+    /// so that a caller can release the ones it does not keep before any of them starts. Null when the context they are
+    /// created in has no hosting.
+    /// </summary>
+    public HostedServiceStartDeferral? DeferHostedServiceStarts()
+        => _serviceProvider.GetService<IInterceptorSubjectContext>()?.DeferHostedServiceStarts();
 
     /// <summary>
     /// Releases a subject that <see cref="Deserialize(string, ConfigurationNaming)"/> created and that is not used

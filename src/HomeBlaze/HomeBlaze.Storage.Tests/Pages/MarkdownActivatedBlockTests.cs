@@ -62,4 +62,23 @@ public class MarkdownActivatedBlockTests : IAsyncLifetime
         await AsyncTestHelpers.WaitUntilAsync(() => _log.CreatedFor.Contains(device));
         Assert.Equal([device], _log.CreatedFor);
     }
+
+    [Fact]
+    public async Task WhenAValueOfANewBlockDoesNotFitInAPageParsedBeforeItIsAttached_ThenNoServiceIsCreated()
+    {
+        // Arrange
+        var content = $":: {ActivatableType}#device\n```json\n{{ \"Level\": \"high\" }}\n```\n::";
+
+        // Act - as the storage loads a new file: the page is parsed before it is in the graph.
+        for (var parse = 0; parse < 50; parse++)
+        {
+            await _fixture.AddPageParsedBeforeAttachAsync("page.md", content);
+        }
+
+        // Assert - a start that was going to run had the time of a whole test to do so.
+        var page = await _fixture.AddPageParsedBeforeAttachAsync("page.md", $":: {ActivatableType}#device Level=1\n::");
+        var device = page.Children["device"];
+        await AsyncTestHelpers.WaitUntilAsync(() => _log.CreatedFor.Contains(device));
+        Assert.Equal([device], _log.CreatedFor);
+    }
 }
