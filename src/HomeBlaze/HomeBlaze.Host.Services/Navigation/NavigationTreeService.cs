@@ -285,7 +285,8 @@ public sealed partial class NavigationTreeService : IDisposable
 
             if (isTorn)
             {
-                // A walk that overlapped the structure change may be torn, so the next build walks again.
+                // A walk that overlapped the structure change may be torn. The next build walks again anyway, since its
+                // version differs and versions only grow, so this only makes that explicit.
                 _builder.InvalidateStructure();
                 MarkChanged();
             }

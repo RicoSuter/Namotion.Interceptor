@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Services;
@@ -40,13 +39,8 @@ internal sealed class NavigationStructure
     private SubjectState[] _states = new SubjectState[256];
     private int _stateCount;
 
-    // Tarjan's strongly connected components: the frames of the walk, the children each frame visits, in segments in
-    // the order of the frames, and the subjects of the components that are not complete yet.
-    private WalkFrame[] _walkFrames = new WalkFrame[64];
-    private int _walkFrameCount;
-    private readonly List<int> _walkChildren = [];
-    private readonly List<int> _componentStack = [];
-    private int _walkOrder;
+    // Whether a page is below each state, by the same index.
+    private readonly NavigationReachability _reachability = new();
 
     private readonly HashSet<string> _listedPaths = [];
 
@@ -94,7 +88,8 @@ internal sealed class NavigationStructure
         try
         {
             var rootState = AddState(root, GetTypeFlags(root.GetType()));
-            Walk(rootState);
+            var edges = new WalkEdges(this);
+            _reachability.HasPagesBelow(rootState, ref edges);
             AddNodes(rootState);
         }
         finally
@@ -116,77 +111,11 @@ internal sealed class NavigationStructure
         _stateIndexes.Clear();
         Array.Clear(_states, 0, _stateCount);
         _stateCount = 0;
-        _walkFrameCount = 0;
-        _walkChildren.Clear();
-        _componentStack.Clear();
-        _walkOrder = 0;
+        _reachability.Reset();
         _listedPaths.Clear();
     }
 
-    /// <summary>
-    /// Computes for the subject at <paramref name="start"/> and every subject below it whether a page is below it.
-    /// Exact in cycles: every subject of a strongly connected component reaches the same subjects.
-    /// </summary>
-    private void Walk(int start)
-    {
-        Visit(start);
-        while (_walkFrameCount > 0)
-        {
-            ref var frame = ref _walkFrames[_walkFrameCount - 1];
-            var parent = frame.State;
-            if (frame.Next < frame.End)
-            {
-                var child = _walkChildren[frame.Next];
-                if (_states[child].WalkOrder == 0)
-                {
-                    // Visit may grow _walkFrames and _states, so frame is not used again in this iteration.
-                    Visit(child);
-                    continue;
-                }
-
-                frame.Next++;
-                ref var parentState = ref _states[parent];
-                ref var childState = ref _states[child];
-                if (childState.IsOnStack)
-                {
-                    parentState.LowLink = Math.Min(parentState.LowLink, childState.LowLink);
-                }
-
-                parentState.HasPages |= childState.IsPage || childState.HasPages;
-            }
-            else
-            {
-                CollectionsMarshal.SetCount(_walkChildren, frame.Start);
-                _walkFrameCount--;
-                if (_states[parent].LowLink == _states[parent].WalkOrder)
-                {
-                    CompleteComponent(parent);
-                }
-            }
-        }
-    }
-
-    private void Visit(int index)
-    {
-        var order = ++_walkOrder;
-        ref var state = ref _states[index];
-        state.WalkOrder = order;
-        state.LowLink = order;
-        state.IsOnStack = true;
-        _componentStack.Add(index);
-
-        var start = _walkChildren.Count;
-        AddWalkChildren(_states[index].Subject);
-
-        if (_walkFrameCount == _walkFrames.Length)
-        {
-            Array.Resize(ref _walkFrames, _walkFrames.Length * 2);
-        }
-
-        _walkFrames[_walkFrameCount++] = new WalkFrame { State = index, Start = start, End = _walkChildren.Count, Next = start };
-    }
-
-    private void AddWalkChildren(IInterceptorSubject subject)
+    private void AddWalkChildren(IInterceptorSubject subject, List<int> children)
     {
         var registered = subject.TryGetRegisteredSubject();
         if (registered is null)
@@ -206,32 +135,10 @@ internal sealed class NavigationStructure
                 var index = GetOrAddBrowsableState(childInfo.Subject);
                 if (index >= 0)
                 {
-                    _walkChildren.Add(index);
+                    children.Add(index);
                 }
             }
         }
-    }
-
-    private void CompleteComponent(int rootIndex)
-    {
-        var stack = CollectionsMarshal.AsSpan(_componentStack);
-        var start = stack.LastIndexOf(rootIndex);
-        var members = stack[start..];
-
-        var hasPages = false;
-        foreach (var member in members)
-        {
-            hasPages |= _states[member].HasPages;
-        }
-
-        foreach (var member in members)
-        {
-            ref var state = ref _states[member];
-            state.IsOnStack = false;
-            state.HasPages = hasPages;
-        }
-
-        CollectionsMarshal.SetCount(_componentStack, start);
     }
 
     // The root first, then breadth first every subject that is a page or has a page below it, with its children.
@@ -268,7 +175,7 @@ internal sealed class NavigationStructure
                     // Also false for a subject attached after the walk.
                     if (!_stateIndexes.TryGetValue(child, out var state) ||
                         _states[state] is not { IsBrowsable: true } childState ||
-                        !(childState.IsPage || childState.HasPages))
+                        !(childState.IsPage || _reachability.HasPages(state)))
                     {
                         continue;
                     }
@@ -311,7 +218,7 @@ internal sealed class NavigationStructure
         }
 
         var node = _nodeCount++;
-        _nodes[node] = new NavigationStructureNode(state.Subject, state.IsPage, state.HasPages, 0, 0);
+        _nodes[node] = new NavigationStructureNode(state.Subject, state.IsPage, _reachability.HasPages(stateIndex), 0, 0);
         state.Node = node + 1;
         return node;
     }
@@ -359,23 +266,25 @@ internal sealed class NavigationStructure
         public IInterceptorSubject Subject;
         public bool IsBrowsable;
         public bool IsPage;
-        public bool HasPages;
-
-        // The order in which the walk reached the subject, 0 before, and its component bookkeeping.
-        public int WalkOrder;
-        public int LowLink;
-        public bool IsOnStack;
 
         // The index of the subject's node plus one, 0 while it has none.
         public int Node;
     }
 
-    private struct WalkFrame
+    // The walk follows every browsable child and adds a state for each one it reaches first.
+    private readonly struct WalkEdges : INavigationReachabilityEdges
     {
-        public int State;
-        public int Start;
-        public int End;
-        public int Next;
+        private readonly NavigationStructure _structure;
+
+        public WalkEdges(NavigationStructure structure)
+        {
+            _structure = structure;
+        }
+
+        public void AddChildren(int node, List<int> children)
+            => _structure.AddWalkChildren(_structure._states[node].Subject, children);
+
+        public bool IsPage(int node) => _structure._states[node].IsPage;
     }
 
     private readonly record struct TypeFlags(bool IsBrowsable, bool IsPage);
