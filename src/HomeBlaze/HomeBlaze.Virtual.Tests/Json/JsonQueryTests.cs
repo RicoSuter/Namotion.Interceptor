@@ -9,7 +9,7 @@ public class JsonQueryTests
 {
     private const string Answer =
         """
-        {"channels":[{"id":3,"type":"sc_qam","snr":40.5,"lock":true},{"id":1,"type":"ofdm","snr":null,"lock":false},{"id":7,"type":"sc_qam","m":"T3 time-out x"}],"empty":[],"nothing":null}
+        {"channels":[{"id":3,"type":"sc_qam","snr":40.5,"lock":true},{"id":1,"type":"ofdm","snr":null,"lock":false},{"id":7,"type":"sc_qam","m":"T3 time-out x","time":"2026-12-20T14:00:00Z"}],"empty":[],"nothing":null}
         """;
 
     [Theory]
@@ -121,7 +121,8 @@ public class JsonQueryTests
         { "$.channels[*].snr", VirtualAggregate.Max, VirtualDataType.Text, "40.5" },
         { "$.channels[*].type", VirtualAggregate.First, VirtualDataType.Text, "sc_qam" },
         { "$.channels[*].id", VirtualAggregate.Sum, VirtualDataType.Duration, TimeSpan.FromSeconds(11) },
-        { "$.empty[*]", VirtualAggregate.Sum, VirtualDataType.Boolean, false }
+        { "$.empty[*]", VirtualAggregate.Sum, VirtualDataType.Boolean, false },
+        { "$.channels[*].time", VirtualAggregate.First, VirtualDataType.DateTime, new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.Zero) }
     };
 
     [Theory]

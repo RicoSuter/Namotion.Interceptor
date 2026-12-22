@@ -105,7 +105,7 @@ Without `aggregate`, a query has to select at most one value. No value gives no 
 | `Min`, `Max` | The smallest or largest number; no value when there are none |
 | `First` | The first value in the order of the answer; no value when there is none |
 
-`Sum`, `Min` and `Max` accept numbers only; other values, also text that holds a number, are an error of the entry. `aggregate` needs a query with a wildcard or a filter.
+`Sum`, `Min` and `Max` accept numbers only; other values, also text that holds a number, are an error of the entry. As their result is a number, they cannot have the data type `DateTime`, which is reported when the configuration is checked. `aggregate` needs a query with a wildcard or a filter.
 
 **A missing array is not an empty one.** When the value that the first wildcard or filter applies to is missing, `null` or neither an array nor an object, the entry has no value, so a device that stops sending a list does not record 0. An empty array gives a `Count` and `Sum` of 0. Items that lack the queried field are skipped, so `$.channels[*].power` with `Sum` gives 0 when no item has a `power`. This differs from RFC 9535, which does not tell a missing array from an empty one.
 

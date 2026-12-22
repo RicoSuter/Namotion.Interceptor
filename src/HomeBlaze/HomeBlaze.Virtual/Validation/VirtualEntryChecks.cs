@@ -132,8 +132,13 @@ internal static class VirtualEntryChecks
             return error;
         }
 
-        return aggregate == VirtualAggregate.Count && dataType != VirtualDataType.Number
-            ? "The aggregate Count needs the data type Number."
+        if (aggregate == VirtualAggregate.Count && dataType != VirtualDataType.Number)
+        {
+            return "The aggregate Count needs the data type Number.";
+        }
+
+        return aggregate is VirtualAggregate.Sum or VirtualAggregate.Min or VirtualAggregate.Max && dataType == VirtualDataType.DateTime
+            ? $"The aggregate {aggregate} gives a number, so it cannot have the data type DateTime."
             : null;
     }
 

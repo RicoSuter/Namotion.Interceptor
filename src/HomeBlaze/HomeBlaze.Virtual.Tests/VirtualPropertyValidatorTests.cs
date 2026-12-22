@@ -377,6 +377,7 @@ public class VirtualPropertyValidatorTests
             ["Channels"] = Json("$.channels[*]") with { Aggregate = VirtualAggregate.Count },
             ["WorstSnr"] = Json("$.channels[?@.locked == true].snr") with { Aggregate = VirtualAggregate.Min },
             ["Modulation"] = Json("$.channels[*].modulation", dataType: VirtualDataType.Text) with { Aggregate = VirtualAggregate.First },
+            ["LastEvent"] = Json("$.events[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.First },
             ["Double"] = Expression("Power * 2")
         });
 
@@ -413,6 +414,9 @@ public class VirtualPropertyValidatorTests
         { new() { Properties = new Dictionary<string, VirtualProperty>(), Aggregate = VirtualAggregate.Sum }, "Only a JSON entry has an aggregate." },
         { Json("$.channels[*]", dataType: VirtualDataType.Text) with { Aggregate = VirtualAggregate.Count }, "The aggregate Count needs the data type Number." },
         { Json("$.channels[*]", dataType: VirtualDataType.Boolean) with { Aggregate = VirtualAggregate.Count }, "The aggregate Count needs the data type Number." },
+        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Sum }, "The aggregate Sum gives a number, so it cannot have the data type DateTime." },
+        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Min }, "The aggregate Min gives a number, so it cannot have the data type DateTime." },
+        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Max }, "The aggregate Max gives a number, so it cannot have the data type DateTime." },
         { Json() with { Aggregate = VirtualAggregate.Max }, "The aggregate needs a query that selects several values, such as $.channels[*].power." },
         { Json("$.channels[*]") with { Aggregate = (VirtualAggregate)99 }, "The aggregate 99 is not known." }
     };
