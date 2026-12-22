@@ -107,56 +107,41 @@ internal sealed class NavigationNodeCache
     }
 
     // What a node shows, with its children by reference.
-    private readonly struct NodeKey : IEquatable<NodeKey>
+    private readonly record struct NodeKey(
+        IInterceptorSubject Subject,
+        string Title,
+        string Icon,
+        string Path,
+        bool IsPage,
+        bool IsFolder,
+        bool HasNavigationBarPages,
+        NavigationLocation Location,
+        AppBarAlignment Alignment,
+        ImmutableArray<NavigationNode> Children)
     {
-        private readonly IInterceptorSubject _subject;
-        private readonly string _title;
-        private readonly string _icon;
-        private readonly string _path;
-        private readonly bool _isPage;
-        private readonly bool _isFolder;
-        private readonly bool _hasNavigationBarPages;
-        private readonly NavigationLocation _location;
-        private readonly AppBarAlignment _alignment;
-        private readonly ImmutableArray<NavigationNode> _children;
-
         public NodeKey(NavigationNode node)
+            : this(node.Item, node.Children)
         {
-            var item = node.Item;
-            _subject = item.Subject;
-            _title = item.Title;
-            _icon = item.Icon;
-            _path = item.Path;
-            _isPage = item.IsPage;
-            _isFolder = item.IsFolder;
-            _hasNavigationBarPages = item.HasNavigationBarPages;
-            _location = item.Location;
-            _alignment = item.Alignment;
-            _children = node.Children;
         }
 
         public NodeKey(in NavigationCandidate candidate, ImmutableArray<NavigationNode> children)
+            : this(candidate.Subject, candidate.Title, candidate.Icon, candidate.Path, candidate.IsPage,
+                candidate.IsFolder, candidate.HasNavigationBarPages, candidate.Location, candidate.Alignment, children)
         {
-            _subject = candidate.Subject;
-            _title = candidate.Title;
-            _icon = candidate.Icon;
-            _path = candidate.Path;
-            _isPage = candidate.IsPage;
-            _isFolder = candidate.IsFolder;
-            _hasNavigationBarPages = candidate.HasNavigationBarPages;
-            _location = candidate.Location;
-            _alignment = candidate.Alignment;
-            _children = children;
+        }
+
+        private NodeKey(NavigationItem item, ImmutableArray<NavigationNode> children)
+            : this(item.Subject, item.Title, item.Icon, item.Path, item.IsPage, item.IsFolder,
+                item.HasNavigationBarPages, item.Location, item.Alignment, children)
+        {
         }
 
         public bool Equals(NodeKey other)
-            => ReferenceEquals(_subject, other._subject) && _title == other._title && _icon == other._icon &&
-               _path == other._path && _isPage == other._isPage && _isFolder == other._isFolder &&
-               _hasNavigationBarPages == other._hasNavigationBarPages && _location == other._location &&
-               _alignment == other._alignment && _children == other._children;
+            => ReferenceEquals(Subject, other.Subject) && Title == other.Title && Icon == other.Icon &&
+               Path == other.Path && IsPage == other.IsPage && IsFolder == other.IsFolder &&
+               HasNavigationBarPages == other.HasNavigationBarPages && Location == other.Location &&
+               Alignment == other.Alignment && Children == other.Children;
 
-        public override bool Equals(object? obj) => obj is NodeKey other && Equals(other);
-
-        public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(_subject), _path, _title);
+        public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(Subject), Path, Title);
     }
 }
