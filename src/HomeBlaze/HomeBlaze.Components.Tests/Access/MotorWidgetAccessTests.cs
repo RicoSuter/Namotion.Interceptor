@@ -78,8 +78,9 @@ public sealed class MotorWidgetAccessTests : WidgetAccessTestBase
         var widget = RenderWidget(isEditing);
 
         // Assert
-        Assert.Contains("500", widget.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("1000", widget.Markup, StringComparison.Ordinal);
+        var shown = ShownTextAndAttributes(widget);
+        Assert.Contains("500", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("1000", shown, StringComparison.Ordinal);
         Assert.False(widget.HasComponent<MudSlider<int>>());
         Assert.False(widget.HasComponent<MudProgressLinear>());
     }
@@ -113,14 +114,14 @@ public sealed class MotorWidgetAccessTests : WidgetAccessTestBase
             .Add(component => component.Subject, _motor)
             .Add(component => component.Type, SubjectComponentType.Widget));
         var widget = host.FindComponent<MotorWidgetComponent>();
-        Assert.Contains("1000", widget.Markup, StringComparison.Ordinal);
+        Assert.Contains("1000", ShownTextAndAttributes(widget), StringComparison.Ordinal);
 
         // Act
         Permissions.CannotRead.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.TargetSpeed))!);
         Permissions.RaiseChanged();
 
         // Assert
-        widget.WaitForAssertion(() => Assert.DoesNotContain("1000", widget.Markup, StringComparison.Ordinal));
+        widget.WaitForAssertion(() => Assert.DoesNotContain("1000", ShownTextAndAttributes(widget), StringComparison.Ordinal));
     }
 
     private IRenderedComponent<MotorWidgetComponent> RenderWidget(bool isEditing = true) =>

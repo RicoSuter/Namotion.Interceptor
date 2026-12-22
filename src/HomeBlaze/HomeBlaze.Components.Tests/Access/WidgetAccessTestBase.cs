@@ -1,5 +1,7 @@
+using AngleSharp.Dom;
 using Bunit;
 using HomeBlaze.Authorization.Abstractions;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Services;
 using Namotion.Interceptor;
@@ -48,4 +50,33 @@ public abstract class WidgetAccessTestBase : BunitContext, IAsyncLifetime
     /// <summary>Gets the registered member <paramref name="propertyName"/> of an attached subject.</summary>
     protected static RegisteredSubjectProperty Member(IInterceptorSubject subject, string propertyName) =>
         subject.TryGetRegisteredSubject()!.TryGetProperty(propertyName)!;
+
+    /// <summary>
+    /// Gets the text that <paramref name="rendered"/> shows, without any attribute. Compare a hidden value against this, not against
+    /// the markup: MudBlazor writes random GUIDs into element ids, so a value of hex digits such as 4321 appears in the markup by chance.
+    /// </summary>
+    protected static string ShownText(IRenderedComponent<IComponent> rendered) =>
+        string.Concat(rendered.Nodes.Select(node => node.TextContent));
+
+    /// <summary>
+    /// Gets the text and the attribute values of <paramref name="rendered"/>, except the generated ids and the references to them. Use it
+    /// where a hidden value could leak through an attribute such as <c>value</c>, <c>title</c>, <c>aria-label</c> or <c>max</c>.
+    /// </summary>
+    protected static string ShownTextAndAttributes(IRenderedComponent<IComponent> rendered)
+    {
+        var parts = new List<string> { ShownText(rendered) };
+        foreach (var element in rendered.Nodes.SelectMany(node => node.DescendantsAndSelf<IElement>()))
+        {
+            parts.AddRange(element.Attributes
+                .Where(attribute => !IdAttributeNames.Contains(attribute.Name))
+                .Select(attribute => attribute.Value));
+        }
+
+        return string.Join('\n', parts);
+    }
+
+    private static readonly HashSet<string> IdAttributeNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "id", "for", "list", "aria-controls", "aria-labelledby", "aria-describedby", "aria-owns", "aria-activedescendant"
+    };
 }
