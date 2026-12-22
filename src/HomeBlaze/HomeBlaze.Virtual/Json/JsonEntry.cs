@@ -32,7 +32,8 @@ internal sealed class JsonEntry(PropertyReference property, string path, string 
 
     /// <summary>
     /// Keeps the result as the current one, without publishing it. Returns whether the value changed, which says nothing
-    /// about a changed error. Only under the lock of <see cref="HttpPolling"/>, so never on two threads at once.
+    /// about a changed error. Never call it on two threads at once: call it under the lock of
+    /// <see cref="HttpPolling"/>, or before the polling can reach the entry.
     /// </summary>
     public bool Keep(JsonEntryResult result)
     {
