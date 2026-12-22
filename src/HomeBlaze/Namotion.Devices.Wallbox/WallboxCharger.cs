@@ -12,6 +12,9 @@ using Namotion.Devices.Wallbox.Model;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 
+// What a poll needs of the status that it has applied, to read the sessions.
+using AppliedStatus = (Namotion.Devices.Wallbox.Model.ChargerConfiguration? Configuration, bool? IsPluggedIn);
+
 namespace Namotion.Devices.Wallbox;
 
 [Category("Energy")]
@@ -623,7 +626,7 @@ public partial class WallboxCharger : BackgroundService,
     internal void PostStatus(ChargerStatusResponse? status) => _stateWrites.Post(() => ApplyStatus(status));
 
     // Null means that there is no status, as before the first one: every value is then unknown and the charger is not connected.
-    private void ApplyStatus(ChargerStatusResponse? status)
+    private WallboxStatusValues ApplyStatus(ChargerStatusResponse? status)
     {
         _stateWrites.ThrowIfNotDraining();
         var values = WallboxStatusMapper.Map(status);
@@ -681,6 +684,8 @@ public partial class WallboxCharger : BackgroundService,
         {
             IsConnected = true;
         }
+
+        return values;
     }
 
     private void WriteCombinedStates(WallboxCombinedStates states)
@@ -705,7 +710,7 @@ public partial class WallboxCharger : BackgroundService,
         }
 
         var serialNumber = string.Empty;
-        var applied = new TaskCompletionSource<ChargerStatusResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var applied = new TaskCompletionSource<AppliedStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
             await RunRequestAsync(async () =>
@@ -729,7 +734,7 @@ public partial class WallboxCharger : BackgroundService,
         }
 
         // Another thread can be applying the writes, and the caller expects to see the status.
-        ChargerStatusResponse? status;
+        AppliedStatus status;
         try
         {
             status = await applied.Task.WaitAsync(cancellationToken);
@@ -743,20 +748,20 @@ public partial class WallboxCharger : BackgroundService,
             throw;
         }
 
-        if (status?.ConfigData is not { GroupId: > 0, ChargerId: > 0 } configuration)
+        if (status.Configuration is not { GroupId: > 0, ChargerId: > 0 } configuration)
         {
             return;
         }
 
         // Not while the request lock is held, because it can take long and a command must not wait for it. Unknown, as for an offline charger,
         // counts as a running session, so that the former year is not taken as complete too early.
-        var hasRunningSession = WallboxStatusMapper.Map(status).IsPluggedIn != false;
+        var hasRunningSession = status.IsPluggedIn != false;
         await ReadSessionEnergyAsync(client, configuration, hasRunningSession, cancellationToken);
     }
 
     // Under the request lock. Completes applied with the status once it is applied, and with the exception when applying it failed.
     private async Task ReadStatusAsync(
-        WallboxClient client, string serialNumber, TaskCompletionSource<ChargerStatusResponse?>? applied, CancellationToken cancellationToken)
+        WallboxClient client, string serialNumber, TaskCompletionSource<AppliedStatus>? applied, CancellationToken cancellationToken)
     {
         var requestedAt = DateTimeOffset.UtcNow;
         var status = await client.GetChargerStatusAsync(serialNumber, cancellationToken);
@@ -764,13 +769,14 @@ public partial class WallboxCharger : BackgroundService,
     }
 
     private void WriteStatus(
-        string serialNumber, DateTimeOffset requestedAt, ChargerStatusResponse status, TaskCompletionSource<ChargerStatusResponse?>? applied)
+        string serialNumber, DateTimeOffset requestedAt, ChargerStatusResponse status, TaskCompletionSource<AppliedStatus>? applied)
     {
         _stateWrites.ThrowIfNotDraining();
+        WallboxStatusValues values;
         try
         {
             _hasAnswered = true;
-            ApplyStatus(status);
+            values = ApplyStatus(status);
             ApplyTotalConsumedEnergy();
             LastUpdated = requestedAt;
         }
@@ -780,11 +786,11 @@ public partial class WallboxCharger : BackgroundService,
             return;
         }
 
-        applied?.SetResult(status);
+        applied?.SetResult((status.ConfigData, values.IsPluggedIn));
     }
 
     // Each step runs also when the one before throws, because the caller of a poll relies on the failure being written.
-    private void WriteStatusFailure(string serialNumber, Exception exception, TaskCompletionSource<ChargerStatusResponse?>? applied)
+    private void WriteStatusFailure(string serialNumber, Exception exception, TaskCompletionSource<AppliedStatus>? applied)
     {
         _stateWrites.ThrowIfNotDraining();
         try
