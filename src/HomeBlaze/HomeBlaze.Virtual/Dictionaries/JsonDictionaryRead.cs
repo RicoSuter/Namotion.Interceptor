@@ -28,8 +28,14 @@ internal sealed record JsonDictionaryRead(OrderedDictionary<string, JsonElement>
         [NotNullWhen(true)] out JsonPath? parsedKey,
         [NotNullWhen(false)] out string? error)
     {
-        parsedQuery = null;
         parsedKey = null;
+        return TryParseItemsQuery(query, out parsedQuery, out error) && TryParseKey(key, out parsedKey, out error);
+    }
+
+    /// <summary>Parses the query of a dictionary, which needs a wildcard or filter.</summary>
+    public static bool TryParseItemsQuery(string query, [NotNullWhen(true)] out JsonPath? parsedQuery, [NotNullWhen(false)] out string? error)
+    {
+        parsedQuery = null;
         if (!JsonQuery.TryParse(query, aggregate: null, out var itemsQuery, out error))
         {
             return false;
@@ -41,6 +47,14 @@ internal sealed record JsonDictionaryRead(OrderedDictionary<string, JsonElement>
             return false;
         }
 
+        parsedQuery = itemsQuery.Path;
+        return true;
+    }
+
+    /// <summary>Parses the key of a dictionary, which selects at most one value. The parse error starts with "Key: ".</summary>
+    public static bool TryParseKey(string key, [NotNullWhen(true)] out JsonPath? parsedKey, [NotNullWhen(false)] out string? error)
+    {
+        parsedKey = null;
         if (!JsonQuery.TryParse(key, aggregate: null, out var keyQuery, out var keyError))
         {
             error = "Key: " + keyError;
@@ -53,7 +67,7 @@ internal sealed record JsonDictionaryRead(OrderedDictionary<string, JsonElement>
             return false;
         }
 
-        parsedQuery = itemsQuery.Path;
+        error = null;
         parsedKey = keyQuery.Path;
         return true;
     }

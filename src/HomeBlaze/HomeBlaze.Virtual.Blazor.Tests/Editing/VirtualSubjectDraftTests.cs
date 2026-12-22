@@ -108,7 +108,7 @@ public class VirtualSubjectDraftTests
         var issues = draft.Validate();
 
         // Assert
-        Assert.Contains(issues, issue => issue.Path == "Property" && issue.Message == "The name is used twice at this level.");
+        Assert.Contains(new VirtualPropertyIssue("Property", VirtualIssueField.Name, "The name is used twice at this level."), issues);
     }
 
     [Fact]

@@ -17,9 +17,9 @@
                              TransformOrigin="Origin.TopRight" data-testid="virtual-problems">
                         <div data-testid="virtual-errors">
                             <MudText Typo="Typo.caption" Class="px-3">Fix these before saving:</MudText>
-                            @foreach (var (source, message) in State.SourceIssues)
+                            @foreach (var (source, issue) in State.SourceIssues)
                             {
-                                <MudMenuItem OnClick="@(() => SelectSource(source))">Source @source.Name: @message</MudMenuItem>
+                                <MudMenuItem OnClick="@(() => SelectSource(source))">Source @source.Name: @issue.Message</MudMenuItem>
                             }
                             @foreach (var issue in Issues)
                             {
@@ -38,8 +38,8 @@
                 </MudTabPanel>
                 @if (SourceList is not null)
                 {
-                    <MudTabPanel Text="Sources" TabHeaderAttributes="@(State.SourceIssues.Count > 0 ? SourcesTabWithProblems : SourcesTab)"
-                                 BadgeDot="@(State.SourceIssues.Count > 0)" BadgeColor="Color.Error">
+                    <MudTabPanel Text="Sources" TabHeaderAttributes="@_sourcesTab.GetAttributes(State.SourceIssues.Count)"
+                                 BadgeData="@_sourcesTab.GetBadge(State.SourceIssues.Count)" BadgeColor="Color.Error">
                         <MudGrid Spacing="3" Class="virtual-grid">
                             <MudItem xs="12" md="5" Class="virtual-list-column">
                                 @SourceList
@@ -50,8 +50,8 @@
                         </MudGrid>
                     </MudTabPanel>
                 }
-                <MudTabPanel Text="Properties" TabHeaderAttributes="@(Issues.Length > 0 ? PropertiesTabWithProblems : PropertiesTab)"
-                             BadgeDot="@(Issues.Length > 0)" BadgeColor="Color.Error">
+                <MudTabPanel Text="Properties" TabHeaderAttributes="@_propertiesTab.GetAttributes(Issues.Length)"
+                             BadgeData="@_propertiesTab.GetBadge(Issues.Length)" BadgeColor="Color.Error">
                     <MudGrid Spacing="3" Class="virtual-grid">
                         <MudItem xs="12" md="5" Class="virtual-list-column virtual-tree-column">
                             <MudStack Spacing="1" Class="virtual-tree-stack">
@@ -122,11 +122,10 @@
                                         <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
                                                    OnClick="@(() => Remove(draft, selected))" data-testid="virtual-delete">Delete</MudButton>
                                     </MudStack>
-                                    @foreach (var issue in GetIssues(selected))
-                                    {
-                                        <MudAlert Severity="Severity.Error" Dense="true">@issue.Message</MudAlert>
-                                    }
+                                    @* Each issue shows below the field it is about, so that a field being typed in stays where it is as its issue comes and goes. *@
+                                    @{ var nameError = State.GetErrorText(selected, VirtualIssueField.Name); }
                                     <MudTextField T="string" Label="Name" Variant="Variant.Outlined" Value="@selected.Name" Immediate="true"
+                                                  Error="@(nameError is not null)" ErrorText="@nameError"
                                                   ValueChanged="@((string? name) => Edit(() => selected.Name = name ?? string.Empty))" data-testid="virtual-name" />
                                     @if (selected.Kind == VirtualEntryKind.Subject)
                                     {
@@ -145,21 +144,33 @@
                                     }
                                     else
                                     {
-                                        <MudToggleGroup T="VirtualEntryKind" Value="@selected.Kind" Color="Color.Primary" Outlined="true"
-                                                        ValueChanged="@((VirtualEntryKind kind) => Edit(() => selected.SetKind(kind, draft.Sources)))" data-testid="virtual-source">
-                                            @if (!IsInDictionary(selected))
+                                        <div>
+                                            <MudToggleGroup T="VirtualEntryKind" Value="@selected.Kind" Color="Color.Primary" Outlined="true"
+                                                            ValueChanged="@((VirtualEntryKind kind) => Edit(() => selected.SetKind(kind, draft.Sources)))" data-testid="virtual-source">
+                                                @if (!IsInDictionary(selected))
+                                                {
+                                                    <MudToggleItem Value="@VirtualEntryKind.Binding" Text="Binding" />
+                                                }
+                                                <MudToggleItem Value="@VirtualEntryKind.Expression" Text="Expression" />
+                                                @if (OffersJson(draft, selected))
+                                                {
+                                                    <MudToggleItem Value="@VirtualEntryKind.Json" Text="JSON" data-testid="virtual-source-json" />
+                                                }
+                                            </MudToggleGroup>
+                                            @* The toggle group has no error text, so this is the markup of the error text of an outlined field. *@
+                                            @if (State.GetErrorText(selected, VirtualIssueField.Kind) is { } kindError)
                                             {
-                                                <MudToggleItem Value="@VirtualEntryKind.Binding" Text="Binding" />
+                                                <div class="mud-input-control-helper-container px-2">
+                                                    <div class="d-flex mud-input-helper-text mud-input-error">
+                                                        <div class="me-auto" data-testid="virtual-kind-error">@kindError</div>
+                                                    </div>
+                                                </div>
                                             }
-                                            <MudToggleItem Value="@VirtualEntryKind.Expression" Text="Expression" />
-                                            @if (OffersJson(draft, selected))
-                                            {
-                                                <MudToggleItem Value="@VirtualEntryKind.Json" Text="JSON" data-testid="virtual-source-json" />
-                                            }
-                                        </MudToggleGroup>
+                                        </div>
                                         @if (selected.Kind == VirtualEntryKind.Binding)
                                         {
                                             <SubjectPathField Label="Path" Variant="Variant.Outlined" Value="@selected.Path" CanSelectProperty="@VirtualExpression.CanBind"
+                                                              ErrorText="@State.GetErrorText(selected, VirtualIssueField.Value)"
                                                               ValueChanged="@((string? path) => Edit(() => selected.Path = path))" />
                                             <MudText Typo="Typo.caption">Reads from the target and writes through to it, converted to the target's type.</MudText>
                                             @if (ResolveTarget(selected) is { } target)
@@ -188,9 +199,12 @@
                                             <ExpressionField @key="selected" Kind="ExpressionFieldKind.Value" Label="Expression" Value="@selected.Expression"
                                                              ValueChanged="@((string? text) => Edit(() => selected.Expression = text))"
                                                              Validate="@ValidateExpression" Preview="@PrepareValuePreview"
+                                                             ErrorText="@State.GetErrorText(selected, VirtualIssueField.Value)"
                                                              Variables="@(ImmutableArray<string>.Empty)" TestId="virtual-expression" />
                                         }
+                                        var dataTypeError = State.GetErrorText(selected, VirtualIssueField.DataType);
                                         <MudSelect T="VirtualDataType?" Label="Data type" Variant="Variant.Outlined" Value="@selected.DataType" Clearable="true"
+                                                   Error="@(dataTypeError is not null)" ErrorText="@dataTypeError"
                                                    ValueChanged="@((VirtualDataType? dataType) => Edit(() => selected.DataType = dataType))" data-testid="virtual-data-type">
                                             @foreach (var dataType in Enum.GetValues<VirtualDataType>())
                                             {
@@ -264,12 +278,9 @@
 
 @code {
     private static readonly Dictionary<string, object> GeneralTab = new() { ["data-testid"] = "virtual-tab-general" };
-    private static readonly Dictionary<string, object> SourcesTab = new() { ["data-testid"] = "virtual-tab-sources" };
-    private static readonly Dictionary<string, object> PropertiesTab = new() { ["data-testid"] = "virtual-tab-properties" };
 
-    // The badge of a tab with problems is a dot without text, so assistive technology hears it from these.
-    private static readonly Dictionary<string, object> SourcesTabWithProblems = new(SourcesTab) { ["aria-description"] = "Has problems" };
-    private static readonly Dictionary<string, object> PropertiesTabWithProblems = new(PropertiesTab) { ["aria-description"] = "Has problems" };
+    private readonly ProblemTab _sourcesTab = new("virtual-tab-sources");
+    private readonly ProblemTab _propertiesTab = new("virtual-tab-properties");
 
     private List<ITreeItemData<TreeNode>> _items = [];
     private int _tabIndex;
@@ -417,13 +428,11 @@
         return collapsed;
     }
 
-    private IEnumerable<VirtualPropertyIssue> GetIssues(VirtualEntryDraft entry)
+    private bool HasIssue(VirtualEntryDraft entry)
     {
         var path = entry.GetPath();
-        return Issues.Where(issue => issue.Path == path);
+        return Issues.Any(issue => issue.Path == path);
     }
-
-    private bool HasIssue(VirtualEntryDraft entry) => GetIssues(entry).Any();
 
     private static string GetTitleText(VirtualSubjectDraft draft, string fallback) =>
         string.IsNullOrWhiteSpace(draft.Title) ? fallback : draft.Title.Trim();
@@ -534,6 +543,49 @@
 
         Func<ExpressionValue> evaluate = () => VirtualExpression.Evaluate(expression, PathResolver, scope);
         return () => ExpressionDisplay.ToPreview(evaluate, TimeZone);
+    }
+
+    // The header of a tab with the count of its problems as a badge, and as a description for assistive technology, which
+    // reads the badge as a bare number. Created again only when the count changes, as the editor renders on each keystroke.
+    private sealed class ProblemTab(string testId)
+    {
+        private readonly Dictionary<string, object> _withoutProblems = new() { ["data-testid"] = testId };
+        private Dictionary<string, object>? _withProblems;
+        private object? _badge;
+        private int _count;
+
+        public Dictionary<string, object> GetAttributes(int count)
+        {
+            Update(count);
+            return _withProblems ?? _withoutProblems;
+        }
+
+        // The count as an int, which the badge shows up to its maximum; null for no badge.
+        public object? GetBadge(int count)
+        {
+            Update(count);
+            return _badge;
+        }
+
+        private void Update(int count)
+        {
+            if (count == _count)
+            {
+                return;
+            }
+
+            _count = count;
+            if (count == 0)
+            {
+                _badge = null;
+                _withProblems = null;
+                return;
+            }
+
+            _badge = count;
+            var description = count == 1 ? "1 problem" : $"{count} problems";
+            _withProblems = new Dictionary<string, object>(_withoutProblems) { ["aria-description"] = description };
+        }
     }
 
     // A node of the tree: an entry, or the root for a null entry. Compared by the entry, so that a rebuilt node matches.

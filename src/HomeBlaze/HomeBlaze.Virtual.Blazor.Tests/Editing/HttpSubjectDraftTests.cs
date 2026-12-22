@@ -1,6 +1,7 @@
 using HomeBlaze.Services;
 using HomeBlaze.Virtual.Blazor.Editing;
 using HomeBlaze.Virtual.Model;
+using HomeBlaze.Virtual.Validation;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 
@@ -190,7 +191,7 @@ public class HttpSubjectDraftTests
     }
 
     [Fact]
-    public void WhenTwoSourcesHaveOneName_ThenBothHaveAnIssue()
+    public void WhenTwoSourcesHaveOneName_ThenBothHaveAnIssueOfTheName()
     {
         // Arrange
         var draft = CreateDraft(null, null);
@@ -204,8 +205,8 @@ public class HttpSubjectDraftTests
 
         // Assert
         Assert.Equal("Source", first.Name);
-        Assert.Equal("The name is used by another source.", issues[first]);
-        Assert.Equal("The name is used by another source.", issues[second]);
+        Assert.Equal(new VirtualPropertyIssue("Source", VirtualIssueField.Name, "The name is used by another source."), issues[first]);
+        Assert.Equal(new VirtualPropertyIssue("Source", VirtualIssueField.Name, "The name is used by another source."), issues[second]);
     }
 
     [Fact]
@@ -221,7 +222,7 @@ public class HttpSubjectDraftTests
 
         // Assert
         Assert.Equal("Source2", source.Name);
-        Assert.Equal("The URL must be an absolute http or https URL.", issueWithoutUrl);
+        Assert.Equal(new VirtualPropertyIssue("Source2", VirtualIssueField.Url, "The URL must be an absolute http or https URL."), issueWithoutUrl);
         Assert.Empty(draft.ValidateSources());
     }
 
@@ -235,7 +236,7 @@ public class HttpSubjectDraftTests
         draft.Sources[0].Interval = TimeSpan.FromMilliseconds(500);
 
         // Assert
-        Assert.Equal("The interval must be at least 1 second.", draft.ValidateSources()[draft.Sources[0]]);
+        Assert.Equal(new VirtualPropertyIssue("meter", VirtualIssueField.Interval, "The interval must be at least 1 second."), draft.ValidateSources()[draft.Sources[0]]);
     }
 
     [Theory]

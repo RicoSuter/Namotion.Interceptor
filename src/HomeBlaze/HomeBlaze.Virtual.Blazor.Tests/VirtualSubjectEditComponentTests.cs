@@ -41,25 +41,152 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenTheIssueOfAnEntryIsFixed_ThenTheProblemsAndTheMarkOfTheTabAreGone()
+    public async Task WhenTheIssueOfAnEntryIsFixed_ThenTheProblemsTheCountOfTheTabAndTheErrorOfTheFieldAreGone()
     {
         // Arrange
         var editor = Render();
         await editor.ShowTabAsync("properties");
         await editor.Find("[data-testid=virtual-add-property]").ClickAsync();
         var problems = editor.Find("[data-testid=virtual-problems] button").GetAttribute("aria-label");
-        var tab = editor.Find("[data-testid=virtual-tab-properties]");
-        var isTabMarked = tab.QuerySelectorAll(".mud-badge-dot").Length == 1 && tab.GetAttribute("aria-description") == "Has problems";
+        var tabProblems = editor.GetTabProblems("properties");
+        var error = editor.Find("[data-testid=virtual-expression-error]").TextContent.Trim();
 
         // Act
         await editor.Find("[data-testid=virtual-expression-text]").InputAsync("1 + 1");
 
         // Assert
         Assert.Equal("1 problem", problems);
-        Assert.True(isTabMarked);
+        Assert.Equal(("1", "1 problem"), tabProblems);
+        Assert.Equal("An expression is required.", error);
         Assert.Empty(editor.FindAll("[data-testid=virtual-problems]"));
-        Assert.Empty(editor.FindAll("[data-testid=virtual-tab-properties] .mud-badge-dot"));
-        Assert.Null(editor.Find("[data-testid=virtual-tab-properties]").GetAttribute("aria-description"));
+        Assert.Equal(((string?)null, (string?)null), editor.GetTabProblems("properties"));
+        Assert.Empty(editor.FindAll("[data-testid=virtual-expression-error]"));
+    }
+
+    [Fact]
+    public async Task WhenANameIsNoIdentifier_ThenTheNameFieldShowsTheIssueAndTheDetailsShowNoBox()
+    {
+        // Arrange
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+        await editor.Find("[data-testid=virtual-add-property]").ClickAsync();
+        await editor.Find("[data-testid=virtual-expression-text]").InputAsync("1");
+
+        // Act
+        await editor.Find("[data-testid=virtual-name]").InputAsync("1st");
+
+        // Assert
+        Assert.Equal("A name has letters, digits and underscores only and does not start with a digit.", editor.GetFieldError("virtual-name"));
+        Assert.Empty(editor.FindAll("[data-testid=virtual-expression-error]"));
+        Assert.Empty(editor.FindAll(".virtual-detail-column .mud-alert"));
+    }
+
+    [Fact]
+    public async Task WhenTwoEntriesShareAName_ThenTheNameFieldShowsTheIssue()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty>
+        {
+            ["A"] = new() { Expression = "1", DataType = VirtualDataType.Number },
+            ["B"] = new() { Expression = "2", DataType = VirtualDataType.Number }
+        };
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+        await editor.SelectEntryAsync("B");
+
+        // Act
+        await editor.Find("[data-testid=virtual-name]").InputAsync("A");
+
+        // Assert
+        Assert.Equal("The name is used twice at this level.", editor.GetFieldError("virtual-name"));
+    }
+
+    [Fact]
+    public async Task WhenABindingHasNoPath_ThenThePathFieldShowsTheIssue()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty> { ["Target"] = new() { Path = "", DataType = VirtualDataType.Number } };
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+
+        // Act
+        await editor.SelectEntryAsync("Target");
+
+        // Assert
+        Assert.Equal("A path is required.", editor.GetFieldError("subject-path-field"));
+        Assert.Null(editor.GetFieldError("virtual-name"));
+    }
+
+    [Fact]
+    public async Task WhenAnEntryHasNoDataType_ThenTheDataTypeFieldShowsTheIssue()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty> { ["A"] = new() { Expression = "1" } };
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+
+        // Act
+        await editor.SelectEntryAsync("A");
+
+        // Assert
+        Assert.Equal("A data type is required.", editor.GetFieldError("virtual-data-type"));
+        Assert.Empty(editor.FindAll("[data-testid=virtual-expression-error]"));
+    }
+
+    [Fact]
+    public async Task WhenAnEntryReadsItself_ThenItsExpressionFieldShowsTheIssue()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty> { ["A"] = new() { Expression = "A + 1", DataType = VirtualDataType.Number } };
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+
+        // Act
+        await editor.SelectEntryAsync("A");
+
+        // Assert
+        Assert.Equal("The entry reads itself through other entries.", editor.Find("[data-testid=virtual-expression-error]").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task WhenAnEntryReadsJson_ThenTheKindShowsTheIssue()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Power"] = new() { Json = "$.power", Source = "meter", DataType = VirtualDataType.Number }
+        };
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+
+        // Act
+        await editor.SelectEntryAsync("Power");
+
+        // Assert
+        Assert.Equal("A virtual subject cannot read JSON; use an HTTP subject.", editor.Find("[data-testid=virtual-kind-error]").TextContent.Trim());
+        Assert.Null(editor.GetFieldError("virtual-name"));
+    }
+
+    [Fact]
+    public async Task WhenAnIssueIsAboutAFieldTheEntryDoesNotShow_ThenTheNameFieldShowsIt()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Channels"] = new()
+            {
+                Json = "$.channels[*]", Source = "meter", Key = "$.id",
+                Items = new Dictionary<string, VirtualProperty> { ["Snr"] = new() { Json = "$.snr", DataType = VirtualDataType.Number } }
+            }
+        };
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+
+        // Act
+        await editor.SelectEntryAsync("Channels");
+
+        // Assert
+        Assert.Equal("A virtual subject cannot have dictionaries; use an HTTP subject.", editor.GetFieldError("virtual-name"));
     }
 
     [Fact]
@@ -239,7 +366,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAnIssueOfAnEntryIsClicked_ThenThePropertiesTabIsMarkedAndShowsTheEntry()
+    public async Task WhenAnIssueOfAnEntryIsClicked_ThenThePropertiesTabHasTheCountAndShowsTheEntry()
     {
         // Arrange
         _subject.Properties = new Dictionary<string, VirtualProperty>
@@ -248,13 +375,13 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
             ["B"] = new() { Expression = "A", DataType = VirtualDataType.Number }
         };
         var editor = Render();
-        var isPropertiesTabMarked = editor.FindAll("[data-testid=virtual-tab-properties] .mud-badge-dot").Count == 1;
+        var propertiesTabProblems = editor.GetTabProblems("properties");
 
         // Act
         await (await _context.OpenProblemsAsync(editor)).First(problem => problem.TextContent.StartsWith("B:")).ClickAsync();
 
         // Assert
-        Assert.True(isPropertiesTabMarked);
+        Assert.Equal(("2", "2 problems"), propertiesTabProblems);
         Assert.Equal("B", editor.Find("[data-testid=virtual-name]").GetAttribute("value"));
     }
 

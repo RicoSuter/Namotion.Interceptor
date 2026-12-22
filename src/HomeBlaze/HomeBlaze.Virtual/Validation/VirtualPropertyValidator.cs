@@ -82,7 +82,7 @@ public static class VirtualPropertyValidator
         AddEntries(graph, ownPath, computed);
         foreach (var (path, _) in FindCycles(graph, otherGraph: null, computed, ownPath))
         {
-            issues.Add(new VirtualPropertyIssue(path, CycleMessage));
+            issues.Add(new VirtualPropertyIssue(path, VirtualIssueField.Value, CycleMessage));
             rejectedPaths.Add(path);
         }
 
@@ -94,7 +94,7 @@ public static class VirtualPropertyValidator
 
         foreach (var path in FindLongChains(graph, computed, ownPath))
         {
-            issues.Add(new VirtualPropertyIssue(path, $"The entry reads through more than {MaximumChainLength} other entries in a row."));
+            issues.Add(new VirtualPropertyIssue(path, VirtualIssueField.Value, $"The entry reads through more than {MaximumChainLength} other entries in a row."));
             rejectedPaths.Add(path);
             graph.Remove(ToAbsolutePath(path, [], ownPath)!);
         }
@@ -104,7 +104,7 @@ public static class VirtualPropertyValidator
             var otherGraph = OtherSubjectGraphs.GetValue(otherSubjects, CreateOtherSubjectGraph);
             foreach (var (path, chain) in FindCycles(graph, otherGraph, computed, ownPath))
             {
-                issues.Add(new VirtualPropertyIssue(path, $"The entry reads itself through {string.Join(" -> ", chain)}."));
+                issues.Add(new VirtualPropertyIssue(path, VirtualIssueField.Value, $"The entry reads itself through {string.Join(" -> ", chain)}."));
                 rejectedPaths.Add(path);
             }
         }
@@ -137,13 +137,13 @@ public static class VirtualPropertyValidator
             var path = parentPath is null ? name : parentPath + separator + name;
             if (!IsIdentifier(name))
             {
-                findings.Issues.Add(new VirtualPropertyIssue(path, NameMessage));
+                findings.Issues.Add(new VirtualPropertyIssue(path, VirtualIssueField.Name, NameMessage));
                 continue;
             }
 
-            if (VirtualEntryChecks.Check(name, property, findings.Rules, place) is { } message)
+            if (VirtualEntryChecks.Check(name, property, findings.Rules, place) is { } issue)
             {
-                findings.Issues.Add(new VirtualPropertyIssue(path, message));
+                findings.Issues.Add(new VirtualPropertyIssue(path, issue.Field, issue.Message));
                 findings.Rejected.Add(path);
                 continue;
             }

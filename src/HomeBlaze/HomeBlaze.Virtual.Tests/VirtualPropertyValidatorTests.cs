@@ -58,20 +58,20 @@ public class VirtualPropertyValidatorTests
         var issues = Validate(properties, "/Solar", otherSubjects);
 
         // Assert
-        Assert.Equal(new VirtualPropertyIssue(path, "An entry has exactly one of expression, path, json or properties."), Assert.Single(issues));
+        Assert.Equal(new VirtualPropertyIssue(path, VirtualIssueField.Kind, "An entry has exactly one of expression, path, json or properties."), Assert.Single(issues));
     }
 
     [Theory]
     [InlineData("1abc")]
     [InlineData("a-b")]
     [InlineData("")]
-    public void WhenANameIsNoIdentifier_ThenItIsAnIssue(string name)
+    public void WhenANameIsNoIdentifier_ThenItIsAnIssueOfTheName(string name)
     {
         // Act
         var issues = Validate(new Dictionary<string, VirtualProperty> { [name] = Valid });
 
         // Assert
-        Assert.Single(issues);
+        Assert.Equal(VirtualIssueField.Name, Assert.Single(issues).Field);
     }
 
     [Theory]
@@ -89,6 +89,7 @@ public class VirtualPropertyValidatorTests
         // Assert
         var issue = Assert.Single(issues);
         Assert.Equal(name, issue.Path);
+        Assert.Equal(VirtualIssueField.Name, issue.Field);
         Assert.Equal($"The name {name} is taken by a property of the virtual subject.", issue.Message);
     }
 
@@ -112,24 +113,24 @@ public class VirtualPropertyValidatorTests
 
     [Theory]
     [MemberData(nameof(MalformedEntries))]
-    public void WhenAnEntryIsMalformed_ThenTheIssueSaysWhy(VirtualProperty entry, string message)
+    public void WhenAnEntryIsMalformed_ThenTheIssueSaysWhyAtItsField(VirtualProperty entry, string message, VirtualIssueField field)
     {
         // Act
         var issues = Validate(new Dictionary<string, VirtualProperty> { ["A"] = entry });
 
         // Assert
-        Assert.Equal(message, Assert.Single(issues).Message);
+        Assert.Equal(new VirtualPropertyIssue("A", field, message), Assert.Single(issues));
     }
 
-    public static TheoryData<VirtualProperty, string> MalformedEntries() => new()
+    public static TheoryData<VirtualProperty, string, VirtualIssueField> MalformedEntries() => new()
     {
-        { new() { Expression = "1", Path = "/x/y", DataType = VirtualDataType.Number }, "An entry has exactly one of expression, path, json or properties." },
-        { new() { Expression = "1" }, "A data type is required." },
-        { new() { Expression = "1", DataType = (VirtualDataType)99 }, "The data type is not known." },
-        { new() { Path = "/x/y", DataType = (VirtualDataType)99 }, "The data type is not known." },
-        { new() { Properties = new Dictionary<string, VirtualProperty>(), DataType = VirtualDataType.Number }, "A nested subject has no data type, state or attributes." },
-        { Expression(""), "An expression is required." },
-        { Expression("  "), "An expression is required." }
+        { new() { Expression = "1", Path = "/x/y", DataType = VirtualDataType.Number }, "An entry has exactly one of expression, path, json or properties.", VirtualIssueField.Kind },
+        { new() { Expression = "1" }, "A data type is required.", VirtualIssueField.DataType },
+        { new() { Expression = "1", DataType = (VirtualDataType)99 }, "The data type is not known.", VirtualIssueField.DataType },
+        { new() { Path = "/x/y", DataType = (VirtualDataType)99 }, "The data type is not known.", VirtualIssueField.DataType },
+        { new() { Properties = new Dictionary<string, VirtualProperty>(), DataType = VirtualDataType.Number }, "A nested subject has no data type, state or attributes.", VirtualIssueField.Entry },
+        { Expression(""), "An expression is required.", VirtualIssueField.Value },
+        { Expression("  "), "An expression is required.", VirtualIssueField.Value }
     };
 
     [Fact]
@@ -144,6 +145,7 @@ public class VirtualPropertyValidatorTests
         // Assert
         var issue = Assert.Single(issues);
         Assert.Equal("A@Max", issue.Path);
+        Assert.Equal(VirtualIssueField.Kind, issue.Field);
         Assert.Equal("An attribute cannot hold properties.", issue.Message);
     }
 
@@ -178,7 +180,7 @@ public class VirtualPropertyValidatorTests
 
         // Assert
         Assert.Equal(["A", "B"], issues.Select(issue => issue.Path).Order());
-        Assert.All(issues, issue => Assert.Equal("The entry reads itself through other entries.", issue.Message));
+        Assert.All(issues, issue => Assert.Equal((VirtualIssueField.Value, "The entry reads itself through other entries."), (issue.Field, issue.Message)));
     }
 
     [Fact]
@@ -296,6 +298,7 @@ public class VirtualPropertyValidatorTests
         // Assert
         var issue = Assert.Single(issues);
         Assert.Equal("A", issue.Path);
+        Assert.Equal(VirtualIssueField.Value, issue.Field);
         Assert.Equal("The entry reads itself through /Second/B -> /Third/C.", issue.Message);
     }
 
@@ -384,7 +387,7 @@ public class VirtualPropertyValidatorTests
         var issues = VirtualPropertyValidator.Validate(entries, null, null, out _);
 
         // Assert
-        Assert.Equal(new VirtualPropertyIssue("Power", "The name Power is taken by a property of the device."), Assert.Single(issues));
+        Assert.Equal(new VirtualPropertyIssue("Power", VirtualIssueField.Name, "The name Power is taken by a property of the device."), Assert.Single(issues));
     }
 
     private static readonly VirtualEntryRules HttpRules = new("HTTP subject", ["Title"], ["Meter", "Grid"]);
@@ -421,44 +424,45 @@ public class VirtualPropertyValidatorTests
         var issues = Validate(new Dictionary<string, VirtualProperty> { ["Power"] = Json() });
 
         // Assert
-        Assert.Equal(new VirtualPropertyIssue("Power", "A virtual subject cannot read JSON; use an HTTP subject."), Assert.Single(issues));
+        Assert.Equal(new VirtualPropertyIssue("Power", VirtualIssueField.Kind, "A virtual subject cannot read JSON; use an HTTP subject."), Assert.Single(issues));
     }
 
-    public static TheoryData<VirtualProperty, string> MalformedJsonEntries() => new()
+    public static TheoryData<VirtualProperty, string, VirtualIssueField> MalformedJsonEntries() => new()
     {
-        { Json(source: null), "A JSON entry needs a source." },
-        { Json(source: " "), "A JSON entry needs a source." },
-        { Json(source: "Unknown"), "There is no source named Unknown." },
-        { Json(source: "meter"), "There is no source named meter." },
-        { Valid with { Source = "Meter" }, "Only a JSON entry has a source." },
-        { new() { Source = "Meter", Properties = new Dictionary<string, VirtualProperty>() }, "Only a JSON entry has a source." },
-        { Json() with { Expression = "1" }, "An entry has exactly one of expression, path, json or properties." },
-        { Json() with { DataType = null }, "A data type is required." },
-        { Json() with { DataType = (VirtualDataType)99 }, "The data type is not known." },
-        { Json(" "), "The query is empty." },
-        { Json("$..power"), "The query has '..' at 1, which is not supported." },
-        { Json() with { Attributes = new Dictionary<string, VirtualProperty> { ["Max"] = Json() } }, "An attribute cannot be a JSON entry." },
-        { Valid with { Aggregate = VirtualAggregate.Sum }, "Only a JSON entry has an aggregate." },
-        { new() { Path = "/Meter/Power", DataType = VirtualDataType.Number, Aggregate = VirtualAggregate.Sum }, "Only a JSON entry has an aggregate." },
-        { new() { Properties = new Dictionary<string, VirtualProperty>(), Aggregate = VirtualAggregate.Sum }, "Only a JSON entry has an aggregate." },
-        { Json("$.channels[*]", dataType: VirtualDataType.Text) with { Aggregate = VirtualAggregate.Count }, "The aggregate Count needs the data type Number." },
-        { Json("$.channels[*]", dataType: VirtualDataType.Boolean) with { Aggregate = VirtualAggregate.Count }, "The aggregate Count needs the data type Number." },
-        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Sum }, "The aggregate Sum gives a number, so it cannot have the data type DateTime." },
-        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Min }, "The aggregate Min gives a number, so it cannot have the data type DateTime." },
-        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Max }, "The aggregate Max gives a number, so it cannot have the data type DateTime." },
-        { Json() with { Aggregate = VirtualAggregate.Max }, "The aggregate needs a query that selects several values, such as $.channels[*].power." },
-        { Json("$.channels[*]") with { Aggregate = (VirtualAggregate)99 }, "The aggregate 99 is not known." }
+        { Json(source: null), "A JSON entry needs a source.", VirtualIssueField.Source },
+        { Json(source: " "), "A JSON entry needs a source.", VirtualIssueField.Source },
+        { Json(source: "Unknown"), "There is no source named Unknown.", VirtualIssueField.Source },
+        { Json(source: "meter"), "There is no source named meter.", VirtualIssueField.Source },
+        { Valid with { Source = "Meter" }, "Only a JSON entry has a source.", VirtualIssueField.Source },
+        { new() { Source = "Meter", Properties = new Dictionary<string, VirtualProperty>() }, "Only a JSON entry has a source.", VirtualIssueField.Source },
+        { Json() with { Expression = "1" }, "An entry has exactly one of expression, path, json or properties.", VirtualIssueField.Kind },
+        { Json() with { DataType = null }, "A data type is required.", VirtualIssueField.DataType },
+        { Json() with { DataType = (VirtualDataType)99 }, "The data type is not known.", VirtualIssueField.DataType },
+        { Json(" "), "The query is empty.", VirtualIssueField.Value },
+        { Json("$..power"), "The query has '..' at 1, which is not supported.", VirtualIssueField.Value },
+        { Json() with { Attributes = new Dictionary<string, VirtualProperty> { ["Max"] = Json() } }, "An attribute cannot be a JSON entry.", VirtualIssueField.Kind },
+        { Valid with { Aggregate = VirtualAggregate.Sum }, "Only a JSON entry has an aggregate.", VirtualIssueField.Aggregate },
+        { new() { Path = "/Meter/Power", DataType = VirtualDataType.Number, Aggregate = VirtualAggregate.Sum }, "Only a JSON entry has an aggregate.", VirtualIssueField.Aggregate },
+        { new() { Properties = new Dictionary<string, VirtualProperty>(), Aggregate = VirtualAggregate.Sum }, "Only a JSON entry has an aggregate.", VirtualIssueField.Aggregate },
+        { Json("$.channels[*]", dataType: VirtualDataType.Text) with { Aggregate = VirtualAggregate.Count }, "The aggregate Count needs the data type Number.", VirtualIssueField.Aggregate },
+        { Json("$.channels[*]", dataType: VirtualDataType.Boolean) with { Aggregate = VirtualAggregate.Count }, "The aggregate Count needs the data type Number.", VirtualIssueField.Aggregate },
+        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Sum }, "The aggregate Sum gives a number, so it cannot have the data type DateTime.", VirtualIssueField.Aggregate },
+        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Min }, "The aggregate Min gives a number, so it cannot have the data type DateTime.", VirtualIssueField.Aggregate },
+        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Max }, "The aggregate Max gives a number, so it cannot have the data type DateTime.", VirtualIssueField.Aggregate },
+        { Json() with { Aggregate = VirtualAggregate.Max }, "The aggregate needs a query that selects several values, such as $.channels[*].power.", VirtualIssueField.Value },
+        { Json("$.channels[*]") with { Aggregate = (VirtualAggregate)99 }, "The aggregate 99 is not known.", VirtualIssueField.Value }
     };
 
     [Theory]
     [MemberData(nameof(MalformedJsonEntries))]
-    public void WhenAJsonEntryIsMalformed_ThenTheIssueSaysWhy(VirtualProperty entry, string message)
+    public void WhenAJsonEntryIsMalformed_ThenTheIssueSaysWhyAtItsField(VirtualProperty entry, string message, VirtualIssueField field)
     {
         // Act
         var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["A"] = entry });
 
         // Assert
-        Assert.Equal(message, Assert.Single(issues).Message);
+        var issue = Assert.Single(issues);
+        Assert.Equal((field, message), (issue.Field, issue.Message));
     }
 
     private static VirtualProperty Dictionary(
@@ -488,71 +492,71 @@ public class VirtualPropertyValidatorTests
     private const string SingularQueryMessage = "A dictionary needs a query that selects its items, such as $.channels[*].";
     private const string NotSingularKeyMessage = "The key needs a query that selects one value, such as $.channelId.";
 
-    public static TheoryData<VirtualProperty, string, string> InvalidDictionaries() => new()
+    public static TheoryData<VirtualProperty, string, string, VirtualIssueField> InvalidDictionaries() => new()
     {
-        { Dictionary() with { Source = null }, "Channels", "A JSON entry needs a source." },
-        { Dictionary(source: "Unknown"), "Channels", "There is no source named Unknown." },
-        { Dictionary() with { Json = null }, "Channels", "A dictionary needs a json query." },
-        { Dictionary() with { DataType = VirtualDataType.Number }, "Channels", "A dictionary has no data type, state or attributes." },
-        { Dictionary() with { State = new VirtualState() }, "Channels", "A dictionary has no data type, state or attributes." },
-        { Dictionary() with { Attributes = Attributes(Valid) }, "Channels", "A dictionary has no data type, state or attributes." },
-        { Dictionary() with { Expression = "1" }, "Channels", "An entry has exactly one of expression, path, json or properties." },
-        { Dictionary() with { Json = "$[" }, "Channels", ParseError("$[") },
-        { Dictionary() with { Json = " " }, "Channels", "The query is empty." },
-        { Dictionary(key: "$["), "Channels", "Key: " + ParseError("$[") },
-        { Dictionary() with { Json = "$.channels" }, "Channels", SingularQueryMessage },
-        { Dictionary() with { Json = "$.channels[0]" }, "Channels", SingularQueryMessage },
-        { Dictionary() with { Json = "$" }, "Channels", SingularQueryMessage },
-        { Dictionary(key: "$.ids[*]"), "Channels", NotSingularKeyMessage },
-        { Dictionary(key: "$.info.*"), "Channels", NotSingularKeyMessage },
-        { Dictionary(key: "$.ids[?@.a > 1]"), "Channels", NotSingularKeyMessage },
-        { Dictionary() with { Aggregate = VirtualAggregate.Count }, "Channels", "A dictionary has no aggregate." },
-        { Dictionary(key: null), "Channels", "A dictionary needs a key." },
-        { Dictionary(key: ""), "Channels", "A dictionary needs a key." },
-        { Dictionary(key: " "), "Channels", "A dictionary needs a key." },
-        { Dictionary(items: Items()), "Channels", "A dictionary needs at least one item entry." },
-        { Json() with { Key = "$.id" }, "Channels", "Only a dictionary has a key." },
-        { Valid with { Key = "$.id" }, "Channels", "Only a dictionary has a key." },
-        { Dictionary(Items(("Snr", Item() with { Source = "Meter" }))), "Channels[*]/Snr", "An item entry has no source, as it queries the item." },
-        { Dictionary(Items(("Snr", Item() with { Path = "/A" }))), "Channels[*]/Snr", ItemMessage },
-        { Dictionary(Items(("Snr", new VirtualProperty { Path = "/A", DataType = VirtualDataType.Number }))), "Channels[*]/Snr", ItemMessage },
-        { Dictionary(Items(("Snr", new VirtualProperty { Properties = new Dictionary<string, VirtualProperty>() }))), "Channels[*]/Snr", ItemMessage },
-        { Dictionary(Items(("Snr", Dictionary()))), "Channels[*]/Snr", ItemMessage },
-        { Dictionary(Items(("Title", Item()))), "Channels[*]/Title", "The name Title is taken by a property of the nested subject." },
-        { Dictionary(Items(("Snr", Item(dataType: null)))), "Channels[*]/Snr", "A data type is required." },
-        { Dictionary(Items(("Snr", Item("$[")))), "Channels[*]/Snr", ParseError("$[") },
+        { Dictionary() with { Source = null }, "Channels", "A JSON entry needs a source.", VirtualIssueField.Source },
+        { Dictionary(source: "Unknown"), "Channels", "There is no source named Unknown.", VirtualIssueField.Source },
+        { Dictionary() with { Json = null }, "Channels", "A dictionary needs a json query.", VirtualIssueField.Value },
+        { Dictionary() with { DataType = VirtualDataType.Number }, "Channels", "A dictionary has no data type, state or attributes.", VirtualIssueField.Entry },
+        { Dictionary() with { State = new VirtualState() }, "Channels", "A dictionary has no data type, state or attributes.", VirtualIssueField.Entry },
+        { Dictionary() with { Attributes = Attributes(Valid) }, "Channels", "A dictionary has no data type, state or attributes.", VirtualIssueField.Entry },
+        { Dictionary() with { Expression = "1" }, "Channels", "An entry has exactly one of expression, path, json or properties.", VirtualIssueField.Kind },
+        { Dictionary() with { Json = "$[" }, "Channels", ParseError("$["), VirtualIssueField.Value },
+        { Dictionary() with { Json = " " }, "Channels", "The query is empty.", VirtualIssueField.Value },
+        { Dictionary(key: "$["), "Channels", "Key: " + ParseError("$["), VirtualIssueField.Key },
+        { Dictionary() with { Json = "$.channels" }, "Channels", SingularQueryMessage, VirtualIssueField.Value },
+        { Dictionary() with { Json = "$.channels[0]" }, "Channels", SingularQueryMessage, VirtualIssueField.Value },
+        { Dictionary() with { Json = "$" }, "Channels", SingularQueryMessage, VirtualIssueField.Value },
+        { Dictionary(key: "$.ids[*]"), "Channels", NotSingularKeyMessage, VirtualIssueField.Key },
+        { Dictionary(key: "$.info.*"), "Channels", NotSingularKeyMessage, VirtualIssueField.Key },
+        { Dictionary(key: "$.ids[?@.a > 1]"), "Channels", NotSingularKeyMessage, VirtualIssueField.Key },
+        { Dictionary() with { Aggregate = VirtualAggregate.Count }, "Channels", "A dictionary has no aggregate.", VirtualIssueField.Aggregate },
+        { Dictionary(key: null), "Channels", "A dictionary needs a key.", VirtualIssueField.Key },
+        { Dictionary(key: ""), "Channels", "A dictionary needs a key.", VirtualIssueField.Key },
+        { Dictionary(key: " "), "Channels", "A dictionary needs a key.", VirtualIssueField.Key },
+        { Dictionary(items: Items()), "Channels", "A dictionary needs at least one item entry.", VirtualIssueField.Entry },
+        { Json() with { Key = "$.id" }, "Channels", "Only a dictionary has a key.", VirtualIssueField.Key },
+        { Valid with { Key = "$.id" }, "Channels", "Only a dictionary has a key.", VirtualIssueField.Key },
+        { Dictionary(Items(("Snr", Item() with { Source = "Meter" }))), "Channels[*]/Snr", "An item entry has no source, as it queries the item.", VirtualIssueField.Source },
+        { Dictionary(Items(("Snr", Item() with { Path = "/A" }))), "Channels[*]/Snr", ItemMessage, VirtualIssueField.Kind },
+        { Dictionary(Items(("Snr", new VirtualProperty { Path = "/A", DataType = VirtualDataType.Number }))), "Channels[*]/Snr", ItemMessage, VirtualIssueField.Kind },
+        { Dictionary(Items(("Snr", new VirtualProperty { Properties = new Dictionary<string, VirtualProperty>() }))), "Channels[*]/Snr", ItemMessage, VirtualIssueField.Kind },
+        { Dictionary(Items(("Snr", Dictionary()))), "Channels[*]/Snr", ItemMessage, VirtualIssueField.Kind },
+        { Dictionary(Items(("Title", Item()))), "Channels[*]/Title", "The name Title is taken by a property of the nested subject.", VirtualIssueField.Name },
+        { Dictionary(Items(("Snr", Item(dataType: null)))), "Channels[*]/Snr", "A data type is required.", VirtualIssueField.DataType },
+        { Dictionary(Items(("Snr", Item("$[")))), "Channels[*]/Snr", ParseError("$["), VirtualIssueField.Value },
         {
             Dictionary(Items(("Snr", Item() with { Aggregate = VirtualAggregate.Max }))), "Channels[*]/Snr",
-            "The aggregate needs a query that selects several values, such as $.channels[*].power."
+            "The aggregate needs a query that selects several values, such as $.channels[*].power.", VirtualIssueField.Value
         },
         {
             Dictionary(Items(("Count", Item("$.errors[*]", VirtualDataType.Text) with { Aggregate = VirtualAggregate.Count }))), "Channels[*]/Count",
-            "The aggregate Count needs the data type Number."
+            "The aggregate Count needs the data type Number.", VirtualIssueField.Aggregate
         },
         {
             Dictionary(Items(("Latest", Item("$.events[*].time", VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Max }))), "Channels[*]/Latest",
-            "The aggregate Max gives a number, so it cannot have the data type DateTime."
+            "The aggregate Max gives a number, so it cannot have the data type DateTime.", VirtualIssueField.Aggregate
         },
-        { Dictionary(Items(("Ratio", Valid with { Aggregate = VirtualAggregate.Sum }))), "Channels[*]/Ratio", "Only a JSON entry has an aggregate." },
+        { Dictionary(Items(("Ratio", Valid with { Aggregate = VirtualAggregate.Sum }))), "Channels[*]/Ratio", "Only a JSON entry has an aggregate.", VirtualIssueField.Aggregate },
         {
             Dictionary(Items(("Snr", Item() with { Attributes = Attributes(new VirtualProperty { Path = "/A", DataType = VirtualDataType.Number }) }))),
-            "Channels[*]/Snr@Max", ItemMessage
+            "Channels[*]/Snr@Max", ItemMessage, VirtualIssueField.Kind
         },
-        { Dictionary(Items(("Snr", Item() with { Attributes = Attributes(Item()) }))), "Channels[*]/Snr@Max", "An attribute cannot be a JSON entry." },
-        { Dictionary(Items(("Snr", Item() with { Attributes = Attributes(Dictionary()) }))), "Channels[*]/Snr@Max", "An attribute cannot be a dictionary." },
-        { Valid with { Attributes = Attributes(Dictionary()) }, "Channels@Max", "An attribute cannot be a dictionary." },
-        { Valid with { Attributes = Attributes(Valid with { Key = "$.id" }) }, "Channels@Max", "Only a dictionary has a key." }
+        { Dictionary(Items(("Snr", Item() with { Attributes = Attributes(Item()) }))), "Channels[*]/Snr@Max", "An attribute cannot be a JSON entry.", VirtualIssueField.Kind },
+        { Dictionary(Items(("Snr", Item() with { Attributes = Attributes(Dictionary()) }))), "Channels[*]/Snr@Max", "An attribute cannot be a dictionary.", VirtualIssueField.Kind },
+        { Valid with { Attributes = Attributes(Dictionary()) }, "Channels@Max", "An attribute cannot be a dictionary.", VirtualIssueField.Kind },
+        { Valid with { Attributes = Attributes(Valid with { Key = "$.id" }) }, "Channels@Max", "Only a dictionary has a key.", VirtualIssueField.Key }
     };
 
     [Theory]
     [MemberData(nameof(InvalidDictionaries))]
-    public void WhenADictionaryIsNotValid_ThenTheIssueSaysWhy(VirtualProperty entry, string path, string message)
+    public void WhenADictionaryIsNotValid_ThenTheIssueSaysWhyAtItsField(VirtualProperty entry, string path, string message, VirtualIssueField field)
     {
         // Act
         var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["Channels"] = entry });
 
         // Assert
-        Assert.Equal(new VirtualPropertyIssue(path, message), Assert.Single(issues));
+        Assert.Equal(new VirtualPropertyIssue(path, field, message), Assert.Single(issues));
     }
 
     [Fact]
@@ -577,7 +581,7 @@ public class VirtualPropertyValidatorTests
         var issues = Validate(new Dictionary<string, VirtualProperty> { ["Channels"] = Dictionary() });
 
         // Assert
-        Assert.Equal(new VirtualPropertyIssue("Channels", "A virtual subject cannot have dictionaries; use an HTTP subject."), Assert.Single(issues));
+        Assert.Equal(new VirtualPropertyIssue("Channels", VirtualIssueField.Kind, "A virtual subject cannot have dictionaries; use an HTTP subject."), Assert.Single(issues));
     }
 
     [Fact]
@@ -627,7 +631,7 @@ public class VirtualPropertyValidatorTests
         var issues = VirtualPropertyValidator.Validate(new VirtualEntries(properties, HttpRules), null, null, out var rejected);
 
         // Assert
-        Assert.Equal(new VirtualPropertyIssue("Downstream/Channels[*]/Snr", "A data type is required."), Assert.Single(issues));
+        Assert.Equal(new VirtualPropertyIssue("Downstream/Channels[*]/Snr", VirtualIssueField.DataType, "A data type is required."), Assert.Single(issues));
         Assert.Equal(["Downstream/Channels[*]/Snr"], rejected);
     }
 
@@ -737,6 +741,6 @@ public class VirtualPropertyValidatorTests
         var issues = ValidateHttp(properties);
 
         // Assert
-        Assert.Equal(new VirtualPropertyIssue("E0", "The entry reads through more than 64 other entries in a row."), Assert.Single(issues));
+        Assert.Equal(new VirtualPropertyIssue("E0", VirtualIssueField.Value, "The entry reads through more than 64 other entries in a row."), Assert.Single(issues));
     }
 }

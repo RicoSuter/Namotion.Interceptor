@@ -90,7 +90,9 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         Assert.Equal("Fix the errors listed in the editor before saving.", exception.Message);
         Assert.Same(sources, _subject.Sources);
         Assert.True(editor.Instance.IsDirty);
-        Assert.Equal("The URL must be an absolute http or https URL.", editor.Find("[data-testid=http-source-Source] [data-testid=http-source-issue]").TextContent);
+        Assert.Equal("The URL must be an absolute http or https URL.", editor.GetFieldError("http-source-url"));
+        Assert.Null(editor.GetFieldError("http-source-name"));
+        Assert.Empty(editor.FindAll(".virtual-detail-column .mud-alert"));
     }
 
     [Fact]
@@ -380,17 +382,109 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
     }
 
     [Fact]
-    public void WhenOnlyASourceHasAnIssue_ThenOnlyTheSourcesTabIsMarked()
+    public void WhenOnlySourcesHaveIssues_ThenOnlyTheSourcesTabHasTheirCount()
     {
         // Arrange
-        _subject.Sources = new Dictionary<string, HttpSource> { ["modem"] = new() { Url = "ftp://modem.local/status" } };
+        _subject.Sources = new Dictionary<string, HttpSource>
+        {
+            ["modem"] = new() { Url = "ftp://modem.local/status" },
+            ["meter"] = new() { Url = "ftp://meter.local/status" }
+        };
 
         // Act
         var editor = Render();
 
         // Assert
-        Assert.Single(editor.FindAll("[data-testid=virtual-tab-sources] .mud-badge-dot"));
-        Assert.Empty(editor.FindAll("[data-testid=virtual-tab-properties] .mud-badge-dot"));
+        Assert.Equal(("2", "2 problems"), editor.GetTabProblems("sources"));
+        Assert.Equal(((string?)null, (string?)null), editor.GetTabProblems("properties"));
+    }
+
+    [Fact]
+    public async Task WhenTwoSourcesGetOneName_ThenTheNameFieldShowsTheIssueInPlaceOfItsHelperText()
+    {
+        // Arrange
+        _subject.Sources = new Dictionary<string, HttpSource> { ["meter"] = new() { Url = Url }, ["modem"] = new() { Url = Url } };
+        var editor = Render();
+        await editor.ShowTabAsync("sources");
+        await editor.Find("[data-testid=http-source-modem]").ClickAsync();
+        var helperText = editor.Find("[data-testid=http-source-name]").Closest(".mud-input-control")!.QuerySelector(".mud-input-helper-text")!.TextContent.Trim();
+
+        // Act
+        await editor.Find("[data-testid=http-source-name]").InputAsync("meter");
+
+        // Assert
+        Assert.Equal("JSON properties name the source they read.", helperText);
+        Assert.Equal("The name is used by another source.", editor.GetFieldError("http-source-name"));
+        Assert.Null(editor.GetFieldError("http-source-url"));
+        Assert.Equal(("2", "2 problems"), editor.GetTabProblems("sources"));
+    }
+
+    [Fact]
+    public async Task WhenTheIntervalOfASourceIsTooShort_ThenTheIntervalFieldShowsTheIssue()
+    {
+        // Arrange
+        UseMeter();
+        var editor = Render();
+        await editor.ShowTabAsync("sources");
+
+        // Act
+        await editor.Find("[data-testid=http-source-interval]").InputAsync("0.5");
+
+        // Assert
+        Assert.Equal("The interval must be at least 1 second.", editor.GetFieldError("http-source-interval"));
+    }
+
+    [Fact]
+    public async Task WhenAJsonEntryHasNoSource_ThenTheSourceFieldShowsTheIssue()
+    {
+        // Arrange
+        UseMeter(("Power", new VirtualProperty { Json = "$.power", DataType = VirtualDataType.Number }));
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+
+        // Act
+        await editor.SelectEntryAsync("Power");
+
+        // Assert
+        Assert.Equal("A JSON entry needs a source.", editor.GetFieldError("http-json-source"));
+        Assert.Null(editor.GetFieldError("http-json-query"));
+        Assert.Null(editor.GetFieldError("virtual-name"));
+    }
+
+    [Fact]
+    public async Task WhenTheKeyOfADictionaryDoesNotParse_ThenTheKeyFieldShowsTheIssueAndNotTheQueryField()
+    {
+        // Arrange
+        UseMeter(("Channels", Dictionary(("Snr", Item("$.snr")))));
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+        await editor.SelectEntryAsync("Channels");
+
+        // Act
+        await editor.Find("[data-testid=http-dictionary-key]").InputAsync("$.channelId[");
+
+        // Assert
+        Assert.StartsWith("Key: ", editor.GetFieldError("http-dictionary-key"));
+        Assert.Null(editor.GetFieldError("http-json-query"));
+    }
+
+    [Fact]
+    public async Task WhenAnAggregateDoesNotFitTheDataType_ThenTheAggregateFieldShowsTheIssue()
+    {
+        // Arrange
+        UseMeter(("Count", new VirtualProperty
+        {
+            Json = "$.channels[*]", Source = "meter", Aggregate = VirtualAggregate.Count, DataType = VirtualDataType.Text
+        }));
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+
+        // Act
+        await editor.SelectEntryAsync("Count");
+
+        // Assert
+        Assert.Equal("The aggregate Count needs the data type Number.", editor.GetFieldError("virtual-aggregate"));
+        Assert.Null(editor.GetFieldError("virtual-data-type"));
     }
 
     // Opens the select of the aggregate and clicks the choice with the text, as a user does.
@@ -550,7 +644,8 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         Assert.Contains((await _context.OpenProblemsAsync(editor)).Select(problem => problem.TextContent), text => text.StartsWith("Channels[*]/Snr: "));
         Assert.NotEmpty(editor.FindAll("[data-testid='virtual-entry-Channels[*]/Snr'] > .mud-treeview-item-content .mud-error-text"));
         Assert.Empty(editor.FindAll("[data-testid=virtual-entry-Channels] > .mud-treeview-item-content .mud-error-text"));
-        Assert.NotEmpty(editor.FindAll(".virtual-detail-column .mud-alert-text-error"));
+        Assert.NotNull(editor.GetFieldError("http-json-query"));
+        Assert.Empty(editor.FindAll(".virtual-detail-column .mud-alert"));
     }
 
     [Fact]

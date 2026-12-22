@@ -10,6 +10,12 @@
     min-width: 0;
 }
 
+/* The count of the problems of a tab follows its text instead of overlapping its corner, so that the tab makes room for it; the narrow tabs on a phone would otherwise cut it off. */
+.virtual-editor ::deep .virtual-tabs .mud-tab-badge .mud-badge-wrapper,
+.virtual-editor ::deep .virtual-tabs .mud-tab-badge .mud-badge {
+    position: static;
+}
+
 /* A scroll area per column applies from the md breakpoint of MudBlazor (960px); below it the columns stack and the dialog scrolls as a whole. */
 @media (min-width: 960px) {
     .virtual-editor {
@@ -79,5 +85,9 @@
 
     .virtual-editor ::deep .virtual-tabs .mud-tabs-header .mud-button-icon-start {
         margin-right: 4px;
+    }
+
+    .virtual-editor ::deep .virtual-tabs .mud-tab-badge {
+        margin-left: 4px;
     }
 }

@@ -2,6 +2,7 @@ using HomeBlaze.Virtual.Dictionaries;
 using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
+using EntryIssue = (HomeBlaze.Virtual.Validation.VirtualIssueField Field, string Message);
 
 namespace HomeBlaze.Virtual.Validation;
 
@@ -12,19 +13,19 @@ internal static class VirtualEntryChecks
     private const string ItemMessage = "An item entry is a JSON entry without a source or an expression.";
 
     /// <summary>
-    /// Checks one entry; null when it is valid, otherwise the message of the issue. The entry is null when the
-    /// configuration has a null instead of an object.
+    /// Checks one entry; null when it is valid, otherwise the field and the message of the issue. The entry is null when
+    /// the configuration has a null instead of an object.
     /// </summary>
-    public static string? Check(string name, VirtualProperty? property, VirtualEntryRules rules, VirtualEntryPlace place)
+    public static EntryIssue? Check(string name, VirtualProperty? property, VirtualEntryRules rules, VirtualEntryPlace place)
     {
-        if (CheckName(name, rules, place) is { } nameMessage)
+        if (CheckName(name, rules, place) is { } nameIssue)
         {
-            return nameMessage;
+            return nameIssue;
         }
 
         if (property is null)
         {
-            return KindMessage;
+            return (VirtualIssueField.Kind, KindMessage);
         }
 
         if (property.Items is not null)
@@ -32,14 +33,14 @@ internal static class VirtualEntryChecks
             return CheckDictionary(property, rules, place);
         }
 
-        if (CheckNoDictionary(property, place) is { } noDictionaryMessage)
+        if (CheckNoDictionary(property, place) is { } noDictionaryIssue)
         {
-            return noDictionaryMessage;
+            return noDictionaryIssue;
         }
 
-        if (CheckKind(property, rules, place) is { } kindMessage)
+        if (CheckKind(property, rules, place) is { } kindIssue)
         {
-            return kindMessage;
+            return kindIssue;
         }
 
         return property.Properties is not null ? CheckNestedEntry(property, place) : CheckValueEntry(property);
@@ -48,80 +49,85 @@ internal static class VirtualEntryChecks
     /// <summary>Whether an entry at the place is an attribute, of a property or of an item entry.</summary>
     public static bool IsAttribute(VirtualEntryPlace place) => place is VirtualEntryPlace.Attribute or VirtualEntryPlace.ItemAttribute;
 
-    private static string? CheckName(string name, VirtualEntryRules rules, VirtualEntryPlace place)
+    private static EntryIssue? CheckName(string name, VirtualEntryRules rules, VirtualEntryPlace place)
     {
         // The generated properties of a subject type list every property it declares, so a new one is reserved too.
         if (place == VirtualEntryPlace.Root && rules.ReservedNames.Contains(name))
         {
-            return $"The name {name} is taken by a property of the {rules.SubjectName}.";
+            return (VirtualIssueField.Name, $"The name {name} is taken by a property of the {rules.SubjectName}.");
         }
 
         return place is VirtualEntryPlace.Nested or VirtualEntryPlace.Item && VirtualNode.DefaultProperties.ContainsKey(name)
-            ? $"The name {name} is taken by a property of the nested subject."
+            ? (VirtualIssueField.Name, $"The name {name} is taken by a property of the nested subject.")
             : null;
     }
 
     // The message of the issue of a dictionary; null when it is valid.
-    private static string? CheckDictionary(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
+    private static EntryIssue? CheckDictionary(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
     {
         if (rules.SourceNames is null)
         {
-            return $"A {rules.SubjectName} cannot have dictionaries; use an HTTP subject.";
+            return (VirtualIssueField.Kind, $"A {rules.SubjectName} cannot have dictionaries; use an HTTP subject.");
         }
 
         if (IsAttribute(place))
         {
-            return "An attribute cannot be a dictionary.";
+            return (VirtualIssueField.Kind, "An attribute cannot be a dictionary.");
         }
 
         if (place == VirtualEntryPlace.Item)
         {
-            return ItemMessage;
+            return (VirtualIssueField.Kind, ItemMessage);
         }
 
         if (property.Json is null)
         {
-            return "A dictionary needs a json query.";
+            return (VirtualIssueField.Value, "A dictionary needs a json query.");
         }
 
         if (property.DataType is not null || property.State is not null || property.Attributes is not null)
         {
-            return "A dictionary has no data type, state or attributes.";
+            return (VirtualIssueField.Entry, "A dictionary has no data type, state or attributes.");
         }
 
         return CheckDictionaryQueries(property, rules, place);
     }
 
-    private static string? CheckDictionaryQueries(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
+    private static EntryIssue? CheckDictionaryQueries(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
     {
-        if (CheckKind(property, rules, place) is { } kindMessage)
+        if (CheckKind(property, rules, place) is { } kindIssue)
         {
-            return kindMessage;
+            return kindIssue;
         }
 
         if (property.Aggregate is not null)
         {
-            return "A dictionary has no aggregate.";
+            return (VirtualIssueField.Aggregate, "A dictionary has no aggregate.");
         }
 
         if (string.IsNullOrWhiteSpace(property.Key))
         {
-            return "A dictionary needs a key.";
+            return (VirtualIssueField.Key, "A dictionary needs a key.");
         }
 
-        if (!JsonDictionaryRead.TryParseQueries(property.Json!, property.Key, out _, out _, out var queryError))
+        if (!JsonDictionaryRead.TryParseItemsQuery(property.Json!, out _, out var queryError))
         {
-            return queryError;
+            return (VirtualIssueField.Value, queryError);
         }
 
-        return property.Items!.Count == 0 ? "A dictionary needs at least one item entry." : null;
+        if (!JsonDictionaryRead.TryParseKey(property.Key, out _, out var keyError))
+        {
+            return (VirtualIssueField.Key, keyError);
+        }
+
+        return property.Items!.Count == 0 ? (VirtualIssueField.Entry, "A dictionary needs at least one item entry.") : null;
     }
 
-    private static string? CheckNoDictionary(VirtualProperty property, VirtualEntryPlace place)
+    private static EntryIssue? CheckNoDictionary(VirtualProperty property, VirtualEntryPlace place)
     {
         if (property.Key is not null)
         {
-            return "Only a dictionary has a key.";
+            return (VirtualIssueField.Key, "Only a dictionary has a key.");
         }
 
         if (place is not (VirtualEntryPlace.Item or VirtualEntryPlace.ItemAttribute))
@@ -131,27 +137,27 @@ internal static class VirtualEntryChecks
 
         if (property.Source is not null)
         {
-            return "An item entry has no source, as it queries the item.";
+            return (VirtualIssueField.Source, "An item entry has no source, as it queries the item.");
         }
 
-        return property.Path is not null || property.Properties is not null ? ItemMessage : null;
+        return property.Path is not null || property.Properties is not null ? (VirtualIssueField.Kind, ItemMessage) : null;
     }
 
-    private static string? CheckKind(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
+    private static EntryIssue? CheckKind(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
     {
         if (CountSet(property.Expression) + CountSet(property.Path) + CountSet(property.Json) + CountSet(property.Properties) != 1)
         {
-            return KindMessage;
+            return (VirtualIssueField.Kind, KindMessage);
         }
 
         if (property.Json is null)
         {
             if (property.Source is not null)
             {
-                return "Only a JSON entry has a source.";
+                return (VirtualIssueField.Source, "Only a JSON entry has a source.");
             }
 
-            return property.Aggregate is not null ? "Only a JSON entry has an aggregate." : null;
+            return property.Aggregate is not null ? (VirtualIssueField.Aggregate, "Only a JSON entry has an aggregate.") : null;
         }
 
         return CheckJsonEntry(property, rules, place);
@@ -159,16 +165,16 @@ internal static class VirtualEntryChecks
 
     private static int CountSet(object? value) => value is null ? 0 : 1;
 
-    private static string? CheckJsonEntry(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
+    private static EntryIssue? CheckJsonEntry(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
     {
         if (rules.SourceNames is not { } sourceNames)
         {
-            return $"A {rules.SubjectName} cannot read JSON; use an HTTP subject.";
+            return (VirtualIssueField.Kind, $"A {rules.SubjectName} cannot read JSON; use an HTTP subject.");
         }
 
         if (IsAttribute(place))
         {
-            return "An attribute cannot be a JSON entry.";
+            return (VirtualIssueField.Kind, "An attribute cannot be a JSON entry.");
         }
 
         // An item entry queries the item, not the answer of a source.
@@ -179,39 +185,39 @@ internal static class VirtualEntryChecks
 
         if (string.IsNullOrWhiteSpace(property.Source))
         {
-            return "A JSON entry needs a source.";
+            return (VirtualIssueField.Source, "A JSON entry needs a source.");
         }
 
-        return sourceNames.Contains(property.Source) ? null : $"There is no source named {property.Source}.";
+        return sourceNames.Contains(property.Source) ? null : (VirtualIssueField.Source, $"There is no source named {property.Source}.");
     }
 
-    private static string? CheckNestedEntry(VirtualProperty property, VirtualEntryPlace place)
+    private static EntryIssue? CheckNestedEntry(VirtualProperty property, VirtualEntryPlace place)
     {
         if (IsAttribute(place))
         {
-            return "An attribute cannot hold properties.";
+            return (VirtualIssueField.Kind, "An attribute cannot hold properties.");
         }
 
         return property.DataType is null && property.State is null && property.Attributes is null
             ? null
-            : "A nested subject has no data type, state or attributes.";
+            : (VirtualIssueField.Entry, "A nested subject has no data type, state or attributes.");
     }
 
-    private static string? CheckValueEntry(VirtualProperty property)
+    private static EntryIssue? CheckValueEntry(VirtualProperty property)
     {
         if (property.DataType is not { } dataType)
         {
-            return "A data type is required.";
+            return (VirtualIssueField.DataType, "A data type is required.");
         }
 
         if (!Enum.IsDefined(dataType))
         {
-            return "The data type is not known.";
+            return (VirtualIssueField.DataType, "The data type is not known.");
         }
 
         if (property.Path is { } path && string.IsNullOrWhiteSpace(path))
         {
-            return "A path is required.";
+            return (VirtualIssueField.Value, "A path is required.");
         }
 
         if (property.Json is { } query)
@@ -222,24 +228,24 @@ internal static class VirtualEntryChecks
         return CheckExpression(property.Expression);
     }
 
-    private static string? CheckJsonQuery(string query, VirtualAggregate? aggregate, VirtualDataType dataType)
+    private static EntryIssue? CheckJsonQuery(string query, VirtualAggregate? aggregate, VirtualDataType dataType)
     {
         if (!JsonQuery.TryParse(query, aggregate, out _, out var error))
         {
-            return error;
+            return (VirtualIssueField.Value, error);
         }
 
         if (aggregate == VirtualAggregate.Count && dataType != VirtualDataType.Number)
         {
-            return "The aggregate Count needs the data type Number.";
+            return (VirtualIssueField.Aggregate, "The aggregate Count needs the data type Number.");
         }
 
         return aggregate is VirtualAggregate.Sum or VirtualAggregate.Min or VirtualAggregate.Max && dataType == VirtualDataType.DateTime
-            ? $"The aggregate {aggregate} gives a number, so it cannot have the data type DateTime."
+            ? (VirtualIssueField.Aggregate, $"The aggregate {aggregate} gives a number, so it cannot have the data type DateTime.")
             : null;
     }
 
-    private static string? CheckExpression(string? text)
+    private static EntryIssue? CheckExpression(string? text)
     {
         if (text is null)
         {
@@ -248,9 +254,9 @@ internal static class VirtualEntryChecks
 
         if (string.IsNullOrWhiteSpace(text))
         {
-            return "An expression is required.";
+            return (VirtualIssueField.Value, "An expression is required.");
         }
 
-        return VirtualExpression.TryParse(text, out _, out var error) ? null : error;
+        return VirtualExpression.TryParse(text, out _, out var error) ? null : (VirtualIssueField.Value, error);
     }
 }

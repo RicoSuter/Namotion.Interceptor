@@ -176,7 +176,7 @@ namespace HomeBlaze.Virtual.Validation
 {
     public static class HttpSourceValidator
     {
-        public static string? Validate(string name, HomeBlaze.Virtual.Model.HttpSource? source) { }
+        public static HomeBlaze.Virtual.Validation.VirtualPropertyIssue? Validate(string name, HomeBlaze.Virtual.Model.HttpSource? source) { }
     }
     public sealed class VirtualEntries : System.IEquatable<HomeBlaze.Virtual.Validation.VirtualEntries>
     {
@@ -191,9 +191,23 @@ namespace HomeBlaze.Virtual.Validation
         public System.Collections.Generic.IReadOnlyCollection<string>? SourceNames { get; init; }
         public string SubjectName { get; init; }
     }
+    public enum VirtualIssueField
+    {
+        Entry = 0,
+        Name = 1,
+        Kind = 2,
+        Value = 3,
+        DataType = 4,
+        Source = 5,
+        Key = 6,
+        Aggregate = 7,
+        Url = 8,
+        Interval = 9,
+    }
     public sealed class VirtualPropertyIssue : System.IEquatable<HomeBlaze.Virtual.Validation.VirtualPropertyIssue>
     {
-        public VirtualPropertyIssue(string Path, string Message) { }
+        public VirtualPropertyIssue(string Path, HomeBlaze.Virtual.Validation.VirtualIssueField Field, string Message) { }
+        public HomeBlaze.Virtual.Validation.VirtualIssueField Field { get; init; }
         public string Message { get; init; }
         public string Path { get; init; }
     }

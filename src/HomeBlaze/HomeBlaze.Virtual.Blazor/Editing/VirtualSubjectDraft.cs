@@ -232,7 +232,7 @@ internal sealed class VirtualSubjectDraft
         {
             if (!names.Add(entry.Name))
             {
-                issues.Add(new VirtualPropertyIssue(entry.GetPath(), "The name is used twice at this level."));
+                issues.Add(new VirtualPropertyIssue(entry.GetPath(), VirtualIssueField.Name, "The name is used twice at this level."));
             }
 
             FindDuplicateNames(entry.Properties, issues);

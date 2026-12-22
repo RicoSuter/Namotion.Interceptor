@@ -159,7 +159,7 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime, JsonDi
             }
         }
 
-        runtime.TakenNames.Add(new VirtualPropertyIssue(path, TakenNameMessage));
+        runtime.TakenNames.Add(new VirtualPropertyIssue(path, VirtualIssueField.Name, TakenNameMessage));
         return false;
     }
 

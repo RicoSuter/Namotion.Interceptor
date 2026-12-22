@@ -18,6 +18,11 @@ internal sealed class VirtualEditorState
     private readonly HttpSubjectDraft? _httpDraft;
     private bool _wasValid;
 
+    // The messages of the entry asked for last by the field that shows them, until the issues or the entry change.
+    private readonly string?[] _errors = new string?[Enum.GetValues<VirtualIssueField>().Length];
+    private VirtualEntryDraft? _errorsEntry;
+    private ImmutableArray<VirtualPropertyIssue> _errorsIssues;
+
     /// <param name="subject">The subject that is edited.</param>
     /// <param name="typeName">The name of the subject type in texts, such as "Virtual subject".</param>
     /// <param name="draft">The draft of the title and the entries.</param>
@@ -55,7 +60,7 @@ internal sealed class VirtualEditorState
     public ImmutableArray<VirtualPropertyIssue> Issues { get; private set; } = [];
 
     /// <summary>The issues of the sources of an HTTP subject as of the last edit.</summary>
-    public IReadOnlyDictionary<HttpSourceDraft, string> SourceIssues { get; private set; } = new Dictionary<HttpSourceDraft, string>();
+    public IReadOnlyDictionary<HttpSourceDraft, VirtualPropertyIssue> SourceIssues { get; private set; } = new Dictionary<HttpSourceDraft, VirtualPropertyIssue>();
 
     /// <summary>Whether the draft had no issue at the last edit; not checked on each read, as the host reads it on every input event.</summary>
     public bool IsValid => Issues.Length == 0 && SourceIssues.Count == 0;
@@ -66,6 +71,65 @@ internal sealed class VirtualEditorState
     public event Action<bool>? IsValidChanged;
 
     public event Action<bool>? IsDirtyChanged;
+
+    /// <summary>
+    /// Gets the messages of the issues of an entry that the given field shows, or null when it shows none. An issue of a
+    /// field that the editor does not show for the entry, or of the entry as a whole, shows at the name, so that each
+    /// issue shows at exactly one field.
+    /// </summary>
+    public string? GetErrorText(VirtualEntryDraft entry, VirtualIssueField field)
+    {
+        if (!ReferenceEquals(entry, _errorsEntry) || Issues != _errorsIssues)
+        {
+            CollectErrors(entry);
+        }
+
+        return _errors[(int)field];
+    }
+
+    /// <summary>Gets the message of the issue of a source if it is about the given field, otherwise null.</summary>
+    public string? GetErrorText(HttpSourceDraft source, VirtualIssueField field) =>
+        SourceIssues.GetValueOrDefault(source) is { } issue && issue.Field == field ? issue.Message : null;
+
+    // The field that shows an issue of the entry about the given field. Only the properties of a subject type with sources
+    // show the fields of JSON, as the editor offers JSON only there.
+    private VirtualIssueField GetShownField(VirtualEntryDraft entry, VirtualIssueField field) =>
+        IsShown(entry, field, showsJson: Draft.Sources is not null && !entry.IsAttribute) ? field : VirtualIssueField.Name;
+
+    private static bool IsShown(VirtualEntryDraft entry, VirtualIssueField field, bool showsJson) => field switch
+    {
+        VirtualIssueField.Name => true,
+        VirtualIssueField.Kind or VirtualIssueField.DataType => entry.Kind is VirtualEntryKind.Expression or VirtualEntryKind.Binding or VirtualEntryKind.Json,
+        VirtualIssueField.Value => IsValueShown(entry, showsJson),
+        _ => showsJson && IsJsonFieldShown(entry, field)
+    };
+
+    private static bool IsValueShown(VirtualEntryDraft entry, bool showsJson) =>
+        entry.Kind is VirtualEntryKind.Expression or VirtualEntryKind.Binding || (showsJson && entry.Kind is VirtualEntryKind.Json or VirtualEntryKind.Dictionary);
+
+    private static bool IsJsonFieldShown(VirtualEntryDraft entry, VirtualIssueField field) => field switch
+    {
+        VirtualIssueField.Source => entry.Kind == VirtualEntryKind.Dictionary || (entry.Kind == VirtualEntryKind.Json && !entry.IsItemEntry),
+        VirtualIssueField.Key => entry.Kind == VirtualEntryKind.Dictionary,
+        VirtualIssueField.Aggregate => entry.Kind == VirtualEntryKind.Json,
+        _ => false
+    };
+
+    private void CollectErrors(VirtualEntryDraft entry)
+    {
+        Array.Clear(_errors);
+        _errorsEntry = entry;
+        _errorsIssues = Issues;
+        var path = entry.GetPath();
+        foreach (var issue in Issues)
+        {
+            if (issue.Path == path)
+            {
+                var field = (int)GetShownField(entry, issue.Field);
+                _errors[field] = _errors[field] is { } other ? other + " " + issue.Message : issue.Message;
+            }
+        }
+    }
 
     /// <summary>Applies an edit to the draft and checks it again.</summary>
     public void Edit(Action edit)

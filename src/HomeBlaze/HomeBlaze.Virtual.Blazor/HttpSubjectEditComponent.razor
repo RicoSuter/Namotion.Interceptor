@@ -13,6 +13,7 @@
 @code {
     private const string NoAggregateText = "None";
     private static readonly string DefaultIntervalText = HttpSource.DefaultInterval.TotalSeconds.ToString(CultureInfo.InvariantCulture);
+    private static readonly string IntervalHelperText = $"How often the URL is read. Empty for the default of {DefaultIntervalText} seconds.";
 
     private readonly Dictionary<HttpSourceDraft, HttpSourceAnswer> _answers = [];
     private readonly Dictionary<HttpSourceDraft, CancellationTokenSource> _fetches = [];
@@ -90,17 +91,13 @@
                          SelectedValue="@_state!.SelectedSource" SelectedValueChanged="SelectSource">
                     @foreach (var source in _draft.Sources)
                     {
-                        var issue = _state.SourceIssues.GetValueOrDefault(source);
+                        @* The issue itself shows at its field in the details and in the list of problems. *@
                         <MudListItem T="HttpSourceDraft" Value="@source" Icon="@Icons.Material.Filled.Http"
-                                     IconColor="@(issue is null ? Color.Default : Color.Error)" data-testid="@($"http-source-{source.Name}")">
+                                     IconColor="@(_state.SourceIssues.ContainsKey(source) ? Color.Error : Color.Default)" data-testid="@($"http-source-{source.Name}")">
                             <div class="http-source-item">
                                 <div class="http-source-text">
                                     <MudText Typo="Typo.body2">@source.Name</MudText>
                                     <div class="http-source-url"><MudText Typo="Typo.caption">@source.Url</MudText></div>
-                                    @if (issue is not null)
-                                    {
-                                        <MudText Typo="Typo.caption" Color="Color.Error" data-testid="http-source-issue">@issue</MudText>
-                                    }
                                 </div>
                                 <div class="http-source-interval"><MudText Typo="Typo.caption">@GetIntervalText(source)</MudText></div>
                             </div>
@@ -123,18 +120,21 @@
                     <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
                                OnClick="@(() => RemoveSource(source))" data-testid="http-source-delete">Delete</MudButton>
                 </MudStack>
-                @if (_state.SourceIssues.GetValueOrDefault(source) is { } issue)
-                {
-                    <MudAlert Severity="Severity.Error" Dense="true">@issue</MudAlert>
+                @* An error takes the place of the helper text of its field, so the fields stay where they are as it comes and goes. *@
+                @{
+                    var nameError = _state.GetErrorText(source, VirtualIssueField.Name);
+                    var urlError = _state.GetErrorText(source, VirtualIssueField.Url);
+                    var intervalError = _state.GetErrorText(source, VirtualIssueField.Interval);
                 }
                 <MudTextField T="string" Label="Name" Variant="Variant.Outlined" Value="@source.Name" Immediate="true"
-                              HelperText="JSON properties name the source they read."
+                              HelperText="JSON properties name the source they read." Error="@(nameError is not null)" ErrorText="@nameError"
                               ValueChanged="@((string? name) => Edit(() => source.Name = name ?? string.Empty))" data-testid="http-source-name" />
                 <MudTextField T="string" Label="URL" Variant="Variant.Outlined" Value="@source.Url" Immediate="true" Placeholder="http://device.local/status"
                               HelperText="An http or https address that answers JSON. A token in it is stored as plain text."
+                              Error="@(urlError is not null)" ErrorText="@urlError"
                               ValueChanged="@((string? url) => SetUrl(source, url))" data-testid="http-source-url" />
                 <MudNumericField T="decimal?" Label="Interval in seconds" Variant="Variant.Outlined" Value="@source.IntervalSeconds" Immediate="true"
-                                 Placeholder="@DefaultIntervalText" HelperText="@($"How often the URL is read. Empty for the default of {DefaultIntervalText} seconds.")"
+                                 Placeholder="@DefaultIntervalText" HelperText="@IntervalHelperText" Error="@(intervalError is not null)" ErrorText="@intervalError"
                                  HideSpinButtons="true" ValueChanged="@((decimal? seconds) => Edit(() => source.IntervalSeconds = seconds))"
                                  data-testid="http-source-interval" />
                 @AnswerView(source)
@@ -150,9 +150,12 @@
             var isDictionary = entry.Kind == VirtualEntryKind.Dictionary;
             var dictionary = entry.IsItemEntry && !isDictionary ? entry.Parent : null;
             var source = _draft!.ResolveSource(dictionary ?? entry);
+            var sourceError = _state.GetErrorText(entry, VirtualIssueField.Source);
+            var queryError = _state.GetErrorText(entry, VirtualIssueField.Value);
             @if (dictionary is null)
             {
                 <MudSelect T="HttpSourceDraft" Label="Source" Variant="Variant.Outlined" Value="@source" ToStringFunc="@(item => item?.Name)"
+                           Error="@(sourceError is not null)" ErrorText="@sourceError"
                            ValueChanged="@((HttpSourceDraft? selected) => Edit(() => entry.Source = selected))" data-testid="http-json-source">
                     @foreach (var item in _draft.Sources)
                     {
@@ -161,6 +164,7 @@
                 </MudSelect>
             }
             <MudTextField T="string" Label="Query" Variant="Variant.Outlined" Value="@entry.Json" Immediate="true"
+                          Error="@(queryError is not null)" ErrorText="@queryError"
                           ValueChanged="@((string? query) => Edit(() => entry.Json = query))" data-testid="http-json-query" />
             <MudText Typo="Typo.caption">
                 A <MudLink Href="https://www.rfc-editor.org/rfc/rfc9535" Target="_blank" rel="noopener noreferrer" Typo="Typo.caption">JSONPath</MudLink>
@@ -168,13 +172,17 @@
             </MudText>
             @if (isDictionary)
             {
+                var keyError = _state.GetErrorText(entry, VirtualIssueField.Key);
                 <MudTextField T="string" Label="Key" Variant="Variant.Outlined" Value="@entry.Key" Immediate="true"
+                              Error="@(keyError is not null)" ErrorText="@keyError"
                               HelperText="A JSONPath query on one item, where $ is the item, that selects its key, such as $.channelId. Each key names the subject of its item."
                               ValueChanged="@((string? key) => Edit(() => entry.Key = key))" data-testid="http-dictionary-key" />
             }
             else
             {
+                var aggregateError = _state.GetErrorText(entry, VirtualIssueField.Aggregate);
                 <MudSelect T="VirtualAggregate?" Label="Aggregate" Variant="Variant.Outlined" Value="@entry.Aggregate"
+                           Error="@(aggregateError is not null)" ErrorText="@aggregateError"
                            ToStringFunc="@(aggregate => aggregate?.ToString() ?? NoAggregateText)"
                            HelperText="Combines the values that the query selects. None when it selects at most one value."
                            ValueChanged="@((VirtualAggregate? aggregate) => Edit(() => entry.Aggregate = aggregate))" data-testid="virtual-aggregate">

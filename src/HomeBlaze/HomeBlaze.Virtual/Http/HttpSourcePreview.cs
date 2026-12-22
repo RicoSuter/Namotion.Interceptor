@@ -33,7 +33,7 @@ public static class HttpSourcePreview
         // Any valid name, as only the source itself is checked.
         if (HttpSourceValidator.Validate("Source", source) is { } issue)
         {
-            return new HttpSourceAnswer(issue);
+            return new HttpSourceAnswer(issue.Message);
         }
 
         try

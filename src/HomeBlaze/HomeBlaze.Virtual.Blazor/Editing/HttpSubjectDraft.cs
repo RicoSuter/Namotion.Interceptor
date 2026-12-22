@@ -49,14 +49,14 @@ internal sealed class HttpSubjectDraft
     public void BindSources() => BindSources(Entries.Properties);
 
     /// <summary>Gets the first issue of each invalid source; a message never contains the URL.</summary>
-    public IReadOnlyDictionary<HttpSourceDraft, string> ValidateSources()
+    public IReadOnlyDictionary<HttpSourceDraft, VirtualPropertyIssue> ValidateSources()
     {
-        var issues = new Dictionary<HttpSourceDraft, string>();
+        var issues = new Dictionary<HttpSourceDraft, VirtualPropertyIssue>();
         foreach (var source in _sources)
         {
             if (_sources.Exists(other => other != source && other.Name == source.Name))
             {
-                issues[source] = DuplicateNameMessage;
+                issues[source] = new VirtualPropertyIssue(source.Name, VirtualIssueField.Name, DuplicateNameMessage);
             }
             else if (HttpSourceValidator.Validate(source.Name, source.ToSource()) is { } issue)
             {

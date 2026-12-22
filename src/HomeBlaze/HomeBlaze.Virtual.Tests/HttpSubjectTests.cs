@@ -422,8 +422,8 @@ public class HttpSubjectTests
             ((IVirtualEntryOwner)virtualSubject).GetEntries(), "/Virtual", VirtualPropertyValidator.GetOtherSubjects(virtualSubject, _graph.Resolver));
 
         // Assert
-        Assert.Equal(new VirtualPropertyIssue("A", "The entry reads itself through /Virtual/B."), Assert.Single(deviceIssues));
-        Assert.Equal(new VirtualPropertyIssue("B", "The entry reads itself through /Device/A."), Assert.Single(virtualSubjectIssues));
+        Assert.Equal(new VirtualPropertyIssue("A", VirtualIssueField.Value, "The entry reads itself through /Virtual/B."), Assert.Single(deviceIssues));
+        Assert.Equal(new VirtualPropertyIssue("B", VirtualIssueField.Value, "The entry reads itself through /Device/A."), Assert.Single(virtualSubjectIssues));
     }
 
     [Fact]
