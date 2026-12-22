@@ -14,7 +14,7 @@ The Wallbox integration supports Pulsar MAX, Pulsar Plus, Commander 2, Quasar, a
 | `Name` | string | "" | Display name |
 | `Email` | string | "" | Wallbox cloud account email |
 | `Password` | string | "" | Account password (stored encrypted) |
-| `SerialNumber` | string | "" | Charger serial number |
+| `SerialNumber` | string | "" | Charger serial number; a change creates the charger again (see [Serial number change](#serial-number-change)) |
 | `PollingInterval` | TimeSpan | 90 seconds | API polling interval (min 60s recommended) |
 | `RetryInterval` | TimeSpan | 60 seconds | Delay after connection error |
 
@@ -38,15 +38,18 @@ Operations that require confirmation cannot be called through MCP, neither by [A
 
 Every operation that sends a command follows these rules:
 
-- **Failures**: The operation fails with an error before the integration has set up its access to the cloud, which happens at the start and again after a change of the configuration. It also fails when the command cannot be sent or the Wallbox cloud does not confirm it, for example while the cloud is unreachable. A command that was not confirmed may still take effect. Commands are also sent while `IsConnected` is false, because it stays false until the next successful status read, also when the cloud is reachable again.
+- **Failures**: The operation fails with an error before the integration has set up its access to the cloud, which happens at the start and again after a change of the configuration. It also fails before the first status of the charger is shown, and after a status could not be applied until the next one is. It also fails when the command cannot be sent or the Wallbox cloud does not confirm it, for example while the cloud is unreachable. A command that was not confirmed may still take effect. Commands are also sent while `IsConnected` is false, because it stays false until the next successful status read, also when the cloud is reachable again.
 - **Status afterwards**: The status of the charger is read after every command. Once the cloud has accepted the command, a failing status read afterwards does not fail the operation. The operation normally returns before that status is shown, so decide from the state properties, such as `IsPaused` and `IsPluggedIn`, and not from the completion of the operation.
 - **Cancellation**: When the caller cancels, the operation fails with a cancellation, also when the cloud has already accepted the command and only the status read afterwards is canceled.
 - **Order**: Commands and status reads run one after the other, so a command waits for a running status read. The statuses are shown in the order they were requested, so a status that was requested before a command is never shown after the status of the command. The read of the charging sessions does not hold a command back.
 - **Change observers**: A change observer may call an operation and even wait for it synchronously, but must not wait for a state property to change: other changes of the state, also the clearing after a change of the serial number, can be applied only after the observer has returned.
 - **Duration**: Each request to the cloud ends after 20 seconds, but a command can need several: waiting for a running status read, renewing the sign-in, a retry after a rejected token, and the status read afterwards.
-- **Serial number change**: Right after a change of the serial number, the values are cleared and stay empty until the first status of the new charger. A status that was requested before the change is not shown, and neither is a total energy of the former charger. Until the new charger has answered, and also right after the start, every operation that sends a command is refused. This also holds when the number is changed back to the former one, until that charger has answered again, and when both changes overlap, its values can stay instead of being cleared. A command that was called before or during the change, also by a change observer of `SerialNumber`, and has not been sent yet is refused and reaches no charger, and one that is already being sent still goes to the former charger. When the write of a new number is rejected, for example by an interceptor, the former number stays, and its commands are refused until the next poll has read its status again, at most one polling interval later.
 
 Setting the limit does not resume a paused session. The limit is kept in the configuration of the charger, so it also applies to the next session. Pausing a paused charger or one without a vehicle, and resuming one that charges, are sent to the cloud like any other command. They were not tested against a real charger, so whether the cloud accepts them without effect or refuses them is not known.
+
+## Serial number change
+
+Changing the serial number creates the charger again with the new number, as after a restart, also when it is saved from the edit dialog. The former instance stays retired until it is replaced: it clears its values, sets `Status` to `Stopped` with a `StatusMessage` that says why, refuses every operation with an error and sends no request to the cloud anymore, also no command or status read that waits for a running request. A command that is already being sent still reaches the former charger, but its status is not read afterwards, and a status or a total energy that is read when the number changes is not shown. Changing the number back does not undo this. A number that is set before the first request to the cloud, such as when the charger is loaded or set up, is taken as it is.
 
 ## State Properties
 
