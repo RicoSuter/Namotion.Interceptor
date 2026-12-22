@@ -10,25 +10,12 @@ namespace HomeBlaze.Virtual.Dictionaries;
 /// The items of a dictionary read from an answer, in answer order, with the items that were skipped. The elements of
 /// <see cref="Items"/> are valid as long as the document they were read from.
 /// </summary>
-internal sealed class JsonDictionaryRead
+/// <param name="Items">The items by key, in answer order; null when <paramref name="Error"/> is set.</param>
+/// <param name="Error">Why the query found no items, or null.</param>
+/// <param name="Skipped">What was skipped, such as "2 items without a usable key", or null when nothing was.</param>
+internal sealed record JsonDictionaryRead(OrderedDictionary<string, JsonElement>? Items, string? Error, string? Skipped)
 {
     public const int MaximumItems = 500;
-
-    private JsonDictionaryRead(OrderedDictionary<string, JsonElement>? items, string? error, string? skipped)
-    {
-        Items = items;
-        Error = error;
-        Skipped = skipped;
-    }
-
-    /// <summary>The items by key, in answer order; null when <see cref="Error"/> is set.</summary>
-    public OrderedDictionary<string, JsonElement>? Items { get; }
-
-    /// <summary>Why the query found no items, or null.</summary>
-    public string? Error { get; }
-
-    /// <summary>What was skipped, such as "2 items without a usable key", or null when nothing was.</summary>
-    public string? Skipped { get; }
 
     /// <summary>
     /// Parses the query of a dictionary, which needs a wildcard or filter, and its key, which selects at most one value.
