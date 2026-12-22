@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Host.Services.Navigation.Building;
 using Microsoft.Extensions.Logging;
@@ -23,6 +24,9 @@ public sealed class ViewerNavigation
 
     // Only the source of instances that show the same, never an answer: every call decides about every entry again.
     private volatile NavigationTree _previous = NavigationTree.Empty;
+
+    // The subjects whose check threw and was logged, without keeping them alive. Every render asks again.
+    private readonly ConditionalWeakTable<IInterceptorSubject, object> _failedSubjects = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ViewerNavigation"/> class.
@@ -50,8 +54,18 @@ public sealed class ViewerNavigation
         // What the permissions answer depends on the structure of the graph as well, so a render that calls this renders
         // again after every build, also after one that changes nothing in the shared tree.
         _treeService.TrackBuilds();
-        var tree = NavigationTreeFilter.Filter(_treeService.GetTree(root), _previous, _permissions, _logger);
+        var tree = NavigationTreeFilter.Filter(_treeService.GetTree(root), _previous, _permissions, OnCheckFailed);
         _previous = tree;
         return tree;
+    }
+
+    private void OnCheckFailed(IInterceptorSubject subject, Exception exception)
+    {
+        if (_failedSubjects.TryAdd(subject, string.Empty))
+        {
+            _logger.LogWarning(exception,
+                "Whether a subject of type {Type} may be shown in the navigation could not be decided, so it is not shown. Logged once for each viewer.",
+                subject.GetType().Name);
+        }
     }
 }

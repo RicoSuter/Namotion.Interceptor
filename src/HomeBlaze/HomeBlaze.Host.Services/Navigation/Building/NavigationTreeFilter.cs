@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.Pages;
-using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 
 namespace HomeBlaze.Host.Services.Navigation.Building;
@@ -20,7 +19,7 @@ internal sealed class NavigationTreeFilter
     private const int RootEntry = 0;
 
     private readonly IUserPermissions _permissions;
-    private readonly ILogger _logger;
+    private readonly Action<IInterceptorSubject, Exception> _onCheckFailed;
 
     // Every subject of the shared tree once, the root first, by its position in _entries.
     private readonly Dictionary<IInterceptorSubject, int> _entryIndexes = new(ReferenceEqualityComparer.Instance);
@@ -30,21 +29,22 @@ internal sealed class NavigationTreeFilter
     private readonly NavigationReachability _navigationBarPages = new();
     private readonly NavigationNodeCache _nodeCache = new();
 
-    private NavigationTreeFilter(IUserPermissions permissions, ILogger logger)
+    private NavigationTreeFilter(IUserPermissions permissions, Action<IInterceptorSubject, Exception> onCheckFailed)
     {
         _permissions = permissions;
-        _logger = logger;
+        _onCheckFailed = onCheckFailed;
     }
 
     /// <summary>
     /// Gets <paramref name="tree"/> with the entries the viewer of <paramref name="permissions"/> may read. A subject
-    /// whose check throws is left out and logged. Returns <paramref name="previous"/>, the last tree of the same viewer,
+    /// whose check throws is left out and passed to <paramref name="onCheckFailed"/>. Returns <paramref name="previous"/>, the last tree of the same viewer,
     /// when it shows the same, and keeps each node of it that shows the same; else the nodes of <paramref name="tree"/>
     /// that the viewer is shown as they are.
     /// </summary>
     public static NavigationTree Filter(
-        NavigationTree tree, NavigationTree previous, IUserPermissions permissions, ILogger logger)
-        => tree.Root is null ? tree : new NavigationTreeFilter(permissions, logger).Filter(tree, previous);
+        NavigationTree tree, NavigationTree previous, IUserPermissions permissions,
+        Action<IInterceptorSubject, Exception> onCheckFailed)
+        => tree.Root is null ? tree : new NavigationTreeFilter(permissions, onCheckFailed).Filter(tree, previous);
 
     private NavigationTree Filter(NavigationTree tree, NavigationTree previous)
     {
@@ -111,8 +111,7 @@ internal sealed class NavigationTreeFilter
         catch (Exception exception)
         {
             // An exception escaping here would end the circuit or fail the prerendering.
-            _logger.LogWarning(exception, "Whether a subject of type {Type} may be shown in the navigation could not be decided, so it is not shown.",
-                subject.GetType().Name);
+            _onCheckFailed(subject, exception);
             return false;
         }
     }
