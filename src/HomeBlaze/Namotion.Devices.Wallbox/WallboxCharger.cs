@@ -112,7 +112,7 @@ public partial class WallboxCharger : BackgroundService,
     [Derived]
     [State(Unit = StateUnit.Ampere, Position = 6, IsHistorized = false)]
     [Category("Charging")]
-    public decimal? MinimumChargingCurrentLimit => 6m;
+    public decimal? MinimumChargingCurrentLimit => IVehicleChargerCurrentLimitState.LowestChargingCurrentLimit;
 
     // max_available_power from the API is actually the hardware max current in amps
     [State(Unit = StateUnit.Ampere, Position = 7)]
