@@ -11,7 +11,18 @@ An HTTP subject has the same entries as a [virtual subject](virtual-subjects.md)
 
 ## Quick start
 
-An HTTP subject is configured in a JSON file, there is no editor for it yet. Create a file such as `Files/Modem.json` in the [data folder](configuration.md#data-folder):
+Create a subject of the type **HTTP subject** and open its editor, the pencil on the subject panel in the Browser.
+
+1. Under **Sources**, add a source. Give it a name such as `downstream` and the URL of the device.
+2. Select **Fetch**. The editor reads the URL once and shows the answer.
+3. Select the subject at the top of the tree and add a property. Choose **JSON**, pick the source, enter a [query](#queries) such as `$.downstream.channels[*]`, choose the aggregate `Count` and the data type. The editor shows the value that the query gives for the fetched answer.
+4. Select **Save**.
+
+The values show as soon as the first answer has arrived. Until then the status is **Starting**.
+
+## The configuration
+
+An HTTP subject is stored as a JSON file, such as `Files/Modem.json` in the [data folder](configuration.md#data-folder). Its `sources` name the URLs, and each JSON entry in `properties` refers to a source by name:
 
 ```json
 {
@@ -51,8 +62,6 @@ An HTTP subject is configured in a JSON file, there is no editor for it yet. Cre
 }
 ```
 
-The values show as soon as the first answer has arrived. Until then the status is **Starting**.
-
 | Setting | Meaning |
 |---|---|
 | `sources` | The URLs, by name. A name follows the rules of entry names: letters, digits and underscores, not starting with a digit |
@@ -63,7 +72,7 @@ The values show as soon as the first answer has arrived. Until then the status i
 | `aggregate` | Optional. Combines the values that the query selects; see [Aggregate](#aggregate) |
 | `dataType` | Required. See [Values](#values) |
 
-A JSON entry can be a property or a nested property of a nested subject, but not an attribute. A virtual subject cannot have JSON entries and reports an issue. A change of `sources` or `properties` creates the subject again, so its values are empty until the next answer. A source without entries is read too, so that its status shows.
+A JSON entry can be a property or a nested property of a nested subject, but not an attribute. A virtual subject cannot have JSON entries, and the editor and the status say so. A change of `sources` or `properties` creates the subject again, so its values are empty until the next answer. A source without entries is read too, so that its status shows.
 
 ## Queries
 
@@ -209,12 +218,14 @@ A read fails when there is no answer, the server does not answer with a success 
 | Redirects | Not followed. The message names the target without its query |
 | Protocols | `http` and `https` only |
 | Interval | 1 second to 30 days |
+| Answer shown in the editor | The first 100 KB |
 
 ## Security
 
 HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads only the URLs that you configure, but keep these points in mind:
 
-- **A URL, and a token in it, is stored and shown as plain text** in the configuration file and wherever the configuration of the subject is shown, so anyone who can read the configuration sees it. Use a URL with a token only when everyone who can read the configuration may see the token.
+- **The Fetch button reads any address that the server can reach**, and shows the answer to whoever can edit the subject. Do not give the right to edit subjects to someone who should not see what the server sees on your network.
+- **A URL, and a token in it, is stored and shown as plain text** in the configuration file, in the editor and wherever the configuration of the subject is shown, so anyone who can read the configuration sees it. Use a URL with a token only when everyone who can read the configuration may see the token.
 - **URLs never appear in messages and logs.** They name the source instead, so that a token in a URL does not leak through the status or the log.
 
 ## Limitations
