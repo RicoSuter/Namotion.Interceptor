@@ -26,12 +26,10 @@
                   OnKeyUp="OnFieldChanged"
                   Class="mt-4" />
 
-    <MudTextField @bind-Value="_serialNumber"
+    <MudTextField Value="_serialNumber"
                   Label="Serial Number"
-                  Required="true"
-                  RequiredError="Serial number is required"
-                  Immediate="true"
-                  OnKeyUp="OnFieldChanged"
+                  ReadOnly="true"
+                  HelperText="To use another charger, add it as a new charger."
                   Class="mt-4" />
 
     <MudNumericField @bind-Value="_pollingIntervalSeconds"
@@ -82,17 +80,14 @@
     private string _originalName = string.Empty;
     private string _originalEmail = string.Empty;
     private string _originalPassword = string.Empty;
-    private string _originalSerialNumber = string.Empty;
     private int _originalPollingIntervalSeconds = 90;
 
     public bool IsValid => !string.IsNullOrWhiteSpace(_email) &&
-                           !string.IsNullOrWhiteSpace(_password) &&
-                           !string.IsNullOrWhiteSpace(_serialNumber);
+                           !string.IsNullOrWhiteSpace(_password);
 
     public bool IsDirty => _name != _originalName ||
                            _email != _originalEmail ||
                            _password != _originalPassword ||
-                           _serialNumber != _originalSerialNumber ||
                            _pollingIntervalSeconds != _originalPollingIntervalSeconds;
 
     public event Action<bool>? IsValidChanged;
@@ -111,7 +106,6 @@
             _originalName = _name;
             _originalEmail = _email;
             _originalPassword = _password;
-            _originalSerialNumber = _serialNumber;
             _originalPollingIntervalSeconds = _pollingIntervalSeconds;
         }
     }
@@ -129,13 +123,11 @@
             Charger.Name = _name;
             Charger.Email = _email;
             Charger.Password = _password;
-            Charger.SerialNumber = _serialNumber;
             Charger.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
 
             _originalName = _name;
             _originalEmail = _email;
             _originalPassword = _password;
-            _originalSerialNumber = _serialNumber;
             _originalPollingIntervalSeconds = _pollingIntervalSeconds;
 
             IsDirtyChanged?.Invoke(false);
