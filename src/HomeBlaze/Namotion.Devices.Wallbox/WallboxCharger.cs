@@ -31,8 +31,7 @@ public partial class WallboxCharger : BackgroundService,
     IConfigurable,
     IMonitoredService,
     ITitleProvider,
-    IIconProvider,
-    ILastUpdatedProvider
+    IIconProvider
 {
     // A change observer runs on the thread that writes the property, and may call and wait for any operation, also while it holds the lock of
     // the subject or blocks its synchronization context. So:

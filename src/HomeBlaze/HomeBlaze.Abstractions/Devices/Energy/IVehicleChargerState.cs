@@ -8,8 +8,8 @@ namespace HomeBlaze.Abstractions.Devices.Energy;
 /// State interface for electric vehicle chargers.
 /// </summary>
 /// <remarks>
-/// A charger that takes commands also implements <see cref="ILastUpdatedProvider"/>. Its <c>LastUpdated</c> is no later than the time at which the shown
-/// state was valid. It is written after the values and cleared before them, so read it first.
+/// The <see cref="ILastUpdatedProvider.LastUpdated"/> of a charger, which every <see cref="IVehicleCharger"/> has, is no later than the time at which the
+/// shown state was valid. It is written after the values and cleared before them, so read it first.
 /// </remarks>
 [SubjectAbstraction]
 [Description("Electric vehicle charger state with charge level, power and phases, and whether charging is paused and the charger can follow commands.")]
