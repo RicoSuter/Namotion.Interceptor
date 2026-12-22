@@ -19,8 +19,8 @@ internal static class JsonAggregation
         {
             VirtualAggregate.Count => JsonValueConverter.TryConvert(Count(selection), dataType, out value, out error),
             VirtualAggregate.Sum => TrySum(selection, dataType, out value, out error),
-            VirtualAggregate.Min => TryTakeExtreme(selection, -1, dataType, out value, out error),
-            VirtualAggregate.Max => TryTakeExtreme(selection, 1, dataType, out value, out error),
+            VirtualAggregate.Min => TryTakeExtreme(selection, takeLargest: false, dataType, out value, out error),
+            VirtualAggregate.Max => TryTakeExtreme(selection, takeLargest: true, dataType, out value, out error),
             VirtualAggregate.First => TryTakeFirst(selection, dataType, out value, out error),
             _ => throw new ArgumentOutOfRangeException(nameof(aggregate), aggregate, null)
         };
@@ -75,7 +75,7 @@ internal static class JsonAggregation
 
     // The selected element is converted rather than its number, so that it follows the same rules as a single value.
     private static bool TryTakeExtreme(
-        JsonPathSelection selection, int sign, VirtualDataType dataType, out object? value, [NotNullWhen(false)] out string? error)
+        JsonPathSelection selection, bool takeLargest, VirtualDataType dataType, out object? value, [NotNullWhen(false)] out string? error)
     {
         value = null;
 
@@ -94,7 +94,7 @@ internal static class JsonAggregation
                 return false;
             }
 
-            if (extreme.ValueKind == JsonValueKind.Undefined || number.CompareTo(extremeNumber) == sign)
+            if (extreme.ValueKind == JsonValueKind.Undefined || (takeLargest ? number > extremeNumber : number < extremeNumber))
             {
                 extreme = element;
                 extremeNumber = number;

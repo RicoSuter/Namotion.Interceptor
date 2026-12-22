@@ -12,6 +12,9 @@ internal sealed class JsonPathReader(string text)
 
     public char Peek(int offset) => Position + offset < text.Length ? text[Position + offset] : '\0';
 
+    /// <summary>Up to <paramref name="length"/> characters from the cursor, fewer at the end.</summary>
+    public ReadOnlySpan<char> PeekSpan(int length) => text.AsSpan(Position, Math.Min(length, text.Length - Position));
+
     public void Advance(int count = 1) => Position += count;
 
     public string Slice(int start) => text[start..Position];

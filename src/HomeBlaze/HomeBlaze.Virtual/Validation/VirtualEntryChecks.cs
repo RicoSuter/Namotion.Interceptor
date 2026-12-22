@@ -48,8 +48,7 @@ internal static class VirtualEntryChecks
 
     private static string? CheckKind(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
     {
-        object?[] sources = [property.Expression, property.Path, property.Json, property.Properties];
-        if (sources.Count(source => source is not null) != 1)
+        if (CountSet(property.Expression) + CountSet(property.Path) + CountSet(property.Json) + CountSet(property.Properties) != 1)
         {
             return KindMessage;
         }
@@ -66,6 +65,8 @@ internal static class VirtualEntryChecks
 
         return CheckJsonEntry(property, rules, place);
     }
+
+    private static int CountSet(object? value) => value is null ? 0 : 1;
 
     private static string? CheckJsonEntry(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
     {

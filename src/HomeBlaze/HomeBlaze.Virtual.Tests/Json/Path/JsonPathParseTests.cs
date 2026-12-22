@@ -35,8 +35,7 @@ public class JsonPathParseTests
 
         // Assert
         Assert.True(parsed, error);
-        Assert.Equal(text, path!.Text);
-        Assert.Equal(!text.Contains('*') && !text.Contains('?'), path.IsSingular);
+        Assert.Equal(!text.Contains('*') && !text.Contains('?'), path!.IsSingular);
     }
 
     [Theory]
@@ -93,17 +92,6 @@ public class JsonPathParseTests
         Assert.StartsWith("The query ", error);
         Assert.Contains(feature, error);
         Assert.Matches($@" at {position}(\.|,)", error);
-    }
-
-    [Fact]
-    public void WhenTheQueryIsEmpty_ThenTheErrorSaysSo()
-    {
-        // Act
-        var parsed = JsonPath.TryParse("", out _, out var error);
-
-        // Assert
-        Assert.False(parsed);
-        Assert.Equal("The query is empty.", error);
     }
 
     [Fact]

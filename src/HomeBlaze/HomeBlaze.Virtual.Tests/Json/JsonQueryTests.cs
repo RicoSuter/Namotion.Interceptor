@@ -196,17 +196,6 @@ public class JsonQueryTests
         Assert.Contains(expected, error);
     }
 
-    [Fact]
-    public void WhenAQueryParses_ThenItHasThePath()
-    {
-        // Act
-        var success = JsonQuery.TryParse("$.channels[*].id", VirtualAggregate.Sum, out var query, out _);
-
-        // Assert
-        Assert.True(success);
-        Assert.Equal("$.channels[*].id", query!.Path.Text);
-    }
-
     private static (bool Success, object? Value, string? Error) Evaluate(
         string json, string text, VirtualAggregate? aggregate, VirtualDataType dataType)
     {

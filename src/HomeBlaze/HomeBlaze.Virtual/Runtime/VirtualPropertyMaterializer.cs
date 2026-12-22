@@ -89,7 +89,9 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
             return;
         }
 
-        var property = existing ?? AddProperty(subject, name, entry, path);
+        var property = existing ?? (entry.Json is not null
+            ? AddJson(subject, name, entry, path)
+            : AddValue(entry, subject.Subject, (type, read, write, attributes) => subject.AddDerivedProperty(name, type, read, write, attributes)));
         ApplyAttributes(property, entry.Attributes, subject.Subject, path, rejected);
     }
 
@@ -148,31 +150,20 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
         return false;
     }
 
-    private RegisteredSubjectProperty AddProperty(RegisteredSubject subject, string name, VirtualProperty entry, string path)
-    {
-        if (entry.Json is not null)
-        {
-            return AddJson(subject, name, entry, path);
-        }
-
-        return AddValue(entry, subject.Subject, (type, read, write, attributes) => subject.AddDerivedProperty(name, type, read, write, attributes));
-    }
-
     // The property reads the entry, which needs the property to publish, so the entry is created after it.
     private RegisteredSubjectProperty AddJson(RegisteredSubject subject, string name, VirtualProperty entry, string path)
     {
-        // The validator has checked that the entry has a data type, a source and a query that parses with its aggregate,
-        // so parsing it again here cannot fail.
-        if (entry.Json is not { } text || entry.Source is not { } source || entry.DataType is not { } dataType ||
-            !JsonQuery.TryParse(text, entry.Aggregate, out var query, out _))
+        // The validator has checked that the entry has a data type, a source and a query that parses with its aggregate.
+        if (!JsonQuery.TryParse(entry.Json!, entry.Aggregate, out var query, out var error))
         {
-            throw new InvalidOperationException("The entry has no valid JSON query, source and data type.");
+            throw new InvalidOperationException(error);
         }
 
+        var dataType = entry.DataType!.Value;
         JsonEntry? jsonEntry = null;
         var property = subject.AddDerivedProperty(
             name, VirtualDataTypes.GetClrType(dataType), _ => jsonEntry?.Value, null, CreateAttributes(entry.State));
-        jsonEntry = new JsonEntry(property.Reference, path, source, query, dataType);
+        jsonEntry = new JsonEntry(property.Reference, path, entry.Source!, query, dataType);
         runtime.JsonEntries.Add(jsonEntry);
         return property;
     }

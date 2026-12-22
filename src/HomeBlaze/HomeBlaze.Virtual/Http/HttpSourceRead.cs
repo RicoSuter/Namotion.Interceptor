@@ -39,7 +39,7 @@ internal sealed class HttpSourceRead
 
     /// <summary>
     /// Keeps the results in the entries the read was evaluated for, or none without an answer, without publishing them.
-    /// Adds the entries whose value changed. Only under the polling lock.
+    /// Adds the entries whose value changed.
     /// </summary>
     public void Keep(ImmutableArray<JsonEntry> entries, ref List<JsonEntry>? changedEntries)
     {

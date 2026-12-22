@@ -250,7 +250,8 @@ internal static class JsonValueConverter
         return false;
     }
 
-    private static bool TryGetText(JsonElement element, [NotNullWhen(true)] out string? text, [NotNullWhen(false)] out string? error)
+    /// <summary>Reads a string value. False when it has an unpaired surrogate escape and so cannot be read.</summary>
+    public static bool TryGetText(JsonElement element, [NotNullWhen(true)] out string? text, [NotNullWhen(false)] out string? error)
     {
         try
         {
