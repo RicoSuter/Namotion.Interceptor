@@ -30,7 +30,9 @@ public static class ServiceCollectionExtensions
         // The registry needs the component registry above, which only the host registers.
         services.AddSingleton<SubjectDiscoveryRegistry>();
         services.AddSingleton<SubjectDiscoveryService>();
-        services.AddSingleton<NavigationItemResolver>();
+        services.TryAddSingleton<NavigationTreeOptions>();
+        services.AddSingleton<NavigationTreeService>();
+        services.AddScoped<ViewerNavigation>();
         services.AddSingleton<MetadataLinkResolver>();
         services.AddScoped<PropertyRowLayoutService>();
 
