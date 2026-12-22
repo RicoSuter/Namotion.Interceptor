@@ -11,12 +11,12 @@ An HTTP subject has the same entries as a [virtual subject](virtual-subjects.md)
 
 ## Quick start
 
-Create a subject of the type **HTTP subject** and open its editor, the pencil on the subject panel in the Browser.
+Create a subject of the type **HTTP subject**. A new subject is set up in the create dialog and finished with **Create**; an existing one opens in the same editor with the pencil on the subject panel in the Browser and is finished with **Save**.
 
 1. Under **Sources**, add a source. Give it a name such as `downstream` and the URL of the device.
 2. Select **Fetch**. The editor reads the URL once and shows the answer.
 3. Select the subject at the top of the tree and add a property. Choose **JSON**, pick the source, enter a [query](#queries) such as `$.downstream.channels[*]`, choose the aggregate `Count` and the data type. The editor shows the value that the query gives for the fetched answer.
-4. Select **Save**.
+4. Select **Create**, or **Save** for an existing subject.
 
 The values show as soon as the first answer has arrived. Until then the status is **Starting**.
 
@@ -167,6 +167,8 @@ The values of an item have paths such as `Downstream/Channels[1]/Snr`, which alw
 
 Dictionaries are allowed in HTTP subjects only, also in their nested subjects. A dictionary has no `aggregate`, data type, state or attributes, but an item entry can have an `aggregate`. The `items` have no bindings, nested subjects or dictionaries.
 
+In the editor, **Dictionary** adds a dictionary to the selected subject, and **Property** with the dictionary or one of its entries selected adds an item entry. After **Fetch**, the dictionary shows how many items it finds, the keys of the first ten in the order of the answer and how many it skips, and each item entry shows its value for the first item with a usable key.
+
 ## Values
 
 A JSON value is converted to the data type of the entry:
@@ -235,5 +237,10 @@ HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads o
 - **No self-signed HTTPS.** A certificate that the system does not trust fails the read with `The connection failed, as it could not be secured.` Use `http` on a trusted network instead.
 - **Only JSON.** Other formats such as XML or HTML are not parsed.
 - **Read only.** An HTTP subject does not write to the device.
+- **No current time in queries or URLs.** An answer that lists the whole day, such as prices in 15-minute slots from midnight, cannot be narrowed to the current slot. Only an API that starts its list at the current time gives a current value with `[0]`.
+- **No last item.** `[-1]` and slices such as `[0:3]` are not supported.
+- **`DateTime` needs an ISO 8601 offset with a colon or `Z`.** Offsets such as `+0100` and epoch numbers are rejected. Use `Text` or `Number` instead.
+- **Parallel arrays cannot be joined.** An answer with one array of times and one of values gives no pairs; only an aggregate over one of the arrays works.
+- **Health endpoints do not fit.** A plain-text answer, such as `Healthy` from an ASP.NET Core `/health` endpoint, fails the read as not JSON, and an unhealthy `503` fails the read instead of giving a value.
 - **Numbers are decimals.** Numbers are compared and converted as decimals with about 28 significant digits, so values in an answer beyond that are rounded, for example 1e-400 becomes 0. A query with such a number fails validation.
 - **The [limitations of virtual subjects](virtual-subjects.md#limitations) apply too.**
