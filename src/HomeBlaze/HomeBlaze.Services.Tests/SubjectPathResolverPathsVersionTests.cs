@@ -111,8 +111,7 @@ public class SubjectPathResolverPathsVersionTests : SubjectPathResolverTestBase
     public void WhenTheNextParentOfAnAncestorThatAPathFollowsMoves_ThenPathsVersionChangesAndThePathFollowsIt()
     {
         // Arrange
-        var (cycleEntry, sharedInCycle, _, root) =
-            SubjectPathResolverGetPathTests.CreateCycleMovedUnderAnotherParent(Context, RootManager);
+        var (cycleEntry, sharedInCycle, _, root) = CreateCycleMovedUnderAnotherParent();
         Assert.Equal("/Children[B]/Child", Resolver.GetPath(cycleEntry, PathStyle.Canonical));
         var before = Resolver.PathsVersion;
 

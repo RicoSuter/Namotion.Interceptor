@@ -524,8 +524,7 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
     public void WhenThePathFollowsTheNextParentOfAnAncestorInACycle_ThenTheRouteIsUnbounded()
     {
         // Arrange
-        var (cycleEntry, sharedInCycle, _, root) =
-            SubjectPathResolverGetPathTests.CreateCycleMovedUnderAnotherParent(Context, RootManager);
+        var (cycleEntry, sharedInCycle, _, root) = CreateCycleMovedUnderAnotherParent();
 
         // Act
         var (path, route) = GetPath(cycleEntry);
@@ -535,6 +534,65 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
         Assert.Equal(
             [Property(sharedInCycle, nameof(TestContainer.Child)), Property(cycleEntry, nameof(TestContainer.Child)), Property(root, nameof(TestContainer.Children))],
             route.Properties);
+        Assert.True(route.IsUnbounded);
+    }
+
+    // An appended parent changes no chain through an earlier parent, so a path through first parents only is bounded.
+    [Fact]
+    public void WhenTheFirstParentOfAnAncestorWithTwoParentsReachesTheRoot_ThenTheRouteIsBoundedAndHasOnlyItsChain()
+    {
+        // Arrange
+        var leaf = new TestContainer(Context) { Name = "Leaf" };
+        var shared = new TestContainer(Context) { Name = "Shared" };
+        var folder = new TestContainer(Context) { Name = "Folder" };
+        var root = new TestContainer(Context) { Name = "Root" };
+        RootManager.Root = root;
+        root.Child = folder;
+        folder.Child = shared;
+        root.Children = new Dictionary<string, TestContainer> { ["Short"] = shared };
+        shared.Child = leaf;
+
+        // Act
+        var (path, route) = GetPath(leaf);
+
+        // Assert
+        Assert.Equal("/Child/Child/Child", path);
+        Assert.Equal(
+            [Property(shared, nameof(TestContainer.Child)), Property(folder, nameof(TestContainer.Child)), Property(root, nameof(TestContainer.Child))],
+            route.Properties);
+        Assert.False(route.IsUnbounded);
+    }
+
+    // Every level holds the level below twice, so that 2^16 chains lead from the subject to a top outside the root. The
+    // route has the holder of every edge the search follows, so its length tells whether a subject is searched once.
+    [Fact]
+    public void WhenManyChainsThroughSharedSubjectsEndOutsideTheRoot_ThenEachSubjectIsSearchedOnce()
+    {
+        // Arrange
+        const int levels = 16;
+        var root = new TestContainer(Context) { Name = "Root" };
+        RootManager.Root = root;
+        var subject = new TestContainer(Context) { Name = "Subject" };
+        var level = new TestContainer(Context) { Name = "Level0", Child = subject };
+        for (var depth = 1; depth <= levels; depth++)
+        {
+            var left = new TestContainer(Context) { Name = "Left", Child = level };
+            var right = new TestContainer(Context) { Name = "Right", Child = level };
+            level = new TestContainer(Context)
+            {
+                Name = $"Level{depth}",
+                Children = new Dictionary<string, TestContainer> { ["Left"] = left, ["Right"] = right }
+            };
+        }
+
+        root.Children = new Dictionary<string, TestContainer> { ["Subject"] = subject };
+
+        // Act
+        var (path, route) = GetPath(subject);
+
+        // Assert
+        Assert.Equal("/Children[Subject]", path);
+        Assert.InRange(route.Properties.Count, 1, 4 * levels + 4);
         Assert.True(route.IsUnbounded);
     }
 

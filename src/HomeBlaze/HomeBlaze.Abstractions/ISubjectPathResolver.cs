@@ -7,10 +7,17 @@ namespace HomeBlaze.Abstractions;
 /// </summary>
 public interface ISubjectPathResolver
 {
-    /// <summary>Gets the first path to the subject, or null if the subject has no path.</summary>
+    /// <summary>
+    /// Gets the first of the paths that <see cref="GetPaths"/> gets, or null if the subject has no path.
+    /// </summary>
     string? GetPath(IInterceptorSubject subject, PathStyle style);
 
-    /// <summary>Gets all paths to the subject (a subject can have multiple parents).</summary>
+    /// <summary>
+    /// Gets the paths to the subject: one through each parent of the subject from which the root is reached, the
+    /// shallowest first and, at equal depth, in parent order. Above that parent, a path goes through the first parent, in
+    /// parent order, of each subject from which the root is reached, so a subject that is not reachable from the root has
+    /// no path. While no root is set, a path goes through the first parent of each subject up to a subject without parents.
+    /// </summary>
     IReadOnlyList<string> GetPaths(IInterceptorSubject subject, PathStyle style);
 
     /// <summary>Resolves a subject from a path, or null if not found.</summary>

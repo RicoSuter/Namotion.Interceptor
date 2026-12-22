@@ -1,7 +1,5 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services.Tests.Models;
-using Namotion.Interceptor;
-using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Services.Tests;
 
@@ -440,32 +438,77 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
         Assert.Equal("/Children[Middle]/Child", path);
     }
 
+    // Every path that reached the root before is still among the paths; another parent whose ancestor's first parent
+    // leads into a cycle now has a path through that ancestor's next parent, which is shallower and so becomes the first.
     [Fact]
-    public async Task WhenTheFirstParentOfAnAncestorLeadsIntoManySharedSubjectsOutsideTheRoot_ThenThePathIsFoundWithoutTryingEachChain()
+    public void WhenAnotherParentHasAShallowerPathThroughTheNextParentOfItsAncestor_ThenThatPathIsTheFirst()
     {
-        // Arrange: every level holds the level below twice, so that 2^40 chains lead from the subject to a top outside the root.
+        // Arrange
+        var subject = new TestContainer(Context) { Name = "Subject" };
+        var deep = new TestContainer(Context) { Name = "Deep" };
+        var deeper = new TestContainer(Context) { Name = "Deeper" };
+        var ancestor = new TestContainer(Context) { Name = "Ancestor" };
+        var cycle = new TestContainer(Context) { Name = "Cycle" };
         var root = new TestContainer(Context) { Name = "Root" };
         RootManager.Root = root;
-        var subject = new TestContainer(Context) { Name = "Subject" };
-        var level = new TestContainer(Context) { Name = "Level0", Child = subject };
-        for (var depth = 1; depth <= 40; depth++)
-        {
-            var left = new TestContainer(Context) { Name = "Left", Child = level };
-            var right = new TestContainer(Context) { Name = "Right", Child = level };
-            level = new TestContainer(Context)
-            {
-                Name = $"Level{depth}",
-                Children = new Dictionary<string, TestContainer> { ["Left"] = left, ["Right"] = right }
-            };
-        }
-
-        root.Children = new Dictionary<string, TestContainer> { ["Subject"] = subject };
+        root.Child = deep;
+        deep.Child = deeper;
+        deeper.Child = subject;
+        cycle.Child = ancestor;
+        ancestor.Children = new Dictionary<string, TestContainer> { ["Cycle"] = cycle };
+        root.Children = new Dictionary<string, TestContainer> { ["A"] = ancestor };
+        ancestor.Child = subject;
 
         // Act
-        var paths = await Task.Run(() => Resolver.GetPaths(subject, PathStyle.Canonical)).WaitAsync(TestTimeouts.Default);
+        var paths = Resolver.GetPaths(subject, PathStyle.Canonical);
 
         // Assert
-        Assert.Equal(["/Children[Subject]"], paths);
+        Assert.Equal(["/Children[A]/Child", "/Child/Child/Child"], paths);
+        Assert.Equal("/Children[A]/Child", Resolver.GetPath(subject, PathStyle.Canonical));
+    }
+
+    // The search through the first parent finds the middle subject unreachable only because the chain passes the
+    // container; the search through the second parent passes the middle subject to the container.
+    [Fact]
+    public void WhenASubjectFoundUnreachableOnOneChainReachesTheRootOnTheChainOfAnotherParent_ThenThatParentHasAPath()
+    {
+        // Arrange
+        var container = new TestContainer(Context) { Name = "Container" };
+        var middle = new TestContainer(Context) { Name = "Middle" };
+        var subject = new TestContainer(Context) { Name = "Subject" };
+        var root = new TestContainer(Context) { Name = "Root" };
+        RootManager.Root = root;
+        middle.Children = new Dictionary<string, TestContainer> { ["C"] = container };
+        container.Children = new Dictionary<string, TestContainer> { ["M"] = middle };
+        root.Children = new Dictionary<string, TestContainer> { ["C"] = container };
+        container.Child = subject;
+        middle.Child = subject;
+
+        // Act
+        var paths = Resolver.GetPaths(subject, PathStyle.Canonical);
+
+        // Assert
+        Assert.Equal(["/Children[C]/Child", "/Children[C]/Children[M]/Child"], paths);
+    }
+
+    [Fact]
+    public void WhenNoRootIsSetAndTheFirstParentOfAnAncestorLeadsIntoACycle_ThenTheSubjectHasNoPath()
+    {
+        // Arrange
+        var leaf = new TestContainer(Context) { Name = "Leaf" };
+        var ancestor = new TestContainer(Context) { Name = "Ancestor" };
+        var cycle = new TestContainer(Context) { Name = "Cycle", Child = ancestor };
+        ancestor.Children = new Dictionary<string, TestContainer> { ["Cycle"] = cycle, ["Leaf"] = leaf };
+        var top = new TestContainer(Context) { Name = "Top", Children = new Dictionary<string, TestContainer> { ["A"] = ancestor } };
+        var resolver = new SubjectPathResolver(Context, () => null);
+        var resolverWithRoot = new SubjectPathResolver(Context, () => top);
+
+        // Act
+        var path = resolver.GetPath(leaf, PathStyle.Canonical);
+
+        // Assert
+        Assert.Null(path);
+        Assert.Equal("/Children[A]/Children[Leaf]", resolverWithRoot.GetPath(leaf, PathStyle.Canonical));
     }
 
     // The deeper parent of the shared subject is its first one: root.Child = intermediate and intermediate.Child = shared
@@ -483,29 +526,6 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
         shared.Child = leaf;
         return (shared, leaf, intermediate);
     }
-
-    // A cycle moved under another parent: the root held the cycle entry, which holds the shared subject, which holds the
-    // cycle entry; then the root holds the shared subject and releases the cycle entry, so that each is the first parent
-    // of the other.
-    internal static (TestContainer CycleEntry, TestContainer SharedInCycle, TestContainer Leaf, TestContainer Root) CreateCycleMovedUnderAnotherParent(
-        IInterceptorSubjectContext context, RootManager rootManager)
-    {
-        var cycleEntry = new TestContainer(context) { Name = "CycleEntry" };
-        var sharedInCycle = new TestContainer(context) { Name = "SharedInCycle" };
-        var leaf = new TestContainer(context) { Name = "Leaf" };
-        var root = new TestContainer(context) { Name = "Root" };
-        rootManager.Root = root;
-        root.Child = cycleEntry;
-        cycleEntry.Child = sharedInCycle;
-        cycleEntry.Children = new Dictionary<string, TestContainer> { ["Leaf"] = leaf };
-        sharedInCycle.Child = cycleEntry;
-        root.Children = new Dictionary<string, TestContainer> { ["B"] = sharedInCycle };
-        root.Child = null;
-        return (cycleEntry, sharedInCycle, leaf, root);
-    }
-
-    private (TestContainer CycleEntry, TestContainer SharedInCycle, TestContainer Leaf, TestContainer Root) CreateCycleMovedUnderAnotherParent()
-        => CreateCycleMovedUnderAnotherParent(Context, RootManager);
 
     #endregion
 

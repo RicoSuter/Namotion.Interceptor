@@ -1,3 +1,4 @@
+using HomeBlaze.Services.Tests.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -35,5 +36,24 @@ public abstract class SubjectPathResolverTestBase
         RootManager = rootManager = new RootManager(typeRegistry, serializer, Context, Resolver, new HomeBlaze.Services.Messaging.EventBus(), null);
 
         Context.WithService(() => RootManager);
+    }
+
+    // A cycle moved under another parent: the root held the cycle entry, which holds the shared subject, which holds the
+    // cycle entry; then the root holds the shared subject and releases the cycle entry, so that each is the first parent
+    // of the other. The cycle entry also holds the leaf.
+    protected (TestContainer CycleEntry, TestContainer SharedInCycle, TestContainer Leaf, TestContainer Root) CreateCycleMovedUnderAnotherParent()
+    {
+        var cycleEntry = new TestContainer(Context) { Name = "CycleEntry" };
+        var sharedInCycle = new TestContainer(Context) { Name = "SharedInCycle" };
+        var leaf = new TestContainer(Context) { Name = "Leaf" };
+        var root = new TestContainer(Context) { Name = "Root" };
+        RootManager.Root = root;
+        root.Child = cycleEntry;
+        cycleEntry.Child = sharedInCycle;
+        cycleEntry.Children = new Dictionary<string, TestContainer> { ["Leaf"] = leaf };
+        sharedInCycle.Child = cycleEntry;
+        root.Children = new Dictionary<string, TestContainer> { ["B"] = sharedInCycle };
+        root.Child = null;
+        return (cycleEntry, sharedInCycle, leaf, root);
     }
 }
