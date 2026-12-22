@@ -662,6 +662,38 @@ public class NavigationTreeBuilderTests
     }
 
     [Fact]
+    public void WhenTheIconLocationAndAlignmentOfAPageThrow_ThenItShowsTheirDefaultsUntilTheyCanBeRead()
+    {
+        // Arrange
+        var page = new NavigationTestFailingPage(_context) { IsFailing = true };
+        var root = CreateFolder(new() { ["Docs"] = CreateFolder(new() { ["Page"] = page }) });
+        var builder = CreateBuilder(root);
+
+        // Act
+        var failing = builder.Build(root, NavigationTree.Empty, pathsVersion: 4, structureVersion: 6);
+        page.IsFailing = false;
+        var healed = builder.Build(root, failing, pathsVersion: 4, structureVersion: 6);
+
+        // Assert
+        var failingDocs = Assert.Single(failing.Items);
+        var failingPage = Assert.Single(failingDocs.Children).Item;
+        Assert.Equal(NavigationLocation.NavBar, failingPage.Location);
+        Assert.Equal(AppBarAlignment.Left, failingPage.Alignment);
+        Assert.Equal(SubjectNavigationExtensions.DefaultNavigationIconName, failingPage.Icon);
+        Assert.True(failingDocs.Item.HasNavigationBarPages);
+        Assert.Empty(failing.AppBarItems);
+
+        var healedDocs = Assert.Single(healed.Items);
+        var healedPage = Assert.Single(healedDocs.Children).Item;
+        Assert.Equal(NavigationLocation.AppBar, healedPage.Location);
+        Assert.Equal(AppBarAlignment.Right, healedPage.Alignment);
+        Assert.Equal("Star", healedPage.Icon);
+        Assert.False(healedDocs.Item.HasNavigationBarPages);
+        Assert.Same(page, Assert.Single(healed.AppBarItems).Subject);
+        Assert.Equal(1, builder.StructureBuildCount);
+    }
+
+    [Fact]
     public void WhenTheRootChanges_ThenTheGraphOfTheNewRootIsWalked()
     {
         // Arrange
