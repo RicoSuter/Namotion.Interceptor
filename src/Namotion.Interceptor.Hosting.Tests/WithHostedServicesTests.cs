@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Hosting;
+using Namotion.Interceptor.Hosting.Handler;
 using Namotion.Interceptor.Hosting.Tests.Models;
 using Namotion.Interceptor.Testing;
 
@@ -222,6 +223,37 @@ public class WithHostedServicesTests
             var instance = attachment.Current;
             Assert.NotNull(instance);
             Assert.True(instance.IsStarted);
+        });
+    }
+
+    [Fact]
+    public async Task WhenASubjectEntersAHostingGraphBetweenADetachsLookupAndItsRemoval_ThenTheDetachStopsTheService()
+    {
+        // Arrange - the attachment is stored on a subject in no hosting graph, so the detach's lookup finds no
+        // handler. The gate then runs the whole context entry inside the window between that lookup and the
+        // removal, and the entry still reads the attachment and starts it.
+        await HostingTestHost.RunAsync(async context =>
+        {
+            var subject = new DataGatedSubject();
+            var instance = new TrackedBackgroundService();
+            var attachment = subject.AttachHostedService(() => instance);
+
+            subject.GateNextDataRead(() => subject.Context.AddFallbackContext(context));
+
+            // Act
+            var detached = subject.DetachHostedService(attachment);
+
+            // Assert - the premise first: the entry started the service the detach removes.
+            Assert.True(detached);
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => instance.IsStarted, message: "The context entry did not start the service, so nothing was raced.");
+
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => instance.IsDisposed, message: "The detach left the service it removed running.");
+            Assert.True(instance.IsStopped);
+            Assert.Null(attachment.Current);
+            Assert.Equal(HostedServiceAttachmentState.Removed, attachment.GetState(out _));
+            Assert.False(context.TryGetService<HostedServiceHandler>()!.IsTrackedForDrain(attachment.GetSlot()));
         });
     }
 
