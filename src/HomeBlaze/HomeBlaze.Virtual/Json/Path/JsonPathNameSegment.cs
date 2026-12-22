@@ -12,7 +12,7 @@ internal sealed record JsonPathNameSegment(string Name) : JsonPathSegment
             // Not TryGetProperty, which takes the last of duplicate names.
             foreach (var property in value.EnumerateObject())
             {
-                if (property.NameEquals(Name))
+                if (IsNamed(property))
                 {
                     child = property.Value;
                     return true;
@@ -22,5 +22,18 @@ internal sealed record JsonPathNameSegment(string Name) : JsonPathSegment
 
         child = default;
         return false;
+    }
+
+    private bool IsNamed(JsonProperty property)
+    {
+        try
+        {
+            return property.NameEquals(Name);
+        }
+        catch (InvalidOperationException)
+        {
+            // A name with an unpaired surrogate escape cannot be read, so it is not the searched one.
+            return false;
+        }
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
 namespace HomeBlaze.Virtual.Json.Path.Filters;
@@ -24,5 +25,33 @@ internal abstract record JsonPathFilterTerm(ImmutableArray<JsonPathSegment> Path
         }
 
         return true;
+    }
+
+    /// <summary>Reads a string value. False when it has an unpaired surrogate escape and so cannot be read.</summary>
+    protected static bool TryGetText(JsonElement value, [NotNullWhen(true)] out string? text)
+    {
+        try
+        {
+            text = value.GetString()!;
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            text = null;
+            return false;
+        }
+    }
+
+    /// <summary>Compares a string value with a text without allocating. False when the value cannot be read.</summary>
+    protected static bool IsSameText(JsonElement value, string? text)
+    {
+        try
+        {
+            return value.ValueEquals(text);
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 }

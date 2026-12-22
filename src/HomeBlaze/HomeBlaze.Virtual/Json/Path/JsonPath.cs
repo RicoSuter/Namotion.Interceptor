@@ -50,7 +50,10 @@ internal sealed class JsonPath
         }
     }
 
-    /// <summary>Selects the values of the query from <paramref name="root"/>, in document order.</summary>
+    /// <summary>
+    /// Selects the values of the query from <paramref name="root"/>, in document order. <c>search()</c> and order
+    /// comparisons of texts allocate per compared value.
+    /// </summary>
     public JsonPathSelection Select(JsonElement root)
     {
         // Up to the first wildcard or filter there is at most one value, so no list is needed yet.

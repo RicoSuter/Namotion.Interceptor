@@ -59,7 +59,12 @@ public class JsonPathSelectTests
     [InlineData("$.channels[?@.lock == true].id", "3")]
     [InlineData("$.channels[?@.lock == false].id", "1")]
     [InlineData("$.channels[?@.lock != true].id", "1,7")]
-    [InlineData("$.channels[?@.lock >= true].id", "")]
+    [InlineData("$.channels[?@.lock >= true].id", "3")]
+    [InlineData("$.channels[?@.lock <= true].id", "3")]
+    [InlineData("$.channels[?@.lock < true].id", "")]
+    [InlineData("$.channels[?@.lock > false].id", "")]
+    [InlineData("$.channels[?@.snr <= null].id", "1")]
+    [InlineData("$.channels[?@.snr >= null].id", "1")]
     [InlineData("$.channels[?@.type < 'p'].id", "1")]
     [InlineData("$.channels[?@.type >= 'sc_qam'].id", "3,7")]
     [InlineData("$.channels[?@.type > 1].id", "")]
@@ -143,16 +148,46 @@ public class JsonPathSelectTests
     }
 
     [Theory]
-    [InlineData("$.a[?@.v > 0]")]
-    [InlineData("$.a[?@.v == 0]")]
-    [InlineData("$.a[?@.v != 0]")]
-    public void WhenANumberDoesNotFitDecimal_ThenItIsNotComparable(string query)
+    [InlineData("$.a[?@.v == 0].v", "")]
+    [InlineData("$.a[?@.v > 0].v", "")]
+    [InlineData("$.a[?@.v < 0].v", "")]
+    [InlineData("$.a[?@.v >= 0].v", "")]
+    [InlineData("$.a[?@.v <= 0].v", "")]
+    [InlineData("$.a[?@.v != 0].v", "1e400")]
+    public void WhenANumberDoesNotFitDecimal_ThenItIsOnlyUnequal(string query, string expected)
     {
         // Act
         var (values, _) = Select("""{"a":[{"v":1e400}]}""", query);
 
         // Assert
-        Assert.Equal("", values);
+        Assert.Equal(expected, values);
+    }
+
+    [Theory]
+    [InlineData("$.a[?search(@.m, 'x')].id", "")]
+    [InlineData("$.a[?@.m == 'x'].id", "")]
+    [InlineData("$.a[?@.m < 'x'].id", "")]
+    [InlineData("$.a[?@.m >= 'x'].id", "")]
+    [InlineData("$.a[?@.m != 'x'].id", "1")]
+    public void WhenATextHasAnUnpairedSurrogate_ThenItIsOnlyUnequal(string query, string expected)
+    {
+        // Act
+        var (values, _) = Select("""{"a":[{"id":1,"m":"\ud800"}]}""", query);
+
+        // Assert
+        Assert.Equal(expected, values);
+    }
+
+    [Theory]
+    [InlineData("$.a", "2")]
+    [InlineData("$.missing", "")]
+    public void WhenAMemberNameHasAnUnpairedSurrogate_ThenTheOtherMembersAreFound(string query, string expected)
+    {
+        // Act
+        var (values, _) = Select("""{"\ud800":1,"a":2}""", query);
+
+        // Assert
+        Assert.Equal(expected, values);
     }
 
     [Theory]

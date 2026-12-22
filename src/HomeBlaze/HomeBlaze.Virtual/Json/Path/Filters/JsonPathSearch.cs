@@ -10,5 +10,6 @@ internal sealed record JsonPathSearch(ImmutableArray<JsonPathSegment> Path, Rege
     public override bool Matches(JsonElement item) =>
         TryGetValue(item, out var value) &&
         value.ValueKind == JsonValueKind.String &&
-        Pattern.IsMatch(value.GetString()!);
+        TryGetText(value, out var text) &&
+        Pattern.IsMatch(text);
 }
