@@ -9,7 +9,6 @@ using HomeBlaze.Abstractions.Sensors;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Wallbox.Model;
-using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 
@@ -261,7 +260,7 @@ public partial class WallboxCharger : BackgroundService,
         _httpClientFactory = httpClientFactory;
         _logger = logger;
         _stateWrites = new StateWriteQueue(logger);
-        _chargerTracker = new ConfiguredChargerTracker(_stateWrites, ((IInterceptorSubject)this).SyncRoot);
+        _chargerTracker = new ConfiguredChargerTracker(_stateWrites);
 
         Name = string.Empty;
         Email = string.Empty;

@@ -5,8 +5,10 @@ namespace Namotion.Devices.Wallbox;
 /// A result carries the configured charger that it was requested for, and is dropped when the number has changed since. A command is sent only
 /// to the configured charger, and only once it has answered.
 /// </summary>
-internal sealed class ConfiguredChargerTracker(StateWriteQueue stateWrites, object syncRoot)
+internal sealed class ConfiguredChargerTracker(StateWriteQueue stateWrites)
 {
+    // Guards the changes of the configured charger, and nothing else is called while it is held.
+    private readonly Lock _lock = new();
 
     // Read instead of SerialNumber, which takes the lock of the subject that a caller can hold while it waits for a command.
     private volatile ConfiguredCharger _configured = new(0, string.Empty);
@@ -30,7 +32,7 @@ internal sealed class ConfiguredChargerTracker(StateWriteQueue stateWrites, obje
     /// </summary>
     public void CountUpBeforeSerialNumberChange()
     {
-        lock (syncRoot)
+        lock (_lock)
         {
             _configured = _configured with { Generation = _configured.Generation + 1 };
         }
@@ -43,11 +45,11 @@ internal sealed class ConfiguredChargerTracker(StateWriteQueue stateWrites, obje
     /// <returns>The newly configured charger, or <c>null</c> when the number was configured already.</returns>
     public ConfiguredCharger? PublishSerialNumber(ref string storedSerialNumber)
     {
-        // Under the lock that the writes of the number take, and from the field instead of the new value, which was read after that lock was
-        // released, so that concurrent changes count up in turn and the last one holds the number that was written last.
-        lock (syncRoot)
+        // Each write calls this on its own thread after its own store, so the call that runs last under the lock reads the number that was stored
+        // last, and the calls of earlier stores then find it configured and return. This holds also without a context, whose writes take no lock.
+        lock (_lock)
         {
-            var serialNumber = storedSerialNumber;
+            var serialNumber = Volatile.Read(ref storedSerialNumber);
 
             // A poll or another change has published the number already, and the new charger can have answered since.
             if (_configured.SerialNumber == serialNumber)

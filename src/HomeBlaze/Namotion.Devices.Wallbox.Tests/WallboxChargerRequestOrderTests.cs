@@ -406,6 +406,33 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
+    public async Task WhenTwoWritesOfTheSerialNumberRaceAndTheHookOfTheEarlierStoreRunsLast_ThenTheLastStoredNumberRefusesCommandsUntilItAnswers()
+    {
+        // Arrange: the second write runs completely after the first has stored its number and before the change hook of the first runs.
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""));
+        var serialNumberWrite = PropertyWriteHook.Attach(charger, nameof(WallboxCharger.SerialNumber));
+        serialNumberWrite.RunAfterNextWrite(() => DedicatedThreadTestHelpers
+            .RunOnDedicatedThreadAsync(() => charger.SerialNumber = "670002", "second write")
+            .WaitAsync(TestTimeouts.Default)
+            .GetAwaiter()
+            .GetResult());
+
+        // Act
+        await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => charger.SerialNumber = "670001", "first write").WaitAsync(TestTimeouts.Default);
+        var refusal = await Record.ExceptionAsync(() => charger.PauseChargingAsync(CancellationToken.None));
+        var requestsOfRefusal = GetRequests(handler);
+        await charger.PollAsync(CancellationToken.None);
+        await charger.PauseChargingAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal("670002", charger.SerialNumber);
+        Assert.Contains("670002 has not answered yet", Assert.IsType<InvalidOperationException>(refusal).Message);
+        Assert.Empty(requestsOfRefusal);
+        Assert.Equal(["GET", "POST", "GET"], GetRequests(handler));
+        Assert.All(TestCharger.GetRequestsWithoutSignIn(handler), request => Assert.Contains("/670002", request));
+    }
+
+    [Fact]
     public async Task WhenTheSerialNumberChangesWhileTheSessionsAreRead_ThenTheyStayWithTheFormerCharger()
     {
         // Arrange
