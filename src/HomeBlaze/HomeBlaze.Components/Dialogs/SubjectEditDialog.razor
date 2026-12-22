@@ -3,7 +3,8 @@
 @using HomeBlaze.Components.Abstractions
 @using Namotion.Interceptor
 
-<MudDialog AriaLabelledBy="@_titleId">
+<FullScreenOnPhoneStyle />
+<MudDialog AriaLabelledBy="@_titleId" Class="full-screen-on-phone">
     <TitleContent>
         <MudText Typo="Typo.h6" id="@_titleId">@MudDialog?.Title</MudText>
         @if (Subject is not null)

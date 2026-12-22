@@ -1669,6 +1669,11 @@ namespace HomeBlaze.Components.Controls
 }
 namespace HomeBlaze.Components.Dialogs
 {
+    public class FullScreenOnPhoneStyle : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public FullScreenOnPhoneStyle() { }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
     public class MethodConfirmationDialog : Microsoft.AspNetCore.Components.ComponentBase
     {
         public MethodConfirmationDialog() { }
