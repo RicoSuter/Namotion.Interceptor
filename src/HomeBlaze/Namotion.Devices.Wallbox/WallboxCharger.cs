@@ -743,6 +743,12 @@ public partial class WallboxCharger : BackgroundService,
             return;
         }
 
+        // A write of the number that failed after the number was stored has not reached OnSerialNumberChanged.
+        if (SerialNumber != _configuredCharger.SerialNumber)
+        {
+            OnSerialNumberChanged(SerialNumber);
+        }
+
         var serialNumber = string.Empty;
         var applied = new TaskCompletionSource<ChargerStatusResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
@@ -877,8 +883,22 @@ public partial class WallboxCharger : BackgroundService,
             IsPluggedIn == true ? Session.AddedEnergy ?? 0 : 0);
     }
 
-    // Setting the same number changes nothing, also in a context without an equality check.
-    partial void OnSerialNumberChanging(ref string newValue, ref bool cancel) => cancel = newValue == SerialNumber;
+    partial void OnSerialNumberChanging(ref string newValue, ref bool cancel)
+    {
+        // Setting the same number changes nothing, also in a context without an equality check.
+        cancel = newValue == SerialNumber;
+        if (cancel)
+        {
+            return;
+        }
+
+        // Before the write, so that a command started during it, also by a change observer of the number, is refused until the new charger
+        // answers. The number stays, because an interceptor can still reject the write: the next status of that number is then answered again.
+        lock (((IInterceptorSubject)this).SyncRoot)
+        {
+            _configuredCharger = _configuredCharger with { Generation = _configuredCharger.Generation + 1 };
+        }
+    }
 
     partial void OnSerialNumberChanged(string newValue)
     {
