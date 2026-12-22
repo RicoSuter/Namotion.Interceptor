@@ -80,6 +80,23 @@ internal static class JsonValueConverter
         return error is null;
     }
 
+    /// <summary>Reads a string value. False when it has an unpaired surrogate escape and so cannot be read.</summary>
+    public static bool TryGetText(JsonElement element, [NotNullWhen(true)] out string? text, [NotNullWhen(false)] out string? error)
+    {
+        try
+        {
+            text = element.GetString()!;
+            error = null;
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            text = null;
+            error = "The text is not valid.";
+            return false;
+        }
+    }
+
     private static bool TryConvertScalar(JsonElement element, VirtualDataType dataType, out object? value, [NotNullWhen(false)] out string? error)
     {
         return dataType switch
@@ -248,22 +265,6 @@ internal static class JsonValueConverter
 
         error = "The text is not a date and time in ISO 8601 with Z or an offset, such as 2026-12-20T14:00:00Z.";
         return false;
-    }
-
-    private static bool TryGetText(JsonElement element, [NotNullWhen(true)] out string? text, [NotNullWhen(false)] out string? error)
-    {
-        try
-        {
-            text = element.GetString()!;
-            error = null;
-            return true;
-        }
-        catch (InvalidOperationException)
-        {
-            text = null;
-            error = "The text is not valid.";
-            return false;
-        }
     }
 
     private static bool HasOffset(string text)

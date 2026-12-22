@@ -107,6 +107,18 @@ public class JsonDictionaryReadTests
     }
 
     [Fact]
+    public void WhenAKeyHasAnUnpairedSurrogate_ThenTheItemIsSkippedAndTheOthersAreRead()
+    {
+        // Act
+        var read = Read("""{"c":[{"id":"\ud800"},{"id":"a"}]}""", "$.c[*]", "$.id");
+
+        // Assert
+        Assert.Null(read.Error);
+        Assert.Equal(["a"], read.Items!.Keys);
+        Assert.Equal("1 item without a usable key", read.Skipped);
+    }
+
+    [Fact]
     public void WhenAKeyIsUsedTwice_ThenTheFirstItemWins()
     {
         // Act

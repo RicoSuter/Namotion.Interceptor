@@ -151,7 +151,7 @@ internal sealed class JsonDictionaryRead
         switch (value.ValueKind)
         {
             case JsonValueKind.String:
-                text = value.GetString();
+                JsonValueConverter.TryGetText(value, out text, out _);
                 break;
             case JsonValueKind.Number:
                 // Never through double: it would merge distinct large integers into one key.
