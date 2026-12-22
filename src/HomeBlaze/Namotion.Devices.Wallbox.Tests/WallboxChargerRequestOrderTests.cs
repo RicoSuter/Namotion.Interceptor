@@ -406,7 +406,7 @@ public class WallboxChargerRequestOrderTests
     }
 
     [Fact]
-    public async Task WhenTwoWritesOfTheSerialNumberRaceAndTheHookOfTheEarlierStoreRunsLast_ThenTheLastStoredNumberRefusesCommandsUntilItAnswers()
+    public async Task WhenAnotherWriteOfTheSerialNumberCompletesBeforeTheChangeHookOfTheFirst_ThenTheLastStoredNumberRefusesCommandsUntilItAnswers()
     {
         // Arrange: the second write runs completely after the first has stored its number and before the change hook of the first runs.
         var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""));
