@@ -37,7 +37,8 @@ public partial class WallboxCharger : BackgroundService,
     // the subject or blocks its synchronization context. So:
     // - The requests to the cloud run one after the other under _requestLock, on the thread pool, and the holder of the lock writes nothing.
     // - Every write of the state goes through _stateWrites, outside of any lock. A request queues its result before it releases the lock, so
-    //   the results are applied in the order of the requests. Methods and fields marked as state writes run or are touched only there.
+    //   the results are applied in the order of the requests. Methods that call _stateWrites.ThrowIfNotDraining and fields marked as state
+    //   writes run or are touched only there.
     // - LastUpdated is written last and cleared first, so that nobody takes old values for those of the new time.
     // - The states that combine several values, such as ControlStatus, are stored and not derived: a derived one changes with each of its
     //   inputs and can show a value of neither the former nor the new status. Every write of an input writes them again (WriteCombinedStates).
@@ -540,9 +541,9 @@ public partial class WallboxCharger : BackgroundService,
         StatusMessage = message;
     });
 
-    // A state write.
     private void WriteFailure(string message)
     {
+        _stateWrites.ThrowIfNotDraining();
         IsConnected = false;
         WriteCombinedStates(WallboxStatusMapper.MapCombinedStates(isConnected: false, ChargerStatus, IsLocked, IsEcoSmartEnabled, IsPluggedIn, IsCharging));
         Status = ServiceStatus.Error;
@@ -596,9 +597,13 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
+    // Applies a status that no request has read, as a state write: on this thread, unless another thread is applying the state writes.
+    internal void PostStatus(ChargerStatusResponse? status) => _stateWrites.Post(() => ApplyStatus(status));
+
     // Null means that there is no status, as before the first one: every value is then unknown and the charger is not connected.
-    internal void ApplyStatus(ChargerStatusResponse? status)
+    private void ApplyStatus(ChargerStatusResponse? status)
     {
+        _stateWrites.ThrowIfNotDraining();
         var values = WallboxStatusMapper.Map(status);
 
         // Disconnected before and connected after the values are written, so that an observer that sees the charger connected sees the
@@ -650,9 +655,9 @@ public partial class WallboxCharger : BackgroundService,
         }
     }
 
-    // A state write.
     private void WriteCombinedStates(WallboxCombinedStates states)
     {
+        _stateWrites.ThrowIfNotDraining();
         IsPaused = states.IsPaused;
         ControlStatus = states.ControlStatus;
         IsWaitingForPower = states.IsWaitingForPower;
@@ -735,10 +740,10 @@ public partial class WallboxCharger : BackgroundService,
         _stateWrites.Enqueue(() => WriteStatus(charger, requestedAt, status, applied));
     }
 
-    // A state write.
     private void WriteStatus(
         ConfiguredCharger charger, DateTimeOffset requestedAt, ChargerStatusResponse status, TaskCompletionSource<ChargerStatusResponse?>? applied)
     {
+        _stateWrites.ThrowIfNotDraining();
         if (charger.Generation != _configuredCharger.Generation)
         {
             applied?.SetResult(null);
@@ -761,9 +766,10 @@ public partial class WallboxCharger : BackgroundService,
         applied?.SetResult(status);
     }
 
-    // A state write. Each step runs also when the one before throws, because the caller of a poll relies on the failure being written.
+    // Each step runs also when the one before throws, because the caller of a poll relies on the failure being written.
     private void WriteStatusFailure(ConfiguredCharger charger, Exception exception, TaskCompletionSource<ChargerStatusResponse?>? applied)
     {
+        _stateWrites.ThrowIfNotDraining();
         try
         {
             // Values partly from this status and partly from the former one must not be shown as a status of this charger.
@@ -816,6 +822,7 @@ public partial class WallboxCharger : BackgroundService,
     // the sessions. The sessions can have been read for a former charger, whose energy must not be shown.
     private void ApplyTotalConsumedEnergy()
     {
+        _stateWrites.ThrowIfNotDraining();
         var sessions = _sessionEnergy;
         TotalConsumedEnergy = GetTotalConsumedEnergy(
             TotalConsumedEnergy,
@@ -854,9 +861,9 @@ public partial class WallboxCharger : BackgroundService,
         _stateWrites.Post(() => WriteSerialNumberChange(charger.Generation));
     }
 
-    // A state write.
     private void WriteSerialNumberChange(long generation)
     {
+        _stateWrites.ThrowIfNotDraining();
         // Without a status there is nothing to clear, also while the constructor sets the first number before Session exists. A status that
         // was requested for the new number can have been applied before the change queued this.
         if (_answeredCharger is not { } charger || charger.Generation >= generation)
@@ -867,9 +874,9 @@ public partial class WallboxCharger : BackgroundService,
         ClearValues();
     }
 
-    // A state write.
     private void ClearValues()
     {
+        _stateWrites.ThrowIfNotDraining();
         _answeredCharger = null;
         LastUpdated = null;
         ApplyStatus(null);

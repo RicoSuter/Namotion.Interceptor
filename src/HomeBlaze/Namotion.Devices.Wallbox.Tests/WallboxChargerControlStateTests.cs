@@ -142,7 +142,7 @@ public class WallboxChargerControlStateTests
         });
 
         // Act
-        charger.ApplyStatus(new ChargerStatusResponse
+        charger.PostStatus(new ChargerStatusResponse
         {
             StatusId = 194,
             ConfigData = new ChargerConfiguration { Locked = locked, Ecosmart = new ChargerEcoSmart { IsEnabled = isEcoSmartEnabled } }
@@ -235,10 +235,10 @@ public class WallboxChargerControlStateTests
         {
             foreach (var next in statuses)
             {
-                charger.ApplyStatus(former);
+                charger.PostStatus(former);
                 var before = ReadControlStates(charger);
                 changes.Clear();
-                charger.ApplyStatus(next);
+                charger.PostStatus(next);
                 var after = ReadControlStates(charger);
                 violations.AddRange(changes
                     .Where(change => !Equals(change.Value, before[change.Name]) && !Equals(change.Value, after[change.Name]))

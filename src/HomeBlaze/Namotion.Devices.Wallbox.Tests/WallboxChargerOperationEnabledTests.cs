@@ -23,11 +23,11 @@ public class WallboxChargerOperationEnabledTests
     {
         // Arrange
         var charger = CreateRegisteredCharger();
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 194, ConfigData = new ChargerConfiguration { Locked = 0 } });
+        charger.PostStatus(new ChargerStatusResponse { StatusId = 194, ConfigData = new ChargerConfiguration { Locked = 0 } });
         string[] operations = ["Lock", "Unlock", "PauseCharging", "ResumeCharging"];
 
         // Act
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 0 });
+        charger.PostStatus(new ChargerStatusResponse { StatusId = 0 });
 
         // Assert
         var registered = charger.TryGetRegisteredSubject()!;
@@ -41,7 +41,7 @@ public class WallboxChargerOperationEnabledTests
         var charger = CreateRegisteredCharger();
 
         // Act
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 194, ConfigData = new ChargerConfiguration { Locked = 0 } });
+        charger.PostStatus(new ChargerStatusResponse { StatusId = 194, ConfigData = new ChargerConfiguration { Locked = 0 } });
 
         // Assert
         var registered = charger.TryGetRegisteredSubject()!;

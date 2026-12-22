@@ -203,7 +203,7 @@ public class WallboxChargerStateWriteTests
         var statusReads = 0;
         var (charger, handler) = await TestCharger.CreateAnsweredAsync(() =>
             Interlocked.Increment(ref statusReads) == 1 ? pollStatus.RequestAsync() : Task.FromResult("""{"status_id":180}"""));
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = statusId });
+        charger.PostStatus(new ChargerStatusResponse { StatusId = statusId });
         var poll = charger.PollAsync(CancellationToken.None);
         await pollStatus.Requested.WaitAsync(TestTimeouts.Default);
         charger.PropertyChanged += (_, change) =>
@@ -308,7 +308,7 @@ public class WallboxChargerStateWriteTests
         var (charger, _) = await TestCharger.CreateAnsweredAsync(
             () => Task.FromResult("""{"status_id":182,"added_energy":1,"config_data":{"group_id":1,"charger_id":2}}"""),
             () => Task.FromResult("""{"data":[{"attributes":{"energy":1000}}]}"""));
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = statusId });
+        charger.PostStatus(new ChargerStatusResponse { StatusId = statusId });
         var writesWhileARequestRuns = new ConcurrentQueue<string>();
         var lastUpdatedWrites = 0;
         void CheckWrite(string propertyName)

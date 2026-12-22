@@ -13,7 +13,7 @@ public class WallboxChargerCurrentTests
         var charger = TestCharger.CreateWithoutCloud();
 
         // Act
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 194, CurrentMode = 3 });
+        charger.PostStatus(new ChargerStatusResponse { StatusId = 194, CurrentMode = 3 });
 
         // Assert
         Assert.Null(charger.ChargingPhases);
@@ -26,7 +26,7 @@ public class WallboxChargerCurrentTests
     {
         // Arrange
         var (charger, handler) = await CreateAnsweredAsync();
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 194, MaxAvailablePower = 16 });
+        charger.PostStatus(new ChargerStatusResponse { StatusId = 194, MaxAvailablePower = 16 });
 
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(

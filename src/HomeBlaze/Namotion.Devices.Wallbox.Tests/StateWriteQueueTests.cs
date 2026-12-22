@@ -71,4 +71,28 @@ public class StateWriteQueueTests
         Assert.Equal(0, secondWriteThreadWhileFirstRuns);
         Assert.Equal(firstWriteThread, secondWriteThread);
     }
+
+    [Fact]
+    public void WhenTheDrainIsCheckedInAWriteAndOutsideOfIt_ThenOnlyTheWriteOnTheDrainingThreadPasses()
+    {
+        // Arrange
+        var queue = new StateWriteQueue(NullLogger.Instance);
+        Exception? inWrite = null;
+        Exception? onAnotherThreadDuringWrite = null;
+
+        // Act
+        queue.Post(() =>
+        {
+            inWrite = Record.Exception(queue.ThrowIfNotDraining);
+            onAnotherThreadDuringWrite = DedicatedThreadTestHelpers
+                .RunOnDedicatedThreadAsync(() => Record.Exception(queue.ThrowIfNotDraining), "other thread")
+                .WaitAsync(TestTimeouts.Default).GetAwaiter().GetResult();
+        });
+        var afterDrain = Record.Exception(queue.ThrowIfNotDraining);
+
+        // Assert
+        Assert.Null(inWrite);
+        Assert.IsType<InvalidOperationException>(onAnotherThreadDuringWrite);
+        Assert.IsType<InvalidOperationException>(afterDrain);
+    }
 }

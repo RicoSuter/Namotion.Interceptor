@@ -23,7 +23,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = statusId, IsFinished = false };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.False(charger.IsConnected);
@@ -40,10 +40,10 @@ public class WallboxChargerPollTests
     {
         // Arrange
         var charger = CreateCharger();
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 0 });
+        charger.PostStatus(new ChargerStatusResponse { StatusId = 0 });
 
         // Act
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = statusId });
+        charger.PostStatus(new ChargerStatusResponse { StatusId = statusId });
 
         // Assert
         Assert.True(charger.IsConnected);
@@ -66,7 +66,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = statusId, IsFinished = finished };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(expectedPluggedIn, charger.IsPluggedIn);
@@ -89,7 +89,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = statusId };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(expectedCharging, charger.IsCharging);
@@ -111,7 +111,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(16m, charger.ChargingCurrent);
@@ -131,7 +131,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert — 7360 / 230 = 32.0A
         Assert.Equal(32.0m, charger.ChargingCurrent);
@@ -151,7 +151,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert — 11040 / (230 × 3) = 16.0A
         Assert.Equal(16.0m, charger.ChargingCurrent);
@@ -171,7 +171,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(0m, charger.ChargingCurrent);
@@ -187,7 +187,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = 193, ChargingPowerInKw = 7.36m };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(7360m, charger.ChargingPower);
@@ -203,7 +203,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = 193, MaxAvailablePower = 16m, CurrentMode = 3 };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert — 16A × 230V × 3 phases = 11040W
         Assert.Equal(11040m, charger.MaximumChargingPower);
@@ -218,7 +218,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = 193, MaxAvailablePower = 16m, CurrentMode = 0 };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Null(charger.MaximumChargingPower);
@@ -233,7 +233,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = 193, MaxAvailablePower = 0m };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Null(charger.MaximumChargingPower);
@@ -254,7 +254,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(12m, charger.ChargingCurrentLimit);
@@ -276,7 +276,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(expected, charger.IsLocked);
@@ -290,7 +290,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = 193 };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Null(charger.IsLocked);
@@ -306,7 +306,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = 193, StateOfCharge = 75 };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(0.75m, charger.Session.ChargeLevel);
@@ -321,7 +321,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = 193, StateOfCharge = null };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Null(charger.Session.ChargeLevel);
@@ -344,7 +344,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(5500m, charger.Session.AddedEnergy);
@@ -368,7 +368,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert — cost not yet calculated by API during active session
         Assert.Null(charger.Session.SessionCost);
@@ -387,7 +387,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(0m, charger.Session.SessionCost);
@@ -410,7 +410,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.True(charger.IsEcoSmartEnabled);
@@ -432,7 +432,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.False(charger.IsEcoSmartEnabled);
@@ -461,7 +461,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal("5.5.10", charger.SoftwareVersion);
@@ -488,7 +488,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal("5.6.0", charger.SoftwareVersion);
