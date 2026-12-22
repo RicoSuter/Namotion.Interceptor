@@ -830,7 +830,7 @@ public partial class WallboxCharger : BackgroundService,
         // Not while the request lock is held, because it can take long and a command must not wait for it. A read that has started when the
         // charger is retired still finishes, but its energy is not applied. A session runs by the rule by which ApplyTotalConsumedEnergy adds it.
         var hasRunningSession = WallboxStatusMapper.Map(status).IsPluggedIn == true;
-        await ReadSessionEnergyAsync(client, serialNumber, configuration, hasRunningSession, cancellationToken);
+        await ReadSessionEnergyAsync(client, configuration, hasRunningSession, cancellationToken);
     }
 
     // Under the request lock. Completes applied with the status once it is applied, with null when it is dropped and with the exception when
@@ -901,11 +901,11 @@ public partial class WallboxCharger : BackgroundService,
     }
 
     private async Task ReadSessionEnergyAsync(
-        WallboxClient client, string serialNumber, ChargerConfiguration configuration, bool hasRunningSession, CancellationToken cancellationToken)
+        WallboxClient client, ChargerConfiguration configuration, bool hasRunningSession, CancellationToken cancellationToken)
     {
         try
         {
-            if (await _sessionEnergyReader.ReadAsync(client, serialNumber, configuration, hasRunningSession, cancellationToken) is { } energy)
+            if (await _sessionEnergyReader.ReadAsync(client, configuration, hasRunningSession, cancellationToken) is { } energy)
             {
                 _stateWrites.Post(() =>
                 {

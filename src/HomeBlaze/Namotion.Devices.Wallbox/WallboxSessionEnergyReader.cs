@@ -9,10 +9,9 @@ internal sealed class WallboxSessionEnergyReader(TimeProvider timeProvider)
 {
     private const int FirstYear = 2019;
 
-    // A complete year is not read again, per charger and configuration, and the others are read again at every read. Values in Wh.
+    // A complete year is not read again until a reset, and the others are read again at every read. Values in Wh.
     private readonly Dictionary<int, (decimal Energy, bool IsComplete)> _yearlyEnergy = new();
     private DateTimeOffset _lastRead = DateTimeOffset.MinValue;
-    private string? _serialNumber;
 
     /// <summary>
     /// Gets the energy of all finished sessions of the charger, or <c>null</c> when they were read less than 30 minutes ago. Throws when a
@@ -20,14 +19,8 @@ internal sealed class WallboxSessionEnergyReader(TimeProvider timeProvider)
     /// charger adds to the total itself.
     /// </summary>
     public async Task<decimal?> ReadAsync(
-        WallboxClient client, string serialNumber, ChargerConfiguration configuration, bool hasRunningSession, CancellationToken cancellationToken)
+        WallboxClient client, ChargerConfiguration configuration, bool hasRunningSession, CancellationToken cancellationToken)
     {
-        if (_serialNumber != serialNumber)
-        {
-            Reset();
-            _serialNumber = serialNumber;
-        }
-
         var now = timeProvider.GetUtcNow();
         if (now <= _lastRead.AddMinutes(30))
         {
@@ -65,7 +58,6 @@ internal sealed class WallboxSessionEnergyReader(TimeProvider timeProvider)
     /// </summary>
     public void Reset()
     {
-        _serialNumber = null;
         _lastRead = DateTimeOffset.MinValue;
         _yearlyEnergy.Clear();
     }
