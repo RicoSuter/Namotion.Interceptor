@@ -56,7 +56,7 @@ public partial class WallboxCharger : BackgroundService,
     private volatile WallboxClient? _client;
 
     // Used by the polling loop only.
-    private readonly WallboxSessionEnergyReader _sessionEnergyReader = new();
+    private readonly WallboxSessionEnergyReader _sessionEnergyReader = new(TimeProvider.System);
 
     // State writes only.
     private SessionEnergy? _sessionEnergy;
