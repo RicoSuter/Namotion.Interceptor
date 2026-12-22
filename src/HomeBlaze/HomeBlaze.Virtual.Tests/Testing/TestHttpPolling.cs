@@ -23,7 +23,8 @@ internal sealed class TestHttpPolling : IDisposable
     public const string MeterUrl = "http://meter.local/status?token=secret";
     public const string ModemUrl = "http://modem.local/status";
 
-    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
+    public static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
 
     private readonly VirtualTestGraph _graph;
     private readonly JsonEntryTestSubject _subject;
@@ -51,7 +52,11 @@ internal sealed class TestHttpPolling : IDisposable
     public RecordingLogger Logger { get; } = new();
 
     /// <summary>How long the loops wait after each read, in the order in which they began to wait.</summary>
-    public IReadOnlyList<TimeSpan> Delays => _time.DueTimes.Where(dueTime => dueTime != RequestTimeout).ToArray();
+    public IReadOnlyList<TimeSpan> Delays => _time.ReadDelays;
+
+    /// <summary>Asserts that the condition does not become true within a short time, which bounds only checks that something does not happen.</summary>
+    public static Task AssertStaysFalseAsync(Func<bool> condition) => Assert.ThrowsAsync<TimeoutException>(
+        () => AsyncTestHelpers.WaitUntilAsync(condition, TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(5)));
 
     public static VirtualProperty JsonNumber(string query, string source = "Meter") =>
         new() { Json = query, Source = source, DataType = VirtualDataType.Number };

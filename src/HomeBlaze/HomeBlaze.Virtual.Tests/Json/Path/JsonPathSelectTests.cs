@@ -17,6 +17,7 @@ public class JsonPathSelectTests
     [InlineData("$.channels.id", "")]
     [InlineData("$.empty.a", "")]
     [InlineData("$.missing", "")]
+    [InlineData("$.dup.a", "1")]
     public void WhenAPathIsSingular_ThenItSelectsOneValueOrNone(string query, string expected)
     {
         // Act
@@ -69,7 +70,10 @@ public class JsonPathSelectTests
     [InlineData("$.channels[?@.type >= 'sc_qam'].id", "3,7")]
     [InlineData("$.channels[?@.type > 1].id", "")]
     [InlineData("$.channels[?@.type == 'sc_qam' && @.snr > 0].id", "3")]
-    public void WhenAFilterCompares_ThenRfc9535SemanticsApply(string query, string expected)
+    [InlineData("$.channels[?search(@.m, 'T3 time-out')].id", "7")]
+    [InlineData("$.channels[?search(@.id, '3')].id", "")]
+    [InlineData("$.channels[?search(@.m, 'T4')].id", "")]
+    public void WhenAFilterSelects_ThenRfc9535SemanticsApply(string query, string expected)
     {
         // Act
         var (values, isMissing) = Select(Answer, query);
@@ -95,56 +99,22 @@ public class JsonPathSelectTests
     }
 
     [Theory]
-    [InlineData("$.channels[?search(@.m, 'T3 time-out')].id", "7")]
-    [InlineData("$.channels[?search(@.id, '3')].id", "")]
-    [InlineData("$.channels[?search(@.m, 'T4')].id", "")]
-    public void WhenSearchFindsTheText_ThenTheItemIsSelected(string query, string expected)
-    {
-        // Act
-        var (values, _) = Select(Answer, query);
-
-        // Assert
-        Assert.Equal(expected, values);
-    }
-
-    [Theory]
-    [InlineData("$.missing[*]")]
-    [InlineData("$.nothing[*]")]
-    [InlineData("$.channels[0].id[*]")]
-    [InlineData("$.nothing[?@.a == 1]")]
-    [InlineData("$.missing.a[*].b")]
-    public void WhenTheFirstWildcardHasNoArray_ThenTheSelectionIsMissing(string query)
+    [InlineData("$.missing[*]", true)]
+    [InlineData("$.nothing[*]", true)]
+    [InlineData("$.channels[0].id[*]", true)]
+    [InlineData("$.nothing[?@.a == 1]", true)]
+    [InlineData("$.missing.a[*].b", true)]
+    [InlineData("$.empty[*]", false)]
+    [InlineData("$.empty[?@.a == 1]", false)]
+    [InlineData("$.channels[*].missing[*]", false)]
+    public void WhenNothingIsSelected_ThenOnlyANonContainerForTheFirstWildcardIsMissing(string query, bool expected)
     {
         // Act
         var (values, isMissing) = Select(Answer, query);
 
         // Assert
-        Assert.True(isMissing);
+        Assert.Equal(expected, isMissing);
         Assert.Equal("", values);
-    }
-
-    [Theory]
-    [InlineData("$.empty[*]")]
-    [InlineData("$.empty[?@.a == 1]")]
-    [InlineData("$.channels[*].missing[*]")]
-    public void WhenNothingIsSelectedFromAContainer_ThenTheSelectionIsNotMissing(string query)
-    {
-        // Act
-        var (values, isMissing) = Select(Answer, query);
-
-        // Assert
-        Assert.False(isMissing);
-        Assert.Equal("", values);
-    }
-
-    [Fact]
-    public void WhenAnObjectHasADuplicateName_ThenTheFirstIsSelected()
-    {
-        // Act
-        var (values, _) = Select(Answer, "$.dup.a");
-
-        // Assert
-        Assert.Equal("1", values);
     }
 
     [Theory]

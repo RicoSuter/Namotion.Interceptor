@@ -8,13 +8,12 @@ using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Derived;
+using static HomeBlaze.Virtual.Tests.Testing.TestHttpPolling;
 
 namespace HomeBlaze.Virtual.Tests;
 
 public class VirtualSubjectLeakTests
 {
-    private const string ModemUrl = "http://modem.local/status";
-
     private static readonly FieldInfo RuntimeField = typeof(VirtualSubject).GetField("_runtime", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
     private static VirtualProperty Expression(string text) => new() { Expression = text, DataType = VirtualDataType.Number };

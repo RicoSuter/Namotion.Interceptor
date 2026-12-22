@@ -9,17 +9,13 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
+using static HomeBlaze.Virtual.Tests.Testing.TestHttpPolling;
 
 namespace HomeBlaze.Virtual.Tests;
 
 public class HttpSubjectTests
 {
-    private const string MeterUrl = "http://meter.local/status?token=secret";
-    private const string ModemUrl = "http://modem.local/status";
     private const string NotANumber = "The text is not a number. Only digits, a sign, a decimal point and an exponent are accepted.";
-
-    private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
 
     private static readonly HttpSource Meter = new() { Url = MeterUrl };
     private static readonly HttpSource Modem = new() { Url = ModemUrl };
@@ -56,7 +52,7 @@ public class HttpSubjectTests
     private Task WaitForReadsAsync(int count) => AsyncTestHelpers.WaitUntilAsync(
         () => CountReads() >= count, () => $"Expected {count} reads but there were {CountReads()}.", pollInterval: TimeSpan.FromMilliseconds(5));
 
-    private int CountReads() => _graph.TimeProvider.DueTimes.Count(dueTime => dueTime > TimeSpan.FromSeconds(10));
+    private int CountReads() => _graph.TimeProvider.ReadDelays.Count;
 
     private Task WaitForRequestsAsync(string url, int count) =>
         AsyncTestHelpers.WaitUntilAsync(() => _handler.GetRequestCount(url) == count, pollInterval: TimeSpan.FromMilliseconds(5));
@@ -69,9 +65,6 @@ public class HttpSubjectTests
         Assert.Equal((status, isConnected, message, iconColor), (device.Status, device.IsConnected, device.StatusMessage, device.IconColor));
 
     private static void AssertStopped(HttpSubject device) => AssertStatus(device, ServiceStatus.Stopped, false, null, "Default");
-
-    private static Task AssertStaysFalseAsync(Func<bool> condition) => Assert.ThrowsAsync<TimeoutException>(
-        () => AsyncTestHelpers.WaitUntilAsync(condition, TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(5)));
 
     [Fact]
     public async Task WhenAnEntryIsNotValid_ThenTheStatusIsErrorAndTheOtherEntriesAreRead()
