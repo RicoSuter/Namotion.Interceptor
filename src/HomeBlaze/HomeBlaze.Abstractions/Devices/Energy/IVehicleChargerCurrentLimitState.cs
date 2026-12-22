@@ -27,8 +27,8 @@ public interface IVehicleChargerCurrentLimitState
 
     /// <summary>
     /// The highest limit in amperes per phase that <see cref="IVehicleChargerCurrentLimitController.SetChargingCurrentLimitAsync"/> accepts, the highest
-    /// current that the installation and the charger allow. Null when unknown, also while the charger is offline;
-    /// <see cref="IVehicleChargerCurrentLimitController.SetChargingCurrentLimitAsync"/> may then refuse any current with <see cref="ArgumentOutOfRangeException"/>.
+    /// current that the installation and the charger allow. Null when unknown, and then
+    /// <see cref="IVehicleChargerCurrentLimitController.SetChargingCurrentLimitAsync"/> may refuse any current with <see cref="ArgumentOutOfRangeException"/>. A known bound may stay while the charger is offline.
     /// </summary>
     [State(Unit = StateUnit.Ampere, Position = 334)]
     [Category("Charging")]
@@ -36,8 +36,8 @@ public interface IVehicleChargerCurrentLimitState
 
     /// <summary>
     /// The lowest limit in amperes per phase that <see cref="IVehicleChargerCurrentLimitController.SetChargingCurrentLimitAsync"/> accepts, the lowest
-    /// current that the charger can offer a vehicle, at least <see cref="LowestChargingCurrentLimit"/>. Null when unknown, also while the charger is offline;
-    /// <see cref="IVehicleChargerCurrentLimitController.SetChargingCurrentLimitAsync"/> may then refuse any current with <see cref="ArgumentOutOfRangeException"/>.
+    /// current that the charger can offer a vehicle, at least <see cref="LowestChargingCurrentLimit"/>. Null when unknown, and then
+    /// <see cref="IVehicleChargerCurrentLimitController.SetChargingCurrentLimitAsync"/> may refuse any current with <see cref="ArgumentOutOfRangeException"/>. A known bound may stay while the charger is offline.
     /// </summary>
     [State(Unit = StateUnit.Ampere, Position = 335)]
     [Category("Charging")]
