@@ -549,25 +549,11 @@ public partial class WallboxCharger : BackgroundService,
         StatusMessage = message;
     }
 
+    // Starts with the wait, because the caller has just polled.
     private async Task RunPollingLoopAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            try
-            {
-                await PollAsync(stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception exception)
-            {
-                // The poll has queued its failure itself.
-                _logger.LogWarning(exception, "Wallbox {SerialNumber} poll failed", SerialNumber);
-                return;
-            }
-
             try
             {
                 var signaled = await _configChangedSignal.WaitAsync(PollingInterval, stoppingToken);
@@ -591,6 +577,21 @@ public partial class WallboxCharger : BackgroundService,
             {
                 _stateWrites.Post(() => WriteFailure(exception.Message));
                 throw;
+            }
+
+            try
+            {
+                await PollAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception exception)
+            {
+                // The poll has queued its failure itself.
+                _logger.LogWarning(exception, "Wallbox {SerialNumber} poll failed", SerialNumber);
+                return;
             }
         }
     }
