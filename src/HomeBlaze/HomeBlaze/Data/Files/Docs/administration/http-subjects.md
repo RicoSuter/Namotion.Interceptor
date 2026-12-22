@@ -163,7 +163,7 @@ A JSON value is converted to the data type of the entry:
 | `Boolean` | `true`, `false`, and the numbers 0 and 1 |
 | `Text` | Text, a number or a boolean, which is shown as `true` or `false` |
 | `Duration` | A number, in seconds |
-| `DateTime` | Text in ISO 8601 with `Z` or an offset, such as `2026-12-20T14:00:00Z` |
+| `DateTime` | Text in ISO 8601 with `Z` or an offset with a colon, such as `2026-12-20T14:00:00Z`; an offset such as `+0100` and epoch numbers are rejected, so read those as `Text` or `Number` |
 
 JSON `null` and a field that is not there are no value. A value is also no value when it does not fit, such as a number out of range, an array, an object or text that is not a number. Then the status message names the entry and says why.
 
@@ -218,8 +218,6 @@ HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads o
 - **Only JSON.** Other formats such as XML or HTML are not parsed.
 - **Read only.** An HTTP subject does not write to the device.
 - **No current time in queries or URLs.** An answer that lists the whole day, such as prices in 15-minute slots from midnight, cannot be narrowed to the current slot. Only an API that starts its list at the current time gives a current value with `[0]`.
-- **No last item.** `[-1]` and slices such as `[0:3]` are not supported.
-- **`DateTime` needs an ISO 8601 offset with a colon or `Z`.** Offsets such as `+0100` and epoch numbers are rejected. Use `Text` or `Number` instead.
 - **Parallel arrays cannot be joined.** An answer with one array of times and one of values gives no pairs; only an aggregate over one of the arrays works.
 - **Health endpoints do not fit.** A plain-text answer, such as `Healthy` from an ASP.NET Core `/health` endpoint, fails the read as not JSON, and an unhealthy `503` fails the read instead of giving a value.
 - **Numbers are decimals.** Numbers are compared and converted as decimals with about 28 significant digits, so values in an answer beyond that are rounded, for example 1e-400 becomes 0. A query with such a number fails validation.
