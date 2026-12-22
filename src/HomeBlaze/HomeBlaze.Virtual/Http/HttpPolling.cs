@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using HomeBlaze.Virtual.Dictionaries;
 using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Validation;
@@ -8,16 +9,19 @@ namespace HomeBlaze.Virtual.Http;
 
 /// <summary>
 /// Reads the sources of an HTTP subject while started, each in its own loop: at once, then after its interval, counted from
-/// the end of a read. An answer sets the entries of its source; a failed read empties them and is tried again sooner. The
-/// subject starts it when its context attaches, after the entries became properties, and stops it on detach, both under
-/// the lifecycle lock, and updates its status afterwards.
+/// the end of a read. An answer sets the entries and dictionaries of its source; a failed read empties the entries and the
+/// values of the children of the dictionaries, keeps the children and is tried again sooner. The subject starts it when its
+/// context attaches, after the entries became properties, and stops it on detach, both under the lifecycle lock, and
+/// updates its status afterwards.
 /// </summary>
 internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProvider, ILogger logger)
 {
     private static readonly TimeSpan LongestRetryDelay = TimeSpan.FromSeconds(30);
 
-    // Guards the fields below and the results of the entries. Start and Stop take it under the lifecycle lock, so nothing is
-    // evaluated, published or logged while it is held: an observer may need the lifecycle lock itself.
+    // Guards the fields below and the results of the entries and dictionaries. Start and Stop take it under the lifecycle
+    // lock, so nothing is evaluated, published or logged while it is held: an observer may need the lifecycle lock itself.
+    // For the same reason a dictionary is reconciled after it is released, and the lock of a dictionary is never taken while
+    // it is held.
     private readonly Lock _lock = new();
     private ImmutableArray<HttpSourceState> _states = [];
 
@@ -43,14 +47,21 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
     }
 
     /// <summary>
-    /// Begins anew, also while started: empties the entries and reads every valid source. Logs the invalid sources. Does not
-    /// wait for the loops of an earlier run, which keep nothing anymore but may still publish what they kept before.
+    /// Begins anew, also while started: empties the entries and the values of the children of the dictionaries, which stay
+    /// until the first answer, and reads every valid source. Logs the invalid sources. Does not wait for the loops of an
+    /// earlier run, which keep nothing anymore but may still publish and reconcile what they kept before.
     /// </summary>
     /// <param name="label">Names the subject in the log, such as by its path or title.</param>
     /// <param name="sources">The sources by name, as configured; an invalid one is not read and has no state.</param>
     /// <param name="entries">The JSON entries of all sources.</param>
+    /// <param name="dictionaries">The dictionaries of all sources.</param>
     /// <param name="readSources">Whether the sources are read; false when the entries did not become properties.</param>
-    public void Start(string label, IReadOnlyDictionary<string, HttpSource> sources, ImmutableArray<JsonEntry> entries, bool readSources)
+    public void Start(
+        string label,
+        IReadOnlyDictionary<string, HttpSource> sources,
+        ImmutableArray<JsonEntry> entries,
+        ImmutableArray<JsonDictionary> dictionaries,
+        bool readSources)
     {
         var issues = HttpSourceValidator.Validate(sources);
         ImmutableArray<string> sourceIssues = [.. issues.Select(issue => $"Source {issue.Path}: {issue.Message}")];
@@ -60,7 +71,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         }
 
         // Not disposed, as a loop may use its token after the run has ended. Without a timer it holds no resources.
-        var run = new Run(new CancellationTokenSource(), sources.Count > 0, sourceIssues, entries);
+        var run = new Run(new CancellationTokenSource(), sources.Count > 0, sourceIssues, entries, dictionaries);
         var runSources = readSources ? CreateRunSources(label, sources, issues, run) : [];
         List<JsonEntry>? changedEntries = null;
 
@@ -69,7 +80,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
             _ = _run?.Cancellation.CancelAsync();
             _run = run;
             _states = [.. runSources.Select(source => new HttpSourceState(source.Name, null, null, null))];
-            HttpSourceRead.None.Keep(run.Entries, ref changedEntries);
+            HttpSourceRead.None.Keep(run.Entries, run.Dictionaries, ref changedEntries);
         }
 
         Publish(label, changedEntries);
@@ -82,7 +93,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
 
     /// <summary>
     /// Ends reading without waiting for a request. An answer that arrives later changes neither entries nor states; what was
-    /// kept before may still be published. The states stay.
+    /// kept before may still be published and reconciled. The states stay.
     /// </summary>
     public void Stop()
     {
@@ -101,7 +112,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         lock (_lock)
         {
             return _run is { } run
-                ? HttpSubjectStatus.Compute(_states, run.HasSources, run.SourceIssues, run.Entries, entryIssues)
+                ? HttpSubjectStatus.Compute(_states, run.HasSources, run.SourceIssues, run.Entries, run.Dictionaries, entryIssues)
                 : HttpSubjectStatus.Stopped(_states);
         }
     }
@@ -123,7 +134,8 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
                     source.Key,
                     new Uri(source.Value.Url!, UriKind.Absolute),
                     source.Value.Interval ?? HttpSource.DefaultInterval,
-                    [.. run.Entries.Where(entry => entry.Source == source.Key)]))
+                    [.. run.Entries.Where(entry => entry.Source == source.Key)],
+                    [.. run.Dictionaries.Where(dictionary => dictionary.Source == source.Key)]))
         ];
     }
 
@@ -142,8 +154,10 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
 
                 try
                 {
-                    // Also when the run has ended since: the next run publishes only what it changes itself.
+                    // Also when the run has ended since: the next run publishes only what it changes itself, and its next
+                    // answer reconciles the dictionaries again.
                     Publish(source.Label, changedEntries);
+                    Reconcile(source, result);
                     NotifyChanged(source.Label);
                     LogChange(source, previousState, result);
                 }
@@ -166,7 +180,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         try
         {
             using var document = await reader.ReadAsync(source.Url, cancellationToken).ConfigureAwait(false);
-            return HttpSourceRead.Evaluate(document.RootElement, source.Entries);
+            return HttpSourceRead.Evaluate(document.RootElement, source.Entries, source.Dictionaries);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -189,7 +203,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
             }
 
             // All before one is published, so that an expression over several values does not mix two answers.
-            result.Keep(source.Entries, ref changedEntries);
+            result.Keep(source.Entries, source.Dictionaries, ref changedEntries);
 
             var previousState = _states[source.Index];
             var lastSuccess = result.Error is null ? timeProvider.GetUtcNow() : previousState.LastSuccess;
@@ -241,6 +255,23 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         }
     }
 
+    private void Reconcile(RunSource source, HttpSourceRead result)
+    {
+        for (var index = 0; index < source.Dictionaries.Length; index++)
+        {
+            var dictionary = source.Dictionaries[index];
+            try
+            {
+                dictionary.Reconcile(result.GetDictionaryResult(index));
+            }
+            catch (Exception exception)
+            {
+                // Thrown by an observer of the children, which must not keep the other dictionaries from following their answer.
+                logger.LogError(exception, "The dictionary {Path} of {Label} could not be updated.", dictionary.Path, source.Label);
+            }
+        }
+    }
+
     private void NotifyChanged(string label)
     {
         try
@@ -255,9 +286,15 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
     }
 
     // One start: the cancellation of its loops, and what the subject was configured with, as an editor can write to its
-    // configuration afterwards. The entries are those of all sources.
-    private sealed record Run(CancellationTokenSource Cancellation, bool HasSources, ImmutableArray<string> SourceIssues, ImmutableArray<JsonEntry> Entries);
+    // configuration afterwards. The entries and dictionaries are those of all sources.
+    private sealed record Run(
+        CancellationTokenSource Cancellation,
+        bool HasSources,
+        ImmutableArray<string> SourceIssues,
+        ImmutableArray<JsonEntry> Entries,
+        ImmutableArray<JsonDictionary> Dictionaries);
 
     // The index is the one of its state.
-    private sealed record RunSource(int Index, string Label, string Name, Uri Url, TimeSpan Interval, ImmutableArray<JsonEntry> Entries);
+    private sealed record RunSource(
+        int Index, string Label, string Name, Uri Url, TimeSpan Interval, ImmutableArray<JsonEntry> Entries, ImmutableArray<JsonDictionary> Dictionaries);
 }

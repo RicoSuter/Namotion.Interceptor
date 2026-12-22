@@ -111,7 +111,11 @@ namespace HomeBlaze.Virtual.Model
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Expression { get; init; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Virtual.Model.VirtualProperty>? Items { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Json { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Key { get; init; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Path { get; init; }
         [HomeBlaze.Abstractions.Attributes.Configuration]

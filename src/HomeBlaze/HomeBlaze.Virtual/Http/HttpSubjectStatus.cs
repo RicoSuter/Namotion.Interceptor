@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Virtual.Dictionaries;
 using HomeBlaze.Virtual.Json;
 
 namespace HomeBlaze.Virtual.Http;
@@ -21,12 +22,14 @@ internal sealed record HttpSubjectStatus(ServiceStatus Status, bool IsConnected,
     /// <param name="hasSources">Whether there are sources, valid or not.</param>
     /// <param name="sourceIssues">What is wrong with the sources.</param>
     /// <param name="entries">The JSON entries of all sources.</param>
+    /// <param name="dictionaries">The dictionaries of all sources; only under the polling lock, which guards their messages.</param>
     /// <param name="entryIssues">What is wrong with the entries, or null.</param>
     public static HttpSubjectStatus Compute(
         ImmutableArray<HttpSourceState> states,
         bool hasSources,
         ImmutableArray<string> sourceIssues,
         ImmutableArray<JsonEntry> entries,
+        ImmutableArray<JsonDictionary> dictionaries,
         string? entryIssues)
     {
         var messages = new List<string>(sourceIssues);
@@ -48,6 +51,11 @@ internal sealed record HttpSubjectStatus(ServiceStatus Status, bool IsConnected,
             {
                 messages.Add($"{entry.Path}: {error}");
             }
+        }
+
+        foreach (var dictionary in dictionaries)
+        {
+            messages.AddRange(dictionary.GetMessages());
         }
 
         return new HttpSubjectStatus(

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using HomeBlaze.Virtual.Dictionaries;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
 
@@ -102,7 +103,7 @@ public static class VirtualPropertyValidator
             return;
         }
 
-        var separator = place == VirtualEntryPlace.Attribute ? '@' : '/';
+        var separator = VirtualEntryChecks.IsAttribute(place) ? '@' : '/';
         foreach (var (name, property) in entries)
         {
             var path = parentPath is null ? name : parentPath + separator + name;
@@ -125,10 +126,26 @@ public static class VirtualPropertyValidator
                 continue;
             }
 
-            // An attribute is on the same subject as its property, so its relative paths start at the same level.
-            findings.Computed[path] = new ComputedEntry(level, GetReadPaths(property));
-            Walk(property.Attributes, VirtualEntryPlace.Attribute, path, level, findings);
+            if (property.Items is { } items)
+            {
+                // The runtime creates the children with this path prefix; one level segment, so '..' leads to the subject
+                // holding the dictionary.
+                Walk(items, VirtualEntryPlace.Item, path + JsonDictionary.ItemPathSuffix, [.. level, name + JsonDictionary.ItemPathSuffix], findings);
+                continue;
+            }
+
+            WalkValueEntry(property, place, path, level, findings);
         }
+    }
+
+    private static void WalkValueEntry(VirtualProperty property, VirtualEntryPlace place, string path, string[] level, Findings findings)
+    {
+        // An attribute is on the same subject as its property, so its relative paths start at the same level.
+        findings.Computed[path] = new ComputedEntry(level, GetReadPaths(property));
+        var attributePlace = place is VirtualEntryPlace.Item or VirtualEntryPlace.ItemAttribute
+            ? VirtualEntryPlace.ItemAttribute
+            : VirtualEntryPlace.Attribute;
+        Walk(property.Attributes, attributePlace, path, level, findings);
     }
 
     private static string[] GetReadPaths(VirtualProperty property)
@@ -166,6 +183,45 @@ public static class VirtualPropertyValidator
     private static bool TryGetEntry(
         Dictionary<string, GraphEntry> graph, Dictionary<string, GraphEntry>? otherGraph, string path, out GraphEntry entry) =>
         graph.TryGetValue(path, out entry) || (otherGraph is not null && otherGraph.TryGetValue(path, out entry));
+
+    // Finds the entry an absolute read path leads to, and its path in the graph. An entry of a child of a dictionary leads
+    // to the item entry, whose path has [*] in place of the key. A dictionary has no dictionary in its items, so one segment
+    // at most stands for a child; the other segments with brackets belong to the path of a subject in a collection.
+    private static bool TryFindEntry(
+        Dictionary<string, GraphEntry> graph, Dictionary<string, GraphEntry>? otherGraph, string path, out string key, out GraphEntry entry)
+    {
+        key = path;
+        if (TryGetEntry(graph, otherGraph, path, out entry))
+        {
+            return true;
+        }
+
+        if (!path.Contains(']'))
+        {
+            return false;
+        }
+
+        var segments = path.Split('/');
+        for (var index = 0; index < segments.Length; index++)
+        {
+            var segment = segments[index];
+            var bracket = segment.IndexOf('[');
+            if (bracket > 0 && segment.EndsWith(']'))
+            {
+                segments[index] = segment[..bracket] + JsonDictionary.ItemPathSuffix;
+                key = string.Join('/', segments);
+                if (TryGetEntry(graph, otherGraph, key, out entry))
+                {
+                    return true;
+                }
+
+                segments[index] = segment;
+            }
+        }
+
+        key = path;
+        return false;
+    }
 
     private static Dictionary<string, ComputedEntry> Collect(VirtualEntries entries)
     {
@@ -218,7 +274,7 @@ public static class VirtualPropertyValidator
         var isReady = true;
         foreach (var read in entry.ReadPaths)
         {
-            if (ToAbsolutePath(read, entry.Level, subjectPath) is not { } next || !graph.ContainsKey(next))
+            if (ToAbsolutePath(read, entry.Level, subjectPath) is not { } path || !TryFindEntry(graph, otherGraph: null, path, out var next, out _))
             {
                 continue;
             }
@@ -249,16 +305,19 @@ public static class VirtualPropertyValidator
         var (subjectPath, entry) = current;
         foreach (var read in entry.ReadPaths)
         {
-            var next = ToAbsolutePath(read, entry.Level, subjectPath);
+            if (ToAbsolutePath(read, entry.Level, subjectPath) is not { } path || !TryFindEntry(graph, otherGraph, path, out var next, out var nextEntry))
+            {
+                continue;
+            }
+
             if (next == start)
             {
                 return [];
             }
 
-            if (next is not null && TryGetEntry(graph, otherGraph, next, out var nextEntry) && visited.Add(next) &&
-                FindChain(graph, otherGraph, nextEntry, start, visited) is { } chain)
+            if (visited.Add(next) && FindChain(graph, otherGraph, nextEntry, start, visited) is { } chain)
             {
-                chain.Insert(0, next);
+                chain.Insert(0, path);
                 return chain;
             }
         }
