@@ -31,6 +31,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
 
         // Act
         await editor.ShowTabAsync("properties");
+        // Click() and Input() do not wait: they only queue the event while the preview tick of the editor occupies the renderer.
         await editor.Find("[data-testid=virtual-add-property]").ClickAsync();
         var isValidWithoutExpression = editor.Instance.IsValid;
         await editor.Find("[data-testid=virtual-expression-text]").InputAsync("1 + 1");
