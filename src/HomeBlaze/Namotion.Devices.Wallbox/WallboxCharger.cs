@@ -327,6 +327,8 @@ public partial class WallboxCharger : BackgroundService,
 
     internal void SetClient(WallboxClient? client) => _client = client;
 
+    internal bool IsRequestRunning => _requestLock.CurrentCount == 0;
+
     private Task RunRequestAsync(Func<Task> request, CancellationToken cancellationToken)
     {
         // Here and not on the thread pool, so that the requests run in the order of the calls. Only this wait is canceled and not the start on

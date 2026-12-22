@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reactive.Concurrency;
 using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
@@ -289,6 +290,56 @@ public class WallboxChargerStateWriteTests
         Assert.Contains($"{TestCharger.SerialNumber} has not answered yet", Assert.IsType<InvalidOperationException>(exception).Message);
         Assert.DoesNotContain(handler.Requests, request => request.StartsWith("POST", StringComparison.Ordinal));
         Assert.Null(charger.LastUpdated);
+    }
+
+    [Theory]
+    [InlineData("poll", 194)]
+    [InlineData("pause", 194)]
+    [InlineData("resume", 194)]
+    [InlineData("current", 194)]
+    [InlineData("lock", 194)]
+    [InlineData("unlock", 194)]
+    [InlineData("price", 194)]
+    [InlineData("icp", 194)]
+    [InlineData("ecosmart", 194)]
+    [InlineData("reboot", 194)]
+    [InlineData("firmware", 194)]
+    [InlineData("toggle-port", 194)]
+    [InlineData("lock-port", 182)]
+    [InlineData("unlock-port", 194)]
+    public async Task WhenAnOperationOrAPollRuns_ThenNoPropertyIsWrittenWhileARequestRuns(string operation, int statusId)
+    {
+        // Arrange: a change observer of a write under the request lock could not wait for an operation.
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(
+            () => Task.FromResult("""{"status_id":182,"added_energy":1,"config_data":{"group_id":1,"charger_id":2}}"""),
+            () => Task.FromResult("""{"data":[{"attributes":{"energy":1000}}]}"""));
+        charger.ApplyStatus(new ChargerStatusResponse { StatusId = statusId });
+        var writesWhileARequestRuns = new ConcurrentQueue<string>();
+        var lastUpdatedWrites = 0;
+        void CheckWrite(string propertyName)
+        {
+            if (charger.IsRequestRunning)
+            {
+                writesWhileARequestRuns.Enqueue(propertyName);
+            }
+
+            if (propertyName == nameof(WallboxCharger.LastUpdated))
+            {
+                Interlocked.Increment(ref lastUpdatedWrites);
+            }
+        }
+
+        PropertyWriteObserver.Attach(charger, CheckWrite);
+        PropertyWriteObserver.Attach(charger.Session, CheckWrite);
+
+        // Act: a poll returns once its status and the total energy are applied, and a command before its status is.
+        await (operation == "poll" ? charger.PollAsync(CancellationToken.None) : TestCharger.SendAsync(charger, operation, CancellationToken.None))
+            .WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref lastUpdatedWrites) > 0);
+
+        // Assert
+        Assert.Empty(writesWhileARequestRuns);
+        Assert.Equal(operation == "poll", charger.TotalConsumedEnergy is not null);
     }
 
     [Fact]
