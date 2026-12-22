@@ -45,6 +45,11 @@
         flex: 1 0 auto;
     }
 
+    /* MudBlazor lets an input control grow, which would open a gap below the URL instead of giving the room to the answer. */
+    .virtual-detail-body ::deep .http-source-fields > .mud-input-control {
+        flex: 0 0 auto;
+    }
+
     .http-answer-fill {
         flex: 1 1 0;
         min-height: 200px;
@@ -57,5 +62,18 @@
     .http-answer {
         max-height: 60vh;
         max-height: 60dvh;
+    }
+}
+
+/* The name of a source next to its interval; below 600 px they stack. */
+.http-source-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 13rem);
+    gap: 16px;
+}
+
+@media (max-width: 599.98px) {
+    .http-source-row {
+        grid-template-columns: minmax(0, 1fr);
     }
 }

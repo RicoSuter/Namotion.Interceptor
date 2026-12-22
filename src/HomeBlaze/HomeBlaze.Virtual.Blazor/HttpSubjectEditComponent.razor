@@ -13,7 +13,7 @@
 @code {
     private const string NoAggregateText = "None";
     private static readonly string DefaultIntervalText = HttpSource.DefaultInterval.TotalSeconds.ToString(CultureInfo.InvariantCulture);
-    private static readonly string IntervalHelperText = $"How often the URL is read. Empty for the default of {DefaultIntervalText} seconds.";
+    private static readonly string IntervalHelperText = $"Empty for {DefaultIntervalText} seconds.";
 
     private readonly Dictionary<HttpSourceDraft, HttpSourceAnswer> _answers = [];
     private readonly Dictionary<HttpSourceDraft, CancellationTokenSource> _fetches = [];
@@ -128,17 +128,20 @@
                         var urlError = _state.GetErrorText(source, VirtualIssueField.Url);
                         var intervalError = _state.GetErrorText(source, VirtualIssueField.Interval);
                     }
-                    <MudTextField T="string" Label="Name" Variant="Variant.Outlined" Value="@source.Name" Immediate="true"
-                                  HelperText="JSON properties name the source they read." Error="@(nameError is not null)" ErrorText="@nameError"
-                                  ValueChanged="@((string? name) => Edit(() => source.Name = name ?? string.Empty))" data-testid="http-source-name" />
+                    @* Name and interval share a row, so that the answer below keeps room in a short window. *@
+                    <div class="http-source-row">
+                        <MudTextField T="string" Label="Name" Variant="Variant.Outlined" Value="@source.Name" Immediate="true"
+                                      HelperText="JSON properties name the source they read." Error="@(nameError is not null)" ErrorText="@nameError"
+                                      ValueChanged="@((string? name) => Edit(() => source.Name = name ?? string.Empty))" data-testid="http-source-name" />
+                        <MudNumericField T="decimal?" Label="Interval in seconds" Variant="Variant.Outlined" Value="@source.IntervalSeconds" Immediate="true"
+                                         Placeholder="@DefaultIntervalText" HelperText="@IntervalHelperText" Error="@(intervalError is not null)" ErrorText="@intervalError"
+                                         HideSpinButtons="true" ValueChanged="@((decimal? seconds) => Edit(() => source.IntervalSeconds = seconds))"
+                                         data-testid="http-source-interval" />
+                    </div>
                     <MudTextField T="string" Label="URL" Variant="Variant.Outlined" Value="@source.Url" Immediate="true" Placeholder="http://device.local/status"
                                   HelperText="An http or https address that answers JSON. A token in it is stored as plain text."
                                   Error="@(urlError is not null)" ErrorText="@urlError"
                                   ValueChanged="@((string? url) => SetUrl(source, url))" data-testid="http-source-url" />
-                    <MudNumericField T="decimal?" Label="Interval in seconds" Variant="Variant.Outlined" Value="@source.IntervalSeconds" Immediate="true"
-                                     Placeholder="@DefaultIntervalText" HelperText="@IntervalHelperText" Error="@(intervalError is not null)" ErrorText="@intervalError"
-                                     HideSpinButtons="true" ValueChanged="@((decimal? seconds) => Edit(() => source.IntervalSeconds = seconds))"
-                                     data-testid="http-source-interval" />
                     @AnswerView(source, fillsColumn: true)
                 </MudStack>
             </div>
