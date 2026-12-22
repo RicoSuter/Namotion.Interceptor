@@ -172,6 +172,25 @@ public class WallboxChargerServiceTests
     }
 
     [Fact]
+    public async Task WhenTheServiceStartsWithoutAClient_ThenItCreatesOneThatSignsInAndPolls()
+    {
+        // Arrange
+        var handler = new StubHandler(request => request.RequestUri!.AbsoluteUri == TestCharger.SignInUrl ? TestCharger.SignIn : """{"status_id":194}""");
+        using var charger = CreateWithoutClient(handler);
+        charger.PollingInterval = TimeSpan.FromHours(1);
+
+        // Act
+        await charger.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.Status == ServiceStatus.Running && charger.IsConnected);
+        await charger.StopAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(1, CountSignIns(handler));
+        Assert.Equal(WallboxChargerStatus.Charging, charger.ChargerStatus);
+        Assert.Single(TestCharger.GetRequestsWithoutSignIn(handler), request => request.Contains($"/chargers/status/{TestCharger.SerialNumber}"));
+    }
+
+    [Fact]
     public async Task WhenTheCredentialsAreMissingAfterAFailedPollAndThenSetAgain_ThenANewClientSignsInWithTheNewCredentials()
     {
         // Arrange: every status read fails, so the service waits the retry interval with the client that has signed in. That client renews
