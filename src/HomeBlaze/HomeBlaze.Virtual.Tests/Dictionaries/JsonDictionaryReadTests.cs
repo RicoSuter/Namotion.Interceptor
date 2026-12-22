@@ -5,15 +5,19 @@ namespace HomeBlaze.Virtual.Tests.Dictionaries;
 
 public class JsonDictionaryReadTests
 {
-    [Fact]
-    public void WhenTheItemsHaveKeys_ThenTheyAreReadInOrder()
+    [Theory]
+    [InlineData("""{"channels":[{"id":3},{"id":1}]}""", "$.channels[*]", "$.id", "3,1")]
+    [InlineData("""{"c":[{"info":{"id":"a"}},{"info":{"id":"b"}}]}""", "$.c[*]", "$.info.id", "a,b")]
+    [InlineData("""{"c":[{"id":1,"type":"sc_qam"},{"id":2,"type":"ofdm"},{"id":3,"type":"sc_qam"}]}""", "$.c[?@.type == 'sc_qam']", "$.id", "1,3")]
+    [InlineData("""{"c":{"x":{"id":1},"y":{"id":2}}}""", "$.c.*", "$.id", "1,2")]
+    public void WhenTheQuerySelectsItemsWithKeys_ThenTheyAreReadInAnswerOrder(string document, string query, string key, string expectedKeys)
     {
         // Act
-        var read = Read("""{"channels":[{"id":3},{"id":1}]}""", "$.channels[*]", "$.id");
+        var read = Read(document, query, key);
 
         // Assert
         Assert.Null(read.Error);
-        Assert.Equal(["3", "1"], read.Items!.Keys);
+        Assert.Equal(expectedKeys.Split(','), read.Items!.Keys);
         Assert.Null(read.Skipped);
     }
 
@@ -37,48 +41,6 @@ public class JsonDictionaryReadTests
         Assert.Equal(expected, Assert.Single(read.Items!).Key);
     }
 
-    [Fact]
-    public void WhenTheKeyIsNested_ThenItIsReadFromItsPath()
-    {
-        // Act
-        var read = Read("""{"c":[{"info":{"id":"a"}},{"info":{"id":"b"}}]}""", "$.c[*]", "$.info.id");
-
-        // Assert
-        Assert.Equal(["a", "b"], read.Items!.Keys);
-    }
-
-    [Fact]
-    public void WhenTheQueryHasAFilter_ThenOnlyTheMatchingItemsAreRead()
-    {
-        // Act
-        var read = Read(
-            """{"c":[{"id":1,"type":"sc_qam"},{"id":2,"type":"ofdm"},{"id":3,"type":"sc_qam"}]}""", "$.c[?@.type == 'sc_qam']", "$.id");
-
-        // Assert
-        Assert.Equal(["1", "3"], read.Items!.Keys);
-    }
-
-    [Fact]
-    public void WhenTheQuerySelectsTheValuesOfAnObject_ThenTheyAreTheItems()
-    {
-        // Act
-        var read = Read("""{"c":{"x":{"id":1},"y":{"id":2}}}""", "$.c.*", "$.id");
-
-        // Assert
-        Assert.Equal(["1", "2"], read.Items!.Keys);
-    }
-
-    [Fact]
-    public void WhenANumberKeyDoesNotFitADecimal_ThenTheItemIsSkipped()
-    {
-        // Act
-        var read = Read("""{"c":[{"id":1e40}]}""", "$.c[*]", "$.id");
-
-        // Assert
-        Assert.Empty(read.Items!);
-        Assert.Equal("1 item without a usable key", read.Skipped);
-    }
-
     [Theory]
     [InlineData("\"1/2\"")]
     [InlineData("\"a[0]\"")]
@@ -91,6 +53,7 @@ public class JsonDictionaryReadTests
     [InlineData("null")]
     [InlineData("true")]
     [InlineData("{}")]
+    [InlineData("1e40")]
     [InlineData(null)]
     public void WhenAKeyIsNotUsableInAPath_ThenTheItemIsSkippedAndCounted(string? json)
     {
