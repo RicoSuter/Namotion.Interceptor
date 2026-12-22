@@ -139,7 +139,6 @@ internal sealed class JsonDictionaryRead
 
     private static string? TryReadKey(JsonElement item, JsonPath key)
     {
-        // The key query is singular, so the selection holds at most one value and needs no list.
         var selection = key.Select(item);
         if (selection.Count != 1)
         {
@@ -147,19 +146,13 @@ internal sealed class JsonDictionaryRead
         }
 
         var value = selection[0];
-        string? text;
-        switch (value.ValueKind)
+        var text = value.ValueKind switch
         {
-            case JsonValueKind.String:
-                JsonValueConverter.TryGetText(value, out text, out _);
-                break;
-            case JsonValueKind.Number:
-                // Never through double: it would merge distinct large integers into one key.
-                text = value.TryGetDecimal(out var number) ? number.ToString("G29", CultureInfo.InvariantCulture) : null;
-                break;
-            default:
-                return null;
-        }
+            JsonValueKind.String => JsonValueConverter.TryGetText(value, out var stringText, out _) ? stringText : null,
+            // Never through double: it would merge distinct large integers into one key.
+            JsonValueKind.Number => value.TryGetDecimal(out var number) ? number.ToString("G29", CultureInfo.InvariantCulture) : null,
+            _ => null
+        };
 
         return text is not null && IsUsable(text) ? text : null;
     }
