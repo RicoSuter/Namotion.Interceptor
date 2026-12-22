@@ -146,6 +146,47 @@ public class NavigationTests
     }
 
     [Fact]
+    public async Task WhenAPageIsDeletedWhileItsFolderIsExpanded_ThenTheFolderShowsTheRemainingPagesAndStaysExpanded()
+    {
+        // Arrange
+        const string folderName = "DeletedPage";
+        var folderPath = _fixture.GetPagePath(folderName);
+        Directory.CreateDirectory(folderPath);
+
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(folderPath, "Kept.md"), "# Kept\n");
+            await File.WriteAllTextAsync(Path.Combine(folderPath, "Deleted.md"), "# Deleted\n");
+            await _fixture.ReconcileStorageAsync();
+
+            var page = await _fixture.CreatePageAsync();
+            await page.GotoAsync(_fixture.ServerAddress);
+            await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
+            await page.WaitUntilInteractiveAsync();
+
+            var navigation = page.Locator(".mud-navmenu");
+            var folderHeader = navigation.GetByRole(AriaRole.Button, new() { Name = folderName });
+            await folderHeader.ClickAsync(new() { Timeout = 30000 });
+            var deletedLink = navigation.GetByRole(AriaRole.Link, new() { Name = "Deleted", Exact = true });
+            await Assertions.Expect(deletedLink).ToBeVisibleAsync(new() { Timeout = 30000 });
+
+            // Act
+            File.Delete(Path.Combine(folderPath, "Deleted.md"));
+            await _fixture.ReconcileStorageAsync();
+
+            // Assert
+            await Assertions.Expect(deletedLink).ToHaveCountAsync(0, new() { Timeout = 30000 });
+            await Assertions.Expect(navigation.GetByRole(AriaRole.Link, new() { Name = "Kept", Exact = true }))
+                .ToBeVisibleAsync(new() { Timeout = 30000 });
+        }
+        finally
+        {
+            Directory.Delete(folderPath, recursive: true);
+            await _fixture.ReconcileStorageAsync();
+        }
+    }
+
+    [Fact]
     public async Task WhenFolderAppearsBeforeExpandedFolder_ThenExpandedStateStaysWithItsFolder()
     {
         // Arrange

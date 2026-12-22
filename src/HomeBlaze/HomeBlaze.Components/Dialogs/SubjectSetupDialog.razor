@@ -13,7 +13,7 @@
 @implements IDisposable
 
 <MudDialog data-testid="create-subject-dialog"
-           Class="subject-setup-dialog"
+           Class="subject-setup-dialog full-screen-on-phone"
            ContentClass="@(_selectedType is null ? "subject-setup-picker-content" : null)">
     <TitleContent>
         <MudText Typo="Typo.h6" data-testid="create-dialog-title">@GetTitle()</MudText>
