@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
+using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -22,10 +23,11 @@ public class WallboxChargerOperationEnabledTests
     {
         // Arrange
         var charger = CreateRegisteredCharger();
+        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 194, ConfigData = new ChargerConfiguration { Locked = 0 } });
         string[] operations = ["Lock", "Unlock", "PauseCharging", "ResumeCharging"];
 
         // Act
-        charger.IsConnected = false;
+        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 0 });
 
         // Assert
         var registered = charger.TryGetRegisteredSubject()!;
@@ -39,8 +41,7 @@ public class WallboxChargerOperationEnabledTests
         var charger = CreateRegisteredCharger();
 
         // Act
-        charger.IsConnected = true;
-        charger.IsLocked = false;
+        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 194, ConfigData = new ChargerConfiguration { Locked = 0 } });
 
         // Assert
         var registered = charger.TryGetRegisteredSubject()!;

@@ -40,6 +40,8 @@ public partial class WallboxCharger : BackgroundService,
     // - Every write of the state goes through _stateWrites, outside of any lock. A request queues its result before it releases the lock, so
     //   the results are applied in the order of the requests. Methods and fields marked as state writes run or are touched only there.
     // - LastUpdated is written last and cleared first, so that nobody takes old values for those of the new time.
+    // - The states that combine several values, such as ControlStatus, are stored and not derived: a derived one changes with each of its
+    //   inputs and can show a value of neither the former nor the new status. Every write of an input writes them again (WriteCombinedStates).
     // - A result carries the generation of the serial number it was requested for, and is dropped when the number has changed since.
     // - Every await on the path of a caller uses ConfigureAwait(false), because the caller can block its context until the operation completes.
     // - A command does not wait for its status to be applied, because a write can wait for a lock that the observer that waits for the command
@@ -169,38 +171,13 @@ public partial class WallboxCharger : BackgroundService,
 
     // Control
 
-    [Derived]
     [State("Paused", IsDiscrete = true, Position = 18)]
     [Category("Charging")]
-    public bool? IsPaused => !IsConnected ? null : ChargerStatus switch
-    {
-        WallboxChargerStatus.Paused => true,
+    public partial bool? IsPaused { get; internal set; }
 
-        // These hide whether charging is also paused.
-        WallboxChargerStatus.Unknown or WallboxChargerStatus.Disconnected or WallboxChargerStatus.Error or WallboxChargerStatus.Updating
-            or WallboxChargerStatus.Locked or WallboxChargerStatus.LockedCarConnected => null,
-        _ => false
-    };
-
-    [Derived]
     [State(IsDiscrete = true, Position = 19)]
     [Category("Charging")]
-    public VehicleChargerControlStatus? ControlStatus => !IsConnected ? null : ChargerStatus switch
-    {
-        WallboxChargerStatus.Unknown or WallboxChargerStatus.Disconnected => null,
-
-        // Without its energy meter (MID) the charger does not charge.
-        WallboxChargerStatus.Error or WallboxChargerStatus.WaitingMidFailed or WallboxChargerStatus.WaitingMidSafetyMarginExceeded =>
-            VehicleChargerControlStatus.Error,
-        WallboxChargerStatus.Updating => VehicleChargerControlStatus.Updating,
-        WallboxChargerStatus.Locked or WallboxChargerStatus.LockedCarConnected => VehicleChargerControlStatus.Locked,
-        _ when IsLocked == true => VehicleChargerControlStatus.Locked,
-        WallboxChargerStatus.Scheduled or WallboxChargerStatus.WaitingInQueueByEcoSmart => VehicleChargerControlStatus.SelfControlled,
-        _ when IsEcoSmartEnabled == true => VehicleChargerControlStatus.SelfControlled,
-        WallboxChargerStatus.WaitingInQueueByPowerSharing or WallboxChargerStatus.WaitingInQueueByPowerBoost =>
-            VehicleChargerControlStatus.WaitingForPower,
-        _ => VehicleChargerControlStatus.Available
-    };
+    public partial VehicleChargerControlStatus? ControlStatus { get; internal set; }
 
     // IDeviceInfo
 
@@ -259,27 +236,21 @@ public partial class WallboxCharger : BackgroundService,
     [Derived]
     public string IconName => "EvStation";
 
-    [Derived]
-    public string? IconColor =>
-        IsCharging == true ? "Success" : IsPluggedIn == true ? "Warning" : null;
+    public partial string? IconColor { get; internal set; }
 
     // Operation enable conditions. An operation is registered without the Async of its method name.
 
-    [Derived]
     [PropertyAttribute("Lock", KnownAttributes.IsEnabled)]
-    public bool Lock_IsEnabled => IsConnected && IsLocked != true;
+    public partial bool Lock_IsEnabled { get; internal set; }
 
-    [Derived]
     [PropertyAttribute("Unlock", KnownAttributes.IsEnabled)]
-    public bool Unlock_IsEnabled => IsConnected && IsLocked == true;
+    public partial bool Unlock_IsEnabled { get; internal set; }
 
-    [Derived]
     [PropertyAttribute("PauseCharging", KnownAttributes.IsEnabled)]
-    public bool PauseCharging_IsEnabled => IsConnected && IsCharging == true;
+    public partial bool PauseCharging_IsEnabled { get; internal set; }
 
-    [Derived]
     [PropertyAttribute("ResumeCharging", KnownAttributes.IsEnabled)]
-    public bool ResumeCharging_IsEnabled => IsConnected && ChargerStatus == WallboxChargerStatus.Paused;
+    public partial bool ResumeCharging_IsEnabled { get; internal set; }
 
     // The highest current of a charger that does not report its maximum.
     private const int FallbackHighestChargingCurrent = 32;
@@ -312,6 +283,13 @@ public partial class WallboxCharger : BackgroundService,
         ChargingCurrentLimit = null;
         MaximumChargingPower = null;
         IsLocked = null;
+        IsPaused = null;
+        ControlStatus = null;
+        IconColor = null;
+        Lock_IsEnabled = false;
+        Unlock_IsEnabled = false;
+        PauseCharging_IsEnabled = false;
+        ResumeCharging_IsEnabled = false;
         TotalConsumedEnergy = null;
         EnergyPrice = null;
         Currency = null;
@@ -562,6 +540,7 @@ public partial class WallboxCharger : BackgroundService,
     private void WriteFailure(string message)
     {
         IsConnected = false;
+        WriteCombinedStates(isConnected: false, ChargerStatus, IsLocked, IsEcoSmartEnabled, IsPluggedIn, IsCharging);
         Status = ServiceStatus.Error;
         StatusMessage = message;
     }
@@ -621,8 +600,8 @@ public partial class WallboxCharger : BackgroundService,
         // a charger without a car reports Ready. The other values are then the last ones it sent.
         var isConnected = status is not null && chargerStatus is not WallboxChargerStatus.Disconnected;
 
-        // The states derived from the inputs below are unknown or false while the charger is not connected, so it is disconnected before
-        // and connected after their inputs are written: no observer sees a mix of the former and the new status.
+        // Disconnected before and connected after the values are written, so that an observer that sees the charger connected sees the
+        // values of this status.
         if (!isConnected)
         {
             IsConnected = false;
@@ -630,31 +609,23 @@ public partial class WallboxCharger : BackgroundService,
 
         StatusMessage = chargerStatus is WallboxChargerStatus.Disconnected ? "Charger is offline" : null;
 
-        WriteControlInputs(
-            chargerStatus,
-            isLocked: status?.ConfigData?.Locked switch
-            {
-                1 => true,
-                0 => false,
-                _ => null
-            },
-            isEcoSmartEnabled: status?.ConfigData?.Ecosmart?.IsEnabled);
+        bool? isLocked = status?.ConfigData?.Locked switch
+        {
+            1 => true,
+            0 => false,
+            _ => null
+        };
+        var isEcoSmartEnabled = status?.ConfigData?.Ecosmart?.IsEnabled;
 
         // Ready overrides the Finished flag; all other statuses (including future ones) fall back to it.
         var isPluggedIn = isConnected ? chargerStatus is not WallboxChargerStatus.Ready && status?.IsFinished != true : (bool?)null;
         var isCharging = isConnected ? chargerStatus is WallboxChargerStatus.Charging or WallboxChargerStatus.Discharging : (bool?)null;
 
-        // IconColor shows charging over plugged in, so charging is written first when it starts and last when it stops.
-        if (isCharging == true)
-        {
-            IsCharging = isCharging;
-            IsPluggedIn = isPluggedIn;
-        }
-        else
-        {
-            IsPluggedIn = isPluggedIn;
-            IsCharging = isCharging;
-        }
+        ChargerStatus = chargerStatus;
+        IsLocked = isLocked;
+        IsEcoSmartEnabled = isEcoSmartEnabled;
+        IsPluggedIn = isPluggedIn;
+        IsCharging = isCharging;
 
         ChargingPower = status?.ChargingPowerInKw * 1000m;
 
@@ -708,51 +679,51 @@ public partial class WallboxCharger : BackgroundService,
             ? status.ConfigData.Software.LatestVersion
             : null;
 
+        WriteCombinedStates(isConnected, chargerStatus, isLocked, isEcoSmartEnabled, isPluggedIn, isCharging);
+
         if (isConnected)
         {
             IsConnected = true;
         }
     }
 
-    // ControlStatus takes the first that applies of: a status of rank 1, IsLocked (rank 2), a status of rank 3, IsEcoSmartEnabled (rank 4) and a
-    // status of rank 5. The inputs that start to apply are written from the first rank on, then the ones that stop from the last rank on, so
-    // that every write shows the control status of the former or of the new status.
-    private void WriteControlInputs(WallboxChargerStatus status, bool? isLocked, bool? isEcoSmartEnabled)
+    // A state write. Takes the values instead of reading the properties, because ApplyStatus writes IsConnected only after it.
+    private void WriteCombinedStates(
+        bool isConnected, WallboxChargerStatus status, bool? isLocked, bool? isEcoSmartEnabled, bool? isPluggedIn, bool? isCharging)
     {
-        var formerRank = GetControlRank(ChargerStatus);
-        var newRank = GetControlRank(status);
-        var statusStep = newRank <= formerRank ? newRank : 10 - formerRank;
-        var lockStep = isLocked == true ? 2 : 8;
-        var ecoSmartStep = isEcoSmartEnabled == true ? 4 : 6;
-        for (var step = 1; step <= 9; step++)
+        IsPaused = !isConnected ? null : status switch
         {
-            if (step == statusStep)
-            {
-                ChargerStatus = status;
-            }
+            WallboxChargerStatus.Paused => true,
 
-            if (step == lockStep)
-            {
-                IsLocked = isLocked;
-            }
+            // These hide whether charging is also paused.
+            WallboxChargerStatus.Unknown or WallboxChargerStatus.Disconnected or WallboxChargerStatus.Error or WallboxChargerStatus.Updating
+                or WallboxChargerStatus.Locked or WallboxChargerStatus.LockedCarConnected => null,
+            _ => false
+        };
 
-            if (step == ecoSmartStep)
-            {
-                IsEcoSmartEnabled = isEcoSmartEnabled;
-            }
-        }
+        ControlStatus = !isConnected ? null : status switch
+        {
+            WallboxChargerStatus.Unknown or WallboxChargerStatus.Disconnected => null,
+
+            // Without its energy meter (MID) the charger does not charge.
+            WallboxChargerStatus.Error or WallboxChargerStatus.WaitingMidFailed or WallboxChargerStatus.WaitingMidSafetyMarginExceeded =>
+                VehicleChargerControlStatus.Error,
+            WallboxChargerStatus.Updating => VehicleChargerControlStatus.Updating,
+            WallboxChargerStatus.Locked or WallboxChargerStatus.LockedCarConnected => VehicleChargerControlStatus.Locked,
+            _ when isLocked == true => VehicleChargerControlStatus.Locked,
+            WallboxChargerStatus.Scheduled or WallboxChargerStatus.WaitingInQueueByEcoSmart => VehicleChargerControlStatus.SelfControlled,
+            _ when isEcoSmartEnabled == true => VehicleChargerControlStatus.SelfControlled,
+            WallboxChargerStatus.WaitingInQueueByPowerSharing or WallboxChargerStatus.WaitingInQueueByPowerBoost =>
+                VehicleChargerControlStatus.WaitingForPower,
+            _ => VehicleChargerControlStatus.Available
+        };
+
+        IconColor = isCharging == true ? "Success" : isPluggedIn == true ? "Warning" : null;
+        Lock_IsEnabled = isConnected && isLocked != true;
+        Unlock_IsEnabled = isConnected && isLocked == true;
+        PauseCharging_IsEnabled = isConnected && isCharging == true;
+        ResumeCharging_IsEnabled = isConnected && status == WallboxChargerStatus.Paused;
     }
-
-    // The rank of a status in the order of ControlStatus, 6 when it does not decide it.
-    private static int GetControlRank(WallboxChargerStatus status) => status switch
-    {
-        WallboxChargerStatus.Unknown or WallboxChargerStatus.Disconnected or WallboxChargerStatus.Error or WallboxChargerStatus.WaitingMidFailed
-            or WallboxChargerStatus.WaitingMidSafetyMarginExceeded or WallboxChargerStatus.Updating or WallboxChargerStatus.Locked
-            or WallboxChargerStatus.LockedCarConnected => 1,
-        WallboxChargerStatus.Scheduled or WallboxChargerStatus.WaitingInQueueByEcoSmart => 3,
-        WallboxChargerStatus.WaitingInQueueByPowerSharing or WallboxChargerStatus.WaitingInQueueByPowerBoost => 5,
-        _ => 6
-    };
 
     // Returns once the status is applied, or dropped because the serial number changed, and throws when reading or applying it failed, after it
     // has queued the failure.
