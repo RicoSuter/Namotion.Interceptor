@@ -84,9 +84,10 @@ public class WallboxChargerSerialNumberTests
     [InlineData("firmware")]
     [InlineData("toggle-port")]
     [InlineData("unlock-port")]
+    [InlineData("lock-port")]
     public async Task WhenTheSerialNumberChangesAfterTheFirstRequest_ThenEveryOperationIsRefusedAndNothingIsSent(string operation)
     {
-        // Arrange: lock-port is left out, because it sends nothing anyway while the charger is not known to be paused.
+        // Arrange
         var (charger, handler) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""));
         charger.SerialNumber = NewSerialNumber;
 

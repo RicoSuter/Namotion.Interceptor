@@ -46,7 +46,7 @@ public partial class WallboxCharger : BackgroundService,
     // - A command does not wait for its status to be applied, because a write can wait for a lock that the observer that waits for the command
     //   holds. The drain that the command starts on the thread pool may still write after the service stopped.
     // - The first request takes the serial number, and a change of the number after it retires the instance for good (WriteRetirement): the
-    //   instance cannot show the new charger without values of the former one, so HomeBlaze creates it again (RecreateOnChange). Each request
+    //   instance cannot show the new charger without values of the former one, so it is created again (RecreateOnChange). Each request
     //   compares the stored number under _serialNumberLock right before it is sent, so that nothing reaches the former charger also when the
     //   write of the number has not reached OnSerialNumberChanged yet, or never does because it failed after the store.
 
@@ -271,7 +271,7 @@ public partial class WallboxCharger : BackgroundService,
     // The highest limit that a charger accepts while it does not report its maximum.
     private const int FallbackMaximumChargingCurrentLimit = 32;
 
-    internal const string RetiredMessage = "The serial number of this charger changed; HomeBlaze creates the charger again with the new number.";
+    internal const string RetiredMessage = "The serial number of this charger changed; create the charger again with the new number.";
 
     // Constructor
 
@@ -512,6 +512,7 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Lock")]
     public async Task ToggleChargePortLockAsync(CancellationToken cancellationToken)
     {
+        ThrowIfRetired();
         if (ChargerStatus == WallboxChargerStatus.Paused)
             await ResumeChargingAsync(cancellationToken).ConfigureAwait(false);
         else
@@ -522,6 +523,8 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Lock")]
     public async Task LockChargePortAsync(CancellationToken cancellationToken)
     {
+        ThrowIfRetired();
+
         // Resume charging to re-engage the connector latch
         if (ChargerStatus == WallboxChargerStatus.Paused)
             await ResumeChargingAsync(cancellationToken).ConfigureAwait(false);
@@ -531,6 +534,8 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Lock")]
     public async Task UnlockChargePortAsync(CancellationToken cancellationToken)
     {
+        ThrowIfRetired();
+
         // The Type 2 connector latch disengages when the session is paused.
         // If actively charging, we pause to release the latch. If idle but plugged in
         // (e.g., WaitingForCarDemand), we resume first to start a session, which can
@@ -541,6 +546,17 @@ public partial class WallboxCharger : BackgroundService,
                 await PauseChargingAsync(cancellationToken).ConfigureAwait(false);
             else
                 await ResumeChargingAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    // For the charge port operations, which can return without sending a command, the check that would refuse a retired charger.
+    private void ThrowIfRetired()
+    {
+        if (!TryGetRequestSerialNumber(isRequest: false, out _))
+        {
+            // On the thread pool as after a command, because this call can have queued the retirement.
+            _ = Task.Run(_stateWrites.Drain, CancellationToken.None);
+            throw new InvalidOperationException(RetiredMessage);
         }
     }
 
