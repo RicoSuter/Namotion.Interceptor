@@ -501,6 +501,10 @@ public class VirtualPropertyValidatorTests
             Dictionary(Items(("Count", Item("$.errors[*]", VirtualDataType.Text) with { Aggregate = VirtualAggregate.Count }))), "Channels[*]/Count",
             "The aggregate Count needs the data type Number."
         },
+        {
+            Dictionary(Items(("Latest", Item("$.events[*].time", VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Max }))), "Channels[*]/Latest",
+            "The aggregate Max gives a number, so it cannot have the data type DateTime."
+        },
         { Dictionary(Items(("Ratio", Valid with { Aggregate = VirtualAggregate.Sum }))), "Channels[*]/Ratio", "Only a JSON entry has an aggregate." },
         {
             Dictionary(Items(("Snr", Item() with { Attributes = Attributes(new VirtualProperty { Path = "/A", DataType = VirtualDataType.Number }) }))),
