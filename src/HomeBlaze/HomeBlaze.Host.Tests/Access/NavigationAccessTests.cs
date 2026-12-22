@@ -204,6 +204,23 @@ public sealed class NavigationAccessTests : BrowserTestContext
     }
 
     [Fact]
+    public async Task WhenAPageBecomesUnreadableWhileItsFolderIsCollapsed_ThenTheExpandedFolderDoesNotShowIt()
+    {
+        // Arrange
+        var menu = RenderMenu();
+        Assert.Contains("Mixed", ShownTextAndAttributes(menu), StringComparison.Ordinal);
+
+        // Act
+        HideSecrets();
+        await ExpandAsync(menu, "Mixed");
+
+        // Assert
+        var shown = ShownTextAndAttributes(menu);
+        Assert.Contains("open", shown, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("secret", shown, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void WhenThePermissionsChangeInAnOpenTab_ThenTheTopBarAndItsMenuFollowInBothDirections()
     {
         // Arrange

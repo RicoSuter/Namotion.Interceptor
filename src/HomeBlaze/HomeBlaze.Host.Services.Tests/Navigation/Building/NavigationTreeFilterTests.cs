@@ -182,6 +182,41 @@ public class NavigationTreeFilterTests
         Assert.Same(page, Assert.Single(folder.Children).Item.Subject);
     }
 
+    // A known limit: the link names the hidden folder, and it does not open for the viewer.
+    [Fact]
+    public void WhenAReadablePageIsHeldFirstByAnUnreadableFolder_ThenItKeepsItsPathThroughThatFolder()
+    {
+        // Arrange
+        var page = CreatePage();
+        var hidden = CreateFolder(new() { ["Page.md"] = page });
+        var root = CreateFolder(new() { ["Vault"] = hidden, ["Open"] = CreateFolder(new() { ["Page.md"] = page }) });
+        _viewer.NotReadable.Add(hidden);
+
+        // Act
+        var filtered = Filter(BuildShared(root));
+
+        // Assert
+        Assert.Equal(["/Open", "  /Vault/Page.md"], Describe(filtered.Items));
+    }
+
+    [Fact]
+    public void WhenTheFirstOfTwoSubjectsWithTheSamePathIsNotReadable_ThenTheSecondIsNotShownEither()
+    {
+        // Arrange: a key of the inlined children equals the name of a property, so both pages have one path.
+        var secret = CreatePage();
+        var ambiguous = new NavigationTestAmbiguousFolder(_context) { Page = secret, Children = new() { ["Page"] = CreatePage() } };
+        var root = CreateFolder(new() { ["Ambiguous"] = ambiguous, ["Page.md"] = CreatePage() });
+        var tree = BuildShared(root);
+        _viewer.NotReadable.Add(secret);
+
+        // Act
+        var filtered = Filter(tree);
+
+        // Assert
+        Assert.Same(secret, Assert.Single(GetNode(tree.Items, "/Ambiguous").Children).Item.Subject);
+        Assert.Equal(["/Page.md"], Describe(filtered.Items));
+    }
+
     [Fact]
     public void WhenAFolderLeadsToAReadablePageOnlyThroughAnUnreadableFolder_ThenItIsLeftOutRatherThanShownEmpty()
     {
@@ -249,6 +284,28 @@ public class NavigationTreeFilterTests
         // Assert
         Assert.Empty(filtered.Items);
         Assert.Same(page, Assert.Single(filtered.AppBarItems).Subject);
+    }
+
+    [Fact]
+    public void WhenTheFirstPlaceOfATopBarPageIsNotReadable_ThenTheTopBarKeepsTheOrderOfTheSharedTree()
+    {
+        // Arrange
+        var page = CreateTopBarPage();
+        var hidden = CreateFolder(new() { ["Page"] = page });
+        var root = CreateFolder(new()
+        {
+            ["A"] = hidden,
+            ["B"] = CreateTopBarPage(),
+            ["C"] = CreateFolder(new() { ["Page"] = page, ["Sidebar.md"] = CreatePage() })
+        });
+        _viewer.NotReadable.Add(hidden);
+
+        // Act
+        var filtered = Filter(BuildShared(root));
+
+        // Assert: Home opens the first of these.
+        Assert.Equal(["/A/Page", "/B"], filtered.AppBarItems.Select(item => item.Path));
+        Assert.Equal(["/B", "/C", "  /A/Page", "  /C/Sidebar.md"], Describe(filtered.Items));
     }
 
     [Fact]

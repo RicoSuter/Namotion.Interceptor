@@ -163,10 +163,13 @@ public sealed class ViewerNavigationTests : IDisposable
         Assert.Equal(1, _service.BuildCount);
     }
 
-    [Fact]
-    public void WhenABuildPublishesNoTree_ThenAReaderOfTheNavigationIsStillNotified()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenABuildEnds_ThenAReaderOfTheNavigationIsNotifiedOnceWhetherItPublishesATreeOrNot(bool isPublished)
     {
-        // Arrange: what a viewer may read can depend on a subject that the navigation does not show.
+        // Arrange: what a viewer may read can depend on a subject that the navigation does not show. The menu and the top
+        // bar are readers of their own, so a tab filters twice for each build.
         var navigation = CreateNavigation(new TestUserPermissions());
         navigation.GetTree(_root);
         var changeCount = 0;
@@ -175,12 +178,12 @@ public sealed class ViewerNavigationTests : IDisposable
             .ToList();
 
         // Act
-        AttachToRoot("Device", new NavigationTestDevice(_context));
+        AttachToRoot("Added", isPublished ? new NavigationTestPage(_context) : new NavigationTestDevice(_context));
         AdvancePastNextBuild();
 
         // Assert
         Assert.Equal(2, _service.BuildCount);
-        Assert.Equal(1, _service.PublishCount);
+        Assert.Equal(isPublished ? 2 : 1, _service.PublishCount);
         Assert.Equal(1, Volatile.Read(ref changeCount));
         subscriptions.ForEach(subscription => subscription.Dispose());
     }

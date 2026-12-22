@@ -113,7 +113,7 @@ public sealed class AuthorizationServiceGraphVersionTests : IDisposable
 
         using var subscription = Assert.Single(pathsVersion).SubscribeInline((in SubjectPropertyChange _) => versions.Add(service.GraphVersion));
 
-        // Act: an attached subject, a moved one and a property added at run time.
+        // Act: an attached subject, a moved one, a property added at run time and a detached subject.
         var beforeAttach = service.GraphVersion;
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Device"] = device };
         var atAttach = versions[^1];
@@ -123,11 +123,15 @@ public sealed class AuthorizationServiceGraphVersionTests : IDisposable
         var beforeAdd = service.GraphVersion;
         device.TryGetRegisteredSubject()!.AddProperty<string>("Added", _ => "value");
         var atAdd = versions[^1];
+        var beforeDetach = service.GraphVersion;
+        root.Children = [];
+        var atDetach = versions[^1];
 
         // Assert
         Assert.True(atAttach > beforeAttach);
         Assert.True(atMove > beforeMove);
         Assert.True(atAdd > beforeAdd);
+        Assert.True(atDetach > beforeDetach);
     }
 
     private sealed class RecordingTarget(List<PropertyReference> reads) : IReadPropertyRecorderTarget
