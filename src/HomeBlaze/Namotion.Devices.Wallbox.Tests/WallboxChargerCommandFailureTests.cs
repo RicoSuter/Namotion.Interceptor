@@ -1,4 +1,7 @@
+using HomeBlaze.Abstractions;
+using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Wallbox.Tests;
@@ -118,6 +121,24 @@ public class WallboxChargerCommandFailureTests
         // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => charger.SetChargingCurrentLimitAsync(10, cancellation.Token));
+    }
+
+    [Fact]
+    public async Task WhenApplyingTheStatusReadAfterACommandFails_ThenItsValuesAreClearedAndTheFailureIsWritten()
+    {
+        // Arrange
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""));
+        var modelWrite = PropertyWriteHook.Attach(charger, nameof(WallboxCharger.Model));
+        modelWrite.RunAfterNextWrite(() => throw new InvalidOperationException("Write failed."));
+
+        // Act
+        await charger.PauseChargingAsync(CancellationToken.None);
+
+        // Assert: the message is written last.
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.StatusMessage == "Write failed.");
+        Assert.Equal(
+            (false, ServiceStatus.Error, null, WallboxChargerStatus.Unknown),
+            (charger.IsConnected, charger.Status, charger.LastUpdated, charger.ChargerStatus));
     }
 
     private static Task<string> Status() => Task.FromResult("""{"status_id":194}""");

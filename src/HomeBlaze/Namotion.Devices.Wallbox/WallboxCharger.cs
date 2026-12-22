@@ -796,10 +796,7 @@ public partial class WallboxCharger : BackgroundService,
         {
             try
             {
-                if (applied is not null)
-                {
-                    WriteFailure(exception.Message);
-                }
+                WriteFailure(exception.Message);
             }
             finally
             {
