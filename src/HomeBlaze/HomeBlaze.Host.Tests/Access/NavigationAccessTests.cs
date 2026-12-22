@@ -23,6 +23,7 @@ using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Blazor;
 using Namotion.Interceptor.Registry.Attributes;
+using Namotion.Interceptor.Testing;
 using AuthorizationService = HomeBlaze.Authorization.AuthorizationService;
 
 namespace HomeBlaze.Host.Tests.Access;
@@ -390,13 +391,14 @@ public sealed class NavigationAccessTests : BrowserTestContext
 
         // Renders on every structure change, together with every other component that follows the structure.
         var structureChangeCount = 0;
-        var listener = Render<PathsChangeListener>(parameters => parameters.Add(component => component.OnPathsChanged, () => structureChangeCount++));
+        Render<PathsChangeListener>(parameters => parameters.Add(component => component.OnPathsChanged, () => structureChangeCount++));
         structureChangeCount = 0;
         renderCount = menu.RenderCount;
 
         // Act
         AddToRoot("Archive", new NavigationAccessHiddenHolder { Content = _secret });
-        await listener.WaitForAssertionAsync(() => Assert.NotEqual(0, structureChangeCount));
+        // Polled: the listener counts in its OnAfterRender, which runs after bUnit has checked a wait for that render.
+        await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref structureChangeCount) != 0);
         await menu.InvokeAsync(() => { });
 
         // Assert
