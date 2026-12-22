@@ -3,11 +3,13 @@ using System.ComponentModel;
 using Bunit;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Host.Components.Browser;
 using HomeBlaze.Host.Components.Layout;
 using HomeBlaze.Host.Services.Navigation;
 using HomeBlaze.Host.TimeZones;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Clients;
+using HomeBlaze.Services.Components;
 using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Blazor.Tests;
 using HomeBlaze.Storage.Files;
@@ -15,6 +17,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Authorization;
@@ -41,10 +44,21 @@ public partial class NavigationAccessFailingFolder : IMetadataContainer
     [InlinePaths]
     public partial Dictionary<string, IInterceptorSubject> Children { get; set; }
 
+    private int _orderReadCount;
+
     public bool IsFailing { get; set; }
 
+    /// <summary>Gets how often the child order was read, which every build of the navigation does.</summary>
+    public int OrderReadCount => Volatile.Read(ref _orderReadCount);
+
     public ImmutableArray<string> ChildOrder
-        => IsFailing ? throw new InvalidOperationException("The child order cannot be read.") : [];
+    {
+        get
+        {
+            Interlocked.Increment(ref _orderReadCount);
+            return IsFailing ? throw new InvalidOperationException("The child order cannot be read.") : [];
+        }
+    }
 
     public NavigationAccessFailingFolder() => Children = [];
 }
@@ -139,6 +153,21 @@ public sealed class NavigationAccessTests : BrowserTestContext
         Permissions.NotReadable.Clear();
         Permissions.RaiseChanged();
     }
+
+    // Builds after the first one run only when the test advances the returned clock.
+    private FakeTimeProvider UseManualBuilds()
+    {
+        var timeProvider = new FakeTimeProvider();
+        Services.AddSingleton(services => new NavigationTreeService(
+            services.GetRequiredService<SubjectComponentRegistry>(), services.GetRequiredService<SubjectPathResolver>(), timeProvider));
+        return timeProvider;
+    }
+
+    // Longer than the default gap and debounce, and shorter than the wait for a retry on top of them.
+    private static void AdvanceToNextBuild(FakeTimeProvider timeProvider) => timeProvider.Advance(TimeSpan.FromMilliseconds(150));
+
+    private void AddToRoot(string key, IInterceptorSubject subject) =>
+        _graph.Storage.Children = new Dictionary<string, IInterceptorSubject>(_graph.Storage.Children) { [key] = subject };
 
     // The viewer reads everything but what is below /Archive, decided from the graph as in the application.
     private AuthorizationService UseRoleWithoutArchive()
@@ -306,6 +335,76 @@ public sealed class NavigationAccessTests : BrowserTestContext
         menu.WaitForAssertion(() => Assert.DoesNotContain("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal));
         Assert.Contains("open.md", ShownTextAndAttributes(menu), StringComparison.Ordinal);
         Assert.DoesNotContain("Added", ShownTextAndAttributes(menu), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenAPageBecomesUnreadableBetweenTwoFailingBuilds_ThenTheMenuOfAnOpenTabDropsItWithoutAnotherBuild()
+    {
+        // Arrange
+        using var service = UseRoleWithoutArchive();
+        var timeProvider = UseManualBuilds();
+        var failing = new NavigationAccessFailingFolder { Children = new() { ["open.md"] = _open } };
+        _graph.Storage.Children = new Dictionary<string, IInterceptorSubject>
+        {
+            ["Failing"] = failing, ["open.md"] = _open, ["secret.md"] = _secret
+        };
+        var menu = RenderMenu();
+        var renderCount = menu.RenderCount;
+        failing.IsFailing = true;
+        AddToRoot("Added", new NavigationAccessFolder { Children = new() { ["open.md"] = _open } });
+        AdvanceToNextBuild(timeProvider);
+        menu.WaitForAssertion(() => Assert.True(menu.RenderCount > renderCount));
+        Assert.Contains("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal);
+        var orderReadCount = failing.OrderReadCount;
+
+        // Act: the clock stands still, so the failed build is not retried.
+        AddToRoot("Archive", new NavigationAccessHiddenHolder { Content = _secret });
+
+        // Assert
+        menu.WaitForAssertion(() => Assert.DoesNotContain("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal));
+        Assert.Contains("open.md", ShownTextAndAttributes(menu), StringComparison.Ordinal);
+        Assert.DoesNotContain("Added", ShownTextAndAttributes(menu), StringComparison.Ordinal);
+        Assert.Equal(orderReadCount, failing.OrderReadCount);
+    }
+
+    [Fact]
+    public async Task WhenABuildSucceedsAfterFailedOnes_ThenAStructureChangeAloneDoesNotRenderTheMenuBeforeTheNextBuild()
+    {
+        // Arrange
+        using var service = UseRoleWithoutArchive();
+        var timeProvider = UseManualBuilds();
+        var failing = new NavigationAccessFailingFolder { Children = new() { ["open.md"] = _open } };
+        _graph.Storage.Children = new Dictionary<string, IInterceptorSubject>
+        {
+            ["Failing"] = failing, ["open.md"] = _open, ["secret.md"] = _secret
+        };
+        var menu = RenderMenu();
+        var renderCount = menu.RenderCount;
+        failing.IsFailing = true;
+        AddToRoot("Added", new NavigationAccessFolder { Children = new() { ["open.md"] = _open } });
+        AdvanceToNextBuild(timeProvider);
+        await menu.WaitForAssertionAsync(() => Assert.True(menu.RenderCount > renderCount));
+        failing.IsFailing = false;
+        timeProvider.Advance(TimeSpan.FromMinutes(1));
+        await menu.WaitForAssertionAsync(() => Assert.Contains("Added", ShownTextAndAttributes(menu), StringComparison.Ordinal));
+
+        // Renders on every structure change, together with every other component that follows the structure.
+        var structureChangeCount = 0;
+        var listener = Render<PathsChangeListener>(parameters => parameters.Add(component => component.OnPathsChanged, () => structureChangeCount++));
+        structureChangeCount = 0;
+        renderCount = menu.RenderCount;
+
+        // Act
+        AddToRoot("Archive", new NavigationAccessHiddenHolder { Content = _secret });
+        await listener.WaitForAssertionAsync(() => Assert.NotEqual(0, structureChangeCount));
+        await menu.InvokeAsync(() => { });
+
+        // Assert
+        Assert.Equal(renderCount, menu.RenderCount);
+        Assert.Contains("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal);
+
+        AdvanceToNextBuild(timeProvider);
+        await menu.WaitForAssertionAsync(() => Assert.DoesNotContain("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal));
     }
 
     [Fact]

@@ -28,6 +28,7 @@ public sealed class ViewerNavigationTests : IDisposable
     private readonly IInterceptorSubjectContext _context;
     private readonly NavigationTreeOptions _options = new();
     private readonly FakeTimeProvider _timeProvider = new();
+    private readonly SubjectPathResolver _pathResolver;
     private readonly NavigationTreeService _service;
     private readonly NavigationTestPage _kitchen;
     private readonly NavigationTestPage _garage;
@@ -44,9 +45,9 @@ public sealed class ViewerNavigationTests : IDisposable
 
         var typeProvider = new TypeProvider();
         typeProvider.AddAssembly(typeof(ViewerNavigationTests).Assembly);
-        var pathResolver = new SubjectPathResolver(_context, () => _root);
-        _context.AddService<ISubjectPathResolver>(pathResolver);
-        _service = new NavigationTreeService(new SubjectComponentRegistry(typeProvider), pathResolver, _timeProvider, _options);
+        _pathResolver = new SubjectPathResolver(_context, () => _root);
+        _context.AddService<ISubjectPathResolver>(_pathResolver);
+        _service = new NavigationTreeService(new SubjectComponentRegistry(typeProvider), _pathResolver, _timeProvider, _options);
 
         _kitchen = new NavigationTestPage(_context);
         _garage = new NavigationTestPage(_context);
@@ -223,6 +224,61 @@ public sealed class ViewerNavigationTests : IDisposable
         _timeProvider.Advance(TimeSpan.FromMinutes(1));
         Assert.Contains("/Added", GetPaths(navigation.GetTree(_root)));
         subscriptions.ForEach(subscription => subscription.Dispose());
+    }
+
+    [Fact]
+    public void WhenABuildSucceedsWhileANewReaderStillReadsAFailedOne_ThenTheReaderIsNotified()
+    {
+        // Arrange
+        var failing = new NavigationTestFailingFolder(_context) { Children = new() { ["Page"] = new NavigationTestPage(_context) } };
+        AttachToRoot("Failing", failing);
+        CreateNavigation(new TestUserPermissions()).GetTree(_root);
+        failing.IsFailing = true;
+        AttachToRoot("Added", new NavigationTestPage(_context));
+        AdvancePastNextBuild();
+        failing.IsFailing = false;
+
+        // Act: the build succeeds when the first render of a new tab starts to follow the structure. The render subscribes
+        // each property before its value is read.
+        var pathsVersion = GetPathsVersionProperty();
+        var changeCount = 0;
+        var subscriptions = new Dictionary<PropertyReference, IDisposable>();
+        var reader = new RecordingTarget(property =>
+        {
+            if (!subscriptions.ContainsKey(property))
+            {
+                subscriptions.Add(property, property.SubscribeInline((in SubjectPropertyChange _) => Interlocked.Increment(ref changeCount)));
+            }
+
+            if (property == pathsVersion && _service.PublishCount == 1)
+            {
+                _timeProvider.Advance(TimeSpan.FromMinutes(1));
+            }
+        });
+        using (ReadPropertyRecorder.RecordOnCurrentThread(reader))
+        {
+            CreateNavigation(new TestUserPermissions()).GetTree(_root);
+        }
+
+        // Assert: it renders again, which stops following the structure.
+        Assert.Equal(2, _service.PublishCount);
+        Assert.Equal(1, Volatile.Read(ref changeCount));
+        Assert.DoesNotContain(pathsVersion, GetReadProperties(CreateNavigation(new TestUserPermissions())));
+        foreach (var subscription in subscriptions.Values)
+        {
+            subscription.Dispose();
+        }
+    }
+
+    private PropertyReference GetPathsVersionProperty()
+    {
+        var reader = new RecordingTarget();
+        using (ReadPropertyRecorder.RecordOnCurrentThread(reader))
+        {
+            _ = _pathResolver.PathsVersion;
+        }
+
+        return Assert.Single(reader.Reads);
     }
 
     [Fact]

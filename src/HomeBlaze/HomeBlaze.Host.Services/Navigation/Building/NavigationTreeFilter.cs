@@ -37,9 +37,9 @@ internal sealed class NavigationTreeFilter
 
     /// <summary>
     /// Gets <paramref name="tree"/> with the entries the viewer of <paramref name="permissions"/> may read. A subject
-    /// whose check throws is left out and passed to <paramref name="onCheckFailed"/>. Returns <paramref name="previous"/>, the last tree of the same viewer,
-    /// when it shows the same, and keeps each node of it that shows the same; else the nodes of <paramref name="tree"/>
-    /// that the viewer is shown as they are.
+    /// whose check throws is left out and passed to <paramref name="onCheckFailed"/>. Returns <paramref name="previous"/>,
+    /// the last tree of the same viewer, when it shows the same, and keeps each node of it that shows the same; else the
+    /// nodes of <paramref name="tree"/> that the viewer is shown as they are.
     /// </summary>
     public static NavigationTree Filter(
         NavigationTree tree, NavigationTree previous, IUserPermissions permissions,
