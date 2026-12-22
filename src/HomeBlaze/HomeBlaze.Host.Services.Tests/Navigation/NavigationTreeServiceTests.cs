@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Components.Abstractions.Pages;
 using HomeBlaze.Host.Services.Navigation;
 using HomeBlaze.Host.Services.Tests.Navigation.Models;
 using HomeBlaze.Services;
@@ -66,7 +67,7 @@ public class NavigationTreeServiceTests : IDisposable
         {
             page.TitleRead = null;
             entered.SetResult();
-            gate.Task.Wait();
+            gate.Task.Wait(TestTimeouts.Default);
         };
 
         return (entered.Task, gate);
@@ -139,6 +140,54 @@ public class NavigationTreeServiceTests : IDisposable
         await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root) != before);
         Assert.Equal("Before", Assert.Single(before.Items).Item.Title);
         Assert.Equal("After", Assert.Single(service.GetTree(root).Items).Item.Title);
+    }
+
+    [Fact]
+    public async Task WhenALocationChangesToTheTopBar_ThenTheNewTreeShowsItInTheTopBar()
+    {
+        // Arrange
+        var page = new NavigationTestPage(_context);
+        var property = AddMetadata(page, """{ "location": "NavBar" }""");
+        var root = CreateFolder(new() { ["Page.md"] = page });
+        var service = CreateService(root);
+        var before = service.GetTree(root);
+
+        // Act
+        property.SetValue(ParseMetadata("""{ "location": "AppBar" }"""));
+        AdvancePastNextBuild();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root) != before);
+        var after = service.GetTree(root);
+        Assert.Equal(NavigationLocation.NavBar, Assert.Single(before.Items).Item.Location);
+        Assert.Empty(before.AppBarItems);
+        Assert.DoesNotContain(after.Items, node => node.Item.Location == NavigationLocation.NavBar);
+        Assert.Same(page, Assert.Single(after.AppBarItems).Subject);
+    }
+
+    [Fact]
+    public async Task WhenChildOrderChanges_ThenTheNewTreeFollowsIt()
+    {
+        // Arrange
+        var folder = CreateFolder(new()
+        {
+            ["a.md"] = new NavigationTestPage(_context),
+            ["b.md"] = new NavigationTestPage(_context)
+        });
+        var root = CreateFolder(new() { ["Docs"] = folder });
+        var service = CreateService(root);
+        var before = service.GetTree(root);
+
+        // Act
+        folder.ChildOrder = ["b.md", "a.md"];
+        AdvancePastNextBuild();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => service.GetTree(root) != before);
+        Assert.Equal(["/Docs/a.md", "/Docs/b.md"], Assert.Single(before.Items).Children.Select(node => node.Item.Path));
+        Assert.Equal(
+            ["/Docs/b.md", "/Docs/a.md"],
+            Assert.Single(service.GetTree(root).Items).Children.Select(node => node.Item.Path));
     }
 
     [Fact]
@@ -604,7 +653,7 @@ public class NavigationTreeServiceTests : IDisposable
     }
 
     [Fact]
-    public void WhenNothingChanges_ThenNoTimerIsArmed()
+    public void WhenNothingChanges_ThenNothingIsBuilt()
     {
         // Arrange
         var root = CreateFolder(new() { ["Page.md"] = new NavigationTestPage(_context) });

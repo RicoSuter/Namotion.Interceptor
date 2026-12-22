@@ -46,7 +46,7 @@
         }
         catch (Exception exception)
         {
-            // The graph changes on other threads while this reads it, and the browser always opens.
+            // Keeps the circuit alive, so that the browser always opens.
             Logger.LogWarning(exception, "Error getting the default page");
         }
 

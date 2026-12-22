@@ -19,7 +19,8 @@ namespace HomeBlaze.Host.Services.Navigation;
 /// Follows the intercepted properties a build reads, and the structure of the graph through
 /// <see cref="SubjectPathResolver.PathsVersion"/>. Not followed: whether a type is browsable or has a page component,
 /// and titles or icons computed from state that is not intercepted. A build that throws keeps the previous tree and is
-/// retried, see <see cref="NavigationTreeOptions.MinimumGap"/>.
+/// retried after the longer of <see cref="NavigationTreeOptions.MinimumGap"/> and
+/// <see cref="NavigationTreeOptions.Debounce"/>, which doubles with each further consecutive failure up to 30 seconds.
 /// </remarks>
 public sealed class NavigationTreeService : IDisposable
 {
@@ -219,11 +220,11 @@ public sealed class NavigationTreeService : IDisposable
 
             if (!ReferenceEquals(tree, _tree))
             {
+                // Outside the recording of the build, so that the service does not follow its own holder. Written
+                // first, so that the retry after a write that throws publishes again.
+                _holder.Tree = tree;
                 _tree = tree;
                 Interlocked.Increment(ref _publishCount);
-
-                // Outside the recording of the build, so that the service does not follow its own holder.
-                _holder.Tree = tree;
             }
         }
         catch (Exception exception)

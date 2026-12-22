@@ -475,6 +475,31 @@ public class NavigationTreeBuilderTests
     }
 
     [Fact]
+    public void WhenFoldersReferenceEachOtherFromTwoEntries_ThenTheFolderEnteredSecondShowsTheCycleAsALeaf()
+    {
+        // Arrange
+        var a = CreateFolder(new());
+        var b = CreateFolder(new());
+        var root = CreateFolder(new() { ["A"] = a, ["B"] = b });
+
+        // Connected after the root holds both, so that the root is the first parent of each and every path starts there.
+        a.Children = new() { ["B"] = b, ["P.md"] = new NavigationTestPage(_context) };
+        b.Children = new() { ["A"] = a };
+
+        // Act
+        var tree = Build(root);
+
+        // Assert
+        var nodeA = GetNode(tree.Items, "/A");
+        Assert.Equal(["/B", "/A/P.md"], nodeA.Children.Select(node => node.Item.Path));
+        Assert.Single(GetNode(nodeA.Children, "/B").Children);
+
+        var cut = Assert.Single(GetNode(tree.Items, "/B").Children);
+        Assert.Equal("/A", cut.Item.Path);
+        Assert.True(cut.Children.IsEmpty);
+    }
+
+    [Fact]
     public void WhenADeviceSubtreeIsDeep_ThenBuildDoesNotOverflowTheStack()
     {
         // Arrange

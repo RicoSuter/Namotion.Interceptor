@@ -20,8 +20,8 @@ public sealed class NavigationNode
     public NavigationItem Item { get; }
 
     /// <summary>
-    /// Gets the nodes below the item when it is a folder, in navigation order. Empty for a folder that is reached again
-    /// below itself, so that the tree is finite.
+    /// Gets the nodes below the item when it is a folder, in navigation order. Empty for a folder whose own entry is still
+    /// being built when the walk reaches it again, as in a cycle; a subject has the same children wherever it appears.
     /// </summary>
     public ImmutableArray<NavigationNode> Children { get; }
 }
