@@ -31,6 +31,17 @@ public class VirtualDictionaryPropertyTests
     }
 
     [Fact]
+    public void WhenThePropertyIsAdded_ThenItHasNoSetter()
+    {
+        // Act
+        var property = _device.TryGetRegisteredSubject()!.TryGetProperty("Channels");
+
+        // Assert
+        Assert.NotNull(property);
+        Assert.False(property.HasSetter);
+    }
+
+    [Fact]
     public void WhenChildrenAreAssigned_ThenTheirPathsResolveAndTheirEntriesExist()
     {
         // Arrange

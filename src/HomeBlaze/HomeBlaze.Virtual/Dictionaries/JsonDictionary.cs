@@ -153,11 +153,6 @@ internal sealed class JsonDictionary
             var children = _property.Children;
             if (HasKeys(children, result.Items))
             {
-                if (!IsMapOf(children))
-                {
-                    SetMap(children);
-                }
-
                 return;
             }
 
@@ -216,25 +211,6 @@ internal sealed class JsonDictionary
         foreach (var key in items.Keys)
         {
             if (!children.ContainsKey(key))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private bool IsMapOf(IReadOnlyDictionary<string, VirtualNode> children)
-    {
-        var map = _map;
-        if (map.Count != children.Count)
-        {
-            return false;
-        }
-
-        foreach (var (key, node) in children)
-        {
-            if (!map.TryGetValue(key, out var item) || !ReferenceEquals(item, node.Item))
             {
                 return false;
             }
