@@ -93,7 +93,7 @@ public class AccessControlTagTests
         var names = user.Properties.Select(member => member.Name).ToList();
         Assert.Contains(nameof(User.IsAdministrator), names);
         Assert.Contains(nameof(User.Roles), names);
-        Assert.Contains(nameof(User.IsRemoveEnabled), names);
+        Assert.Contains(nameof(User.RemoveDisabledReason), names);
         Assert.Contains("Lock", names);
         Assert.Contains(user.Properties, member => member.IsAttribute);
         Assert.Contains(KnownAttributes.Metadata, names);

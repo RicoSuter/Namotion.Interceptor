@@ -69,30 +69,15 @@ public partial class Role : ITitleProvider, IIconProvider, IHiddenFromConnectors
     /// <inheritdoc />
     public string IconName => "Badge";
 
-    /// <summary>Whether <see cref="RenameAsync"/> applies: not for a built-in role.</summary>
-    [Derived]
-    [PropertyAttribute("Rename", KnownAttributes.IsEnabled)]
-    public bool IsRenameEnabled => !IsBuiltIn;
-
     /// <summary>Why <see cref="RenameAsync"/> does not apply, or null.</summary>
     [Derived]
     [PropertyAttribute("Rename", KnownAttributes.DisabledReason)]
     public string? RenameDisabledReason => IsBuiltIn ? BuiltInRoleReason : null;
 
-    /// <summary>Whether <see cref="DeleteAsync"/> applies: not for a built-in role.</summary>
-    [Derived]
-    [PropertyAttribute("Delete", KnownAttributes.IsEnabled)]
-    public bool IsDeleteEnabled => !IsBuiltIn;
-
     /// <summary>Why <see cref="DeleteAsync"/> does not apply, or null.</summary>
     [Derived]
     [PropertyAttribute("Delete", KnownAttributes.DisabledReason)]
     public string? DeleteDisabledReason => IsBuiltIn ? BuiltInRoleReason : null;
-
-    /// <summary>Whether <see cref="EditAsync"/> applies: not for a built-in role.</summary>
-    [Derived]
-    [PropertyAttribute("Edit", KnownAttributes.IsEnabled)]
-    public bool IsEditEnabled => !IsBuiltIn;
 
     /// <summary>Why <see cref="EditAsync"/> does not apply, or null.</summary>
     [Derived]

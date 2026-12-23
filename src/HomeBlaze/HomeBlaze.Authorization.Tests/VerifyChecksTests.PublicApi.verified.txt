@@ -235,15 +235,6 @@ namespace HomeBlaze.Authorization
         [HomeBlaze.Abstractions.Attributes.State]
         public bool IsBuiltIn { get; }
         [Namotion.Interceptor.Attributes.Derived]
-        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Delete", "IsEnabled")]
-        public bool IsDeleteEnabled { get; }
-        [Namotion.Interceptor.Attributes.Derived]
-        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Edit", "IsEnabled")]
-        public bool IsEditEnabled { get; }
-        [Namotion.Interceptor.Attributes.Derived]
-        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Rename", "IsEnabled")]
-        public bool IsRenameEnabled { get; }
-        [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Rename", "DisabledReason")]
         public string? RenameDisabledReason { get; }
         [HomeBlaze.Abstractions.Attributes.State]
@@ -312,32 +303,8 @@ namespace HomeBlaze.Authorization
         public bool IsAdministrator { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public bool IsBuiltIn { get; }
-        [Namotion.Interceptor.Attributes.Derived]
-        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("CreateKey", "IsEnabled")]
-        public bool IsCreateKeyEnabled { get; }
-        [Namotion.Interceptor.Attributes.Derived]
-        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Lock", "IsEnabled")]
-        public bool IsLockEnabled { get; }
         [HomeBlaze.Abstractions.Attributes.State("Locked")]
         public bool IsLocked { get; }
-        [Namotion.Interceptor.Attributes.Derived]
-        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Remove", "IsEnabled")]
-        public bool IsRemoveEnabled { get; }
-        [Namotion.Interceptor.Attributes.Derived]
-        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("ResetPassword", "IsEnabled")]
-        public bool IsResetPasswordEnabled { get; }
-        [Namotion.Interceptor.Attributes.Derived]
-        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("RevokeKey", "IsEnabled")]
-        public bool IsRevokeKeyEnabled { get; }
-        [Namotion.Interceptor.Attributes.Derived]
-        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("SetAdministrator", "IsEnabled")]
-        public bool IsSetAdministratorEnabled { get; }
-        [Namotion.Interceptor.Attributes.Derived]
-        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("SetDisplayName", "IsEnabled")]
-        public bool IsSetDisplayNameEnabled { get; }
-        [Namotion.Interceptor.Attributes.Derived]
-        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Unlock", "IsEnabled")]
-        public bool IsUnlockEnabled { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public System.DateTimeOffset? LastLogin { get; }
         [Namotion.Interceptor.Attributes.Derived]
