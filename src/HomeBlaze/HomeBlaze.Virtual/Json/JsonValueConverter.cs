@@ -10,9 +10,6 @@ namespace HomeBlaze.Virtual.Json;
 internal static class JsonValueConverter
 {
     private const NumberStyles TextNumberStyles = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
-    internal const decimal MaxSeconds = 922337203685.4775807m;
-    internal const decimal MinSeconds = -922337203685.4775808m;
-    internal const string DurationTooLargeMessage = "The duration is too large.";
     private const string NumberOutOfRangeMessage = "The number is too large or too precise.";
     private const string NotZeroOrOneMessage = "The number is not 0 or 1.";
     private const string FirstItemHint = " Add an index such as [0] to the query to take the first item.";
@@ -203,7 +200,7 @@ internal static class JsonValueConverter
                 return TryConvertDuration(seconds, out value, out error);
             }
 
-            error = DurationTooLargeMessage;
+            error = DurationParser.TooLargeMessage;
             return false;
         }
 
@@ -218,34 +215,25 @@ internal static class JsonValueConverter
             return false;
         }
 
-        if (IsoDuration.IsIsoDuration(text))
+        if (!DurationParser.TryParse(text, out var duration, out error))
         {
-            return IsoDuration.TryParseSeconds(text, out var seconds, out error) && TryConvertDuration(seconds, out value, out error);
+            return false;
         }
 
-        // The constant format reads a bare number as days, so it needs hours, minutes and seconds.
-        if (text.AsSpan().Count(':') == 2 && TimeSpan.TryParseExact(text, "c", CultureInfo.InvariantCulture, out var duration))
-        {
-            value = duration;
-            return true;
-        }
-
-        error = "The text is not a duration. Use ISO 8601, such as PT1H30M, or d.hh:mm:ss, such as 1.05:07:29.";
-        return false;
+        value = duration;
+        return true;
     }
 
     private static bool TryConvertDuration(decimal seconds, out object? value, [NotNullWhen(false)] out string? error)
     {
-        if (seconds is >= MinSeconds and <= MaxSeconds)
+        if (!DurationParser.TryFromSeconds(seconds, out var duration, out error))
         {
-            value = TimeSpan.FromTicks((long)(seconds * TimeSpan.TicksPerSecond));
-            error = null;
-            return true;
+            value = null;
+            return false;
         }
 
-        value = null;
-        error = DurationTooLargeMessage;
-        return false;
+        value = duration;
+        return true;
     }
 
     private static bool TryConvertDateTime(JsonElement element, out object? value, [NotNullWhen(false)] out string? error)

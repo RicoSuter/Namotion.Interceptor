@@ -118,7 +118,7 @@ A JSON value is converted to the data type of the entry:
 | `Number` | A number, or text that holds one: invariant culture, an optional sign, decimals and an exponent, without thousands separators or units |
 | `Boolean` | `true`, `false`, and the numbers 0 and 1 |
 | `Text` | Text, a number or a boolean, which is shown as `true` or `false` |
-| `Duration` | A number of seconds, or text in ISO 8601 such as `PT1H30M`, `P1DT2H` or `PT0.5S` in days, hours, minutes and seconds (years and months have no fixed length and are rejected), or in the form `d.hh:mm:ss` such as `1.05:07:29` or `00:00:30` |
+| `Duration` | A number of seconds, or text in ISO 8601 in days, hours, minutes and seconds such as `PT1H30M`, `P1DT2H` or `PT0.5S`, or text in the form `d.hh:mm:ss` such as `1.05:07:29`, `00:00:30` or `00:00:00.5`. A leading `-` makes the duration negative, such as `-PT30S` or `-00:01:00`. Only seconds can have a fraction, with a dot and 1 to 7 digits. Rejected: years and months, which have no fixed length, weeks (use days, such as `P7D`), a fraction of another unit such as `PT0.5H`, spaces around the text, and text that holds only a number such as `"30"`, which could mean seconds or days (read it as `Number`) |
 | `DateTime` | Text in ISO 8601 with `Z` or an offset, such as `2026-12-20T14:00:00Z` |
 
 JSON `null` and a field that is not there are no value. A value is also no value when it does not fit, such as a number out of range, an array, an object or text that is not a number. Then the status message names the entry and says why.
