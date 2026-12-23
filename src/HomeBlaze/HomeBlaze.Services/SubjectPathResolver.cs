@@ -584,7 +584,8 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
     }
 
     // Asking the registry records the graph state of each subject for the running derived getter. Several parents, each
-    // of which may lead to the root, and a chain too long to follow depend on the version.
+    // of which may lead to the root, and a chain too long to follow depend on the version. Without this, the value published
+    // before an ancestor moved away would stay with a consumer that checks no permissions, such as a connector.
     private void RecordAncestors(IInterceptorSubject subject)
     {
         for (var depth = 0; depth < MaximumRecordedAncestors; depth++)
