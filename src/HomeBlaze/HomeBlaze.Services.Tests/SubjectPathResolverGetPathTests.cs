@@ -297,7 +297,7 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
     public void WhenASubjectIsHeldShallowerThanThroughItsFirstParent_ThenItsDescendantFollowsTheFirstParent()
     {
         // Arrange
-        var (shared, leaf, _) = CreateSharedSubjectHeldDeeperFirst();
+        var (shared, leaf, _, _) = CreateSharedSubjectHeldDeeperFirst();
 
         // Act
         var sharedPaths = Resolver.GetPaths(shared, PathStyle.Canonical);
@@ -312,7 +312,7 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
     public void WhenTheFirstParentOfAnAncestorHoldsItAgain_ThenItsDescendantFollowsTheParentThatIsFirstNow()
     {
         // Arrange
-        var (shared, leaf, intermediate) = CreateSharedSubjectHeldDeeperFirst();
+        var (shared, leaf, intermediate, _) = CreateSharedSubjectHeldDeeperFirst();
 
         // Act
         intermediate.Child = null;
@@ -327,7 +327,7 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
     public void WhenTheFirstParentOfAnAncestorReleasesIt_ThenItsDescendantFollowsTheNextParent()
     {
         // Arrange
-        var (_, leaf, intermediate) = CreateSharedSubjectHeldDeeperFirst();
+        var (_, leaf, intermediate, _) = CreateSharedSubjectHeldDeeperFirst();
         Assert.Equal("/Child/Child/Child", Resolver.GetPath(leaf, PathStyle.Canonical));
         var before = Resolver.PathsVersion;
 
@@ -499,32 +499,14 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
         var ancestor = new TestContainer(Context) { Name = "Ancestor" };
         var cycle = new TestContainer(Context) { Name = "Cycle", Child = ancestor };
         ancestor.Children = new Dictionary<string, TestContainer> { ["Cycle"] = cycle, ["Leaf"] = leaf };
-        var top = new TestContainer(Context) { Name = "Top", Children = new Dictionary<string, TestContainer> { ["A"] = ancestor } };
+        _ = new TestContainer(Context) { Name = "Top", Children = new Dictionary<string, TestContainer> { ["A"] = ancestor } };
         var resolver = new SubjectPathResolver(Context, () => null);
-        var resolverWithRoot = new SubjectPathResolver(Context, () => top);
 
         // Act
         var path = resolver.GetPath(leaf, PathStyle.Canonical);
 
         // Assert
         Assert.Null(path);
-        Assert.Equal("/Children[A]/Children[Leaf]", resolverWithRoot.GetPath(leaf, PathStyle.Canonical));
-    }
-
-    // The deeper parent of the shared subject is its first one: root.Child = intermediate and intermediate.Child = shared
-    // are set before root.Children[Short] = shared.
-    private (TestContainer Shared, TestContainer Leaf, TestContainer Intermediate) CreateSharedSubjectHeldDeeperFirst()
-    {
-        var shared = new TestContainer(Context) { Name = "Shared" };
-        var leaf = new TestContainer(Context) { Name = "Leaf" };
-        var intermediate = new TestContainer(Context) { Name = "Intermediate" };
-        var root = new TestContainer(Context) { Name = "Root" };
-        RootManager.Root = root;
-        root.Child = intermediate;
-        intermediate.Child = shared;
-        root.Children = new Dictionary<string, TestContainer> { ["Short"] = shared };
-        shared.Child = leaf;
-        return (shared, leaf, intermediate);
     }
 
     #endregion

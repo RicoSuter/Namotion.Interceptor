@@ -542,15 +542,7 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
     public void WhenTheFirstParentOfAnAncestorWithTwoParentsReachesTheRoot_ThenTheRouteIsBoundedAndHasOnlyItsChain()
     {
         // Arrange
-        var leaf = new TestContainer(Context) { Name = "Leaf" };
-        var shared = new TestContainer(Context) { Name = "Shared" };
-        var folder = new TestContainer(Context) { Name = "Folder" };
-        var root = new TestContainer(Context) { Name = "Root" };
-        RootManager.Root = root;
-        root.Child = folder;
-        folder.Child = shared;
-        root.Children = new Dictionary<string, TestContainer> { ["Short"] = shared };
-        shared.Child = leaf;
+        var (shared, leaf, intermediate, root) = CreateSharedSubjectHeldDeeperFirst();
 
         // Act
         var (path, route) = GetPath(leaf);
@@ -558,7 +550,7 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
         // Assert
         Assert.Equal("/Child/Child/Child", path);
         Assert.Equal(
-            [Property(shared, nameof(TestContainer.Child)), Property(folder, nameof(TestContainer.Child)), Property(root, nameof(TestContainer.Child))],
+            [Property(shared, nameof(TestContainer.Child)), Property(intermediate, nameof(TestContainer.Child)), Property(root, nameof(TestContainer.Child))],
             route.Properties);
         Assert.False(route.IsUnbounded);
     }

@@ -56,4 +56,20 @@ public abstract class SubjectPathResolverTestBase
         root.Child = null;
         return (cycleEntry, sharedInCycle, leaf, root);
     }
+
+    // The deeper parent of the shared subject is its first one: root.Child = intermediate and intermediate.Child = shared
+    // are set before root.Children[Short] = shared.
+    protected (TestContainer Shared, TestContainer Leaf, TestContainer Intermediate, TestContainer Root) CreateSharedSubjectHeldDeeperFirst()
+    {
+        var shared = new TestContainer(Context) { Name = "Shared" };
+        var leaf = new TestContainer(Context) { Name = "Leaf" };
+        var intermediate = new TestContainer(Context) { Name = "Intermediate" };
+        var root = new TestContainer(Context) { Name = "Root" };
+        RootManager.Root = root;
+        root.Child = intermediate;
+        intermediate.Child = shared;
+        root.Children = new Dictionary<string, TestContainer> { ["Short"] = shared };
+        shared.Child = leaf;
+        return (shared, leaf, intermediate, root);
+    }
 }
