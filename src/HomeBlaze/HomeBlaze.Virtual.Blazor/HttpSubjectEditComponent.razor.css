@@ -21,39 +21,22 @@
 }
 
 .http-answer {
-    max-height: 320px;
-    overflow: auto;
     margin: 0;
     padding: 8px 12px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.75rem;
     white-space: pre;
+    overflow: auto;
     border: 1px solid var(--mud-palette-lines-inputs);
     border-radius: var(--mud-default-borderradius);
     background-color: var(--mud-palette-surface);
 }
 
-/* On a desktop the answer of a source fills the rest of the details column below its fields, which stay in view, so that only the answer scrolls; the column scrolls only when it is too short for the fields and the smallest answer box. */
+/* On a desktop the answer fills the rest of the details column below the fields, which stay in view, so that only the answer scrolls; the column scrolls only when it is too short for the fields and the smallest answer box. VirtualEntriesEditor lets the answer view fill the column. */
 @media (min-width: 960px) {
-    .virtual-detail-body {
-        display: flex;
-        flex-direction: column;
-    }
-
-    .virtual-detail-body ::deep .http-source-fields,
-    .virtual-detail-body ::deep .http-answer-view {
-        flex: 1 0 auto;
-    }
-
-    /* MudBlazor lets an input control grow, which would open a gap below the URL instead of giving the room to the answer. */
-    .virtual-detail-body ::deep .http-source-fields > .mud-input-control {
-        flex: 0 0 auto;
-    }
-
-    .http-answer-fill {
+    .http-answer {
         flex: 1 1 0;
         min-height: 180px;
-        max-height: none;
     }
 }
 

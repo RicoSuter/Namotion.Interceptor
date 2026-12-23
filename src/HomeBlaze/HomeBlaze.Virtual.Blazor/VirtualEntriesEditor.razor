@@ -124,7 +124,7 @@
                                 }
                                 else
                                 {
-                                    <MudStack Spacing="3">
+                                    <MudStack Spacing="3" Class="virtual-detail-fields">
                                         @* Each issue shows below the field it is about, so that a field being typed in stays where it is as its issue comes and goes. *@
                                         @{ var nameError = State.GetErrorText(selected, VirtualIssueField.Name); }
                                         <MudTextField T="string" Label="Name" Variant="Variant.Outlined" Value="@selected.Name" Immediate="true"
@@ -141,9 +141,14 @@
                                             @if (OffersJson(draft, selected))
                                             {
                                                 @JsonFields
+                                                @JsonPreview
                                             }
                                             <MudText Typo="Typo.body2">Each item with a usable key becomes a child subject of @selected.GetPath(), named by its key. The entries of the dictionary become properties of each child and query its item.</MudText>
                                             @EntryList(selected.Properties)
+                                            @if (OffersJson(draft, selected))
+                                            {
+                                                @JsonAnswer
+                                            }
                                         }
                                         else
                                         {
@@ -214,6 +219,12 @@
                                                     <MudSelectItem T="VirtualDataType?" Value="@dataType">@dataType</MudSelectItem>
                                                 }
                                             </MudSelect>
+                                            var showsJson = selected.Kind == VirtualEntryKind.Json && OffersJson(draft, selected);
+                                            @* Below the data type, the last field that it depends on. *@
+                                            @if (showsJson)
+                                            {
+                                                @JsonPreview
+                                            }
                                             <MudDivider />
                                             <MudCheckBox T="bool" Value="@selected.IsState" ValueChanged="@((bool isState) => Edit(() => selected.IsState = isState))"
                                                          Label="State (shown in the UI, recorded in history, exposed over OPC UA and MCP)" data-testid="virtual-state" />
@@ -268,6 +279,10 @@
                                             {
                                                 @EntryList(selected.Attributes)
                                             }
+                                            @if (showsJson)
+                                            {
+                                                @JsonAnswer
+                                            }
                                         }
                                     </MudStack>
                                 }
@@ -297,8 +312,17 @@
     /// <summary>The details of the selected source, next to <see cref="SourceList"/>.</summary>
     [Parameter] public RenderFragment? SourceDetail { get; set; }
 
-    /// <summary>The fields of the selected JSON entry or dictionary; nothing when null.</summary>
+    /// <summary>The fields of the selected JSON entry or dictionary that give its value or its items; nothing when null.</summary>
     [Parameter] public RenderFragment? JsonFields { get; set; }
+
+    /// <summary>What the fields of the selected JSON entry or dictionary give, below its last field; nothing when null.</summary>
+    [Parameter] public RenderFragment? JsonPreview { get; set; }
+
+    /// <summary>
+    /// What the selected JSON entry or dictionary reads, last in its details; its element with the class virtual-detail-fill fills
+    /// the rest of the details column on a desktop. Nothing when null.
+    /// </summary>
+    [Parameter] public RenderFragment? JsonAnswer { get; set; }
 
     private VirtualEntryDraft? Selected => State?.SelectedEntry;
 

@@ -104,6 +104,21 @@
         min-height: 0;
         overflow-y: auto;
         padding-top: 4px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* The fields keep their height, MudBlazor lets an input control grow otherwise, and a last part with the class virtual-detail-fill, such as the answer of a source, takes the rest of the column; the column scrolls only when it is too short for the fields and the smallest height of that part. */
+    .virtual-editor ::deep .virtual-detail-fields {
+        flex: 1 0 auto;
+    }
+
+    .virtual-editor ::deep .virtual-detail-fields > * {
+        flex: 0 0 auto;
+    }
+
+    .virtual-editor ::deep .virtual-detail-fields > .virtual-detail-fill {
+        flex: 1 0 auto;
     }
 }
 

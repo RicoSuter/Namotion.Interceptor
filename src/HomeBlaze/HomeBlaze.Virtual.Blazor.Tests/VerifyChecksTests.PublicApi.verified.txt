@@ -25,7 +25,11 @@ namespace HomeBlaze.Virtual.Blazor
     {
         public VirtualEntriesEditor() { }
         [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment? JsonAnswer { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
         public Microsoft.AspNetCore.Components.RenderFragment? JsonFields { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment? JsonPreview { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]
         public Microsoft.AspNetCore.Components.RenderFragment? SourceDetail { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]

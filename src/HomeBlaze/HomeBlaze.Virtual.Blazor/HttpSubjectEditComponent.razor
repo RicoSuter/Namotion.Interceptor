@@ -6,7 +6,8 @@
 @if (_state is { } state)
 {
     <CascadingValue Value="state">
-        <VirtualEntriesEditor SourceList="@SourceList" SourceDetail="@SourceDetail" JsonFields="@JsonFields" />
+        <VirtualEntriesEditor SourceList="@SourceList" SourceDetail="@SourceDetail" JsonFields="@JsonFields"
+                              JsonPreview="@JsonPreview" JsonAnswer="@JsonAnswer" />
     </CascadingValue>
 }
 
@@ -120,7 +121,7 @@
                            OnClick="@(() => RemoveSource(source))" data-testid="http-source-delete">Delete</MudButton>
             </div>
             <div class="virtual-detail-body">
-                <MudStack Spacing="3" Class="http-source-fields" data-testid="http-source-detail">
+                <MudStack Spacing="3" Class="virtual-detail-fields" data-testid="http-source-detail">
                     @* An error takes the place of the helper text of its field, so the fields stay where they are as it comes and goes. *@
                     @{
                         var nameError = _state.GetErrorText(source, VirtualIssueField.Name);
@@ -141,7 +142,7 @@
                                   HelperText="An http or https address that answers JSON. A token in it is stored as plain text."
                                   Error="@(urlError is not null)" ErrorText="@urlError"
                                   ValueChanged="@((string? url) => SetUrl(source, url))" data-testid="http-source-url" />
-                    @AnswerView(source, fillsColumn: true)
+                    @AnswerView(source)
                 </MudStack>
             </div>
         }
@@ -153,8 +154,7 @@
         @if (_state?.SelectedEntry is { } entry)
         {
             var isDictionary = entry.Kind == VirtualEntryKind.Dictionary;
-            var dictionary = entry.IsItemEntry && !isDictionary ? entry.Parent : null;
-            var source = _draft!.ResolveSource(dictionary ?? entry);
+            var source = ResolveSource(entry, out var dictionary);
             var sourceError = _state.GetErrorText(entry, VirtualIssueField.Source);
             var queryError = _state.GetErrorText(entry, VirtualIssueField.Value);
             @if (dictionary is null)
@@ -162,7 +162,7 @@
                 <MudSelect T="HttpSourceDraft" Label="Source" Variant="Variant.Outlined" Value="@source" ToStringFunc="@(item => item?.Name)"
                            Error="@(sourceError is not null)" ErrorText="@sourceError"
                            ValueChanged="@((HttpSourceDraft? selected) => Edit(() => entry.Source = selected))" data-testid="http-json-source">
-                    @foreach (var item in _draft.Sources)
+                    @foreach (var item in _draft!.Sources)
                     {
                         <MudSelectItem T="HttpSourceDraft" Value="@item">@item.Name</MudSelectItem>
                     }
@@ -198,30 +198,40 @@
                     }
                 </MudSelect>
             }
-            @if (source is not null)
+        }
+    </text>;
+
+    // What the fields of the selected JSON entry or dictionary give for the answer fetched last: its value, its items or the error.
+    private RenderFragment JsonPreview => @<text>
+        @if (_state?.SelectedEntry is { } entry && ResolveSource(entry, out var dictionary) is { } source
+             && GetPreview(source, entry, dictionary) is { } preview)
+        {
+            @if (!preview.IsValue)
             {
-                @if (GetPreview(source, entry, dictionary) is { } preview)
-                {
-                    @if (!preview.IsValue)
-                    {
-                        <MudText Typo="Typo.body2" Color="Color.Error" data-testid="http-json-error">@preview.Text</MudText>
-                    }
-                    else if (isDictionary)
-                    {
-                        <MudText Typo="Typo.body2" data-testid="http-dictionary-preview">@preview.Text</MudText>
-                    }
-                    else
-                    {
-                        <MudText Typo="Typo.body2" data-testid="http-json-value">Value: @preview.Text</MudText>
-                    }
-                }
-                @AnswerView(source, fillsColumn: false)
+                <MudText Typo="Typo.body2" Color="Color.Error" data-testid="http-json-error">@preview.Text</MudText>
+            }
+            else if (entry.Kind == VirtualEntryKind.Dictionary)
+            {
+                <MudText Typo="Typo.body2" data-testid="http-dictionary-preview">@preview.Text</MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" data-testid="http-json-value">Value: @preview.Text</MudText>
             }
         }
     </text>;
 
-    // The answer fills the rest of the details column where it comes last, as on the Sources tab.
-    private RenderFragment AnswerView(HttpSourceDraft source, bool fillsColumn) => @<MudStack Spacing="1" Class="@(fillsColumn ? "http-answer-view" : null)">
+    // Fetch and the answer of the source that the selected JSON entry or dictionary reads, below a divider, last in its details.
+    private RenderFragment JsonAnswer => @<text>
+        @if (_state?.SelectedEntry is { } entry && ResolveSource(entry, out _) is { } source)
+        {
+            <MudDivider />
+            @AnswerView(source)
+        }
+    </text>;
+
+    // Fills the rest of the details column on a desktop, so it comes last there; see VirtualEntriesEditor.
+    private RenderFragment AnswerView(HttpSourceDraft source) => @<MudStack Spacing="1" Class="virtual-detail-fill">
         <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
             <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Download"
                        OnClick="@(() => FetchAsync(source))" data-testid="http-fetch">Fetch</MudButton>
@@ -243,9 +253,16 @@
         </div>
         @if (_answers.GetValueOrDefault(source) is { Error: null } answer)
         {
-            <pre class="@(fillsColumn ? "http-answer http-answer-fill" : "http-answer")" tabindex="0" role="region" aria-label="Answer of the source" data-testid="http-answer">@answer.DisplayText</pre>
+            <pre class="http-answer" tabindex="0" role="region" aria-label="Answer of the source" data-testid="http-answer">@answer.DisplayText</pre>
         }
     </MudStack>;
+
+    // The source that an entry reads: its own, or for an item entry of a dictionary, which is given, the source of the dictionary.
+    private HttpSourceDraft? ResolveSource(VirtualEntryDraft entry, out VirtualEntryDraft? dictionary)
+    {
+        dictionary = entry.IsItemEntry && entry.Kind != VirtualEntryKind.Dictionary ? entry.Parent : null;
+        return _draft!.ResolveSource(dictionary ?? entry);
+    }
 
     private void Edit(Action edit) => _state!.Edit(edit);
 
