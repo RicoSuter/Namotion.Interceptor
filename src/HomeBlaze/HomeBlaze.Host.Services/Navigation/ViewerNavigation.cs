@@ -15,7 +15,8 @@ namespace HomeBlaze.Host.Services.Navigation;
 /// permissions that allow everything.
 /// </summary>
 /// <remarks>
-/// Each call filters the whole tree, so a tab whose menu and top bar both call it filters twice for each build.
+/// Each call filters the whole tree, so a tab whose menu and top bar both call it filters twice for each build, and while
+/// builds fail also twice for each change of the structure, which the tab then follows itself.
 /// A component that shows the tree reads it in its render and renders again on <see cref="IUserPermissions.Changed"/>, as
 /// <c>PermissionsComponentBase</c> does. Changes of the graph render it again through component tracking.
 /// </remarks>
