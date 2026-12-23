@@ -488,6 +488,46 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
         Assert.Null(path);
     }
 
+    [Fact]
+    public void WhenASubjectIsNestedThousandsOfLevelsDeep_ThenItsPathIsFoundOnASmallStack()
+    {
+        // Arrange
+        const int depth = 5_000;
+        var root = new TestContainer(Context) { Name = "Root" };
+        RootManager.Root = root;
+
+        // Attached one level at a time, so that only the resolver runs deep.
+        var deepest = root;
+        for (var i = 0; i < depth; i++)
+        {
+            var child = new TestContainer(Context);
+            deepest.Child = child;
+            deepest = child;
+        }
+
+        string? path = null;
+        Exception? exception = null;
+
+        // Act
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                path = Resolver.GetPath(deepest, PathStyle.Canonical);
+            }
+            catch (Exception caught)
+            {
+                exception = caught;
+            }
+        }, maxStackSize: 256 * 1024);
+        thread.Start();
+        thread.Join();
+
+        // Assert
+        Assert.Null(exception);
+        Assert.Equal(string.Concat(Enumerable.Repeat("/Child", depth)), path);
+    }
+
     #endregion
 
     #region CanonicalToRoute conversion

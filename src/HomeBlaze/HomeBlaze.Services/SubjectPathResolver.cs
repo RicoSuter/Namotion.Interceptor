@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Diagnostics;
@@ -539,9 +540,10 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         // The subjects the search entered since it last found a path: those on the chain being built, so that a cycle ends
         // it, and those from which it found no chain, which a later chain skips. The subject itself is on every chain.
         var searched = new HashSet<IInterceptorSubject>(ReferenceEqualityComparer.Instance) { subject };
-        foreach (var parent in parents)
+        var chain = ArrayPool<ChainStep>.Shared.Rent(16);
+        for (var i = 0; i < parents.Length; i++)
         {
-            if (TryGetChainSegments(parent, depth: 0, searched, registry, root, recorder) is { } segments)
+            if (TryGetChainSegments(parents, i, ref chain, searched, registry, root, recorder) is { } segments)
             {
                 // The shallowest first, and a path after those as deep, so that they keep the order of the parents.
                 var path = string.Join(Separator, segments);
@@ -559,30 +561,107 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             }
         }
 
+        // Cleared, so that the pool does not keep the subjects alive.
+        ArrayPool<ChainStep>.Shared.Return(chain, clearArray: true);
         return paths.Count > 0 ? paths : Array.Empty<string>();
     }
 
     // Counts the separators, so that a key that contains the separator counts as deeper.
     private static int GetDepth(string path) => path.AsSpan().Count(Separator);
 
-    // Gets the segments of a path through the parent of a subject that is depth parents above the subject of the path, and a
-    // chain of its ancestors to the root, or null when there is no such chain.
+    // Searches depth first, in parent order, for a chain of ancestors through parents[index] that goes up to the root as
+    // ISubjectPathResolver.GetPaths states, and gets the segments of its path, or null when there is no such chain. The
+    // chain is kept in a buffer, not on the call stack, so that a deep graph does not overflow the stack.
     private static string[]? TryGetChainSegments(
-        SubjectPropertyParent parent,
-        int depth,
+        ImmutableArray<SubjectPropertyParent> parents,
+        int index,
+        ref ChainStep[] chain,
         HashSet<IInterceptorSubject> searched,
         ISubjectRegistry registry,
         IInterceptorSubject? root,
         ISubjectPathRecorder? recorder)
     {
-        recorder?.AddProperty(parent.Property.Reference);
-
-        var segments = TryGetAncestorChainSegments(parent.Property.Subject, depth + 1, searched, registry, root, recorder);
-        if (segments is not null)
+        chain[0] = new ChainStep(parents, end: index + 1) { Index = index };
+        var count = 1;
+        while (count > 0)
         {
-            // The parent nearest to the subject of the path is the last segment.
-            segments[^(depth + 1)] = FormatSegment(parent);
+            ref var step = ref chain[count - 1];
+            if (step.Index == step.End)
+            {
+                // No chain from this subject, which stays among the searched subjects: a chain from here to the root passes
+                // a subject on the chain below, which either reaches the root, ending the search, or finds no chain either.
+                // Without a root, a later chain through here follows the same first parents.
+                count--;
+                if (count > 0)
+                    chain[count - 1].Index++;
+
+                continue;
+            }
+
+            var parent = step.Parents[step.Index];
+            recorder?.AddProperty(parent.Property.Reference);
+
+            var subject = parent.Property.Subject;
+            if (subject == root)
+                return CreateSegments(chain.AsSpan(0, count));
+
+            if (!searched.Add(subject))
+            {
+                // A subject on the chain, or one from which no chain was found, may gain a parent that leads to the root,
+                // through a property that is not on the route, and without a root, a subject above it may become the root.
+                recorder?.MarkUnbounded();
+                step.Index++;
+                continue;
+            }
+
+            var registered = registry.TryGetRegisteredSubject(subject);
+            if (registered == null)
+            {
+                recorder?.MarkUnbounded();
+                step.Index++;
+                continue;
+            }
+
+            // Read once: a detach between two reads gives a parent and then none.
+            var subjectParents = registered.Parents;
+
+            // A subject without parents gains a first one through a property that is not on the route.
+            if (subjectParents.Length == 0)
+            {
+                recorder?.MarkUnbounded();
+                if (root == null)
+                    return CreateSegments(chain.AsSpan(0, count));
+
+                step.Index++;
+                continue;
+            }
+
+            if (count == chain.Length)
+                Grow(ref chain);
+
+            // A gained parent is the last one, so it changes no chain through an earlier parent, and a chain that does not
+            // reach the root has marked the route unbounded.
+            chain[count++] = new ChainStep(subjectParents, end: root == null ? 1 : subjectParents.Length);
         }
+
+        return null;
+    }
+
+    private static void Grow(ref ChainStep[] chain)
+    {
+        var larger = ArrayPool<ChainStep>.Shared.Rent(chain.Length * 2);
+        chain.CopyTo(larger, 0);
+        ArrayPool<ChainStep>.Shared.Return(chain, clearArray: true);
+        chain = larger;
+    }
+
+    // The empty first segment gives the leading separator, and the parent nearest to the subject of the path is the last.
+    private static string[] CreateSegments(ReadOnlySpan<ChainStep> chain)
+    {
+        var segments = new string[chain.Length + 1];
+        segments[0] = string.Empty;
+        for (var i = 0; i < chain.Length; i++)
+            segments[^(i + 1)] = FormatSegment(chain[i].Parents[chain[i].Index]);
 
         return segments;
     }
@@ -600,66 +679,15 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             : $"{parent.Property.Name}[{index}]";
     }
 
-    // Gets the segments of a path whose chain goes from the subject, which is depth parents above the subject of the path,
-    // up as ISubjectPathResolver.GetPaths states, with the segments below the subject left to fill in, or null when there is
-    // no such chain.
-    private static string[]? TryGetAncestorChainSegments(
-        IInterceptorSubject subject,
-        int depth,
-        HashSet<IInterceptorSubject> searched,
-        ISubjectRegistry registry,
-        IInterceptorSubject? root,
-        ISubjectPathRecorder? recorder)
+    // A subject on the chain being built, or the subject of the path below it: its parents, the one the chain goes through,
+    // and the end of those the search tries.
+    private struct ChainStep(ImmutableArray<SubjectPropertyParent> parents, int end)
     {
-        if (subject == root)
-            return CreateSegments(depth);
+        public readonly ImmutableArray<SubjectPropertyParent> Parents = parents;
 
-        if (!searched.Add(subject))
-        {
-            // A subject on the chain, or one from which no chain was found, may gain a parent that leads to the root,
-            // through a property that is not on the route, and without a root, a subject above it may become the root.
-            recorder?.MarkUnbounded();
-            return null;
-        }
+        public readonly int End = end;
 
-        var registered = registry.TryGetRegisteredSubject(subject);
-        if (registered == null)
-        {
-            recorder?.MarkUnbounded();
-            return null;
-        }
-
-        // Read once: a detach between two reads gives a parent and then none.
-        var parents = registered.Parents;
-
-        // A subject without parents gains a first one through a property that is not on the route.
-        if (parents.Length == 0)
-        {
-            recorder?.MarkUnbounded();
-            return root == null ? CreateSegments(depth) : null;
-        }
-
-        // A gained parent is the last one, so it changes no chain through an earlier parent, and a chain that does not reach
-        // the root has marked the route unbounded.
-        var parentCount = root == null ? 1 : parents.Length;
-        for (var i = 0; i < parentCount; i++)
-        {
-            if (TryGetChainSegments(parents[i], depth, searched, registry, root, recorder) is { } segments)
-                return segments;
-        }
-
-        // Stays among the searched subjects: a chain from here to the root passes a subject on the chain below, which either
-        // reaches the root, ending the search, or finds no chain either. Without a root, a later chain through here follows
-        // the same first parents.
-        return null;
-    }
-
-    // The empty first segment gives the leading separator.
-    private static string[] CreateSegments(int depth)
-    {
-        var segments = new string[depth + 1];
-        segments[0] = string.Empty;
-        return segments;
+        public int Index;
     }
 
     // The route of a cached result, replayed in the order it was recorded: the parent step of the subject of GetPaths,
