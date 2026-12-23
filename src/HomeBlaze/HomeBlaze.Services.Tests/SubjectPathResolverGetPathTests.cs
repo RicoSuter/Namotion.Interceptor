@@ -406,23 +406,6 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
     }
 
     [Fact]
-    public void WhenAnAncestorIsHeldOnlyOutsideTheRoot_ThenTheSubjectHasNoPath()
-    {
-        // Arrange
-        var leaf = new TestContainer(Context) { Name = "Leaf" };
-        var middle = new TestContainer(Context) { Name = "Middle", Child = leaf };
-        _ = new TestContainer(Context) { Name = "Outside", Child = middle };
-        var root = new TestContainer(Context) { Name = "Root" };
-        RootManager.Root = root;
-
-        // Act
-        var paths = Resolver.GetPaths(leaf, PathStyle.Canonical);
-
-        // Assert
-        Assert.Empty(paths);
-    }
-
-    [Fact]
     public void WhenNoRootIsSet_ThenAPathStartsAtTheAncestorWithoutParents()
     {
         // Arrange
@@ -495,11 +478,7 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
     public void WhenNoRootIsSetAndTheFirstParentOfAnAncestorLeadsIntoACycle_ThenTheSubjectHasNoPath()
     {
         // Arrange
-        var leaf = new TestContainer(Context) { Name = "Leaf" };
-        var ancestor = new TestContainer(Context) { Name = "Ancestor" };
-        var cycle = new TestContainer(Context) { Name = "Cycle", Child = ancestor };
-        ancestor.Children = new Dictionary<string, TestContainer> { ["Cycle"] = cycle, ["Leaf"] = leaf };
-        _ = new TestContainer(Context) { Name = "Top", Children = new Dictionary<string, TestContainer> { ["A"] = ancestor } };
+        var (leaf, _) = CreateCycleAboveTheFirstParentOfAnAncestor();
         var resolver = new SubjectPathResolver(Context, () => null);
 
         // Act

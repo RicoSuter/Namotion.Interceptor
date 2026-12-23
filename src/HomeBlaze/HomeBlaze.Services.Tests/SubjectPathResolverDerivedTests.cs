@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Services.Tests.Models;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Derived;
 using Namotion.Interceptor.Tracking.Recorder;
 
@@ -139,19 +140,14 @@ public class SubjectPathResolverDerivedTests : SubjectPathResolverTestBase
         Assert.Equal("/", watcher.LastResult);
     }
 
-    // Without a root, the leaf has no path because the first parent of its ancestor leads into a cycle; the root that is
-    // assigned later holds the ancestor through a property that is not on the route.
+    // The root assigned later holds the ancestor through a property that is not on the route.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void WhenTheRootIsAssignedAboveAnAncestorWhoseFirstParentLeadsIntoACycle_ThenGetPathIsComputedAgain(bool isServedFromCache)
     {
         // Arrange
-        var leaf = new TestContainer(Context) { Name = "Leaf" };
-        var ancestor = new TestContainer(Context) { Name = "Ancestor" };
-        var cycle = new TestContainer(Context) { Name = "Cycle", Child = ancestor };
-        ancestor.Children = new Dictionary<string, TestContainer> { ["Cycle"] = cycle, ["Leaf"] = leaf };
-        var top = new TestContainer(Context) { Name = "Top", Children = new Dictionary<string, TestContainer> { ["A"] = ancestor } };
+        var (leaf, top) = CreateCycleAboveTheFirstParentOfAnAncestor();
         var watcher = CreateWatcher(() => Resolver.GetPath(leaf, PathStyle.Canonical), isServedFromCache);
         Assert.Null(watcher.LastResult);
 
@@ -161,6 +157,39 @@ public class SubjectPathResolverDerivedTests : SubjectPathResolverTestBase
 
         // Assert
         Assert.Equal("/Children[A]/Children[Leaf]", watcher.LastResult);
+    }
+
+    // A property that is not intercepted is guarded only by the paths version, which the miss has to record before it
+    // reads the value: the write between the read and the end of the resolution changes no property on the route.
+    [Fact]
+    public async Task WhenAPropertyThatIsNotInterceptedChangesWhileAMissReadsIt_ThenTheDerivedPropertyIsComputedAgain()
+    {
+        // Arrange
+        var first = new TestContainer(Context) { Name = "First" };
+        var second = new TestContainer(Context) { Name = "Second" };
+        var root = new TestContainerWithPausingPlainProperty(Context) { Plain = first };
+        RootManager.Root = root;
+        var path = "/Plain";
+        var watcher = CreateWatcher(() => Resolver.ResolveSubject(path, PathStyle.Canonical), isServedFromCache: false);
+        Assert.Same(first, watcher.LastResult);
+
+        var read = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        root.PauseNextRead(read, resume.Task);
+
+        // A path not resolved before, so that the evaluation misses the cache.
+        path = "/Plain/";
+        var evaluation = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => watcher.Trigger++);
+        await read.Task;
+
+        // Act
+        root.Plain = second;
+        _ = new TestContainerWithItemList(Context) { Items = [new TestContainer(Context)] };
+        resume.SetResult();
+        await evaluation;
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => ReferenceEquals(watcher.LastResult, second));
     }
 
     [Fact]

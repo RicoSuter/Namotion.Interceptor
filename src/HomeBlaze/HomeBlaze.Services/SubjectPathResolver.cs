@@ -44,7 +44,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
 
     // In a context of its own, so that a change of the version tells only the components that read it and not the
     // observers of the graph's changes, such as connectors and the history. A derived getter depends on the route of
-    // its resolutions instead, see ReadPathsVersion.
+    // its resolutions instead, see GetResolutionRecorder.
     private readonly SubjectPathsVersion _pathsVersion = new(InterceptorSubjectContext.Create()
         .WithEqualityCheck()
         .WithPropertyChangeSubscriptions()
@@ -105,7 +105,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         ISubjectPathRecorder? recorder)
     {
         var root = _getRoot();
-        recorder = ReadPathsVersion(recorder);
+        recorder = GetResolutionRecorder(recorder);
 
         if (string.IsNullOrEmpty(path))
         {
@@ -141,40 +141,25 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             var isCached = _resolveCache.TryGetValue(key, out var cached) && (recorder is null || cached.Route is not null);
 
             // For a derived getter, replayed before the version is compared: a change that the comparison misses then
-            // changes what the getter recorded, which computes it again. On a mismatch the walk records its route as well,
-            // which only adds dependencies; another recorder is told the route of the result only.
+            // changes what the getter recorded, which computes it again. On a mismatch the walk tells the getter its route
+            // as it goes, which only adds dependencies; another recorder is told the route of the result only.
             var isDerived = ReferenceEquals(recorder, _derivedRouteRecorder);
             if (isCached && isDerived)
                 cached.Route!.Replay(_derivedRouteRecorder);
 
             var version = GetStructureVersion(registry);
-            if (isCached && cached.Version == version)
+            if (!isCached || cached.Version != version)
             {
-                if (recorder is not null && !isDerived)
-                    cached.Route!.Replay(recorder);
-
-                return cached.Subject;
+                var buffer = recorder is null ? null : RouteBuffer.Take(isDerived ? _derivedRouteRecorder : null);
+                var resolved = ResolveInternal(registry, root, path[1..], style, buffer);
+                cached = (version, resolved, buffer?.Release(cached.Route));
+                _resolveCache[key] = cached;
             }
 
-            IInterceptorSubject? resolved;
-            RecordedRoute? route = null;
-            if (recorder is null)
-            {
-                resolved = ResolveInternal(registry, root, path[1..], style, null);
-            }
-            else
-            {
-                var buffer = RouteBuffer.Take();
-                resolved = ResolveInternal(registry, root, path[1..], style, buffer);
-                route = buffer.ToRoute(cached.Route);
-                RouteBuffer.Return(buffer);
-            }
+            if (recorder is not null && !isDerived)
+                cached.Route!.Replay(recorder);
 
-            _resolveCache[key] = (version, resolved, route);
-            if (recorder is not null)
-                route!.Replay(recorder);
-
-            return resolved;
+            return cached.Subject;
         }
 
         // Explicit relative: ./...
@@ -259,7 +244,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         PathStyle style,
         ISubjectPathRecorder? recorder)
     {
-        recorder = ReadPathsVersion(recorder);
+        recorder = GetResolutionRecorder(recorder);
         var root = _getRoot();
         var registry = Registry;
         var isCached = _canonicalPathsCache.TryGetValue(subject, out var cached) && (recorder is null || cached.Route is not null);
@@ -270,25 +255,15 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             cached.Route!.Replay(_derivedRouteRecorder);
 
         var version = GetStructureVersion(registry);
-        var isCurrent = isCached && cached.Version == version;
-        if (!isCurrent)
+        if (!isCached || cached.Version != version)
         {
-            if (recorder is null)
-            {
-                cached = (version, ComputeCanonicalPaths(subject, root, registry, null), null);
-            }
-            else
-            {
-                var buffer = RouteBuffer.Take();
-                var paths = ComputeCanonicalPaths(subject, root, registry, buffer);
-                cached = (version, paths, buffer.ToRoute(cached.Route));
-                RouteBuffer.Return(buffer);
-            }
-
+            var buffer = recorder is null ? null : RouteBuffer.Take(isDerived ? _derivedRouteRecorder : null);
+            var paths = ComputeCanonicalPaths(subject, root, registry, buffer);
+            cached = (version, paths, buffer?.Release(cached.Route));
             _canonicalPathsCache[subject] = cached;
         }
 
-        if (recorder is not null && !(isCurrent && isDerived))
+        if (recorder is not null && !isDerived)
             cached.Route!.Replay(recorder);
 
         var canonicalPaths = cached.Paths;
@@ -356,7 +331,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
     // graph. Every other caller reads the version: an absolute path is cached, the root is not a property and a parent
     // is found in the registry, so a resolution may read no property of the graph, and this read is what a caller that
     // tracks its reads, such as a component, depends on.
-    private ISubjectPathRecorder? ReadPathsVersion(ISubjectPathRecorder? recorder)
+    private ISubjectPathRecorder? GetResolutionRecorder(ISubjectPathRecorder? recorder)
     {
         if (recorder is null && PropertyAccessObservation.ReadObserver is not null)
             return _derivedRouteRecorder;
@@ -568,7 +543,14 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         {
             if (TryGetChainSegments(parent, depth: 0, searched, registry, root, recorder) is { } segments)
             {
-                paths.Add(string.Join(Separator, segments));
+                // The shallowest first, and a path after those as deep, so that they keep the order of the parents.
+                var path = string.Join(Separator, segments);
+                var depth = GetDepth(path);
+                var index = paths.Count;
+                while (index > 0 && GetDepth(paths[index - 1]) > depth)
+                    index--;
+
+                paths.Insert(index, path);
 
                 // A subject from which no chain was found may reach the root through a subject on this chain, which the
                 // chain of another parent does not pass.
@@ -577,26 +559,11 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             }
         }
 
-        if (paths.Count > 1)
-        {
-            // Order by path depth (number of '/' separators) so the shallowest path is first.
-            // OrderBy is a documented stable sort: keys are computed once per element, and equal
-            // keys preserve insertion order so paths at the same depth stay deterministic.
-            paths = paths
-                .OrderBy(static path =>
-                {
-                    var depth = 0;
-                    foreach (var ch in path)
-                    {
-                        if (ch == Separator) depth++;
-                    }
-                    return depth;
-                })
-                .ToList();
-        }
-
         return paths.Count > 0 ? paths : Array.Empty<string>();
     }
+
+    // Counts separators rather than segments: a key may contain the separator.
+    private static int GetDepth(string path) => path.AsSpan().Count(Separator);
 
     // Gets the segments of a path through the parent of a subject that is depth parents above the subject of the path, and a
     // chain of its ancestors to the root, or null when there is no such chain.
@@ -625,9 +592,9 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         if (parent.Index == null)
             return parent.Property.Name;
 
-        // InlinePaths: just the key (dots are fine with / separator)
+        // InlinePaths: just the key
         var index = PathExtensions.FormatPathIndex(parent.Index);
-        return InlinePathsAttribute.IsInlinePathsProperty(parent.Property.Subject.GetType(), parent.Property.Name)
+        return parent.Property.IsInlinePathsProperty
             ? index
             // Regular collection/dict: PropertyName[index]
             : $"{parent.Property.Name}[{index}]";
@@ -741,7 +708,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         public void MarkUnbounded() => _ = pathsVersion.Value;
     }
 
-    // Records the route of a cache miss, reused by the thread that takes it until it returns it, so that a route equal to
+    // Records the route of a cache miss, reused by the thread that takes it until it releases it, so that a route equal to
     // the one of the entry before allocates nothing.
     private sealed class RouteBuffer : ISubjectPathRecorder
     {
@@ -749,39 +716,56 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         private static RouteBuffer? _free;
 
         private readonly List<PropertyReference> _properties = [];
+        private ISubjectPathRecorder? _forward;
         private IInterceptorSubject? _parentStepSubject;
         private ImmutableArray<SubjectPropertyParent> _parentStepParents;
         private bool _isUnbounded;
 
-        public static RouteBuffer Take()
+        // Each step is also told to forward while the walk takes it, before the walk reads what the step depends on: a
+        // derived getter records a dependency before it is read, which a replay after the walk would not.
+        public static RouteBuffer Take(ISubjectPathRecorder? forward)
         {
             var buffer = _free ?? new RouteBuffer();
             _free = null;
+            buffer._forward = forward;
             return buffer;
         }
 
-        public static void Return(RouteBuffer buffer)
+        // Returns the route and frees the buffer for the next miss of this thread.
+        public RecordedRoute Release(RecordedRoute? previous)
         {
-            buffer._properties.Clear();
-            buffer._parentStepSubject = null;
-            buffer._parentStepParents = default;
-            buffer._isUnbounded = false;
-            _free = buffer;
+            var route = ToRoute(previous);
+            _properties.Clear();
+            _forward = null;
+            _parentStepSubject = null;
+            _parentStepParents = default;
+            _isUnbounded = false;
+            _free = this;
+            return route;
         }
 
-        public void AddProperty(PropertyReference property) => _properties.Add(property);
+        public void AddProperty(PropertyReference property)
+        {
+            _forward?.AddProperty(property);
+            _properties.Add(property);
+        }
 
         public void AddParentStep(IInterceptorSubject subject, ImmutableArray<SubjectPropertyParent> parents)
         {
             // Only GetPaths records into a cached route, and it records one step; a second one would be lost here.
             Debug.Assert(_parentStepSubject is null, "A cached route keeps one parent step.");
+            _forward?.AddParentStep(subject, parents);
             _parentStepSubject = subject;
             _parentStepParents = parents;
         }
 
-        public void MarkUnbounded() => _isUnbounded = true;
+        public void MarkUnbounded()
+        {
+            _forward?.MarkUnbounded();
+            _isUnbounded = true;
+        }
 
-        public RecordedRoute ToRoute(RecordedRoute? previous)
+        private RecordedRoute ToRoute(RecordedRoute? previous)
         {
             if (previous is not null &&
                 previous.IsUnbounded == _isUnbounded &&

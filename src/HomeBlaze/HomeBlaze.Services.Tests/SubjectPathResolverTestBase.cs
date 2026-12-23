@@ -72,4 +72,16 @@ public abstract class SubjectPathResolverTestBase
         shared.Child = leaf;
         return (shared, leaf, intermediate, root);
     }
+
+    // Without a root, the leaf has no path: the first parent of its ancestor is in a cycle with it. The top, which is not
+    // the root, holds the ancestor as its second parent, so that a root set to the top gives the leaf a path.
+    protected (TestContainer Leaf, TestContainer Top) CreateCycleAboveTheFirstParentOfAnAncestor()
+    {
+        var leaf = new TestContainer(Context) { Name = "Leaf" };
+        var ancestor = new TestContainer(Context) { Name = "Ancestor" };
+        var cycle = new TestContainer(Context) { Name = "Cycle", Child = ancestor };
+        ancestor.Children = new Dictionary<string, TestContainer> { ["Cycle"] = cycle, ["Leaf"] = leaf };
+        var top = new TestContainer(Context) { Name = "Top", Children = new Dictionary<string, TestContainer> { ["A"] = ancestor } };
+        return (leaf, top);
+    }
 }
