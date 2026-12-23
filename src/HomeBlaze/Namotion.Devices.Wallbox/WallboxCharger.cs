@@ -280,6 +280,8 @@ public partial class WallboxCharger : BackgroundService,
     // The highest limit that a charger accepts while it does not report its maximum.
     private const int FallbackMaximumChargingCurrentLimit = 32;
 
+    private const string NotConnectedMessage = "The charger is not connected.";
+
     internal const string SerialNumberChangeMessage =
         "The serial number of a charger cannot change once its first request has started; add another charger instead.";
 
@@ -361,14 +363,14 @@ public partial class WallboxCharger : BackgroundService,
     // Reads the status after the command, without waiting until it is applied. Awaited with ConfigureAwait(false) (see the class comment).
     private async Task SendCommandAsync(Func<WallboxClient, string, Task> send, CancellationToken cancellationToken)
     {
-        ThrowIfNotAnswered();
+        ThrowIfTakesNoCommands();
         await RunRequestAsync(async () =>
         {
             ThrowIfNotAnswered();
             var serialNumber = TakeSerialNumber();
 
             // Not refused while IsConnected is false: it stays false until the next successful poll, also when the cloud is reachable again.
-            var client = _client ?? throw new InvalidOperationException("The charger is not connected.");
+            var client = _client ?? throw new InvalidOperationException(NotConnectedMessage);
             try
             {
                 await send(client, serialNumber);
@@ -391,6 +393,16 @@ public partial class WallboxCharger : BackgroundService,
         }, cancellationToken).ConfigureAwait(false);
 
         _ = Task.Run(_stateWrites.Drain, CancellationToken.None);
+    }
+
+    // On the thread of the caller. A command checks again under the request lock.
+    private void ThrowIfTakesNoCommands()
+    {
+        ThrowIfNotAnswered();
+        if (_client is null)
+        {
+            throw new InvalidOperationException(NotConnectedMessage);
+        }
     }
 
     // On the thread of the caller, and again under the request lock.
@@ -491,6 +503,7 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Lock")]
     public async Task ToggleChargePortLockAsync(CancellationToken cancellationToken)
     {
+        ThrowIfTakesNoCommands();
         if (ChargerStatus == WallboxChargerStatus.Paused)
             await ResumeChargingAsync(cancellationToken).ConfigureAwait(false);
         else
@@ -501,6 +514,9 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Lock")]
     public async Task LockChargePortAsync(CancellationToken cancellationToken)
     {
+        // Also where it sends nothing, so that it does not succeed while the charger takes no commands.
+        ThrowIfTakesNoCommands();
+
         // Resume charging to re-engage the connector latch
         if (ChargerStatus == WallboxChargerStatus.Paused)
             await ResumeChargingAsync(cancellationToken).ConfigureAwait(false);
@@ -510,6 +526,8 @@ public partial class WallboxCharger : BackgroundService,
     [Category("Lock")]
     public async Task UnlockChargePortAsync(CancellationToken cancellationToken)
     {
+        ThrowIfTakesNoCommands();
+
         // The Type 2 connector latch disengages when the session is paused.
         // If actively charging, we pause to release the latch. If idle but plugged in
         // (e.g., WaitingForCarDemand), we resume first to start a session, which can

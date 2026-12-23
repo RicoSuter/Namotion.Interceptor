@@ -56,6 +56,43 @@ public class WallboxChargerCommandFailureTests
     }
 
     [Theory]
+    [InlineData("toggle-port")]
+    [InlineData("lock-port")]
+    [InlineData("unlock-port")]
+    public async Task WhenAChargePortOperationRunsBeforeTheFirstAnswer_ThenItThrowsInvalidOperationAndSendsNothing(string command)
+    {
+        // Arrange
+        var (charger, handler) = TestCharger.Create(Status);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => TestCharger.SendAsync(charger, command, CancellationToken.None));
+        Assert.Contains($"{TestCharger.SerialNumber} has not answered yet", exception.Message);
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public async Task WhenTheServiceHasStopped_ThenLockingTheChargePortThrowsInvalidOperationAndSendsNothing()
+    {
+        // Arrange: while the vehicle charges, locking the charge port would send nothing anyway.
+        var (charger, handler) = TestCharger.Create(Status);
+        using var service = charger;
+        charger.Email = "user@example.com";
+        charger.Password = "password";
+        charger.PollingInterval = TimeSpan.FromHours(1);
+        await charger.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.Status == ServiceStatus.Running && charger.IsConnected);
+        await charger.StopAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.Status == ServiceStatus.Stopped);
+        var requestCount = handler.Requests.Count;
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => charger.LockChargePortAsync(CancellationToken.None));
+        Assert.Equal("The charger is not connected.", exception.Message);
+        Assert.Equal(requestCount, handler.Requests.Count);
+    }
+
+    [Theory]
     [InlineData("{}")]
     [InlineData("<html></html>")]
     [InlineData("""{"data":{"attributes":{"token":"test-token","ttl":"soon"}}}""")]
