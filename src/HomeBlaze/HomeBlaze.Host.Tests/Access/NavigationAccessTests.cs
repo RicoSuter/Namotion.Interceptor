@@ -170,6 +170,21 @@ public sealed class NavigationAccessTests : BrowserTestContext
     private void AddToRoot(string key, IInterceptorSubject subject) =>
         _graph.Storage.Children = new Dictionary<string, IInterceptorSubject>(_graph.Storage.Children) { [key] = subject };
 
+    // Changes are rendered in the order they were made, so a component that follows the structure renders this change
+    // only once every earlier change is rendered, and together with any other component that follows the structure.
+    private async Task ChangeStructureAndWaitForRendersAsync(string key, IInterceptorSubject subject)
+    {
+        var resolver = _graph.Services.GetRequiredService<SubjectPathResolver>();
+        var renderedVersion = -1L;
+        var listener = Render<PathsChangeListener>(parameters => parameters.Add(
+            component => component.OnPathsChanged, () => Volatile.Write(ref renderedVersion, resolver.PathsVersion)));
+        AddToRoot(key, subject);
+
+        // Polled: the listener is told in its OnAfterRender, which runs after bUnit has checked a wait for that render.
+        await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref renderedVersion) == resolver.PathsVersion);
+        await listener.InvokeAsync(() => { });
+    }
+
     // The viewer reads everything but what is below /Archive, decided from the graph as in the application.
     private AuthorizationService UseRoleWithoutArchive()
     {
@@ -320,7 +335,7 @@ public sealed class NavigationAccessTests : BrowserTestContext
     }
 
     [Fact]
-    public void WhenAPageBecomesUnreadableBetweenTwoFailingBuilds_ThenTheMenuOfAnOpenTabDropsItWithoutAnotherBuild()
+    public async Task WhenAPageBecomesUnreadableBetweenTwoFailingBuilds_ThenTheMenuOfAnOpenTabDropsItWithoutAnotherBuild()
     {
         // Arrange
         using var service = UseRoleWithoutArchive();
@@ -331,11 +346,10 @@ public sealed class NavigationAccessTests : BrowserTestContext
             ["Failing"] = failing, ["open.md"] = _open, ["secret.md"] = _secret
         };
         var menu = RenderMenu();
-        var renderCount = menu.RenderCount;
         failing.IsFailing = true;
         AddToRoot("Added", new NavigationAccessFolder { Children = new() { ["open.md"] = _open } });
         AdvanceToNextBuild(timeProvider);
-        menu.WaitForAssertion(() => Assert.True(menu.RenderCount > renderCount));
+        await ChangeStructureAndWaitForRendersAsync("Unrelated", new NavigationAccessHiddenHolder());
         Assert.Contains("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal);
         var orderReadCount = failing.OrderReadCount;
 
@@ -343,7 +357,7 @@ public sealed class NavigationAccessTests : BrowserTestContext
         AddToRoot("Archive", new NavigationAccessHiddenHolder { Content = _secret });
 
         // Assert
-        menu.WaitForAssertion(() => Assert.DoesNotContain("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal));
+        await menu.WaitForAssertionAsync(() => Assert.DoesNotContain("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal));
         Assert.Contains("open.md", ShownTextAndAttributes(menu), StringComparison.Ordinal);
         Assert.DoesNotContain("Added", ShownTextAndAttributes(menu), StringComparison.Ordinal);
         Assert.Equal(orderReadCount, failing.OrderReadCount);
@@ -361,26 +375,19 @@ public sealed class NavigationAccessTests : BrowserTestContext
             ["Failing"] = failing, ["open.md"] = _open, ["secret.md"] = _secret
         };
         var menu = RenderMenu();
-        var renderCount = menu.RenderCount;
         failing.IsFailing = true;
         AddToRoot("Added", new NavigationAccessFolder { Children = new() { ["open.md"] = _open } });
         AdvanceToNextBuild(timeProvider);
-        await menu.WaitForAssertionAsync(() => Assert.True(menu.RenderCount > renderCount));
+        await ChangeStructureAndWaitForRendersAsync("Unrelated", new NavigationAccessHiddenHolder());
         failing.IsFailing = false;
         timeProvider.Advance(TimeSpan.FromMinutes(1));
         await menu.WaitForAssertionAsync(() => Assert.Contains("Added", ShownTextAndAttributes(menu), StringComparison.Ordinal));
 
-        // Renders on every structure change, together with every other component that follows the structure.
-        var structureChangeCount = 0;
-        Render<PathsChangeListener>(parameters => parameters.Add(component => component.OnPathsChanged, () => structureChangeCount++));
-        structureChangeCount = 0;
-        renderCount = menu.RenderCount;
+        await ChangeStructureAndWaitForRendersAsync("Unrelated", new NavigationAccessHiddenHolder { Content = _open });
+        var renderCount = menu.RenderCount;
 
         // Act
-        AddToRoot("Archive", new NavigationAccessHiddenHolder { Content = _secret });
-        // Polled: the listener counts in its OnAfterRender, which runs after bUnit has checked a wait for that render.
-        await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref structureChangeCount) != 0);
-        await menu.InvokeAsync(() => { });
+        await ChangeStructureAndWaitForRendersAsync("Archive", new NavigationAccessHiddenHolder { Content = _secret });
 
         // Assert
         Assert.Equal(renderCount, menu.RenderCount);
