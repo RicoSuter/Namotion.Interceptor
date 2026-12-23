@@ -1859,6 +1859,8 @@ namespace HomeBlaze.Components.Inputs
     {
         public ExpressionField() { }
         [Microsoft.AspNetCore.Components.Parameter]
+        public string? ErrorText { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
         public System.Collections.Immutable.ImmutableArray<string> Fields { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]
         public System.Func<string, System.Collections.Immutable.ImmutableArray<string>>? Hints { get; set; }

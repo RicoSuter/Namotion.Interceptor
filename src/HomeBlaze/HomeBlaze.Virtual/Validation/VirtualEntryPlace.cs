@@ -10,5 +10,11 @@ internal enum VirtualEntryPlace
     Nested,
 
     /// <summary>An attribute of a property.</summary>
-    Attribute
+    Attribute,
+
+    /// <summary>An entry of the children of a dictionary.</summary>
+    Item,
+
+    /// <summary>An attribute of an entry of the children of a dictionary.</summary>
+    ItemAttribute
 }
