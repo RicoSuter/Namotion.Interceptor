@@ -569,9 +569,9 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
     // Counts the separators, so that a key that contains the separator counts as deeper.
     private static int GetDepth(string path) => path.AsSpan().Count(Separator);
 
-    // Searches depth first, in parent order, for a chain of ancestors through parents[index] that goes up to the root as
-    // ISubjectPathResolver.GetPaths states, and gets the segments of its path, or null when there is no such chain. The
-    // chain is kept in a buffer, not on the call stack, so that a deep graph does not overflow the stack.
+    // Searches depth first, in parent order, for a chain of ancestors through parents[index] as ISubjectPathResolver.GetPaths
+    // states, and gets the segments of its path, or null when there is no such chain. The chain is kept in a buffer rather
+    // than on the call stack, so that a deep graph does not overflow the stack.
     private static string[]? TryGetChainSegments(
         ImmutableArray<SubjectPropertyParent> parents,
         int index,
@@ -581,24 +581,21 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         IInterceptorSubject? root,
         ISubjectPathRecorder? recorder)
     {
-        chain[0] = new ChainStep(parents, end: index + 1) { Index = index };
+        chain[0] = new ChainStep(parents, end: index + 1) { Next = index };
         var count = 1;
         while (count > 0)
         {
             ref var step = ref chain[count - 1];
-            if (step.Index == step.End)
+            if (step.Next == step.End)
             {
                 // No chain from this subject, which stays among the searched subjects: a chain from here to the root passes
                 // a subject on the chain below, which either reaches the root, ending the search, or finds no chain either.
                 // Without a root, a later chain through here follows the same first parents.
                 count--;
-                if (count > 0)
-                    chain[count - 1].Index++;
-
                 continue;
             }
 
-            var parent = step.Parents[step.Index];
+            var parent = step.Parents[step.Next++];
             recorder?.AddProperty(parent.Property.Reference);
 
             var subject = parent.Property.Subject;
@@ -610,7 +607,6 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
                 // A subject on the chain, or one from which no chain was found, may gain a parent that leads to the root,
                 // through a property that is not on the route, and without a root, a subject above it may become the root.
                 recorder?.MarkUnbounded();
-                step.Index++;
                 continue;
             }
 
@@ -618,7 +614,6 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             if (registered == null)
             {
                 recorder?.MarkUnbounded();
-                step.Index++;
                 continue;
             }
 
@@ -632,10 +627,10 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
                 if (root == null)
                     return CreateSegments(chain.AsSpan(0, count));
 
-                step.Index++;
                 continue;
             }
 
+            // Moves the chain to another buffer: step refers to the returned one.
             if (count == chain.Length)
                 Grow(ref chain);
 
@@ -661,7 +656,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         var segments = new string[chain.Length + 1];
         segments[0] = string.Empty;
         for (var i = 0; i < chain.Length; i++)
-            segments[^(i + 1)] = FormatSegment(chain[i].Parents[chain[i].Index]);
+            segments[^(i + 1)] = FormatSegment(chain[i].Parents[chain[i].Next - 1]);
 
         return segments;
     }
@@ -679,15 +674,15 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             : $"{parent.Property.Name}[{index}]";
     }
 
-    // A subject on the chain being built, or the subject of the path below it: its parents, the one the chain goes through,
-    // and the end of those the search tries.
+    // The parents of a subject on the chain, the subject of the path first: the search tries those from Next to End, and
+    // the chain goes through the one before Next.
     private struct ChainStep(ImmutableArray<SubjectPropertyParent> parents, int end)
     {
         public readonly ImmutableArray<SubjectPropertyParent> Parents = parents;
 
         public readonly int End = end;
 
-        public int Index;
+        public int Next;
     }
 
     // The route of a cached result, replayed in the order it was recorded: the parent step of the subject of GetPaths,

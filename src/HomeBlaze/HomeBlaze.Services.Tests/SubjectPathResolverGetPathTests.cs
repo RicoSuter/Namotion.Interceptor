@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services.Tests.Models;
+using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Services.Tests;
 
@@ -488,13 +489,18 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
         Assert.Null(path);
     }
 
-    [Fact]
-    public void WhenASubjectIsNestedThousandsOfLevelsDeep_ThenItsPathIsFoundOnASmallStack()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenASubjectIsNestedThousandsOfLevelsDeep_ThenItsPathIsFoundOnASmallStack(bool hasRoot)
     {
         // Arrange
         const int depth = 5_000;
         var root = new TestContainer(Context) { Name = "Root" };
         RootManager.Root = root;
+
+        // Without a root, the path starts at the ancestor without parents, which is the same subject.
+        var resolver = hasRoot ? Resolver : new SubjectPathResolver(Context, () => null);
 
         // Attached one level at a time, so that only the resolver runs deep.
         var deepest = root;
@@ -513,17 +519,18 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
         {
             try
             {
-                path = Resolver.GetPath(deepest, PathStyle.Canonical);
+                path = resolver.GetPath(deepest, PathStyle.Canonical);
             }
             catch (Exception caught)
             {
                 exception = caught;
             }
-        }, maxStackSize: 256 * 1024);
+        }, maxStackSize: 256 * 1024) { IsBackground = true };
         thread.Start();
-        thread.Join();
+        var hasFinished = thread.Join(TestTimeouts.Default);
 
         // Assert
+        Assert.True(hasFinished);
         Assert.Null(exception);
         Assert.Equal(string.Concat(Enumerable.Repeat("/Child", depth)), path);
     }
