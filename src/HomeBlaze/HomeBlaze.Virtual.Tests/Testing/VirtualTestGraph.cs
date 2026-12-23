@@ -1,6 +1,8 @@
 using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
 using HomeBlaze.Virtual.Model;
+using HomeBlaze.Virtual.Runtime;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor;
@@ -33,10 +35,26 @@ internal sealed class VirtualTestGraph
     public SubjectPathResolver Resolver { get; }
 
     // Later than the samples a real history store records during the test, which get the time of the system.
-    public FakeTimeProvider TimeProvider { get; } = new(DateTimeOffset.UtcNow.AddMinutes(1));
+    public RecordingTimeProvider TimeProvider { get; } = new(DateTimeOffset.UtcNow.AddMinutes(1));
 
     public VirtualSubject CreateVirtualSubject(IReadOnlyDictionary<string, VirtualProperty> properties) =>
         new(Resolver, NullLogger<VirtualSubject>.Instance, TimeProvider) { Properties = properties };
+
+    public HttpSubject CreateHttpSubject(
+        TestHttpHandler handler,
+        IReadOnlyDictionary<string, HttpSource>? sources,
+        IReadOnlyDictionary<string, VirtualProperty>? properties,
+        ILogger<HttpSubject>? logger = null)
+    {
+        var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        return new HttpSubject(client, Resolver, logger ?? NullLogger<HttpSubject>.Instance, TimeProvider) { Sources = sources, Properties = properties };
+    }
+
+    /// <summary>Reads the value of the property at the path, which has to resolve.</summary>
+    public object? Read(string path) => VirtualExpression.ResolveProperty(Resolver, path, Root)!.GetValue();
+
+    /// <summary>Reads the value of the property at the path; null also while the path does not resolve.</summary>
+    public object? TryRead(string path) => VirtualExpression.ResolveProperty(Resolver, path, Root)?.GetValue();
 
     /// <summary>Attaches the subject under <c>/name</c>, replacing the subject that had the name.</summary>
     public void Add(string name, IInterceptorSubject subject) =>

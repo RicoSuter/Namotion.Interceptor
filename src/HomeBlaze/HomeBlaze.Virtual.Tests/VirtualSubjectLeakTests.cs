@@ -5,8 +5,10 @@ using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Derived;
+using static HomeBlaze.Virtual.Tests.Testing.TestHttpPolling;
 
 namespace HomeBlaze.Virtual.Tests;
 
@@ -97,5 +99,43 @@ public class VirtualSubjectLeakTests
         Assert.Equal(usedByOfOneSubject, usedByAfterReplacing);
         Assert.Equal(0, CountUsedBy(meter));
         Assert.DoesNotContain(references, reference => reference.IsAlive);
+    }
+
+    // Not inlined, so that no local of the caller keeps the subject alive.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference AddHttpSubject(VirtualTestGraph graph, TestHttpHandler handler)
+    {
+        var entries = CreateEntries(0);
+        entries["Channels"] = new VirtualProperty { Json = "$.channels", Source = "Modem", DataType = VirtualDataType.Number };
+        var subject = graph.CreateHttpSubject(handler, new Dictionary<string, HttpSource> { ["Modem"] = new() { Url = ModemUrl } }, entries);
+        graph.Add("Device", subject);
+        return new WeakReference(subject);
+    }
+
+    [Fact]
+    public async Task WhenAnHttpSubjectIsRemovedDuringARequest_ThenItIsCollectedAfterTheRequestEnds()
+    {
+        // Arrange
+        var graph = new VirtualTestGraph();
+        var meter = new TestMeter { Power = 100 };
+        graph.Add("Meter", meter);
+        var handler = new TestHttpHandler();
+        var answer = handler.Hold(ModemUrl, ignoreCancellation: true);
+        var reference = AddHttpSubject(graph, handler);
+        await AsyncTestHelpers.WaitUntilAsync(() => handler.GetRequestCount(ModemUrl) == 1);
+
+        // Act
+        graph.Remove("Device");
+        answer.SetResult(new HttpResponseMessage { Content = new StringContent("""{"channels":57}""") });
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            return !reference.IsAlive;
+        }, message: "The removed HTTP subject was not collected");
+        Assert.Equal(0, CountUsedBy(meter));
     }
 }
