@@ -4,6 +4,7 @@ using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services.Tests.Models;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Derived;
 using Namotion.Interceptor.Tracking.Recorder;
 
@@ -228,6 +229,68 @@ public class SubjectPathResolverDerivedTests : SubjectPathResolverTestBase
 
         // Assert
         Assert.Equal("/", watcher.LastResult);
+    }
+
+    // The root assigned later holds the ancestor through a property that is not on the route.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenTheRootIsAssignedAboveAnAncestorWhoseFirstParentLeadsIntoACycle_ThenGetPathIsComputedAgain(bool isServedFromCache)
+    {
+        // Arrange
+        var (leaf, top) = CreateCycleAboveTheFirstParentOfAnAncestor();
+        var watcher = CreateWatcher(() => Resolver.GetPath(leaf, PathStyle.Canonical), isServedFromCache);
+        Assert.Null(watcher.LastResult);
+
+        // Act
+        RootManager.Root = top;
+        _ = new TestContainerWithItemList(Context) { Items = [new TestContainer(Context)] };
+
+        // Assert
+        Assert.Equal("/Children[A]/Children[Leaf]", watcher.LastResult);
+    }
+
+    // A property that is not intercepted is guarded only by the paths version, which the miss has to record before it
+    // reads the value: the write between the read and the end of the resolution changes no property on the route. The
+    // first evaluation resolves the root, which depends on nothing, so that no earlier evaluation recorded the version.
+    [Fact]
+    public async Task WhenAPropertyThatIsNotInterceptedChangesWhileAMissReadsIt_ThenTheDerivedPropertyIsComputedAgain()
+    {
+        // Arrange
+        var first = new TestContainer(Context) { Name = "First" };
+        var second = new TestContainer(Context) { Name = "Second" };
+        var root = new TestContainerWithPausingPlainProperty(Context) { Plain = first };
+        RootManager.Root = root;
+        var path = "/";
+        var watcher = CreateWatcher(() => Resolver.ResolveSubject(path, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted), isServedFromCache: false);
+        Assert.Same(root, watcher.LastResult);
+
+        var read = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        root.PauseNextRead(read, resume.Task);
+
+        path = "/Plain";
+        var evaluation = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => watcher.Trigger++);
+        try
+        {
+            await Task.WhenAny(read.Task, evaluation).WaitAsync(TestTimeouts.Default);
+            Assert.True(read.Task.IsCompleted, "The evaluation did not read the property.");
+
+            // Act
+            root.Plain = second;
+
+            // A structure change elsewhere, which changes the paths version.
+            _ = new TestContainerWithItemList(Context) { Items = [new TestContainer(Context)] };
+        }
+        finally
+        {
+            resume.TrySetResult();
+        }
+
+        await evaluation.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => ReferenceEquals(watcher.LastResult, second));
     }
 
     [Fact]

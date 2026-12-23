@@ -18,12 +18,12 @@
             @if (_notesHtml is not null)
             {
                 @* Only the HTML of IMetadataNotesFormat.ToHtml, which renders notes that pass the rules of pages. *@
-                <div class="metadata-notes" data-testid="metadata-notes">@((MarkupString)_notesHtml)</div>
+                <div data-testid="metadata-notes"><CompactMarkdown>@((MarkupString)_notesHtml)</CompactMarkdown></div>
             }
             else
             {
                 @* Notes that break the rules, such as after an edit of the file by hand, are shown as text. *@
-                <div class="metadata-notes" style="white-space: pre-wrap;" data-testid="metadata-notes">@_notes</div>
+                <div style="white-space: pre-wrap;" data-testid="metadata-notes">@_notes</div>
             }
         }
         @if (_links.Length > 0 || _tags.Length > 0)

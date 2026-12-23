@@ -15,7 +15,7 @@
         break;
     case AgentTimelineEntryKind.Assistant:
         <div class="py-2 my-2" style="max-width: min(100%, 56rem);" data-testid="agent-reply">
-            <AgentMarkdown>@_html</AgentMarkdown>
+            <CompactMarkdown Class="mud-typography-body1">@_html</CompactMarkdown>
             <AgentToolCalls Calls="Entry.ToolCalls" />
         </div>
         break;
@@ -35,7 +35,7 @@
                 <MudText Typo="Typo.subtitle2">Background run</MudText>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">@TimeZone.Format(Entry.Timestamp) · @AgentTriggerLabels.Format(Entry.Trigger)</MudText>
             </MudStack>
-            <AgentMarkdown>@(_showsFullAnswer ? _fullAnswerHtml : _html)</AgentMarkdown>
+            <CompactMarkdown Class="mud-typography-body1">@(_showsFullAnswer ? _fullAnswerHtml : _html)</CompactMarkdown>
             @if (Entry.FinalText is not null)
             {
                 <MudButton Variant="Variant.Text" Size="Size.Small" Class="mt-1" OnClick="ToggleFullAnswer"
