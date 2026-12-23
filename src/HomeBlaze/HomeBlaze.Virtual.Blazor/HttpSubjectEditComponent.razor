@@ -1,0 +1,489 @@
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(HttpSubject))]
+@implements ISubjectEditComponent
+@implements IDisposable
+@inject SubjectPathResolver PathResolver
+
+@if (_state is { } state)
+{
+    <CascadingValue Value="state">
+        <VirtualEntriesEditor SourceList="@SourceList" SourceDetail="@SourceDetail" JsonFields="@JsonFields" JsonPreview="@JsonPreview" />
+    </CascadingValue>
+}
+
+@code {
+    private const string NoAggregateText = "None";
+    private static readonly string DefaultIntervalText = HttpSource.DefaultInterval.TotalSeconds.ToString(CultureInfo.InvariantCulture);
+    private static readonly string IntervalHelperText = $"Empty for {DefaultIntervalText} seconds.";
+
+    private readonly Dictionary<HttpSourceDraft, HttpSourceAnswer> _answers = [];
+    private readonly Dictionary<HttpSourceDraft, CancellationTokenSource> _fetches = [];
+    private (HttpSourceAnswer Answer, VirtualEntryDraft Entry, string Text)? _fetchStatus;
+    private VirtualEditorState? _state;
+
+    // The preview shown last, so that a render without a change does not run the query again.
+    private Preview? _preview;
+    private HttpSubjectDraft? _draft;
+
+    [Parameter] public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter] public bool IsCreating { get; set; }
+
+    /// <summary>Reads a source once; <see cref="HttpSourcePreview.FetchAsync"/> unless a test replaces it.</summary>
+    internal Func<HttpSource, CancellationToken, Task<HttpSourceAnswer>> Fetch { get; set; } = HttpSourcePreview.FetchAsync;
+
+    public event Action<bool>? IsValidChanged;
+
+    public event Action<bool>? IsDirtyChanged;
+
+    public string PreferredDialogSize => "Large";
+
+    public bool IsDirty => _state?.IsDirty == true;
+
+    public bool IsValid => _state?.IsValid == true;
+
+    protected override void OnInitialized()
+    {
+        if (Subject is HttpSubject subject)
+        {
+            _draft = HttpSubjectDraft.From(subject);
+            _state = new VirtualEditorState(subject, "HTTP subject", _draft.Entries, PathResolver, _draft)
+            {
+                SelectedSource = _draft.Sources.FirstOrDefault()
+            };
+            _state.IsValidChanged += isValid => IsValidChanged?.Invoke(isValid);
+            _state.IsDirtyChanged += isDirty => IsDirtyChanged?.Invoke(isDirty);
+        }
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Subject is HttpSubject subject && _state is { } state)
+        {
+            state.Save(() => _draft!.ApplyTo(subject), StateHasChanged);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+        foreach (var fetch in _fetches.Values)
+        {
+            fetch.Cancel();
+        }
+
+        _fetches.Clear();
+    }
+
+    // The list column of VirtualEntriesEditor, whose styles lay it out.
+    private RenderFragment SourceList => @<div class="virtual-list-stack">
+        <MudPaper Outlined="true" Class="pa-1 virtual-list-box">
+            @if (_draft!.Sources.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="pa-3" Align="Align.Center">No sources yet. Add a URL that answers JSON.</MudText>
+            }
+            else
+            {
+                <MudList T="HttpSourceDraft" Dense="true" SelectionMode="SelectionMode.SingleSelection"
+                         SelectedValue="@_state!.SelectedSource" SelectedValueChanged="SelectSource">
+                    @foreach (var source in _draft.Sources)
+                    {
+                        @* The issue itself shows at its field in the details and in the list of problems. *@
+                        <MudListItem T="HttpSourceDraft" Value="@source" Icon="@Icons.Material.Filled.Http"
+                                     IconColor="@(_state.SourceIssues.ContainsKey(source) ? Color.Error : Color.Default)" data-testid="@($"http-source-{source.Name}")">
+                            <div class="http-source-item">
+                                <div class="http-source-text">
+                                    <MudText Typo="Typo.body2">@source.Name</MudText>
+                                    <div class="http-source-url"><MudText Typo="Typo.caption">@source.Url</MudText></div>
+                                </div>
+                                <div class="http-source-interval"><MudText Typo="Typo.caption">@GetIntervalText(source)</MudText></div>
+                            </div>
+                        </MudListItem>
+                    }
+                </MudList>
+            }
+        </MudPaper>
+        <div class="virtual-list-actions d-flex flex-wrap gap-2 mt-2">
+            <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="AddSource" data-testid="http-add-source">Source</MudButton>
+        </div>
+    </div>;
+
+    // The header and the body of the details column of VirtualEntriesEditor, whose styles lay them out.
+    private RenderFragment SourceDetail => @<text>
+        @if (_state?.SelectedSource is { } source)
+        {
+            <div class="virtual-detail-header" data-testid="http-source-header">
+                <div class="virtual-detail-heading">
+                    <MudText Typo="Typo.subtitle1" data-testid="http-source-title">@VirtualEntriesEditor.GetNameText(source.Name)</MudText>
+                    <MudText Typo="Typo.caption" Class="d-block" data-testid="http-source-kind">Source</MudText>
+                </div>
+                <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
+                           OnClick="@(() => RemoveSource(source))" data-testid="http-source-delete">Delete</MudButton>
+            </div>
+            <div class="virtual-detail-body">
+                <MudStack Spacing="3" Class="virtual-detail-fields">
+                    @* An error takes the place of the helper text of its field, so the fields stay where they are as it comes and goes. *@
+                    @{
+                        var nameError = _state.GetErrorText(source, VirtualIssueField.Name);
+                        var urlError = _state.GetErrorText(source, VirtualIssueField.Url);
+                        var intervalError = _state.GetErrorText(source, VirtualIssueField.Interval);
+                    }
+                    @* Name and interval share a row, so that the answer below keeps room in a short window. *@
+                    <div class="http-source-row">
+                        <MudTextField T="string" Label="Name" Variant="Variant.Outlined" Value="@source.Name" Immediate="true"
+                                      HelperText="JSON properties name the source they read." Error="@(nameError is not null)" ErrorText="@nameError"
+                                      ValueChanged="@((string? name) => Edit(() => source.Name = name ?? string.Empty))" data-testid="http-source-name" />
+                        <MudNumericField T="decimal?" Label="Interval in seconds" Variant="Variant.Outlined" Value="@source.IntervalSeconds" Immediate="true"
+                                         Placeholder="@DefaultIntervalText" HelperText="@IntervalHelperText" Error="@(intervalError is not null)" ErrorText="@intervalError"
+                                         HideSpinButtons="true" ValueChanged="@((decimal? seconds) => Edit(() => source.IntervalSeconds = seconds))"
+                                         data-testid="http-source-interval" />
+                    </div>
+                    <MudTextField T="string" Label="URL" Variant="Variant.Outlined" Value="@source.Url" Immediate="true" Placeholder="http://device.local/status"
+                                  HelperText="An http or https address that answers JSON. A token in it is stored as plain text."
+                                  Error="@(urlError is not null)" ErrorText="@urlError"
+                                  ValueChanged="@((string? url) => SetUrl(source, url))" data-testid="http-source-url" />
+                    @AnswerView(source)
+                </MudStack>
+            </div>
+        }
+    </text>;
+
+    // The fields of a JSON entry; of a dictionary, which has a key and no aggregate; or of an item entry of a dictionary,
+    // which queries an item of the answer of the source of its dictionary and so has no source of its own.
+    private RenderFragment JsonFields => @<text>
+        @if (_state?.SelectedEntry is { } entry)
+        {
+            var isDictionary = entry.Kind == VirtualEntryKind.Dictionary;
+            var source = ResolveSource(entry, out var dictionary);
+            var sourceError = _state.GetErrorText(entry, VirtualIssueField.Source);
+            var queryError = _state.GetErrorText(entry, VirtualIssueField.Value);
+            @if (dictionary is null)
+            {
+                <MudSelect T="HttpSourceDraft" Label="Source" Variant="Variant.Outlined" Value="@source" ToStringFunc="@(item => item?.Name)"
+                           Error="@(sourceError is not null)" ErrorText="@sourceError"
+                           ValueChanged="@((HttpSourceDraft? selected) => Edit(() => entry.Source = selected))" data-testid="http-json-source">
+                    @foreach (var item in _draft!.Sources)
+                    {
+                        <MudSelectItem T="HttpSourceDraft" Value="@item">@item.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            <MudTextField T="string" Label="Query" Variant="Variant.Outlined" Value="@entry.Json" Immediate="true"
+                          Error="@(queryError is not null)" ErrorText="@queryError"
+                          ValueChanged="@((string? query) => Edit(() => entry.Json = query))" data-testid="http-json-query" />
+            <MudText Typo="Typo.caption">
+                A <MudLink Href="https://www.rfc-editor.org/rfc/rfc9535" Target="_blank" rel="noopener noreferrer" Typo="Typo.caption">JSONPath</MudLink>
+                @GetQueryText(entry)
+            </MudText>
+            @if (isDictionary)
+            {
+                var keyError = _state.GetErrorText(entry, VirtualIssueField.Key);
+                <MudTextField T="string" Label="Key" Variant="Variant.Outlined" Value="@entry.Key" Immediate="true"
+                              Error="@(keyError is not null)" ErrorText="@keyError"
+                              HelperText="A JSONPath query on one item, where $ is the item, that selects its key, such as $.channelId. Each key names the subject of its item."
+                              ValueChanged="@((string? key) => Edit(() => entry.Key = key))" data-testid="http-dictionary-key" />
+            }
+            else
+            {
+                var aggregateError = _state.GetErrorText(entry, VirtualIssueField.Aggregate);
+                <MudSelect T="VirtualAggregate?" Label="Aggregate" Variant="Variant.Outlined" Value="@entry.Aggregate"
+                           Error="@(aggregateError is not null)" ErrorText="@aggregateError"
+                           ToStringFunc="@(aggregate => aggregate?.ToString() ?? NoAggregateText)"
+                           HelperText="Combines the values that the query selects. None when it selects at most one value."
+                           ValueChanged="@((VirtualAggregate? aggregate) => Edit(() => entry.Aggregate = aggregate))" data-testid="virtual-aggregate">
+                    <MudSelectItem T="VirtualAggregate?" Value="@((VirtualAggregate?)null)">@NoAggregateText</MudSelectItem>
+                    @foreach (var aggregate in Enum.GetValues<VirtualAggregate>())
+                    {
+                        <MudSelectItem T="VirtualAggregate?" Value="@aggregate">@aggregate</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+        }
+    </text>;
+
+    // The line below the fields of the selected JSON entry or dictionary: what they give for the answer fetched last, with a
+    // button to fetch again, or Fetch in place of the value before the first answer. It fetches the source of the entry, or of
+    // its dictionary for an item entry; the Sources tab shows the same answer.
+    private RenderFragment JsonPreview => @<text>
+        @if (_state?.SelectedEntry is { } entry)
+        {
+            var source = ResolveSource(entry, out var dictionary);
+            var line = GetValueLine(source, entry, dictionary);
+            var testId = (line.Kind, entry.Kind) switch
+            {
+                (ValueLineKind.Error, _) => "http-json-error",
+                (_, VirtualEntryKind.Dictionary) => "http-dictionary-preview",
+                _ => "http-json-value"
+            };
+            <div class="http-value-line">
+                @* Announces the line as it was when the answer arrived, such as the value or a failed fetch, but not each change while typing. *@
+                <span class="http-fetch-status" aria-live="polite" data-testid="http-fetch-status">@GetFetchStatus(source, entry, line)</span>
+                <div class="http-value-text">
+                    <MudText Typo="Typo.body2" Color="@(line.Kind == ValueLineKind.Error ? Color.Error : Color.Default)"
+                             Class="@(line.Kind == ValueLineKind.Pending ? "mud-text-secondary" : null)" data-testid="@testId">@line.Text</MudText>
+                </div>
+                @if (source is not null)
+                {
+                    @if (_fetches.ContainsKey(source))
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="Reading the source" />
+                    }
+                    else if (_answers.ContainsKey(source))
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" aria-label="Fetch again"
+                                       OnClick="@(() => FetchAsync(source))" data-testid="http-fetch-again" />
+                    }
+                    else
+                    {
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Download"
+                                   aria-label="@($"Fetch the answer of {VirtualEntriesEditor.GetNameText(source.Name)}")"
+                                   OnClick="@(() => FetchAsync(source))" data-testid="http-fetch">Fetch</MudButton>
+                    }
+                }
+            </div>
+        }
+    </text>;
+
+    // Fills the rest of the details column on a desktop, so it comes last there; see VirtualEntriesEditor.
+    private RenderFragment AnswerView(HttpSourceDraft source) => @<MudStack Spacing="1" Class="virtual-detail-fill">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Download"
+                       OnClick="@(() => FetchAsync(source))" data-testid="http-fetch">Fetch</MudButton>
+            @if (_fetches.ContainsKey(source))
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="Reading the source" />
+            }
+            else if (!_answers.ContainsKey(source))
+            {
+                <MudText Typo="Typo.caption">Reads the URL once and shows its answer.</MudText>
+            }
+        </MudStack>
+        @* Present before an answer arrives, so that a screen reader announces a failed read. *@
+        <div aria-live="polite">
+            @if (_answers.GetValueOrDefault(source)?.Error is { } error)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error" data-testid="http-fetch-error">@error</MudText>
+            }
+        </div>
+        @if (_answers.GetValueOrDefault(source) is { Error: null } answer)
+        {
+            <pre class="http-answer" tabindex="0" role="region" aria-label="Answer of the source" data-testid="http-answer">@answer.DisplayText</pre>
+        }
+    </MudStack>;
+
+    // The source that an entry reads: its own, or for an item entry of a dictionary, which is given, the source of the dictionary.
+    private HttpSourceDraft? ResolveSource(VirtualEntryDraft entry, out VirtualEntryDraft? dictionary)
+    {
+        dictionary = entry.IsItemEntry && entry.Kind != VirtualEntryKind.Dictionary ? entry.Parent : null;
+        return _draft!.ResolveSource(dictionary ?? entry);
+    }
+
+    private void Edit(Action edit) => _state!.Edit(edit);
+
+    private void AddSource() => Edit(() => _state!.SelectedSource = _draft!.AddSource());
+
+    private void SelectSource(HttpSourceDraft? source)
+    {
+        if (source is not null)
+        {
+            _state!.SelectedSource = source;
+        }
+    }
+
+    private void RemoveSource(HttpSourceDraft source)
+    {
+        DropAnswer(source);
+        Edit(() =>
+        {
+            _draft!.RemoveSource(source);
+            _state!.SelectedSource = _draft.Sources.FirstOrDefault();
+        });
+    }
+
+    // An answer belongs to the URL it was read from.
+    private void SetUrl(HttpSourceDraft source, string? url)
+    {
+        if (url != source.Url)
+        {
+            DropAnswer(source);
+            Edit(() => source.Url = url);
+        }
+    }
+
+    // A second fetch of the same source cancels the first, whose answer is then not kept.
+    private async Task FetchAsync(HttpSourceDraft source)
+    {
+        DropAnswer(source);
+        using var fetch = new CancellationTokenSource();
+        _fetches[source] = fetch;
+        try
+        {
+            var answer = await Fetch(source.ToSource(), fetch.Token);
+            if (IsCurrent(source, fetch))
+            {
+                _answers[source] = answer;
+            }
+        }
+        catch (OperationCanceledException) when (fetch.IsCancellationRequested)
+        {
+            // Fetched again, the URL changed, the source was removed or the editor was closed.
+        }
+        finally
+        {
+            if (IsCurrent(source, fetch))
+            {
+                _fetches.Remove(source);
+            }
+        }
+    }
+
+    private bool IsCurrent(HttpSourceDraft source, CancellationTokenSource fetch) =>
+        _fetches.TryGetValue(source, out var current) && ReferenceEquals(current, fetch);
+
+    private void DropAnswer(HttpSourceDraft source)
+    {
+        _answers.Remove(source);
+        if (_fetches.Remove(source, out var fetch))
+        {
+            fetch.Cancel();
+        }
+    }
+
+    // The line of the selected entry as it was when the answer of its source arrived; empty while there is no answer, so
+    // that the next answer is announced even when its text is the same.
+    private string GetFetchStatus(HttpSourceDraft? source, VirtualEntryDraft entry, ValueLine line)
+    {
+        var answer = source is null || _fetches.ContainsKey(source) ? null : _answers.GetValueOrDefault(source);
+        if (answer is null)
+        {
+            _fetchStatus = null;
+            return string.Empty;
+        }
+
+        if (_fetchStatus is not { } status || !ReferenceEquals(status.Answer, answer) || !ReferenceEquals(status.Entry, entry))
+        {
+            _fetchStatus = status = (answer, entry, line.Text);
+        }
+
+        return status.Text;
+    }
+
+    // The text of the line below the fields of a JSON entry or a dictionary; only the label while the line shows Fetch or the
+    // progress of a fetch in place of the value. The dictionary of an item entry is given, as its query and key find the item.
+    private ValueLine GetValueLine(HttpSourceDraft? source, VirtualEntryDraft entry, VirtualEntryDraft? dictionary)
+    {
+        var label = entry.Kind == VirtualEntryKind.Dictionary ? "Items" : "Value";
+        if (source is null)
+        {
+            return dictionary is null
+                ? new ValueLine(ValueLineKind.Pending, $"{label}: choose a source first")
+                : new ValueLine(ValueLineKind.Pending, $"{label}: choose a source for {VirtualEntriesEditor.GetNameText(dictionary.Name)} first");
+        }
+
+        if (_fetches.ContainsKey(source) || !_answers.TryGetValue(source, out var answer))
+        {
+            return new ValueLine(ValueLineKind.Pending, $"{label}:");
+        }
+
+        if (answer.Error is { } error)
+        {
+            return new ValueLine(ValueLineKind.Error, $"Fetch failed: {error}");
+        }
+
+        if (GetMissingText(entry, dictionary) is { } missing)
+        {
+            return new ValueLine(ValueLineKind.Pending, $"{label}: {missing}");
+        }
+
+        var query = GetPreviewQuery(entry, dictionary);
+        if (_preview is not { } preview || !ReferenceEquals(preview.Answer, answer) || preview.Query != query)
+        {
+            var isValue = Evaluate(answer, query, out var text);
+            var line = (isValue, entry.Kind) switch
+            {
+                (false, _) => new ValueLine(ValueLineKind.Error, text),
+                (_, VirtualEntryKind.Dictionary) => new ValueLine(ValueLineKind.Value, text),
+                _ => new ValueLine(ValueLineKind.Value, $"Value: {text}")
+            };
+            _preview = preview = new Preview(answer, query, line);
+        }
+
+        return preview.Line;
+    }
+
+    // What the line waits for before it can show a value, such as the query; null when the query, the key and the data
+    // type that a preview needs are there.
+    private static string? GetMissingText(VirtualEntryDraft entry, VirtualEntryDraft? dictionary)
+    {
+        if (string.IsNullOrWhiteSpace(entry.Json))
+        {
+            return "enter a query";
+        }
+
+        if (entry.Kind == VirtualEntryKind.Dictionary)
+        {
+            return string.IsNullOrWhiteSpace(entry.Key) ? "enter a key" : null;
+        }
+
+        if (entry.DataType is null)
+        {
+            return "choose a data type";
+        }
+
+        return dictionary is not null && (string.IsNullOrWhiteSpace(dictionary.Json) || string.IsNullOrWhiteSpace(dictionary.Key))
+            ? $"enter the query and the key of {VirtualEntriesEditor.GetNameText(dictionary.Name)}"
+            : null;
+    }
+
+    // Called once GetMissingText has found nothing missing.
+    private static PreviewQuery GetPreviewQuery(VirtualEntryDraft entry, VirtualEntryDraft? dictionary) => entry.Kind switch
+    {
+        VirtualEntryKind.Dictionary => new PreviewQuery(entry.Json!, entry.Key, null, null, null),
+        _ when dictionary is null => new PreviewQuery(entry.Json!, null, null, entry.Aggregate, entry.DataType),
+        _ => new PreviewQuery(dictionary.Json!, dictionary.Key, entry.Json, entry.Aggregate, entry.DataType)
+    };
+
+    private static bool Evaluate(HttpSourceAnswer answer, PreviewQuery query, out string text) => query switch
+    {
+        { Key: null, DataType: { } dataType } => HttpSourcePreview.TryEvaluate(answer, query.Query, query.Aggregate, dataType, out text),
+        { Key: { } key, ItemQuery: { } itemQuery, DataType: { } dataType } =>
+            HttpSourcePreview.TryEvaluateItem(answer, query.Query, key, itemQuery, query.Aggregate, dataType, out text),
+        _ => HttpSourcePreview.TryEvaluateDictionary(answer, query.Query, query.Key!, out text)
+    };
+
+    private static string GetQueryText(VirtualEntryDraft entry)
+    {
+        if (entry.Kind == VirtualEntryKind.Dictionary)
+        {
+            return "query on the answer of the source that selects the items, such as $.channels[*].";
+        }
+
+        return entry.IsItemEntry
+            ? "query on one item of the dictionary, where $ is the item, such as $.snr."
+            : "query on the answer of the source, such as $.meter.power or $.channels[*].power with an aggregate.";
+    }
+
+    private static string GetIntervalText(HttpSourceDraft source) =>
+        $"every {source.IntervalSeconds?.ToString("0.###", CultureInfo.InvariantCulture) ?? DefaultIntervalText} s";
+
+    // What a preview evaluates: a query with its aggregate and data type; a dictionary query with its key; or an item
+    // query with its aggregate and data type on the first item of a dictionary.
+    private sealed record PreviewQuery(string Query, string? Key, string? ItemQuery, VirtualAggregate? Aggregate, VirtualDataType? DataType);
+
+    // What a query gives for an answer: the line with the value or the items, or with the error.
+    private sealed record Preview(HttpSourceAnswer Answer, PreviewQuery Query, ValueLine Line);
+
+    private enum ValueLineKind
+    {
+        // What the fields give, such as "Value: 57".
+        Value,
+
+        // Why there is no value yet, such as "Value: enter a query", or the label before Fetch.
+        Pending,
+
+        // Why there is no value, such as an invalid query or a failed fetch.
+        Error
+    }
+
+    private readonly record struct ValueLine(ValueLineKind Kind, string Text);
+}

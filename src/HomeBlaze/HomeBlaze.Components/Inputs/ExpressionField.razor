@@ -88,7 +88,7 @@
         </MudStack>
         <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="AddRowAsync" data-testid="@_testIds.AddRow">Condition</MudButton>
     }
-    @if (_preview.Error is { } error)
+    @if ((_preview.Error ?? ErrorText) is { } error)
     {
         <MudText Typo="Typo.caption" Color="Color.Error" data-testid="@_testIds.Error">@error</MudText>
     }
@@ -129,6 +129,12 @@
 
     /// <summary>Gets the error of an expression that is not empty, or null when it is valid.</summary>
     [Parameter] public Func<string, string?>? Validate { get; set; }
+
+    /// <summary>
+    /// An error of the host, such as an expression that reads itself, shown in place of the error of the field while the
+    /// field finds none; null for none.
+    /// </summary>
+    [Parameter] public string? ErrorText { get; set; }
 
     /// <summary>
     /// Prepares an expression or a path for evaluation: returns a function that evaluates it with the current values each

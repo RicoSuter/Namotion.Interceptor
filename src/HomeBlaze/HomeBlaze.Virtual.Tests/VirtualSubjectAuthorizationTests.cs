@@ -7,6 +7,7 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Testing;
+using static HomeBlaze.Virtual.Tests.Testing.TestHttpPolling;
 
 namespace HomeBlaze.Virtual.Tests;
 
@@ -126,6 +127,59 @@ public class VirtualSubjectAuthorizationTests
 
         // Assert
         Assert.Equal(7m, meter.Power);
+    }
+
+    private static void AddHttpSubject(VirtualTestGraph graph)
+    {
+        AddAlice(graph);
+        graph.Add("Agent", new TestAgent());
+        graph.Add("Hidden", new TestHiddenSubject { Value = 3m });
+        var handler = new TestHttpHandler();
+        handler.Answer(ModemUrl, """{"channels":[{"id":1}]}""");
+        var mail = new VirtualProperty { Expression = "/Alice/Email ?? 'missing'", DataType = VirtualDataType.Text };
+        var entries = new Dictionary<string, VirtualProperty>
+        {
+            ["Mail"] = mail,
+            ["Note"] = new() { Path = "/Agent/Note", DataType = VirtualDataType.Text },
+            ["Mirror"] = new() { Path = "/Hidden/Value", DataType = VirtualDataType.Text },
+            ["Channels"] = new() { Json = "$.channels[*]", Source = "Modem", Key = "$.id", Items = new Dictionary<string, VirtualProperty> { ["Mail"] = mail } }
+        };
+        graph.Add("Device", graph.CreateHttpSubject(handler, new Dictionary<string, HttpSource> { ["Modem"] = new() { Url = ModemUrl } }, entries));
+    }
+
+    [Theory]
+    [InlineData("/Device/Mail")]
+    [InlineData("/Device/Channels[1]/Mail")]
+    public async Task WhenExpressionOfHttpSubjectReadsEmailOfUser_ThenValueIsMissing(string path)
+    {
+        // Arrange
+        var graph = new VirtualTestGraph();
+
+        // Act
+        AddHttpSubject(graph);
+        await AsyncTestHelpers.WaitUntilAsync(() => graph.TryRead(path) is not null);
+
+        // Assert
+        Assert.Equal("missing", graph.Read(path));
+    }
+
+    [Theory]
+    [InlineData("Note", "leads to no readable property")]
+    [InlineData("Mirror", "belongs to access control")]
+    public void WhenBindingOfHttpSubjectWritesProtectedTarget_ThenWriteThrows(string name, string message)
+    {
+        // Arrange
+        var graph = new VirtualTestGraph();
+        AddHttpSubject(graph);
+        var property = graph.Root.Children["Device"].TryGetRegisteredSubject()!.TryGetProperty(name)!;
+
+        // Act
+        var exception = Assert.Throws<InvalidOperationException>(() => property.SetValue("5"));
+
+        // Assert
+        Assert.Contains(message, exception.Message);
+        Assert.Equal("private", Assert.IsType<TestAgent>(graph.Root.Children["Agent"]).Note);
+        Assert.Equal(3m, Assert.IsType<TestHiddenSubject>(graph.Root.Children["Hidden"]).Value);
     }
 
     [Fact]
