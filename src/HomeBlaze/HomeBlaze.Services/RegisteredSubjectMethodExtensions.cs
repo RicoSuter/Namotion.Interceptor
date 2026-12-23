@@ -111,11 +111,11 @@ public static class RegisteredSubjectMethodExtensions
 
     /// <summary>
     /// Gets why the operation or query that the method property holds is not enabled: the value of its
-    /// <see cref="KnownAttributes.DisabledReason"/> attribute, null without one.
+    /// <see cref="KnownAttributes.DisabledReason"/> attribute, or null when that is missing, null or empty.
     /// </summary>
     public static string? GetMethodDisabledReason(this RegisteredSubjectProperty methodProperty)
     {
-        return methodProperty.TryGetAttribute(KnownAttributes.DisabledReason)?.GetValue() as string;
+        return methodProperty.TryGetAttribute(KnownAttributes.DisabledReason)?.GetValue() is string { Length: > 0 } reason ? reason : null;
     }
 
     /// <summary>
