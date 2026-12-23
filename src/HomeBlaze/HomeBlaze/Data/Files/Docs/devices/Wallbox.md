@@ -57,7 +57,7 @@ A number that is set before the first request, such as when the charger is loade
 
 | Property | Unit | Description |
 |----------|------|-------------|
-| `IsConnected` | - | Cloud API connection status; false after the integration has stopped and while its configuration is missing; the last values stay visible, except that a missing configuration clears `TotalConsumedEnergy` |
+| `IsConnected` | - | Cloud API connection status; false after the integration has stopped and while its configuration is missing; the last values stay visible, except that each change of the configuration clears `TotalConsumedEnergy` until the sessions are read again after the next poll |
 | `Status`, `StatusMessage` | - | Service status and its message, such as the error of a failed status read or "Charger is offline"; after a failed status read, a status read after a command sets `Status` from `Error` back to `Running` together with its message |
 | `LastUpdated` | - | When the status was requested that the other values come from |
 | `ChargerStatus` | - | Detailed charger status (Ready, Charging, Paused, etc.) |
