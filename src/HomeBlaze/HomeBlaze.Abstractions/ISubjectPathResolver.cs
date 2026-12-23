@@ -16,8 +16,10 @@ public interface ISubjectPathResolver
     /// Gets the paths to the subject: <c>/</c> for the root, else one through each parent of the subject from which the
     /// root is reached without passing the subject itself, the shallowest first and, at equal depth, in parent order.
     /// Above that parent, a path goes through the first parent, in parent order, of each subject from which the root is
-    /// reached, so a subject that is not reachable from the root has no path. While no root is set, a path goes through the
-    /// first parent of each subject up to a subject without parents.
+    /// reached without passing a subject already on the path, so a subject that is not reachable from the root has no path.
+    /// While no root is set, a path goes through the first parent of each subject up to a subject without parents, and there
+    /// is none through a parent whose chain of first parents passes the subject itself, a subject twice, or a subject that is
+    /// not registered.
     /// </summary>
     IReadOnlyList<string> GetPaths(IInterceptorSubject subject, PathStyle style);
 

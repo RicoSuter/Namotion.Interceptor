@@ -493,10 +493,6 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         return current;
     }
 
-    // The chain list of ComputeCanonicalPaths, reused by the thread that takes it until it returns it.
-    [ThreadStatic]
-    private static List<SubjectPropertyParent>? _freeChain;
-
     private static IReadOnlyList<string> ComputeCanonicalPaths(
         IInterceptorSubject subject, IInterceptorSubject? root, ISubjectRegistry? registry, ISubjectPathRecorder? recorder)
     {
@@ -525,29 +521,21 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
 
         var paths = new List<string>();
 
-        // The subjects on the chain being built, so that a cycle ends it; the subject itself is on every chain.
-        var visited = new HashSet<IInterceptorSubject>(ReferenceEqualityComparer.Instance) { subject };
-        HashSet<IInterceptorSubject>? unreachable = null;
-
-        // The parents from the subject up of the chain being built, empty again after a chain that found no path. Taken
-        // from the thread, so that a key formatted on the way that resolves a path again builds its own.
-        var chain = _freeChain ?? [];
-        _freeChain = null;
+        // The subjects the search entered since it last found a path: those on the chain being built, so that a cycle ends
+        // it, and those from which it found no chain, which a later chain skips. The subject itself is on every chain.
+        var searched = new HashSet<IInterceptorSubject>(ReferenceEqualityComparer.Instance) { subject };
         foreach (var parent in parents)
         {
-            if (TryAddChain(parent, chain, visited, ref unreachable, registry, root, recorder))
+            if (TryGetChainSegments(parent, depth: 0, searched, registry, root, recorder) is { } segments)
             {
-                paths.Add(FormatPath(chain));
-                chain.Clear();
+                paths.Add(string.Join(Separator, segments));
 
-                // A subject found unreachable may reach the root through a subject on this chain, which the chain of
-                // another parent does not pass.
-                unreachable?.Clear();
+                // A subject from which no chain was found may reach the root through a subject on this chain, which the
+                // chain of another parent does not pass.
+                searched.Clear();
+                searched.Add(subject);
             }
         }
-
-        // Empty here, so it keeps no subject alive; not returned after an exception, which may leave it filled.
-        _freeChain = chain;
 
         if (paths.Count > 1)
         {
@@ -570,38 +558,26 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         return paths.Count > 0 ? paths : Array.Empty<string>();
     }
 
-    // Adds the parent and a chain of its ancestors to the root to the chain, or else adds nothing and returns false.
-    private static bool TryAddChain(
+    // Gets the segments of a path through the parent of a subject that is depth parents above the subject of the path, and a
+    // chain of its ancestors to the root, or null when there is no such chain.
+    private static string[]? TryGetChainSegments(
         SubjectPropertyParent parent,
-        List<SubjectPropertyParent> chain,
-        HashSet<IInterceptorSubject> visited,
-        ref HashSet<IInterceptorSubject>? unreachable,
+        int depth,
+        HashSet<IInterceptorSubject> searched,
         ISubjectRegistry registry,
         IInterceptorSubject? root,
         ISubjectPathRecorder? recorder)
     {
         recorder?.AddProperty(parent.Property.Reference);
 
-        chain.Add(parent);
-        if (TryAddAncestorChain(parent.Property.Subject, chain, visited, ref unreachable, registry, root, recorder))
-            return true;
-
-        chain.RemoveAt(chain.Count - 1);
-        return false;
-    }
-
-    // The chain holds the parents from the subject up, so the path takes them in reverse order.
-    private static string FormatPath(List<SubjectPropertyParent> chain)
-    {
-        // The empty first segment gives the leading separator.
-        var segments = new string[chain.Count + 1];
-        segments[0] = string.Empty;
-        for (var i = 0; i < chain.Count; i++)
+        var segments = TryGetAncestorChainSegments(parent.Property.Subject, depth + 1, searched, registry, root, recorder);
+        if (segments is not null)
         {
-            segments[chain.Count - i] = FormatSegment(chain[i]);
+            // The parent nearest to the subject of the path is the last segment.
+            segments[^(depth + 1)] = FormatSegment(parent);
         }
 
-        return string.Join(Separator, segments);
+        return segments;
     }
 
     private static string FormatSegment(SubjectPropertyParent parent)
@@ -617,72 +593,68 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             : $"{parent.Property.Name}[{index}]";
     }
 
-    // Adds a chain from the subject up to the chain, see ISubjectPathResolver.GetPaths. Adds nothing and returns false when
-    // there is no such chain.
-    private static bool TryAddAncestorChain(
+    // Gets the segments of a path whose chain goes from the subject, which is depth parents above the subject of the path,
+    // up as ISubjectPathResolver.GetPaths states, with the segments below the subject left to fill in, or null when there is
+    // no such chain.
+    private static string[]? TryGetAncestorChainSegments(
         IInterceptorSubject subject,
-        List<SubjectPropertyParent> chain,
-        HashSet<IInterceptorSubject> visited,
-        ref HashSet<IInterceptorSubject>? unreachable,
+        int depth,
+        HashSet<IInterceptorSubject> searched,
         ISubjectRegistry registry,
         IInterceptorSubject? root,
         ISubjectPathRecorder? recorder)
     {
-        if (root != null && subject == root)
-            return true;
+        if (subject == root)
+            return CreateSegments(depth);
 
-        if (!visited.Add(subject))
+        if (!searched.Add(subject))
         {
-            // A subject on the cycle may gain a parent that leads to the root, through a property that is not on the
-            // route.
+            // A subject on the chain, or one from which no chain was found, may gain a parent that leads to the root,
+            // through a property that is not on the route.
             if (root != null)
                 recorder?.MarkUnbounded();
 
-            return false;
+            return null;
         }
 
-        try
+        var registered = registry.TryGetRegisteredSubject(subject);
+        if (registered == null)
         {
-            if (unreachable is not null && unreachable.Contains(subject))
-                return false;
-
-            var registered = registry.TryGetRegisteredSubject(subject);
-            if (registered == null)
-            {
-                recorder?.MarkUnbounded();
-                return false;
-            }
-
-            // Read once: a detach between two reads gives a parent and then none.
-            var parents = registered.Parents;
-
-            // A subject without parents gains a first one through a property that is not on the route.
-            if (parents.Length == 0)
-            {
-                recorder?.MarkUnbounded();
-                return root == null;
-            }
-
-            // A gained parent is the last one, so it changes no chain through an earlier parent, and a chain that does not
-            // reach the root has marked the route unbounded.
-            var parentCount = root == null ? 1 : parents.Length;
-            for (var i = 0; i < parentCount; i++)
-            {
-                if (TryAddChain(parents[i], chain, visited, ref unreachable, registry, root, recorder))
-                    return true;
-            }
-
-            // A chain from here to the root passes a subject on the chain below, which either reaches the root, ending
-            // the search, or finds no chain either: a later chain that reaches this subject skips it, until a path is found.
-            if (root != null)
-                (unreachable ??= new HashSet<IInterceptorSubject>(ReferenceEqualityComparer.Instance)).Add(subject);
-
-            return false;
+            recorder?.MarkUnbounded();
+            return null;
         }
-        finally
+
+        // Read once: a detach between two reads gives a parent and then none.
+        var parents = registered.Parents;
+
+        // A subject without parents gains a first one through a property that is not on the route.
+        if (parents.Length == 0)
         {
-            visited.Remove(subject);
+            recorder?.MarkUnbounded();
+            return root == null ? CreateSegments(depth) : null;
         }
+
+        // A gained parent is the last one, so it changes no chain through an earlier parent, and a chain that does not reach
+        // the root has marked the route unbounded.
+        var parentCount = root == null ? 1 : parents.Length;
+        for (var i = 0; i < parentCount; i++)
+        {
+            if (TryGetChainSegments(parents[i], depth, searched, registry, root, recorder) is { } segments)
+                return segments;
+        }
+
+        // Stays among the searched subjects: a chain from here to the root passes a subject on the chain below, which either
+        // reaches the root, ending the search, or finds no chain either. Without a root, a later chain through here follows
+        // the same first parents.
+        return null;
+    }
+
+    // The empty first segment gives the leading separator.
+    private static string[] CreateSegments(int depth)
+    {
+        var segments = new string[depth + 1];
+        segments[0] = string.Empty;
+        return segments;
     }
 
     // The route of a cached result, replayed in the order it was recorded: the parent step of the subject of GetPaths,
