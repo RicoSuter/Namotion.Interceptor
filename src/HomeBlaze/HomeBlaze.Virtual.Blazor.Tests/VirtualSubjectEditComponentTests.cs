@@ -1,4 +1,6 @@
 using Bunit;
+using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Inputs;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
@@ -506,5 +508,52 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         Assert.Equal("Property", initialTitle);
         Assert.Equal("Pressure", typedTitle);
         Assert.Equal("(no name)", editor.Find("[data-testid=virtual-detail-title]").TextContent);
+    }
+
+    [Fact]
+    public async Task WhenIntegralIsChosen_ThenTheEntryKeepsItsExpressionAndBecomesACumulativeNumber()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty> { ["Energy"] = new() { Expression = "/Meter/Power", DataType = VirtualDataType.Text } };
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+        await editor.SelectEntryAsync("Energy");
+
+        // Act
+        await editor.Find("[data-testid=virtual-source-integral]").ClickAsync();
+        await editor.SaveAsync();
+
+        // Assert
+        var expected = new VirtualProperty
+        {
+            Integral = "/Meter/Power",
+            DataType = VirtualDataType.Number,
+            State = new VirtualState { Unit = StateUnit.WattHour, IsCumulative = true }
+        };
+        Assert.Equal(expected, _subject.Properties["Energy"]);
+    }
+
+    [Fact]
+    public async Task WhenAnAttributeIsSelected_ThenIntegralIsNotOffered()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty>
+        {
+            ["A"] = new()
+            {
+                Expression = "1",
+                DataType = VirtualDataType.Number,
+                Attributes = new Dictionary<string, VirtualProperty> { ["Minimum"] = new() { Expression = "0", DataType = VirtualDataType.Number } }
+            }
+        };
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+
+        // Act
+        await editor.SelectEntryAsync("A@Minimum");
+
+        // Assert
+        Assert.NotEmpty(editor.FindAll("[data-testid=virtual-source]"));
+        Assert.Empty(editor.FindAll("[data-testid=virtual-source-integral]"));
     }
 }

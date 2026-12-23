@@ -171,6 +171,10 @@
                                                         <MudToggleItem Value="@VirtualEntryKind.Binding" Text="Binding" />
                                                     }
                                                     <MudToggleItem Value="@VirtualEntryKind.Expression" Text="Expression" />
+                                                    @if (OffersIntegral(draft, selected))
+                                                    {
+                                                        <MudToggleItem Value="@VirtualEntryKind.Integral" Text="Integral" data-testid="virtual-source-integral" />
+                                                    }
                                                     @if (OffersJson(draft, selected))
                                                     {
                                                         <MudToggleItem Value="@VirtualEntryKind.Json" Text="JSON" data-testid="virtual-source-json" />
@@ -220,6 +224,10 @@
                                                                  Validate="@ValidateExpression" Preview="@PrepareValuePreview"
                                                                  ErrorText="@State.GetErrorText(selected, VirtualIssueField.Value)"
                                                                  Variables="@(ImmutableArray<string>.Empty)" TestId="virtual-expression" />
+                                                @if (selected.Kind == VirtualEntryKind.Integral)
+                                                {
+                                                    <MudText Typo="Typo.caption">Adds up this value over time, in value times hours, such as W to Wh. Continues from what was recorded under its name, so give it a new name if that was not a total, such as a power.</MudText>
+                                                }
                                             }
                                             var dataTypeError = State.GetErrorText(selected, VirtualIssueField.DataType);
                                             <MudSelect T="VirtualDataType?" Label="Data type" Variant="Variant.Outlined" Value="@selected.DataType" Clearable="true"
@@ -482,6 +490,10 @@
         }
     </div>;
 
+    // An integral is offered for the properties of a virtual subject, not for attributes: it continues from its recorded
+    // history, which an HTTP subject does not look up.
+    private static bool OffersIntegral(VirtualSubjectDraft draft, VirtualEntryDraft entry) => draft.Sources is null && !entry.IsAttribute;
+
     // JSON is offered for the properties of a subject type with sources, not for attributes.
     private static bool OffersJson(VirtualSubjectDraft draft, VirtualEntryDraft entry) => draft.Sources is not null && !entry.IsAttribute;
 
@@ -494,6 +506,7 @@
     {
         VirtualEntryKind.Subject => Icons.Material.Filled.AccountTree,
         VirtualEntryKind.Binding => Icons.Material.Filled.SyncAlt,
+        VirtualEntryKind.Integral => Icons.Material.Filled.StackedLineChart,
         VirtualEntryKind.Json => Icons.Material.Filled.DataObject,
         VirtualEntryKind.Dictionary => Icons.Material.Filled.ViewList,
         _ => Icons.Material.Filled.Functions
@@ -503,6 +516,7 @@
     {
         VirtualEntryKind.Binding => Color.Info,
         VirtualEntryKind.Expression => Color.Warning,
+        VirtualEntryKind.Integral => Color.Success,
         VirtualEntryKind.Json or VirtualEntryKind.Dictionary => Color.Primary,
         _ => Color.Default
     };

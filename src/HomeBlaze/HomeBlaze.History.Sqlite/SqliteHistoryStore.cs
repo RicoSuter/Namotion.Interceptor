@@ -637,6 +637,38 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
         }
     }
 
+    /// <inheritdoc />
+    public bool IsPersistent => true;
+
+    /// <inheritdoc />
+    public async ValueTask<HistoryPoint?> GetLastRecordedNumberAsync(string propertyPath, CancellationToken cancellationToken)
+    {
+        // The files are all that is searched, so the pending samples and moves have to be in them.
+        await FlushAsync(cancellationToken).ConfigureAwait(false);
+        lock (_connectionLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            // Fails at a partition that cannot be read instead of skipping it, and walks again for a path that is
+            // remembered as absent, as that walk can have skipped one.
+            var context = new SqliteReadContext(
+                _databaseDirectory, MetadataKey, OpenReadablePartition, OpenMetadata, isPathAbsent: _ => false, MarkPathAbsent);
+            return SqliteHistoryReader.GetLastNumericSampleBefore(context, propertyPath, DateTimeOffset.MaxValue);
+        }
+    }
+
+    private SqliteConnection OpenReadablePartition(string key)
+    {
+        try
+        {
+            return OpenPartition(key);
+        }
+        catch (Exception exception)
+        {
+            throw new IOException($"The history partition {key} cannot be read.", exception);
+        }
+    }
+
     private HistoryPoint? GetSampleAtOrBeforeCore(
         string propertyPath,
         DateTimeOffset asOf,

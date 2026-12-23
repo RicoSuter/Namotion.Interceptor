@@ -43,7 +43,7 @@ public class JsonDictionaryTests
 
     private void Create(IReadOnlyDictionary<string, VirtualProperty>? extraItems = null)
     {
-        _runtime = new VirtualRuntime(_graph.Resolver, NullLogger.Instance);
+        _runtime = new VirtualRuntime(_graph.Resolver, _graph.TimeProvider, NullLogger.Instance);
         _subject = new JsonEntryTestSubject(Entries(extraItems), _runtime, Rules);
         _graph.Add("Test", _subject);
     }

@@ -55,6 +55,24 @@ public interface IHistoryStore
     /// </summary>
     ValueTask<HistoryPoint?> GetLastNumericSampleBeforeAsync(
         string propertyPath, DateTimeOffset before, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gets a value indicating whether the store keeps its data when the process restarts, so that its answer that
+    /// nothing is recorded holds for earlier runs too.
+    /// </summary>
+    bool IsPersistent => false;
+
+    /// <summary>
+    /// Gets the newest finite number recorded for the property path (following move chains), to continue from it, or null
+    /// if none is recorded. Unlike a query, which returns what it can read, this includes what is recorded and not saved
+    /// yet, ignores the current time, and fails when a newer number could be in data that cannot be read.
+    /// </summary>
+    /// <exception cref="IOException">Data that can hold a newer number cannot be read.</exception>
+    /// <exception cref="InvalidOperationException">The store is persistent and not running.</exception>
+    ValueTask<HistoryPoint?> GetLastRecordedNumberAsync(string propertyPath, CancellationToken cancellationToken) =>
+        IsPersistent && CoverageRanges.IsEmpty
+            ? throw new InvalidOperationException("The history store is not running.")
+            : GetLastNumericSampleBeforeAsync(propertyPath, DateTimeOffset.MaxValue, cancellationToken);
 }
 
 /// <summary>

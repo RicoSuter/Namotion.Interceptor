@@ -32,7 +32,7 @@ public class JsonEntryTests
     private static (VirtualTestGraph Graph, JsonEntryTestSubject Subject, VirtualRuntime Runtime) Create()
     {
         var graph = new VirtualTestGraph();
-        var runtime = new VirtualRuntime(graph.Resolver, NullLogger.Instance);
+        var runtime = new VirtualRuntime(graph.Resolver, graph.TimeProvider, NullLogger.Instance);
         var subject = new JsonEntryTestSubject(Entries(), runtime, Rules);
         graph.Add("Test", subject);
         return (graph, subject, runtime);

@@ -224,6 +224,15 @@ public partial class SqliteHistoryStoreSubject :
         return new ValueTask<HistoryPoint?>(_engine?.GetLastNumericSampleBefore(propertyPath, before));
     }
 
+    /// <inheritdoc />
+    public bool IsPersistent => true;
+
+    /// <inheritdoc />
+    public ValueTask<HistoryPoint?> GetLastRecordedNumberAsync(string propertyPath, CancellationToken cancellationToken) =>
+        _engine is { } engine
+            ? engine.GetLastRecordedNumberAsync(propertyPath, cancellationToken)
+            : throw new InvalidOperationException("The history store is not running.");
+
     /// <summary>
     /// Test-only hook that returns the engine of the running store, or null while it is not running.
     /// </summary>

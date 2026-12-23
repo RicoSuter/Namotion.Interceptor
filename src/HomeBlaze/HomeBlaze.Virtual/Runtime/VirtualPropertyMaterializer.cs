@@ -19,6 +19,9 @@ namespace HomeBlaze.Virtual.Runtime;
 /// </summary>
 internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime, JsonDictionaryItem? item)
 {
+    /// <summary>The attribute of an integral that holds the value it adds up.</summary>
+    public const string IntegralSourceName = "IntegralSource";
+
     public const string TakenNameMessage = "The name is taken by another property of the subject.";
 
     // Marks what this materializer adds: a property of the same name that lacks it was added by someone else.
@@ -102,10 +105,20 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime, JsonDi
             return;
         }
 
-        var property = existing ?? (entry.Json is not null
-            ? AddJson(subject, name, entry, path)
-            : AddValue(entry, subject.Subject, (type, read, write, attributes) => subject.AddDerivedProperty(name, type, read, write, attributes)));
+        var property = existing ?? AddProperty(subject, name, entry, path);
         ApplyAttributes(property, entry.Attributes, subject.Subject, path, rejected);
+    }
+
+    private RegisteredSubjectProperty AddProperty(RegisteredSubject subject, string name, VirtualProperty entry, string path)
+    {
+        if (entry.Integral is not null)
+        {
+            return AddIntegral(subject, name, entry, path);
+        }
+
+        return entry.Json is not null
+            ? AddJson(subject, name, entry, path)
+            : AddValue(entry, subject.Subject, (type, read, write, attributes) => subject.AddDerivedProperty(name, type, read, write, attributes));
     }
 
     private void ApplyAttributes(
@@ -208,6 +221,20 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime, JsonDi
 
         var evaluator = new VirtualExpressionEvaluator(expression, dataType, scope, runtime);
         return add(type, evaluator.Evaluate, null, attributes);
+    }
+
+    // The value to add up is a derived attribute of the sum, so it is recalculated like any other expression, and its
+    // changes can be observed on their own.
+    private RegisteredSubjectProperty AddIntegral(RegisteredSubject subject, string name, VirtualProperty entry, string path)
+    {
+        var integral = new VirtualIntegral(runtime.TimeProvider);
+        var property = subject.AddDerivedProperty(
+            name, VirtualDataTypes.GetClrType(VirtualDataType.Number), _ => integral.Value, null, CreateAttributes(entry.State));
+        var source = AddValue(
+            new VirtualProperty { Expression = entry.Integral, DataType = VirtualDataType.Number }, subject.Subject,
+            (type, read, write, attributes) => property.AddDerivedAttribute(IntegralSourceName, type, read, write, attributes));
+        runtime.Integrals.Add(property.Reference, source.Reference, integral, path);
+        return property;
     }
 
     // PropertyAttributeInitializer turns these into the State registry attribute, as for a declared property.

@@ -114,7 +114,7 @@ public class HttpSubjectTests
         await WaitForReadsAsync(1);
 
         // Assert
-        AssertStatus(device, ServiceStatus.Error, true, "Bad: An entry has exactly one of expression, path, json or properties.", "Error");
+        AssertStatus(device, ServiceStatus.Error, true, "Bad: An entry has exactly one of expression, path, integral, json or properties.", "Error");
         Assert.Equal(1m, _graph.Read("/Device/Power"));
     }
 

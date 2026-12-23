@@ -324,7 +324,7 @@ public class VirtualSubjectTests
             ("Power", Expression("2") with { Attributes = Entries(("Null", null!), ("Good", Expression("3"))) }));
 
         // Assert
-        const string message = "An entry has exactly one of expression, path, json or properties.";
+        const string message = "An entry has exactly one of expression, path, integral, json or properties.";
         Assert.Equal(ServiceStatus.Error, solar.Status);
         Assert.Equal($"Null: {message}; Pv/Null: {message}; Power@Null: {message}", solar.StatusMessage);
         Assert.Null(solar.TryGetRegisteredProperty("Null"));

@@ -42,7 +42,7 @@ public partial class HttpSubject :
 
     internal HttpSubject(HttpClient client, SubjectPathResolver pathResolver, ILogger<HttpSubject> logger, TimeProvider timeProvider)
     {
-        _runtime = new VirtualRuntime(pathResolver, logger);
+        _runtime = new VirtualRuntime(pathResolver, timeProvider, logger);
         _entryHost = new VirtualEntryHost(this, _runtime);
         _polling = new HttpPolling(new HttpSourceReader(client, timeProvider), timeProvider, logger);
         _statusUpdater = new StatusUpdater(UpdateStatus);

@@ -15,7 +15,7 @@ namespace HomeBlaze.Virtual.Validation;
 /// </summary>
 internal static class VirtualEntryChecks
 {
-    private const string KindMessage = "An entry has exactly one of expression, path, json or properties.";
+    private const string KindMessage = "An entry has exactly one of expression, path, integral, json or properties.";
     private const string ItemMessage = "An item entry is a JSON entry without a source or an expression.";
 
     /// <summary>
@@ -96,7 +96,7 @@ internal static class VirtualEntryChecks
             return (VirtualIssueField.Entry, "A dictionary has no data type, state or attributes.");
         }
 
-        if (property.Expression is not null || property.Path is not null || property.Properties is not null)
+        if (property.Expression is not null || property.Path is not null || property.Integral is not null || property.Properties is not null)
         {
             return (VirtualIssueField.Kind, KindMessage);
         }
@@ -147,7 +147,9 @@ internal static class VirtualEntryChecks
             return (VirtualIssueField.Source, "An item entry has no source, as it queries the item.");
         }
 
-        return property.Path is not null || property.Properties is not null ? (VirtualIssueField.Kind, ItemMessage) : null;
+        return property.Path is not null || property.Integral is not null || property.Properties is not null
+            ? (VirtualIssueField.Kind, ItemMessage)
+            : null;
     }
 
     private static EntryIssue? CheckKind(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
@@ -166,15 +168,31 @@ internal static class VirtualEntryChecks
             }
         }
 
-        if (CountSet(property.Expression) + CountSet(property.Path) + CountSet(property.Json) + CountSet(property.Properties) != 1)
+        if (CountSet(property.Expression) + CountSet(property.Path) + CountSet(property.Integral) + CountSet(property.Json) + CountSet(property.Properties) != 1)
         {
             return (VirtualIssueField.Kind, KindMessage);
+        }
+
+        if (property.Integral is not null)
+        {
+            return CheckIntegralKind(rules, place);
         }
 
         return property.Json is null ? null : CheckJsonEntry(property, rules, place);
     }
 
     private static int CountSet(object? value) => value is null ? 0 : 1;
+
+    // An integral continues from its recorded history, which an HTTP subject does not look up.
+    private static EntryIssue? CheckIntegralKind(VirtualEntryRules rules, VirtualEntryPlace place)
+    {
+        if (rules.SourceNames is not null)
+        {
+            return (VirtualIssueField.Kind, "Only a virtual subject can have integrals.");
+        }
+
+        return IsAttribute(place) ? (VirtualIssueField.Kind, "An attribute cannot be an integral.") : null;
+    }
 
     private static EntryIssue? CheckJsonEntry(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
     {
@@ -232,14 +250,19 @@ internal static class VirtualEntryChecks
             return (VirtualIssueField.DataType, "The data type is not known.");
         }
 
-        // At the data type, the lower of the two fields, so that choosing an aggregate adds no issue above it.
-        if (property.Aggregate == VirtualAggregate.Count && dataType != VirtualDataType.Number)
+        return property.Integral is not null ? CheckIntegralEntry(property, dataType) : CheckAggregateDataType(property.Aggregate, dataType);
+    }
+
+    // At the data type, the lower of the two fields, so that choosing an aggregate adds no issue above it.
+    private static EntryIssue? CheckAggregateDataType(VirtualAggregate? aggregate, VirtualDataType dataType)
+    {
+        if (aggregate == VirtualAggregate.Count && dataType != VirtualDataType.Number)
         {
             return (VirtualIssueField.DataType, "The aggregate Count needs the data type Number.");
         }
 
-        return property.Aggregate is VirtualAggregate.Sum or VirtualAggregate.Minimum or VirtualAggregate.Maximum && dataType == VirtualDataType.DateTime
-            ? (VirtualIssueField.DataType, $"The aggregate {property.Aggregate} gives a number, so it cannot have the data type DateTime.")
+        return aggregate is VirtualAggregate.Sum or VirtualAggregate.Minimum or VirtualAggregate.Maximum && dataType == VirtualDataType.DateTime
+            ? (VirtualIssueField.DataType, $"The aggregate {aggregate} gives a number, so it cannot have the data type DateTime.")
             : null;
     }
 
@@ -252,7 +275,7 @@ internal static class VirtualEntryChecks
 
         if (property.Json is not { } query)
         {
-            return CheckExpression(property.Expression);
+            return CheckExpression(property.Expression ?? property.Integral);
         }
 
         if (!JsonQuery.TryParse(query, aggregate: null, out var parsed, out var error))
@@ -261,6 +284,23 @@ internal static class VirtualEntryChecks
         }
 
         return JsonQuery.GetAggregateError(parsed.Path, property.Aggregate) is { } aggregateError ? (VirtualIssueField.Aggregate, aggregateError) : null;
+    }
+
+    private static EntryIssue? CheckIntegralEntry(VirtualProperty property, VirtualDataType dataType)
+    {
+        if (dataType != VirtualDataType.Number)
+        {
+            return (VirtualIssueField.DataType, "An integral needs the data type Number.");
+        }
+
+        if (property.State is null)
+        {
+            return (VirtualIssueField.Entry, "An integral needs state, as it continues from its recorded history.");
+        }
+
+        return property.Attributes?.ContainsKey(VirtualPropertyMaterializer.IntegralSourceName) == true
+            ? (VirtualIssueField.Entry, $"The attribute name {VirtualPropertyMaterializer.IntegralSourceName} is taken by the integral.")
+            : null;
     }
 
     private static EntryIssue? CheckExpression(string? text)

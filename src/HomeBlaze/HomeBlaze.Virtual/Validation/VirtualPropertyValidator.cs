@@ -117,7 +117,7 @@ public static class VirtualPropertyValidator
     internal static bool IsIdentifier(string name) =>
         name.Length > 0 && (char.IsAsciiLetter(name[0]) || name[0] == '_') && name.All(character => char.IsAsciiLetterOrDigit(character) || character == '_');
 
-    // Collects the issues of the entries and the valid expression and binding entries by their path in the tree; an
+    // Collects the issues of the entries and the valid expression, binding and integral entries by their path in the tree; an
     // attribute's path joins its property's path with '@', as the registry names attribute properties.
     private static void Walk(
         IReadOnlyDictionary<string, VirtualProperty>? entries,
@@ -184,7 +184,7 @@ public static class VirtualPropertyValidator
         }
 
         // A JSON entry reads no other entry.
-        return property.Expression is { } text && VirtualExpression.TryParse(text, out var expression, out _) ? [.. expression.Paths] : [];
+        return (property.Expression ?? property.Integral) is { } text && VirtualExpression.TryParse(text, out var expression, out _) ? [.. expression.Paths] : [];
     }
 
     private static void AddEntries(Dictionary<string, GraphEntry> graph, string? subjectPath, Dictionary<string, ComputedEntry> computed)
@@ -408,7 +408,7 @@ public static class VirtualPropertyValidator
         public Dictionary<string, ComputedEntry> Computed { get; } = new(StringComparer.Ordinal);
     }
 
-    // An expression or binding entry: the level of the subject it is on, as path segments, and the paths it reads.
+    // An expression, binding or integral entry: the level of the subject it is on, as path segments, and the paths it reads.
     private sealed record ComputedEntry(string[] Level, string[] ReadPaths);
 
     // An entry in the graph of absolute paths: the canonical path of its subject and the entry.

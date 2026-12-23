@@ -20,12 +20,13 @@ public class VirtualSubjectLeakTests
 
     private static VirtualProperty Binding(string path) => new() { Path = path, DataType = VirtualDataType.Number };
 
-    // Every kind of entry: absolute and relative expressions, bindings, an attribute and a nested subject that reads up.
+    // Every kind of entry: absolute and relative expressions, bindings, an integral, an attribute and a nested subject that reads up.
     private static Dictionary<string, VirtualProperty> CreateEntries(int iteration) => new()
     {
         ["Double"] = Expression($"/Meter/Power * {iteration + 2}"),
         ["Relative"] = Expression("../Meter/Power + 1"),
         ["Bound"] = Binding("/Meter/Power"),
+        ["Sum"] = new VirtualProperty { Integral = "/Meter/Power", DataType = VirtualDataType.Number, State = new VirtualState() },
         ["Mode"] = new VirtualProperty
         {
             Path = "/Meter/Mode",

@@ -17,6 +17,7 @@ namespace HomeBlaze.History.Sqlite
         public System.Collections.Immutable.ImmutableArray<HomeBlaze.History.Abstractions.HistoryCoverage> CoverageRanges { get; }
         public long DropCount { get; }
         public long EstimatedStorageBytes { get; }
+        public bool IsPersistent { get; }
         public string? LastError { get; }
         public System.DateTimeOffset? LastFlushUtc { get; }
         public int OpenConnectionCount { get; }
@@ -29,6 +30,7 @@ namespace HomeBlaze.History.Sqlite
         public System.Threading.Tasks.Task FlushAsync(System.Threading.CancellationToken cancellationToken) { }
         public HomeBlaze.History.Abstractions.HistoryPoint? GetLastNumericSampleBefore(string propertyPath, System.DateTimeOffset before) { }
         public System.Threading.Tasks.ValueTask<HomeBlaze.History.Abstractions.HistoryPoint?> GetLastNumericSampleBeforeAsync(string propertyPath, System.DateTimeOffset before, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.ValueTask<HomeBlaze.History.Abstractions.HistoryPoint?> GetLastRecordedNumberAsync(string propertyPath, System.Threading.CancellationToken cancellationToken) { }
         public HomeBlaze.History.Abstractions.HistoryPoint? GetSampleAtOrBefore(string propertyPath, System.DateTimeOffset asOf) { }
         public System.Threading.Tasks.ValueTask<HomeBlaze.History.Abstractions.HistoryPoint?> GetSampleAtOrBeforeAsync(string propertyPath, System.DateTimeOffset asOf, System.Threading.CancellationToken cancellationToken) { }
         public HomeBlaze.History.Abstractions.HistorySeries Query(HomeBlaze.History.Abstractions.HistoryQuery query) { }
@@ -63,6 +65,7 @@ namespace HomeBlaze.History.Sqlite
         public double IncomingChangesPerSecond { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public bool IsEnabled { get; set; }
+        public bool IsPersistent { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public string? LastError { get; set; }
         [HomeBlaze.Abstractions.Attributes.State]
@@ -100,6 +103,7 @@ namespace HomeBlaze.History.Sqlite
         protected override System.Threading.Tasks.Task ExecuteAsync(System.Threading.CancellationToken stoppingToken) { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         public System.Threading.Tasks.ValueTask<HomeBlaze.History.Abstractions.HistoryPoint?> GetLastNumericSampleBeforeAsync(string propertyPath, System.DateTimeOffset before, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.ValueTask<HomeBlaze.History.Abstractions.HistoryPoint?> GetLastRecordedNumberAsync(string propertyPath, System.Threading.CancellationToken cancellationToken) { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         public System.Threading.Tasks.ValueTask<HomeBlaze.History.Abstractions.HistoryPoint?> GetSampleAtOrBeforeAsync(string propertyPath, System.DateTimeOffset asOf, System.Threading.CancellationToken cancellationToken) { }
         public void HandleLifecycleChange(Namotion.Interceptor.Tracking.Lifecycle.SubjectLifecycleChange change) { }

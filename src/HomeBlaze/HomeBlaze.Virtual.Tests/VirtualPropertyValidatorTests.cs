@@ -58,7 +58,7 @@ public class VirtualPropertyValidatorTests
         var issues = Validate(properties, "/Solar", otherSubjects);
 
         // Assert
-        Assert.Equal(new VirtualPropertyIssue(path, VirtualIssueField.Kind, "An entry has exactly one of expression, path, json or properties."), Assert.Single(issues));
+        Assert.Equal(new VirtualPropertyIssue(path, VirtualIssueField.Kind, "An entry has exactly one of expression, path, integral, json or properties."), Assert.Single(issues));
     }
 
     [Theory]
@@ -124,13 +124,23 @@ public class VirtualPropertyValidatorTests
 
     public static TheoryData<VirtualProperty, string, VirtualIssueField> MalformedEntries() => new()
     {
-        { new() { Expression = "1", Path = "/x/y", DataType = VirtualDataType.Number }, "An entry has exactly one of expression, path, json or properties.", VirtualIssueField.Kind },
+        { new() { Expression = "1", Path = "/x/y", DataType = VirtualDataType.Number }, "An entry has exactly one of expression, path, integral, json or properties.", VirtualIssueField.Kind },
         { new() { Expression = "1" }, "A data type is required.", VirtualIssueField.DataType },
         { new() { Expression = "1", DataType = (VirtualDataType)99 }, "The data type is not known.", VirtualIssueField.DataType },
         { new() { Path = "/x/y", DataType = (VirtualDataType)99 }, "The data type is not known.", VirtualIssueField.DataType },
         { new() { Properties = new Dictionary<string, VirtualProperty>(), DataType = VirtualDataType.Number }, "A nested subject has no data type, state or attributes.", VirtualIssueField.Entry },
         { Expression(""), "An expression is required.", VirtualIssueField.Value },
-        { Expression("  "), "An expression is required.", VirtualIssueField.Value }
+        { Expression("  "), "An expression is required.", VirtualIssueField.Value },
+        { new() { Expression = "1", Integral = "1", DataType = VirtualDataType.Number }, "An entry has exactly one of expression, path, integral, json or properties.", VirtualIssueField.Kind },
+        { new() { Integral = "Power", DataType = VirtualDataType.Text, State = new VirtualState() }, "An integral needs the data type Number.", VirtualIssueField.DataType },
+        { new() { Integral = "Power", DataType = VirtualDataType.Number }, "An integral needs state, as it continues from its recorded history.", VirtualIssueField.Entry },
+        { new() { Integral = " ", DataType = VirtualDataType.Number, State = new VirtualState() }, "An expression is required.", VirtualIssueField.Value },
+        {
+            new() { Integral = "Power", DataType = VirtualDataType.Number, State = new VirtualState(),
+                Attributes = new Dictionary<string, VirtualProperty> { ["IntegralSource"] = Valid } },
+            "The attribute name IntegralSource is taken by the integral.",
+            VirtualIssueField.Entry
+        }
     };
 
     [Fact]
@@ -357,6 +367,33 @@ public class VirtualPropertyValidatorTests
     }
 
     [Fact]
+    public void WhenAnAttributeIsAnIntegral_ThenItIsAnIssue()
+    {
+        // Arrange
+        var integral = new VirtualProperty { Integral = "Power", DataType = VirtualDataType.Number, State = new VirtualState() };
+        var owner = Valid with { Attributes = new Dictionary<string, VirtualProperty> { ["Total"] = integral } };
+
+        // Act
+        var issues = Validate(new Dictionary<string, VirtualProperty> { ["Owner"] = owner });
+
+        // Assert
+        Assert.Equal(new VirtualPropertyIssue("Owner@Total", VirtualIssueField.Kind, "An attribute cannot be an integral."), Assert.Single(issues));
+    }
+
+    [Fact]
+    public void WhenAnIntegralReadsItself_ThenItIsACycle()
+    {
+        // Arrange
+        var integral = new VirtualProperty { Integral = "Double", DataType = VirtualDataType.Number, State = new VirtualState() };
+
+        // Act
+        var issues = Validate(new Dictionary<string, VirtualProperty> { ["Total"] = integral, ["Double"] = Expression("Total * 2") });
+
+        // Assert
+        Assert.Equal(["Total", "Double"], issues.Select(issue => issue.Path));
+    }
+
+    [Fact]
     public void WhenAnotherSubjectHasOtherReservedNames_ThenACycleThroughItIsFound()
     {
         // Arrange
@@ -435,7 +472,7 @@ public class VirtualPropertyValidatorTests
         { Json(source: "meter"), "There is no source named meter.", VirtualIssueField.Source },
         { Valid with { Source = "Meter" }, "Only a JSON entry has a source.", VirtualIssueField.Source },
         { new() { Source = "Meter", Properties = new Dictionary<string, VirtualProperty>() }, "Only a JSON entry has a source.", VirtualIssueField.Source },
-        { Json() with { Expression = "1" }, "An entry has exactly one of expression, path, json or properties.", VirtualIssueField.Kind },
+        { Json() with { Expression = "1" }, "An entry has exactly one of expression, path, integral, json or properties.", VirtualIssueField.Kind },
         { Json() with { DataType = null }, "A data type is required.", VirtualIssueField.DataType },
         { Json() with { DataType = (VirtualDataType)99 }, "The data type is not known.", VirtualIssueField.DataType },
         { Json(" "), "The query is empty.", VirtualIssueField.Value },
@@ -500,7 +537,7 @@ public class VirtualPropertyValidatorTests
         { Dictionary() with { DataType = VirtualDataType.Number }, "Channels", "A dictionary has no data type, state or attributes.", VirtualIssueField.Entry },
         { Dictionary() with { State = new VirtualState() }, "Channels", "A dictionary has no data type, state or attributes.", VirtualIssueField.Entry },
         { Dictionary() with { Attributes = Attributes(Valid) }, "Channels", "A dictionary has no data type, state or attributes.", VirtualIssueField.Entry },
-        { Dictionary() with { Expression = "1" }, "Channels", "An entry has exactly one of expression, path, json or properties.", VirtualIssueField.Kind },
+        { Dictionary() with { Expression = "1" }, "Channels", "An entry has exactly one of expression, path, integral, json or properties.", VirtualIssueField.Kind },
         { Dictionary() with { Json = "$[" }, "Channels", ParseError("$["), VirtualIssueField.Value },
         { Dictionary() with { Json = " " }, "Channels", "The query is empty.", VirtualIssueField.Value },
         { Dictionary(key: "$["), "Channels", ParseError("$["), VirtualIssueField.Key },
@@ -576,7 +613,7 @@ public class VirtualPropertyValidatorTests
         },
         { Expression(" ") with { DataType = null }, "An expression is required.", VirtualIssueField.Value },
         { new() { Path = " " }, "A path is required.", VirtualIssueField.Value },
-        { Json() with { Expression = "1", DataType = null }, "An entry has exactly one of expression, path, json or properties.", VirtualIssueField.Kind }
+        { Json() with { Expression = "1", DataType = null }, "An entry has exactly one of expression, path, integral, json or properties.", VirtualIssueField.Kind }
     };
 
     [Theory]
@@ -773,5 +810,33 @@ public class VirtualPropertyValidatorTests
 
         // Assert
         Assert.Equal(new VirtualPropertyIssue("E0", VirtualIssueField.Value, "The entry reads through more than 64 other entries in a row."), Assert.Single(issues));
+    }
+
+    [Fact]
+    public void WhenAnHttpSubjectHasAnIntegral_ThenItIsAnIssue()
+    {
+        // Arrange
+        var integral = new VirtualProperty { Integral = "Power", DataType = VirtualDataType.Number, State = new VirtualState() };
+
+        // Act
+        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["Power"] = Json(), ["Energy"] = integral });
+
+        // Assert
+        Assert.Equal(new VirtualPropertyIssue("Energy", VirtualIssueField.Kind, "Only a virtual subject can have integrals."), Assert.Single(issues));
+    }
+
+    [Fact]
+    public void WhenAnItemEntryIsAnIntegral_ThenItIsAnIssue()
+    {
+        // Arrange
+        var integral = new VirtualProperty { Integral = "./Snr", DataType = VirtualDataType.Number, State = new VirtualState() };
+
+        // Act
+        var issues = ValidateHttp(new Dictionary<string, VirtualProperty> { ["Channels"] = Dictionary(Items(("Snr", Item()), ("Total", integral))) });
+
+        // Assert
+        Assert.Equal(
+            new VirtualPropertyIssue("Channels[*]/Total", VirtualIssueField.Kind, "An item entry is a JSON entry without a source or an expression."),
+            Assert.Single(issues));
     }
 }

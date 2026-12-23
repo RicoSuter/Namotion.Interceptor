@@ -12,6 +12,9 @@ internal enum VirtualEntryKind
     /// <summary>A property that reads and writes another property.</summary>
     Binding,
 
+    /// <summary>A read-only property that adds up an expression over time.</summary>
+    Integral,
+
     /// <summary>A read-only property that takes its value from the JSON answer of a source of an HTTP subject.</summary>
     Json,
 

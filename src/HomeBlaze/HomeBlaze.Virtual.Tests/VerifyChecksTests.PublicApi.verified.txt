@@ -63,7 +63,7 @@ namespace HomeBlaze.Virtual
     [System.ComponentModel.DisplayName("Virtual subject")]
     public class VirtualSubject : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.IVirtualSubject, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Tracking.Lifecycle.ILifecycleHandler, System.ComponentModel.INotifyPropertyChanged
     {
-        public VirtualSubject(HomeBlaze.Services.SubjectPathResolver pathResolver, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Virtual.VirtualSubject> logger) { }
+        public VirtualSubject(HomeBlaze.Services.SubjectPathResolver pathResolver, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Virtual.VirtualSubject> logger, System.TimeProvider? timeProvider = null) { }
         [Namotion.Interceptor.Attributes.Derived]
         public string? IconColor { get; }
         public string? IconName { get; }
@@ -128,6 +128,8 @@ namespace HomeBlaze.Virtual.Model
         public HomeBlaze.Virtual.Model.VirtualDataType? DataType { get; init; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Expression { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Integral { get; init; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Virtual.Model.VirtualProperty>? Items { get; init; }
         [HomeBlaze.Abstractions.Attributes.Configuration]

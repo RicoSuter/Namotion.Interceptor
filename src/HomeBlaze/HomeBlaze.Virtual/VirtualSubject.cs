@@ -14,7 +14,7 @@ using Namotion.Interceptor.Tracking.Lifecycle;
 namespace HomeBlaze.Virtual;
 
 /// <summary>
-/// A subject whose properties are computed from other subjects or bound to them, as configured in
+/// A subject whose properties are computed from other subjects, bound to them or added up over time, as configured in
 /// <see cref="Properties"/>. The properties are added when the subject attaches; a change of them creates the subject
 /// again.
 /// </summary>
@@ -27,11 +27,17 @@ public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitlePr
 {
     private readonly VirtualRuntime _runtime;
     private readonly VirtualEntryHost _host;
+    private volatile string? _waiting;
 
     /// <summary>Creates a virtual subject; the services come from dependency injection.</summary>
-    public VirtualSubject(SubjectPathResolver pathResolver, ILogger<VirtualSubject> logger)
+    public VirtualSubject(SubjectPathResolver pathResolver, ILogger<VirtualSubject> logger, TimeProvider? timeProvider = null)
     {
-        _runtime = new VirtualRuntime(pathResolver, logger);
+        _runtime = new VirtualRuntime(pathResolver, timeProvider ?? TimeProvider.System, logger);
+        _runtime.Integrals.WaitingChanged = waiting =>
+        {
+            _waiting = waiting;
+            UpdateStatusMessage();
+        };
         _host = new VirtualEntryHost(this, _runtime);
         Status = ServiceStatus.Stopped;
     }
@@ -77,13 +83,37 @@ public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitlePr
 
         if (change.IsContextAttach)
         {
-            _host.Attach();
+            _waiting = null;
+            var hasProperties = _host.Attach();
             Status = _host.Issues is null ? ServiceStatus.Running : ServiceStatus.Error;
-            StatusMessage = _host.Issues;
+            UpdateStatusMessage();
+            if (hasProperties)
+            {
+                _runtime.Integrals.Start();
+            }
         }
         else if (change.IsContextDetach)
         {
+            _runtime.Integrals.Stop();
             Status = ServiceStatus.Stopped;
+            StatusMessage = null;
+        }
+    }
+
+    // Called by the lifecycle and by the timer of the integrals.
+    private void UpdateStatusMessage()
+    {
+        var issues = _host.Issues;
+        StatusMessage = (issues, _waiting) switch
+        {
+            (null, _) => _waiting,
+            (_, null) => issues,
+            _ => $"{issues}; {_waiting}"
+        };
+
+        // Detached while the timer was running.
+        if (Status == ServiceStatus.Stopped)
+        {
             StatusMessage = null;
         }
     }

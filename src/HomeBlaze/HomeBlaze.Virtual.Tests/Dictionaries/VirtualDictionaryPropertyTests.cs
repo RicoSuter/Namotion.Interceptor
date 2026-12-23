@@ -23,7 +23,7 @@ public class VirtualDictionaryPropertyTests
 
     public VirtualDictionaryPropertyTests()
     {
-        _runtime = new VirtualRuntime(_graph.Resolver, NullLogger.Instance);
+        _runtime = new VirtualRuntime(_graph.Resolver, _graph.TimeProvider, NullLogger.Instance);
         _device = new JsonEntryTestSubject(
             new Dictionary<string, VirtualProperty> { ["Offset"] = Expression("5") },
             _runtime,

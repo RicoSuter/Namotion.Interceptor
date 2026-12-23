@@ -7,7 +7,7 @@ navTitle: HTTP Subjects
 
 An HTTP subject reads JSON from one or more URLs and turns it into properties and nested subjects. Use one for a local device or service that answers JSON over HTTP but has no HomeBlaze library, such as a cable modem, a heat pump gateway or a small sensor. The properties can be recorded in history, shown on pages and used by automations like any other state.
 
-It has the entries of a [virtual subject](virtual-subjects.md), expressions, bindings and nested subjects, whose names, data types, state and attributes are described there. This page covers what it adds: **JSON** entries, which take their value from the answer of a URL, and [dictionaries](#dictionaries).
+It has the entries of a [virtual subject](virtual-subjects.md), expressions, bindings and nested subjects but no integrals, whose names, data types, state and attributes are described there. This page covers what it adds: **JSON** entries, which take their value from the answer of a URL, and [dictionaries](#dictionaries).
 
 ## Quick start
 

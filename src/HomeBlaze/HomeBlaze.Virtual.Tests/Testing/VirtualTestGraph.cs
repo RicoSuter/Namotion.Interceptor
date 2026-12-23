@@ -4,6 +4,7 @@ using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
@@ -33,10 +34,11 @@ internal sealed class VirtualTestGraph
 
     public SubjectPathResolver Resolver { get; }
 
-    public RecordingTimeProvider TimeProvider { get; } = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+    // Later than the samples a real history store records during the test, which get the time of the system.
+    public RecordingTimeProvider TimeProvider { get; } = new(DateTimeOffset.UtcNow.AddMinutes(1));
 
     public VirtualSubject CreateVirtualSubject(IReadOnlyDictionary<string, VirtualProperty> properties) =>
-        new(Resolver, NullLogger<VirtualSubject>.Instance) { Properties = properties };
+        new(Resolver, NullLogger<VirtualSubject>.Instance, TimeProvider) { Properties = properties };
 
     public HttpSubject CreateHttpSubject(
         TestHttpHandler handler,

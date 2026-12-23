@@ -1,6 +1,7 @@
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Sqlite;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.History.Sqlite.Tests;
@@ -478,6 +479,124 @@ public sealed class SqliteHistoryStorePartitionConnectionTests : IDisposable
         Assert.False(core.IsPartitionOpen(SqlitePartition.PartitionKey(Base, PartitionInterval.Weekly)));
         Assert.Empty(core.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(10))).Points);
         Assert.Equal(0, core.OpenConnectionCount);
+    }
+
+    [Fact]
+    public async Task WhenTheLastNumberIsNotFlushed_ThenItIsFound()
+    {
+        // Arrange
+        using var core = NewCore(() => Base);
+        core.Record("/a/Value", Base.AddSeconds(1), 5000d, typeof(double));
+        await core.FlushAsync(CancellationToken.None);
+        core.Record("/a/Value", Base.AddSeconds(2), 6000d, typeof(double));
+
+        // Act
+        var sample = await core.GetLastRecordedNumberAsync("/a/Value", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(6000d, sample?.Number);
+    }
+
+    [Fact]
+    public async Task WhenTheMoveIsNotFlushed_ThenTheLastNumberOfTheOldPathIsFound()
+    {
+        // Arrange
+        using var core = NewCore(() => Base);
+        core.Record("/a/Value", Base.AddSeconds(1), 5000d, typeof(double));
+        await core.FlushAsync(CancellationToken.None);
+        core.RecordMove(Base.AddSeconds(2), "/a/Value", "/b/Value");
+
+        // Act
+        var sample = await core.GetLastRecordedNumberAsync("/b/Value", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(5000d, sample?.Number);
+    }
+
+    [Fact]
+    public async Task WhenTheClockIsBehindTheRecording_ThenTheLastNumberIsFound()
+    {
+        // Arrange - as on a device without a clock of its own, before it has the time from the network
+        var now = Base;
+        using (var before = NewCore(() => now))
+        {
+            before.Record("/a/Value", Base.AddSeconds(1), 5000d, typeof(double));
+            await before.FlushAsync(CancellationToken.None);
+        }
+
+        now = Base.AddDays(-400);
+        using var core = NewCore(() => now);
+
+        // Act
+        var sample = await core.GetLastRecordedNumberAsync("/a/Value", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(5000d, sample?.Number);
+    }
+
+    [Theory]
+    [InlineData("/a/Value")]
+    [InlineData("/never/Recorded")]
+    public async Task WhenANewerPartitionCannotBeRead_ThenTheLastNumberIsNotGuessed(string path)
+    {
+        // Arrange
+        using var core = NewCore(() => Base);
+        core.Record("/a/Value", Base.AddSeconds(1), 5000d, typeof(double));
+        await core.FlushAsync(CancellationToken.None);
+        WriteForeignPartition(Base.AddDays(7));
+
+        // Act & Assert - twice, as the store remembers the partition after the first
+        await Assert.ThrowsAsync<IOException>(async () => await core.GetLastRecordedNumberAsync(path, CancellationToken.None));
+        await Assert.ThrowsAsync<IOException>(async () => await core.GetLastRecordedNumberAsync(path, CancellationToken.None));
+        Assert.Equal(5000d, core.GetLastNumericSampleBefore("/a/Value", DateTimeOffset.MaxValue)?.Number);
+    }
+
+    [Fact]
+    public async Task WhenAPartitionCanBeReadAgain_ThenTheLastNumberIsFound()
+    {
+        // Arrange
+        using var core = NewCore(() => Base);
+        core.Record("/a/Value", Base.AddSeconds(1), 5000d, typeof(double));
+        await core.FlushAsync(CancellationToken.None);
+        WriteForeignPartition(Base.AddDays(7));
+        await Assert.ThrowsAsync<IOException>(async () => await core.GetLastRecordedNumberAsync("/a/Value", CancellationToken.None));
+        File.Delete(Path.Combine(_directory, SqlitePartition.PartitionKey(Base.AddDays(7), PartitionInterval.Weekly) + ".db"));
+        core.Record("/a/Value", Base.AddDays(7).AddSeconds(1), 6000d, typeof(double));
+
+        // Act
+        var sample = await core.GetLastRecordedNumberAsync("/a/Value", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(6000d, sample?.Number);
+    }
+
+    [Fact]
+    public async Task WhenTheStoreIsNotRunning_ThenTheLastNumberIsNotGuessed()
+    {
+        // Arrange
+        var store = new SqliteHistoryStoreSubject(NullLogger<SqliteHistoryStoreSubject>.Instance);
+        var core = NewCore(() => Base);
+        core.Dispose();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await store.GetLastRecordedNumberAsync("/a/Value", CancellationToken.None));
+        await Assert.ThrowsAsync<ObjectDisposedException>(async () => await core.GetLastRecordedNumberAsync("/a/Value", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task WhenAnOlderPartitionCannotBeRead_ThenTheLastNumberIsFound()
+    {
+        // Arrange
+        using var core = NewCore(() => Base);
+        core.Record("/a/Value", Base.AddSeconds(1), 5000d, typeof(double));
+        await core.FlushAsync(CancellationToken.None);
+        WriteForeignPartition(Base.AddDays(-30));
+
+        // Act
+        var sample = await core.GetLastRecordedNumberAsync("/a/Value", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(5000d, sample?.Number);
     }
 
     // A SQLite file under a partition-shaped name that this build refuses to read, as in SqliteHistorySchemaTests.

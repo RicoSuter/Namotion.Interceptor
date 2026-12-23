@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.History;
 using HomeBlaze.Virtual.Model;
 
 namespace HomeBlaze.Virtual.Blazor.Editing;
@@ -29,7 +30,7 @@ internal sealed class VirtualEntryDraft
     /// <summary>Whether the entry is an item entry of a dictionary, and not an attribute of one.</summary>
     public bool IsItemEntry => !IsAttribute && Parent?.Kind == VirtualEntryKind.Dictionary;
 
-    /// <summary>The expression of an expression entry, kept when the kind changes.</summary>
+    /// <summary>The expression of an expression entry or of an integral, kept when the kind changes.</summary>
     public string? Expression { get; set; }
 
     public string? Path { get; set; }
@@ -96,7 +97,7 @@ internal sealed class VirtualEntryDraft
         property ??= new VirtualProperty();
         var entry = new VirtualEntryDraft(name, GetKind(property), isAttribute, parent)
         {
-            Expression = property.Expression,
+            Expression = property.Expression ?? property.Integral,
             Path = property.Path,
             Json = property.Json,
             Key = property.Key,
@@ -163,13 +164,19 @@ internal sealed class VirtualEntryDraft
     {
         VirtualEntryKind.Expression => property with { Expression = Expression ?? string.Empty },
         VirtualEntryKind.Binding => property with { Path = Path ?? string.Empty },
-        // An item entry queries the item of its dictionary, so it has no source of its own, whatever the configuration says.
-        _ => property with { Json = Json ?? string.Empty, Source = IsItemEntry ? null : Source?.Name, Aggregate = Aggregate }
+        VirtualEntryKind.Integral => property with { Integral = Expression ?? string.Empty },
+        _ => WithJson(property)
     };
+
+    // An item entry queries the item of its dictionary, so it has no source of its own, whatever the configuration says.
+    private VirtualProperty WithJson(VirtualProperty property) =>
+        property with { Json = Json ?? string.Empty, Source = IsItemEntry ? null : Source?.Name, Aggregate = Aggregate };
 
     /// <summary>
     /// Changes what the entry is. A JSON entry without a source gets the only one of <paramref name="sources"/>, when
-    /// there is exactly one, unless it is an item entry.
+    /// there is exactly one, unless it is an item entry. An integral gets what it needs: the data type, cumulative state
+    /// and a unit, which is the one of a power added up over time, such as <c>WattHour</c> for <c>Watt</c>, and
+    /// <c>WattHour</c> when there is none.
     /// </summary>
     public void SetKind(VirtualEntryKind kind, IReadOnlyList<HttpSourceDraft>? sources = null)
     {
@@ -177,6 +184,14 @@ internal sealed class VirtualEntryDraft
         if (kind == VirtualEntryKind.Json && Source is null && !IsItemEntry && sources is [var onlySource])
         {
             Source = onlySource;
+        }
+
+        if (kind == VirtualEntryKind.Integral)
+        {
+            DataType = VirtualDataType.Number;
+            IsState = true;
+            IsCumulative = true;
+            Unit = HistoryIntegralUnits.TryGetIntegralUnit(Unit ?? StateUnit.Watt, out var integralUnit) ? integralUnit : Unit;
         }
     }
 
@@ -227,6 +242,11 @@ internal sealed class VirtualEntryDraft
         if (property.Properties is not null)
         {
             return VirtualEntryKind.Subject;
+        }
+
+        if (property.Integral is not null)
+        {
+            return VirtualEntryKind.Integral;
         }
 
         if (property.Items is not null)
