@@ -649,10 +649,8 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         if (!searched.Add(subject))
         {
             // A subject on the chain, or one from which no chain was found, may gain a parent that leads to the root,
-            // through a property that is not on the route.
-            if (root != null)
-                recorder?.MarkUnbounded();
-
+            // through a property that is not on the route, and without a root, a subject above it may become the root.
+            recorder?.MarkUnbounded();
             return null;
         }
 

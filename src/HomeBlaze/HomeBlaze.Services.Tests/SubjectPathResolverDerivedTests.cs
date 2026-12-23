@@ -139,6 +139,30 @@ public class SubjectPathResolverDerivedTests : SubjectPathResolverTestBase
         Assert.Equal("/", watcher.LastResult);
     }
 
+    // Without a root, the leaf has no path because the first parent of its ancestor leads into a cycle; the root that is
+    // assigned later holds the ancestor through a property that is not on the route.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenTheRootIsAssignedAboveAnAncestorWhoseFirstParentLeadsIntoACycle_ThenGetPathIsComputedAgain(bool isServedFromCache)
+    {
+        // Arrange
+        var leaf = new TestContainer(Context) { Name = "Leaf" };
+        var ancestor = new TestContainer(Context) { Name = "Ancestor" };
+        var cycle = new TestContainer(Context) { Name = "Cycle", Child = ancestor };
+        ancestor.Children = new Dictionary<string, TestContainer> { ["Cycle"] = cycle, ["Leaf"] = leaf };
+        var top = new TestContainer(Context) { Name = "Top", Children = new Dictionary<string, TestContainer> { ["A"] = ancestor } };
+        var watcher = CreateWatcher(() => Resolver.GetPath(leaf, PathStyle.Canonical), isServedFromCache);
+        Assert.Null(watcher.LastResult);
+
+        // Act
+        RootManager.Root = top;
+        _ = new TestContainerWithItemList(Context) { Items = [new TestContainer(Context)] };
+
+        // Assert
+        Assert.Equal("/Children[A]/Children[Leaf]", watcher.LastResult);
+    }
+
     [Fact]
     public void WhenADerivedPropertyResolvedAMissingName_ThenEveryRequiredPropertyHasMetadata()
     {
