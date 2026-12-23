@@ -111,11 +111,26 @@ internal sealed class HttpSourceReader(HttpClient client, TimeProvider timeProvi
             Uri.TryCreate(url, location, out var target) &&
             target.Scheme is "http" or "https")
         {
-            // Without the user information, the query and the fragment, which can hold a secret.
-            return $"The server redirects to {target.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped)}.";
+            // Never the target itself: a relative target repeats the host and path of the source, which can hold a secret.
+            return $"The server answered {statusCode}, a redirect to {DescribeTarget(url, target)}, which is not followed.";
         }
 
         return $"The server answered {statusCode}.";
+    }
+
+    private static string DescribeTarget(Uri url, Uri target)
+    {
+        if (!string.Equals(url.IdnHost, target.IdnHost, StringComparison.OrdinalIgnoreCase))
+        {
+            return "another host";
+        }
+
+        if (url.Scheme != target.Scheme)
+        {
+            return $"{target.Scheme} on the same host";
+        }
+
+        return url.Port != target.Port ? "another port on the same host" : "another path on the same host";
     }
 
     // Never the message of the exception, which names the host.

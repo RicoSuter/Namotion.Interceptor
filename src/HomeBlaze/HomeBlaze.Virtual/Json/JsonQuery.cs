@@ -65,6 +65,10 @@ internal sealed class JsonQuery
     public JsonEntryResult Evaluate(JsonElement document, VirtualDataType dataType)
     {
         var selection = Path.Select(document);
+        if (selection.Error is not null)
+        {
+            return new JsonEntryResult(null, selection.Error);
+        }
 
         // A missing array gives no value for every aggregate, unlike an empty one, which has a count and a sum of 0.
         if (selection.IsMissing)

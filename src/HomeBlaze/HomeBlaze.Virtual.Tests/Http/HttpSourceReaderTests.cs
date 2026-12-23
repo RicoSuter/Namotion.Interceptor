@@ -82,11 +82,13 @@ public class HttpSourceReaderTests
     }
 
     [Theory]
-    [InlineData("https://user:secret@other.local:8443/login/?token=secret#secret", "The server redirects to https://other.local:8443/login/.")]
-    [InlineData("/login?token=secret", "The server redirects to http://meter.local/login.")]
+    [InlineData("https://user:secret@other.local:8443/login/?token=secret#secret", "The server answered 302, a redirect to another host, which is not followed.")]
+    [InlineData("https://METER.local/status?token=secret", "The server answered 302, a redirect to https on the same host, which is not followed.")]
+    [InlineData("http://meter.local:8080/status?token=secret", "The server answered 302, a redirect to another port on the same host, which is not followed.")]
+    [InlineData("/status/?token=secret", "The server answered 302, a redirect to another path on the same host, which is not followed.")]
     [InlineData("data:secret", "The server answered 302.")]
     [InlineData(null, "The server answered 302.")]
-    public async Task WhenTheServerRedirects_ThenTheErrorNamesTheTargetWithoutItsQuery(string? location, string expected)
+    public async Task WhenTheServerRedirects_ThenTheErrorDoesNotNameTheTarget(string? location, string expected)
     {
         // Arrange
         _handler.Answer(Url, () => Redirect(HttpStatusCode.Found, location));

@@ -11,6 +11,9 @@ namespace HomeBlaze.Virtual.Json.Path;
 /// </summary>
 internal sealed class JsonPath
 {
+    /// <summary>The most values one query may select. A query that selects more fails with <see cref="JsonPathSelection.Error"/>.</summary>
+    public const int MaximumSelectedValues = 10_000;
+
     private JsonPath(ImmutableArray<JsonPathSegment> segments)
     {
         Segments = segments;
@@ -48,7 +51,9 @@ internal sealed class JsonPath
 
     /// <summary>
     /// Selects the values of the query from <paramref name="root"/>, in document order. <c>search()</c> and order
-    /// comparisons of texts allocate per compared value.
+    /// comparisons of texts allocate per compared value. Stops collecting when more than
+    /// <see cref="MaximumSelectedValues"/> values are selected and then returns a selection with an
+    /// <see cref="JsonPathSelection.Error"/>.
     /// </summary>
     public JsonPathSelection Select(JsonElement root)
     {
@@ -74,47 +79,39 @@ internal sealed class JsonPath
         }
 
         var values = new List<JsonElement>();
-        Collect(value, index, values);
-        return JsonPathSelection.Many(values);
+        return TryCollect(value, index, values) ? JsonPathSelection.Many(values) : JsonPathSelection.OverLimit;
     }
 
-    private void Collect(JsonElement value, int index, List<JsonElement> values)
+    private bool TryCollect(JsonElement value, int index, List<JsonElement> values)
     {
         if (index == Segments.Length)
         {
+            if (values.Count == MaximumSelectedValues)
+            {
+                return false;
+            }
+
             values.Add(value);
-            return;
+            return true;
         }
 
-        switch (Segments[index])
+        return Segments[index] switch
         {
-            case JsonPathWildcardSegment:
-                CollectChildren(value, null, index + 1, values);
-                break;
-
-            case JsonPathFilterSegment filter:
-                CollectChildren(value, filter, index + 1, values);
-                break;
-
-            case var segment:
-                if (segment.TryGetChild(value, out var child))
-                {
-                    Collect(child, index + 1, values);
-                }
-
-                break;
-        }
+            JsonPathWildcardSegment => TryCollectChildren(value, null, index + 1, values),
+            JsonPathFilterSegment filter => TryCollectChildren(value, filter, index + 1, values),
+            var segment => !segment.TryGetChild(value, out var child) || TryCollect(child, index + 1, values)
+        };
     }
 
-    private void CollectChildren(JsonElement value, JsonPathFilterSegment? filter, int index, List<JsonElement> values)
+    private bool TryCollectChildren(JsonElement value, JsonPathFilterSegment? filter, int index, List<JsonElement> values)
     {
         if (value.ValueKind == JsonValueKind.Array)
         {
             foreach (var item in value.EnumerateArray())
             {
-                if (filter is null || filter.Matches(item))
+                if (!TryCollectChild(item, filter, index, values))
                 {
-                    Collect(item, index, values);
+                    return false;
                 }
             }
         }
@@ -122,11 +119,16 @@ internal sealed class JsonPath
         {
             foreach (var property in value.EnumerateObject())
             {
-                if (filter is null || filter.Matches(property.Value))
+                if (!TryCollectChild(property.Value, filter, index, values))
                 {
-                    Collect(property.Value, index, values);
+                    return false;
                 }
             }
         }
+
+        return true;
     }
+
+    private bool TryCollectChild(JsonElement child, JsonPathFilterSegment? filter, int index, List<JsonElement> values) =>
+        (filter is not null && !filter.Matches(child)) || TryCollect(child, index, values);
 }
