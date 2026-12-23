@@ -1,9 +1,7 @@
-using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Tracking.Change;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Authorization.Internal;
@@ -56,15 +54,6 @@ internal sealed class GraphObserver(Action rolesChanged, Action parentlessSubjec
     public void DetachProperty(SubjectPropertyLifecycleChange change) => Increment();
 
     public void HandleChildIndexChanges(PropertyReference property, ReadOnlySpan<SubjectChild> children) => Increment();
-
-    /// <summary>Counts a change of the metadata of a subject or of one of its properties, named as the storage adds them.</summary>
-    public void OnPropertyChanged(SubjectPropertyChange change)
-    {
-        if (change.Property.Name.EndsWith(KnownAttributes.Metadata, StringComparison.Ordinal))
-        {
-            Increment();
-        }
-    }
 
     private void Increment() => Interlocked.Increment(ref _graphVersion);
 }
