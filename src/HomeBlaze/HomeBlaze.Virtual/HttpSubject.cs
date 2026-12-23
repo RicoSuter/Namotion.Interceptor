@@ -111,8 +111,13 @@ public partial class HttpSubject :
         if (change.IsContextAttach)
         {
             var hasProperties = _entryHost.Attach();
-            // A copy of the entries, as the list is the one of the runtime.
-            _polling.Start(_entryHost.Label, Sources ?? FrozenDictionary<string, HttpSource>.Empty, [.. _runtime.JsonEntries], readSources: hasProperties);
+            // Copies of the entries and dictionaries, as the lists are the ones of the runtime.
+            _polling.Start(
+                _entryHost.Label,
+                Sources ?? FrozenDictionary<string, HttpSource>.Empty,
+                [.. _runtime.JsonEntries],
+                [.. _runtime.JsonDictionaries],
+                readSources: hasProperties);
             _statusUpdater.Invoke();
         }
         else if (change.IsContextDetach)

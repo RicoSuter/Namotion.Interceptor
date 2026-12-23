@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.ComponentModel;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Services;
+using HomeBlaze.Virtual.Dictionaries;
 using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Validation;
@@ -16,7 +17,7 @@ namespace HomeBlaze.Virtual.Runtime;
 /// missing, so it can run on every attach: a subject that attaches again may keep its dynamic properties. Called by the
 /// lifecycle handler of the subject of the level, under the lifecycle lock.
 /// </summary>
-internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
+internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime, JsonDictionaryItem? item)
 {
     public const string TakenNameMessage = "The name is taken by another property of the subject.";
 
@@ -28,15 +29,17 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
     /// Adds the valid entries that are not in <paramref name="rejected"/>. An invalid or rejected entry is skipped with
     /// the entries below it; the validator reports it. An entry whose name is taken by a property this materializer did
     /// not add is skipped with the entries below it and added to <see cref="VirtualRuntime.TakenNames"/>.
-    /// <paramref name="prefix"/> is the path in the tree of the level, null for the virtual subject.
+    /// <paramref name="prefix"/> is the path in the tree of the level, null for the virtual subject. <paramref name="item"/>
+    /// is the item of the child of a dictionary, whose JSON entries it owns, or null.
     /// </summary>
     public static void Apply(
         RegisteredSubject subject,
         IReadOnlyDictionary<string, VirtualProperty>? entries,
         string? prefix,
         ImmutableHashSet<string> rejected,
-        VirtualRuntime runtime) =>
-        new VirtualPropertyMaterializer(runtime).Apply(subject, entries, prefix, rejected);
+        VirtualRuntime runtime,
+        JsonDictionaryItem? item = null) =>
+        new VirtualPropertyMaterializer(runtime, item).Apply(subject, entries, prefix, rejected);
 
     private void Apply(
         RegisteredSubject subject,
@@ -84,6 +87,16 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
                 // The node applies its entries when this assignment attaches it.
                 var node = new VirtualNode(name, children, path, rejected, runtime);
                 subject.AddProperty(name, typeof(VirtualNode), _ => node, null, EntryMarkerOnly);
+            }
+
+            return;
+        }
+
+        if (entry.Items is not null)
+        {
+            if (existing is null)
+            {
+                VirtualDictionaryMaterializer.AddDictionary(subject, name, entry, path, rejected, runtime, EntryMarkerOnly);
             }
 
             return;
@@ -153,6 +166,11 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
     // The property reads the entry, which needs the property to publish, so the entry is created after it.
     private RegisteredSubjectProperty AddJson(RegisteredSubject subject, string name, VirtualProperty entry, string path)
     {
+        if (item is not null)
+        {
+            return VirtualDictionaryMaterializer.AddItemJson(subject, name, item, CreateAttributes(entry.State));
+        }
+
         // The validator has checked that the entry has a data type, a source and a query that parses with its aggregate.
         if (!JsonQuery.TryParse(entry.Json!, entry.Aggregate, out var query, out var error))
         {

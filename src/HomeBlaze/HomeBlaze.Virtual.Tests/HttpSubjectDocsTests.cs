@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using HomeBlaze.Virtual.Dictionaries;
 using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
 
@@ -16,7 +17,9 @@ public partial class HttpSubjectDocsTests
         var page = File.ReadAllText(Path.Combine(FindRepositoryRoot(), PagePath)).Replace("\r\n", "\n");
 
         // Act
-        var exampleQueries = JsonBlock().Matches(page).SelectMany(block => ReadEntries(block.Groups["json"].Value)).ToList();
+        var exampleEntries = JsonBlock().Matches(page).SelectMany(block => ReadEntries(block.Groups["json"].Value)).ToList();
+        var exampleQueries = exampleEntries.Where(entry => entry.Key is null).Select(entry => (entry.Query, entry.Aggregate)).ToList();
+        var dictionaryQueries = exampleEntries.Where(entry => entry.Key is not null).ToList();
         var recipeQueries = RecipeRow().Matches(page)
             .Select(row => (Query: row.Groups["query"].Value, Aggregate: ParseAggregate(row.Groups["aggregate"].Value)))
             .ToList();
@@ -24,6 +27,12 @@ public partial class HttpSubjectDocsTests
         // Assert
         Assert.NotEmpty(exampleQueries);
         Assert.Equal(7, recipeQueries.Count);
+        Assert.NotEmpty(dictionaryQueries);
+        Assert.All(dictionaryQueries, entry =>
+        {
+            var isParsed = JsonDictionaryRead.TryParseQueries(entry.Query, entry.Key!, out _, out _, out var error);
+            Assert.True(isParsed, $"{entry.Query}, {entry.Key}: {error}");
+        });
         Assert.All(exampleQueries.Concat(recipeQueries), entry =>
         {
             var isParsed = JsonQuery.TryParse(entry.Query, entry.Aggregate, out _, out var error);
@@ -31,15 +40,16 @@ public partial class HttpSubjectDocsTests
         });
     }
 
-    private static List<(string Query, VirtualAggregate? Aggregate)> ReadEntries(string json)
+    // A dictionary is an entry with a key.
+    private static List<(string Query, VirtualAggregate? Aggregate, string? Key)> ReadEntries(string json)
     {
         using var document = JsonDocument.Parse(json);
-        var entries = new List<(string, VirtualAggregate?)>();
+        var entries = new List<(string, VirtualAggregate?, string?)>();
         Collect(document.RootElement, entries);
         return entries;
     }
 
-    private static void Collect(JsonElement element, List<(string, VirtualAggregate?)> entries)
+    private static void Collect(JsonElement element, List<(string, VirtualAggregate?, string?)> entries)
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
@@ -49,7 +59,8 @@ public partial class HttpSubjectDocsTests
         if (element.TryGetProperty("json", out var query))
         {
             var aggregate = element.TryGetProperty("aggregate", out var name) ? ParseAggregate(name.GetString()!) : null;
-            entries.Add((query.GetString()!, aggregate));
+            var key = element.TryGetProperty("key", out var keyQuery) ? keyQuery.GetString() : null;
+            entries.Add((query.GetString()!, aggregate, key));
         }
 
         foreach (var property in element.EnumerateObject())

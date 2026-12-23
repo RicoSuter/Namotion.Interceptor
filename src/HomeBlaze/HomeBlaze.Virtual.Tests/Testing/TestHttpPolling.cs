@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using HomeBlaze.Virtual.Dictionaries;
 using HomeBlaze.Virtual.Http;
 using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
@@ -66,11 +67,11 @@ internal sealed class TestHttpPolling : IDisposable
         Start(sourceNames.ToDictionary(name => name, name => new HttpSource { Url = name == "Meter" ? MeterUrl : ModemUrl }));
 
     public void Start(IReadOnlyDictionary<string, HttpSource> sources) =>
-        Polling.Start(Label, sources, [.. _runtime.JsonEntries], readSources: true);
+        Polling.Start(Label, sources, [.. _runtime.JsonEntries], [.. _runtime.JsonDictionaries], readSources: true);
 
-    /// <summary>Starts reading the sources into the entries instead of those of the subject.</summary>
-    public void Start(IReadOnlyDictionary<string, HttpSource> sources, ImmutableArray<JsonEntry> entries) =>
-        Polling.Start(Label, sources, entries, readSources: true);
+    /// <summary>Starts reading the sources into the entries and dictionaries instead of those of the subject.</summary>
+    public void Start(IReadOnlyDictionary<string, HttpSource> sources, ImmutableArray<JsonEntry> entries, ImmutableArray<JsonDictionary> dictionaries) =>
+        Polling.Start(Label, sources, entries, dictionaries, readSources: true);
 
     /// <summary>Creates an entry of the property with any data type, also one that the validator would reject.</summary>
     public JsonEntry CreateEntry(string name, string query, VirtualDataType dataType, string source = "Meter")
@@ -82,6 +83,9 @@ internal sealed class TestHttpPolling : IDisposable
     public JsonEntry GetEntry(string path) => _runtime.JsonEntries.Single(entry => entry.Path == path);
 
     public object? Read(string name) => GetProperty(name).Metadata.GetValue!(_subject);
+
+    /// <summary>Reads the property at the path below the subject, such as Channels[1]/Snr; null also while it does not resolve.</summary>
+    public object? TryReadPath(string path) => _graph.TryRead("/Test/" + path);
 
     public HttpSourceState GetState(string sourceName) => Polling.States.Single(state => state.Name == sourceName);
 

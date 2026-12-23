@@ -59,38 +59,45 @@ internal sealed class JsonQuery
     }
 
     /// <summary>
-    /// Selects and combines the values of the document and converts the result. No value and no error when there is
-    /// nothing to read. The value never refers to the document.
+    /// Selects and combines the values of the document and converts the result. <see cref="JsonEntryResult.Empty"/> when
+    /// there is nothing to read. The value never refers to the document.
     /// </summary>
-    public bool TryEvaluate(JsonElement document, VirtualDataType dataType, out object? value, [NotNullWhen(false)] out string? error)
+    public JsonEntryResult Evaluate(JsonElement document, VirtualDataType dataType)
     {
-        value = null;
-        error = null;
-
         var selection = Path.Select(document);
         if (selection.Error is not null)
         {
-            error = selection.Error;
-            return false;
+            return new JsonEntryResult(null, selection.Error);
         }
 
         // A missing array gives no value for every aggregate, unlike an empty one, which has a count and a sum of 0.
         if (selection.IsMissing)
         {
-            return true;
+            return JsonEntryResult.Empty;
         }
 
+        object? value;
+        string? error;
         if (_aggregate is { } aggregate)
         {
-            return JsonAggregation.TryAggregate(selection, aggregate, dataType, out value, out error);
+            if (!JsonAggregation.TryAggregate(selection, aggregate, dataType, out value, out error))
+            {
+                return new JsonEntryResult(null, error);
+            }
         }
-
-        if (selection.Count > 1)
+        else if (selection.Count > 1)
         {
-            error = $"The query finds {selection.Count} values; set aggregate to combine them.";
-            return false;
+            return new JsonEntryResult(null, $"The query finds {selection.Count} values; set aggregate to combine them.");
+        }
+        else if (selection.Count == 0)
+        {
+            return JsonEntryResult.Empty;
+        }
+        else if (!JsonValueConverter.TryConvert(selection[0], dataType, out value, out error))
+        {
+            return new JsonEntryResult(null, error);
         }
 
-        return selection.Count == 0 || JsonValueConverter.TryConvert(selection[0], dataType, out value, out error);
+        return value is null ? JsonEntryResult.Empty : new JsonEntryResult(value, null);
     }
 }

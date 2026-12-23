@@ -1,3 +1,4 @@
+using HomeBlaze.Virtual.Dictionaries;
 using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
@@ -8,6 +9,7 @@ namespace HomeBlaze.Virtual.Validation;
 internal static class VirtualEntryChecks
 {
     private const string KindMessage = "An entry has exactly one of expression, path, json or properties.";
+    private const string ItemMessage = "An item entry is a JSON entry without a source or an expression.";
 
     /// <summary>
     /// Checks one entry; null when it is valid, otherwise the message of the issue. The entry is null when the
@@ -25,6 +27,16 @@ internal static class VirtualEntryChecks
             return KindMessage;
         }
 
+        if (property.Items is not null)
+        {
+            return CheckDictionary(property, rules, place);
+        }
+
+        if (CheckNoDictionary(property, place) is { } noDictionaryMessage)
+        {
+            return noDictionaryMessage;
+        }
+
         if (CheckKind(property, rules, place) is { } kindMessage)
         {
             return kindMessage;
@@ -32,6 +44,9 @@ internal static class VirtualEntryChecks
 
         return property.Properties is not null ? CheckNestedEntry(property, place) : CheckValueEntry(property);
     }
+
+    /// <summary>Whether an entry at the place is an attribute, of a property or of an item entry.</summary>
+    public static bool IsAttribute(VirtualEntryPlace place) => place is VirtualEntryPlace.Attribute or VirtualEntryPlace.ItemAttribute;
 
     private static string? CheckName(string name, VirtualEntryRules rules, VirtualEntryPlace place)
     {
@@ -41,9 +56,85 @@ internal static class VirtualEntryChecks
             return $"The name {name} is taken by a property of the {rules.SubjectName}.";
         }
 
-        return place == VirtualEntryPlace.Nested && VirtualNode.DefaultProperties.ContainsKey(name)
+        return place is VirtualEntryPlace.Nested or VirtualEntryPlace.Item && VirtualNode.DefaultProperties.ContainsKey(name)
             ? $"The name {name} is taken by a property of the nested subject."
             : null;
+    }
+
+    // The message of the issue of a dictionary; null when it is valid.
+    private static string? CheckDictionary(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
+    {
+        if (rules.SourceNames is null)
+        {
+            return $"A {rules.SubjectName} cannot have dictionaries; use an HTTP subject.";
+        }
+
+        if (IsAttribute(place))
+        {
+            return "An attribute cannot be a dictionary.";
+        }
+
+        if (place == VirtualEntryPlace.Item)
+        {
+            return ItemMessage;
+        }
+
+        if (property.Json is null)
+        {
+            return "A dictionary needs a json query.";
+        }
+
+        if (property.DataType is not null || property.State is not null || property.Attributes is not null)
+        {
+            return "A dictionary has no data type, state or attributes.";
+        }
+
+        return CheckDictionaryQueries(property, rules, place);
+    }
+
+    private static string? CheckDictionaryQueries(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
+    {
+        if (CheckKind(property, rules, place) is { } kindMessage)
+        {
+            return kindMessage;
+        }
+
+        if (property.Aggregate is not null)
+        {
+            return "A dictionary has no aggregate.";
+        }
+
+        if (string.IsNullOrWhiteSpace(property.Key))
+        {
+            return "A dictionary needs a key.";
+        }
+
+        if (!JsonDictionaryRead.TryParseQueries(property.Json!, property.Key, out _, out _, out var queryError))
+        {
+            return queryError;
+        }
+
+        return property.Items!.Count == 0 ? "A dictionary needs at least one item entry." : null;
+    }
+
+    private static string? CheckNoDictionary(VirtualProperty property, VirtualEntryPlace place)
+    {
+        if (property.Key is not null)
+        {
+            return "Only a dictionary has a key.";
+        }
+
+        if (place is not (VirtualEntryPlace.Item or VirtualEntryPlace.ItemAttribute))
+        {
+            return null;
+        }
+
+        if (property.Source is not null)
+        {
+            return "An item entry has no source, as it queries the item.";
+        }
+
+        return property.Path is not null || property.Properties is not null ? ItemMessage : null;
     }
 
     private static string? CheckKind(VirtualProperty property, VirtualEntryRules rules, VirtualEntryPlace place)
@@ -75,9 +166,15 @@ internal static class VirtualEntryChecks
             return $"A {rules.SubjectName} cannot read JSON; use an HTTP subject.";
         }
 
-        if (place == VirtualEntryPlace.Attribute)
+        if (IsAttribute(place))
         {
             return "An attribute cannot be a JSON entry.";
+        }
+
+        // An item entry queries the item, not the answer of a source.
+        if (place == VirtualEntryPlace.Item)
+        {
+            return null;
         }
 
         if (string.IsNullOrWhiteSpace(property.Source))
@@ -90,7 +187,7 @@ internal static class VirtualEntryChecks
 
     private static string? CheckNestedEntry(VirtualProperty property, VirtualEntryPlace place)
     {
-        if (place == VirtualEntryPlace.Attribute)
+        if (IsAttribute(place))
         {
             return "An attribute cannot hold properties.";
         }

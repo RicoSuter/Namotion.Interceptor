@@ -5,7 +5,7 @@ navTitle: Virtual Subjects
 
 # Virtual Subjects
 
-A virtual subject has properties that come from other subjects instead of a device. Each property is either an **expression**, which is read-only and is calculated again whenever a value it reads changes, or a **binding**, which reads another property and writes through to it. To read values from a URL that answers JSON, use an [HTTP subject](http-subjects.md), which has the same entries plus JSON properties. Use a virtual subject to gather the values of a few devices in one place, to compute a value such as a share or a sum, or to give a value a name and a unit of your own.
+A virtual subject has properties that come from other subjects instead of a device. Each property is either an **expression**, which is read-only and is calculated again whenever a value it reads changes, or a **binding**, which reads another property and writes through to it. To read values from a URL that answers JSON, use an [HTTP subject](http-subjects.md), which has the same entries plus JSON properties and dictionaries. Use a virtual subject to gather the values of a few devices in one place, to compute a value such as a share or a sum, or to give a value a name and a unit of your own.
 
 ## Quick start
 
