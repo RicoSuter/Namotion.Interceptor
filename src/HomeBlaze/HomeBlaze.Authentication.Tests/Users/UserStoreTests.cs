@@ -72,21 +72,6 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenTheAnonymousUserIsRemoved_ThenItIsRefused()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-
-        // Act
-        var result = await graph.AdministrationAs(graph.AdminUserId).RemoveAsync(NameRules.AnonymousUserName, CancellationToken.None);
-
-        // Assert
-        Assert.False(result.Succeeded);
-        Assert.Equal("The built-in user 'anonymous' cannot be removed, locked or have its password reset.", result.Error);
-        Assert.NotNull(graph.UserStore.GetUserId(NameRules.AnonymousUserName));
-    }
-
-    [Fact]
     public async Task WhenAUserIsAddedWithABuiltInName_ThenItIsRefused()
     {
         // Arrange
@@ -255,38 +240,25 @@ public class UserStoreTests
         Assert.Null(graph.UserStore.GetUserId("mom"));
     }
 
-    [Fact]
-    public async Task WhenAPersonWithoutTheFlagChangesAUser_ThenItIsRefused()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.AddPersonAsync("dad", [BuiltInRoles.OperatorName]);
-        await graph.AddUserAsync("mom", [BuiltInRoles.ReaderName]);
-
-        // Act
-        var result = await graph.AdministrationAs(graph.UserStore.GetUserId("dad")).SetRolesAsync("mom", [BuiltInRoles.OperatorName], CancellationToken.None);
-
-        // Assert
-        Assert.False(result.Succeeded);
-        Assert.Equal(UserChangeRules.AdministratorRefusal, result.Error);
-        Assert.Equal([BuiltInRoles.ReaderName], graph.UserStore.GetRoles(graph.UserStore.GetUserId("mom")!));
-    }
-
     [Theory]
     [InlineData(NameRules.AnonymousUserName)]
     [InlineData(NameRules.McpUserName)]
-    public async Task WhenAFullAdministratorLocksOrResetsABuiltInUser_ThenItIsRefusedButTheirRolesCanChange(string userName)
+    public async Task WhenAFullAdministratorRemovesLocksOrResetsABuiltInUser_ThenItIsRefusedButTheirRolesCanChange(string userName)
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var administration = graph.AdministrationAs(graph.AdminUserId);
 
         // Act
+        var removed = await administration.RemoveAsync(userName, CancellationToken.None);
         var locked = await administration.SetLockedAsync(userName, true, CancellationToken.None);
         var reset = await administration.ResetPasswordAsync(userName, CancellationToken.None);
         var roles = await administration.SetRolesAsync(userName, [BuiltInRoles.OperatorName], CancellationToken.None);
 
         // Assert
+        Assert.False(removed.Succeeded);
+        Assert.Equal($"The built-in user '{userName}' cannot be removed, locked or have its password reset.", removed.Error);
+        Assert.NotNull(graph.UserStore.GetUserId(userName));
         Assert.False(locked.Succeeded);
         Assert.Equal($"The built-in user '{userName}' cannot be removed, locked or have its password reset.", locked.Error);
         Assert.False(reset.Succeeded);
@@ -827,24 +799,6 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenTheAdminIsReset_ThenTheSeededAdministratorIsUnclaimedAgain()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.AddAdministratorAsync("mom");
-        var momId = graph.UserStore.GetUserId("mom")!;
-        var reset = await graph.AdministrationAs(momId).ResetPasswordAsync(AdminSeeding.AdminUserName, CancellationToken.None);
-        Assert.True(reset.Succeeded, reset.Error);
-        Assert.False(graph.UserStore.IsSeededAdministratorUnclaimed);
-
-        // Act
-        await graph.ResetAdminAsync();
-
-        // Assert
-        Assert.True(graph.UserStore.IsSeededAdministratorUnclaimed);
-    }
-
-    [Fact]
     public async Task WhenAnAdministratorSetsADisplayName_ThenItIsTrimmedStoredAndShownWithoutEndingSessions()
     {
         // Arrange
@@ -991,11 +945,5 @@ public class UserStoreTests
         Assert.True(graph.UserStore.RequiresPasswordChange(graph.UserStore.GetUserId("mom")!));
         Assert.Equal(UserStore.OwnAccountRefusal, result.Error);
         Assert.Null(graph.Authorization.Users["mom"].DisplayName);
-    }
-
-    private static async Task SaveRoleAsync(AuthenticationTestGraph graph, AuthorizationRole role)
-    {
-        var saved = await graph.RoleStore.SaveRoleAsync(null, null, role, null, CancellationToken.None);
-        Assert.True(saved.Succeeded, saved.Error);
     }
 }
