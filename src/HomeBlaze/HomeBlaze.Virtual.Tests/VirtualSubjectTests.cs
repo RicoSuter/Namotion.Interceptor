@@ -313,6 +313,27 @@ public class VirtualSubjectTests
     }
 
     [Fact]
+    public void WhenEntriesAreNull_ThenTheyAreSkippedAndTheOthersApply()
+    {
+        // Arrange
+        var graph = new VirtualTestGraph();
+
+        // Act
+        var solar = AddSolar(graph,
+            ("Null", null!),
+            ("Pv", new VirtualProperty { Properties = Entries(("Null", null!), ("Good", Expression("1"))) }),
+            ("Power", Expression("2") with { Attributes = Entries(("Null", null!), ("Good", Expression("3"))) }));
+
+        // Assert
+        const string message = "An entry has exactly one of expression, path, json or properties.";
+        Assert.Equal(ServiceStatus.Error, solar.Status);
+        Assert.Equal($"Null: {message}; Pv/Null: {message}; Power@Null: {message}", solar.StatusMessage);
+        Assert.Null(solar.TryGetRegisteredProperty("Null"));
+        Assert.Equal(1m, VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Pv/Good", graph.Root)?.GetValue());
+        Assert.Equal(3m, VirtualExpression.ResolveProperty(graph.Resolver, "/Solar/Power@Good", graph.Root)?.GetValue());
+    }
+
+    [Fact]
     public void WhenAnEntryIsNamedAfterADeclaredProperty_ThenItIsSkippedAndTheStatusReportsIt()
     {
         // Arrange
@@ -475,12 +496,12 @@ public class VirtualSubjectTests
         graph.Add("Second", graph.CreateVirtualSubject(Entries(("B", Expression("/First/A + 1")))));
 
         // Act
-        var otherSubjects = first.GetOtherVirtualSubjects();
-        var issues = VirtualPropertyValidator.Validate(first.Properties, "/First", otherSubjects);
+        var otherSubjects = VirtualPropertyValidator.GetOtherSubjects(first, graph.Resolver);
+        var issues = VirtualPropertyValidator.Validate(new VirtualEntries(first.Properties, VirtualSubject.EntryRules), "/First", otherSubjects);
 
         // Assert
         Assert.Equal(["/Second"], otherSubjects.Keys);
-        Assert.Equal(new VirtualPropertyIssue("A", "The entry reads itself through /Second/B."), Assert.Single(issues));
+        Assert.Equal(new VirtualPropertyIssue("A", VirtualIssueField.Value, "The entry reads itself through /Second/B."), Assert.Single(issues));
     }
 
     [Fact]
@@ -591,7 +612,7 @@ public class VirtualSubjectTests
 
         // Assert
         Assert.Equal(ServiceStatus.Error, solar.Status);
-        Assert.Equal("A virtual subject needs a context with a registry.", solar.StatusMessage);
+        Assert.Equal("The virtual subject needs a context with a registry.", solar.StatusMessage);
     }
 
     [Fact]

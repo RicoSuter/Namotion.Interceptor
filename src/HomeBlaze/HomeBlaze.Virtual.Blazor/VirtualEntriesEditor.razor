@@ -1,0 +1,652 @@
+@* The tabs of the edit components of the subject types with entries, which cascade a VirtualEditorState: the title, the
+   sources when given, and the tree of the entries with the details of the selected one. *@
+@inject SubjectPathResolver PathResolver
+@inject ITimeZoneDisplay TimeZone
+
+@if (State is { Draft: var draft })
+{
+    <div class="virtual-editor" data-testid="virtual-editor">
+        <MudTabs Elevation="0" Border="true" MinimumTabWidth="0" Class="virtual-tabs" TabPanelsClass="virtual-tab-panels pt-3"
+                 @bind-ActivePanelIndex="_tabIndex">
+            @* In the row of the tabs, so that problems that come and go while typing never move the fields. *@
+            <Header>
+                @if (ProblemCount > 0)
+                {
+                    <MudMenu StartIcon="@Icons.Material.Filled.Error" Label="@ProblemCount.ToString(CultureInfo.InvariantCulture)" Color="Color.Error" Size="Size.Small"
+                             AriaLabel="@(ProblemCount == 1 ? "1 problem" : $"{ProblemCount} problems")" AnchorOrigin="Origin.BottomRight"
+                             TransformOrigin="Origin.TopRight" data-testid="virtual-problems">
+                        <div data-testid="virtual-errors">
+                            <MudText Typo="Typo.caption" Class="px-3">Fix these before saving:</MudText>
+                            @foreach (var (source, issue) in State.SourceIssues)
+                            {
+                                <MudMenuItem OnClick="@(() => SelectSource(source))">Source @GetNameText(source.Name): @issue.Message</MudMenuItem>
+                            }
+                            @foreach (var issue in Issues)
+                            {
+                                <MudMenuItem OnClick="@(() => Select(draft.Find(issue.Path)))">@issue.ToText()</MudMenuItem>
+                            }
+                        </div>
+                    </MudMenu>
+                }
+            </Header>
+            <ChildContent>
+                <MudTabPanel Text="General" TabHeaderAttributes="@GeneralTab">
+                    <MudStack Spacing="3">
+                        <MudTextField T="string" Label="Title" Variant="Variant.Outlined" Value="@draft.Title" Immediate="true"
+                                      ValueChanged="@((string? title) => Edit(() => draft.Title = title))" data-testid="virtual-title" />
+                    </MudStack>
+                </MudTabPanel>
+                @if (SourceList is not null)
+                {
+                    <MudTabPanel Text="Sources" TabHeaderAttributes="@_sourcesTab.GetAttributes(State.SourceIssues.Count)"
+                                 BadgeData="@_sourcesTab.GetBadge(State.SourceIssues.Count)" BadgeColor="Color.Error">
+                        <MudGrid Spacing="3" Class="virtual-grid">
+                            <MudItem xs="12" md="5" Class="virtual-list-column">
+                                @SourceList
+                            </MudItem>
+                            <MudItem xs="12" md="7" Class="virtual-detail-column">
+                                @SourceDetail
+                            </MudItem>
+                        </MudGrid>
+                    </MudTabPanel>
+                }
+                <MudTabPanel Text="Properties" TabHeaderAttributes="@_propertiesTab.GetAttributes(Issues.Length)"
+                             BadgeData="@_propertiesTab.GetBadge(Issues.Length)" BadgeColor="Color.Error">
+                    <MudGrid Spacing="3" Class="virtual-grid">
+                        <MudItem xs="12" md="5" Class="virtual-list-column">
+                            <div class="virtual-list-stack">
+                                <MudPaper Outlined="true" Class="pa-1 virtual-list-box">
+                                    <MudTreeView T="TreeNode" Items="@_items" SelectionMode="SelectionMode.SingleSelection"
+                                                 SelectedValue="@(new TreeNode(Selected))" SelectedValueChanged="@SelectNode" Hover="true" Dense="true">
+                                        <ItemTemplate>
+                                            @* Selected as well as SelectedValue: the tree applies a SelectedValue only to the items it has, not to one an edit adds. *@
+                                            @if (context.Value!.Entry is { } entry)
+                                            {
+                                                <MudTreeViewItem T="TreeNode" Value="@context.Value" Items="@context.Children" @bind-Expanded="@context.Expanded"
+                                                                 Selected="@ReferenceEquals(entry, Selected)" Icon="@GetIcon(entry)" IconColor="@GetIconColor(entry)"
+                                                                 data-testid="@($"virtual-entry-{entry.GetPath()}")">
+                                                    @* In place of Text, EndText and EndIcon, so that the name has a title and the problem marker a text alternative. *@
+                                                    <BodyContent Context="item">
+                                                        @{ var treeText = GetTreeText(entry); }
+                                                        <MudText Typo="Typo.body1" Class="mud-treeview-item-label" title="@treeText">@treeText</MudText>
+                                                        @if (GetValueText(entry) is { } valueText)
+                                                        {
+                                                            <MudText Typo="Typo.caption" Class="virtual-tree-value" title="@valueText">@valueText</MudText>
+                                                        }
+                                                        @if (HasIssue(entry))
+                                                        {
+                                                            <span class="mud-treeview-item-icon virtual-tree-marker" role="img" aria-label="Has problems" title="Has problems">
+                                                                <MudIcon Icon="@Icons.Material.Filled.Error" Color="Color.Error" />
+                                                            </span>
+                                                        }
+                                                    </BodyContent>
+                                                </MudTreeViewItem>
+                                            }
+                                            else
+                                            {
+                                                <MudTreeViewItem T="TreeNode" Value="@context.Value" Items="@context.Children" @bind-Expanded="@context.Expanded"
+                                                                 Selected="@(Selected is null)" Text="@GetTitleText(draft, State.TypeName)" Icon="@Icons.Material.Filled.AccountTree"
+                                                                 data-testid="virtual-entry-root" />
+                                            }
+                                        </ItemTemplate>
+                                    </MudTreeView>
+                                    @if (draft.Properties.Count == 0)
+                                    {
+                                        <MudText Typo="Typo.body2" Class="pa-6" Align="Align.Center">No properties yet. Add a property or a subject.</MudText>
+                                    }
+                                </MudPaper>
+                                <div class="virtual-list-actions">
+                                    @{ var addTargetText = GetAddTargetText(draft); }
+                                    @* One line, cut with an ellipsis, so the tree above keeps its height when the selection changes; the title shows all of it. *@
+                                    <MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary virtual-add-target" title="@addTargetText" data-testid="virtual-add-target">@addTargetText</MudText>
+                                    <div class="d-flex flex-wrap gap-2 mt-1">
+                                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add"
+                                                   OnClick="@(() => Add(() => draft.AddProperty(Selected)))" data-testid="virtual-add-property">Property</MudButton>
+                                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add"
+                                                   OnClick="@(() => Add(() => draft.AddSubject(Selected)))" data-testid="virtual-add-subject">Subject</MudButton>
+                                        @if (draft.Sources is not null)
+                                        {
+                                            <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add"
+                                                       OnClick="@(() => Add(() => draft.AddDictionary(Selected)))" data-testid="virtual-add-dictionary">Dictionary</MudButton>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </MudItem>
+                        <MudItem xs="12" md="7" Class="virtual-detail-column">
+                            @* Outside of the scrolling body, so that it stays at the top while the fields scroll. *@
+                            @{ var (headerTitle, headerKind) = GetHeader(draft); }
+                            <div class="virtual-detail-header" data-testid="virtual-detail-header">
+                                <div class="virtual-detail-heading">
+                                    <MudText Typo="Typo.subtitle1" data-testid="virtual-detail-title">@headerTitle</MudText>
+                                    <MudText Typo="Typo.caption" Class="d-block" data-testid="virtual-detail-kind">@headerKind</MudText>
+                                </div>
+                                @if (Selected is { } deletable)
+                                {
+                                    <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
+                                               OnClick="@(() => Remove(draft, deletable))" data-testid="virtual-delete">Delete</MudButton>
+                                }
+                            </div>
+                            <div class="virtual-detail-body">
+                                @if (Selected is not { } selected)
+                                {
+                                    <MudStack Spacing="3" data-testid="virtual-root-detail">
+                                        <MudText Typo="Typo.body2">Entries added here become properties of @GetTitleText(draft, "the subject").</MudText>
+                                        @EntryList(draft.Properties)
+                                    </MudStack>
+                                }
+                                else
+                                {
+                                    <MudStack Spacing="3" Class="virtual-detail-fields">
+                                        @* Each issue shows below the field it is about, so that a field being typed in stays where it is as its issue comes and goes. *@
+                                        @{ var nameError = State.GetErrorText(selected, VirtualIssueField.Name); }
+                                        <MudTextField T="string" Label="Name" Variant="Variant.Outlined" Value="@selected.Name" Immediate="true"
+                                                      Error="@(nameError is not null)" ErrorText="@nameError"
+                                                      ValueChanged="@((string? name) => Edit(() => selected.Name = name ?? string.Empty))" data-testid="virtual-name" />
+                                        @if (selected.Kind == VirtualEntryKind.Subject)
+                                        {
+                                            <MudText Typo="Typo.body2">A nested subject. Its entries become properties of @selected.GetPath().</MudText>
+                                            @EntryList(selected.Properties)
+                                        }
+                                        else if (selected.Kind == VirtualEntryKind.Dictionary)
+                                        {
+                                            @* Only a property of an HTTP subject is a dictionary; for anything else its issue says so, and the entry is kept as it is. *@
+                                            @if (OffersJson(draft, selected))
+                                            {
+                                                @JsonFields
+                                                @JsonPreview
+                                            }
+                                            <MudText Typo="Typo.body2">Each item with a usable key becomes a child subject of @selected.GetPath(), named by its key. The entries of the dictionary become properties of each child and query its item.</MudText>
+                                            @EntryList(selected.Properties)
+                                        }
+                                        else
+                                        {
+                                            var kindError = State.GetErrorText(selected, VirtualIssueField.Kind);
+                                            <div>
+                                                <MudToggleGroup T="VirtualEntryKind" Value="@selected.Kind" Color="Color.Primary" Outlined="true" aria-label="Kind"
+                                                                aria-describedby="@(kindError is null ? null : _kindErrorId)"
+                                                                ValueChanged="@((VirtualEntryKind kind) => Edit(() => selected.SetKind(kind, draft.Sources)))" data-testid="virtual-source">
+                                                    @if (!IsInDictionary(selected))
+                                                    {
+                                                        <MudToggleItem Value="@VirtualEntryKind.Binding" Text="Binding" />
+                                                    }
+                                                    <MudToggleItem Value="@VirtualEntryKind.Expression" Text="Expression" />
+                                                    @if (OffersJson(draft, selected))
+                                                    {
+                                                        <MudToggleItem Value="@VirtualEntryKind.Json" Text="JSON" data-testid="virtual-source-json" />
+                                                    }
+                                                </MudToggleGroup>
+                                                @* The toggle group has no error text, so this is the markup of the error text of an outlined field. *@
+                                                @if (kindError is not null)
+                                                {
+                                                    <div class="mud-input-control-helper-container px-2">
+                                                        <div class="d-flex mud-input-helper-text mud-input-error">
+                                                            <div class="me-auto" id="@_kindErrorId" data-testid="virtual-kind-error">@kindError</div>
+                                                        </div>
+                                                    </div>
+                                                }
+                                            </div>
+                                            @if (selected.Kind == VirtualEntryKind.Binding)
+                                            {
+                                                <SubjectPathField Label="Path" Variant="Variant.Outlined" Value="@selected.Path" CanSelectProperty="@VirtualExpression.CanBind"
+                                                                  ErrorText="@State.GetErrorText(selected, VirtualIssueField.Value)"
+                                                                  ValueChanged="@((string? path) => Edit(() => selected.Path = path))" />
+                                                <MudText Typo="Typo.caption">Reads from the target and writes through to it, converted to the target's type.</MudText>
+                                                @if (ResolveTarget(selected) is { } target)
+                                                {
+                                                    <MudAlert Severity="Severity.Info" Dense="true">
+                                                        @GetTargetText(target)
+                                                        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => Edit(() => UseTarget(selected, target)))">Use type and unit</MudButton>
+                                                    </MudAlert>
+                                                }
+                                                else if (!string.IsNullOrWhiteSpace(selected.Path))
+                                                {
+                                                    <MudAlert Severity="Severity.Warning" Dense="true">The path does not resolve right now. The value stays empty until it does, and writes are rejected.</MudAlert>
+                                                }
+                                            }
+                                            else if (selected.Kind == VirtualEntryKind.Json)
+                                            {
+                                                @* Only the property of an HTTP subject is a JSON entry; for anything else its issue says so, and the entry is kept as it is. *@
+                                                @if (OffersJson(draft, selected))
+                                                {
+                                                    @JsonFields
+                                                }
+                                            }
+                                            else
+                                            {
+                                                @* Keyed by the entry, so that selecting another entry starts the field afresh. *@
+                                                <ExpressionField @key="selected" Kind="ExpressionFieldKind.Value" Label="Expression" Value="@selected.Expression"
+                                                                 ValueChanged="@((string? text) => Edit(() => selected.Expression = text))"
+                                                                 Validate="@ValidateExpression" Preview="@PrepareValuePreview"
+                                                                 ErrorText="@State.GetErrorText(selected, VirtualIssueField.Value)"
+                                                                 Variables="@(ImmutableArray<string>.Empty)" TestId="virtual-expression" />
+                                            }
+                                            var dataTypeError = State.GetErrorText(selected, VirtualIssueField.DataType);
+                                            <MudSelect T="VirtualDataType?" Label="Data type" Variant="Variant.Outlined" Value="@selected.DataType" Clearable="true"
+                                                       Error="@(dataTypeError is not null)" ErrorText="@dataTypeError"
+                                                       ValueChanged="@((VirtualDataType? dataType) => Edit(() => selected.DataType = dataType))" data-testid="virtual-data-type">
+                                                @foreach (var dataType in Enum.GetValues<VirtualDataType>())
+                                                {
+                                                    <MudSelectItem T="VirtualDataType?" Value="@dataType">@dataType</MudSelectItem>
+                                                }
+                                            </MudSelect>
+                                            @* Below the data type, the last field that it depends on. *@
+                                            @if (selected.Kind == VirtualEntryKind.Json && OffersJson(draft, selected))
+                                            {
+                                                @JsonPreview
+                                            }
+                                            <MudCheckBox T="bool" Value="@selected.IsState" ValueChanged="@((bool isState) => Edit(() => selected.IsState = isState))" Class="mt-3"
+                                                         Label="State (shown in the UI, recorded in history, exposed over OPC UA and MCP)" data-testid="virtual-state" />
+                                            @if (selected.IsState)
+                                            {
+                                                <MudGrid Spacing="2">
+                                                    <MudItem xs="12" sm="6">
+                                                        <MudTextField T="string" Label="Title" Variant="Variant.Outlined" Value="@selected.Title" Immediate="true"
+                                                                      Placeholder="@selected.Name" ValueChanged="@((string? title) => Edit(() => selected.Title = title))" />
+                                                    </MudItem>
+                                                    <MudItem xs="12" sm="6">
+                                                        <MudSelect T="StateUnit?" Label="Unit" Variant="Variant.Outlined" Value="@selected.Unit" Clearable="true"
+                                                                   ValueChanged="@((StateUnit? unit) => Edit(() => selected.Unit = unit))">
+                                                            @foreach (var unit in Enum.GetValues<StateUnit>())
+                                                            {
+                                                                <MudSelectItem T="StateUnit?" Value="@unit">@unit</MudSelectItem>
+                                                            }
+                                                        </MudSelect>
+                                                    </MudItem>
+                                                    <MudItem xs="12" sm="6">
+                                                        <MudTextField T="string" Label="Category" Variant="Variant.Outlined" Value="@selected.Category" Immediate="true"
+                                                                      ValueChanged="@((string? category) => Edit(() => selected.Category = category))" />
+                                                    </MudItem>
+                                                    <MudItem xs="12" sm="6">
+                                                        <MudNumericField T="int?" Label="Position" Variant="Variant.Outlined" Value="@selected.Position"
+                                                                         ValueChanged="@((int? position) => Edit(() => selected.Position = position))" />
+                                                    </MudItem>
+                                                    <MudItem xs="12">
+                                                        <MudStack Row="true" Wrap="Wrap.Wrap">
+                                                            <MudCheckBox T="bool" Label="Cumulative" Value="@selected.IsCumulative" ValueChanged="@((bool value) => Edit(() => selected.IsCumulative = value))" />
+                                                            <MudCheckBox T="bool" Label="Discrete" Value="@selected.IsDiscrete" ValueChanged="@((bool value) => Edit(() => selected.IsDiscrete = value))" />
+                                                            <MudCheckBox T="bool" Label="Estimated" Value="@selected.IsEstimated" ValueChanged="@((bool value) => Edit(() => selected.IsEstimated = value))" />
+                                                        </MudStack>
+                                                    </MudItem>
+                                                </MudGrid>
+                                            }
+                                            else
+                                            {
+                                                <MudText Typo="Typo.body2">Helper property: hidden from the UI, history and OPC UA, but other expressions can read it.</MudText>
+                                            }
+                                            <MudStack Row="true" AlignItems="AlignItems.Center" Class="mt-3">
+                                                <MudText Typo="Typo.subtitle2" Class="flex-grow-1">Attributes</MudText>
+                                                <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                                                           OnClick="@(() => Add(() => draft.AddAttribute(selected)))" data-testid="virtual-add-attribute">Attribute</MudButton>
+                                            </MudStack>
+                                            @if (selected.Attributes.Count == 0)
+                                            {
+                                                <MudText Typo="Typo.body2">None. Attributes such as Minimum, Maximum or IsEnabled are defined like properties.</MudText>
+                                            }
+                                            else
+                                            {
+                                                @EntryList(selected.Attributes)
+                                            }
+                                        }
+                                    </MudStack>
+                                }
+                            </div>
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+            </ChildContent>
+        </MudTabs>
+    </div>
+}
+
+@code {
+    private static readonly Dictionary<string, object> GeneralTab = new() { ["data-testid"] = "virtual-tab-general" };
+
+    // The editor is shown in a dialog, one at a time, so the id is unique on the page.
+    // One per editor, as the page edit panel and a dialog can show an editor at the same time.
+    private readonly string _kindErrorId = $"virtual-kind-error-{Guid.NewGuid():N}";
+
+    private readonly ProblemTab _sourcesTab = new("Sources", "virtual-tab-sources");
+    private readonly ProblemTab _propertiesTab = new("Properties", "virtual-tab-properties");
+
+    private List<ITreeItemData<TreeNode>> _items = [];
+    private int _tabIndex;
+
+    [CascadingParameter] private VirtualEditorState? State { get; set; }
+
+    /// <summary>The list of the Sources tab, such as the sources of an HTTP subject; no Sources tab when null.</summary>
+    [Parameter] public RenderFragment? SourceList { get; set; }
+
+    /// <summary>The details of the selected source, next to <see cref="SourceList"/>.</summary>
+    [Parameter] public RenderFragment? SourceDetail { get; set; }
+
+    /// <summary>The fields of the selected JSON entry or dictionary that give its value or its items; nothing when null.</summary>
+    [Parameter] public RenderFragment? JsonFields { get; set; }
+
+    /// <summary>What the fields of the selected JSON entry or dictionary give, below its last field; nothing when null.</summary>
+    [Parameter] public RenderFragment? JsonPreview { get; set; }
+
+    private VirtualEntryDraft? Selected => State?.SelectedEntry;
+
+    private ImmutableArray<VirtualPropertyIssue> Issues => State?.Issues ?? [];
+
+    private int ProblemCount => Issues.Length + (State?.SourceIssues.Count ?? 0);
+
+    private IInterceptorSubject? Subject => State?.Subject;
+
+    protected override void OnInitialized() => Refresh();
+
+    // The panels register in render order: the Sources tab, when there is one, comes right after General.
+    private const int SourcesTabIndex = 1;
+
+    private int PropertiesTabIndex => SourceList is null ? SourcesTabIndex : SourcesTabIndex + 1;
+
+    // A node is the root or an entry; no node, as the tree may report on a rebuild, selects nothing.
+    private void SelectNode(TreeNode? node)
+    {
+        if (node is not null)
+        {
+            Select(node.Entry);
+        }
+    }
+
+    // From the list of issues, which shows the tab of the source.
+    private void SelectSource(HttpSourceDraft source)
+    {
+        State!.SelectedSource = source;
+        _tabIndex = SourcesTabIndex;
+    }
+
+    private void Select(VirtualEntryDraft? entry)
+    {
+        State!.SelectedEntry = entry;
+        _tabIndex = PropertiesTabIndex;
+        Refresh(reveal: entry);
+    }
+
+    private void Add(Func<VirtualEntryDraft> add)
+    {
+        VirtualEntryDraft? entry = null;
+        State!.Edit(() =>
+        {
+            entry = add();
+            State.SelectedEntry = entry;
+        });
+        Refresh(reveal: entry);
+    }
+
+    private void Remove(VirtualSubjectDraft draft, VirtualEntryDraft entry)
+    {
+        State!.Edit(() =>
+        {
+            draft.Remove(entry);
+            State.SelectedEntry = entry.Parent;
+        });
+        Refresh();
+    }
+
+    private void Edit(Action edit)
+    {
+        State!.Edit(edit);
+        Refresh();
+    }
+
+    // Expands the entries above reveal, so that an entry added below a collapsed one is shown.
+    private void Refresh(VirtualEntryDraft? reveal = null)
+    {
+        if (State is not { Draft: var draft })
+        {
+            return;
+        }
+
+        var isRootCollapsed = _items is [{ Expanded: false }] && reveal is null;
+        var collapsed = CollectCollapsed(_items);
+        for (var ancestor = reveal?.Parent; ancestor is not null; ancestor = ancestor.Parent)
+        {
+            collapsed.Remove(ancestor);
+        }
+
+        var children = BuildItems(draft.Properties, collapsed);
+        _items =
+        [
+            new TreeItemData<TreeNode>
+            {
+                Value = TreeNode.Root,
+                Expandable = children.Count > 0,
+                Expanded = !isRootCollapsed,
+                Children = children.Count > 0 ? children : null
+            }
+        ];
+    }
+
+    private static List<ITreeItemData<TreeNode>> BuildItems(List<VirtualEntryDraft> entries, HashSet<VirtualEntryDraft> collapsed)
+    {
+        var items = new List<ITreeItemData<TreeNode>>(entries.Count);
+        foreach (var entry in entries)
+        {
+            var children = BuildItems([.. entry.Properties, .. entry.Attributes], collapsed);
+            items.Add(new TreeItemData<TreeNode>
+            {
+                Value = new TreeNode(entry),
+                Expandable = children.Count > 0,
+                Expanded = !collapsed.Contains(entry),
+                Children = children.Count > 0 ? children : null
+            });
+        }
+
+        return items;
+    }
+
+    // Entries are expanded unless the user collapsed them; collapsed ones are carried over on each rebuild.
+    private static HashSet<VirtualEntryDraft> CollectCollapsed(List<ITreeItemData<TreeNode>> items)
+    {
+        var collapsed = new HashSet<VirtualEntryDraft>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<ITreeItemData<TreeNode>>(items);
+        while (pending.TryPop(out var item))
+        {
+            if (!item.Expanded && item.Value?.Entry is { } entry)
+            {
+                collapsed.Add(entry);
+            }
+
+            foreach (var child in item.Children ?? [])
+            {
+                pending.Push(child);
+            }
+        }
+
+        return collapsed;
+    }
+
+    private bool HasIssue(VirtualEntryDraft entry)
+    {
+        var path = entry.GetPath();
+        return Issues.Any(issue => issue.Path == path);
+    }
+
+    private static string GetTitleText(VirtualSubjectDraft draft, string fallback) =>
+        string.IsNullOrWhiteSpace(draft.Title) ? fallback : draft.Title.Trim();
+
+    private string GetAddTargetText(VirtualSubjectDraft draft)
+    {
+        var subject = VirtualSubjectDraft.FindSubject(Selected)?.GetPath() ?? GetTitleText(draft, "the subject");
+        return VirtualSubjectDraft.FindDictionary(Selected) is { } dictionary
+            ? $"New properties go into the items of {dictionary.GetPath()}, subjects and dictionaries into {subject}"
+            : $"New entries go into {subject}";
+    }
+
+    private RenderFragment EntryList(List<VirtualEntryDraft> entries) => @<div>
+        @foreach (var entry in entries)
+        {
+            <MudChip T="string" Icon="@GetIcon(entry)" IconColor="@GetIconColor(entry)" OnClick="@(() => Select(entry))">@GetTreeText(entry)</MudChip>
+        }
+    </div>;
+
+    // JSON is offered for the properties of a subject type with sources, not for attributes.
+    private static bool OffersJson(VirtualSubjectDraft draft, VirtualEntryDraft entry) => draft.Sources is not null && !entry.IsAttribute;
+
+    // An item entry of a dictionary, or an attribute of one, which reads only its item: never a binding.
+    private static bool IsInDictionary(VirtualEntryDraft entry) => VirtualSubjectDraft.FindDictionary(entry) is { } dictionary && dictionary != entry;
+
+    private static string GetTreeText(VirtualEntryDraft entry) => entry.IsAttribute ? "@" + entry.Name : entry.Name;
+
+    private static string GetIcon(VirtualEntryDraft entry) => entry.Kind switch
+    {
+        VirtualEntryKind.Subject => Icons.Material.Filled.AccountTree,
+        VirtualEntryKind.Binding => Icons.Material.Filled.SyncAlt,
+        VirtualEntryKind.Json => Icons.Material.Filled.DataObject,
+        VirtualEntryKind.Dictionary => Icons.Material.Filled.ViewList,
+        _ => Icons.Material.Filled.Functions
+    };
+
+    private static Color GetIconColor(VirtualEntryDraft entry) => entry.Kind switch
+    {
+        VirtualEntryKind.Binding => Color.Info,
+        VirtualEntryKind.Expression => Color.Warning,
+        VirtualEntryKind.Json or VirtualEntryKind.Dictionary => Color.Primary,
+        _ => Color.Default
+    };
+
+    // The title and the line under it of the header of the details: the selected entry, or the subject for the root.
+    private (string Title, string Kind) GetHeader(VirtualSubjectDraft draft) => Selected is { } entry
+        ? (GetNameText(entry.Name), GetKindText(entry))
+        : (GetTitleText(draft, "Subject"), State!.TypeName);
+
+    // The title of the header of an entry or a source, which still names one whose name is being typed.
+    internal static string GetNameText(string name) => string.IsNullOrWhiteSpace(name) ? NoNameText : name;
+
+    private const string NoNameText = "(no name)";
+
+    // What an entry is and where it sits, such as "Property in Internet" or "Attribute of Power".
+    private static string GetKindText(VirtualEntryDraft entry)
+    {
+        if (entry.Parent is not { } parent)
+        {
+            return GetKindName(entry);
+        }
+
+        var parentName = GetNameText(parent.Name);
+        return entry switch
+        {
+            { IsAttribute: true } => $"Attribute of {parentName}",
+            { IsItemEntry: true, Kind: not (VirtualEntryKind.Subject or VirtualEntryKind.Dictionary) } => $"Property of each item in {parentName}",
+            _ => $"{GetKindName(entry)} in {parentName}"
+        };
+    }
+
+    private static string GetKindName(VirtualEntryDraft entry) => entry.Kind switch
+    {
+        VirtualEntryKind.Subject => "Nested subject",
+        VirtualEntryKind.Dictionary => "Dictionary",
+        _ => entry.IsAttribute ? "Attribute" : "Property"
+    };
+
+    // The live value of an entry that is saved already; entries added in this edit have none yet, and a dictionary and
+    // its entries have one per item.
+    private string? GetValueText(VirtualEntryDraft entry)
+    {
+        if (entry.Kind == VirtualEntryKind.Subject || Subject is null || VirtualSubjectDraft.FindDictionary(entry) is not null)
+        {
+            return null;
+        }
+
+        var property = VirtualExpression.ResolveProperty(PathResolver, entry.GetPath(), Subject);
+        return property is null ? null : ExpressionDisplay.ToText(ExpressionValue.FromProperty(property, property.GetValue()), TimeZone);
+    }
+
+    // The subject the relative paths of an entry start at: the virtual subject, or the nested subject that holds the
+    // entry. Null for a nested subject that is not saved yet, as its paths cannot be resolved before it exists.
+    private IInterceptorSubject? ResolveScope(VirtualEntryDraft? entry)
+    {
+        var owner = VirtualSubjectDraft.FindSubject(entry?.Parent);
+        return owner is null || Subject is null ? Subject : PathResolver.ResolveSubject(owner.GetPath(), PathStyle.Canonical, Subject, FixedPermissions.Unrestricted);
+    }
+
+    private RegisteredSubjectProperty? ResolveTarget(VirtualEntryDraft entry)
+    {
+        if (string.IsNullOrWhiteSpace(entry.Path))
+        {
+            return null;
+        }
+
+        // An absolute path resolves from the root whatever the scope is.
+        var scope = entry.Path.StartsWith(SubjectPathResolver.Separator) ? Subject : ResolveScope(entry);
+        return scope is null ? null : VirtualExpression.ResolveProperty(PathResolver, entry.Path, scope);
+    }
+
+    private static string GetTargetText(RegisteredSubjectProperty target)
+    {
+        var state = target.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
+        var unit = state is { Unit: not StateUnit.Default } ? $", {state.Unit}" : string.Empty;
+        var access = VirtualExpression.CanBind(target) ? "writable" : "read-only";
+        return $"{state?.Title ?? target.Name}: {target.Type.Name}{unit}, {access}";
+    }
+
+    private static void UseTarget(VirtualEntryDraft entry, RegisteredSubjectProperty target) =>
+        entry.TakeOver(target.Type, target.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata);
+
+    private static string? ValidateExpression(string text) => VirtualExpression.TryParse(text, out _, out var error) ? null : error;
+
+    private Func<ExpressionPreview>? PrepareValuePreview(string text)
+    {
+        // An entry of a dictionary reads the item of each child, so no single scope previews it.
+        if (!VirtualExpression.TryParse(text, out var expression, out _) || VirtualSubjectDraft.FindDictionary(Selected) is not null ||
+            ResolveScope(Selected) is not { } scope)
+        {
+            return null;
+        }
+
+        Func<ExpressionValue> evaluate = () => VirtualExpression.Evaluate(expression, PathResolver, scope);
+        return () => ExpressionDisplay.ToPreview(evaluate, TimeZone);
+    }
+
+    // The header of a tab with the count of its problems as a badge, and with a label for assistive technology that names
+    // the tab and the count, as the badge alone reads as a bare number run into the text, such as "Properties1". Created
+    // again only when the count changes, as the editor renders on each keystroke.
+    private sealed class ProblemTab(string text, string testId)
+    {
+        private readonly Dictionary<string, object> _withoutProblems = new() { ["data-testid"] = testId };
+        private Dictionary<string, object>? _withProblems;
+        private object? _badge;
+        private int _count;
+
+        public Dictionary<string, object> GetAttributes(int count)
+        {
+            Update(count);
+            return _withProblems ?? _withoutProblems;
+        }
+
+        // The count as an int, which the badge shows up to its maximum; null for no badge.
+        public object? GetBadge(int count)
+        {
+            Update(count);
+            return _badge;
+        }
+
+        private void Update(int count)
+        {
+            if (count == _count)
+            {
+                return;
+            }
+
+            _count = count;
+            if (count == 0)
+            {
+                _badge = null;
+                _withProblems = null;
+                return;
+            }
+
+            _badge = count;
+            var label = count == 1 ? $"{text}, 1 problem" : $"{text}, {count} problems";
+            _withProblems = new Dictionary<string, object>(_withoutProblems) { ["aria-label"] = label };
+        }
+    }
+
+    // A node of the tree: an entry, or the root for a null entry. Compared by the entry, so that a rebuilt node matches.
+    private sealed record TreeNode(VirtualEntryDraft? Entry)
+    {
+        public static readonly TreeNode Root = new((VirtualEntryDraft?)null);
+    }
+}
