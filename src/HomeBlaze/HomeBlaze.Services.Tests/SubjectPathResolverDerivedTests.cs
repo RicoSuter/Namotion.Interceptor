@@ -170,6 +170,25 @@ public class SubjectPathResolverDerivedTests : SubjectPathResolverTestBase
         Assert.Same(graph.Target, watcher.LastResult);
     }
 
+    [Fact]
+    public void WhenTheViewerIsAllowedWhileTheRefusalOfANamedSubjectIsHandled_ThenTheNameResolves()
+    {
+        // Arrange
+        var scope = new TestPathScope(Context) { Block = new TestContainer(Context) { Name = "Block" } };
+        _viewer.NotReadable.Add(scope);
+        _viewer.ReadRefused = _ =>
+        {
+            _viewer.NotReadable.Clear();
+            ChangeElsewhere();
+        };
+
+        // Act
+        var watcher = CreateWatcher(() => Resolver.ResolveScopedSubject("block", PathStyle.Canonical, scope, _viewer), isServedFromCache: false);
+
+        // Assert
+        Assert.Same(scope.Block, watcher.LastResult);
+    }
+
     [Theory]
     [InlineData("RelativeForViewer", false)]
     [InlineData("RelativeForViewer", true)]
