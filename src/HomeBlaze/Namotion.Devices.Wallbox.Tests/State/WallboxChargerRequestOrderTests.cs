@@ -5,7 +5,7 @@ using Namotion.Devices.Wallbox.Tests.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
-namespace Namotion.Devices.Wallbox.Tests;
+namespace Namotion.Devices.Wallbox.Tests.State;
 
 /// <summary>
 /// The order of the requests of a charger: a status that was requested before a command must not look like its result, and the sessions read

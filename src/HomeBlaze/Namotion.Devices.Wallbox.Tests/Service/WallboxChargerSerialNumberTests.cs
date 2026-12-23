@@ -3,7 +3,7 @@ using Namotion.Devices.Wallbox.Tests.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
-namespace Namotion.Devices.Wallbox.Tests;
+namespace Namotion.Devices.Wallbox.Tests.Service;
 
 /// <summary>
 /// A change of the serial number: free before the first request, and refused after it, so that the number stays.

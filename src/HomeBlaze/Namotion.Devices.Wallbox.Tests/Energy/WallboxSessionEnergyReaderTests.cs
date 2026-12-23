@@ -6,7 +6,7 @@ using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
 
-namespace Namotion.Devices.Wallbox.Tests;
+namespace Namotion.Devices.Wallbox.Tests.Energy;
 
 public class WallboxSessionEnergyReaderTests
 {

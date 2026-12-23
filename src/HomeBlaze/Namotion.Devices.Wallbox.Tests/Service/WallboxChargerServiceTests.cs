@@ -8,7 +8,7 @@ using Namotion.Devices.Wallbox.Tests.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
-namespace Namotion.Devices.Wallbox.Tests;
+namespace Namotion.Devices.Wallbox.Tests.Service;
 
 public class WallboxChargerServiceTests
 {

@@ -3,7 +3,7 @@ using Namotion.Devices.Wallbox.Model;
 using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
 
-namespace Namotion.Devices.Wallbox.Tests;
+namespace Namotion.Devices.Wallbox.Tests.State;
 
 /// <summary>
 /// The states that a charger computes from the complete status, as mapped and as published: whether it is paused, follows commands and waits for power, which operations

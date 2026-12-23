@@ -10,7 +10,7 @@ using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
 using Xunit;
 
-namespace Namotion.Devices.Wallbox.Tests;
+namespace Namotion.Devices.Wallbox.Tests.Commands;
 
 /// <summary>
 /// Reads the enabled state of the operations of a charger as the property panel and the page widgets do: from the

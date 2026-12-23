@@ -8,7 +8,7 @@ using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Xunit;
 
-namespace Namotion.Devices.Wallbox.Tests;
+namespace Namotion.Devices.Wallbox.Tests.State;
 
 /// <summary>
 /// The writes of the state of a charger: a change observer runs on the writing thread, and the writes are applied one after the other in the
