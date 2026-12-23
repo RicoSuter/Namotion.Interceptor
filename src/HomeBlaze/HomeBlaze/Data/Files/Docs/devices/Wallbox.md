@@ -75,7 +75,7 @@ A number that is set before the first request, such as when the charger is loade
 | `ChargingPhases` | - | Always null: the cloud reports the phases of the installation, not those that the vehicle charges on |
 | `ChargeLevel` | Percent | Vehicle battery level (when car reports SoC) |
 | `IsLocked` | - | Charger lock state |
-| `TotalConsumedEnergy` | WattHour | Lifetime energy of all charging sessions (finished sessions refreshed every 30 minutes, plus the current session); null until the sessions were read |
+| `TotalConsumedEnergy` | WattHour | Lifetime energy of all charging sessions (finished sessions refreshed every 30 minutes, plus the current session until the cloud ends it); null until the sessions were read |
 | `EnergyPrice` | Currency/kWh | Configured energy price |
 | `IsEcoSmartEnabled` | - | Whether Eco-Smart is enabled |
 | `EcoSmartMode` | - | Current Eco-Smart mode |

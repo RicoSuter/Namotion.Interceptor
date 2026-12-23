@@ -31,6 +31,49 @@ public class WallboxChargerEnergyTests
         Assert.Equal(isReadAgain ? 2 : 1, CountSessionReads(handler) - sessionReadsAfterTheSecondPoll);
     }
 
+    [Theory]
+    [InlineData(false, 1500)]
+    [InlineData(true, 0)]
+    public async Task WhenChargingStatusSaysFinished_ThenTheCurrentSessionAddsNoEnergy(bool isFinished, int expectedTotal)
+    {
+        // Arrange: in the first year of the sessions, so that a read requests one year only.
+        var timeProvider = new FakeTimeProvider(new DateTimeOffset(2019, 6, 1, 12, 0, 0, TimeSpan.Zero));
+        var (charger, _) = TestCharger.Create(
+            () => Task.FromResult(CreateChargingStatus(isFinished)),
+            () => Task.FromResult("{}"));
+        charger.SetSessionsTimeProvider(timeProvider);
+
+        // Act
+        await charger.PollAsync(CancellationToken.None);
+
+        // Assert
+        Assert.True(charger.IsPluggedIn);
+        Assert.Equal(expectedTotal, charger.TotalConsumedEnergy);
+    }
+
+    [Fact]
+    public async Task WhenFinishedSessionIsListedWhileTheStatusStillShowsTheVehicle_ThenTheTotalDoesNotCountItTwice()
+    {
+        // Arrange: in the first year of the sessions, so that a read requests one year only.
+        var timeProvider = new FakeTimeProvider(new DateTimeOffset(2019, 6, 1, 12, 0, 0, TimeSpan.Zero));
+        var sessions = "{}";
+        var (charger, _) = TestCharger.Create(
+            () => Task.FromResult(CreateChargingStatus(isFinished: true)),
+            () => Task.FromResult(sessions));
+        charger.SetSessionsTimeProvider(timeProvider);
+        await charger.PollAsync(CancellationToken.None);
+        var totalBeforeTheSessionIsListed = charger.TotalConsumedEnergy;
+
+        // Act
+        sessions = """{"data":[{"attributes":{"energy":1500}}]}""";
+        timeProvider.Advance(TimeSpan.FromMinutes(31));
+        await charger.PollAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(0m, totalBeforeTheSessionIsListed);
+        Assert.Equal(1500m, charger.TotalConsumedEnergy);
+    }
+
     [Fact]
     public void WhenSessionsWereNotRead_ThenTotalConsumedEnergyIsNull()
     {
@@ -70,6 +113,10 @@ public class WallboxChargerEnergyTests
         // Assert
         Assert.Equal(105200m, value);
     }
+
+    private static string CreateChargingStatus(bool isFinished) =>
+        "{\"status_id\":194,\"added_energy\":1.5,\"finished\":" + (isFinished ? "true" : "false") +
+        ",\"config_data\":{\"group_id\":1,\"charger_id\":2}}";
 
     private static int CountSessionReads(StubHandler handler) =>
         handler.Requests.Count(request => request.Contains("/charger-charging-sessions", StringComparison.Ordinal));

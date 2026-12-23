@@ -76,6 +76,9 @@ public partial class WallboxCharger : BackgroundService,
     // State writes only.
     private decimal? _sessionEnergy;
 
+    // State writes only. Whether the cloud has ended the session of the last applied status.
+    private bool _isSessionFinished;
+
     // Whether the shown values come from a status, which a command requires. Written by the state writes.
     private volatile bool _hasAnswered;
 
@@ -718,6 +721,7 @@ public partial class WallboxCharger : BackgroundService,
         Session.AddedRange = values.SessionAddedRange;
         Session.ChargingTime = values.SessionChargingTime;
         Session.SessionCost = values.SessionCost;
+        _isSessionFinished = values.IsSessionFinished;
 
         EnergyPrice = values.EnergyPrice;
         Currency = values.Currency;
@@ -908,14 +912,15 @@ public partial class WallboxCharger : BackgroundService,
     }
 
     // A state write, so the current session comes from the last applied status. Adds the energy of the current session, which is not yet in
-    // the sessions. Without a shown status, the total stays empty as the other values.
+    // the sessions. A finished session adds nothing, because the next read can list it while the status still shows the vehicle, and the
+    // total, which never goes down, would count it twice. Without a shown status, the total stays empty as the other values.
     private void ApplyTotalConsumedEnergy()
     {
         _stateWrites.ThrowIfNotDraining();
         TotalConsumedEnergy = GetTotalConsumedEnergy(
             TotalConsumedEnergy,
             _hasAnswered ? _sessionEnergy : null,
-            IsPluggedIn == true ? Session.AddedEnergy ?? 0 : 0);
+            IsPluggedIn == true && !_isSessionFinished ? Session.AddedEnergy ?? 0 : 0);
     }
 
     partial void OnSerialNumberChanging(ref string newValue, ref bool cancel)

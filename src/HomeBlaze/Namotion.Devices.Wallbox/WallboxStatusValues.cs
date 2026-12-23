@@ -45,6 +45,8 @@ internal sealed record WallboxStatusValues
 
     public required decimal? SessionCost { get; init; }
 
+    public required bool IsSessionFinished { get; init; }
+
     public required decimal? EnergyPrice { get; init; }
 
     public required string? Currency { get; init; }

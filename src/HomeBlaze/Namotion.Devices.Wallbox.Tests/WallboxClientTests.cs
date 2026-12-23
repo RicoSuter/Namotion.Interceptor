@@ -65,6 +65,7 @@ public class WallboxClientTests
         Assert.Null(status.AddedDischargedEnergy);
         Assert.Null(status.AddedGridEnergy);
         Assert.Null(status.ChargingTime);
+        Assert.Null(status.IsFinished);
         Assert.Null(status.Cost);
         Assert.Null(status.CurrentMode);
         Assert.Null(status.DepotPrice);

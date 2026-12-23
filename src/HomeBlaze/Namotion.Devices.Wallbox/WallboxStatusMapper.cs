@@ -64,6 +64,7 @@ internal static class WallboxStatusMapper
             SessionAddedRange = status?.AddedRange,
             SessionChargingTime = status?.ChargingTime is { } chargingSeconds ? TimeSpan.FromSeconds(chargingSeconds) : null,
             SessionCost = status is { AddedEnergy: > 0, Cost: 0 } ? null : status?.Cost,
+            IsSessionFinished = status?.IsFinished == true,
 
             EnergyPrice = status?.ConfigData?.EnergyPrice,
             Currency = status?.ConfigData?.Currency?.Symbol,
