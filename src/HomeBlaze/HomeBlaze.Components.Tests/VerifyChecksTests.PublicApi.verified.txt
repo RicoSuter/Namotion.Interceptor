@@ -2038,6 +2038,18 @@ namespace HomeBlaze.Components.Inputs
         protected override void OnInitialized() { }
     }
 }
+namespace HomeBlaze.Components.Markdown
+{
+    public class CompactMarkdown : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public CompactMarkdown() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment? ChildContent { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Class { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
 namespace HomeBlaze.Components.Metadata
 {
     public class MetadataEditDialog : Microsoft.AspNetCore.Components.ComponentBase
