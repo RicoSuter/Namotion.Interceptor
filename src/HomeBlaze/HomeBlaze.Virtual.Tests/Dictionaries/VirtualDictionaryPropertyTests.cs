@@ -8,6 +8,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Testing;
+using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Virtual.Tests.Dictionaries;
@@ -106,6 +108,24 @@ public class VirtualDictionaryPropertyTests
 
         // Assert
         Assert.Equal(5m, _graph.Read("/Device/Channels[1]/Shifted"));
+    }
+
+    [Fact]
+    public void WhenAChildAttachesWithoutARegistry_ThenItLogsNoErrorAndMaterializesOnItsNextAttach()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var child = new VirtualNode("1", new Dictionary<string, VirtualProperty> { ["Snr"] = Expression("40") }, "Channels[*]", [], _runtime with { Logger = logger });
+        var root = new TestRoot(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithLifecycle());
+        root.Children = new Dictionary<string, IInterceptorSubject> { ["1"] = child };
+        root.Children = new Dictionary<string, IInterceptorSubject>();
+
+        // Act
+        _dictionary.Assign(Children(child));
+
+        // Assert
+        Assert.Empty(logger.Errors);
+        Assert.Equal(40m, _graph.Read("/Device/Channels[1]/Snr"));
     }
 
     private VirtualNode Node(string key) =>

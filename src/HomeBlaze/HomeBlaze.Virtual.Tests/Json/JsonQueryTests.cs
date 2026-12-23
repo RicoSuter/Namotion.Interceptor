@@ -115,6 +115,39 @@ public class JsonQueryTests
         Assert.Equal("The sum is too large.", error);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(VirtualAggregate.Count)]
+    [InlineData(VirtualAggregate.Sum)]
+    [InlineData(VirtualAggregate.First)]
+    public void WhenAQuerySelectsMoreValuesThanTheLimit_ThenTheEntryHasAnError(VirtualAggregate? aggregate)
+    {
+        // Arrange
+        var json = $"{{\"a\":[{string.Join(",", Enumerable.Repeat(1, 10_001))}]}}";
+
+        // Act
+        var (success, value, error) = Evaluate(json, "$.a[*]", aggregate, VirtualDataType.Number);
+
+        // Assert
+        Assert.False(success);
+        Assert.Null(value);
+        Assert.Equal("The query selects more than 10000 values, the limit of a query.", error);
+    }
+
+    [Fact]
+    public void WhenAnAggregateSelectsAsManyValuesAsTheLimit_ThenItCombinesAll()
+    {
+        // Arrange
+        var json = $"{{\"a\":[{string.Join(",", Enumerable.Repeat(1, 10_000))}]}}";
+
+        // Act
+        var (success, value, error) = Evaluate(json, "$.a[*]", VirtualAggregate.Sum, VirtualDataType.Number);
+
+        // Assert
+        Assert.True(success, error);
+        Assert.Equal(10_000m, value);
+    }
+
     public static TheoryData<string, VirtualAggregate, VirtualDataType, object> ConvertedAggregates() => new()
     {
         { "$.channels[*].id", VirtualAggregate.Sum, VirtualDataType.Text, "11" },

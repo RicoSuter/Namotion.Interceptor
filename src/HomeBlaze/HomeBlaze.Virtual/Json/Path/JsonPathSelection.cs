@@ -11,11 +11,16 @@ internal readonly struct JsonPathSelection
     // A selection of one value by a singular path is held inline, so that it needs no list.
     private readonly JsonElement _value;
     private readonly List<JsonElement>? _values;
+    private readonly bool _isOverLimit;
 
-    private JsonPathSelection(JsonElement value, List<JsonElement>? values, bool isMissing)
+    private static readonly string OverLimitError =
+        $"The query selects more than {JsonPath.MaximumSelectedValues} values, the limit of a query.";
+
+    private JsonPathSelection(JsonElement value, List<JsonElement>? values, bool isMissing, bool isOverLimit)
     {
         _value = value;
         _values = values;
+        _isOverLimit = isOverLimit;
         IsMissing = isMissing;
     }
 
@@ -23,7 +28,13 @@ internal readonly struct JsonPathSelection
     public static JsonPathSelection Empty => default;
 
     /// <summary>A selection without values because there was nothing to select from.</summary>
-    public static JsonPathSelection Missing => new(default, null, true);
+    public static JsonPathSelection Missing => new(default, null, true, false);
+
+    /// <summary>A selection without values because the query selects more than <see cref="JsonPath.MaximumSelectedValues"/>.</summary>
+    public static JsonPathSelection OverLimit => new(default, null, false, true);
+
+    /// <summary>Why the query failed, such as selecting too many values, or null. A failed selection has no values.</summary>
+    public string? Error => _isOverLimit ? OverLimitError : null;
 
     /// <summary>
     /// True when the first wildcard or filter of the path applies to a value that is missing, null or not an array
@@ -45,7 +56,7 @@ internal readonly struct JsonPathSelection
         }
     }
 
-    public static JsonPathSelection Single(JsonElement value) => new(value, null, false);
+    public static JsonPathSelection Single(JsonElement value) => new(value, null, false, false);
 
-    public static JsonPathSelection Many(List<JsonElement> values) => new(default, values, false);
+    public static JsonPathSelection Many(List<JsonElement> values) => new(default, values, false, false);
 }

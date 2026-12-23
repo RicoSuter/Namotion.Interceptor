@@ -287,6 +287,24 @@ public class JsonDictionaryTests
     }
 
     [Fact]
+    public void WhenTheQuerySelectsMoreItemsThanTheQueryLimit_ThenTheChildrenStayWithoutValuesAndTheMessageSaysWhy()
+    {
+        // Arrange
+        Create();
+        Answer("""{"channels":[{"id":1,"snr":40},{"id":15,"snr":38}]}""");
+        var children = Children();
+        var items = string.Join(",", Enumerable.Range(0, 10_001).Select(index => $$"""{"id":{{index}},"snr":1}"""));
+
+        // Act
+        Answer($$"""{"channels":[{{items}}]}""");
+
+        // Assert
+        Assert.Same(children, Children());
+        Assert.Null(_graph.Read("/Test/Channels[1]/Snr"));
+        Assert.Equal<string>(["Channels: The query selects more than 10000 values, the limit of a query."], Dictionary.GetMessages());
+    }
+
+    [Fact]
     public void WhenTheArrayIsMissingAndThenEmpty_ThenTheChildrenStayAndAreThenRemoved()
     {
         // Arrange

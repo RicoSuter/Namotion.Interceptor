@@ -163,7 +163,7 @@ The values of an item have paths such as `Downstream/Channels[1]/Snr`, which alw
 - **Each answer sets the items.** A new key adds a subject, a missing key removes it, and the others stay with their history.
 - **The items are ordered by key**, whatever order the answer has: keys that are numbers by their value (1, 2, 10), then the other keys ordinally.
 - **An item is skipped** when its key is missing, is not text or a number, is a number too large to be exact, or has other characters than letters, digits, `_`, `-`, `.` and `:` (or is empty, `.` or `..`), when an earlier item has the same key, and after 500 items with a usable key. The status counts them, such as `Downstream/Channels: 2 items without a usable key`.
-- **A missing array is not an empty one.** A failed read keeps the items and empties their values. So does an answer in which the first wildcard or filter of the query finds no array or object, and the status says why: `Downstream/Channels: The query finds no array.` An empty array removes all items.
+- **A missing array is not an empty one.** A failed read keeps the items and empties their values. So does an answer in which the first wildcard or filter of the query finds no array or object, and the status says why: `Downstream/Channels: The query finds no array.` So does a query that selects more than 10,000 items, the [limit](#limits) of a query, before any item is skipped. An empty array removes all items.
 - **An error of an item entry is shown once** for all items, such as `Downstream/Channels[*]/Snr: The text is not a number. ... (2 items)`.
 - **Dictionaries are allowed in HTTP subjects only**, also in their nested subjects. A dictionary has no `aggregate`, data type, state or attributes, but an item entry can have an `aggregate`. The `items` have no bindings, nested subjects or dictionaries.
 - **A dictionary is read-only** like a JSON entry: only the answers of its source set its items.
@@ -196,7 +196,7 @@ The status describes the reads of all sources.
 | All sources failed | Error | No | Each source with its reason |
 | A source or an entry is not valid | Error | By the last reads | What is wrong, such as an unknown source name |
 | A result does not fit its data type or cannot be aggregated | Unchanged | Unchanged | The path of the entry and why |
-| A dictionary finds no array or skips items | Unchanged | Unchanged | The path of the dictionary and why |
+| A dictionary finds no array, skips items or an item entry fails | Unchanged | Unchanged | The path of the dictionary or of the item entry and why |
 
 The icon is red for an error, yellow when only some sources fail, and neutral otherwise, also while the subject starts. `LastUpdated` is the time of the last successful read of any source.
 
@@ -216,7 +216,8 @@ A read fails when there is no answer, the server does not answer with a success 
 | Time for a read | 10 seconds |
 | Size of an answer | 1 MB, after decompression |
 | Compressed answers | Accepted (gzip, deflate and Brotli) |
-| Redirects | Not followed. The message names the target without its query |
+| Values a query selects | 10,000; more fails the query, not the read, with `The query selects more than 10000 values, the limit of a query.` |
+| Redirects | Not followed. The message says only whether the target is on the same host, such as `The server answered 301, a redirect to https on the same host, which is not followed.`, and never names the target |
 | Answer shown in the editor | The first 100 KB |
 
 ## Security
@@ -226,6 +227,7 @@ HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads o
 - **The Fetch button reads any address that the server can reach**, and shows the answer to whoever can edit the subject. Do not give the right to edit subjects to someone who should not see what the server sees on your network.
 - **A URL, and a token in it, is stored and shown as plain text** in the configuration file, in the editor and wherever the configuration of the subject is shown. Use a URL with a token only when everyone who can read the configuration may see the token.
 - **URLs never appear in messages and logs.** They name the source instead, so that a token in a URL does not leak through the status or the log.
+- **A source can read any address that the server can reach**, also `localhost`, the internal network and cloud metadata endpoints such as `169.254.169.254`, which browsers on your network may not reach. Whoever can edit the configuration can read JSON from them, so only let trusted users configure sources.
 
 ## Limitations
 
@@ -239,3 +241,8 @@ HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads o
 - **Health endpoints do not fit.** A plain-text answer, such as `Healthy` from an ASP.NET Core `/health` endpoint, fails the read as not JSON, and an unhealthy `503` fails the read instead of giving a value.
 - **Numbers are decimals.** Numbers are compared and converted as decimals with about 28 significant digits, so values in an answer beyond that are rounded, for example 1e-400 becomes 0. A query with such a number fails validation.
 - **The [limitations of virtual subjects](virtual-subjects.md#limitations) apply too.**
+
+## Follow-ups
+
+- Each read buffers the answer twice (the response buffer and the parsed document); answers over 85 KB at short intervals create large object heap garbage.
+- Each poll of a dictionary allocates two dictionaries per answer, a key string per item and a closure when a source has no dictionaries; small at the item limit and polling intervals.

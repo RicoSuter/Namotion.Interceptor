@@ -30,7 +30,9 @@ public sealed record VirtualProperty
 
     /// <summary>
     /// How a JSON entry combines the several values its query selects; null when the query selects at most one value.
-    /// Only a JSON entry has one, and <see cref="VirtualAggregate.Count"/> needs the data type <see cref="VirtualDataType.Number"/>.
+    /// Only a JSON entry has one. <see cref="VirtualAggregate.Count"/> needs the data type <see cref="VirtualDataType.Number"/>, and
+    /// <see cref="VirtualAggregate.Sum"/>, <see cref="VirtualAggregate.Minimum"/> and <see cref="VirtualAggregate.Maximum"/>
+    /// cannot have the data type <see cref="VirtualDataType.DateTime"/>.
     /// </summary>
     [Configuration]
     public VirtualAggregate? Aggregate { get; init; }
