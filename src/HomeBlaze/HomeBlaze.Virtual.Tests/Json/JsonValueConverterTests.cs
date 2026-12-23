@@ -111,7 +111,12 @@ public class JsonValueConverterTests
         { "P2D", TimeSpan.FromDays(2) },
         { "PT90S", TimeSpan.FromSeconds(90) },
         { "P1DT1H1M1.25S", new TimeSpan(1, 1, 1, 1, 250) },
+        { "P1DT0.5S", new TimeSpan(1, 0, 0, 0, 500) },
+        { "P0D", TimeSpan.Zero },
+        { "PT0S", TimeSpan.Zero },
+        { "PT0.0000001S", TimeSpan.FromTicks(1) },
         { "-PT30S", TimeSpan.FromSeconds(-30) },
+        { "-P1D", TimeSpan.FromDays(-1) },
         { "PT922337203685.4775807S", TimeSpan.MaxValue },
         { "-PT922337203685.4775808S", TimeSpan.MinValue }
     };
@@ -121,16 +126,20 @@ public class JsonValueConverterTests
     public void WhenDurationIsIsoText_ThenItIsTheDuration(string text, TimeSpan expected)
     {
         // Act & Assert
-        Assert.Equal(expected, AssertValue($"\"{text}\"", VirtualDataType.Duration));
+        Assert.Equal(expected, AssertValue(JsonSerializer.Serialize(text), VirtualDataType.Duration));
     }
 
     public static TheoryData<string, TimeSpan> ConstantDurations() => new()
     {
         { "1.05:07:29", new TimeSpan(1, 5, 7, 29) },
         { "00:00:30", TimeSpan.FromSeconds(30) },
+        { "2:03:04", new TimeSpan(2, 3, 4) },
         { "00:00:00.5", TimeSpan.FromMilliseconds(500) },
+        { "00:00:00.0000001", TimeSpan.FromTicks(1) },
         { "-00:01:00", TimeSpan.FromMinutes(-1) },
-        { "10675199.02:48:05.4775807", TimeSpan.MaxValue }
+        { "-1.00:00:00", TimeSpan.FromDays(-1) },
+        { "10675199.02:48:05.4775807", TimeSpan.MaxValue },
+        { "-10675199.02:48:05.4775808", TimeSpan.MinValue }
     };
 
     [Theory]
@@ -138,7 +147,7 @@ public class JsonValueConverterTests
     public void WhenDurationIsConstantText_ThenItIsTheDuration(string text, TimeSpan expected)
     {
         // Act & Assert
-        Assert.Equal(expected, AssertValue($"\"{text}\"", VirtualDataType.Duration));
+        Assert.Equal(expected, AssertValue(JsonSerializer.Serialize(text), VirtualDataType.Duration));
     }
 
     [Theory]
@@ -146,39 +155,72 @@ public class JsonValueConverterTests
     [InlineData("P2M")]
     [InlineData("P1Y2M3D")]
     [InlineData("P1MT1H")]
+    [InlineData("-P1Y")]
     public void WhenIsoDurationHasYearsOrMonths_ThenItIsAnError(string text)
     {
         // Act
-        var error = AssertError($"\"{text}\"", VirtualDataType.Duration);
+        var error = AssertError(JsonSerializer.Serialize(text), VirtualDataType.Duration);
 
         // Assert
         Assert.Equal("The duration has years or months, which have no fixed length. Use days instead, such as P30D.", error);
     }
 
     [Theory]
-    [InlineData("P")]
-    [InlineData("PT")]
-    [InlineData("P1DT")]
     [InlineData("P1W")]
+    [InlineData("P2WT1H")]
+    [InlineData("-P1W")]
+    public void WhenIsoDurationHasWeeks_ThenTheErrorSaysWeeksAreNotSupported(string text)
+    {
+        // Act
+        var error = AssertError(JsonSerializer.Serialize(text), VirtualDataType.Duration);
+
+        // Assert
+        Assert.Equal("The duration has weeks, which are not supported. Use days instead, such as P7D.", error);
+    }
+
+    [Theory]
     [InlineData("PT1.5M")]
+    [InlineData("PT0.5H")]
+    [InlineData("P1.5D")]
+    [InlineData("PT.5S")]
+    [InlineData("PT1.S")]
+    [InlineData("PT1,5S")]
+    [InlineData("PT0.12345678S")]
+    [InlineData("00:00:30.")]
+    [InlineData("00:00:00.12345678")]
+    [InlineData("00:00:30,5")]
+    public void WhenDurationTextHasAFractionThatIsNotAccepted_ThenItIsAnError(string text)
+    {
+        // Act
+        var error = AssertError(JsonSerializer.Serialize(text), VirtualDataType.Duration);
+
+        // Assert
+        Assert.Equal("Only seconds can have a fraction, with a dot and 1 to 7 digits, such as PT0.5S or 00:00:00.5.", error);
+    }
+
+    [Theory]
+    [InlineData("P")]
+    [InlineData("-P")]
+    [InlineData("PT")]
+    [InlineData("-PT")]
+    [InlineData("P1DT")]
     [InlineData("PT1M1H")]
+    [InlineData("P1D1D")]
     [InlineData("P1H")]
     [InlineData("PT1D")]
     [InlineData("PT1S2S")]
     [InlineData("PTT1S")]
-    [InlineData("PT.5S")]
-    [InlineData("PT1.S")]
     [InlineData("PT1")]
-    [InlineData("pt1s")]
-    [InlineData("PT1,5S")]
+    [InlineData("PT1H1")]
     [InlineData("P-1D")]
+    [InlineData("PPT1S")]
     public void WhenIsoDurationIsMalformed_ThenItIsAnError(string text)
     {
         // Act
-        var error = AssertError($"\"{text}\"", VirtualDataType.Duration);
+        var error = AssertError(JsonSerializer.Serialize(text), VirtualDataType.Duration);
 
         // Assert
-        Assert.StartsWith("The text is not", error);
+        Assert.Equal("The text is not an ISO 8601 duration in days, hours, minutes and seconds, such as PT1H30M or P1DT2H.", error);
     }
 
     [Theory]
@@ -187,31 +229,60 @@ public class JsonValueConverterTests
     [InlineData("P10675200D")]
     [InlineData("P99999999999999999999999999999999D")]
     [InlineData("P10675199DT10675199H")]
-    public void WhenIsoDurationIsOutOfRange_ThenItIsTooLarge(string text)
+    [InlineData("10675199.02:48:05.4775808")]
+    [InlineData("-10675199.02:48:05.4775809")]
+    [InlineData("10675200.00:00:00")]
+    [InlineData("99999999999999999999999999999999.00:00:00")]
+    public void WhenDurationTextIsOutOfRange_ThenItIsTooLarge(string text)
     {
         // Act
-        var error = AssertError($"\"{text}\"", VirtualDataType.Duration);
+        var error = AssertError(JsonSerializer.Serialize(text), VirtualDataType.Duration);
 
         // Assert
         Assert.Equal("The duration is too large.", error);
     }
 
     [Theory]
+    [InlineData(" PT30S")]
+    [InlineData("PT30S ")]
+    [InlineData("\tPT30S")]
+    [InlineData(" 00:00:30")]
+    [InlineData("00:00:30 ")]
+    [InlineData("00:00:30\n")]
+    [InlineData(" ")]
+    public void WhenDurationTextHasSpacesAround_ThenItIsAnError(string text)
+    {
+        // Act
+        var error = AssertError(JsonSerializer.Serialize(text), VirtualDataType.Duration);
+
+        // Assert
+        Assert.Equal("The text has spaces or line breaks around the duration.", error);
+    }
+
+    [Theory]
     [InlineData("30")]
     [InlineData("1.05")]
     [InlineData("01:30")]
+    [InlineData("1.05:07")]
     [InlineData("24:00:00")]
     [InlineData("00:60:00")]
-    [InlineData("10675199.02:48:05.4775808")]
+    [InlineData("00:00:60")]
+    [InlineData("001:00:00")]
+    [InlineData("0:0:30")]
+    [InlineData("1.:00:00")]
+    [InlineData("00:00:30.5x")]
     [InlineData("1 day")]
+    [InlineData("pt1s")]
+    [InlineData("--P1D")]
+    [InlineData("-")]
     [InlineData("")]
     public void WhenDurationTextHasNoKnownForm_ThenItIsAnError(string text)
     {
         // Act
-        var error = AssertError($"\"{text}\"", VirtualDataType.Duration);
+        var error = AssertError(JsonSerializer.Serialize(text), VirtualDataType.Duration);
 
         // Assert
-        Assert.StartsWith("The text is not a duration.", error);
+        Assert.Equal("The text is not a duration. Use ISO 8601, such as PT1H30M, or d.hh:mm:ss, such as 1.05:07:29.", error);
     }
 
     [Theory]
