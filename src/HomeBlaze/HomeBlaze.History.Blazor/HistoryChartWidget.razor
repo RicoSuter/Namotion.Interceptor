@@ -40,7 +40,9 @@
                 @* The view shows the legend of the lines below them and each band series in the header of its band. Until
                    the data arrives it reserves the room of the lines and bands the query will return, also while prerendering. *@
                 var linesTarget = CanShowHistory(_firstLine) ? _firstLine : -1;
-                <HistoryChartView Data="_data" Placeholder="_placeholder" MaxHeight="_resolvedHeight" MinHeight="chart.MinHeight" ShowAxes="!chart.Compact"
+                <HistoryChartView Data="_data" Placeholder="_placeholder" MaxHeight="_resolvedHeight" MinHeight="chart.MinHeight" ShowAxes="!_resolvedCompact"
+                                  IsStacked="_drawnKind == HistoryChartKind.StackedBar" IsArea="_drawnKind == HistoryChartKind.Area" ShowValues="_resolvedShowValues"
+                                  AxisMinimum="_resolvedAxisMinimum" AxisMaximum="_resolvedAxisMaximum"
                                   LineLegend="_lineLegend" BandHeader="_bandHeader"
                                   LinesClicked="@(linesTarget >= 0 ? _showHistory[linesTarget] : default)"
                                   SeriesClicked="@(linesTarget >= 0 ? _seriesClicked : default)"
@@ -61,7 +63,7 @@
 }
 
 @code {
-    private const string MissingText = "–";
+    private const string MissingText = HistoryChartSeriesResolver.MissingValue;
     private const string NoStoreNote = "no history store";
     private const string EntryStyle = "display:flex; align-items:center; gap:6px;";
 
@@ -99,6 +101,12 @@
     private string? _resolvedRange;
     private string? _resolvedBucket;
     private string? _resolvedAggregation;
+    private HistoryChartKind _resolvedKind;
+    private bool _resolvedShowValues;
+    private bool _resolvedShowLegendValues;
+    private double? _resolvedAxisMinimum;
+    private double? _resolvedAxisMaximum;
+    private bool _resolvedCompact;
     private int _resolvedHeight;
     private TimeSpan _resolvedRefreshInterval;
     private long _resolvedPathsVersion = -1;
@@ -106,6 +114,9 @@
     private string?[] _colors = [];
     private string?[] _swatchStyles = [];
     private string? _error;
+
+    // The kind the chart draws, the configured one with Auto resolved, which the query, the bucket and the layout follow.
+    private HistoryChartKind _drawnKind = HistoryChartKind.Line;
 
     // Built with the series, so a render allocates none: the first recorded line, which a click beside the lines and
     // bars shows, the tooltip of the lines, and for every series what opens its history and the tooltip that says so.
@@ -126,6 +137,15 @@
 
     // Per series of the shown data, what the legend says about how its query shows it, see GetQueryNote.
     private string?[] _queryNotes = [];
+
+    // Per series of the shown data, the legend value of a series that shows its newest bucket, or null for the current
+    // value of its property, see HistoryChartSeriesResolver.ShowsNewestBucket. While no data is shown these are the
+    // pending values, see PlanLayout.
+    private string?[] _legendValues = [];
+
+    // Per series, the legend value before a query for it returned: MissingText for a series that requests its newest
+    // bucket, see HistoryChartSeriesResolver.RequestsNewestBucket, or null for the current value of its property.
+    private string?[] _pendingLegendValues = [];
 
     // One fragment per band of the shown data, built with it, so a render allocates none.
     private RenderFragment[] _bandHeaders = [];
@@ -228,18 +248,19 @@
     private void RenderLegendEntryContent(RenderTreeBuilder __builder, int index, bool isBand)
     {
         var entry = _series[index];
-        var property = entry.Property;
-        var value = property?.GetValue();
-        var text = property is null || value is null ? MissingText : property.GetPropertyDisplayValue(value, TimeZone);
         var note = entry.Note ??
             (_hasStores == false ? NoStoreNote : null) ??
             (ReferenceEquals(_dataSeries, _series) ? _queryNotes[index] : null);
 
         if (isBand)
         {
-            @* The colon sits outside the label, which is found by its exact text. *@
+            @* The colon sits outside the label, which is found by its exact text, and introduces the value. *@
             <span style="display:inline-flex;">
-                <MudText Typo="Typo.caption">@entry.Label</MudText><MudText Typo="Typo.caption">:</MudText>
+                <MudText Typo="Typo.caption">@entry.Label</MudText>
+                @if (_resolvedShowLegendValues)
+                {
+                    <MudText Typo="Typo.caption">:</MudText>
+                }
             </span>
         }
         else
@@ -250,11 +271,29 @@
             }
             <MudText Typo="Typo.caption">@entry.Label</MudText>
         }
-        <MudText Typo="Typo.caption" Class="mud-text-secondary" data-testid="history-chart-legend-value">@text</MudText>
+        if (_resolvedShowLegendValues)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary" data-testid="history-chart-legend-value">@GetLegendValue(index)</MudText>
+        }
         if (note is not null)
         {
             <MudText Typo="Typo.caption" Class="mud-text-secondary" data-testid="history-chart-legend-note">(@note)</MudText>
         }
+    }
+
+    // Without a history store nothing is queried, so every series shows the current value of its property.
+    private string GetLegendValue(int index)
+    {
+        var bucketValue = _hasStores == false ? null
+            : (ReferenceEquals(_dataSeries, _series) ? _legendValues : _pendingLegendValues)[index];
+        if (bucketValue is not null)
+        {
+            return bucketValue;
+        }
+
+        var property = _series[index].Property;
+        var value = property?.GetValue();
+        return property is null || value is null ? MissingText : property.GetPropertyDisplayValue(value, TimeZone);
     }
 
     private bool CanShowHistory(int index) =>
@@ -320,6 +359,12 @@
         var range = chart.Range;
         var bucket = chart.Bucket;
         var aggregation = chart.Aggregation;
+        var kind = chart.Kind;
+        var showValues = chart.ShowValues;
+        var showLegendValues = chart.ShowLegendValues;
+        var axisMinimum = chart.AxisMinimum;
+        var axisMaximum = chart.AxisMaximum;
+        var isCompact = chart.Compact;
         var height = chart.Height;
         var refreshInterval = chart.RefreshInterval;
         var pathsVersion = PathResolver.PathsVersion;
@@ -329,6 +374,13 @@
             range == _resolvedRange &&
             bucket == _resolvedBucket &&
             aggregation == _resolvedAggregation &&
+            kind == _resolvedKind &&
+            showValues == _resolvedShowValues &&
+            showLegendValues == _resolvedShowLegendValues &&
+            // Equals rather than ==, so a NaN, which is an error, stays current.
+            axisMinimum.Equals(_resolvedAxisMinimum) &&
+            axisMaximum.Equals(_resolvedAxisMaximum) &&
+            isCompact == _resolvedCompact &&
             height == _resolvedHeight &&
             refreshInterval == _resolvedRefreshInterval &&
             entries.Length == _resolvedConfiguration.Length;
@@ -357,20 +409,39 @@
         }
 
         var series = HistoryChartSeriesResolver.Resolve(PathResolver, entries, configurations, aggregation);
-        var error = HistoryChartSeriesResolver.FindArgumentError(range, bucket, aggregation, height, refreshInterval, series);
+        var error = HistoryChartSeriesResolver.FindArgumentError(
+            range, bucket, aggregation, height, refreshInterval, kind, showValues, isCompact, axisMinimum, axisMaximum, series);
+        var drawnKind = HistoryChartSeriesResolver.ResolveKind(kind, bucket, series);
 
-        // A change of the graph that leaves the series as they were, which is the common case, does not query again.
+        // A change of the graph that leaves the series as they were, which is the common case, does not query again, nor
+        // does a change of the kind that keeps lines or bars: the view draws the same data filled or stacked.
         var seriesChanged = !series.SequenceEqual(_series);
+        var barsChanged = drawnKind.IsBars() != _drawnKind.IsBars();
         _isQueryOutdated |= error != _error ||
             range != _resolvedRange ||
             bucket != _resolvedBucket ||
+            barsChanged ||
             seriesChanged;
+
+        // The data of bars is not drawn as lines, nor the other way round, also not with the stacking or the axis range of
+        // the other kind, so the view reserves the room of the new kind until its query returns.
+        if (barsChanged)
+        {
+            _data = null;
+        }
 
         _resolvedEntries = entries;
         _resolvedConfiguration = configurations;
         _resolvedRange = range;
         _resolvedBucket = bucket;
         _resolvedAggregation = aggregation;
+        _resolvedKind = kind;
+        _drawnKind = drawnKind;
+        _resolvedShowValues = showValues;
+        _resolvedShowLegendValues = showLegendValues;
+        _resolvedAxisMinimum = axisMinimum;
+        _resolvedAxisMaximum = axisMaximum;
+        _resolvedCompact = isCompact;
         _resolvedHeight = height;
         _resolvedRefreshInterval = refreshInterval;
         _resolvedPathsVersion = pathsVersion;
@@ -380,6 +451,13 @@
         if (seriesChanged)
         {
             SetSeries(series);
+        }
+
+        var isRaw = PropertyHistoryChartModel.TryGetPeriod(bucket, out var period) && period.IsRaw;
+        _pendingLegendValues = new string?[_series.Count];
+        for (var index = 0; index < _series.Count; index++)
+        {
+            _pendingLegendValues[index] = HistoryChartSeriesResolver.RequestsNewestBucket(_series[index], isRaw) ? MissingText : null;
         }
 
         if (_data is null)
@@ -427,9 +505,7 @@
     // height it gets with its data from its first render on.
     private void PlanLayout()
     {
-        // Bars when every line asks for Delta of a counter in buckets, which the history stores of HomeBlaze offer. With a
-        // store that does not, the chart draws lines, and their legend moves once they are drawn.
-        var isBars = PropertyHistoryChartModel.TryGetPeriod(_resolvedBucket, out var period) && !period.IsRaw;
+        var isBars = _drawnKind.IsBars();
         var hasLines = false;
         var bandSeries = new List<int>();
         var hasBand = new bool[_series.Count];
@@ -449,24 +525,23 @@
             else
             {
                 hasLines = true;
-                isBars &= entry.IsCumulative &&
-                    PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var aggregation) &&
-                    aggregation == HistoryAggregations.Delta;
             }
         }
 
         _placeholder = new HistoryChartPlaceholder(hasLines, bandSeries.Count, hasLines && isBars);
-        SetBands(_series, bandSeries.ToArray(), hasBand, new string?[_series.Count], []);
+        SetBands(_series, bandSeries.ToArray(), hasBand, new string?[_series.Count], _pendingLegendValues, []);
     }
 
     private void SetBands(
-        IReadOnlyList<HistoryChartSeriesInfo> series, int[] bandSeries, bool[] hasBand, string?[] queryNotes, int[] lineSeries)
+        IReadOnlyList<HistoryChartSeriesInfo> series, int[] bandSeries, bool[] hasBand, string?[] queryNotes, string?[] legendValues,
+        int[] lineSeries)
     {
         _dataSeries = series;
         _bandSeries = bandSeries;
         _lineSeries = lineSeries;
         _hasBand = hasBand;
         _queryNotes = queryNotes;
+        _legendValues = legendValues;
         _bandHeaders = new RenderFragment[bandSeries.Length];
         for (var band = 0; band < _bandHeaders.Length; band++)
         {
@@ -545,6 +620,7 @@
             var lineSeries = new List<int>(series.Count);
             var hasBand = new bool[series.Count];
             var queryNotes = new string?[series.Count];
+            var legendValues = new string?[series.Count];
             for (var index = 0; index < series.Count; index++)
             {
                 var entry = series[index];
@@ -566,21 +642,25 @@
                 }
 
                 var aggregation = HistoryChartSeriesResolver.ChooseAggregation(
-                    property.Type, isBand, entry.IsCumulative, period.IsRaw, storeAggregations, entry.Aggregation);
+                    property.Type, isBand, entry.IsCumulative, entry.Unit, period.IsRaw, storeAggregations, entry.Aggregation);
                 queryNotes[index] = HistoryChartSeriesResolver.GetAggregationNote(entry, period.IsRaw, aggregation);
                 requestSeries.Add(index);
                 requests.Add(new HistoryChartSeriesRequest(
                     path, entry.Label, property.Type, isBand, aggregation, _colors[index], entry.Unit, entry.IsNegated));
             }
 
+            // Without a line there is no bar, as in PlanLayout.
+            var drawnKind = _drawnKind;
+            var isBars = HistoryChartQuery.QueriesBars(drawnKind, requests);
             var to = TimeProvider.GetUtcNow();
             var bucket = PropertyHistoryChartModel.ResolveBucket(
-                period, range, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to),
-                HistoryChartQuery.IsBars(requests));
+                period, range, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to), isBars);
             var from = PropertyHistoryChartModel.GetWindowStart(to, range, bucket);
             _isCalendarQuery = bucket is { CalendarUnit: not null };
-            var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, _reuseState, cancellationToken);
-            if (cancellationToken.IsCancellationRequested || _isDisposed)
+            var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, isBars, _reuseState, cancellationToken);
+
+            // A change between bars and lines while the query ran cleared the data, see Resolve, and queued a newer query.
+            if (cancellationToken.IsCancellationRequested || _isDisposed || drawnKind.IsBars() != _drawnKind.IsBars())
             {
                 return;
             }
@@ -590,11 +670,18 @@
                 var index = requestSeries[request];
                 queryNotes[index] = HistoryChartSeriesResolver.GetQueryNote(
                     queryNotes[index], result.Series[request].IsTruncated, requests[request].IsBand || bucket is null);
+
+                var aggregation = requests[request].Aggregation;
+                if (HistoryChartSeriesResolver.ShowsNewestBucket(series[index], bucket is null, aggregation))
+                {
+                    legendValues[index] = HistoryChartSeriesResolver.FormatBucketValue(
+                        result.NewestBucketValues[request], series[index].Unit, aggregation);
+                }
             }
 
             _data = result.Data;
             _reuseState = result.ReuseState;
-            SetBands(series, bandSeries.ToArray(), hasBand, queryNotes, lineSeries.ToArray());
+            SetBands(series, bandSeries.ToArray(), hasBand, queryNotes, legendValues, lineSeries.ToArray());
             _bucket = bucket;
             _queryError = null;
         }

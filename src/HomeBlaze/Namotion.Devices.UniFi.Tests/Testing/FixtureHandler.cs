@@ -53,6 +53,14 @@ internal sealed class FixtureHandler : HttpMessageHandler
         return this;
     }
 
+    /// <summary>Answers requests to <paramref name="path"/> with the fixture file <paramref name="fixture"/> as a body that fails when it is buffered.</summary>
+    internal FixtureHandler StreamOnlyBody(string path, string fixture)
+    {
+        var body = Fixtures.Read(fixture);
+        _bodies[path] = () => new StreamOnlyContent(body);
+        return this;
+    }
+
     /// <summary>Answers requests to <paramref name="path"/> with a success whose body is one byte larger than <see cref="GetOnlyHandler.MaxBodySize"/>.</summary>
     /// <param name="path">The path, as for <see cref="Override"/>.</param>
     /// <param name="isLengthKnown">Whether the response states the length of the body.</param>

@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading.Channels;
 using HomeBlaze.Abstractions;
@@ -44,6 +43,7 @@ public partial class HostSystem : BackgroundService,
     private readonly RecentEventStore _recentEventStore;
     private readonly IEventBus? _eventBus;
     private readonly ISubjectPathResolver? _pathResolver;
+    private readonly TimeProvider _timeProvider;
     private readonly SemaphoreSlim _pollSignal = new(0, 1);
 
     private RateWindow _cpuWindow;
@@ -177,13 +177,16 @@ public partial class HostSystem : BackgroundService,
         RecentLogStore? recentLogStore = null,
         RecentEventStore? recentEventStore = null,
         IEventBus? eventBus = null,
-        ISubjectPathResolver? pathResolver = null)
+        ISubjectPathResolver? pathResolver = null,
+        TimeProvider? timeProvider = null)
     {
         _reader = reader;
         _logger = logger;
         _recentEventStore = recentEventStore ?? new RecentEventStore();
         _eventBus = eventBus;
         _pathResolver = pathResolver;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+        _cpuWindow = new RateWindow(_timeProvider);
 
         Name = string.Empty;
         PollingInterval = TimeSpan.FromSeconds(15);
@@ -201,7 +204,7 @@ public partial class HostSystem : BackgroundService,
         AvailableMemory = null;
         Uptime = null;
 
-        Process = new HostProcess(collectGarbage, RequestPoll);
+        Process = new HostProcess(collectGarbage, RequestPoll, _timeProvider);
         Logs = new HostLogs(recentLogStore ?? new RecentLogStore(), logger);
         Events = new HostEvents(_recentEventStore);
 
@@ -368,7 +371,7 @@ public partial class HostSystem : BackgroundService,
     /// </summary>
     private bool Poll(DiagnosticsProcess currentProcess)
     {
-        var timestamp = Stopwatch.GetTimestamp();
+        var timestamp = _timeProvider.GetTimestamp();
         Exception? error = null;
         var hasUpdated = false;
         var areRatesComputed = true;
@@ -474,7 +477,7 @@ public partial class HostSystem : BackgroundService,
     {
         // Waits for the longer window, so both pass on the next poll, and until the minimum polling interval
         // passed since its baseline, so a timer that fires a few milliseconds early still lands after it.
-        var timestamp = Stopwatch.GetTimestamp();
+        var timestamp = _timeProvider.GetTimestamp();
         var cpuRemaining = _cpuWindow.Remaining(timestamp);
         var processRemaining = Process.GetRemainingRateWindow(timestamp);
         var remaining = cpuRemaining > processRemaining ? cpuRemaining : processRemaining;

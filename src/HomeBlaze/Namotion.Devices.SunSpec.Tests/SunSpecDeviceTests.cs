@@ -23,6 +23,33 @@ public class SunSpecDeviceTests
     }
 
     [Fact]
+    public void WhenTheDeviceIsCreated_ThenConnectRequestDelayIs100Milliseconds()
+    {
+        // Act
+        var device = new SunSpecDevice(NullLogger<SunSpecDevice>.Instance);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromMilliseconds(100), device.ConnectRequestDelay);
+    }
+
+    [Theory]
+    [InlineData(-5, 0)]
+    [InlineData(0, 0)]
+    [InlineData(50, 50)]
+    [InlineData(5000, 1000)]
+    public void WhenConnectRequestDelayIsOutOfRange_ThenItIsClamped(int configuredMilliseconds, int expectedMilliseconds)
+    {
+        // Arrange
+        var device = TestHost.CreateAttachedDevice();
+
+        // Act
+        device.ConnectRequestDelay = TimeSpan.FromMilliseconds(configuredMilliseconds);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromMilliseconds(expectedMilliseconds), device.GetEffectiveConnectRequestDelay());
+    }
+
+    [Fact]
     public void WhenNameIsSet_ThenNameIsTheTitle()
     {
         // Arrange
@@ -162,22 +189,22 @@ public class SunSpecDeviceTests
     }
 
     [Theory]
-    [InlineData(5_000, 500, false)]
-    [InlineData(5_000, 1_000, true)]
-    [InlineData(500, 5_000, false)]
-    [InlineData(1_000, 5_000, true)]
+    [InlineData(5_000, 500, 500)]
+    [InlineData(5_000, 1_000, 0)]
+    [InlineData(500, 5_000, 500)]
+    [InlineData(1_000, 5_000, 0)]
     public void WhenASourceIsCheckedForData_ThenTheTimeCountsFromTheLaterOfItsStartAndTheLastData(
-        int sinceLastDataMilliseconds, int sinceSourceStartMilliseconds, bool expected)
+        int sinceLastDataMilliseconds, int sinceSourceStartMilliseconds, int expectedMilliseconds)
     {
         // Arrange
         var valueExpiry = TimeSpan.FromSeconds(1);
 
         // Act
-        var hasDeliveredNoData = SunSpecDevice.HasDeliveredNoData(
+        var untilNoData = SunSpecDevice.GetTimeUntilNoData(
             TimeSpan.FromMilliseconds(sinceLastDataMilliseconds), TimeSpan.FromMilliseconds(sinceSourceStartMilliseconds), valueExpiry);
 
         // Assert
-        Assert.Equal(expected, hasDeliveredNoData);
+        Assert.Equal(TimeSpan.FromMilliseconds(expectedMilliseconds), untilNoData);
     }
 
     [Fact]
@@ -208,21 +235,18 @@ public class SunSpecDeviceTests
     }
 
     [Theory]
-    [InlineData(0, 1, 10)]
-    [InlineData(0, 30, 30)]
-    [InlineData(0, 3600, 600)]
-    [InlineData(10, 1, 20)]
-    [InlineData(30, 30, 60)]
-    [InlineData(320, 1, 600)]
-    [InlineData(600, 1, 600)]
-    public void WhenReconnectBackOffDelayIsComputed_ThenItStartsAtTheLongerOfPollingIntervalAndMinimumAndDoublesUpToTenMinutes(
-        int previousSeconds, int pollingSeconds, int expectedSeconds)
+    [InlineData(0, 10)]
+    [InlineData(10, 20)]
+    [InlineData(30, 60)]
+    [InlineData(320, 600)]
+    [InlineData(600, 600)]
+    public void WhenReconnectBackOffDelayIsComputed_ThenItStartsAtTheMinimumAndDoublesUpToTenMinutes(int previousSeconds, int expectedSeconds)
     {
         // Arrange
         var minimumDelay = TimeSpan.FromSeconds(10);
 
         // Act
-        var delay = SunSpecDevice.GetNextReconnectBackOffDelay(TimeSpan.FromSeconds(previousSeconds), TimeSpan.FromSeconds(pollingSeconds), minimumDelay);
+        var delay = SunSpecDevice.GetNextReconnectBackOffDelay(TimeSpan.FromSeconds(previousSeconds), minimumDelay);
 
         // Assert
         Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), delay);

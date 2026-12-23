@@ -106,24 +106,38 @@ internal sealed class UniFiInternalApi(
     }
 
     // The body is parsed into the declared fields only and never kept or logged: stat/device also carries device secrets.
+    // It is parsed while it arrives rather than buffered first, as these lists are the largest bodies of a poll.
     private async Task<T?[]> ReadListAsync<T>(string siteReference, string endpoint, JsonTypeInfo<UniFiInternalResponse<T>> typeInfo, CancellationToken cancellationToken)
         where T : class
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/s/{Uri.EscapeDataString(siteReference)}/{endpoint}");
         request.Headers.Add(UniFiConnection.ApiKeyHeader, apiKey);
-        using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new UniFiResponseException(endpoint, (int)response.StatusCode, null);
-        }
+        request.Options.Set(GetOnlyHandler.IsBodyStreamed, true);
 
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        var body = await JsonSerializer.DeserializeAsync(stream, typeInfo, cancellationToken);
-        if (body?.Meta?.ResultCode != "ok" || body.Data is null)
+        // The client's timeout ends with the headers of a streamed body, so this one bounds the whole request. It starts
+        // first, so the client reports its expiry as a plain cancellation, which the catch turns back into a timeout.
+        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutSource.CancelAfter(httpClient.Timeout);
+        try
         {
-            throw new UniFiResponseException(endpoint, null, null, detail: "The response does not report success.");
-        }
+            using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutSource.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new UniFiResponseException(endpoint, (int)response.StatusCode, null);
+            }
 
-        return body.Data;
+            await using var stream = await GetOnlyHandler.OpenBodyAsync(response, endpoint, timeoutSource.Token);
+            var body = await JsonSerializer.DeserializeAsync(stream, typeInfo, timeoutSource.Token);
+            if (body?.Meta?.ResultCode != "ok" || body.Data is null)
+            {
+                throw new UniFiResponseException(endpoint, null, null, detail: "The response does not report success.");
+            }
+
+            return body.Data;
+        }
+        catch (OperationCanceledException exception) when (timeoutSource.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException($"The request did not complete within {httpClient.Timeout.TotalSeconds} s.", exception);
+        }
     }
 }

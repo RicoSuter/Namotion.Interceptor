@@ -70,11 +70,15 @@ namespace Namotion.Devices.SunSpec
     [System.ComponentModel.DisplayName("SunSpec device")]
     public class SunSpecDevice : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkHost, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.Client.IModbusDiscovery, System.ComponentModel.INotifyPropertyChanged
     {
+        public const int MaximumConnectRequestDelayMilliseconds = 1000;
         public const int MaximumPollingIntervalSeconds = 3600;
+        public const int MinimumConnectRequestDelayMilliseconds = 0;
         public const int MinimumPollingIntervalSeconds = 1;
         public SunSpecDevice(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.SunSpec.SunSpecDevice> logger) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public Namotion.Devices.SunSpec.Blocks.SunSpecBlockConfiguration[] Blocks { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan ConnectRequestDelay { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? HostAddress { get; set; }
         [Namotion.Interceptor.Attributes.Derived]
@@ -108,7 +112,6 @@ namespace Namotion.Devices.SunSpec
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task DiscoverAsync(Namotion.Interceptor.Modbus.Client.ModbusDiscoveryContext context, System.Threading.CancellationToken cancellationToken) { }
-        public override void Dispose() { }
         protected override System.Threading.Tasks.Task ExecuteAsync(System.Threading.CancellationToken stoppingToken) { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }

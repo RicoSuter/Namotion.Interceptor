@@ -106,7 +106,7 @@ The guard is evaluated once per poll cycle, after all requests of the cycle were
 
 A root subject implementing `IModbusDiscovery` has `DiscoverAsync` called on every connect and reconnect, before the register bindings are resolved. The `ModbusDiscoveryContext` offers raw reads of all four spaces (`ReadHoldingRegistersAsync(address, count, unitId, cancellationToken)` and its siblings, from the configured unit ID unless one is given), `Source` for applying values with `SetValueFromSource`, and `ExcludeProperty` to leave a mapped property unread and unclaimed for this connection. Exclusions are reset on every connect. Exclude registers a device does not support instead of relying on its exception responses: devices differ, and a request that times out counts as a lost connection. Excluding a property does not clear its value, so a property excluded after it was read keeps its last reading unless discovery sets it to `null` with `SetValueFromSource`. Excluding a property that another mapping uses as its scale factor, through `ScaleFactorProperty` or `IModbusScaleFactorProvider`, makes every connect fail with `ModbusConfigurationException`. Discovery may also create, replace or clear child subjects: the bindings are resolved from the subject tree after `DiscoverAsync` returns, so the registers of a new child are read and the properties of a removed child are released.
 
-Await every context call before the next one and before `DiscoverAsync` returns: the context is not thread-safe (a read started while another is in flight throws `InvalidOperationException`), and once `DiscoverAsync` returns it throws `ObjectDisposedException` because polling then uses the connection. A rejected read throws `ModbusResponseException` with the Modbus exception code, and the connection stays usable. Its `IsPermanentRejection` is true for codes 1 to 3 (illegal function, data address or data value), meaning the device does not support the request; other codes, such as 6 (server busy), may pass on a later try. A reply that does not fit the request throws `ModbusProtocolException`, and the connection stays usable too. Throwing from `DiscoverAsync` fails the connect attempt, which is retried after `RetryTime`.
+Await every context call before the next one and before `DiscoverAsync` returns: the context is not thread-safe (a read started while another is in flight throws `InvalidOperationException`), and once `DiscoverAsync` returns it throws `ObjectDisposedException` because polling then uses the connection. A rejected read throws `ModbusResponseException` with the Modbus exception code, and the connection stays usable. Its `IsPermanentRejection` is true for codes 1 to 3 (illegal function, data address or data value), meaning the device does not support the request; other codes, such as 6 (server busy), may pass on a later try. A reply that does not fit the request throws `ModbusProtocolException`, and the connection stays usable too. Throwing from `DiscoverAsync` fails the connect attempt, which is retried after `RetryTime`. Context reads are paced by `ConnectRequestDelay`.
 
 ## Building a Device Library
 
@@ -116,7 +116,7 @@ A device library is a set of subject classes for one device family, with the con
 2. Derive a register attribute that presets what every register of the device shares, such as `AddressSpace` and `NotAvailableValue` (see Register Mapping).
 3. Give a subject that repeats at several addresses an `IModbusBaseAddressProvider`, and use absolute addresses everywhere else.
 4. Implement `IModbusDiscovery` on the root to read version and capability registers on every connect, exclude what the device does not provide rather than probing it (clearing values that an earlier connection read), and create or clear the child subjects of optional parts.
-5. Own the source in the device: create it with `CreateModbusClientSource`, restart it when the configuration or a capability read during polling changes, and map `Diagnostics` to the device status.
+5. Own the source in the device: create it with `CreateModbusClientSource`, restart it when the configuration or a capability read during polling changes, and map `Diagnostics` to the device status whenever `Diagnostics.Changed` or `PollCompleted` is raised (see [Diagnostics](#diagnostics)).
 6. Test against an in-process Modbus TCP server, such as FluentModbus `ModbusTcpServer` with a `RequestValidator` that rejects unmapped addresses like the real device.
 
 ```csharp
@@ -182,10 +182,11 @@ public partial class Battery
 | `RequestTimeout` | 5 s | Timeout of the TCP connect and of each request; a request timeout counts as a lost connection |
 | `RetryTime` | 10 s | Delay before reconnecting after a lost connection or a failed connect attempt |
 | `BufferTime` | 8 ms | Change queue buffer time |
+| `ConnectRequestDelay` | 100 ms | Pause between requests while a connection starts up (discovery and initial load), 0 to turn it off |
 | `MaximumRegisterGap` | 0 | Unmapped registers or bits a request may span to merge neighbors, 0 to 124 |
 | `MaximumUnreadCycles` | null (off) | Poll cycles in a row without a current value after which a mapping is set to `null`, at least 1, see [Resilience](#resilience) |
 
-The time spans must be positive (`BufferTime` may be zero) and at most 1 hour.
+The time spans must be positive (`BufferTime` and `ConnectRequestDelay` may be zero) and at most 1 hour.
 
 ## Batching and Polling
 
@@ -194,6 +195,8 @@ Mappings are grouped by unit ID and space, sorted by address and merged into req
 A string may be longer than one request. Such a mapping is never merged with its neighbors and is read in consecutive requests of at most 125 registers. Modbus cannot read more than 125 registers atomically, so a read equal to the last value needs no further requests, and any other read is read a second time in the same cycle and applied only when both reads agree. Two consecutive matching reads make a torn value, mixing registers from before and after a change, very unlikely but not impossible. When the reads disagree, the mapping keeps its previous value and is read again in the next cycle, so a change that lands during a read pair costs one more read pair. A string that changes faster than one read pair is never applied; when its reads disagree in three cycles in a row, typically because the device updates it continuously, a warning is logged once until two reads agree again. A request of such a mapping that fails is handled like a failed request of its own: the mapping is skipped for that cycle, or marked unavailable when the device rejects it, and the log names the request that failed.
 
 The initial load reads every mapping once before the source reports `Synchronized`. A mapping whose request fails transiently during that load, or a long string whose two reads disagree, keeps its previous value until it is read, and a mapping the device rejects is set to null as described under [Resilience](#resilience); `Synchronized` does not mean every mapping holds a current device value.
+
+A connection is paced while it starts up: every context read of discovery and every request of the initial load wait `ConnectRequestDelay` after the end of the previous request, on the first connect and on every reconnect. The first request after the TCP connect is not delayed, and poll cycles are never paced. Some devices react badly to a burst of requests right after a connect, so the pause spreads the start-up traffic out. Set it to 0 to send the start-up requests back to back.
 
 ## Local Writes
 
@@ -214,6 +217,8 @@ Mapped properties are owned by the source, so local changes reach it but are not
 ## Diagnostics
 
 `ModbusSubjectClientSource.Diagnostics` is a `ModbusClientDiagnostics`, which extends the shared model described in [Connector Diagnostics](connectors.md#connector-diagnostics). `IsOperational` is `null` until the first connect has opened the connection, run discovery and resolved the mappings, and `true` from then on. It drops to `false` when the connection is lost, until a reconnect has done the same again. In both cases it is set before the values are loaded, which `State` reports by reaching `Synchronized`. The claimed property count is measured, throughput is not.
+
+`Changed` (see [Change Notification](connectors.md#change-notification)) covers the connection and its errors, not the polling. For that, the source raises `PollCompleted` after every completed poll cycle and initial load, once its values were applied to the subjects, so a consumer can read polled properties and the `Polling` members on it. A cycle that read no value raises it too: `TotalPolls` has moved and `LastPollTime` has not. A device that shows both subscribes to both, usually with the same handler.
 
 `Polling` adds:
 

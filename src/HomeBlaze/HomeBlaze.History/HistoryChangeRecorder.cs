@@ -20,7 +20,8 @@ namespace HomeBlaze.History;
 /// </summary>
 public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathResolver resolver, ILogger logger)
 {
-    // Last canonical subject path seen per subject and property. Comparing the path the resolver
+    // Last canonical subject path seen per subject and property, with the history path joined from it so an
+    // unmoved property does not build a new path string per change. Comparing the path the resolver
     // returns against the stored one detects a move without this class subscribing to anything; it
     // inherits whatever freshness the resolver's own cache has (that cache is invalidated from
     // lifecycle changes, so a reordering that attaches and detaches nothing can leave it stale). The
@@ -30,7 +31,7 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
     // Weak keys: a detached subject's entry disappears when it becomes unreachable. Lifecycle detach is
     // dispatched through the detaching subject's own context, which never reaches a sibling store, so
     // this cannot rely on being told when a subject goes away.
-    private readonly ConditionalWeakTable<IInterceptorSubject, Dictionary<string, string>> _lastSubjectPath = new();
+    private readonly ConditionalWeakTable<IInterceptorSubject, Dictionary<string, (string SubjectPath, string FullPath)>> _lastSubjectPath = new();
     private readonly Lock _pathCacheLock = new();
 
     // Paths whose values could not be serialized, so the warning is logged once per path. Guarded by _pathCacheLock.
@@ -78,23 +79,28 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
             }
 
             var propertyName = change.Property.Name;
-            var fullPath = HistoryPaths.Join(subjectPath, propertyName);
+            string fullPath;
 
             lock (_pathCacheLock)
             {
                 var pathsByProperty = _lastSubjectPath.GetValue(
-                    subject, _ => new Dictionary<string, string>(StringComparer.Ordinal));
+                    subject, _ => new Dictionary<string, (string SubjectPath, string FullPath)>(StringComparer.Ordinal));
 
-                if (pathsByProperty.TryGetValue(propertyName, out var previousSubjectPath) &&
-                    !string.Equals(previousSubjectPath, subjectPath, StringComparison.Ordinal))
+                var seen = pathsByProperty.TryGetValue(propertyName, out var previous);
+                if (seen && string.Equals(previous.SubjectPath, subjectPath, StringComparison.Ordinal))
                 {
-                    engine.RecordMove(
-                        change.ChangedTimestamp,
-                        HistoryPaths.Join(previousSubjectPath, propertyName),
-                        fullPath);
+                    fullPath = previous.FullPath;
                 }
+                else
+                {
+                    fullPath = HistoryPaths.Join(subjectPath, propertyName);
+                    if (seen)
+                    {
+                        engine.RecordMove(change.ChangedTimestamp, previous.FullPath, fullPath);
+                    }
 
-                pathsByProperty[propertyName] = subjectPath;
+                    pathsByProperty[propertyName] = (subjectPath, fullPath);
+                }
             }
 
             // A null keeps typeof(JsonElement) so the engine routes it into the same JSON column as the property's

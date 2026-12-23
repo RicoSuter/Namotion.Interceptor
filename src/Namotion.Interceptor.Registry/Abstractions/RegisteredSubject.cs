@@ -266,7 +266,7 @@ public class RegisteredSubject
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
     /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
-    /// <remarks>A read of this property during its own getter's evaluation gets <c>default</c>; see docs/registry.md, Add properties.</remarks>
+    /// <remarks>The getter and setter run without the subject's lock unless the caller already holds it, and a read during the getter's own evaluation gets <c>default</c>. See docs/registry.md, Locking and Cycles.</remarks>
     public RegisteredSubjectProperty AddDerivedProperty<TProperty>(string name, 
         Func<IInterceptorSubject, TProperty?>? getValue,
         Action<IInterceptorSubject, TProperty?>? setValue = null,
@@ -279,7 +279,7 @@ public class RegisteredSubject
     }
 
     /// <summary>
-    /// Adds a dynamic derived property to the subject with tracking of dependencies.
+    /// Adds a dynamic property to the subject.
     /// </summary>
     /// <param name="name">The name of the property.</param>
     /// <param name="getValue">The get method.</param>
@@ -287,6 +287,7 @@ public class RegisteredSubject
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
     /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
+    /// <remarks>Without a <see cref="DerivedAttribute"/>, the delegates run under the subject's lock and must access only the backing data. See docs/registry.md, Locking.</remarks>
     public RegisteredSubjectProperty AddProperty<TProperty>(string name, 
         Func<IInterceptorSubject, TProperty?>? getValue,
         Action<IInterceptorSubject, TProperty?>? setValue = null,
@@ -308,7 +309,7 @@ public class RegisteredSubject
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
     /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
-    /// <remarks>A read of this property during its own getter's evaluation gets <c>default</c>; see docs/registry.md, Add properties.</remarks>
+    /// <remarks>The getter and setter run without the subject's lock unless the caller already holds it, and a read during the getter's own evaluation gets <c>default</c>. See docs/registry.md, Locking and Cycles.</remarks>
     public RegisteredSubjectProperty AddDerivedProperty(string name, 
         Type type,
         Func<IInterceptorSubject, object?>? getValue,
@@ -329,7 +330,7 @@ public class RegisteredSubject
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
     /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
-    /// <remarks>With a <see cref="DerivedAttribute"/>, a read of this property during its own getter's evaluation gets <c>default</c>; see docs/registry.md, Add properties.</remarks>
+    /// <remarks>Without a <see cref="DerivedAttribute"/>, the delegates run under the subject's lock and must access only the backing data; with one, they run without it unless the caller already holds it. See docs/registry.md, Locking and Cycles.</remarks>
     public RegisteredSubjectProperty AddProperty(
         string name,
         Type type,
@@ -337,10 +338,23 @@ public class RegisteredSubject
         Action<IInterceptorSubject, object?>? setValue,
         params Attribute[] attributes)
     {
-        // A dynamic getter can read itself through other properties, which would otherwise recurse until the stack overflows.
-        if (getValue is not null && attributes.Any(attribute => attribute is DerivedAttribute))
+        // The delegates the read and write terminals call under the subject's lock.
+        var readValue = getValue;
+        var writeValue = setValue;
+        if (attributes.Any(attribute => attribute is DerivedAttribute))
         {
-            getValue = new DerivedGetterReentrancyGuard(name, type, getValue).GetValue;
+            if (getValue is not null)
+            {
+                // A dynamic getter can read itself through other properties, which would otherwise recurse until the stack overflows.
+                var getter = new DerivedGetterReentrancyGuard(name, type, getValue);
+                getValue = getter.GetValue;
+                readValue = subject => DerivedAccessorLockRelease.GetValue(subject, getter);
+            }
+
+            if (setValue is not null)
+            {
+                writeValue = (subject, value) => DerivedAccessorLockRelease.SetValue(subject, value, setValue);
+            }
         }
 
         // Under the subject's lock, which AddProperties re-enters, so two adds of one name cannot both pass the check.
@@ -355,8 +369,8 @@ public class RegisteredSubject
                 name,
                 type,
                 attributes,
-                getValue is not null ? s => ((IInterceptorExecutor)s.Context).GetPropertyValue(name, getValue) : null,
-                setValue is not null ? (s, v) => ((IInterceptorExecutor)s.Context).SetPropertyValue(name, v, getValue?.Invoke(s), setValue) : null,
+                readValue is not null ? s => ((IInterceptorExecutor)s.Context).GetPropertyValue(name, readValue) : null,
+                writeValue is not null ? (s, v) => ((IInterceptorExecutor)s.Context).SetPropertyValue(name, v, getValue?.Invoke(s), writeValue) : null,
                 isIntercepted: true,
                 isDynamic: true));
         }

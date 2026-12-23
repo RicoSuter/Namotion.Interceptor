@@ -12,7 +12,7 @@ namespace HomeBlaze.History.Blazor;
 /// <param name="Bucket">The bucket of the query, or null for raw samples.</param>
 /// <param name="Lines">The number series in legend order.</param>
 /// <param name="Bands">The state series in legend order.</param>
-/// <param name="IsBars">Whether the lines are drawn as bars, one group per bucket from <paramref name="From"/> to <paramref name="To"/>, because every line shows the increase of a counter per bucket (<see cref="HistoryAggregations.Delta"/>). Each line then has one run of the buckets that have a value, and needs a <paramref name="Bucket"/>.</param>
+/// <param name="IsBars">Whether the lines are drawn as bars, one group per bucket from <paramref name="From"/> to <paramref name="To"/>, because the caller charts the lines as bars, which needs a total per bucket of every line: the increase of a counter (<see cref="HistoryAggregations.Delta"/>) or a time integral (<see cref="HistoryAggregations.Integral"/>). Each line then has one run of the buckets that have a value, and needs a <paramref name="Bucket"/>.</param>
 public sealed record HistoryChartData(
     DateTimeOffset From,
     DateTimeOffset To,
@@ -51,13 +51,15 @@ public sealed record HistoryChartData(
 /// <param name="IsPercent">Whether the points are fractions that are drawn in percent, see <see cref="HistoryChartAxis.ToPercent"/>.</param>
 /// <param name="Unit">The unit of the points, which bars name and scale within its family, for example to kWh.</param>
 /// <param name="IsNegated">Whether the points are drawn with the opposite sign, for example below the axis. The points of <paramref name="Runs"/> are as recorded.</param>
+/// <param name="PartialShares">The recorded share, below 1, of each bucket by its start that is drawn although it was recorded only partly, or null when there is none. See <see cref="PropertyHistoryChartModel.MinimumRecordedShare"/>.</param>
 public sealed record HistoryChartLine(
     string Label,
     string Color,
     IReadOnlyList<IReadOnlyList<HistoryPoint>> Runs,
     bool IsPercent = false,
     StateUnit Unit = StateUnit.Default,
-    bool IsNegated = false)
+    bool IsNegated = false,
+    IReadOnlyDictionary<DateTimeOffset, double>? PartialShares = null)
 {
     /// <summary>Gets the number the points are multiplied by when they are drawn: -1 when <see cref="IsNegated"/>, else 1.</summary>
     internal double Sign => IsNegated ? -1 : 1;

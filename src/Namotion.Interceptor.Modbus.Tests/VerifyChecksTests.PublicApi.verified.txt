@@ -41,6 +41,7 @@ namespace Namotion.Interceptor.Modbus.Client
     {
         public ModbusClientConfiguration() { }
         public System.TimeSpan BufferTime { get; init; }
+        public System.TimeSpan ConnectRequestDelay { get; init; }
         public required string Host { get; init; }
         public int MaximumRegisterGap { get; init; }
         public int? MaximumUnreadCycles { get; init; }
@@ -84,6 +85,7 @@ namespace Namotion.Interceptor.Modbus.Client
         [get: System.Runtime.CompilerServices.PreserveBaseOverrides]
         public virtual Namotion.Interceptor.Modbus.Client.ModbusClientDiagnostics Diagnostics { get; }
         public override Namotion.Interceptor.IInterceptorSubject RootSubject { get; }
+        public event System.Action? PollCompleted;
         public override void Dispose() { }
         public System.Threading.Tasks.ValueTask DisposeAsync() { }
         public override System.Threading.Tasks.Task<System.Action?> LoadInitialStateAsync(System.Threading.CancellationToken cancellationToken) { }
