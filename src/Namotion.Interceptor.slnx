@@ -75,6 +75,8 @@
   <Folder Name="/HomeBlaze/Authorization/">
     <Project Path="HomeBlaze/Namotion.Interceptor.Authorization/Namotion.Interceptor.Authorization.csproj" />
     <Project Path="HomeBlaze/Namotion.Interceptor.Authorization.Tests/Namotion.Interceptor.Authorization.Tests.csproj" />
+  </Folder>
+  <Folder Name="/HomeBlaze/Benchmark/">
     <Project Path="HomeBlaze/HomeBlaze.Benchmark/HomeBlaze.Benchmark.csproj" />
   </Folder>
   <Folder Name="/HomeBlaze/Devices/">
