@@ -26,7 +26,8 @@ public partial class WidgetOperationGuardTests
         ("HomeBlaze.Host/Components/Browser/SubjectPropertyPanel.razor", "SetOrderAsync"),
         ("HomeBlaze.Components/Metadata/MetadataEditDialog.razor", "SetMetadataAsync"),
 
-        // HostSystemPage renders and refreshes these tabs only while the viewer may run their query, see HostSystemTabsAccessTests.
+        // HostSystemPage shows and refreshes these tabs only while the viewer may run their query, see HostSystemTabsAccessTests.
+        // A filter change queries without asking again, so after a loss without Permissions.Changed it can run until the next refresh.
         ("HomeBlaze.Host/Components/Diagnostics/RecentLogsTab.razor", "GetRecentLogs"),
         ("HomeBlaze.Host/Components/Diagnostics/RecentEventsTab.razor", "GetRecentEvents"),
     ];

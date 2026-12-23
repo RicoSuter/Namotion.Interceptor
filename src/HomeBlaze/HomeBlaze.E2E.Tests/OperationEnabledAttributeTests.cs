@@ -14,7 +14,7 @@ namespace HomeBlaze.E2E.Tests;
 public class OperationEnabledAttributeTests
 {
     [Fact]
-    public void WhenTypeDeclaresAnEnabledAttribute_ThenItNamesAPropertyOrAnOperationOfTheType()
+    public void WhenTypeDeclaresAnEnabledOrDisabledReasonAttribute_ThenItNamesAPropertyOrAnOperationOfTheType()
     {
         // Arrange
         var assemblies = GetApplicationAssemblies();
@@ -34,7 +34,7 @@ public class OperationEnabledAttributeTests
         Assert.Contains(declarations, declaration => declaration.Type == typeof(WallboxCharger));
         // Assert.Empty would cut each entry short.
         Assert.True(unknownTargets.Count == 0,
-            $"Enabled attributes that name no property or operation:{Environment.NewLine}{string.Join(Environment.NewLine, unknownTargets)}");
+            $"Enabled or disabled reason attributes that name no property or operation:{Environment.NewLine}{string.Join(Environment.NewLine, unknownTargets)}");
     }
 
     // Program.cs names a type of every assembly it registers, so each one is a reference of the application.
