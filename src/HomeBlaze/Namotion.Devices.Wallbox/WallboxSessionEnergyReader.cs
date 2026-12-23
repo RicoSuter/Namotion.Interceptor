@@ -31,7 +31,8 @@ internal sealed class WallboxSessionEnergyReader(TimeProvider timeProvider)
             return null;
         }
 
-        // Stored only once the read completed, so that a failed read, which the next call repeats at once, does not count.
+        // The counter is stored only once the whole read completed, so that a failed or canceled read, which the next call repeats at once,
+        // does not count. The energy of a year is stored as soon as its own request succeeded.
         var readsWithoutRunningSession = hasRunningSession
             ? 0
             : (_readsWithoutRunningSessionYear == now.Year ? _readsWithoutRunningSession : 0) + 1;

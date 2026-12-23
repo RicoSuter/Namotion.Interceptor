@@ -159,8 +159,121 @@ public class WallboxSessionEnergyReaderTests
             ranges.Skip(readsBeforeNewYear));
     }
 
+    [Fact]
+    public async Task WhenAReadAfterNewYearWithoutARunningSessionFails_ThenItDoesNotCount()
+    {
+        // Arrange
+        var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 31, 23, 40, 0, TimeSpan.Zero));
+        var formerYearStart = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var ranges = new ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)>();
+        var isArmed = false;
+        var client = CreateClient(ranges, Sessions, start =>
+        {
+            if (isArmed && start == formerYearStart)
+            {
+                isArmed = false;
+                throw new InvalidOperationException("The request failed.");
+            }
+        });
+        var reader = new WallboxSessionEnergyReader(timeProvider);
+        await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+        timeProvider.Advance(TimeSpan.FromMinutes(40));
+        isArmed = true;
+        var exception = await Record.ExceptionAsync(() => reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None));
+
+        // Act
+        var reads = await ReadThreeTimesWithoutARunningSessionAsync(reader, client, timeProvider, ranges);
+
+        // Assert: the failed read stored neither 2026 as complete nor 2025, so the first further read reads 2025 once more.
+        Assert.NotNull(exception);
+        var formerYear = (formerYearStart, formerYearStart.AddYears(1));
+        var currentYearStart = formerYearStart.AddYears(1);
+        Assert.Equal([(currentYearStart, currentYearStart.AddMinutes(51)), formerYear, (formerYearStart.AddYears(-1), formerYearStart)], reads[0]);
+        Assert.Equal([(currentYearStart, currentYearStart.AddMinutes(82)), formerYear], reads[1]);
+        Assert.Equal([(currentYearStart, currentYearStart.AddMinutes(113))], reads[2]);
+    }
+
+    [Fact]
+    public async Task WhenAReadAfterNewYearWithoutARunningSessionIsCanceled_ThenItDoesNotCount()
+    {
+        // Arrange: the read is canceled during its last request, which returns without observing the cancellation.
+        var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 31, 23, 40, 0, TimeSpan.Zero));
+        var formerYearStart = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var ranges = new ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)>();
+        using var cancellationTokenSource = new CancellationTokenSource();
+        var isArmed = false;
+        var client = CreateClient(ranges, Sessions, start =>
+        {
+            if (isArmed && start == formerYearStart.AddYears(-1))
+            {
+                isArmed = false;
+                cancellationTokenSource.Cancel();
+            }
+        });
+        var reader = new WallboxSessionEnergyReader(timeProvider);
+        await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+        timeProvider.Advance(TimeSpan.FromMinutes(40));
+        isArmed = true;
+        var exception = await Record.ExceptionAsync(() =>
+            reader.ReadAsync(client, Configuration, hasRunningSession: false, cancellationTokenSource.Token));
+
+        // Act
+        var reads = await ReadThreeTimesWithoutARunningSessionAsync(reader, client, timeProvider, ranges);
+
+        // Assert: 2026 is complete only after the second further read.
+        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        var formerYear = (formerYearStart, formerYearStart.AddYears(1));
+        var currentYearStart = formerYearStart.AddYears(1);
+        Assert.Equal([(currentYearStart, currentYearStart.AddMinutes(51)), formerYear], reads[0].Take(2));
+        Assert.Equal([(currentYearStart, currentYearStart.AddMinutes(82)), formerYear], reads[1]);
+        Assert.Equal([(currentYearStart, currentYearStart.AddMinutes(113))], reads[2]);
+    }
+
+    [Fact]
+    public async Task WhenResetAfterAReadAfterNewYearWithoutARunningSession_ThenTheFormerYearIsCompleteOnlyAfterTwoFurtherReadsWithoutOne()
+    {
+        // Arrange
+        var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 31, 23, 40, 0, TimeSpan.Zero));
+        var ranges = new ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)>();
+        var client = CreateClient(ranges, Sessions);
+        var reader = new WallboxSessionEnergyReader(timeProvider);
+        await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+        timeProvider.Advance(TimeSpan.FromMinutes(40));
+        await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+
+        // Act
+        reader.Reset();
+        var reads = await ReadThreeTimesWithoutARunningSessionAsync(reader, client, timeProvider, ranges);
+
+        // Assert: the first read after the reset requests every year again, from 2027 back to 2019.
+        var formerYear = (new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var currentYearStart = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        Assert.Equal(9, reads[0].Length);
+        Assert.Equal([(currentYearStart, currentYearStart.AddMinutes(82)), formerYear], reads[1]);
+        Assert.Equal([(currentYearStart, currentYearStart.AddMinutes(113))], reads[2]);
+    }
+
+    // Reads three times, each 31 minutes after the former, and returns the ranges that each read requested.
+    private static async Task<(DateTimeOffset Start, DateTimeOffset End)[][]> ReadThreeTimesWithoutARunningSessionAsync(
+        WallboxSessionEnergyReader reader, WallboxClient client, FakeTimeProvider timeProvider,
+        ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)> ranges)
+    {
+        var reads = new (DateTimeOffset Start, DateTimeOffset End)[3][];
+        for (var read = 0; read < reads.Length; read++)
+        {
+            var readsBefore = ranges.Count;
+            timeProvider.Advance(TimeSpan.FromMinutes(31));
+            await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+            reads[read] = [.. ranges.Skip(readsBefore)];
+        }
+
+        return reads;
+    }
+
+    // onRequest runs with the start of each requested range before it is answered, and may throw to fail the request.
     private static WallboxClient CreateClient(
-        ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)> ranges, IEnumerable<(DateTimeOffset Start, decimal Energy)> sessions)
+        ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)> ranges, IEnumerable<(DateTimeOffset Start, decimal Energy)> sessions,
+        Action<DateTimeOffset>? onRequest = null)
     {
         var signIn = TestCharger.SignIn;
         return TestCharger.CreateClient(new StubHandler(string (request) =>
@@ -174,6 +287,7 @@ public class WallboxSessionEnergyReaderTests
             var start = ReadFilter(filters, "gte");
             var end = ReadFilter(filters, "lt");
             ranges.Enqueue((start, end));
+            onRequest?.Invoke(start);
 
             var energies = sessions
                 .Where(session => session.Start >= start && session.Start < end)
