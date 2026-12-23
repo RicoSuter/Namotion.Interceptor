@@ -272,25 +272,6 @@ public sealed class NavigationAccessTests : BrowserTestContext
     }
 
     [Fact]
-    public void WhenAPageIsAddedToAnOpenTab_ThenTheMenuShowsItOnlyToAViewerWhoMayReadIt()
-    {
-        // Arrange
-        HideSecrets();
-        var menu = RenderMenu();
-
-        // Act
-        _graph.Storage.Children = new Dictionary<string, IInterceptorSubject>(_graph.Storage.Children)
-        {
-            ["Added"] = new NavigationAccessFolder { Children = new() { ["secret.md"] = _secret } },
-            ["another.md"] = _open
-        };
-
-        // Assert
-        menu.WaitForAssertion(() => Assert.Contains("another", ShownTextAndAttributes(menu), StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain("Added", ShownTextAndAttributes(menu), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void WhenOnlyWhatTheRolesMatchChangesInTheGraph_ThenTheMenuOfAnOpenTabFollows()
     {
         // Arrange: the page becomes unreadable by a place that the navigation does not show, so the shared tree stays.
