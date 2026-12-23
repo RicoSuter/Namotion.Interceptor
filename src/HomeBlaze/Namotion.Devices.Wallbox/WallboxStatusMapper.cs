@@ -27,8 +27,7 @@ internal static class WallboxStatusMapper
         };
         var isEcoSmartEnabled = status?.ConfigData?.Ecosmart?.IsEnabled;
 
-        // Ready overrides the Finished flag; all other statuses (including future ones) fall back to it.
-        var isPluggedIn = isConnected ? chargerStatus is not WallboxChargerStatus.Ready && status?.IsFinished != true : (bool?)null;
+        var isPluggedIn = isConnected ? MapIsPluggedIn(chargerStatus) : null;
         var isCharging = isConnected ? chargerStatus is WallboxChargerStatus.Charging or WallboxChargerStatus.Discharging : (bool?)null;
 
         return new WallboxStatusValues
@@ -80,6 +79,21 @@ internal static class WallboxStatusMapper
             CombinedStates = MapCombinedStates(isConnected, chargerStatus, isLocked, isEcoSmartEnabled, isPluggedIn, isCharging)
         };
     }
+
+    // As IEC 61851 reads it from the control pilot: status_id is the state of the firmware in decimal, whose high nibble follows the groups
+    // of the pilot (A no vehicle, B vehicle connected, C charging), and D is the own group of Wallbox for a locked charger.
+    private static bool? MapIsPluggedIn(WallboxChargerStatus status) => status switch
+    {
+        WallboxChargerStatus.Ready or WallboxChargerStatus.Locked => false,
+        WallboxChargerStatus.Waiting or WallboxChargerStatus.Scheduled or WallboxChargerStatus.Paused or WallboxChargerStatus.WaitingForCarDemand
+            or WallboxChargerStatus.WaitingInQueueByPowerSharing or WallboxChargerStatus.WaitingInQueueByPowerBoost
+            or WallboxChargerStatus.WaitingMidFailed or WallboxChargerStatus.WaitingMidSafetyMarginExceeded
+            or WallboxChargerStatus.WaitingInQueueByEcoSmart or WallboxChargerStatus.Charging or WallboxChargerStatus.Discharging
+            or WallboxChargerStatus.LockedCarConnected => true,
+
+        // Error, Updating, Disconnected, Unknown and any status added later.
+        _ => null
+    };
 
     /// <summary>
     /// Maps the values that the combined states depend on.

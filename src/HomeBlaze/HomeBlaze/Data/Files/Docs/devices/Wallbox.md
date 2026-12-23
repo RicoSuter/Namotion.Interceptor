@@ -61,7 +61,7 @@ A number that is set before the first request, such as when the charger is loade
 | `Status`, `StatusMessage` | - | Service status and its message, such as the error of a failed status read or "Charger is offline"; after a failed status read, a status read after a command sets `Status` from `Error` back to `Running` together with its message |
 | `LastUpdated` | - | When the status was requested that the other values come from |
 | `ChargerStatus` | - | Detailed charger status (Ready, Charging, Paused, etc.) |
-| `IsPluggedIn` | - | Whether a vehicle is plugged in |
+| `IsPluggedIn` | - | True while a vehicle is connected according to the status, false for Ready and for Locked without a vehicle, null while the status does not tell (error, update, offline, unknown status) |
 | `IsCharging` | - | Whether actively charging |
 | `IsPaused` | - | Whether charging is paused, null when unknown, for example while the charger is locked or offline, or the cloud cannot be reached |
 | `ControlStatus` | - | Whether the charger follows commands: `Available`, `SelfControlled` (Eco-Smart or a schedule), `Locked`, `Updating` or `Error`, the last of these that applies; null when unknown, also while the cloud cannot be reached |

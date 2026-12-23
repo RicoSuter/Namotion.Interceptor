@@ -155,7 +155,10 @@ public class WallboxChargerControlStateTests
     [Theory]
     [InlineData(194, "Success")]
     [InlineData(182, "Warning")]
+    [InlineData(210, "Warning")]
     [InlineData(161, null)]
+    [InlineData(165, null)]
+    [InlineData(14, null)]
     [InlineData(0, null)]
     public void WhenAStatusIsReported_ThenTheIconShowsChargingOverPluggedIn(int statusId, string? expected)
     {

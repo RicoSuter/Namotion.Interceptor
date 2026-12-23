@@ -22,7 +22,7 @@ public class WallboxChargerPollTests
     {
         // Arrange
         var charger = CreateCharger();
-        var status = new ChargerStatusResponse { StatusId = statusId, IsFinished = false };
+        var status = new ChargerStatusResponse { StatusId = statusId };
 
         // Act
         charger.PostStatus(status);
@@ -50,22 +50,38 @@ public class WallboxChargerPollTests
         // Assert
         Assert.True(charger.IsConnected);
         Assert.Null(charger.StatusMessage);
-        Assert.NotNull(charger.IsPluggedIn);
     }
 
     // IsPluggedIn
 
     [Theory]
-    [InlineData(161, false, false)]  // Ready status → not plugged in regardless of Finished
-    [InlineData(193, false, true)]   // Charging, Finished=false → plugged in
-    [InlineData(193, true, false)]   // Charging, Finished=true → not plugged in (API says finished)
-    [InlineData(178, false, true)]   // Paused, Finished=false → plugged in
-    [InlineData(210, false, true)]   // LockedCarConnected, Finished=false → plugged in
-    public void WhenStatusReceived_ThenIsPluggedInDerivedCorrectly(int statusId, bool finished, bool expectedPluggedIn)
+    [InlineData(161, false)]  // Ready
+    [InlineData(162, false)]  // Ready
+    [InlineData(165, false)]  // Locked
+    [InlineData(209, false)]  // Locked
+    [InlineData(164, true)]   // Waiting
+    [InlineData(177, true)]   // Scheduled
+    [InlineData(178, true)]   // Paused
+    [InlineData(180, true)]   // WaitingForCarDemand
+    [InlineData(183, true)]   // WaitingInQueueByPowerSharing
+    [InlineData(185, true)]   // WaitingInQueueByPowerBoost
+    [InlineData(187, true)]   // WaitingMidFailed
+    [InlineData(188, true)]   // WaitingMidSafetyMarginExceeded
+    [InlineData(189, true)]   // WaitingInQueueByEcoSmart
+    [InlineData(193, true)]   // Charging
+    [InlineData(196, true)]   // Discharging
+    [InlineData(210, true)]   // LockedCarConnected
+    [InlineData(14, null)]    // Error
+    [InlineData(15, null)]    // Error
+    [InlineData(166, null)]   // Updating
+    [InlineData(0, null)]     // Disconnected
+    [InlineData(163, null)]   // Disconnected
+    [InlineData(999, null)]   // Unknown
+    public void WhenStatusReceived_ThenIsPluggedInFollowsTheStatus(int statusId, bool? expectedPluggedIn)
     {
         // Arrange
         var charger = CreateCharger();
-        var status = new ChargerStatusResponse { StatusId = statusId, IsFinished = finished };
+        var status = new ChargerStatusResponse { StatusId = statusId };
 
         // Act
         charger.PostStatus(status);

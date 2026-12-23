@@ -39,9 +39,6 @@ internal class ChargerStatusResponse
     [JsonPropertyName("charging_time")]
     public int? ChargingTime { get; set; }
 
-    [JsonPropertyName("finished")]
-    public bool? IsFinished { get; set; }
-
     [JsonPropertyName("cost")]
     public decimal? Cost { get; set; }
 
