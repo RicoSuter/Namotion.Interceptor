@@ -542,10 +542,9 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         var searched = new HashSet<IInterceptorSubject>(ReferenceEqualityComparer.Instance) { subject };
         var chain = ArrayPool<ChainStep>.Shared.Rent(16);
         chain[0] = new ChainStep(parents, end: parents.Length);
-        while (TryGetNextChainSegments(ref chain, searched, registry, root, recorder) is { } segments)
+        while (TryGetNextPath(ref chain, searched, registry, root, recorder) is { } path)
         {
             // The shallowest first, and a path after those as deep, so that they keep the order of the parents.
-            var path = string.Join(Separator, segments);
             var depth = GetDepth(path);
             var index = paths.Count;
             while (index > 0 && GetDepth(paths[index - 1]) > depth)
@@ -567,11 +566,10 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
     // Counts the separators, so that a key that contains the separator counts as deeper.
     private static int GetDepth(string path) => path.AsSpan().Count(Separator);
 
-    // Continues the search, depth first and in parent order, for a chain of ancestors as ISubjectPathResolver.GetPaths states,
-    // from the parent of the subject of the path after the one of the last chain found, and gets the segments of its path, or
-    // null when there is no further chain. The chain is kept in a buffer rather than on the call stack, so that a deep graph
-    // does not overflow the stack.
-    private static string[]? TryGetNextChainSegments(
+    // Finds the next chain of ancestors as ISubjectPathResolver.GetPaths states, depth first in parent order, continuing with
+    // the parent of the subject of the path after the one the last chain went through, and gets its path, or null when there
+    // is none. The chain is a buffer rather than the call stack, so that a deep graph does not overflow it.
+    private static string? TryGetNextPath(
         ref ChainStep[] chain,
         HashSet<IInterceptorSubject> searched,
         ISubjectRegistry registry,
@@ -584,9 +582,9 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             ref var step = ref chain[count - 1];
             if (step.Next == step.End)
             {
-                // No chain from this subject, which stays among the searched subjects: a chain from here to the root passes
-                // a subject on the chain below, which either reaches the root, ending the search, or finds no chain either.
-                // Without a root, a later chain through here follows the same first parents.
+                // No further chain from this subject. An ancestor stays among the searched subjects: a chain from it to the
+                // root passes a subject on the chain below, which either reaches the root, ending the search, or finds no
+                // chain either. Without a root, a later chain through it follows the same first parents.
                 count--;
                 continue;
             }
@@ -596,7 +594,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
 
             var ancestor = parent.Property.Subject;
             if (ancestor == root)
-                return CreateSegments(chain.AsSpan(0, count));
+                return CreatePath(chain.AsSpan(0, count));
 
             if (!searched.Add(ancestor))
             {
@@ -621,12 +619,12 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             {
                 recorder?.MarkUnbounded();
                 if (root == null)
-                    return CreateSegments(chain.AsSpan(0, count));
+                    return CreatePath(chain.AsSpan(0, count));
 
                 continue;
             }
 
-            // step refers to the old buffer, which this returns to the pool.
+            // step is not used after this: Grow returns its buffer to the pool.
             if (count == chain.Length)
                 Grow(ref chain);
 
@@ -647,14 +645,14 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
     }
 
     // The empty first segment gives the leading separator, and the parent nearest to the subject of the path is the last.
-    private static string[] CreateSegments(ReadOnlySpan<ChainStep> chain)
+    private static string CreatePath(ReadOnlySpan<ChainStep> chain)
     {
         var segments = new string[chain.Length + 1];
         segments[0] = string.Empty;
         for (var i = 0; i < chain.Length; i++)
             segments[^(i + 1)] = FormatSegment(chain[i].Parents[chain[i].Next - 1]);
 
-        return segments;
+        return string.Join(Separator, segments);
     }
 
     private static string FormatSegment(SubjectPropertyParent parent)
