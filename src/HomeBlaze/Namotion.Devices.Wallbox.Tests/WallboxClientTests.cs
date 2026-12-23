@@ -182,7 +182,7 @@ public class WallboxClientTests
         // Arrange
         var statusReads = 0;
         var (client, handler, refreshes) = CreateRefreshingClient(
-            _ => TestCharger.CreateSignIn("t2", refreshToken: "r2"),
+            _ => StubHandler.Ok(TestCharger.CreateSignIn("t2", refreshToken: "r2")),
             () => Interlocked.Increment(ref statusReads) == 1
                 ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
                 : StubHandler.Ok("{}"));
@@ -202,7 +202,7 @@ public class WallboxClientTests
     {
         // Arrange: every status read fails, so every request after the first renews the token.
         var (client, handler, refreshes) = CreateRefreshingClient(
-            refreshCount => TestCharger.CreateSignIn("t" + (refreshCount + 1)),
+            refreshCount => StubHandler.Ok(TestCharger.CreateSignIn("t" + (refreshCount + 1))),
             () => new HttpResponseMessage(HttpStatusCode.InternalServerError));
 
         // Act
@@ -218,15 +218,57 @@ public class WallboxClientTests
         Assert.Equal(["Bearer r1", "Bearer r1"], refreshes);
     }
 
+    [Fact]
+    public async Task WhenTheRefreshIsRefused_ThenTheClientSignsInWithThePasswordAndTheRequestSucceeds()
+    {
+        // Arrange: the first status read fails, so the next request renews the token.
+        var statusReads = 0;
+        var (client, handler, refreshes) = CreateRefreshingClient(
+            _ => new HttpResponseMessage(HttpStatusCode.BadRequest),
+            () => Interlocked.Increment(ref statusReads) == 1
+                ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                : StubHandler.Ok("{}"));
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None));
+
+        // Act
+        var status = await client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
+
+        // Assert
+        Assert.NotNull(status);
+        Assert.Equal(["Bearer r1"], refreshes);
+        Assert.Equal(2, CountSignIns(handler));
+    }
+
+    [Fact]
+    public async Task WhenTheRefreshAnswerIsUnreadable_ThenTheClientSignsInWithThePasswordAndTheRequestSucceeds()
+    {
+        // Arrange: the first status read fails, so the next request renews the token.
+        var statusReads = 0;
+        var (client, handler, refreshes) = CreateRefreshingClient(
+            _ => StubHandler.Ok("{}"),
+            () => Interlocked.Increment(ref statusReads) == 1
+                ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                : StubHandler.Ok("{}"));
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None));
+
+        // Act
+        var status = await client.GetChargerStatusAsync(TestCharger.SerialNumber, CancellationToken.None);
+
+        // Assert
+        Assert.NotNull(status);
+        Assert.Equal(["Bearer r1"], refreshes);
+        Assert.Equal(2, CountSignIns(handler));
+    }
+
     private static bool IsSignIn(HttpRequestMessage request) => request.RequestUri!.AbsoluteUri == TestCharger.SignInUrl;
 
     private static int CountSignIns(StubHandler handler) =>
         handler.Requests.Count(request => request.Contains(TestCharger.SignInUrl, StringComparison.Ordinal));
 
-    // Signs in with the access token t1 and the refresh token r1, records the authorization of each refresh and answers it with the sign-in
+    // Signs in with the access token t1 and the refresh token r1, records the authorization of each refresh and answers it with the answer
     // that answerRefresh creates from the number of refreshes so far, and answers every other request with answerRequest.
     private static (WallboxClient Client, StubHandler Handler, List<string?> Refreshes) CreateRefreshingClient(
-        Func<int, string> answerRefresh, Func<HttpResponseMessage> answerRequest)
+        Func<int, HttpResponseMessage> answerRefresh, Func<HttpResponseMessage> answerRequest)
     {
         var refreshes = new List<string?>();
         var handler = new StubHandler(request =>
@@ -237,7 +279,7 @@ public class WallboxClientTests
                     return Task.FromResult(StubHandler.Ok(TestCharger.CreateSignIn("t1", refreshToken: "r1")));
                 case TestCharger.RefreshUrl:
                     refreshes.Add(request.Headers.Authorization?.ToString());
-                    return Task.FromResult(StubHandler.Ok(answerRefresh(refreshes.Count)));
+                    return Task.FromResult(answerRefresh(refreshes.Count));
                 default:
                     return Task.FromResult(answerRequest());
             }

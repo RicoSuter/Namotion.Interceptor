@@ -290,10 +290,18 @@ public class WallboxClient
                 using var refreshResponse = await SendAsync(refreshRequest, cancellationToken);
                 if (refreshResponse.IsSuccessStatusCode)
                 {
-                    return _signIn = ParseSignIn(await refreshResponse.Content.ReadAsStringAsync(cancellationToken), last);
+                    var refreshBody = await refreshResponse.Content.ReadAsStringAsync(cancellationToken);
+                    try
+                    {
+                        return _signIn = ParseSignIn(refreshBody, last);
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // Throwing would keep the old sign-in, so every later request would send the same refresh until its token expires.
+                    }
                 }
 
-                // Refresh failed, so sign in with the password.
+                // The refresh was refused or its answer is unreadable, so sign in with the password.
             }
 
             // Full signin with credentials
