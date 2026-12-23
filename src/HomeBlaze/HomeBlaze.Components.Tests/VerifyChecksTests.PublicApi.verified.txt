@@ -1726,7 +1726,7 @@ namespace HomeBlaze.Components.Dialogs
         public System.Threading.Tasks.ValueTask DisposeAsync() { }
         protected override System.Threading.Tasks.Task OnAfterRenderAsync(bool firstRender) { }
         [Microsoft.JSInterop.JSInvokable]
-        public void OnCopied(bool isCopied) { }
+        public void OnValueCopied(bool isCopied) { }
         public static System.Threading.Tasks.Task ShowAsync(MudBlazor.IDialogService dialogService, HomeBlaze.Abstractions.OneTimeSecret secret) { }
     }
     public static class OperationInputLayout

@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
@@ -27,18 +28,16 @@ namespace HomeBlaze.Host.Tests.Access;
 public sealed class HostSystemTabsAccessTests : WidgetAccessTestBase
 {
     private readonly HostSystem _hostSystem;
-    private readonly RecentEventStore _eventStore;
+    private readonly RecentLogStore _logStore = new();
+    private readonly RecentEventStore _eventStore = new();
 
     public HostSystemTabsAccessTests()
     {
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
 
-        var logStore = new RecentLogStore();
-        logStore.Add("Devices.Hall", LogLevel.Warning, default, "Hall light unreachable", null);
-        _eventStore = new RecentEventStore();
-        _eventStore.Add(CreateEvent("/Hall/Button"));
+        AddLogAndEvent();
 
-        _hostSystem = new HostSystem(null, () => { }, NullLogger.Instance, logStore, _eventStore);
+        _hostSystem = new HostSystem(null, () => { }, NullLogger.Instance, _logStore, _eventStore);
         ((IInterceptorSubject)_hostSystem).Context.AddFallbackContext(InterceptorSubjectContext
             .Create()
             .WithFullPropertyTracking()
@@ -46,40 +45,43 @@ public sealed class HostSystemTabsAccessTests : WidgetAccessTestBase
             .WithService<ILifecycleHandler>(() => new MethodPropertyInitializer(), handler => handler is MethodPropertyInitializer));
     }
 
-    [Fact]
-    public void WhenTheViewerMayRunGetRecentLogs_ThenTheLogsTabShowsTheEntries()
+    [Theory]
+    [InlineData("log")]
+    [InlineData("event")]
+    public void WhenTheViewerMayRunTheQuery_ThenTheTabShowsTheEntries(string entryKind)
     {
         // Act
-        var rendered = Render<RecentLogsTab>(parameters => parameters.Add(tab => tab.HostSystem, _hostSystem));
+        var page = RenderPage();
 
         // Assert
-        Assert.Single(rendered.FindAll("[data-testid='recent-log-row']"));
-        Assert.Empty(rendered.FindAll("[data-testid='recent-logs-denied']"));
+        AssertShown(page, entryKind);
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void WhenTheViewerMayNotRunGetRecentLogs_ThenTheLogsTabShowsNoEntry(bool mayNotReadTheLogs)
+    [InlineData("log", false)]
+    [InlineData("log", true)]
+    [InlineData("event", false)]
+    [InlineData("event", true)]
+    public void WhenTheViewerMayNotRunTheQuery_ThenTheTabShowsNoEntry(string entryKind, bool mayNotReadTheStore)
     {
         // Arrange
-        if (mayNotReadTheLogs)
+        if (mayNotReadTheStore)
         {
-            Permissions.CannotRead.Add(Member(_hostSystem, nameof(HostSystem.Logs)));
+            Permissions.CannotRead.Add(Member(_hostSystem, entryKind == "log" ? nameof(HostSystem.Logs) : nameof(HostSystem.Events)));
         }
         else
         {
-            Permissions.CannotInvoke.Add(Member(_hostSystem.Logs, nameof(HostLogs.GetRecentLogs)));
+            Permissions.CannotInvoke.Add(QueryMember(entryKind));
         }
 
         // Act
-        var rendered = Render<RecentLogsTab>(parameters => parameters.Add(tab => tab.HostSystem, _hostSystem));
+        var page = RenderPage();
 
         // Assert
-        Assert.Empty(rendered.FindAll("[data-testid='recent-log-row']"));
-        Assert.Empty(rendered.FindAll("[data-testid='recent-logs-counts']"));
-        Assert.DoesNotContain("Hall light unreachable", rendered.Markup, StringComparison.Ordinal);
-        Assert.Equal(AccessDeniedTexts.Invoke, rendered.Find("[data-testid='recent-logs-denied']").TextContent.Trim());
+        AssertDenied(page, entryKind);
+        Assert.Empty(page.FindAll($"[data-testid='recent-{entryKind}s-counts']"));
+        Assert.DoesNotContain(entryKind == "log" ? "Hall light unreachable" : "/Hall/Button", page.Markup, StringComparison.Ordinal);
+        AssertShown(page, OtherKind(entryKind));
     }
 
     [Theory]
@@ -100,109 +102,95 @@ public sealed class HostSystemTabsAccessTests : WidgetAccessTestBase
         Services.AddSingleton<IUserPermissions>(permissions);
 
         // Act
-        var rendered = Render<RecentLogsTab>(parameters => parameters.Add(tab => tab.HostSystem, _hostSystem));
+        var page = RenderPage();
 
         // Assert
-        Assert.Equal(expected, rendered.FindAll("[data-testid='recent-log-row']").Count == 1);
-    }
-
-    [Fact]
-    public void WhenTheViewerMayRunGetRecentEvents_ThenTheEventsTabShowsTheEntries()
-    {
-        // Act
-        var rendered = Render<RecentEventsTab>(parameters => parameters.Add(tab => tab.HostSystem, _hostSystem));
-
-        // Assert
-        Assert.Single(rendered.FindAll("[data-testid='recent-event-row']"));
-        Assert.Empty(rendered.FindAll("[data-testid='recent-events-denied']"));
+        Assert.Equal(expected, page.FindAll("[data-testid='recent-log-row']").Count == 1);
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void WhenTheViewerMayNotRunGetRecentEvents_ThenTheEventsTabShowsNoEntry(bool mayNotReadTheEvents)
+    [InlineData("log")]
+    [InlineData("event")]
+    public void WhenTheViewerLosesAndRegainsTheRightToRunTheQuery_ThenTheTabHidesAndShowsTheEntries(string entryKind)
     {
         // Arrange
-        if (mayNotReadTheEvents)
-        {
-            Permissions.CannotRead.Add(Member(_hostSystem, nameof(HostSystem.Events)));
-        }
-        else
-        {
-            Permissions.CannotInvoke.Add(Member(_hostSystem.Events, nameof(HostEvents.GetRecentEvents)));
-        }
+        // The other tab is open, so that only the change of the permissions hides the entries, not the refresh of the open tab.
+        var page = RenderPage();
+        page.Find($"[data-testid='host-system-tab-{OtherKind(entryKind)}s']").Click();
+        AssertShown(page, entryKind);
 
-        // Act
-        var rendered = Render<RecentEventsTab>(parameters => parameters.Add(tab => tab.HostSystem, _hostSystem));
+        // Act & Assert
+        Permissions.CannotInvoke.Add(QueryMember(entryKind));
+        Permissions.RaiseChanged();
+        page.WaitForAssertion(() => AssertDenied(page, entryKind), TestTimeouts.Default);
 
-        // Assert
-        Assert.Empty(rendered.FindAll("[data-testid='recent-event-row']"));
-        Assert.Empty(rendered.FindAll("[data-testid='recent-events-counts']"));
-        Assert.DoesNotContain("/Hall/Button", rendered.Markup, StringComparison.Ordinal);
-        Assert.Equal(AccessDeniedTexts.Invoke, rendered.Find("[data-testid='recent-events-denied']").TextContent.Trim());
+        Permissions.CannotInvoke.Remove(QueryMember(entryKind));
+        Permissions.RaiseChanged();
+        page.WaitForAssertion(() => AssertShown(page, entryKind), TestTimeouts.Default);
     }
 
-    [Fact]
-    public void WhenTheViewerLosesAndRegainsTheRightToRunGetRecentLogs_ThenTheLogsTabHidesAndShowsTheEntries()
+    [Theory]
+    [InlineData("log")]
+    [InlineData("event")]
+    public void WhenTheRightIsLostWithoutAChangeOfThePermissions_ThenTheRefreshShowsNoNewEntryAndHidesTheOthers(string entryKind)
     {
         // Arrange
-        var member = Member(_hostSystem.Logs, nameof(HostLogs.GetRecentLogs));
-        var rendered = Render<RecentLogsTab>(parameters => parameters.Add(tab => tab.HostSystem, _hostSystem));
-        Assert.Single(rendered.FindAll("[data-testid='recent-log-row']"));
+        var page = RenderPage();
+        page.Find($"[data-testid='host-system-tab-{entryKind}s']").Click();
+        var maximumShownRows = 0;
+        page.OnMarkupUpdated += (_, _) =>
+            maximumShownRows = Math.Max(maximumShownRows, page.FindAll($"[data-testid='recent-{entryKind}-row']").Count);
 
         // Act
-        Permissions.CannotInvoke.Add(member);
-        Permissions.RaiseChanged();
-        rendered.WaitForAssertion(() => Assert.Empty(rendered.FindAll("[data-testid='recent-log-row']")), TestTimeouts.Default);
-        Permissions.CannotInvoke.Remove(member);
-        Permissions.RaiseChanged();
+        Permissions.CannotInvoke.Add(QueryMember(entryKind));
+        AddLogAndEvent();
 
         // Assert
-        rendered.WaitForAssertion(() => Assert.Single(rendered.FindAll("[data-testid='recent-log-row']")), TestTimeouts.Default);
-    }
-
-    [Fact]
-    public void WhenTheViewerLosesTheRightToRunGetRecentEvents_ThenTheEventsTabNoLongerShowsTheEntries()
-    {
-        // Arrange
-        var rendered = Render<RecentEventsTab>(parameters => parameters.Add(tab => tab.HostSystem, _hostSystem));
-        Assert.Single(rendered.FindAll("[data-testid='recent-event-row']"));
-
-        // Act
-        Permissions.CannotInvoke.Add(Member(_hostSystem.Events, nameof(HostEvents.GetRecentEvents)));
-        Permissions.RaiseChanged();
-
-        // Assert
-        rendered.WaitForAssertion(() =>
-        {
-            Assert.Empty(rendered.FindAll("[data-testid='recent-event-row']"));
-            Assert.Single(rendered.FindAll("[data-testid='recent-events-denied']"));
-        }, TestTimeouts.Default);
+        page.WaitForAssertion(() => AssertDenied(page, entryKind), TestTimeouts.Default);
+        Assert.InRange(maximumShownRows, 0, 1);
     }
 
     [Fact]
     public void WhenThePermissionsChangeWhileTheEventsArePaused_ThenThePausedListStaysUntilTheViewerMayNoLongerRunTheQuery()
     {
         // Arrange
-        var rendered = Render<RecentEventsTab>(parameters => parameters.Add(tab => tab.HostSystem, _hostSystem));
-        rendered.Find("[data-testid='recent-events-pause']").Click();
-        _eventStore.Add(CreateEvent("/Hall/Door"));
+        var page = RenderPage();
+        page.Find("[data-testid='recent-events-pause']").Click();
+        AddLogAndEvent();
 
-        // Act
+        // Act & Assert
         Permissions.RaiseChanged();
-        var keptRows = rendered.FindAll("[data-testid='recent-event-row']").Count;
-        Permissions.CannotInvoke.Add(Member(_hostSystem.Events, nameof(HostEvents.GetRecentEvents)));
-        Permissions.RaiseChanged();
+        AssertShown(page, "event");
 
-        // Assert
-        Assert.Equal(1, keptRows);
-        rendered.WaitForAssertion(() =>
-        {
-            Assert.Empty(rendered.FindAll("[data-testid='recent-event-row']"));
-            Assert.Single(rendered.FindAll("[data-testid='recent-events-denied']"));
-        }, TestTimeouts.Default);
+        Permissions.CannotInvoke.Add(QueryMember("event"));
+        Permissions.RaiseChanged();
+        page.WaitForAssertion(() => AssertDenied(page, "event"), TestTimeouts.Default);
     }
 
-    private static RecentEventEntry CreateEvent(string subjectPath) =>
-        new(DateTimeOffset.UtcNow, subjectPath, "Button", "ButtonEvent", JsonDocument.Parse("{}").RootElement);
+    private IRenderedComponent<HostSystemPage> RenderPage() =>
+        Render<HostSystemPage>(parameters => parameters.Add(page => page.Subject, _hostSystem));
+
+    private RegisteredSubjectProperty QueryMember(string entryKind) => entryKind == "log"
+        ? Member(_hostSystem.Logs, nameof(HostLogs.GetRecentLogs))
+        : Member(_hostSystem.Events, nameof(HostEvents.GetRecentEvents));
+
+    private static string OtherKind(string entryKind) => entryKind == "log" ? "event" : "log";
+
+    private static void AssertShown(IRenderedComponent<HostSystemPage> page, string entryKind)
+    {
+        Assert.Single(page.FindAll($"[data-testid='recent-{entryKind}-row']"));
+        Assert.Empty(page.FindAll($"[data-testid='recent-{entryKind}s-denied']"));
+    }
+
+    private static void AssertDenied(IRenderedComponent<HostSystemPage> page, string entryKind)
+    {
+        Assert.Empty(page.FindAll($"[data-testid='recent-{entryKind}-row']"));
+        Assert.Equal(AccessDeniedTexts.Invoke, page.Find($"[data-testid='recent-{entryKind}s-denied']").TextContent.Trim());
+    }
+
+    private void AddLogAndEvent()
+    {
+        _logStore.Add("Devices.Hall", LogLevel.Warning, default, "Hall light unreachable", null);
+        _eventStore.Add(new RecentEventEntry(DateTimeOffset.UtcNow, "/Hall/Button", "Button", "ButtonEvent", JsonDocument.Parse("{}").RootElement));
+    }
 }

@@ -47,9 +47,6 @@ public sealed class RoleOperationsTests
             Assert.Equal(builtInRole.Includes, role.Includes);
             Assert.Equal(builtInRole.Allow, role.Allow);
             Assert.Equal(builtInRole.Deny, role.Deny);
-            Assert.False(role.IsEditEnabled);
-            Assert.False(role.IsRenameEnabled);
-            Assert.False(role.IsDeleteEnabled);
             Assert.Equal(BuiltInRoleReason, role.EditDisabledReason);
             Assert.Equal(BuiltInRoleReason, role.RenameDisabledReason);
             Assert.Equal(BuiltInRoleReason, role.DeleteDisabledReason);
@@ -58,9 +55,6 @@ public sealed class RoleOperationsTests
         var kitchen = _authorization.Roles["kitchen"];
         Assert.False(kitchen.IsBuiltIn);
         Assert.Null(kitchen.Description);
-        Assert.True(kitchen.IsEditEnabled);
-        Assert.True(kitchen.IsRenameEnabled);
-        Assert.True(kitchen.IsDeleteEnabled);
         Assert.Null(kitchen.EditDisabledReason);
         Assert.Null(kitchen.RenameDisabledReason);
         Assert.Null(kitchen.DeleteDisabledReason);

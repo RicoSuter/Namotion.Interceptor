@@ -30,15 +30,15 @@ public sealed class RoleAdministration : IRoleStore
 
     /// <inheritdoc />
     public Task<RoleChangeResult> SaveRoleAsync(string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken) =>
-        _roleStore.SaveRoleAsActorAsync(GetActor, originalName, role, concurrencyStamp, cancellationToken);
+        _roleStore.SaveRoleAsync(GetActor, originalName, role, concurrencyStamp, cancellationToken);
 
     /// <inheritdoc />
     public Task<RoleChangeResult> RenameRoleAsync(string oldName, string newName, CancellationToken cancellationToken) =>
-        _roleStore.RenameRoleAsActorAsync(GetActor, oldName, newName, cancellationToken);
+        _roleStore.RenameRoleAsync(GetActor, oldName, newName, cancellationToken);
 
     /// <inheritdoc />
     public Task<RoleChangeResult> DeleteRoleAsync(string name, string? concurrencyStamp, CancellationToken cancellationToken) =>
-        _roleStore.DeleteRoleAsActorAsync(GetActor, name, concurrencyStamp, cancellationToken);
+        _roleStore.DeleteRoleAsync(GetActor, name, concurrencyStamp, cancellationToken);
 
     /// <inheritdoc />
     public string? GetConcurrencyStamp(string name) => _roleStore.GetConcurrencyStamp(name);

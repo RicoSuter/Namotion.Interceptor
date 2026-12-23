@@ -65,13 +65,13 @@ public sealed class BrowserReplacementTests : BrowserTestContext
     {
         // Arrange
         var browser = RenderBrowser();
-        var versionBefore = _graph.Services.GetRequiredService<SubjectPathResolver>().PathsVersion;
+        var replacement = new TagFilterHolder();
 
         // Act
-        _holder.Content = new TagFilterHolder();
+        _holder.Content = replacement;
 
         // Assert
-        browser.WaitForAssertion(() => Assert.NotEqual(versionBefore, _graph.Services.GetRequiredService<SubjectPathResolver>().PathsVersion));
+        browser.WaitForAssertion(() => Assert.Same(replacement, browser.FindComponents<SubjectPropertyPanel>()[^1].Instance.Subject));
         Assert.Equal(3, browser.FindAll("[data-testid='subject-pane']").Count);
     }
 

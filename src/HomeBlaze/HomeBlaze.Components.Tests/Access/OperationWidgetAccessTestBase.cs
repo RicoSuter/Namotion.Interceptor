@@ -1,6 +1,11 @@
+using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using MudBlazor;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Components.Tests.Access;
 
@@ -30,4 +35,14 @@ public abstract class OperationWidgetAccessTestBase : WidgetAccessTestBase
 
     /// <summary>Gets or sets whether showing a message box fails the way it does when the circuit of the viewer is gone.</summary>
     protected bool IsDialogFailing { get; set; }
+
+    /// <summary>Creates a context that registers the operations of the subjects as members, as the host does.</summary>
+    protected static IInterceptorSubjectContext CreateContextWithOperations() =>
+        InterceptorSubjectContext.Create()
+            .WithFullPropertyTracking()
+            .WithRegistry()
+            .WithLifecycle()
+            .WithService<ILifecycleHandler>(
+                () => new MethodPropertyInitializer(),
+                handler => handler is MethodPropertyInitializer);
 }

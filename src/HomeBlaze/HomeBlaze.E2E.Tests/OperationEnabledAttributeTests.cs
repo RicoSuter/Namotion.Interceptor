@@ -66,7 +66,7 @@ public class OperationEnabledAttributeTests
     private static IEnumerable<(Type Type, string Property, string Target)> FindEnabledAttributes(Type type) =>
         type.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Select(property => (Property: property, Attribute: property.GetCustomAttribute<PropertyAttributeAttribute>()))
-            .Where(pair => pair.Attribute?.AttributeName == KnownAttributes.IsEnabled)
+            .Where(pair => pair.Attribute?.AttributeName is KnownAttributes.IsEnabled or KnownAttributes.DisabledReason)
             .Select(pair => (type, pair.Property.Name, pair.Attribute!.PropertyName));
 
     private static HashSet<string> GetTargetNames(Type type)

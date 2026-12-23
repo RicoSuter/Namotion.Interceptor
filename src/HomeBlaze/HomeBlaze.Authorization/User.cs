@@ -86,80 +86,40 @@ public partial class User : ITitleProvider, IHiddenFromConnectors
     private const string BuiltInAdministratorReason = "Built-in users cannot be administrators.";
     private static readonly string KeyReason = $"Only the built-in user {NameRules.McpUserName} has a key.";
 
-    /// <summary>Whether <see cref="RemoveAsync"/> applies: not for a built-in user, which the user store refuses.</summary>
-    [Derived]
-    [PropertyAttribute("Remove", KnownAttributes.IsEnabled)]
-    public bool IsRemoveEnabled => !IsBuiltIn;
-
     /// <summary>Why <see cref="RemoveAsync"/> does not apply, or null.</summary>
     [Derived]
     [PropertyAttribute("Remove", KnownAttributes.DisabledReason)]
     public string? RemoveDisabledReason => IsBuiltIn ? BuiltInUserReason : null;
-
-    /// <summary>Whether <see cref="ResetPasswordAsync"/> applies: not for a built-in user, which has no password.</summary>
-    [Derived]
-    [PropertyAttribute("ResetPassword", KnownAttributes.IsEnabled)]
-    public bool IsResetPasswordEnabled => !IsBuiltIn;
 
     /// <summary>Why <see cref="ResetPasswordAsync"/> does not apply, or null.</summary>
     [Derived]
     [PropertyAttribute("ResetPassword", KnownAttributes.DisabledReason)]
     public string? ResetPasswordDisabledReason => IsBuiltIn ? BuiltInUserReason : null;
 
-    /// <summary>Whether <see cref="LockAsync"/> applies: not for a built-in user, which cannot sign in.</summary>
-    [Derived]
-    [PropertyAttribute("Lock", KnownAttributes.IsEnabled)]
-    public bool IsLockEnabled => !IsBuiltIn;
-
     /// <summary>Why <see cref="LockAsync"/> does not apply, or null.</summary>
     [Derived]
     [PropertyAttribute("Lock", KnownAttributes.DisabledReason)]
     public string? LockDisabledReason => IsBuiltIn ? BuiltInUserReason : null;
-
-    /// <summary>Whether <see cref="UnlockAsync"/> applies: not for a built-in user, which cannot sign in.</summary>
-    [Derived]
-    [PropertyAttribute("Unlock", KnownAttributes.IsEnabled)]
-    public bool IsUnlockEnabled => !IsBuiltIn;
 
     /// <summary>Why <see cref="UnlockAsync"/> does not apply, or null.</summary>
     [Derived]
     [PropertyAttribute("Unlock", KnownAttributes.DisabledReason)]
     public string? UnlockDisabledReason => IsBuiltIn ? BuiltInUserReason : null;
 
-    /// <summary>Whether <see cref="SetDisplayNameAsync"/> applies: not for a built-in user, which has no display name.</summary>
-    [Derived]
-    [PropertyAttribute("SetDisplayName", KnownAttributes.IsEnabled)]
-    public bool IsSetDisplayNameEnabled => !IsBuiltIn;
-
     /// <summary>Why <see cref="SetDisplayNameAsync"/> does not apply, or null.</summary>
     [Derived]
     [PropertyAttribute("SetDisplayName", KnownAttributes.DisabledReason)]
     public string? SetDisplayNameDisabledReason => IsBuiltIn ? BuiltInDisplayNameReason : null;
-
-    /// <summary>Whether <see cref="SetAdministratorAsync"/> applies: not for a built-in user, which cannot be an administrator.</summary>
-    [Derived]
-    [PropertyAttribute("SetAdministrator", KnownAttributes.IsEnabled)]
-    public bool IsSetAdministratorEnabled => !IsBuiltIn;
 
     /// <summary>Why <see cref="SetAdministratorAsync"/> does not apply, or null.</summary>
     [Derived]
     [PropertyAttribute("SetAdministrator", KnownAttributes.DisabledReason)]
     public string? SetAdministratorDisabledReason => IsBuiltIn ? BuiltInAdministratorReason : null;
 
-    /// <summary>Whether <see cref="CreateKeyAsync"/> applies: only for the built-in user <see cref="NameRules.McpUserName"/>.</summary>
-    [Derived]
-    [PropertyAttribute("CreateKey", KnownAttributes.IsEnabled)]
-    public bool IsCreateKeyEnabled => IsMcpUser;
-
     /// <summary>Why <see cref="CreateKeyAsync"/> does not apply, or null.</summary>
     [Derived]
     [PropertyAttribute("CreateKey", KnownAttributes.DisabledReason)]
     public string? CreateKeyDisabledReason => IsMcpUser ? null : KeyReason;
-
-    /// <summary>Whether <see cref="RevokeKeyAsync"/> applies: only for the built-in user <see cref="NameRules.McpUserName"/>.</summary>
-    [Derived]
-    [PropertyAttribute("RevokeKey", KnownAttributes.IsEnabled)]
-    public bool IsRevokeKeyEnabled => IsMcpUser;
 
     /// <summary>Why <see cref="RevokeKeyAsync"/> does not apply, or null.</summary>
     [Derived]

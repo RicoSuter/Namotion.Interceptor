@@ -149,21 +149,6 @@ public sealed class ViewerNavigationTests : IDisposable
         Assert.Equal(1, _service.BuildCount);
     }
 
-    [Fact]
-    public void WhenNothingChanged_ThenTheSameTreeIsReturned()
-    {
-        // Arrange
-        var navigation = CreateNavigation(new TestUserPermissions { NotReadable = { _garage } });
-        var before = navigation.GetTree(_root);
-
-        // Act
-        var after = navigation.GetTree(_root);
-
-        // Assert
-        Assert.Same(before, after);
-        Assert.Equal(1, _service.BuildCount);
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

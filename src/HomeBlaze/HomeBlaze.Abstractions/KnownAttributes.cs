@@ -15,8 +15,8 @@ public static class KnownAttributes
     public const string IsEnabled = "IsEnabled";
 
     /// <summary>
-    /// Attribute name for why a member is not enabled, a string the user interface shows while <see cref="IsEnabled"/>
-    /// is false, or null for no reason.
+    /// Attribute name for why a member is not enabled, a string the user interface shows. A member with a reason is not
+    /// enabled, also without the attribute <see cref="IsEnabled"/>; null gives no reason.
     /// </summary>
     public const string DisabledReason = "DisabledReason";
 

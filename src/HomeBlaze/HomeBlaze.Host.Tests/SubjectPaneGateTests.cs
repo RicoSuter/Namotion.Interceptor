@@ -192,7 +192,6 @@ public sealed class SubjectPaneGateTests : BrowserTestContext
     {
         // Arrange
         var member = ((IInterceptorSubject)_graph.Storage).TryGetMethodMember(nameof(FluentStorageContainer.CreateMarkdownFileAsync))!;
-        member.AddAttribute<bool>(KnownAttributes.IsEnabled, _ => false);
         member.AddAttribute<string?>(KnownAttributes.DisabledReason, _ => "Not while the storage is read-only.");
 
         // Act
@@ -228,7 +227,7 @@ public sealed class SubjectPaneGateTests : BrowserTestContext
     {
         // Arrange
         var member = ((IInterceptorSubject)_graph.Storage).TryGetMethodMember(nameof(FluentStorageContainer.CreateMarkdownFileAsync))!;
-        member.AddAttribute<string?>(KnownAttributes.DisabledReason, _ => "Not while the storage is read-only.");
+        member.AddAttribute<string?>(KnownAttributes.DisabledReason, _ => null);
 
         // Act
         var panel = RenderPanel(_graph.Storage);

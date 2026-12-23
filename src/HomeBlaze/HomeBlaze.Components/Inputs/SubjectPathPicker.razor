@@ -339,10 +339,6 @@
 
                 var propertyPath = $"{basePath.TrimEnd('/')}/{property.Name}";
 
-                // Check IsEnabled for visual styling
-                var isEnabledAttribute = property.TryGetAttribute(KnownAttributes.IsEnabled);
-                var isEnabled = isEnabledAttribute?.GetValue() as bool? ?? true;
-
                 // Check if property can be selected; for a method reuse IsListedMethod's result instead of calling the
                 // predicate a second time for the same property.
                 var canSelect = method is not null ? isListedMethod : CanSelectProperty == null || CanSelectProperty(property);
@@ -354,7 +350,7 @@
                     Icon = method is not null ? GetMethodIcon(method) : GetPropertyIcon(property),
                     Property = property,
                     IsExpandable = isExpandable,
-                    IsEnabled = isEnabled,
+                    IsEnabled = property.IsMethodEnabled(),
                     CanSelect = canSelect
                 };
 

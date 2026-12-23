@@ -21,9 +21,6 @@ public sealed class NukiBridgeWidgetAccessTests : WidgetAccessTestBase
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
     }
 
-    private static string[] GetValues(IRenderedComponent<NukiBridgeWidget> rendered) =>
-        rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
-
     [Fact]
     public void WhenTheViewerMayNotReadTheLocksOfTheBridge_ThenTheWidgetLeavesTheirCountOut()
     {

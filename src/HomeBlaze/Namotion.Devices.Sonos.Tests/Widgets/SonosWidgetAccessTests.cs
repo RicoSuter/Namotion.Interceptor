@@ -2,15 +2,12 @@ using Bunit;
 using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
-using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Devices.Sonos.HomeBlaze;
 using Namotion.Devices.Sonos.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace Namotion.Devices.Sonos.Tests.Widgets;
 
@@ -65,30 +62,19 @@ public sealed class SonosWidgetAccessTests : OperationWidgetAccessTestBase
 
     [Theory]
     [MemberData(nameof(PlayerControls))]
-    public void WhenTheUserMayInvokeTheOperationOfAPlayerControl_ThenTheControlIsEnabled(string testId, string methodName)
+    public void WhenAPlayerControlRenders_ThenItIsEnabledOrDisabledWithTheReasonAsTheUserMayInvokeItsOperation(string testId, string methodName)
     {
         // Arrange
-        Assert.NotNull(Player.TryGetMethodMember(methodName));
+        var operation = Player.TryGetMethodMember(methodName)!;
 
         // Act
-        var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
+        var allowed = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
+        AssertEnabled(allowed, testId);
+        Permissions.CannotInvoke.Add(operation);
+        var refused = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
 
         // Assert
-        AssertEnabled(rendered, testId);
-    }
-
-    [Theory]
-    [MemberData(nameof(PlayerControls))]
-    public void WhenTheUserMayNotInvokeTheOperationOfAPlayerControl_ThenTheControlIsDisabledWithTheReason(string testId, string methodName)
-    {
-        // Arrange
-        Permissions.CannotInvoke.Add(Player.TryGetMethodMember(methodName)!);
-
-        // Act
-        var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
-
-        // Assert
-        AssertDisabledWithReason(rendered, testId);
+        AssertDisabledWithReason(refused, testId);
     }
 
     [Fact]
@@ -170,32 +156,20 @@ public sealed class SonosWidgetAccessTests : OperationWidgetAccessTestBase
 
     [Theory]
     [MemberData(nameof(GroupControls))]
-    public void WhenTheUserMayInvokeTheOperationOfAGroupControl_ThenTheControlIsEnabled(string testId, string methodName)
+    public void WhenAGroupControlRenders_ThenItIsEnabledOrDisabledWithTheReasonAsTheUserMayInvokeItsOperation(string testId, string methodName)
     {
         // Arrange
         var group = Assert.Single(_connected!.System.Groups).Value;
-        Assert.NotNull(group.TryGetMethodMember(methodName));
+        var operation = group.TryGetMethodMember(methodName)!;
 
         // Act
-        var rendered = Render<SonosGroupWidget>(parameters => parameters.Add(widget => widget.Subject, group));
+        var allowed = Render<SonosGroupWidget>(parameters => parameters.Add(widget => widget.Subject, group));
+        AssertEnabled(allowed, testId);
+        Permissions.CannotInvoke.Add(operation);
+        var refused = Render<SonosGroupWidget>(parameters => parameters.Add(widget => widget.Subject, group));
 
         // Assert
-        AssertEnabled(rendered, testId);
-    }
-
-    [Theory]
-    [MemberData(nameof(GroupControls))]
-    public void WhenTheUserMayNotInvokeTheOperationOfAGroupControl_ThenTheControlIsDisabledWithTheReason(string testId, string methodName)
-    {
-        // Arrange
-        var group = Assert.Single(_connected!.System.Groups).Value;
-        Permissions.CannotInvoke.Add(group.TryGetMethodMember(methodName)!);
-
-        // Act
-        var rendered = Render<SonosGroupWidget>(parameters => parameters.Add(widget => widget.Subject, group));
-
-        // Assert
-        AssertDisabledWithReason(rendered, testId);
+        AssertDisabledWithReason(refused, testId);
     }
 
     [Fact]
@@ -245,17 +219,8 @@ public sealed class SonosWidgetAccessTests : OperationWidgetAccessTestBase
         Assert.Contains("Rooms: 0", rendered.Markup, StringComparison.Ordinal);
     }
 
-    private static void AttachContext(SonosSystem system)
-    {
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<ILifecycleHandler>(
-                () => new MethodPropertyInitializer(),
-                handler => handler is MethodPropertyInitializer);
-        ((IInterceptorSubject)system).Context.AddFallbackContext(context);
-    }
+    private static void AttachContext(SonosSystem system) =>
+        ((IInterceptorSubject)system).Context.AddFallbackContext(CreateContextWithOperations());
 
     private static void AssertEnabled<TComponent>(IRenderedComponent<TComponent> rendered, string testId)
         where TComponent : Microsoft.AspNetCore.Components.IComponent

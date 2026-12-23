@@ -290,6 +290,22 @@ public class RegisteredSubjectMethodExtensionsTests
         Assert.True(isEnabled);
     }
 
+    [Theory]
+    [InlineData("Not now.", false)]
+    [InlineData(null, true)]
+    public void WhenMethodHasOnlyADisabledReasonAttribute_ThenItIsDisabledWhileTheReasonIsSet(string? reason, bool expected)
+    {
+        // Arrange
+        var reset = new EnabledMethodTestSubject(CreateContext()).TryGetRegisteredSubject()!.TryGetProperty("Reset")!;
+        reset.AddAttribute<string?>(KnownAttributes.DisabledReason, _ => reason);
+
+        // Act
+        var isEnabled = reset.IsMethodEnabled();
+
+        // Assert
+        Assert.Equal(expected, isEnabled);
+    }
+
     [Fact]
     public void WhenAPropertyHoldsAMethod_ThenTryGetMethodMetadataReturnsIt()
     {
