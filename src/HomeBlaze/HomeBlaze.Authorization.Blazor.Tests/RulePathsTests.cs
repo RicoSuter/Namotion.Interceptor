@@ -48,6 +48,24 @@ public sealed class RulePathsTests : IDisposable
         Assert.Equal("Lamp/Temperature", memberPath);
     }
 
+    [Fact]
+    public void WhenTheFirstParentIsBelowTheSubjectItself_ThenThePathsDoNotPassTheSubject()
+    {
+        // Arrange
+        var lamp = new TestDevice(((IInterceptorSubject)_graph.Root).Context) { Child = new TestDevice() };
+        lamp.Child.Child = lamp;
+        _graph.Root.Children = new Dictionary<string, IInterceptorSubject>(_graph.Root.Children) { ["Lamp"] = lamp };
+        var temperature = lamp.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestDevice.Temperature))!;
+
+        // Act
+        var pattern = RulePaths.GetPickedPattern("/Lamp", _graph.PathResolver, _graph.Service.PathProvider);
+        var memberPath = RulePaths.GetMemberPath(temperature, _graph.Service.PathProvider, _graph.Root);
+
+        // Assert
+        Assert.Equal("Lamp/**", pattern);
+        Assert.Equal("Lamp/Temperature", memberPath);
+    }
+
     [Theory]
     [InlineData("**", true)]
     [InlineData("**/*", true)]

@@ -15,7 +15,7 @@ internal static class RulePaths
 {
     /// <summary>
     /// Gets the path of a member as path patterns match it, such as <c>Devices/Kitchen/Temperature</c>, or null when
-    /// its subject has no path from <paramref name="root"/>. Of a subject with several paths, the first is given.
+    /// its subject has no path from <paramref name="root"/>. Of a subject with several paths, the shortest is given.
     /// </summary>
     public static string? GetMemberPath(RegisteredSubjectProperty member, PathProviderBase pathProvider, IInterceptorSubject? root)
     {
@@ -109,14 +109,10 @@ internal static class RulePaths
             return string.Empty;
         }
 
-        foreach (var parent in subject.Parents)
-        {
-            if (parent.Property.TryGetPath(pathProvider, root, parent.Index) is { } path)
-            {
-                return path;
-            }
-        }
-
-        return null;
+        // The shortest, as a path through the subject itself, which no rule matches, is longer than the one it extends.
+        return subject.Parents
+            .Select(parent => parent.Property.TryGetPath(pathProvider, root, parent.Index))
+            .OfType<string>()
+            .MinBy(path => path.Length);
     }
 }
