@@ -493,6 +493,10 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         return current;
     }
 
+    // The chain list of ComputeCanonicalPaths, reused by the thread that takes it until it returns it.
+    [ThreadStatic]
+    private static List<SubjectPropertyParent>? _freeChain;
+
     private static IReadOnlyList<string> ComputeCanonicalPaths(
         IInterceptorSubject subject, IInterceptorSubject? root, ISubjectRegistry? registry, ISubjectPathRecorder? recorder)
     {
@@ -525,8 +529,10 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         var visited = new HashSet<IInterceptorSubject>(ReferenceEqualityComparer.Instance) { subject };
         HashSet<IInterceptorSubject>? unreachable = null;
 
-        // The parents from the subject up of the chain being built, empty again after a chain that found no path.
-        var chain = new List<SubjectPropertyParent>();
+        // The parents from the subject up of the chain being built, empty again after a chain that found no path. Taken
+        // from the thread, so that a key formatted on the way that resolves a path again builds its own.
+        var chain = _freeChain ?? [];
+        _freeChain = null;
         foreach (var parent in parents)
         {
             if (TryAddChain(parent, chain, visited, ref unreachable, registry, root, recorder))
@@ -539,6 +545,9 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
                 unreachable?.Clear();
             }
         }
+
+        // Empty here, so it keeps no subject alive; not returned after an exception, which may leave it filled.
+        _freeChain = chain;
 
         if (paths.Count > 1)
         {
