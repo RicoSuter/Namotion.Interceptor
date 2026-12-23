@@ -66,7 +66,6 @@ public sealed class PathGraph
     public PathWatcher CreateWatcher(Func<object?> resolve)
     {
         var watcher = new PathWatcher(Context) { Resolve = resolve };
-        // The first evaluation caches the path with its route, the second is served from the cache.
         watcher.Trigger++;
         watcher.Trigger++;
         return watcher;
