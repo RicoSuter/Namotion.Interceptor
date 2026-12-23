@@ -186,6 +186,25 @@ public class MetadataDisplayTests
     });
 
     [Fact]
+    public Task WhenNotesHaveTwoParagraphs_ThenAGapSeparatesThem() => WithSidecarAsync(
+        "Motor.metadata.json", """{ "notes": "First paragraph\n\nSecond paragraph" }""", async () =>
+    {
+        // Arrange
+        var (page, pane) = await OpenPaneAsync("Demo/Motor");
+
+        // Act
+        var summary = await OpenSubjectMetadataSummaryAsync(page, pane);
+
+        // Assert
+        var paragraphs = summary.GetByTestId("metadata-notes").Locator("p");
+        await Assertions.Expect(paragraphs).ToHaveTextAsync(["First paragraph", "Second paragraph"], new() { Timeout = PageLoadTimeout });
+
+        // Read in one call, as the dialog can still move while it opens.
+        var gap = await paragraphs.EvaluateAllAsync<double>("elements => elements[1].getBoundingClientRect().top - elements[0].getBoundingClientRect().bottom");
+        Assert.True(gap >= 4, $"The gap between the paragraphs is {gap} pixels.");
+    });
+
+    [Fact]
     public Task WhenALinkToAPropertyWithAValueIsOpened_ThenTheRowOfThePropertyIsHighlighted() => WithSidecarAsync("Motor.metadata.json", MotorSidecar, async () =>
     {
         // Arrange
