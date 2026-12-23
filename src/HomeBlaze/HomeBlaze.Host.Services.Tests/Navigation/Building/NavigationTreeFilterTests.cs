@@ -502,14 +502,15 @@ public class NavigationTreeFilterTests
         }
 
         folder.Children = new() { ["Page.md"] = CreatePage(), ["Secret.md"] = secret };
-        var tree = BuildShared(root);
         _viewer.NotReadable.Add(secret);
+
+        // The path resolver recurses once per ancestor, which overflows the default stack of Windows at this depth.
+        NavigationTree? tree = null;
+        RunWithStackSize(64 * 1024 * 1024, () => tree = BuildShared(root));
 
         // Act
         NavigationTree? filtered = null;
-        var thread = new Thread(() => filtered = Filter(tree), maxStackSize: 256 * 1024);
-        thread.Start();
-        thread.Join();
+        RunWithStackSize(256 * 1024, () => filtered = Filter(tree!));
 
         // Assert
         var nodes = filtered!.Items;
@@ -519,5 +520,12 @@ public class NavigationTreeFilterTests
         }
 
         Assert.EndsWith("/Page.md", Assert.Single(Assert.Single(nodes).Children).Item.Path);
+    }
+
+    private static void RunWithStackSize(int maximumStackSize, Action action)
+    {
+        var thread = new Thread(() => action(), maximumStackSize);
+        thread.Start();
+        thread.Join();
     }
 }
