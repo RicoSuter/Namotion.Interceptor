@@ -292,6 +292,7 @@ public class RegisteredSubjectMethodExtensionsTests
 
     [Theory]
     [InlineData("Not now.", false)]
+    [InlineData("", true)]
     [InlineData(null, true)]
     public void WhenMethodHasOnlyADisabledReasonAttribute_ThenItIsDisabledWhileTheReasonIsSet(string? reason, bool expected)
     {
