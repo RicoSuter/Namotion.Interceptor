@@ -23,7 +23,6 @@ A virtual subject is stored as a JSON file. Its `properties` are a tree in which
 |---|---|---|
 | Expression property | `expression` and `dataType` | A read-only property, calculated again when a value it reads changes |
 | Binding property | `path` and `dataType` | A property that reads the target and writes through to it |
-| JSON property | `json`, `source` and `dataType` | A read-only property that takes its value from the JSON answer of a URL. Only an [HTTP subject](http-subjects.md) has these; a virtual subject reports an issue |
 | Nested subject | `properties` | A subject with entries of its own |
 
 Every property can also have `state` and `attributes`:
