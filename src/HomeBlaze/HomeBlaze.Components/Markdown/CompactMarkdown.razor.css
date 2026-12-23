@@ -1,0 +1,111 @@
+/* Sanitized Markdown output. Colors come from the MudBlazor palette variables so both themes work. */
+.compact-markdown {
+    overflow-wrap: anywhere;
+}
+
+.compact-markdown ::deep > :first-child {
+    margin-top: 0;
+}
+
+.compact-markdown ::deep > :last-child {
+    margin-bottom: 0;
+}
+
+.compact-markdown ::deep p,
+.compact-markdown ::deep ul,
+.compact-markdown ::deep ol,
+.compact-markdown ::deep pre,
+.compact-markdown ::deep table,
+.compact-markdown ::deep blockquote {
+    margin: 0.5rem 0;
+}
+
+.compact-markdown ::deep h1,
+.compact-markdown ::deep h2,
+.compact-markdown ::deep h3,
+.compact-markdown ::deep h4 {
+    margin: 0.75rem 0 0.5rem;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.compact-markdown ::deep h1 { font-size: 1.4em; }
+.compact-markdown ::deep h2 { font-size: 1.25em; }
+.compact-markdown ::deep h3 { font-size: 1.1em; }
+.compact-markdown ::deep h4 { font-size: 1em; }
+
+.compact-markdown ::deep ul,
+.compact-markdown ::deep ol {
+    padding-left: 1.5rem;
+}
+
+.compact-markdown ::deep ul { list-style: disc; }
+.compact-markdown ::deep ol { list-style: decimal; }
+
+.compact-markdown ::deep li {
+    margin: 0.15rem 0;
+}
+
+.compact-markdown ::deep code {
+    font-family: monospace;
+    font-size: 0.9em;
+    background: var(--mud-palette-action-default-hover);
+    padding: 0.1em 0.35em;
+    border-radius: var(--mud-default-borderradius);
+}
+
+/* Code blocks and tables scroll sideways instead of widening the page. */
+.compact-markdown ::deep pre {
+    background: var(--mud-palette-action-default-hover);
+    padding: 0.75rem;
+    border-radius: var(--mud-default-borderradius);
+    overflow-x: auto;
+    overflow-wrap: normal;
+}
+
+.compact-markdown ::deep pre code {
+    background: transparent;
+    padding: 0;
+}
+
+.compact-markdown ::deep table {
+    border-collapse: collapse;
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-wrap: normal;
+}
+
+.compact-markdown ::deep th,
+.compact-markdown ::deep td {
+    border: 1px solid var(--mud-palette-table-lines);
+    padding: 0.25rem 0.6rem;
+    text-align: left;
+}
+
+.compact-markdown ::deep th {
+    background: var(--mud-palette-action-default-hover);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.compact-markdown ::deep blockquote {
+    border-left: 4px solid var(--mud-palette-divider);
+    padding-left: 0.75rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.compact-markdown ::deep a {
+    color: var(--mud-palette-primary);
+}
+
+/* A tooltip has a dark background in both themes, on which only its own text color is readable. Near the edge
+   of the screen it is as narrow as its content allows, so "anywhere" would break words in the middle. */
+.mud-tooltip .compact-markdown {
+    overflow-wrap: break-word;
+}
+
+.mud-tooltip .compact-markdown ::deep a,
+.mud-tooltip .compact-markdown ::deep blockquote {
+    color: inherit;
+}
