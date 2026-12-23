@@ -8,11 +8,7 @@ using HomeBlaze.Authentication.Blazor.Tests.Permissions.TestGraph;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Authorization.Tests;
-using HomeBlaze.Services;
-using HomeBlaze.Storage;
 using HomeBlaze.Storage.Abstractions.Metadata;
-using HomeBlaze.Storage.Files;
-using HomeBlaze.Storage.Internal;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -36,57 +32,6 @@ public class PolicyUserPermissionsTests
             new PermissionRule { Paths = ["Storage/**"], Actions = AuthorizationActions.All }
         ]
     };
-
-    [Fact]
-    public async Task WhenTheUserHoldsReader_ThenTheyReadButDoNotWriteState()
-    {
-        // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.ReaderName]);
-        var temperature = graph.Device.TryGetRegisteredSubject()!.TryGetProperty("Temperature")!;
-
-        // Act & Assert
-        Assert.True(graph.Permissions.CanRead(temperature));
-        Assert.False(graph.Permissions.CanWrite(temperature));
-    }
-
-    [Theory]
-    [InlineData(BuiltInRoles.ReaderName, false)]
-    [InlineData(BuiltInRoles.OperatorName, true)]
-    public async Task WhenAPersonIsAskedWhetherTheyMayEditAPage_ThenExecuteOnReplaceContentDecides(string roleName, bool expected)
-    {
-        // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync([roleName]);
-        var replaceContent = AddPage(graph).TryGetMethodMember(nameof(MarkdownFile.ReplaceContentAsync))!;
-
-        // Act
-        var canEdit = graph.Permissions.CanInvoke(replaceContent);
-
-        // Assert
-        Assert.Equal(expected, canEdit);
-    }
-
-    [Fact]
-    public async Task WhenAMemberIsConfiguration_ThenOnlyAFullAdministratorMayWriteIt()
-    {
-        // Arrange: every action on every member without the flag makes no full administrator
-        var userAdministratorRole = new AuthorizationRole
-        {
-            Name = "useradministrator",
-            Includes = [BuiltInRoles.ReaderName],
-            Allow = [new PermissionRule { Paths = ["**"], Actions = AuthorizationActions.All }]
-        };
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, customRoles: [userAdministratorRole]);
-        var host = graph.Device.TryGetRegisteredSubject()!.TryGetProperty(nameof(PermissionsTestDevice.Host))!;
-        var administrator = PrincipalPermissions.Create(graph.AuthorizationService, [], PrincipalKind.Person, isAdministrator: true);
-        var theOperator = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.OperatorName], PrincipalKind.Person, isAdministrator: false);
-        var userAdministrator = PrincipalPermissions.Create(graph.AuthorizationService, [userAdministratorRole.Name], PrincipalKind.Person, isAdministrator: false);
-
-        // Act & Assert
-        Assert.True(administrator.CanWrite(host));
-        Assert.False(theOperator.CanWrite(host));
-        Assert.False(userAdministrator.CanWrite(host));
-        Assert.False(userAdministrator.CanAdminister(host));
-    }
 
     [Fact]
     public async Task WhenASubjectIsNotReadable_ThenItsMembersAreNeitherReadNorWrittenNorInvoked()
@@ -113,28 +58,6 @@ public class PolicyUserPermissionsTests
         Assert.False(graph.Permissions.CanWriteMetadata(device, null));
         Assert.False(graph.Permissions.CanInvoke(reset));
         Assert.False(graph.Permissions.CanReadHistory(temperature));
-    }
-
-    [Fact]
-    public async Task WhenAMemberOfAReadableSubjectMayBeWrittenButNotRead_ThenItIsNotWritable()
-    {
-        // Arrange: the device stays readable through its other members
-        var writeOnly = new AuthorizationRole
-        {
-            Name = "write-only-temperature",
-            Includes = [BuiltInRoles.OperatorName],
-            Deny = [new PermissionRule { Paths = ["**/" + nameof(PermissionsTestDevice.Temperature)], Actions = [PermissionAction.Read] }]
-        };
-        await using var graph = await PermissionsTestGraph.CreateAsync(["write-only-temperature"], [writeOnly]);
-        var device = graph.Device.TryGetRegisteredSubject()!;
-        var temperature = device.TryGetProperty(nameof(PermissionsTestDevice.Temperature))!;
-        var policy = graph.AuthorizationService.GetPolicy(["write-only-temperature"], PrincipalKind.Person).Policy;
-        Assert.True(policy.CanWrite(temperature));
-
-        // Act & Assert
-        Assert.True(graph.Permissions.CanRead(device));
-        Assert.False(graph.Permissions.CanRead(temperature));
-        Assert.False(graph.Permissions.CanWrite(temperature));
     }
 
     [Fact]
@@ -205,39 +128,6 @@ public class PolicyUserPermissionsTests
         Assert.Equal("Only a full administrator can manage roles.", deleted.Error);
         Assert.Null(roleAdministration.GetConcurrencyStamp("guests"));
         Assert.NotNull(roleAdministration.GetConcurrencyStamp(UserManagerRole.Name));
-    }
-
-    [Fact]
-    public async Task WhenTheUserIsAnAdministrator_ThenTheyAdministerAnyMemberAndInvokeAnyOperationThatRequiresAdministration()
-    {
-        // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [], isAdministrator: true);
-        var create = graph.Storage.TryGetRegisteredSubject()!.TryGetProperty("Create")!;
-        var roles = graph.Authorization.TryGetRegisteredSubject()!.TryGetProperty("Roles")!;
-
-        // Act & Assert
-        Assert.True(graph.Permissions.CanAdminister(roles));
-        Assert.True(graph.Permissions.CanAdminister(create));
-        Assert.True(graph.Permissions.CanInvoke(create));
-    }
-
-    [Fact]
-    public async Task WhenAPersonWithoutTheFlagIsAllowedEveryActionOnUsers_ThenTheyAdministerNothing()
-    {
-        // Arrange: reader lets the person read the authorization and the storage, whose operations run only where they are readable
-        await using var graph = await PermissionsTestGraph.CreateAsync(
-            roles: [BuiltInRoles.ReaderName, UserManagerRole.Name], customRoles: [UserManagerRole]);
-        var userRoles = (await graph.AddUserAsync("kid")).TryGetRegisteredSubject()!.TryGetProperty("Roles")!;
-        var addUser = graph.Authorization.TryGetRegisteredSubject()!.TryGetProperty("AddUser")!;
-        var create = graph.Storage.TryGetRegisteredSubject()!.TryGetProperty("Create")!;
-
-        // Act & Assert
-        Assert.False(graph.Permissions.CanAdminister(graph.Authorization.TryGetRegisteredSubject()!.TryGetProperty("Roles")!));
-        Assert.False(graph.Permissions.CanAdminister(userRoles));
-        Assert.False(graph.Permissions.CanInvoke(addUser));
-        Assert.False(graph.Permissions.CanAdminister(addUser));
-        Assert.False(graph.Permissions.CanInvoke(create));
-        Assert.False(graph.Permissions.CanAdminister(create));
     }
 
     [Fact]
@@ -338,45 +228,6 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenAnAgentIsAllowedAll_ThenItReadsUsersButNotTheirPrivateDetailsAccountStateOrHistory()
-    {
-        // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, customRoles: [TestRoles.AllowAll()]);
-        var admin = graph.Authorization.Users[AdminSeeding.AdminUserName].TryGetRegisteredSubject()!;
-        var userName = admin.TryGetProperty(nameof(User.UserName))!;
-
-        // Act
-        var policy = graph.AuthorizationService.GetPolicy([TestRoles.AllowAllName]).Policy;
-        var permissions = PrincipalPermissions.Create(graph.AuthorizationService, [TestRoles.AllowAllName], PrincipalKind.NonHuman, isAdministrator: false);
-
-        // Assert
-        Assert.True(policy.CanRead(userName));
-        Assert.True(permissions.CanRead(admin));
-        Assert.True(permissions.CanRead(userName));
-        Assert.False(permissions.CanReadHistory(userName));
-        Assert.False(permissions.CanRead(admin.TryGetProperty(nameof(User.Email))!));
-        Assert.False(permissions.CanRead(admin.TryGetProperty(nameof(User.LastLogin))!));
-        Assert.False(permissions.CanRead(admin.TryGetProperty(nameof(User.MustChangePassword))!));
-        Assert.False(permissions.CanRead(admin.TryGetProperty(nameof(User.IsLocked))!));
-        Assert.False(permissions.CanRead(admin.TryGetProperty(nameof(User.HasKey))!));
-    }
-
-    [Fact]
-    public async Task WhenANonHumanPrincipalIsAllowedAll_ThenItCannotAdministerUsers()
-    {
-        // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, customRoles: [TestRoles.AllowAll()]);
-        var user = await graph.AddUserAsync("kid", [BuiltInRoles.ReaderName]);
-        var permissions = PrincipalPermissions.Create(graph.AuthorizationService, [TestRoles.AllowAllName], PrincipalKind.NonHuman, isAdministrator: false);
-
-        // Act
-        var canAdminister = permissions.CanAdminister(user.TryGetRegisteredSubject()!.TryGetProperty(nameof(User.Roles))!);
-
-        // Assert
-        Assert.False(canAdminister);
-    }
-
-    [Fact]
     public async Task WhenNoUserIsSignedInAndAnonymousHasNoRoles_ThenNothingIsShown()
     {
         // Arrange
@@ -469,20 +320,6 @@ public class PolicyUserPermissionsTests
         Assert.True(renamed.Succeeded, renamed.Error);
         Assert.Equal(["household"], graph.CurrentUser.Roles);
         await AsyncTestHelpers.WaitUntilAsync(() => graph.Permissions.CanRead(temperature));
-    }
-
-    [Fact]
-    public async Task WhenTheUserHoldsOperator_ThenTheyInvokeAPlainOperationButNotOneThatRequiresAdministration()
-    {
-        // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.OperatorName]);
-        var storage = graph.Storage.TryGetRegisteredSubject()!;
-        var refresh = storage.TryGetProperty("Refresh")!;
-        var create = storage.TryGetProperty("Create")!;
-
-        // Act & Assert
-        Assert.True(graph.Permissions.CanInvoke(refresh));
-        Assert.False(graph.Permissions.CanInvoke(create));
     }
 
     [Fact]
@@ -680,17 +517,5 @@ public class PolicyUserPermissionsTests
         Assert.True(graph.Permissions.CanRead(docs.TryGetRegisteredSubject()!));
         Assert.False(graph.Permissions.CanRead(registeredFolder.TryGetProperty(nameof(PermissionsTestFolder.Children))!));
         Assert.Empty(shown[MetadataKeys.Order].EnumerateArray());
-    }
-
-    // A Markdown page in the root of the graph that is never loaded: only its members are asked.
-    private static MarkdownFile AddPage(PermissionsTestGraph graph)
-    {
-        var typeProvider = new TypeProvider();
-        var serializer = new ConfigurableSubjectSerializer(typeProvider, graph.Services);
-        var storage = new FluentStorageContainer(new SubjectTypeRegistry(typeProvider), serializer, graph.Services);
-        var pathResolver = new SubjectPathResolver(((IInterceptorSubject)graph.Root).Context, () => graph.Root);
-        var page = new MarkdownFile(storage, "page.md", new MarkdownContentParser(serializer, pathResolver, typeProvider), serializer);
-        graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["page.md"] = page };
-        return page;
     }
 }

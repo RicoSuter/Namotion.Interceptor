@@ -72,13 +72,15 @@ public class SubjectReadabilityTests
     }
 
     [Fact]
-    public async Task WhenAReadableSubjectIsKeptUnderTheKeyOfADeniedPath_ThenItIsNotReadable()
+    public async Task WhenAReadableSubjectIsKeptUnderTheKeyOfADeniedPath_ThenNeitherItNorItsMembersAreReadable()
     {
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [NoHiddenRole.Name], customRoles: [NoHiddenRole]);
         var device = graph.Device;
         var registeredDevice = device.TryGetRegisteredSubject()!;
+        var temperature = registeredDevice.TryGetProperty("Temperature")!;
         var readableBefore = graph.Permissions.CanRead(registeredDevice);
+        var memberReadableBefore = graph.Permissions.CanRead(temperature);
 
         // Act
         var children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children);
@@ -88,8 +90,10 @@ public class SubjectReadabilityTests
 
         // Assert
         Assert.True(readableBefore);
+        Assert.True(memberReadableBefore);
         Assert.Same(registeredDevice, device.TryGetRegisteredSubject());
         Assert.False(graph.Permissions.CanRead(registeredDevice));
+        Assert.False(graph.Permissions.CanRead(temperature));
     }
 
     [Fact]
@@ -112,25 +116,5 @@ public class SubjectReadabilityTests
         // Assert
         Assert.False(readableBefore);
         Assert.True(graph.Permissions.CanRead(registeredDevice));
-    }
-
-    [Fact]
-    public async Task WhenAReadableMemberMovesBelowADeniedPath_ThenItIsNoLongerReadable()
-    {
-        // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [NoHiddenRole.Name], customRoles: [NoHiddenRole]);
-        var device = graph.Device;
-        var temperature = device.TryGetRegisteredSubject()!.TryGetProperty("Temperature")!;
-        var readableBefore = graph.Permissions.CanRead(temperature);
-
-        // Act
-        var children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children);
-        children.Remove("Device");
-        children["Hidden"] = device;
-        graph.Root.Children = children;
-
-        // Assert
-        Assert.True(readableBefore);
-        Assert.False(graph.Permissions.CanRead(temperature));
     }
 }

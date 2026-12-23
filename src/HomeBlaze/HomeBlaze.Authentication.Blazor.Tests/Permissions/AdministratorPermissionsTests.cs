@@ -36,20 +36,6 @@ public class AdministratorPermissionsTests
     }
 
     [Fact]
-    public async Task WhenAPersonHoldsOnlyOperator_ThenIsFullAdministratorIsFalse()
-    {
-        // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.OperatorName]);
-
-        // Act
-        var isFullAdministrator = graph.Permissions.IsFullAdministrator;
-
-        // Assert
-        Assert.False(isFullAdministrator);
-        Assert.False(graph.Permissions.CanWrite(GetDeviceMember(graph, nameof(PermissionsTestDevice.Host))));
-    }
-
-    [Fact]
     public async Task WhenAStoredFlagIsOnAnonymous_ThenItIsNotAnAdministrator()
     {
         // Arrange

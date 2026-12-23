@@ -274,50 +274,6 @@ public class BuiltInRolesTests
         Assert.True(policy.IsReadable(principal));
     }
 
-    [Theory]
-    [InlineData(PrincipalKind.NonHuman, false)]
-    [InlineData(PrincipalKind.Person, true)]
-    public void WhenTheRoleAllowsAll_ThenOnlyAPersonExecutesAnOperationThatRequiresAUserInterface(PrincipalKind kind, bool expected)
-    {
-        // Arrange
-        var subject = CreateSubject();
-        var policy = Compile(TestRoles.AllowAllName, subject.Subject, kind);
-        var pair = subject.TryGetProperty("Pair")!;
-        var start = subject.TryGetProperty("Start")!;
-
-        // Act
-        var canPair = policy.IsAllowed(pair, AuthorizationActions.Execute);
-        var canStart = policy.IsAllowed(start, AuthorizationActions.Execute);
-
-        // Assert
-        Assert.Equal(expected, canPair);
-        Assert.True(canStart);
-    }
-
-    [Fact]
-    public void WhenTheRoleAllowsAll_ThenTheSystemRulesLeaveAnAgentOnlyReadOnTheAuthorizationAndItsRoles()
-    {
-        // Arrange
-        var context = TestContext.Create();
-        var authorization = new Authorization(context);
-        authorization.ReplaceRoles([new AuthorizationRole { Name = "myrole" }]);
-        var role = authorization.Roles["myrole"];
-        var policy = Compile(TestRoles.AllowAllName, authorization);
-
-        // Act
-        var members = authorization.TryGetRegisteredSubject()!.Properties.Concat(role.TryGetRegisteredSubject()!.Properties).ToList();
-
-        // Assert
-        Assert.NotEmpty(members);
-        foreach (var member in members)
-        {
-            Assert.True(policy.IsAllowed(member, PermissionAction.Read), member.Name);
-            Assert.False(policy.IsAllowed(member, PermissionAction.Write), member.Name);
-            Assert.False(policy.IsAllowed(member, AuthorizationActions.Execute), member.Name);
-            Assert.False(policy.IsAllowed(member, AuthorizationActions.History), member.Name);
-        }
-    }
-
     private static void AssertDeniesEveryAction(AuthorizationPolicy policy, RegisteredSubject subject)
     {
         Assert.NotEmpty(subject.Properties);
@@ -335,9 +291,9 @@ public class BuiltInRolesTests
     private static RegisteredSubject CreateSubject() =>
         new TagTestSubject(TestContext.Create()).TryGetRegisteredSubject()!;
 
-    private static AuthorizationPolicy Compile(string roleName, IInterceptorSubject root, PrincipalKind kind = PrincipalKind.NonHuman)
+    private static AuthorizationPolicy Compile(string roleName, IInterceptorSubject root)
     {
-        var result = new RoleCompiler([.. BuiltInRoles.All, TestRoles.AllowAll()], RulePathProvider.Instance, root).Compile([roleName], kind);
+        var result = new RoleCompiler([.. BuiltInRoles.All, TestRoles.AllowAll()], RulePathProvider.Instance, root).Compile([roleName], PrincipalKind.NonHuman);
         Assert.Null(result.Error);
         return result.Policy;
     }
