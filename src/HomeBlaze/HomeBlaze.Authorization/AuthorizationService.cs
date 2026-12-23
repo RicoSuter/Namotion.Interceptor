@@ -89,9 +89,9 @@ public sealed class AuthorizationService : IDisposable
     /// Changes after every change of the graph that can change whether a subject is shown, see
     /// <see cref="AuthorizationPolicy.IsReadable(RegisteredSubject)"/>, or whether a member is readable, as a path pattern
     /// resolves differently: a subject attached or detached, a reference to a subject added or removed, a kept subject
-    /// moved to another key or position, and a property or attribute added or removed. No value of a property counts, as
-    /// none decides either. A decision about subjects or members made after reading it stays valid while it is unchanged;
-    /// read it before the graph.
+    /// moved to another key or position, and a property or attribute added or removed. A value of metadata does not count,
+    /// as it decides nothing. A decision about subjects or members made after reading it stays valid while it is
+    /// unchanged; read it before the graph.
     /// </summary>
     public long GraphVersion => _graphObserver.GraphVersion;
 

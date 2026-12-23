@@ -75,6 +75,22 @@ public sealed class RolePreviewTests : RoleEditorTestContext
     }
 
     [Fact]
+    public async Task WhenTheFirstParentOfTheChosenSubjectIsOutsideTheRoot_ThenItsMembersShowThePathFromTheRoot()
+    {
+        // Arrange: the key is longer than Child, so that the path from outside the root would be the shortest.
+        var lamp = new TestDevice();
+        _ = new TestDevice(((IInterceptorSubject)Graph.Root).Context) { Child = lamp };
+        Graph.Root.Children = new Dictionary<string, IInterceptorSubject>(Graph.Root.Children) { ["KitchenLamp"] = lamp };
+        var component = RenderEditor(Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName]));
+
+        // Act
+        await ChoosePathAsync(component, "/KitchenLamp");
+
+        // Assert
+        Assert.Equal("KitchenLamp/Temperature", component.Find("[data-testid='role-preview-path-Temperature']").TextContent.Trim());
+    }
+
+    [Fact]
     public async Task WhenAMethodCanBeExecutedButNotRead_ThenItsExecuteCellSaysItCannotBeUsed()
     {
         // Arrange
