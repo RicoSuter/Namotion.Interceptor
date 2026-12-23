@@ -9,46 +9,6 @@ namespace HomeBlaze.Authentication.Tests.Users;
 public class UserAdministrationTests
 {
     [Fact]
-    public async Task WhenAPersonWithoutTheFlagWithAdministerOnUsersAddsAUser_ThenItIsRefused()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, null, UserManagerRole(), null, CancellationToken.None);
-        await graph.AddPersonAsync("manager", ["usermanager"]);
-        var administration = graph.AdministrationAs(graph.UserStore.GetUserId("manager"));
-
-        // Act
-        var result = await administration.AddUserAsync("guest", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-
-        // Assert
-        Assert.False(result.Succeeded);
-        Assert.Equal(UserChangeRules.AdministratorRefusal, result.Error);
-        Assert.Null(result.InitialPassword);
-        Assert.Null(graph.UserStore.GetUserId("guest"));
-    }
-
-    [Fact]
-    public async Task WhenAPersonWithoutTheFlagRunsSetAdministratorOnThemselves_ThenItIsRefused()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, null, UserManagerRole(), null, CancellationToken.None);
-        await graph.AddPersonAsync("manager", ["usermanager"]);
-        await graph.AddUserAsync("kid", [BuiltInRoles.ReaderName]);
-        var administration = graph.AdministrationAs(graph.UserStore.GetUserId("manager"));
-
-        // Act
-        var own = await administration.SetAdministratorAsync("manager", true, CancellationToken.None);
-        var kid = await administration.SetAdministratorAsync("kid", true, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(UserChangeRules.AdministratorRefusal, own.Error);
-        Assert.Equal(UserChangeRules.AdministratorRefusal, kid.Error);
-        Assert.False(graph.Authorization.Users["manager"].IsAdministrator);
-        Assert.False(graph.Authorization.Users["kid"].IsAdministrator);
-    }
-
-    [Fact]
     public async Task WhenAnAdministratorAssignsAnyRole_ThenItSucceeds()
     {
         // Arrange
@@ -83,12 +43,23 @@ public class UserAdministrationTests
         var administration = graph.AdministrationAs(graph.UserStore.GetUserId("manager"));
 
         // Act
+        var added = await administration.AddUserAsync("guest", null, [BuiltInRoles.ReaderName], CancellationToken.None);
+        var ownFlag = await administration.SetAdministratorAsync("manager", true, CancellationToken.None);
+        var kidFlag = await administration.SetAdministratorAsync("kid", true, CancellationToken.None);
         var rolesSet = await administration.SetRolesAsync("kid", [BuiltInRoles.OperatorName], CancellationToken.None);
         var locked = await administration.SetLockedAsync("kid", true, CancellationToken.None);
         var admin = await administration.ResetPasswordAsync("admin", CancellationToken.None);
         var unknown = await administration.RemoveAsync("ghost", CancellationToken.None);
 
         // Assert
+        Assert.False(added.Succeeded);
+        Assert.Equal(UserChangeRules.AdministratorRefusal, added.Error);
+        Assert.Null(added.InitialPassword);
+        Assert.Null(graph.UserStore.GetUserId("guest"));
+        Assert.Equal(UserChangeRules.AdministratorRefusal, ownFlag.Error);
+        Assert.Equal(UserChangeRules.AdministratorRefusal, kidFlag.Error);
+        Assert.False(graph.Authorization.Users["manager"].IsAdministrator);
+        Assert.False(graph.Authorization.Users["kid"].IsAdministrator);
         Assert.Equal(UserChangeRules.AdministratorRefusal, rolesSet.Error);
         Assert.Equal(UserChangeRules.AdministratorRefusal, locked.Error);
         Assert.Equal(UserChangeRules.AdministratorRefusal, admin.Error);

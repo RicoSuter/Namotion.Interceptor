@@ -101,12 +101,12 @@ public static class RegisteredSubjectMethodExtensions
     }
 
     /// <summary>
-    /// Gets whether the operation or query that the method property holds is enabled: the value of its
-    /// <see cref="KnownAttributes.IsEnabled"/> attribute, true without one.
+    /// Gets whether the operation or query that the method property holds is enabled: its
+    /// <see cref="KnownAttributes.IsEnabled"/> attribute is not false, and it has no <see cref="GetMethodDisabledReason"/>.
     /// </summary>
     public static bool IsMethodEnabled(this RegisteredSubjectProperty methodProperty)
     {
-        return methodProperty.TryGetAttribute(KnownAttributes.IsEnabled)?.GetValue() as bool? ?? true;
+        return methodProperty.TryGetAttribute(KnownAttributes.IsEnabled)?.GetValue() is not false && methodProperty.GetMethodDisabledReason() is null;
     }
 
     /// <summary>

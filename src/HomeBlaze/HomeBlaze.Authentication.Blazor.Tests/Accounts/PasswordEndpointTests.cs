@@ -144,48 +144,27 @@ public class PasswordEndpointTests
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(BannersTestPage.Path)).StatusCode);
     }
 
-    [Fact]
-    public async Task WhenFailedSignInsElsewhereAndOneWrongCurrentPasswordStartTheLockout_ThenTheSessionIsKept()
+    [Theory]
+    [InlineData(4, "a typo")] // the wrong current password starts the lockout
+    [InlineData(5, Password)]
+    public async Task WhenFailedSignInsElsewhereLockTheUserOut_ThenChangingThePasswordIsRefusedAndTheSessionKept(int failedSignIns, string currentPassword)
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
         using var browser = host.CreateBrowser();
         await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
         using var attacker = host.CreateBrowser();
-        for (var attempt = 0; attempt < 4; attempt++)
+        for (var attempt = 0; attempt < failedSignIns; attempt++)
         {
             await SignInAsync(attacker, AdminSeeding.AdminUserName, "wrong password");
         }
 
         // Act
-        var response = await SetPasswordAsync(browser, AnotherPassword, currentPassword: "a typo");
+        var response = await SetPasswordAsync(browser, AnotherPassword, currentPassword: currentPassword);
 
         // Assert
         Assert.Equal([PasswordChange.LockedOutError], await TestBrowser.GetAccountErrorsAsync(response));
         Assert.NotNull(host.GetUser(AdminSeeding.AdminUserName).SignInLockedOutUntil);
-        Assert.True(browser.HasSessionCookie);
-        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(BannersTestPage.Path)).StatusCode);
-    }
-
-    [Fact]
-    public async Task WhenAUserWithAPasswordIsLockedOutByFailedSignInsElsewhere_ThenChangingThePasswordIsRefusedAndTheSessionKept()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        using var browser = host.CreateBrowser();
-        await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
-        using var attacker = host.CreateBrowser();
-        for (var attempt = 0; attempt < 5; attempt++)
-        {
-            await SignInAsync(attacker, AdminSeeding.AdminUserName, "wrong password");
-        }
-
-        // Act
-        var response = await SetPasswordAsync(browser, AnotherPassword, currentPassword: Password);
-
-        // Assert
-        Assert.NotNull(host.GetUser(AdminSeeding.AdminUserName).SignInLockedOutUntil);
-        Assert.Equal([PasswordChange.LockedOutError], await TestBrowser.GetAccountErrorsAsync(response));
         Assert.True(browser.HasSessionCookie);
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(BannersTestPage.Path)).StatusCode);
     }

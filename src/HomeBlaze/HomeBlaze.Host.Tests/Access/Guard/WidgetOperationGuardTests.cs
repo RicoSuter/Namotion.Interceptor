@@ -25,6 +25,10 @@ public partial class WidgetOperationGuardTests
         // The metadata store, not an operation, which the component checks with CanWrite on the metadata member as agents are.
         ("HomeBlaze.Host/Components/Browser/SubjectPropertyPanel.razor", "SetOrderAsync"),
         ("HomeBlaze.Components/Metadata/MetadataEditDialog.razor", "SetMetadataAsync"),
+
+        // HostSystemPage renders and refreshes these tabs only while the viewer may run their query, see HostSystemTabsAccessTests.
+        ("HomeBlaze.Host/Components/Diagnostics/RecentLogsTab.razor", "GetRecentLogs"),
+        ("HomeBlaze.Host/Components/Diagnostics/RecentEventsTab.razor", "GetRecentEvents"),
     ];
 
     // Edit components that run operations of their own besides saving, or that people who are no full administrators open

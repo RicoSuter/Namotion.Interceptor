@@ -66,7 +66,7 @@ public sealed class RoleStore
         _gate = gate;
     }
 
-    /// <summary>The refusal of a change whose actor getter names no actor, see <see cref="SaveRoleAsActorAsync"/>.</summary>
+    /// <summary>The refusal of a change whose actor getter names no actor, see <see cref="SaveRoleAsync"/>.</summary>
     internal const string ActorRefusal = "Only a full administrator can manage roles.";
 
     /// <summary>Logs every committed change.</summary>
@@ -123,59 +123,12 @@ public sealed class RoleStore
         return _roles.TryGetValue(name, out var entry) ? entry.Stamp : null;
     }
 
-    /// <summary>Saves <paramref name="role"/> as <see cref="IRoleStore.SaveRoleAsync"/> does, logged as changed by <paramref name="actor"/>.</summary>
-    internal Task<RoleChangeResult> SaveRoleAsync(
-        string? actor, string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken) =>
-        SaveRoleCoreAsync(ToActorGetter(actor), originalName, role, concurrencyStamp, cancellationToken);
-
     /// <summary>
     /// Saves <paramref name="role"/> as <see cref="IRoleStore.SaveRoleAsync"/> does, logged as changed by the actor that
     /// <paramref name="getActor"/> names once no other change runs; refused with <see cref="ActorRefusal"/> when it names none.
+    /// A null <paramref name="getActor"/> changes as the application, without an actor and without this check.
     /// </summary>
-    internal Task<RoleChangeResult> SaveRoleAsActorAsync(
-        Func<string?> getActor, string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(getActor);
-
-        return SaveRoleCoreAsync(getActor, originalName, role, concurrencyStamp, cancellationToken);
-    }
-
-    /// <summary>Renames the role as <see cref="IRoleStore.RenameRoleAsync"/> does, logged as changed by <paramref name="actor"/>.</summary>
-    internal Task<RoleChangeResult> RenameRoleAsync(string? actor, string oldName, string newName, CancellationToken cancellationToken) =>
-        RenameRoleCoreAsync(ToActorGetter(actor), oldName, newName, cancellationToken);
-
-    /// <summary>Renames the role as <see cref="IRoleStore.RenameRoleAsync"/> does, with the actor as <see cref="SaveRoleAsActorAsync"/> takes it.</summary>
-    internal Task<RoleChangeResult> RenameRoleAsActorAsync(Func<string?> getActor, string oldName, string newName, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(getActor);
-
-        return RenameRoleCoreAsync(getActor, oldName, newName, cancellationToken);
-    }
-
-    /// <summary>Deletes the role as <see cref="IRoleStore.DeleteRoleAsync"/> does, logged as changed by <paramref name="actor"/>.</summary>
-    internal Task<RoleChangeResult> DeleteRoleAsync(string? actor, string name, string? concurrencyStamp, CancellationToken cancellationToken) =>
-        DeleteRoleCoreAsync(ToActorGetter(actor), name, concurrencyStamp, cancellationToken);
-
-    /// <summary>Deletes the role as <see cref="IRoleStore.DeleteRoleAsync"/> does, with the actor as <see cref="SaveRoleAsActorAsync"/> takes it.</summary>
-    internal Task<RoleChangeResult> DeleteRoleAsActorAsync(Func<string?> getActor, string name, string? concurrencyStamp, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(getActor);
-
-        return DeleteRoleCoreAsync(getActor, name, concurrencyStamp, cancellationToken);
-    }
-
-    // A null getter changes as nobody and refuses nothing.
-    private static Func<string?>? ToActorGetter(string? actor) => actor is null ? null : () => actor;
-
-    // The caller holds _gate, so that the actor is decided on the users and roles the change commits against. False when
-    // getActor names no actor.
-    private static bool TryGetActor(Func<string?>? getActor, out string? actor)
-    {
-        actor = getActor?.Invoke();
-        return getActor is null || actor is not null;
-    }
-
-    private async Task<RoleChangeResult> SaveRoleCoreAsync(
+    internal async Task<RoleChangeResult> SaveRoleAsync(
         Func<string?>? getActor, string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(role);
@@ -198,7 +151,8 @@ public sealed class RoleStore
         }
     }
 
-    private async Task<RoleChangeResult> RenameRoleCoreAsync(Func<string?>? getActor, string oldName, string newName, CancellationToken cancellationToken)
+    /// <summary>Renames the role as <see cref="IRoleStore.RenameRoleAsync"/> does, with the actor as <see cref="SaveRoleAsync"/> takes it.</summary>
+    internal async Task<RoleChangeResult> RenameRoleAsync(Func<string?>? getActor, string oldName, string newName, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(oldName);
         ArgumentNullException.ThrowIfNull(newName);
@@ -229,7 +183,8 @@ public sealed class RoleStore
         }
     }
 
-    private async Task<RoleChangeResult> DeleteRoleCoreAsync(Func<string?>? getActor, string name, string? concurrencyStamp, CancellationToken cancellationToken)
+    /// <summary>Deletes the role as <see cref="IRoleStore.DeleteRoleAsync"/> does, with the actor as <see cref="SaveRoleAsync"/> takes it.</summary>
+    internal async Task<RoleChangeResult> DeleteRoleAsync(Func<string?>? getActor, string name, string? concurrencyStamp, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(name);
 
@@ -288,6 +243,14 @@ public sealed class RoleStore
         {
             _gate.Release();
         }
+    }
+
+    // The caller holds _gate, so that the actor is decided on the users and roles the change commits against. False when
+    // getActor names no actor.
+    private static bool TryGetActor(Func<string?>? getActor, out string? actor)
+    {
+        actor = getActor?.Invoke();
+        return getActor is null || actor is not null;
     }
 
     // The caller holds _gate.

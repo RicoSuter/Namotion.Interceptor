@@ -256,19 +256,10 @@ public sealed class AdministrationGateTests : WidgetAccessTestBase
         var edited = new OperationSavedDevice { Label = "old" };
         _store.OperationSaved = edited;
         Permissions.CannotAdminister.Add(GetMember(edited, nameof(OperationSavedDevice.Save)));
-        var panel = RenderEditPanel(edited);
-        var editComponent = panel.FindComponent<OperationSavedDeviceEditComponent>().Instance;
 
-        // Act
-        var isSaved = await panel.InvokeAsync(() => panel.Instance.SaveAsync(CancellationToken.None));
-        var isApplied = await panel.InvokeAsync(() => panel.Instance.ApplyChangesAsync(CancellationToken.None));
-
-        // Assert
-        Assert.False(isSaved);
-        Assert.False(isApplied);
-        Assert.Equal(0, editComponent.SaveCount);
+        // Act & Assert
+        await AssertEditPanelRefusesToSaveAsync<OperationSavedDeviceEditComponent>(edited);
         Assert.Equal("old", edited.Label);
-        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
 
     [Fact]
@@ -278,21 +269,11 @@ public sealed class AdministrationGateTests : WidgetAccessTestBase
         var edited = new ConfiguredOperationSavedDevice { Label = "old" };
         _store.ConfiguredOperationSaved = edited;
         Permissions.CannotAdminister.Add(GetMember(edited, nameof(ConfiguredOperationSavedDevice.Label)));
-        var panel = RenderEditPanel(edited);
-        var editComponent = panel.FindComponent<ConfiguredOperationSavedDeviceEditComponent>().Instance;
 
-        // Act
-        var isSaved = await panel.InvokeAsync(() => panel.Instance.SaveAsync(CancellationToken.None));
-        var isApplied = await panel.InvokeAsync(() => panel.Instance.ApplyChangesAsync(CancellationToken.None));
-
-        // Assert
-        Assert.True(Permissions.CanInvoke(GetMember(edited, "Save")));
-        Assert.False(isSaved);
-        Assert.False(isApplied);
-        Assert.Equal(0, editComponent.SaveCount);
+        // Act & Assert
+        await AssertEditPanelRefusesToSaveAsync<ConfiguredOperationSavedDeviceEditComponent>(edited);
         Assert.Equal("old", edited.Label);
-        Assert.Empty(_store.WrittenSubjects);
-        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
+        Assert.True(Permissions.CanInvoke(GetMember(edited, "Save")));
     }
 
     [Fact]
@@ -301,20 +282,10 @@ public sealed class AdministrationGateTests : WidgetAccessTestBase
         // Arrange
         var edited = new UnconfiguredDevice { Label = "old" };
         _store.Unconfigured = edited;
-        var panel = RenderEditPanel(edited);
-        var editComponent = panel.FindComponent<UnconfiguredDeviceEditComponent>().Instance;
 
-        // Act
-        var isSaved = await panel.InvokeAsync(() => panel.Instance.SaveAsync(CancellationToken.None));
-        var isApplied = await panel.InvokeAsync(() => panel.Instance.ApplyChangesAsync(CancellationToken.None));
-
-        // Assert
-        Assert.False(isSaved);
-        Assert.False(isApplied);
-        Assert.Equal(0, editComponent.SaveCount);
+        // Act & Assert
+        await AssertEditPanelRefusesToSaveAsync<UnconfiguredDeviceEditComponent>(edited);
         Assert.Equal("old", edited.Label);
-        Assert.Empty(_store.WrittenSubjects);
-        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
 
     [Fact]
@@ -368,24 +339,39 @@ public sealed class AdministrationGateTests : WidgetAccessTestBase
         Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
 
-    [Fact]
-    public void WhenTheViewerMayNoLongerCreateRightBeforeTheSubjectIsAttached_ThenItIsNotAttached()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenTheViewerMayNoLongerCreateRightBeforeTheSubjectIsAttachedOrStored_ThenItIsNot(bool isStored)
     {
         // Arrange
         var checksSinceClick = -1;
-        var isAttached = false;
+        var isAdded = false;
         var gate = StoreDeviceMember;
+        var options = isStored
+            ? new SubjectSetupOptions
+            {
+                Type = typeof(AdministeredDevice),
+                NameField = new SubjectNameOptions("File name", ".json", []),
+                AdministerMember = gate,
+                OnCreatedAsync = _ =>
+                {
+                    isAdded = true;
+                    return Task.CompletedTask;
+                }
+            }
+            : new SubjectSetupOptions
+            {
+                Type = typeof(AdministeredDevice),
+                AdministerMember = gate,
+                BeforeSave = _ => isAdded = true,
+                RevertBeforeSave = _ => { }
+            };
         var provider = Render<MudDialogProvider>();
-        var dialog = ShowCreateDialog(provider, new SubjectSetupOptions
-        {
-            Type = typeof(AdministeredDevice),
-            AdministerMember = gate,
-            BeforeSave = _ => isAttached = true,
-            RevertBeforeSave = _ => { }
-        });
+        var dialog = ShowCreateDialog(provider, options);
         provider.WaitForAssertion(() => Assert.False(provider.Find("[data-testid='create-button']").HasAttribute("disabled")));
 
-        // The check when Create is clicked passes; the one right before the subject is attached refuses.
+        // The check when Create is clicked passes; the one right before the subject is attached or stored refuses.
         Permissions.AdministerChecking = member =>
         {
             if (ReferenceEquals(member, gate) && checksSinceClick >= 0 && checksSinceClick++ == 1)
@@ -400,48 +386,7 @@ public sealed class AdministrationGateTests : WidgetAccessTestBase
 
         // Assert
         Assert.True(checksSinceClick >= 2);
-        Assert.False(isAttached);
-        Assert.False(dialog.IsCompleted);
-        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
-    }
-
-    [Fact]
-    public void WhenTheViewerMayNoLongerCreateRightBeforeTheSubjectIsStored_ThenItIsNotStored()
-    {
-        // Arrange
-        var checksSinceClick = -1;
-        var isStored = false;
-        var gate = StoreDeviceMember;
-        var provider = Render<MudDialogProvider>();
-        var dialog = ShowCreateDialog(provider, new SubjectSetupOptions
-        {
-            Type = typeof(AdministeredDevice),
-            NameField = new SubjectNameOptions("File name", ".json", []),
-            AdministerMember = gate,
-            OnCreatedAsync = _ =>
-            {
-                isStored = true;
-                return Task.CompletedTask;
-            }
-        });
-        provider.WaitForAssertion(() => Assert.False(provider.Find("[data-testid='create-button']").HasAttribute("disabled")));
-
-        // The check when Create is clicked passes; the one right before the subject is stored refuses.
-        Permissions.AdministerChecking = member =>
-        {
-            if (ReferenceEquals(member, gate) && checksSinceClick >= 0 && checksSinceClick++ == 1)
-            {
-                Permissions.CannotAdminister.Add(gate);
-            }
-        };
-
-        // Act
-        checksSinceClick = 0;
-        provider.Find("[data-testid='create-button']").Click();
-
-        // Assert
-        Assert.True(checksSinceClick >= 2);
-        Assert.False(isStored);
+        Assert.False(isAdded);
         Assert.False(dialog.IsCompleted);
         Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
@@ -556,6 +501,22 @@ public sealed class AdministrationGateTests : WidgetAccessTestBase
 
     private IRenderedComponent<SubjectEditPanel> RenderEditPanel(IInterceptorSubject subject) =>
         Render<SubjectEditPanel>(parameters => parameters.Add(panel => panel.Subject, subject));
+
+    private async Task AssertEditPanelRefusesToSaveAsync<TEditComponent>(IInterceptorSubject edited)
+        where TEditComponent : TestEditComponent
+    {
+        var panel = RenderEditPanel(edited);
+        var editComponent = panel.FindComponent<TEditComponent>().Instance;
+
+        var isSaved = await panel.InvokeAsync(() => panel.Instance.SaveAsync(CancellationToken.None));
+        var isApplied = await panel.InvokeAsync(() => panel.Instance.ApplyChangesAsync(CancellationToken.None));
+
+        Assert.False(isSaved);
+        Assert.False(isApplied);
+        Assert.Equal(0, editComponent.SaveCount);
+        Assert.Empty(_store.WrittenSubjects);
+        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
+    }
 
     private static async Task ChangeValueAsync(IRenderedComponent<SubjectEditPanel> panel, string propertyName, object? value)
     {

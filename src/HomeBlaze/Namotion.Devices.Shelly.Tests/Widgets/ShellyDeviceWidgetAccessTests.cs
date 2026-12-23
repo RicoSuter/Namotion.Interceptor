@@ -13,9 +13,6 @@ namespace Namotion.Devices.Shelly.Tests.Widgets;
 /// </summary>
 public sealed class ShellyDeviceWidgetAccessTests : WidgetAccessTestBase
 {
-    private static string[] GetValues(IRenderedComponent<ShellyDeviceWidget> rendered) =>
-        rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
-
     [Fact]
     public void WhenMembersAreNotReadable_ThenTheWidgetLeavesThemOutOrShowsThemAsMissing()
     {

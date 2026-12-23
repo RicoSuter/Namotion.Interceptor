@@ -2,6 +2,7 @@ using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authentication.Roles;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Tests;
 using HomeBlaze.Authorization.Tests.Subjects;
 using HomeBlaze.Services;
 using Microsoft.AspNetCore.Identity;

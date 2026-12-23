@@ -1,6 +1,6 @@
 // Copies the value of a copy button within the element in the click itself, as browsers refuse to copy once the click
-// is over, which a round trip to the server would be. Reports whether the copy succeeded.
-export function register(element, dotNetReference) {
+// is over, which a round trip to the server would be. Calls OnValueCopied with whether the copy succeeded.
+export function registerCopyButtons(element, dotNetReference) {
     element.addEventListener('click', event => {
         const button = event.target.closest('[data-copy-value]');
         if (button === null || !element.contains(button)) {
@@ -8,9 +8,9 @@ export function register(element, dotNetReference) {
         }
 
         copyText(button.dataset.copyValue)
-            .then(isCopied => dotNetReference.invokeMethodAsync('OnCopied', isCopied))
+            .then(isCopied => dotNetReference.invokeMethodAsync('OnValueCopied', isCopied))
             .catch(() => {
-                // The dialog is gone.
+                // The component is gone.
             });
     });
 }

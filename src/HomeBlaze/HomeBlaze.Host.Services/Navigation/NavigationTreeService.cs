@@ -181,8 +181,10 @@ public sealed partial class NavigationTreeService : IDisposable
     /// the structure itself, because the next build can be the longest back-off away.
     /// </summary>
     /// <remarks>
-    /// Call it after <see cref="GetTree"/> and before filtering. When called before, a build that succeeds in between can
-    /// leave the render following the structure until it renders again.
+    /// Call it after <see cref="GetTree"/> and before filtering. When called after the filter, a render that does not
+    /// follow the structure yet misses a change during the filter, and can keep showing an entry the viewer may no longer
+    /// read. When called before <see cref="GetTree"/>, a build that succeeds in between can leave the render following the
+    /// structure until it renders again.
     /// </remarks>
     internal void TrackBuilds()
     {

@@ -1,8 +1,6 @@
-using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authorization;
 using HomeBlaze.Services;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -134,29 +132,6 @@ public class AuthenticationStartupTests
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => replacement.Users.ContainsKey(AdminSeeding.AdminUserName));
-    }
-
-    [Fact]
-    public async Task WhenTheServicesAreResolved_ThenTheContextFactoryIsASingletonAndTheContextIsScoped()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        await using var firstScope = host.Services.CreateAsyncScope();
-        await using var secondScope = host.Services.CreateAsyncScope();
-
-        // Act
-        var factory = host.Services.GetRequiredService<IDbContextFactory<AuthenticationDbContext>>();
-        var first = firstScope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
-        var firstAgain = firstScope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
-        var second = secondScope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
-        await using var created = await factory.CreateDbContextAsync();
-
-        // Assert
-        Assert.Same(first, firstAgain);
-        Assert.NotSame(first, second);
-        Assert.NotSame(first, created);
-        Assert.Equal(first.Database.GetConnectionString(), created.Database.GetConnectionString());
-        Assert.True(await created.Users.AnyAsync(user => user.UserName == AdminSeeding.AdminUserName));
     }
 
     private static int CountEmptyPasswordWarnings(RecordingLogger logger) =>

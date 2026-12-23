@@ -111,7 +111,6 @@ public sealed class ControlAccessTests : WidgetAccessTestBase
     {
         // Arrange
         var stop = _graph.GetProperty(nameof(AccessTestDevice.Stop));
-        stop.AddAttribute<bool>(KnownAttributes.IsEnabled, _ => false);
         stop.AddAttribute<string?>(KnownAttributes.DisabledReason, _ => "Not while the device is offline.");
 
         // Act

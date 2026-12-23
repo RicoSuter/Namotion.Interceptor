@@ -51,6 +51,10 @@ public abstract class WidgetAccessTestBase : BunitContext, IAsyncLifetime
     protected static RegisteredSubjectProperty Member(IInterceptorSubject subject, string propertyName) =>
         subject.TryGetRegisteredSubject()!.TryGetProperty(propertyName)!;
 
+    /// <summary>Gets the values that <paramref name="rendered"/> shows in its large typography.</summary>
+    protected static string[] GetValues(IRenderedComponent<IComponent> rendered) =>
+        rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
+
     /// <summary>
     /// Gets the text that <paramref name="rendered"/> shows, without any attribute. Compare a hidden value against this, not against
     /// the markup: MudBlazor writes random GUIDs into element ids, so a value of hex digits such as 4321 appears in the markup by chance.

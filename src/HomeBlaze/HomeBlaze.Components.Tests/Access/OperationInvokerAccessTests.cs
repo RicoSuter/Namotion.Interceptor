@@ -45,20 +45,22 @@ public class OperationInvokerAccessTests
         AssertRefused(graph);
     }
 
-    [Fact]
-    public async Task WhenTheUserLosesExecuteWhileTheConfirmationIsOpen_ThenTheOperationDoesNotRun()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenTheUserLosesExecuteWhileTheConfirmationOrParameterDialogIsOpen_ThenTheOperationDoesNotRun(bool hasInputParameter)
     {
         // Arrange
-        var graph = OperationTestGraph.Create(requiresConfirmation: true);
+        var graph = OperationTestGraph.Create(requiresConfirmation: !hasInputParameter, hasInputParameter: hasInputParameter);
         var permissions = new TestUserPermissions();
-        graph.OnConfirmationShown = () => permissions.CannotInvoke.Add(graph.Operation);
+        graph.OnConfirmationShown = graph.OnParametersShown = () => permissions.CannotInvoke.Add(graph.Operation);
 
         // Act
         var result = await OperationInvoker.InvokeAsync(graph.Dialogs, graph.Services, permissions, graph.Operation, CancellationToken.None);
 
         // Assert
         Assert.Equal(OperationOutcome.Denied, result.Outcome);
-        Assert.True(graph.IsConfirmationShown);
+        Assert.True(hasInputParameter ? graph.IsParametersShown : graph.IsConfirmationShown);
         Assert.Equal(0, graph.InvocationCount);
         AssertRefused(graph);
     }
@@ -76,24 +78,6 @@ public class OperationInvokerAccessTests
         // Assert
         Assert.Equal(OperationOutcome.Succeeded, result.Outcome);
         Assert.Equal(1, graph.InvocationCount);
-    }
-
-    [Fact]
-    public async Task WhenTheUserLosesExecuteWhileTheParameterDialogIsOpen_ThenTheOperationDoesNotRun()
-    {
-        // Arrange
-        var graph = OperationTestGraph.Create(hasInputParameter: true);
-        var permissions = new TestUserPermissions();
-        graph.OnParametersShown = () => permissions.CannotInvoke.Add(graph.Operation);
-
-        // Act
-        var result = await OperationInvoker.InvokeAsync(graph.Dialogs, graph.Services, permissions, graph.Operation, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(OperationOutcome.Denied, result.Outcome);
-        Assert.True(graph.IsParametersShown);
-        Assert.Equal(0, graph.InvocationCount);
-        AssertRefused(graph);
     }
 
     [Fact]
