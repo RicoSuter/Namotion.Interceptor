@@ -499,7 +499,7 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
         var root = new TestContainer(Context) { Name = "Root" };
         RootManager.Root = root;
 
-        // Without a root, the path starts at the ancestor without parents, which is the same subject.
+        // Without a root, the path starts at the ancestor without parents, which is the root container, so it is the same.
         var resolver = hasRoot ? Resolver : new SubjectPathResolver(Context, () => null);
 
         // Attached one level at a time, so that only the resolver runs deep.
@@ -514,7 +514,7 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
         string? path = null;
         Exception? exception = null;
 
-        // Act
+        // Act: a stack overflow cannot be caught, so a regression ends the test host instead of failing here.
         var thread = new Thread(() =>
         {
             try
