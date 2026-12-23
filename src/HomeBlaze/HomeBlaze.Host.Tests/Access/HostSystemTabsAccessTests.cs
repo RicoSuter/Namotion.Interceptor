@@ -154,12 +154,15 @@ public sealed class HostSystemTabsAccessTests : WidgetAccessTestBase
     public void WhenThePermissionsChangeWhileTheEventsArePaused_ThenThePausedListStaysUntilTheViewerMayNoLongerRunTheQuery()
     {
         // Arrange
+        // The Events tab is open, so that without the pause its refresh would show the new event.
         var page = RenderPage();
+        page.Find("[data-testid='host-system-tab-events']").Click();
         page.Find("[data-testid='recent-events-pause']").Click();
         AddLogAndEvent();
 
         // Act & Assert
         Permissions.RaiseChanged();
+        page.WaitForAssertion(() => page.Find(".recent-events-new"), TestTimeouts.Default);
         AssertShown(page, "event");
 
         Permissions.CannotInvoke.Add(QueryMember("event"));
