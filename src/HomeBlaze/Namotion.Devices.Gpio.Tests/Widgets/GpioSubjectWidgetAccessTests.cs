@@ -11,9 +11,6 @@ namespace Namotion.Devices.Gpio.Tests.Widgets;
 /// </summary>
 public sealed class GpioSubjectWidgetAccessTests : WidgetAccessTestBase
 {
-    private static string[] GetValues(IRenderedComponent<GpioSubjectWidget> rendered) =>
-        rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
-
     [Fact]
     public void WhenTheModeOfAPinIsNotReadable_ThenTheWidgetLeavesOutTheCountsOfInputsAndOutputs()
     {

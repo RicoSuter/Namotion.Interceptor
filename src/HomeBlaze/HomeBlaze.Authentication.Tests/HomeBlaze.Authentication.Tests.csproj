@@ -24,6 +24,7 @@
 
     <ItemGroup>
         <Compile Include="..\HomeBlaze.Authorization.Tests\Subjects\TestPrincipal.cs" Link="Subjects\TestPrincipal.cs" />
+        <Compile Include="..\HomeBlaze.Authorization.Tests\TestContext.cs" Link="TestContext.cs" />
     </ItemGroup>
 
     <ItemGroup>

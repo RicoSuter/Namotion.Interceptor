@@ -11,9 +11,6 @@ namespace Namotion.Devices.Philips.Hue.Tests.Widgets;
 /// </summary>
 public sealed class HueBridgeWidgetAccessTests : WidgetAccessTestBase
 {
-    private static string[] GetValues(IRenderedComponent<HueBridgeWidgetComponent> rendered) =>
-        rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
-
     [Fact]
     public void WhenMembersAreNotReadable_ThenTheWidgetLeavesThemOut()
     {

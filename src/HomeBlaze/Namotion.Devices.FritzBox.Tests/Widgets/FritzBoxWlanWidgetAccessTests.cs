@@ -2,7 +2,6 @@ using Bunit;
 using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
-using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
@@ -11,8 +10,6 @@ using Namotion.Devices.FritzBox.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace Namotion.Devices.FritzBox.Tests.Widgets;
 
@@ -46,14 +43,7 @@ public sealed class FritzBoxWlanWidgetAccessTests : OperationWidgetAccessTestBas
             RetryInterval = TimeSpan.FromMilliseconds(100)
         };
 
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<ILifecycleHandler>(
-                () => new MethodPropertyInitializer(),
-                handler => handler is MethodPropertyInitializer);
-        ((IInterceptorSubject)_router).Context.AddFallbackContext(context);
+        ((IInterceptorSubject)_router).Context.AddFallbackContext(CreateContextWithOperations());
 
         await _router.StartAsync(CancellationToken.None);
 

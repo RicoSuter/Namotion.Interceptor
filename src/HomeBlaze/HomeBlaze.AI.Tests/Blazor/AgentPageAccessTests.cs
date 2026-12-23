@@ -6,13 +6,10 @@ using HomeBlaze.AI.Tests.Agents;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
-using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.AI.Tests.Blazor;
 
@@ -22,14 +19,7 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
 
     public AgentPageAccessTests()
     {
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<ILifecycleHandler>(
-                () => new MethodPropertyInitializer(),
-                handler => handler is MethodPropertyInitializer);
-        var root = new AgentTestRoot(context);
+        var root = new AgentTestRoot(AgentTestContext.CreateContext(withMethodProperties: true));
         var services = AgentTestContext.CreateServices(root);
         _agent = new LlmAgent(services, NullLogger<LlmAgent>.Instance);
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = _agent };

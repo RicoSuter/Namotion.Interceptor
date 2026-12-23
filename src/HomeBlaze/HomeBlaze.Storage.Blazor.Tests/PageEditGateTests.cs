@@ -1,7 +1,6 @@
 using Bunit;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.Access;
-using HomeBlaze.Components;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
@@ -11,7 +10,6 @@ using HomeBlaze.Storage.Files;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Sections;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using MudBlazor;
 using Namotion.Interceptor;
@@ -43,7 +41,7 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
         Permissions.CannotAdminister.Add(graph.HoldingMember);
-        var editor = CreateStructureEditor(graph.Page);
+        var editor = MarkdownPageStructureEditorTests.CreateEditor(graph.Page, Permissions, _dialogService.Object, _snackbarMessages);
         var content = graph.Page.Content;
 
         // Act
@@ -70,7 +68,7 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
         Permissions.CannotAdminister.Add(GetMember(graph.Page, nameof(MarkdownFile.Children)));
-        var editor = CreateStructureEditor(graph.Page);
+        var editor = MarkdownPageStructureEditorTests.CreateEditor(graph.Page, Permissions, _dialogService.Object, _snackbarMessages);
         var content = graph.Page.Content;
 
         // Act
@@ -87,7 +85,7 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        var editor = CreateStructureEditor(graph.Page);
+        var editor = MarkdownPageStructureEditorTests.CreateEditor(graph.Page, Permissions, _dialogService.Object, _snackbarMessages);
         var content = graph.Page.Content;
 
         // Act
@@ -227,26 +225,6 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
 
     private static RegisteredSubjectProperty GetMember(IInterceptorSubject subject, string name) =>
         subject.TryGetRegisteredSubject()!.TryGetProperty(name)!;
-
-    private MarkdownPageStructureEditor CreateStructureEditor(MarkdownFile page)
-    {
-        var services = new ServiceCollection().BuildServiceProvider();
-        var snackbar = new Mock<ISnackbar>();
-        snackbar
-            .Setup(instance => instance.Add(It.IsAny<string>(), It.IsAny<Severity>(), It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()))
-            .Callback((string message, Severity _, Action<SnackbarOptions>? _, string? _) => _snackbarMessages.Add(message));
-        return new MarkdownPageStructureEditor(
-            page,
-            new WidgetSelection(),
-            new SubjectComponent(),
-            null,
-            _dialogService.Object,
-            snackbar.Object,
-            new SubjectFactory(services, new ConfigurableSubjectSerializer(new TypeProvider(), services)),
-            NullLogger.Instance,
-            Permissions,
-            () => false);
-    }
 
     private (IRenderedComponent<IComponent> Page, IRenderedComponent<MarkdownFileEditComponent> Editor) RenderMarkdownEditor(
         PageTestGraph graph, string shownText, MarkdownFile? file = null)

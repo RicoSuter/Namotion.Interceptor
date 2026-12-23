@@ -11,9 +11,6 @@ namespace Namotion.Devices.MyStrom.Tests.Widgets;
 /// </summary>
 public sealed class MyStromSwitchWidgetAccessTests : WidgetAccessTestBase
 {
-    private static string[] GetValues(IRenderedComponent<MyStromSwitchWidget> rendered) =>
-        rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
-
     [Fact]
     public void WhenMembersAreNotReadable_ThenTheWidgetLeavesThemOutOrShowsThemAsMissing()
     {

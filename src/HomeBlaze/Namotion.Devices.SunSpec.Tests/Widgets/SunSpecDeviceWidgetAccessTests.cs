@@ -14,9 +14,6 @@ namespace Namotion.Devices.SunSpec.Tests.Widgets;
 /// </summary>
 public sealed class SunSpecDeviceWidgetAccessTests : WidgetAccessTestBase
 {
-    private static string[] GetValues(IRenderedComponent<SunSpecDeviceWidget> rendered) =>
-        rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
-
     [Fact]
     public void WhenMembersAreNotReadable_ThenTheWidgetLeavesThemOutOrShowsThemAsMissing()
     {

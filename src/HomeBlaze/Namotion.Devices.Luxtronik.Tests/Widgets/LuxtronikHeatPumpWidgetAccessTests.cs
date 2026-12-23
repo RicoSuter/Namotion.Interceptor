@@ -16,9 +16,6 @@ namespace Namotion.Devices.Luxtronik.Tests.Widgets;
 /// </summary>
 public sealed class LuxtronikHeatPumpWidgetAccessTests : WidgetAccessTestBase
 {
-    private static string[] GetValues(IRenderedComponent<LuxtronikHeatPumpWidget> rendered) =>
-        rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
-
     [Fact]
     public void WhenMembersAreNotReadable_ThenTheWidgetShowsThemAsUnknown()
     {

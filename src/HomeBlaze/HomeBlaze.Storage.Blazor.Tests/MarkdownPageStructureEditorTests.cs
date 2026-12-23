@@ -28,7 +28,7 @@ public class MarkdownPageStructureEditorTests
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
         var permissions = new TestUserPermissions();
-        var editor = CreateEditor(graph.Page, permissions);
+        var editor = CreateEditor(graph.Page, permissions, _dialogService.Object, _snackbarMessages);
         var segment = graph.Page.Children.Values.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Some text."));
         var content = await graph.ReadTextAsync("page.md");
         var canChangeBefore = editor.GetActions(segment).CanDelete;
@@ -58,7 +58,7 @@ public class MarkdownPageStructureEditorTests
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        var editor = CreateEditor(graph.Page, new TestUserPermissions());
+        var editor = CreateEditor(graph.Page, new TestUserPermissions(), _dialogService.Object, _snackbarMessages);
         var segment = graph.Page.Children.Values.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Some text."));
         _dialogService
             .Setup(service => service.ShowMessageBoxAsync(
@@ -73,19 +73,20 @@ public class MarkdownPageStructureEditorTests
         Assert.DoesNotContain(AccessDeniedTexts.Administer, _snackbarMessages);
     }
 
-    private MarkdownPageStructureEditor CreateEditor(MarkdownFile page, TestUserPermissions permissions)
+    internal static MarkdownPageStructureEditor CreateEditor(
+        MarkdownFile page, TestUserPermissions permissions, IDialogService dialogService, List<string> snackbarMessages)
     {
         var services = new ServiceCollection().BuildServiceProvider();
         var snackbar = new Mock<ISnackbar>();
         snackbar
             .Setup(instance => instance.Add(It.IsAny<string>(), It.IsAny<Severity>(), It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()))
-            .Callback((string message, Severity _, Action<SnackbarOptions>? _, string? _) => _snackbarMessages.Add(message));
+            .Callback((string message, Severity _, Action<SnackbarOptions>? _, string? _) => snackbarMessages.Add(message));
         return new MarkdownPageStructureEditor(
             page,
             new WidgetSelection(),
             new SubjectComponent(),
             null,
-            _dialogService.Object,
+            dialogService,
             snackbar.Object,
             new SubjectFactory(services, new ConfigurableSubjectSerializer(new TypeProvider(), services)),
             NullLogger.Instance,
