@@ -495,12 +495,12 @@ public class VirtualSubjectTests
         graph.Add("Second", graph.CreateVirtualSubject(Entries(("B", Expression("/First/A + 1")))));
 
         // Act
-        var otherSubjects = first.GetOtherVirtualSubjects();
-        var issues = VirtualPropertyValidator.Validate(first.Properties, "/First", otherSubjects);
+        var otherSubjects = VirtualPropertyValidator.GetOtherSubjects(first, graph.Resolver);
+        var issues = VirtualPropertyValidator.Validate(new VirtualEntries(first.Properties, VirtualSubject.EntryRules), "/First", otherSubjects);
 
         // Assert
         Assert.Equal(["/Second"], otherSubjects.Keys);
-        Assert.Equal(new VirtualPropertyIssue("A", "The entry reads itself through /Second/B."), Assert.Single(issues));
+        Assert.Equal(new VirtualPropertyIssue("A", VirtualIssueField.Value, "The entry reads itself through /Second/B."), Assert.Single(issues));
     }
 
     [Fact]

@@ -45,6 +45,7 @@ public class HttpSourceValidatorTests
         // Assert
         var issue = Assert.Single(issues);
         Assert.Equal("Meter", issue.Path);
+        Assert.Equal(VirtualIssueField.Url, issue.Field);
         Assert.False(string.IsNullOrEmpty(issue.Message));
         Assert.DoesNotContain("secret", issue.Message);
         if (url is { Length: > 0 })
@@ -61,7 +62,7 @@ public class HttpSourceValidatorTests
     public void WhenTheIntervalIsChecked_ThenOnlyOneSecondToThirtyDaysIsValid(long? ticks, string? expected)
     {
         // Arrange
-        VirtualPropertyIssue[] expectedIssues = expected is null ? [] : [new("Meter", expected)];
+        VirtualPropertyIssue[] expectedIssues = expected is null ? [] : [new("Meter", VirtualIssueField.Interval, expected)];
 
         // Act
         var issues = HttpSourceValidator.Validate(Sources("Meter", new HttpSource { Url = "http://h/", Interval = ticks is { } value ? TimeSpan.FromTicks(value) : null }));
@@ -85,11 +86,14 @@ public class HttpSourceValidatorTests
     }
 
     [Theory]
-    [InlineData("Meter", "http://h/", null)]
-    [InlineData("My meter", "http://h/", "A name has letters, digits and underscores only and does not start with a digit.")]
-    [InlineData("Meter", "ftp://h/", "The URL must be an absolute http or https URL.")]
-    public void WhenOneSourceIsValidated_ThenItsIssueIsReturned(string name, string url, string? expected)
+    [InlineData("Meter", "http://h/", null, null)]
+    [InlineData("My meter", "http://h/", VirtualIssueField.Name, "A name has letters, digits and underscores only and does not start with a digit.")]
+    [InlineData("Meter", "ftp://h/", VirtualIssueField.Url, "The URL must be an absolute http or https URL.")]
+    public void WhenOneSourceIsValidated_ThenItsIssueIsReturnedAtItsField(string name, string url, VirtualIssueField? field, string? message)
     {
+        // Arrange
+        var expected = message is null ? null : new VirtualPropertyIssue(name, field!.Value, message);
+
         // Act
         var issue = HttpSourceValidator.Validate(name, new HttpSource { Url = url });
 
@@ -104,6 +108,6 @@ public class HttpSourceValidatorTests
         var issue = HttpSourceValidator.Validate("Meter", null);
 
         // Assert
-        Assert.Equal("The URL must be an absolute http or https URL.", issue);
+        Assert.Equal(new VirtualPropertyIssue("Meter", VirtualIssueField.Url, "The URL must be an absolute http or https URL."), issue);
     }
 }

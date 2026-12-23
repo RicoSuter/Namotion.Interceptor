@@ -4,7 +4,7 @@ using HomeBlaze.Virtual.Model;
 namespace HomeBlaze.Virtual.Validation;
 
 /// <summary>Checks the sources of an HTTP subject.</summary>
-internal static class HttpSourceValidator
+public static class HttpSourceValidator
 {
     private static readonly TimeSpan MinimumInterval = TimeSpan.FromSeconds(1);
 
@@ -15,7 +15,7 @@ internal static class HttpSourceValidator
     /// Gets the first issue of each invalid source, with the name of the source as <see cref="VirtualPropertyIssue.Path"/>.
     /// A message never contains the URL or a part of it.
     /// </summary>
-    public static ImmutableArray<VirtualPropertyIssue> Validate(IReadOnlyDictionary<string, HttpSource>? sources)
+    internal static ImmutableArray<VirtualPropertyIssue> Validate(IReadOnlyDictionary<string, HttpSource>? sources)
     {
         var issues = ImmutableArray.CreateBuilder<VirtualPropertyIssue>();
         if (sources is null)
@@ -25,9 +25,9 @@ internal static class HttpSourceValidator
 
         foreach (var (name, source) in sources)
         {
-            if (Validate(name, source) is { } message)
+            if (Validate(name, source) is { } issue)
             {
-                issues.Add(new VirtualPropertyIssue(name, message));
+                issues.Add(issue);
             }
         }
 
@@ -35,32 +35,35 @@ internal static class HttpSourceValidator
     }
 
     /// <summary>
-    /// Gets the first issue of one source, or null when it is valid. The message never contains the URL or a part of it.
+    /// Gets the first issue of one source, with its name as <see cref="VirtualPropertyIssue.Path"/>, or null when it is
+    /// valid. The message never contains the URL or a part of it.
     /// </summary>
     /// <param name="name">The name of the source.</param>
     /// <param name="source">The source; null when the configuration has a null instead of an object.</param>
-    public static string? Validate(string name, HttpSource? source)
+    public static VirtualPropertyIssue? Validate(string name, HttpSource? source)
     {
         if (!VirtualPropertyValidator.IsIdentifier(name))
         {
-            return VirtualPropertyValidator.NameMessage;
+            return new VirtualPropertyIssue(name, VirtualIssueField.Name, VirtualPropertyValidator.NameMessage);
         }
 
         if (source?.Url is not { } url || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
         {
-            return "The URL must be an absolute http or https URL.";
+            return new VirtualPropertyIssue(name, VirtualIssueField.Url, "The URL must be an absolute http or https URL.");
         }
 
         if (uri.UserInfo.Length > 0)
         {
-            return "The URL must not contain credentials.";
+            return new VirtualPropertyIssue(name, VirtualIssueField.Url, "The URL must not contain credentials.");
         }
 
         if (source.Interval < MinimumInterval)
         {
-            return "The interval must be at least 1 second.";
+            return new VirtualPropertyIssue(name, VirtualIssueField.Interval, "The interval must be at least 1 second.");
         }
 
-        return source.Interval > MaximumInterval ? "The interval must be at most 30 days." : null;
+        return source.Interval > MaximumInterval
+            ? new VirtualPropertyIssue(name, VirtualIssueField.Interval, "The interval must be at most 30 days.")
+            : null;
     }
 }

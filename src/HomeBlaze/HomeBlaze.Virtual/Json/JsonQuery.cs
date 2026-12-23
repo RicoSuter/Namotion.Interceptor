@@ -20,8 +20,8 @@ internal sealed class JsonQuery
     public JsonPath Path { get; }
 
     /// <summary>
-    /// Parses the query. False when the text is not in the JSONPath subset, when the aggregate is not a defined
-    /// <see cref="VirtualAggregate"/>, or when there is an aggregate and the path selects at most one value.
+    /// Parses the query. False when the text is not in the JSONPath subset, or when <see cref="GetAggregateError"/> has
+    /// an error for the aggregate.
     /// </summary>
     public static bool TryParse(
         string text,
@@ -30,12 +30,6 @@ internal sealed class JsonQuery
         [NotNullWhen(false)] out string? error)
     {
         query = null;
-
-        if (aggregate is { } value && !Enum.IsDefined(value))
-        {
-            error = $"The aggregate {value} is not known.";
-            return false;
-        }
 
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -48,15 +42,27 @@ internal sealed class JsonQuery
             return false;
         }
 
-        if (aggregate is not null && path.IsSingular)
+        error = GetAggregateError(path, aggregate);
+        if (error is not null)
         {
-            error = "The aggregate needs a query that selects several values, such as $.channels[*].power.";
             return false;
         }
 
         query = new JsonQuery(path, aggregate);
         return true;
     }
+
+    /// <summary>
+    /// Gets why the path cannot have the aggregate, or null when it can: the aggregate is not a defined
+    /// <see cref="VirtualAggregate"/>, or the path selects at most one value.
+    /// </summary>
+    public static string? GetAggregateError(JsonPath path, VirtualAggregate? aggregate) => aggregate switch
+    {
+        null => null,
+        { } value when !Enum.IsDefined(value) => $"The aggregate {value} is not known.",
+        _ when path.IsSingular => "The aggregate needs a query that selects several values, such as $.channels[*].power.",
+        _ => null
+    };
 
     /// <summary>
     /// Selects and combines the values of the document and converts the result. <see cref="JsonEntryResult.Empty"/> when

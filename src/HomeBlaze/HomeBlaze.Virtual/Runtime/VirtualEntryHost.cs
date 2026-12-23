@@ -54,7 +54,7 @@ internal sealed class VirtualEntryHost(IVirtualEntryOwner subject, VirtualRuntim
         _issues = null;
         if (!issues.IsEmpty)
         {
-            _issues = string.Join("; ", issues.Select(issue => $"{issue.Path}: {issue.Message}"));
+            _issues = string.Join("; ", issues.Select(issue => issue.ToText()));
             runtime.Logger.LogWarning("Not all entries of {Label} are used: {Issues}", Label, _issues);
         }
 
