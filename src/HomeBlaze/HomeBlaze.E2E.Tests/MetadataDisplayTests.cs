@@ -186,6 +186,45 @@ public class MetadataDisplayTests
     });
 
     [Fact]
+    public Task WhenNotesHaveTwoParagraphs_ThenAGapSeparatesThem() => WithSidecarAsync(
+        "Motor.metadata.json", """{ "notes": "First paragraph\n\nSecond paragraph" }""", async () =>
+    {
+        // Arrange
+        var (page, pane) = await OpenPaneAsync("Demo/Motor");
+
+        // Act
+        var summary = await OpenSubjectMetadataSummaryAsync(page, pane);
+
+        // Assert
+        var paragraphs = summary.GetByTestId("metadata-notes").Locator("p");
+        await Assertions.Expect(paragraphs).ToHaveTextAsync(["First paragraph", "Second paragraph"], new() { Timeout = PageLoadTimeout });
+
+        // Read in one call, as the dialog can still move while it opens.
+        var gap = await paragraphs.EvaluateAllAsync<double>("elements => elements[1].getBoundingClientRect().top - elements[0].getBoundingClientRect().bottom");
+        Assert.True(gap >= 4, $"The gap between the paragraphs is {gap} pixels.");
+    });
+
+    [Fact]
+    public Task WhenTheMetadataDialogsOpenOnAPhone_ThenTheyFillTheScreen() => WithSidecarAsync(
+        "Motor.metadata.json", """{ "notes": "A short note" }""", async () =>
+    {
+        // Arrange
+        var (page, pane) = await OpenPaneAsync("Demo/Motor");
+        var summary = await OpenSubjectMetadataSummaryAsync(page, pane);
+
+        // Act & Assert - the dialog that shows the notes
+        await page.SetViewportSizeAsync(375, 812);
+        await Assertions.Expect(summary).ToHaveCSSAsync("width", "375px");
+        await Assertions.Expect(summary).ToHaveCSSAsync("height", "812px");
+
+        // Act & Assert - the dialog that edits them
+        await summary.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync();
+        var editDialog = page.Locator(".mud-dialog").Filter(new() { Has = page.GetByTestId("metadata-edit-dialog") });
+        await Assertions.Expect(editDialog).ToHaveCSSAsync("width", "375px", new() { Timeout = PageLoadTimeout });
+        await Assertions.Expect(editDialog).ToHaveCSSAsync("height", "812px");
+    });
+
+    [Fact]
     public Task WhenALinkToAPropertyWithAValueIsOpened_ThenTheRowOfThePropertyIsHighlighted() => WithSidecarAsync("Motor.metadata.json", MotorSidecar, async () =>
     {
         // Arrange
