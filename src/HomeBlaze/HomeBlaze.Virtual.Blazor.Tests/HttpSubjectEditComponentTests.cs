@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Bunit;
+using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Virtual.Http;
 using HomeBlaze.Virtual.Model;
 using Microsoft.AspNetCore.Components.Web;
@@ -179,6 +180,23 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Assert
         Assert.Equal("The server answered 500.", editor.Find("[aria-live=polite] [data-testid=http-fetch-error]").TextContent);
         Assert.Empty(editor.FindAll("[data-testid=http-answer]"));
+    }
+
+    [Fact]
+    public async Task WhenTheViewerLostAdministrationAfterTheEditorOpened_ThenFetchMakesNoRequestAndSaysWhy()
+    {
+        // Arrange
+        UseMeter();
+        var editor = Render();
+        await editor.ShowTabAsync("sources");
+        _context.Permissions.IsFullAdministrator = false;
+
+        // Act
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+
+        // Assert
+        Assert.Empty(_fetches);
+        Assert.Equal(AccessDeniedTexts.Invoke, editor.Find("[data-testid=http-fetch-error]").TextContent);
     }
 
     [Fact]
