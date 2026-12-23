@@ -160,7 +160,8 @@ public class SubjectPathResolverDerivedTests : SubjectPathResolverTestBase
     }
 
     // A property that is not intercepted is guarded only by the paths version, which the miss has to record before it
-    // reads the value: the write between the read and the end of the resolution changes no property on the route.
+    // reads the value: the write between the read and the end of the resolution changes no property on the route. The
+    // first evaluation resolves the root, which depends on nothing, so that no earlier evaluation recorded the version.
     [Fact]
     public async Task WhenAPropertyThatIsNotInterceptedChangesWhileAMissReadsIt_ThenTheDerivedPropertyIsComputedAgain()
     {
@@ -169,24 +170,33 @@ public class SubjectPathResolverDerivedTests : SubjectPathResolverTestBase
         var second = new TestContainer(Context) { Name = "Second" };
         var root = new TestContainerWithPausingPlainProperty(Context) { Plain = first };
         RootManager.Root = root;
-        var path = "/Plain";
+        var path = "/";
         var watcher = CreateWatcher(() => Resolver.ResolveSubject(path, PathStyle.Canonical), isServedFromCache: false);
-        Assert.Same(first, watcher.LastResult);
+        Assert.Same(root, watcher.LastResult);
 
         var read = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         root.PauseNextRead(read, resume.Task);
 
-        // A path not resolved before, so that the evaluation misses the cache.
-        path = "/Plain/";
+        path = "/Plain";
         var evaluation = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => watcher.Trigger++);
-        await read.Task;
+        try
+        {
+            await Task.WhenAny(read.Task, evaluation).WaitAsync(TestTimeouts.Default);
+            Assert.True(read.Task.IsCompleted, "The evaluation did not read the property.");
 
-        // Act
-        root.Plain = second;
-        _ = new TestContainerWithItemList(Context) { Items = [new TestContainer(Context)] };
-        resume.SetResult();
-        await evaluation;
+            // Act
+            root.Plain = second;
+
+            // A structure change elsewhere, which changes the paths version.
+            _ = new TestContainerWithItemList(Context) { Items = [new TestContainer(Context)] };
+        }
+        finally
+        {
+            resume.TrySetResult();
+        }
+
+        await evaluation.WaitAsync(TestTimeouts.Default);
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => ReferenceEquals(watcher.LastResult, second));

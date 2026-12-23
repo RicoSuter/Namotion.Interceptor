@@ -141,8 +141,8 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             var isCached = _resolveCache.TryGetValue(key, out var cached) && (recorder is null || cached.Route is not null);
 
             // For a derived getter, replayed before the version is compared: a change that the comparison misses then
-            // changes what the getter recorded, which computes it again. On a mismatch the walk tells the getter its route
-            // as it goes, which only adds dependencies; another recorder is told the route of the result only.
+            // changes what the getter recorded, which computes it again. On a miss the walk tells the getter its route as
+            // it goes, which only adds dependencies; another recorder is told the route of the result only.
             var isDerived = ReferenceEquals(recorder, _derivedRouteRecorder);
             if (isCached && isDerived)
                 cached.Route!.Replay(_derivedRouteRecorder);
@@ -562,7 +562,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         return paths.Count > 0 ? paths : Array.Empty<string>();
     }
 
-    // Counts separators rather than segments: a key may contain the separator.
+    // Counts the separators, so that a key that contains the separator counts as deeper.
     private static int GetDepth(string path) => path.AsSpan().Count(Separator);
 
     // Gets the segments of a path through the parent of a subject that is depth parents above the subject of the path, and a
@@ -721,8 +721,9 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         private ImmutableArray<SubjectPropertyParent> _parentStepParents;
         private bool _isUnbounded;
 
-        // Each step is also told to forward while the walk takes it, before the walk reads what the step depends on: a
-        // derived getter records a dependency before it is read, which a replay after the walk would not.
+        // Each step is also told to forward while the walk takes it, before the walk reads the value of a property or
+        // relies on the paths version: a derived getter records a dependency before it is read, which a replay after the
+        // walk would not. The registry records the graph state the walk reads itself.
         public static RouteBuffer Take(ISubjectPathRecorder? forward)
         {
             var buffer = _free ?? new RouteBuffer();
