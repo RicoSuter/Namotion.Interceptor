@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services.Tests.Models;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -14,11 +15,16 @@ namespace HomeBlaze.Services.Tests;
 /// </summary>
 public class SubjectPathResolverDerivedTests : SubjectPathResolverTestBase
 {
+    private readonly TestUserPermissions _viewer = new();
+
     [Theory]
     [InlineData("Absolute", false)]
     [InlineData("Absolute", true)]
     [InlineData("Relative", false)]
     [InlineData("Parent", false)]
+    [InlineData("AbsoluteForViewer", true)]
+    [InlineData("RelativeForViewer", false)]
+    [InlineData("ParentForViewer", false)]
     [InlineData("Path", false)]
     [InlineData("Path", true)]
     public void WhenSubjectsElsewhereAreAttachedMovedAndDetached_ThenADerivedPropertyThatResolvesAPathIsNotEvaluatedAgain(string kind, bool isServedFromCache)
@@ -124,6 +130,71 @@ public class SubjectPathResolverDerivedTests : SubjectPathResolverTestBase
         Assert.Null(watcher.LastResult);
     }
 
+    [Theory]
+    [InlineData("AbsoluteForViewer", false)]
+    [InlineData("AbsoluteForViewer", true)]
+    [InlineData("RelativeForViewer", false)]
+    [InlineData("ParentForViewer", false)]
+    public void WhenTheViewerIsAllowedAfterARefusal_ThenAChangeElsewhereResolvesThePathAgain(string kind, bool isServedFromCache)
+    {
+        // Arrange
+        var graph = CreateGraph();
+        _viewer.NotReadable.UnionWith([graph.Root, graph.Child]);
+        var watcher = CreateWatcher(CreateResolve(kind, graph), isServedFromCache);
+        Assert.Null(watcher.LastResult);
+
+        // Act
+        _viewer.NotReadable.Clear();
+        ChangeElsewhere();
+
+        // Assert
+        Assert.Same(graph.Target, watcher.LastResult);
+    }
+
+    [Fact]
+    public void WhenTheViewerIsAllowedWhileTheRefusalIsHandled_ThenThePathResolves()
+    {
+        // Arrange
+        var graph = CreateGraph();
+        _viewer.NotReadable.Add(graph.Root);
+        _viewer.ReadRefused = _ =>
+        {
+            _viewer.NotReadable.Clear();
+            ChangeElsewhere();
+        };
+
+        // Act
+        var watcher = CreateWatcher(CreateResolve("AbsoluteForViewer", graph), isServedFromCache: false);
+
+        // Assert
+        Assert.Same(graph.Target, watcher.LastResult);
+    }
+
+    [Theory]
+    [InlineData("RelativeForViewer", false)]
+    [InlineData("RelativeForViewer", true)]
+    [InlineData("ParentForViewer", false)]
+    [InlineData("ParentForViewer", true)]
+    public void WhenAnAncestorAboveARelativePathMoves_ThenThePathIsResolvedAgainForTheViewer(string kind, bool hasSeveralParents)
+    {
+        // Arrange: the graph is at /Child/Child/Child, and with several parents its parent is also held by another subject
+        var graph = CreateGraph();
+        var parent = new TestContainer(Context) { Name = "Parent", Child = graph.Root };
+        var ancestor = new TestContainer(Context) { Name = "Ancestor", Child = parent };
+        RootManager.Root = new TestContainer(Context) { Name = "Top", Child = ancestor };
+        var other = new TestContainerWithItemList(Context) { Items = hasSeveralParents ? [parent] : [] };
+        var watcher = CreateWatcher(CreateResolve(kind, graph), isServedFromCache: false);
+        Assert.Same(graph.Target, watcher.LastResult);
+
+        // Act
+        _viewer.NotReadable.UnionWith([graph.Root, graph.Child]);
+        other.Items = [.. other.Items, ancestor];
+        ((TestContainer)RootManager.Root).Child = null;
+
+        // Assert
+        Assert.Null(watcher.LastResult);
+    }
+
     [Fact]
     public void WhenTheRootIsAssignedAndTheStructureChangesElsewhere_ThenGetPathOfTheRootIsComputedAgain()
     {
@@ -187,9 +258,14 @@ public class SubjectPathResolverDerivedTests : SubjectPathResolverTestBase
         "Absolute" => () => Resolver.ResolveSubject("/Child/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted),
         "Relative" => () => Resolver.ResolveSubject("./Child", PathStyle.Canonical, graph.Child, FixedPermissions.Unrestricted),
         "Parent" => () => Resolver.ResolveSubject("../Child/Child", PathStyle.Canonical, graph.Start, FixedPermissions.Unrestricted),
+        "AbsoluteForViewer" => () => Resolver.ResolveSubject("/Child/Child", PathStyle.Canonical, relativeTo: null, _viewer),
+        "RelativeForViewer" => () => Resolver.ResolveSubject("./Child", PathStyle.Canonical, graph.Child, _viewer),
+        "ParentForViewer" => () => Resolver.ResolveSubject("../Child/Child", PathStyle.Canonical, graph.Start, _viewer),
         "Path" => () => Resolver.GetPath(graph.Target, PathStyle.Canonical),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
+
+    private void ChangeElsewhere() => _ = new TestContainerWithItemList(Context) { Items = [new TestContainer(Context)] };
 
     // The first evaluation caches an absolute path or the paths of a subject with its route, so that the second one is
     // served from the cache.

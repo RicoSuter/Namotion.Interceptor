@@ -31,6 +31,9 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
     /// <summary>The character between the segments of a path, in both <see cref="PathStyle"/> values.</summary>
     public const char Separator = '/';
 
+    // Also ends the walk in a cycle of parents.
+    private const int MaximumRecordedAncestors = 64;
+
     private readonly IInterceptorSubjectContext _context;
     private readonly Func<IInterceptorSubject?> _getRoot;
     private ISubjectRegistry? _registry;
@@ -166,12 +169,16 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
 
             foreach (var member in cached.Members)
             {
-                if (!permissions.CanRead(member))
+                if (!CanRead(member, permissions, recorder))
                     return null;
             }
 
             return cached.Subject;
         }
+
+        // Whether a viewer reaches the start of a relative path is decided by its ancestors, which are not on the route.
+        if (relativeTo is not null && permissions is not FixedPermissions && ReferenceEquals(recorder, _derivedRouteRecorder))
+            RecordAncestors(relativeTo);
 
         // Explicit relative: ./...
         if (path.StartsWith("./"))
@@ -213,14 +220,14 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
                 if (parents.Length != 1)
                     return null;
 
-                if (!permissions.CanRead(parents[0].Property))
+                if (!CanRead(parents[0].Property, permissions, recorder))
                     return null;
 
                 current = parents[0].Property.Subject;
             }
 
             // The members below are checked on the way down, which shows each subject they lead to only when this one is shown.
-            if (!permissions.CanRead(current))
+            if (!permissions.CanRead(current) && !(DependOnVersionWhenRefused(recorder) && permissions.CanRead(current)))
                 return null;
 
             if (string.IsNullOrEmpty(remaining))
@@ -495,7 +502,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
                         var childSubject = SubjectPathResolverExtensions.FindChildByIndex(childrenProperty, childrenValue, segment);
                         if (childSubject is not null)
                         {
-                            if (!ReadThrough(childrenProperty, permissions, members))
+                            if (!ReadThrough(childrenProperty, permissions, members, recorder))
                                 return null;
 
                             current = childSubject;
@@ -513,7 +520,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             if (!property.Reference.Metadata.IsIntercepted)
                 recorder?.MarkUnbounded();
 
-            if (!ReadThrough(property, permissions, members))
+            if (!ReadThrough(property, permissions, members, recorder))
                 return null;
 
             var value = property.GetValue();
@@ -551,10 +558,44 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         return current;
     }
 
-    private static bool ReadThrough(RegisteredSubjectProperty member, IUserPermissions permissions, List<RegisteredSubjectProperty>? members)
+    private static bool ReadThrough(
+        RegisteredSubjectProperty member, IUserPermissions permissions, List<RegisteredSubjectProperty>? members, ISubjectPathRecorder? recorder)
     {
         members?.Add(member);
-        return permissions.CanRead(member);
+        return CanRead(member, permissions, recorder);
+    }
+
+    private static bool CanRead(RegisteredSubjectProperty member, IUserPermissions permissions, ISubjectPathRecorder? recorder) =>
+        permissions.CanRead(member) || (DependOnVersionWhenRefused(recorder) && permissions.CanRead(member));
+
+    // A refusal can end by what is not on the route, such as the policies, so a derived getter that is refused depends on
+    // the version, as a component does. True when the caller has to ask again: a change between the refusal and the read of
+    // the version would compute nothing again.
+    private static bool DependOnVersionWhenRefused(ISubjectPathRecorder? recorder)
+    {
+        if (recorder is not DerivedRouteRecorder)
+            return false;
+
+        recorder.MarkUnbounded();
+        return true;
+    }
+
+    // Asking the registry records the graph state of each subject for the running derived getter. Several parents, each
+    // of which may lead to the root, and a chain too long to follow depend on the version.
+    private void RecordAncestors(IInterceptorSubject subject)
+    {
+        for (var depth = 0; depth < MaximumRecordedAncestors; depth++)
+        {
+            if (Registry?.TryGetRegisteredSubject(subject) is not { Parents: { IsEmpty: false } parents })
+                return;
+
+            if (parents.Length > 1)
+                break;
+
+            subject = parents[0].Property.Subject;
+        }
+
+        _derivedRouteRecorder.MarkUnbounded();
     }
 
     private static IReadOnlyList<string> ComputeCanonicalPaths(

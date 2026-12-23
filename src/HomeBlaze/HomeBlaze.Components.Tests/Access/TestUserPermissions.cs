@@ -44,7 +44,19 @@ public sealed class TestUserPermissions : IUserPermissions
 
     public event Action? Changed;
 
-    public bool CanRead(RegisteredSubjectProperty member) => !CannotRead.Contains(member) && CanRead(member.Parent);
+    /// <summary>Called with the member right after <see cref="CanRead(RegisteredSubjectProperty)"/> refused it, so that a test can change the sets and the graph before the next check.</summary>
+    public Action<RegisteredSubjectProperty>? ReadRefused { get; set; }
+
+    public bool CanRead(RegisteredSubjectProperty member)
+    {
+        var canRead = !CannotRead.Contains(member) && CanRead(member.Parent);
+        if (!canRead)
+        {
+            ReadRefused?.Invoke(member);
+        }
+
+        return canRead;
+    }
 
     public bool CanRead(RegisteredSubject subject) => !NotReadable.Contains(subject.Subject);
 
