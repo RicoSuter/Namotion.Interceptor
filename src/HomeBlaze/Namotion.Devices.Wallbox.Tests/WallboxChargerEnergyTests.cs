@@ -10,7 +10,7 @@ public class WallboxChargerEnergyTests
     [InlineData(194, true)]  // Charging
     [InlineData(0, true)]    // Offline: whether a vehicle is plugged in is unknown
     [InlineData(161, false)] // Ready, without a vehicle
-    public async Task WhenTheFirstPollAfterNewYearShowsTheStatus_ThenTheFormerYearIsReadAgainUnlessNoSessionRuns(int statusId, bool isReadAgain)
+    public async Task WhenTwoPollsAfterNewYearShowTheStatus_ThenTheFormerYearIsReadAgainUnlessNoSessionRuns(int statusId, bool isReadAgain)
     {
         // Arrange
         var timeProvider = new FakeTimeProvider(new DateTimeOffset(2027, 1, 1, 0, 5, 0, TimeSpan.Zero));
@@ -19,14 +19,16 @@ public class WallboxChargerEnergyTests
             () => Task.FromResult("{}"));
         charger.SetSessionsTimeProvider(timeProvider);
         await charger.PollAsync(CancellationToken.None);
-        var sessionReadsAfterNewYear = CountSessionReads(handler);
+        timeProvider.Advance(TimeSpan.FromMinutes(31));
+        await charger.PollAsync(CancellationToken.None);
+        var sessionReadsAfterTheSecondPoll = CountSessionReads(handler);
 
         // Act
         timeProvider.Advance(TimeSpan.FromMinutes(31));
         await charger.PollAsync(CancellationToken.None);
 
         // Assert: the current year is read again, and the former one with it while it is not complete.
-        Assert.Equal(isReadAgain ? 2 : 1, CountSessionReads(handler) - sessionReadsAfterNewYear);
+        Assert.Equal(isReadAgain ? 2 : 1, CountSessionReads(handler) - sessionReadsAfterTheSecondPoll);
     }
 
     [Fact]

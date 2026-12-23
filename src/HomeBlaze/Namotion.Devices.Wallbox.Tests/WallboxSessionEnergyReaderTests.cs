@@ -24,7 +24,8 @@ public class WallboxSessionEnergyReaderTests
     [Fact]
     public async Task WhenTheYearEndsAfterARead_ThenTheFormerYearIsReadAgainOverTheWholeYear()
     {
-        // Arrange: the last read of 2026 is before the session that starts at 23:50.
+        // Arrange: the last read of 2026 is before the session that starts at 23:50. It is the only read after the end of 2025, so 2025 is
+        // not complete yet.
         var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 31, 23, 40, 0, TimeSpan.Zero));
         var ranges = new ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)>();
         var client = CreateClient(ranges, Sessions);
@@ -41,14 +42,15 @@ public class WallboxSessionEnergyReaderTests
         Assert.Equal(
             [
                 (new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 1, 1, 0, 20, 0, TimeSpan.Zero)),
-                (new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero))
+                (new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero)),
+                (new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero))
             ],
             ranges.Skip(readsBeforeNewYear));
         Assert.Equal(3800m, total);
     }
 
     [Fact]
-    public async Task WhenTheFormerYearWasReadAfterItEnded_ThenItIsNotReadAgain()
+    public async Task WhenTheFormerYearWasReadTwiceAfterItEndedWithoutARunningSession_ThenItIsNotReadAgain()
     {
         // Arrange
         var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 31, 23, 40, 0, TimeSpan.Zero));
@@ -59,20 +61,27 @@ public class WallboxSessionEnergyReaderTests
         timeProvider.Advance(TimeSpan.FromMinutes(40));
         await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
         var readsAfterNewYear = ranges.Count;
+        timeProvider.Advance(TimeSpan.FromMinutes(31));
+        await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+        var readsAfterTheSecondRead = ranges.Count;
 
         // Act
         timeProvider.Advance(TimeSpan.FromMinutes(31));
         var total = await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
 
         // Assert
+        var formerYear = (new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero));
         Assert.Equal(
-            [(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 1, 1, 0, 51, 0, TimeSpan.Zero))],
-            ranges.Skip(readsAfterNewYear));
+            [(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 1, 1, 0, 51, 0, TimeSpan.Zero)), formerYear],
+            ranges.Skip(readsAfterNewYear).Take(readsAfterTheSecondRead - readsAfterNewYear));
+        Assert.Equal(
+            [(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 1, 1, 1, 22, 0, TimeSpan.Zero))],
+            ranges.Skip(readsAfterTheSecondRead));
         Assert.Equal(3800m, total);
     }
 
     [Fact]
-    public async Task WhenASessionRunsAcrossNewYear_ThenTheFormerYearIsReadAgainUntilNoSessionRuns()
+    public async Task WhenASessionRunsAcrossNewYear_ThenTheFormerYearIsReadAgainUntilTwoReadsInARowWithoutARunningSession()
     {
         // Arrange: the session that starts at 23:50 runs past midnight, and the cloud lists it only once it finished.
         var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 31, 23, 40, 0, TimeSpan.Zero));
@@ -94,18 +103,58 @@ public class WallboxSessionEnergyReaderTests
         var totalAfterSession = await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
 
         timeProvider.Advance(TimeSpan.FromMinutes(31));
+        var totalAtTheSecondReadWithoutASession = await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+
+        timeProvider.Advance(TimeSpan.FromMinutes(31));
         var total = await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
 
-        // Assert
+        // Assert: the single read before New Year left 2025 incomplete, so the first read after it reads 2025 once more.
         var formerYear = (new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var yearBefore = (new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
         var currentYearStart = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        Assert.Equal((3000m, 3000m, 3500m, 3500m), (totalAfterNewYear, totalWhileRunning, totalAfterSession, total));
+        Assert.Equal(
+            (3000m, 3000m, 3500m, 3500m, 3500m),
+            (totalAfterNewYear, totalWhileRunning, totalAfterSession, totalAtTheSecondReadWithoutASession, total));
         Assert.Equal(
             [
-                (currentYearStart, currentYearStart.AddMinutes(20)), formerYear,
+                (currentYearStart, currentYearStart.AddMinutes(20)), formerYear, yearBefore,
                 (currentYearStart, currentYearStart.AddMinutes(51)), formerYear,
                 (currentYearStart, currentYearStart.AddMinutes(82)), formerYear,
-                (currentYearStart, currentYearStart.AddMinutes(113))
+                (currentYearStart, currentYearStart.AddMinutes(113)), formerYear,
+                (currentYearStart, currentYearStart.AddMinutes(144))
+            ],
+            ranges.Skip(readsBeforeNewYear));
+    }
+
+    [Fact]
+    public async Task WhenASessionRunsAgainAfterTheFirstReadAfterNewYear_ThenTheFormerYearIsCompleteOnlyAfterTwoFurtherReadsWithoutOne()
+    {
+        // Arrange
+        var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 31, 23, 40, 0, TimeSpan.Zero));
+        var ranges = new ConcurrentQueue<(DateTimeOffset Start, DateTimeOffset End)>();
+        var client = CreateClient(ranges, Sessions.Take(3));
+        var reader = new WallboxSessionEnergyReader(timeProvider);
+        await reader.ReadAsync(client, Configuration, hasRunningSession: false, CancellationToken.None);
+        var readsBeforeNewYear = ranges.Count;
+
+        // Act: no session runs at the first read after New Year, then a vehicle is plugged in again, and unplugged before the third read.
+        foreach (var hasRunningSession in new[] { false, true, false, false, false })
+        {
+            timeProvider.Advance(TimeSpan.FromMinutes(31));
+            await reader.ReadAsync(client, Configuration, hasRunningSession, CancellationToken.None);
+        }
+
+        // Assert: the single read before New Year left 2025 incomplete, so the first read after it reads 2025 once more.
+        var formerYear = (new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var yearBefore = (new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var currentYearStart = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        Assert.Equal(
+            [
+                (currentYearStart, currentYearStart.AddMinutes(11)), formerYear, yearBefore,
+                (currentYearStart, currentYearStart.AddMinutes(42)), formerYear,
+                (currentYearStart, currentYearStart.AddMinutes(73)), formerYear,
+                (currentYearStart, currentYearStart.AddMinutes(104)), formerYear,
+                (currentYearStart, currentYearStart.AddMinutes(135))
             ],
             ranges.Skip(readsBeforeNewYear));
     }
