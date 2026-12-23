@@ -15,8 +15,9 @@ namespace HomeBlaze.Virtual.Tests.Testing;
 /// <summary>A subject graph with a root of named children, the registry, parents, lifecycle, property attributes and path resolution.</summary>
 internal sealed class VirtualTestGraph
 {
-    public VirtualTestGraph()
+    public VirtualTestGraph(bool isRootLoaded = true)
     {
+        IsRootLoaded = isRootLoaded;
         Context = InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()
             .WithRegistry()
@@ -24,15 +25,18 @@ internal sealed class VirtualTestGraph
             .WithLifecycle()
             .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer(), handler => handler is PropertyAttributeInitializer);
         Root = new TestRoot(Context);
-        Resolver = new SubjectPathResolver(Context, () => Root);
+        Resolver = new SubjectPathResolver(Context, () => IsRootLoaded ? Root : null);
         Context.AddService(Resolver);
-        Authorization = new AuthorizationService(Context, () => Root);
+        Authorization = new AuthorizationService(Context, () => IsRootLoaded ? Root : null);
         Permissions = UnattendedReadPermissions.For(Authorization);
     }
 
     public IInterceptorSubjectContext Context { get; }
 
     public TestRoot Root { get; }
+
+    /// <summary>Whether path resolution and authorization have the root; without it every policy denies everything.</summary>
+    public bool IsRootLoaded { get; set; }
 
     public SubjectPathResolver Resolver { get; }
 

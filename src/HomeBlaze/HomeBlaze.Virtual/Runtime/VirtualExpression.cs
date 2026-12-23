@@ -78,7 +78,20 @@ public static class VirtualExpression
         {
             // Sources are read as trusted configuration, under the system rules of non-human principals.
             var subject = separator < 0 ? scope : resolver.ResolveSubject(path[..(separator + 1)], PathStyle.Canonical, scope, permissions);
-            return subject?.TryGetRegisteredSubject()?.TryGetProperty(name) is { } property && property.IsDisplayable() && permissions.CanRead(property) ? property : null;
+            if (subject?.TryGetRegisteredSubject()?.TryGetProperty(name) is not { } property || !property.IsDisplayable())
+            {
+                return null;
+            }
+
+            if (permissions.CanRead(property))
+            {
+                return property;
+            }
+
+            // As the resolver does: the getter of a virtual property that is refused depends on the version of the paths,
+            // and asks again after it read the version, so that it misses no change in between.
+            _ = resolver.PathsVersion;
+            return permissions.CanRead(property) ? property : null;
         }
         catch (Exception)
         {
