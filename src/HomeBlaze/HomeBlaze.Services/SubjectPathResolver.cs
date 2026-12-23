@@ -60,7 +60,8 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
     /// Resolves the current graph root. A delegate rather than the RootManager itself, because
     /// RootManager needs this resolver registered in the context before it loads the graph, and taking
     /// RootManager here would make that a constructor cycle. Nothing is read from it until a path is
-    /// actually resolved.
+    /// actually resolved. It returns null until the root is set and the same subject from then on: a change of the root
+    /// alone changes no cached path, which follows only the next structure change.
     /// </param>
     public SubjectPathResolver(IInterceptorSubjectContext context, Func<IInterceptorSubject?> getRoot)
     {
@@ -546,7 +547,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             return Array.Empty<string>();
         }
 
-        // Every parent gives a path, so a gained parent may give the shortest one.
+        // Every parent may give a path, so a gained parent may give the shortest one.
         var parents = registered.Parents;
         recorder?.AddParentStep(subject, parents);
         if (parents.Length == 0)
