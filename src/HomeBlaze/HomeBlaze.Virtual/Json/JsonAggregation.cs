@@ -19,8 +19,8 @@ internal static class JsonAggregation
         {
             VirtualAggregate.Count => JsonValueConverter.TryConvert(Count(selection), dataType, out value, out error),
             VirtualAggregate.Sum => TrySum(selection, dataType, out value, out error),
-            VirtualAggregate.Min => TryTakeExtreme(selection, takeLargest: false, dataType, out value, out error),
-            VirtualAggregate.Max => TryTakeExtreme(selection, takeLargest: true, dataType, out value, out error),
+            VirtualAggregate.Minimum => TryTakeExtreme(selection, takeLargest: false, dataType, out value, out error),
+            VirtualAggregate.Maximum => TryTakeExtreme(selection, takeLargest: true, dataType, out value, out error),
             VirtualAggregate.First => TryTakeFirst(selection, dataType, out value, out error),
             _ => throw new ArgumentOutOfRangeException(nameof(aggregate), aggregate, null)
         };

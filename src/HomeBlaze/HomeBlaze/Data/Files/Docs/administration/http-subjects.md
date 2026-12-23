@@ -38,7 +38,7 @@ An HTTP subject is configured in a JSON file, there is no editor for it yet. Cre
     "HighestPower": {
       "json": "$.downstream.channels[*].power",
       "source": "downstream",
-      "aggregate": "Max",
+      "aggregate": "Maximum",
       "dataType": "Number",
       "state": { "title": "Highest power" }
     },
@@ -74,7 +74,7 @@ A query is written in JSONPath, a subset of [RFC 9535](https://www.rfc-editor.or
 | A field | `$.channels[0].power` | |
 | The number of items | `$.channels[*]` | `Count` |
 | The number of items that match | `$.channels[?@.lockStatus == true]` | `Count` |
-| The highest value | `$.channels[*].power` | `Max` |
+| The highest value | `$.channels[*].power` | `Maximum` |
 | The sum | `$.channels[*].power` | `Sum` |
 | One item by its key | `$.channels[?@.channelId == 3].power` | `First` |
 | Events with a text | `$.eventlog[?search(@.message, 'T3 time-out')]` | `Count` |
@@ -102,10 +102,10 @@ Without `aggregate`, a query has to select at most one value. No value gives no 
 |---|---|
 | `Count` | The number of values; 0 when there are none. Needs the data type `Number` |
 | `Sum` | The sum of the numbers; 0 when there are none |
-| `Min`, `Max` | The smallest or largest number; no value when there are none |
+| `Minimum`, `Maximum` | The smallest or largest number; no value when there are none |
 | `First` | The first value in the order of the answer; no value when there is none |
 
-`Sum`, `Min` and `Max` accept numbers only; other values, also text that holds a number, are an error of the entry. As their result is a number, they cannot have the data type `DateTime`, which is reported when the configuration is checked. `aggregate` needs a query with a wildcard or a filter.
+`Sum`, `Minimum` and `Maximum` accept numbers only; other values, also text that holds a number, are an error of the entry. As their result is a number, they cannot have the data type `DateTime`, which is reported when the configuration is checked. `aggregate` needs a query with a wildcard or a filter.
 
 **A missing array is not an empty one.** When the value that the first wildcard or filter applies to is missing, `null` or neither an array nor an object, the entry has no value, so a device that stops sending a list does not record 0. An empty array gives a `Count` and `Sum` of 0. Items that lack the queried field are skipped, so `$.channels[*].power` with `Sum` gives 0 when no item has a `power`. This differs from RFC 9535, which does not tell a missing array from an empty one.
 

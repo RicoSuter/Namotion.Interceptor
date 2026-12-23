@@ -29,13 +29,13 @@ public class JsonQueryTests
     [InlineData("$.channels[*].snr", VirtualAggregate.Sum, "40.5")]
     [InlineData("$.empty[*]", VirtualAggregate.Sum, "0")]
     [InlineData("$.missing[*]", VirtualAggregate.Sum, null)]
-    [InlineData("$.channels[*].id", VirtualAggregate.Min, "1")]
-    [InlineData("$.channels[*].id", VirtualAggregate.Max, "7")]
-    [InlineData("$.channels[*].snr", VirtualAggregate.Max, "40.5")]
-    [InlineData("$.empty[*]", VirtualAggregate.Min, null)]
-    [InlineData("$.empty[*]", VirtualAggregate.Max, null)]
-    [InlineData("$.missing[*]", VirtualAggregate.Min, null)]
-    [InlineData("$.missing[*]", VirtualAggregate.Max, null)]
+    [InlineData("$.channels[*].id", VirtualAggregate.Minimum, "1")]
+    [InlineData("$.channels[*].id", VirtualAggregate.Maximum, "7")]
+    [InlineData("$.channels[*].snr", VirtualAggregate.Maximum, "40.5")]
+    [InlineData("$.empty[*]", VirtualAggregate.Minimum, null)]
+    [InlineData("$.empty[*]", VirtualAggregate.Maximum, null)]
+    [InlineData("$.missing[*]", VirtualAggregate.Minimum, null)]
+    [InlineData("$.missing[*]", VirtualAggregate.Maximum, null)]
     [InlineData("$.channels[?@.type == 'sc_qam'].id", VirtualAggregate.First, "3")]
     [InlineData("$.channels[*].snr", VirtualAggregate.First, "40.5")]
     [InlineData("$.empty[*]", VirtualAggregate.First, null)]
@@ -54,10 +54,10 @@ public class JsonQueryTests
     [Theory]
     [InlineData("$.channels[*].id", null, VirtualDataType.Number, "The query finds 3 values; set aggregate to combine them.")]
     [InlineData("$.channels[*].type", VirtualAggregate.Sum, VirtualDataType.Number, "text")]
-    [InlineData("$.channels[*].type", VirtualAggregate.Min, VirtualDataType.Number, "text")]
-    [InlineData("$.channels[*].lock", VirtualAggregate.Max, VirtualDataType.Number, "true or false")]
+    [InlineData("$.channels[*].type", VirtualAggregate.Minimum, VirtualDataType.Number, "text")]
+    [InlineData("$.channels[*].lock", VirtualAggregate.Maximum, VirtualDataType.Number, "true or false")]
     [InlineData("$.channels[*]", VirtualAggregate.Sum, VirtualDataType.Number, "an object")]
-    [InlineData("$.*", VirtualAggregate.Max, VirtualDataType.Number, "an array")]
+    [InlineData("$.*", VirtualAggregate.Maximum, VirtualDataType.Number, "an array")]
     [InlineData("$.channels[*]", VirtualAggregate.First, VirtualDataType.Number, "an object")]
     [InlineData("$.channels[*].type", VirtualAggregate.First, VirtualDataType.Number, "not a number")]
     [InlineData("$.channels[*].id", VirtualAggregate.Sum, VirtualDataType.DateTime, "not a date and time")]
@@ -77,8 +77,8 @@ public class JsonQueryTests
     [Theory]
     [InlineData("""{"a":["1"]}""", VirtualAggregate.Sum)]
     [InlineData("""{"a":[1e400]}""", VirtualAggregate.Sum)]
-    [InlineData("""{"a":[1,1e400]}""", VirtualAggregate.Max)]
-    [InlineData("""{"a":[1e400,1]}""", VirtualAggregate.Min)]
+    [InlineData("""{"a":[1,1e400]}""", VirtualAggregate.Maximum)]
+    [InlineData("""{"a":[1e400,1]}""", VirtualAggregate.Minimum)]
     [InlineData("""{"a":[1e400]}""", VirtualAggregate.First)]
     public void WhenAnAggregatedValueIsNotAUsableNumber_ThenTheEntryHasAnError(string json, VirtualAggregate aggregate)
     {
@@ -118,7 +118,7 @@ public class JsonQueryTests
     public static TheoryData<string, VirtualAggregate, VirtualDataType, object> ConvertedAggregates() => new()
     {
         { "$.channels[*].id", VirtualAggregate.Sum, VirtualDataType.Text, "11" },
-        { "$.channels[*].snr", VirtualAggregate.Max, VirtualDataType.Text, "40.5" },
+        { "$.channels[*].snr", VirtualAggregate.Maximum, VirtualDataType.Text, "40.5" },
         { "$.channels[*].type", VirtualAggregate.First, VirtualDataType.Text, "sc_qam" },
         { "$.channels[*].id", VirtualAggregate.Sum, VirtualDataType.Duration, TimeSpan.FromSeconds(11) },
         { "$.empty[*]", VirtualAggregate.Sum, VirtualDataType.Boolean, false },
@@ -144,7 +144,7 @@ public class JsonQueryTests
     public void WhenAnAggregateHasASingularQuery_ThenParsingFails(string text)
     {
         // Act
-        var success = JsonQuery.TryParse(text, VirtualAggregate.Max, out var query, out var error);
+        var success = JsonQuery.TryParse(text, VirtualAggregate.Maximum, out var query, out var error);
 
         // Assert
         Assert.False(success);
