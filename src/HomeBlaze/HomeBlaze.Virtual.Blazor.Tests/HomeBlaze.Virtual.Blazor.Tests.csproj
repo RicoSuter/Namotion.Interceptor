@@ -26,6 +26,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\HomeBlaze.Components.Tests\Access\TestUserPermissions.cs" Link="Access\TestUserPermissions.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\HomeBlaze.Virtual.Blazor\HomeBlaze.Virtual.Blazor.csproj" />
         <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
         <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

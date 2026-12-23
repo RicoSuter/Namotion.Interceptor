@@ -1,9 +1,11 @@
 using AngleSharp.Dom;
 using Bunit;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Inputs;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.AspNetCore.Components;
@@ -47,6 +49,7 @@ internal sealed class EditorTestContext : IAsyncDisposable
         Authorization = new AuthorizationService(graphContext, () => Meter);
         _context.Services.AddSingleton(Resolver);
         _context.Services.AddSingleton(Authorization);
+        _context.Services.AddSingleton<IUserPermissions>(Permissions);
         _popovers = _context.Render<MudPopoverProvider>();
     }
 
@@ -55,6 +58,8 @@ internal sealed class EditorTestContext : IAsyncDisposable
     public AuthorizationService Authorization { get; }
 
     public TestMeter Meter { get; }
+
+    public TestUserPermissions Permissions { get; } = new();
 
     public IRenderedComponent<TComponent> Render<TComponent>(IInterceptorSubject subject)
         where TComponent : IComponent, ISubjectEditComponent =>

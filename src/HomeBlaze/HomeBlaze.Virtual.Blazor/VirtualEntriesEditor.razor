@@ -551,7 +551,7 @@
             return null;
         }
 
-        var property = VirtualExpression.ResolveProperty(PathResolver, entry.GetPath(), Subject, UnattendedReadPermissions.For(AuthorizationService));
+        var property = VirtualExpression.ResolveProperty(PathResolver, entry.GetPath(), Subject, ReadPermissions);
         return property is null ? null : ExpressionDisplay.ToText(ExpressionValue.FromProperty(property, property.GetValue()), TimeZone);
     }
 
@@ -563,13 +563,16 @@
         return owner is null || Subject is null ? Subject : PathResolver.ResolveSubject(owner.GetPath(), PathStyle.Canonical, Subject, FixedPermissions.Unrestricted);
     }
 
+    // What the subject itself reads with, not the viewer.
+    private UnattendedReadPermissions ReadPermissions => UnattendedReadPermissions.For(AuthorizationService);
+
     // A value property only: a non-null predicate also makes the picker list operations, queries and attributes.
     private bool CanSelectExpressionSource(RegisteredSubjectProperty property) =>
         !property.IsAttribute && property.Type != typeof(MethodMetadata) &&
-        property.IsDisplayable() && UnattendedReadPermissions.For(AuthorizationService).CanRead(property);
+        property.IsDisplayable() && ReadPermissions.CanRead(property);
 
     private bool CanSelectBinding(RegisteredSubjectProperty property) =>
-        VirtualExpression.CanBind(property) && UnattendedReadPermissions.For(AuthorizationService).CanRead(property);
+        VirtualExpression.CanBind(property) && ReadPermissions.CanRead(property);
 
     private RegisteredSubjectProperty? ResolveTarget(VirtualEntryDraft entry)
     {
@@ -580,7 +583,7 @@
 
         // An absolute path resolves from the root whatever the scope is.
         var scope = entry.Path.StartsWith(SubjectPathResolver.Separator) ? Subject : ResolveScope(entry);
-        return scope is null ? null : VirtualExpression.ResolveProperty(PathResolver, entry.Path, scope, UnattendedReadPermissions.For(AuthorizationService));
+        return scope is null ? null : VirtualExpression.ResolveProperty(PathResolver, entry.Path, scope, ReadPermissions);
     }
 
     private static string GetTargetText(RegisteredSubjectProperty target)
@@ -605,7 +608,7 @@
             return null;
         }
 
-        Func<ExpressionValue> evaluate = () => VirtualExpression.Evaluate(expression, PathResolver, scope, UnattendedReadPermissions.For(AuthorizationService));
+        Func<ExpressionValue> evaluate = () => VirtualExpression.Evaluate(expression, PathResolver, scope, ReadPermissions);
         return () => ExpressionDisplay.ToPreview(evaluate, TimeZone);
     }
 
