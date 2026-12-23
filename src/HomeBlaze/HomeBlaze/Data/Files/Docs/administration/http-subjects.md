@@ -7,18 +7,26 @@ navTitle: HTTP Subjects
 
 An HTTP subject reads JSON from one or more URLs and turns it into properties and nested subjects. Use one for a local device or service that answers JSON over HTTP but has no HomeBlaze library, such as a cable modem, a heat pump gateway or a small sensor. The properties can be recorded in history, shown on pages and used by automations like any other state.
 
-An HTTP subject has the same entries as a [virtual subject](virtual-subjects.md): expressions, bindings and nested subjects. It adds one more kind, a **JSON** entry, which takes its value from the answer of a URL. The names, data types, state and attributes are described on [Virtual Subjects](virtual-subjects.md), so this page covers only what is new.
+It has the entries of a [virtual subject](virtual-subjects.md), expressions, bindings and nested subjects, whose names, data types, state and attributes are described there. This page covers what it adds: **JSON** entries, which take their value from the answer of a URL, and [dictionaries](#dictionaries).
 
 ## Quick start
 
-Create a subject of the type **HTTP subject**. A new subject is set up in the create dialog and finished with **Create**; an existing one opens in the same editor with the pencil on the subject panel in the Browser and is finished with **Save**. The editor is the one of [virtual subjects](virtual-subjects.md#the-editor), with a **Sources** tab for the URLs. A source with an issue is marked in the list, and the issue shows under the field it is about, such as the URL.
+Create a subject of the type **HTTP subject**. A new subject is set up in the create dialog and finished with **Create**; an existing one opens in the same editor with the pencil on the subject panel in the Browser and is finished with **Save**.
 
-1. On the **Sources** tab, add a source with **Source** below the list. Give it a name such as `downstream` and the URL of the device.
-2. Select **Fetch** below the URL. The editor reads the URL once and shows the answer. The raw answer shows only here, on the **Sources** tab.
-3. On the **Properties** tab, select the subject at the top of the tree and add a property. Choose **JSON**, pick the source, enter a [query](#queries) such as `$.downstream.channels[*]`, choose the aggregate `Count` and the data type. The line below the data type shows the value that the query gives for the fetched answer. Before the source has been fetched, it shows **Fetch** in place of the value, and after a fetch a button to fetch again. A fetch on either tab serves both, and a failed fetch shows its error on that line.
+1. On the **Sources** tab, add a source with **Source** below the list, with a name such as `downstream` and the URL of the device.
+2. Select **Fetch** below the URL to read it once and see the answer.
+3. On the **Properties** tab, select the subject at the top of the tree and add a property. Choose **JSON**, pick the source, enter a [query](#queries) such as `$.downstream.channels[*]`, and choose the aggregate `Count` and the data type. The line below shows the value.
 4. Select **Create**, or **Save** for an existing subject.
 
 The values show as soon as the first answer has arrived. Until then the status is **Starting**.
+
+## The editor
+
+The editor is the one of [virtual subjects](virtual-subjects.md#the-editor), with these additions:
+
+- **Sources tab.** The list of the sources, and the name, interval and URL of the selected one. A source with a problem is marked in the list, and the problem shows under its field, such as the URL. The raw answer that **Fetch** reads shows only here.
+- **The value line** below the data type of a JSON entry shows the value that the query gives for the fetched answer. Before the source has been fetched it shows **Fetch** in place of the value, and after a fetch a button to fetch again. A fetch on either tab serves both, and a failed fetch shows its error on that line.
+- **Dictionaries.** **Dictionary** adds a dictionary to the selected subject, and **Property** with the dictionary or one of its entries selected adds an item entry. After a fetch, the line below the fields of the dictionary shows how many items it finds, the keys of the first ten in the order of the answer and how many it skips, and each item entry shows its value for the first item with a usable key.
 
 ## The configuration
 
@@ -72,7 +80,9 @@ An HTTP subject is stored as a JSON file, such as `Files/Modem.json` in the [dat
 | `aggregate` | Optional. Combines the values that the query selects; see [Aggregate](#aggregate) |
 | `dataType` | Required. See [Values](#values) |
 
-A JSON entry can be a property or a nested property of a nested subject, but not an attribute. A virtual subject cannot have JSON entries, and the editor and the status say so. A change of `sources` or `properties` creates the subject again, so its values are empty until the next answer. A source without entries is read too, so that its status shows.
+- A JSON entry can be a property or a nested property of a nested subject, but not an attribute. A virtual subject cannot have JSON entries, and the editor and the status say so.
+- A change of `sources` or `properties` creates the subject again, so its values are empty until the next answer.
+- A source without entries is read too, so that its status shows.
 
 ## Queries
 
@@ -97,11 +107,9 @@ A query is written in JSONPath, a subset of [RFC 9535](https://www.rfc-editor.or
 - A filter `[?...]`: one term, or several joined with `&&`. A term is a `search()` call or a comparison (`==`, `!=`, `<`, `<=`, `>`, `>=`) between an `@` path and a text, a number, `true`, `false` or `null`. An `@` path starts at the item and uses names and indexes only.
 - `search(@.field, 'pattern')`: true when the field is text that contains a match of the pattern. The pattern is a text in quotes. Keep it to plain characters, `.`, character classes, `*`, `+`, `?` and alternation with `|`.
 
-Everything else is rejected when the configuration is checked, with a message that names the position in the query, such as `..`, slices, unions, negative indexes, other functions such as `length()` or `match()`, `$` inside a filter, `||`, `!`, parentheses, comparing two `@` paths and a filter that only tests whether a field exists.
+Everything else is rejected when the configuration is checked, with a message naming the position in the query, such as `..`, slices, unions, negative indexes, other functions such as `length()` or `match()`, `$` inside a filter, `||`, `!`, parentheses, comparing two `@` paths and a filter that only tests whether a field exists.
 
-As in the RFC, values of different types are not equal, so `"3"` does not equal `3`, and `@.name != null` is also true when an item has no `name`.
-
-JSONPath has no arithmetic. To scale or combine values, add an expression entry that reads the JSON entry, such as `./HighestPower * 1000`.
+As in the RFC, values of different types are not equal, so `"3"` does not equal `3`, and `@.name != null` is also true when an item has no `name`. JSONPath has no arithmetic: to scale or combine values, add an expression entry that reads the JSON entry, such as `./HighestPower * 1000`.
 
 ### Aggregate
 
@@ -150,19 +158,15 @@ A dictionary turns the items of a JSON array into one nested subject each, keyed
 | `key` | A query on an item that selects one text or number, such as `$.channelId`, where `$` is the item. A number becomes its invariant text, `1` and not `1.0` |
 | `items` | The entries of every item, at least one: JSON entries without `source`, whose query reads the item, and expressions, where `./` is the subject of the item and `../` the subject that holds the dictionary |
 
-When a dictionary is configured wrong, the status says why.
-
-The values of an item have paths such as `Downstream/Channels[1]/Snr`, which always means the item with the key 1, so its history stays with it.
+The values of an item have paths such as `Downstream/Channels[1]/Snr`, which always means the item with the key 1, so its history stays with it. When a dictionary is configured wrong, the status says why. See [the editor](#the-editor) to add one.
 
 - **Each answer sets the items.** A new key adds a subject, a missing key removes it, and the others stay with their history.
 - **The items are ordered by key**, whatever order the answer has: keys that are numbers by their value (1, 2, 10), then the other keys ordinally.
 - **An item is skipped** when its key is missing, is not text or a number, is a number too large to be exact, or has other characters than letters, digits, `_`, `-`, `.` and `:` (or is empty, `.` or `..`), when an earlier item has the same key, and after 500 items with a usable key. The status counts them, such as `Downstream/Channels: 2 items without a usable key`.
 - **A missing array is not an empty one.** A failed read keeps the items and empties their values. So does an answer in which the first wildcard or filter of the query finds no array or object, and the status says why: `Downstream/Channels: The query finds no array.` An empty array removes all items.
 - **An error of an item entry is shown once** for all items, such as `Downstream/Channels[*]/Snr: The text is not a number. ... (2 items)`.
-
-Dictionaries are allowed in HTTP subjects only, also in their nested subjects. A dictionary has no `aggregate`, data type, state or attributes, but an item entry can have an `aggregate`. The `items` have no bindings, nested subjects or dictionaries. A dictionary is read-only like a JSON entry: only the answers of its source set its items.
-
-In the editor, **Dictionary** adds a dictionary to the selected subject, and **Property** with the dictionary or one of its entries selected adds an item entry. After a fetch, the line below the fields of the dictionary shows how many items it finds, the keys of the first ten in the order of the answer and how many it skips, and each item entry shows its value for the first item with a usable key.
+- **Dictionaries are allowed in HTTP subjects only**, also in their nested subjects. A dictionary has no `aggregate`, data type, state or attributes, but an item entry can have an `aggregate`. The `items` have no bindings, nested subjects or dictionaries.
+- **A dictionary is read-only** like a JSON entry: only the answers of its source set its items.
 
 ## Values
 
@@ -217,10 +221,10 @@ A read fails when there is no answer, the server does not answer with a success 
 
 ## Security
 
-HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads only the URLs that you configure, but keep these points in mind:
+HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads only the URLs that you configure, but:
 
 - **The Fetch button reads any address that the server can reach**, and shows the answer to whoever can edit the subject. Do not give the right to edit subjects to someone who should not see what the server sees on your network.
-- **A URL, and a token in it, is stored and shown as plain text** in the configuration file, in the editor and wherever the configuration of the subject is shown, so anyone who can read the configuration sees it. Use a URL with a token only when everyone who can read the configuration may see the token.
+- **A URL, and a token in it, is stored and shown as plain text** in the configuration file, in the editor and wherever the configuration of the subject is shown. Use a URL with a token only when everyone who can read the configuration may see the token.
 - **URLs never appear in messages and logs.** They name the source instead, so that a token in a URL does not leak through the status or the log.
 
 ## Limitations
