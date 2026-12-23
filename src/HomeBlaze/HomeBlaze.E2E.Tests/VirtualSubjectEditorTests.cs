@@ -35,16 +35,11 @@ public class VirtualSubjectEditorTests
         var name = $"Virtual{Guid.NewGuid():N}";
         var expression = $"/{motor.Name}/TargetSpeed * 2";
         var page = await _fixture.CreatePageAsync();
-        await page.GotoAsync($"{_fixture.ServerAddress}browser");
-        await page.WaitUntilInteractiveAsync();
         try
         {
             // Act
-            await page.Locator("#scrollContainer button:has-text('Create')").First.ClickAsync();
-            await SubjectSetupDialogTests.PickTypeAsync(page, "virtualsubject");
-            await page.GetByTestId("create-name-input").FillAsync(name);
-            var dialog = SubjectSetupDialogTests.Dialog(page);
-            await Assertions.Expect(dialog.GetByTestId("virtual-editor")).ToBeVisibleAsync(new() { Timeout = Timeout });
+            var dialog = await SubjectSetupDialogTests.OpenEditorAsync(_fixture, page, "virtualsubject", name);
+            await dialog.GetByTestId("virtual-tab-properties").ClickAsync();
             await dialog.GetByTestId("virtual-add-property").ClickAsync();
 
             // The added entry is selected, so its form shows the suggested name once the click has been handled.
@@ -52,9 +47,7 @@ public class VirtualSubjectEditorTests
             await Assertions.Expect(nameInput).ToHaveValueAsync("Property", new() { Timeout = Timeout });
             await nameInput.FillAsync("Double");
             await dialog.GetByTestId("virtual-expression-text").FillAsync(expression);
-            await Assertions.Expect(SubjectSetupDialogTests.CreateButton(page)).ToBeEnabledAsync(new() { Timeout = Timeout });
-            await SubjectSetupDialogTests.CreateButton(page).ClickAsync();
-            await Assertions.Expect(dialog).Not.ToBeVisibleAsync(new() { Timeout = Timeout });
+            await SubjectSetupDialogTests.CreateAsync(page);
 
             // Assert
             var filePath = _fixture.GetPagePath($"{name}.json");
@@ -100,6 +93,7 @@ public class VirtualSubjectEditorTests
             // Act: a change of the properties cannot be taken in place, so the save creates the subject again.
             await pane.GetByTestId("edit-subject-button").ClickAsync();
             var dialog = page.Locator(".mud-dialog");
+            await dialog.GetByTestId("virtual-tab-properties").ClickAsync();
             await dialog.GetByTestId("virtual-entry-Alpha").ClickAsync();
             var expression = dialog.GetByTestId("virtual-expression-text");
             await Assertions.Expect(expression).ToHaveValueAsync("1", new() { Timeout = Timeout });

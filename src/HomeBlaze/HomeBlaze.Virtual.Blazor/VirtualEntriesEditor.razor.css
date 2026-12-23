@@ -1,0 +1,198 @@
+.virtual-editor {
+    height: calc(100vh - 240px);
+    min-height: 360px;
+    display: flex;
+    flex-direction: column;
+}
+
+/* The button of the problems is as narrow as its icon and count, so that it takes little of the row of the tabs. */
+.virtual-editor ::deep .virtual-tabs .mud-tabs-header .mud-button-root {
+    min-width: 0;
+}
+
+/* The count of the problems of a tab follows its text instead of overlapping its corner, so that the tab makes room for it and the next tab or the edge of the row does not cover it. */
+.virtual-editor ::deep .virtual-tabs .mud-tab-badge .mud-badge-wrapper,
+.virtual-editor ::deep .virtual-tabs .mud-tab-badge .mud-badge {
+    position: static;
+}
+
+/* The header of the selected entry or source: its name, what it is and its Delete button. */
+.virtual-editor ::deep .virtual-detail-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--mud-palette-divider);
+    background-color: var(--mud-palette-surface);
+}
+
+.virtual-editor ::deep .virtual-detail-heading {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* Delete keeps its width next to a long name, which is cut instead. */
+.virtual-editor ::deep .virtual-detail-header > .mud-button-root {
+    flex: none;
+}
+
+/* One line each, so that typing a name never changes the height of the header and moves the fields below it. */
+.virtual-editor ::deep .virtual-detail-heading > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* One line each, cut with an ellipsis, so that typing a long name never wraps its row, moves the fields below the tree or pushes the problem marker out of the box; the title of an entry shows all of it. */
+.virtual-editor ::deep .virtual-list-box .mud-treeview-item-label,
+.virtual-editor ::deep .virtual-list-box .virtual-tree-value {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.virtual-editor ::deep .virtual-list-box .virtual-tree-marker {
+    flex: none;
+}
+
+/* From the md breakpoint of MudBlazor (960px) the list box fills its column above its add buttons and scrolls, and the fields of the details scroll below their header; below it the columns stack, each as high as its content, and the dialog scrolls as a whole. */
+@media (min-width: 960px) {
+    .virtual-editor {
+        overflow: hidden;
+    }
+
+    .virtual-editor ::deep .virtual-tabs {
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .virtual-editor ::deep .virtual-tab-panels {
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .virtual-editor ::deep .virtual-grid {
+        flex: 1 1 0;
+        min-height: 0;
+        flex-wrap: nowrap;
+    }
+
+    .virtual-editor ::deep .virtual-list-column,
+    .virtual-editor ::deep .virtual-detail-column {
+        min-height: 0;
+        min-width: 0;
+        max-height: 100%;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .virtual-editor ::deep .virtual-list-stack {
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .virtual-editor ::deep .virtual-list-box {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow-y: auto;
+    }
+
+    /* The add buttons below the list box stay in view at the bottom of the column. */
+    .virtual-editor ::deep .virtual-list-actions {
+        flex: none;
+    }
+
+    .virtual-editor ::deep .virtual-detail-header {
+        flex: none;
+    }
+
+    /* The top padding keeps the label of the first outlined field, which sits on its border, inside the scroll area. */
+    .virtual-editor ::deep .virtual-detail-body {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow-y: auto;
+        padding-top: 4px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* The fields keep their height, MudBlazor lets an input control grow otherwise, and a last part with the class virtual-detail-fill, such as the answer of a source, takes the rest of the column; the column scrolls only when it is too short for the fields and the smallest height of that part. */
+    .virtual-editor ::deep .virtual-detail-fields {
+        flex: 1 0 auto;
+    }
+
+    .virtual-editor ::deep .virtual-detail-fields > * {
+        flex: 0 0 auto;
+    }
+
+    .virtual-editor ::deep .virtual-detail-fields > .virtual-detail-fill {
+        flex: 1 0 auto;
+    }
+}
+
+@media (max-width: 959.98px) {
+    .virtual-editor {
+        height: auto;
+        min-height: 0;
+    }
+
+    /* Sticks to the top of the dialog content, which scrolls, while the details below it scroll by; above the outlined fields and their labels. The 8px are the top padding of the dialog content of MudBlazor, which the header covers so that no field shows above it, without moving it at rest. */
+    .virtual-editor ::deep .virtual-detail-header {
+        position: sticky;
+        top: -8px;
+        z-index: 3;
+        margin-top: -8px;
+        padding-top: 8px;
+    }
+}
+
+/* Narrower tabs, smaller counts and the problems as an icon only, so that all three tabs and the problems fit next to each other in the dialog on a phone 360px wide; MudTabs shows scroll buttons and hides a tab when they do not. The tabs show the counts, and the label of the button tells assistive technology the number. */
+@media (max-width: 599.98px) {
+    .virtual-editor ::deep .virtual-tabs .mud-tab {
+        padding-left: 4px;
+        padding-right: 4px;
+        letter-spacing: 0;
+    }
+
+    .virtual-editor ::deep .virtual-tabs .mud-tab-badge {
+        margin-left: 4px;
+    }
+
+    .virtual-editor ::deep .virtual-tabs .mud-tab-badge .mud-badge {
+        height: 16px;
+        min-width: 16px;
+        padding: 2px 4px;
+        border-radius: 8px;
+        font-size: 0.6875rem;
+        line-height: 12px;
+    }
+
+    /* Hides the count, a text node next to the icon; the icon sets a font size of its own. */
+    .virtual-editor ::deep .virtual-tabs .mud-tabs-header .mud-button-label {
+        font-size: 0;
+    }
+
+    .virtual-editor ::deep .virtual-tabs .mud-tabs-header .mud-button-icon-start {
+        margin-right: 0;
+    }
+
+    .virtual-editor ::deep .virtual-tabs .mud-tabs-header .mud-button-root {
+        min-width: 32px;
+    }
+}
+
+.virtual-editor ::deep .virtual-add-target {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

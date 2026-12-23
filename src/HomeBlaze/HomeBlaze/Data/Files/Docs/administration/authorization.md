@@ -370,7 +370,7 @@ A few queries return entries of every subject that they cannot filter by the rol
 
 ## System Rules
 
-The system rules are deny rules that apply whatever the roles allow. The kind of principal selects them, and a deny always wins, so no role lifts them. "Unattended or anonymous" means agents, automations, `/mcp` clients and visitors who are not signed in; virtual subjects read under the same rules as automations; "without the setting" means everyone except signed-in people with the setting "Administrator".
+The system rules are deny rules that apply whatever the roles allow. The kind of principal selects them, and a deny always wins, so no role lifts them. "Unattended or anonymous" means agents, automations, `/mcp` clients and visitors who are not signed in; virtual and HTTP subjects read under the same rules as automations; "without the setting" means everyone except signed-in people with the setting "Administrator".
 
 | Deny | Actions | Applies to |
 |------|---------|------------|

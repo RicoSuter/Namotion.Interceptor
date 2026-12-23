@@ -1,5 +1,7 @@
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
+using HomeBlaze.Virtual.Dictionaries;
+using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Validation;
 using Microsoft.Extensions.Logging;
 
@@ -14,4 +16,17 @@ internal sealed record VirtualRuntime(SubjectPathResolver Resolver, IUserPermiss
     /// lifecycle lock.
     /// </summary>
     public List<VirtualPropertyIssue> TakenNames { get; } = [];
+
+    /// <summary>
+    /// The JSON entries in the order of the entries, nested subjects included. The materializer adds an entry once, when it
+    /// creates the property; used under the lifecycle lock.
+    /// </summary>
+    public List<JsonEntry> JsonEntries { get; } = [];
+
+    /// <summary>
+    /// The dictionaries in the order of the entries, nested subjects included. The materializer adds a dictionary once,
+    /// when it creates the property; used under the lifecycle lock. The JSON entries of their children are not in
+    /// <see cref="JsonEntries"/>.
+    /// </summary>
+    public List<JsonDictionary> JsonDictionaries { get; } = [];
 }
