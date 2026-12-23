@@ -196,12 +196,12 @@ public class SubjectPathResolverDerivedTests : SubjectPathResolverTestBase
     [InlineData("ParentForViewer", true)]
     public void WhenAnAncestorAboveARelativePathMoves_ThenThePathIsResolvedAgainForTheViewer(string kind, bool hasSeveralParents)
     {
-        // Arrange: the graph is at /Child/Child/Child, and with several parents its parent is also held by another subject
+        // Arrange: the graph is at /Child/Child/Child, and with several parents the first parent of its parent is a subject outside the root
         var graph = CreateGraph();
         var parent = new TestContainer(Context) { Name = "Parent", Child = graph.Root };
+        var other = new TestContainerWithItemList(Context) { Items = hasSeveralParents ? [parent] : [] };
         var ancestor = new TestContainer(Context) { Name = "Ancestor", Child = parent };
         RootManager.Root = new TestContainer(Context) { Name = "Top", Child = ancestor };
-        var other = new TestContainerWithItemList(Context) { Items = hasSeveralParents ? [parent] : [] };
         var watcher = CreateWatcher(CreateResolve(kind, graph), isServedFromCache: false);
         Assert.Same(graph.Target, watcher.LastResult);
 
