@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
@@ -14,11 +15,11 @@ internal static class RulePaths
 {
     /// <summary>
     /// Gets the path of a member as path patterns match it, such as <c>Devices/Kitchen/Temperature</c>, or null when
-    /// its subject has no path. Of a subject with several paths, the first is given.
+    /// its subject has no path from <paramref name="root"/>. Of a subject with several paths, the first is given.
     /// </summary>
-    public static string? GetMemberPath(RegisteredSubjectProperty member, PathProviderBase pathProvider)
+    public static string? GetMemberPath(RegisteredSubjectProperty member, PathProviderBase pathProvider, IInterceptorSubject? root)
     {
-        if (GetSubjectPath(member.Parent, pathProvider) is not { } subjectPath)
+        if (GetSubjectPath(member.Parent, pathProvider, root) is not { } subjectPath)
         {
             return null;
         }
@@ -42,14 +43,15 @@ internal static class RulePaths
     /// </summary>
     public static string GetPickedPattern(string path, SubjectPathResolver pathResolver, PathProviderBase pathProvider)
     {
+        var root = pathResolver.ResolveSubject("/", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
         var separator = pathProvider.PathSeparator.ToString();
         if (pathResolver.ResolveSubject(path, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted)?.TryGetRegisteredSubject() is { } subject &&
-            GetSubjectPath(subject, pathProvider) is { } subjectPath)
+            GetSubjectPath(subject, pathProvider, root) is { } subjectPath)
         {
             return subjectPath.Length == 0 ? "**" : string.Concat(subjectPath, separator, "**");
         }
 
-        if (ResolveMember(path, pathResolver) is { } member && GetMemberPath(member, pathProvider) is { } memberPath)
+        if (ResolveMember(path, pathResolver) is { } member && GetMemberPath(member, pathProvider, root) is { } memberPath)
         {
             return member.CanContainSubjects ? string.Concat(memberPath, separator, "**") : memberPath;
         }
@@ -99,16 +101,22 @@ internal static class RulePaths
     public static bool IsMarker(RegisteredSubjectProperty member) =>
         member.IsAttribute && member.AttributeMetadata.AttributeName is KnownAttributes.State or KnownAttributes.Configuration;
 
-    // The path as patterns spell it, without a leading separator, empty for a subject without parents, or null when it has none.
-    private static string? GetSubjectPath(RegisteredSubject subject, PathProviderBase pathProvider)
+    // The path from the root as patterns spell it, without a leading separator, empty for the root, or null when it has none.
+    private static string? GetSubjectPath(RegisteredSubject subject, PathProviderBase pathProvider, IInterceptorSubject? root)
     {
-        var parents = subject.Parents;
-        if (parents.Length == 0)
+        if (ReferenceEquals(subject.Subject, root))
         {
             return string.Empty;
         }
 
-        var parent = parents[0];
-        return parent.Property.TryGetPath(pathProvider, rootSubject: null, parent.Index);
+        foreach (var parent in subject.Parents)
+        {
+            if (parent.Property.TryGetPath(pathProvider, root, parent.Index) is { } path)
+            {
+                return path;
+            }
+        }
+
+        return null;
     }
 }

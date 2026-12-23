@@ -280,7 +280,8 @@
         var members = GetMembers(subject, AuthorizationService.PathProvider);
         _subjectDecision = policy.ExplainReadable(subject);
         _subjectText = DescribeSubject(_subjectDecision);
-        _rows = members.Select(member => CreateRow(member, policy, AuthorizationService.PathProvider)).ToList();
+        var root = PathResolver.ResolveSubject("/", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
+        _rows = members.Select(member => CreateRow(member, policy, AuthorizationService.PathProvider, root)).ToList();
         _denyMatches = MatchDenyRules(Role, members);
     }
 
@@ -383,7 +384,7 @@
     }
 
     // Only the actions that apply to the member get a cell, see AuthorizationActions.AppliesTo.
-    private static MemberRow CreateRow(MemberEntry entry, AuthorizationPolicy policy, PathProviderBase pathProvider)
+    private static MemberRow CreateRow(MemberEntry entry, AuthorizationPolicy policy, PathProviderBase pathProvider, IInterceptorSubject? root)
     {
         var (member, name, isMethod) = entry;
         var cells = new Cell?[AuthorizationActions.All.Length];
@@ -402,7 +403,7 @@
             MarkExecuteWithoutRead(cells);
         }
 
-        return new MemberRow(name, RulePaths.GetMemberPath(member, pathProvider), cells);
+        return new MemberRow(name, RulePaths.GetMemberPath(member, pathProvider, root), cells);
     }
 
     // A method that can be executed but not read cannot be used, so its allowed execute cell says why.

@@ -26,12 +26,6 @@ public class SubjectPathResolverBenchmark
     private Node _node = null!;
     private int _index;
 
-    [GlobalSetup(Targets = [nameof(ComponentResolveSubjectFromCache), nameof(ComponentGetPathFromCache)])]
-    public void SetupComponent()
-    {
-        SetupGraph();
-    }
-
     [GlobalSetup(Targets = [nameof(DerivedAbsolutePathFromCache), nameof(DerivedAbsolutePathAfterTargetReplaced)])]
     public void SetupDerivedAbsolutePath()
     {
@@ -60,7 +54,8 @@ public class SubjectPathResolverBenchmark
         _node = new Node(context) { Name = Names[0] };
     }
 
-    private void SetupGraph()
+    [GlobalSetup(Targets = [nameof(ComponentResolveSubjectFromCache), nameof(ComponentGetPathFromCache)])]
+    public void SetupGraph()
     {
         _graph = new PathGraph();
         _device = _graph.GetDevice(35);

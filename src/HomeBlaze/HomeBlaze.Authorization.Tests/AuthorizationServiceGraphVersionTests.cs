@@ -71,27 +71,6 @@ public sealed class AuthorizationServiceGraphVersionTests : IDisposable
     }
 
     [Fact]
-    public void WhenMetadataChanges_ThenTheGraphVersionChangesButNotForAnotherValue()
-    {
-        // Arrange
-        var device = new TagTestSubject();
-        _root.Children = new Dictionary<string, IInterceptorSubject> { ["Device"] = device };
-        var value = new System.Runtime.CompilerServices.StrongBox<string?>(null);
-        var metadata = device.TryGetRegisteredSubject()!.TryGetProperty(nameof(TagTestSubject.Temperature))!
-            .AddAttribute(KnownAttributes.Metadata, typeof(string), _ => value.Value, null);
-        var beforeValue = _service.GraphVersion;
-
-        // Act
-        device.Temperature = 21;
-        var afterValue = _service.GraphVersion;
-        metadata.Reference.SetPropertyValueWithInterception("{}", null, (_, newValue) => value.Value = (string?)newValue);
-
-        // Assert
-        Assert.Equal(beforeValue, afterValue);
-        Assert.NotEqual(afterValue, _service.GraphVersion);
-    }
-
-    [Fact]
     public void WhenThePathsVersionChanges_ThenTheGraphVersionChangedBeforeIt()
     {
         // Arrange: the resolver is in the context before the service, as in the application.

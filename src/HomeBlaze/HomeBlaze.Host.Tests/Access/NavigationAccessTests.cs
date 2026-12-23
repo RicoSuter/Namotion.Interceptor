@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using System.ComponentModel;
+using System.Text.Json;
 using Bunit;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Host.Components.Browser;
@@ -10,6 +12,7 @@ using HomeBlaze.Host.TimeZones;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Clients;
 using HomeBlaze.Services.Components;
+using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Blazor.Tests;
 using HomeBlaze.Storage.Files;
@@ -22,8 +25,10 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Blazor;
+using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Attributes;
 using Namotion.Interceptor.Testing;
+using Namotion.Interceptor.Tracking.Recorder;
 using AuthorizationService = HomeBlaze.Authorization.AuthorizationService;
 
 namespace HomeBlaze.Host.Tests.Access;
@@ -186,22 +191,31 @@ public sealed class NavigationAccessTests : BrowserTestContext
     }
 
     // The viewer reads everything but what is below /Archive, decided from the graph as in the application.
-    private AuthorizationService UseRoleWithoutArchive()
+    private AuthorizationService UseRoleWithoutArchive() => UseRole(new AuthorizationRole
+    {
+        Name = "no-archive",
+        Includes = [BuiltInRoles.ReaderName],
+        Deny = [new PermissionRule { Paths = ["Archive/**"], Actions = [PermissionAction.Read] }]
+    });
+
+    // The viewer reads open.md, and of secret.md only its metadata, so that page is readable once it has metadata.
+    private AuthorizationService UseRoleWithMetadataOfSecret() => UseRole(new AuthorizationRole
+    {
+        Name = "metadata",
+        Allow = [new PermissionRule { Paths = ["Children", "open.md/**", "secret.md/" + KnownAttributes.Metadata], Actions = [PermissionAction.Read] }]
+    });
+
+    private AuthorizationService UseRole(AuthorizationRole role)
     {
         var context = ((IInterceptorSubject)_graph.Storage).Context;
         var service = new AuthorizationService(context, () => _graph.Storage);
-        new Authorization.Authorization(context).ReplaceRoles(
-        [
-            new AuthorizationRole
-            {
-                Name = "no-archive",
-                Includes = [BuiltInRoles.ReaderName],
-                Deny = [new PermissionRule { Paths = ["Archive/**"], Actions = [PermissionAction.Read] }]
-            }
-        ]);
-        Services.AddSingleton<IUserPermissions>(PrincipalPermissions.Create(service, ["no-archive"], PrincipalKind.Person, isAdministrator: false));
+        new Authorization.Authorization(context).ReplaceRoles([role]);
+        Services.AddSingleton<IUserPermissions>(PrincipalPermissions.Create(service, [role.Name], PrincipalKind.Person, isAdministrator: false));
         return service;
     }
+
+    private static void SetMetadata(IInterceptorSubject subject, ImmutableDictionary<string, JsonElement>? values) =>
+        MetadataValues.Set(subject.TryGetRegisteredSubject()!, propertyName: null, values);
 
     [Fact]
     public async Task WhenPagesAreNotReadable_ThenTheMenuShowsNeitherThemNorTheFoldersThatHoldOnlyThem()
@@ -305,6 +319,51 @@ public sealed class NavigationAccessTests : BrowserTestContext
 
         _graph.Storage.Children = new Dictionary<string, IInterceptorSubject> { ["open.md"] = _open, ["secret.md"] = _secret };
         menu.WaitForAssertion(() => Assert.Contains("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void WhenAMemberAddedAtRunTimeMakesAPageReadable_ThenTheMenuOfAnOpenTabFollows()
+    {
+        // Arrange
+        using var service = UseRoleWithMetadataOfSecret();
+        _graph.Storage.Children = new Dictionary<string, IInterceptorSubject> { ["open.md"] = _open, ["secret.md"] = _secret };
+        var menu = RenderMenu();
+        Assert.Contains("open.md", ShownTextAndAttributes(menu), StringComparison.Ordinal);
+        Assert.DoesNotContain("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal);
+
+        // Act
+        SetMetadata(_secret, ImmutableDictionary<string, JsonElement>.Empty);
+
+        // Assert
+        menu.WaitForAssertion(() => Assert.Contains("secret.md", ShownTextAndAttributes(menu), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void WhenMetadataDecidesThatAPageIsShown_ThenItsValueIsNeitherReadNorChangesTheNavigation()
+    {
+        // Arrange
+        using var service = UseRoleWithMetadataOfSecret();
+        SetMetadata(_secret, ImmutableDictionary<string, JsonElement>.Empty);
+        _graph.Storage.Children = new Dictionary<string, IInterceptorSubject> { ["open.md"] = _open, ["secret.md"] = _secret };
+        var navigation = Services.GetRequiredService<ViewerNavigation>();
+        var reads = new List<PropertyReference>();
+        var graphVersion = service.GraphVersion;
+
+        // Act: the first filter decides about every subject, as no answer is remembered yet.
+        NavigationTree tree;
+        using (ReadPropertyRecorder.RecordOnCurrentThread(new RecordingTarget(reads)))
+        {
+            tree = navigation.GetTree(_graph.Storage);
+        }
+
+        SetMetadata(_secret, null);
+
+        // Assert
+        Assert.Equal(["open.md", "secret.md"], tree.Items.Select(node => node.Item.Path.TrimStart('/')).Order());
+        Assert.NotEmpty(reads);
+        Assert.DoesNotContain(reads, read => read.Name.EndsWith(KnownAttributes.Metadata, StringComparison.Ordinal));
+        Assert.Equal(graphVersion, service.GraphVersion);
+        Assert.Same(tree, navigation.GetTree(_graph.Storage));
     }
 
     [Fact]
@@ -416,5 +475,10 @@ public sealed class NavigationAccessTests : BrowserTestContext
         // Assert
         Assert.Same(node, folder.Instance.Node);
         Assert.Equal(renderCount, folder.RenderCount);
+    }
+
+    private sealed class RecordingTarget(List<PropertyReference> reads) : IReadPropertyRecorderTarget
+    {
+        public void OnRead(PropertyReference property) => reads.Add(property);
     }
 }
