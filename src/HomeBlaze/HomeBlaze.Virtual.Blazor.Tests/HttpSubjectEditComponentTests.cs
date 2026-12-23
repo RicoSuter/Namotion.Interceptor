@@ -159,6 +159,96 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenAJsonEntryIsSelectedBeforeAFetch_ThenItsValueLineOffersFetchAndNoAnswer()
+    {
+        // Arrange
+        UseMeter(("Power", Json("$.meter.power")));
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+
+        // Act
+        await editor.SelectEntryAsync("Power");
+
+        // Assert
+        Assert.Equal("Value:", editor.Find("[data-testid=http-json-value]").TextContent);
+        Assert.Equal("Fetch the answer of meter", editor.Find("[data-testid=http-fetch]").GetAttribute("aria-label"));
+        Assert.Empty(editor.FindAll("[data-testid=virtual-detail-header] [data-testid=http-fetch]"));
+        Assert.Empty(editor.FindAll("[data-testid=http-fetch-again]"));
+        Assert.Empty(editor.FindAll(".virtual-detail-column .mud-divider"));
+    }
+
+    [Fact]
+    public async Task WhenTheValueLineFetches_ThenItShowsTheValueWithFetchAgainAndTheSourcesTabShowsTheAnswer()
+    {
+        // Arrange
+        UseMeter(("Power", Json("$.meter.power")));
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+        await editor.SelectEntryAsync("Power");
+
+        // Act
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+        var value = editor.Find("[data-testid=http-json-value]").TextContent;
+        var fetchAgainLabel = editor.Find("[data-testid=http-fetch-again]").GetAttribute("aria-label");
+        var hasFetch = editor.FindAll("[data-testid=http-fetch]").Count > 0;
+        var hasAnswer = editor.FindAll("[data-testid=http-answer]").Count > 0;
+        await editor.ShowTabAsync("sources");
+
+        // Assert
+        Assert.Equal("Value: 57", value);
+        Assert.Equal("Fetch again", fetchAgainLabel);
+        Assert.False(hasFetch);
+        Assert.False(hasAnswer);
+        Assert.Contains("\"power\": 57", editor.Find("[data-testid=http-answer]").TextContent);
+        Assert.Single(_fetches);
+    }
+
+    [Fact]
+    public async Task WhenASourceIsFetchedOnTheSourcesTab_ThenTheValueLineOfAnItemEntryShowsTheValue()
+    {
+        // Arrange
+        UseMeter(("Channels", Dictionary(("Snr", Item("$.snr")))));
+        var editor = Render((_, _) => Task.FromResult(new HttpSourceAnswer(JsonElement.Parse(ModemAnswer))));
+        await editor.ShowTabAsync("sources");
+
+        // Act
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+        await editor.ShowTabAsync("properties");
+        await editor.Find("[data-testid='virtual-entry-Channels[*]/Snr'] > .mud-treeview-item-content").ClickAsync();
+
+        // Assert
+        Assert.Equal("Value: 40", editor.Find("[data-testid=http-json-value]").TextContent);
+        Assert.NotNull(editor.Find("[data-testid=http-fetch-again]"));
+        Assert.Empty(editor.FindAll("[data-testid=http-answer]"));
+    }
+
+    [Fact]
+    public async Task WhenTheValueLineIsFetching_ThenItShowsProgressAndThenTheErrorOfAFailedFetch()
+    {
+        // Arrange
+        UseMeter(("Power", Json("$.meter.power")));
+        var answer = new TaskCompletionSource<HttpSourceAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var editor = Render((_, _) => answer.Task);
+        await editor.ShowTabAsync("properties");
+        await editor.SelectEntryAsync("Power");
+
+        // Act
+        var fetch = editor.Find("[data-testid=http-fetch]").ClickAsync();
+        var progress = editor.Find(".http-value-line [role=progressbar]").GetAttribute("aria-label");
+        var hasFetch = editor.FindAll("[data-testid=http-fetch]").Count > 0;
+        await editor.InvokeAsync(() => answer.SetResult(new HttpSourceAnswer("No answer within 10 seconds.")));
+        await fetch;
+
+        // Assert
+        Assert.Equal("Reading the source", progress);
+        Assert.False(hasFetch);
+        var error = editor.Find("[aria-live=polite] [data-testid=http-json-error]");
+        Assert.Equal("Fetch failed: No answer within 10 seconds.", error.TextContent);
+        Assert.Contains("mud-error-text", error.ClassList);
+        Assert.NotNull(editor.Find("[data-testid=http-fetch-again]"));
+    }
+
+    [Fact]
     public async Task WhenTheEditorIsDisposedDuringAFetch_ThenTheFetchIsCanceled()
     {
         // Arrange

@@ -32,6 +32,11 @@
     min-width: 0;
 }
 
+/* Delete keeps its width next to a long name, which is cut instead. */
+.virtual-editor ::deep .virtual-detail-header > .mud-button-root {
+    flex: none;
+}
+
 /* One line each, so that typing a name never changes the height of the header and moves the fields below it. */
 .virtual-editor ::deep .virtual-detail-heading > * {
     overflow: hidden;

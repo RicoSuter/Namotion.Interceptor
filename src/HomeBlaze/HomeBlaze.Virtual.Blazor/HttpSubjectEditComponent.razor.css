@@ -60,3 +60,19 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* The value of a JSON entry or a dictionary with its Fetch, Fetch again or progress after it; as high as the small buttons, so that the line keeps its height as they change. */
+.http-value-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+}
+
+.http-value-text {
+    min-width: 0;
+}
+
+.http-value-line > :not(.http-value-text) {
+    flex: none;
+}

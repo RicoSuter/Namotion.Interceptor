@@ -6,8 +6,7 @@
 @if (_state is { } state)
 {
     <CascadingValue Value="state">
-        <VirtualEntriesEditor SourceList="@SourceList" SourceDetail="@SourceDetail" JsonFields="@JsonFields"
-                              JsonPreview="@JsonPreview" JsonAnswer="@JsonAnswer" />
+        <VirtualEntriesEditor SourceList="@SourceList" SourceDetail="@SourceDetail" JsonFields="@JsonFields" JsonPreview="@JsonPreview" />
     </CascadingValue>
 }
 
@@ -201,32 +200,45 @@
         }
     </text>;
 
-    // What the fields of the selected JSON entry or dictionary give for the answer fetched last: its value, its items or the error.
+    // The line below the fields of the selected JSON entry or dictionary: what they give for the answer fetched last, with a
+    // button to fetch again, or Fetch in place of the value before the first answer. It fetches the source of the entry, or of
+    // its dictionary for an item entry; the Sources tab shows the same answer.
     private RenderFragment JsonPreview => @<text>
-        @if (_state?.SelectedEntry is { } entry && ResolveSource(entry, out var dictionary) is { } source
-             && GetPreview(source, entry, dictionary) is { } preview)
+        @if (_state?.SelectedEntry is { } entry)
         {
-            @if (!preview.IsValue)
+            var source = ResolveSource(entry, out var dictionary);
+            var line = GetValueLine(source, entry, dictionary);
+            var testId = (line.Kind, entry.Kind) switch
             {
-                <MudText Typo="Typo.body2" Color="Color.Error" data-testid="http-json-error">@preview.Text</MudText>
-            }
-            else if (entry.Kind == VirtualEntryKind.Dictionary)
-            {
-                <MudText Typo="Typo.body2" data-testid="http-dictionary-preview">@preview.Text</MudText>
-            }
-            else
-            {
-                <MudText Typo="Typo.body2" data-testid="http-json-value">Value: @preview.Text</MudText>
-            }
-        }
-    </text>;
-
-    // Fetch and the answer of the source that the selected JSON entry or dictionary reads, below a divider, last in its details.
-    private RenderFragment JsonAnswer => @<text>
-        @if (_state?.SelectedEntry is { } entry && ResolveSource(entry, out _) is { } source)
-        {
-            <MudDivider />
-            @AnswerView(source)
+                (ValueLineKind.Error, _) => "http-json-error",
+                (_, VirtualEntryKind.Dictionary) => "http-dictionary-preview",
+                _ => "http-json-value"
+            };
+            <div class="http-value-line">
+                @* Announces the value or the error, such as a failed fetch, once it arrives. *@
+                <div class="http-value-text" aria-live="polite">
+                    <MudText Typo="Typo.body2" Color="@(line.Kind == ValueLineKind.Error ? Color.Error : Color.Default)"
+                             Class="@(line.Kind == ValueLineKind.Pending ? "mud-text-secondary" : null)" data-testid="@testId">@line.Text</MudText>
+                </div>
+                @if (source is not null)
+                {
+                    @if (_fetches.ContainsKey(source))
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="Reading the source" />
+                    }
+                    else if (_answers.ContainsKey(source))
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" aria-label="Fetch again"
+                                       OnClick="@(() => FetchAsync(source))" data-testid="http-fetch-again" />
+                    }
+                    else
+                    {
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Download"
+                                   aria-label="@($"Fetch the answer of {VirtualEntriesEditor.GetNameText(source.Name)}")"
+                                   OnClick="@(() => FetchAsync(source))" data-testid="http-fetch">Fetch</MudButton>
+                    }
+                }
+            </div>
         }
     </text>;
 
@@ -335,50 +347,80 @@
         }
     }
 
-    // Null while there is nothing to show: no answer yet, a failed read, which the answer shows, or no query, key or data
-    // type. The dictionary of an item entry is given, as its query and key find the item.
-    private Preview? GetPreview(HttpSourceDraft source, VirtualEntryDraft entry, VirtualEntryDraft? dictionary)
+    // The text of the line below the fields of a JSON entry or a dictionary; only the label while the line shows Fetch or the
+    // progress of a fetch in place of the value. The dictionary of an item entry is given, as its query and key find the item.
+    private ValueLine GetValueLine(HttpSourceDraft? source, VirtualEntryDraft entry, VirtualEntryDraft? dictionary)
     {
-        if (_answers.GetValueOrDefault(source) is not { Error: null } answer || GetPreviewQuery(entry, dictionary) is not { } query)
+        var label = entry.Kind == VirtualEntryKind.Dictionary ? "Items" : "Value";
+        if (source is null)
         {
-            return null;
+            return dictionary is null
+                ? new ValueLine(ValueLineKind.Pending, $"{label}: choose a source first")
+                : new ValueLine(ValueLineKind.Pending, $"{label}: choose a source for {VirtualEntriesEditor.GetNameText(dictionary.Name)} first");
         }
 
+        if (_fetches.ContainsKey(source) || !_answers.TryGetValue(source, out var answer))
+        {
+            return new ValueLine(ValueLineKind.Pending, $"{label}:");
+        }
+
+        if (answer.Error is { } error)
+        {
+            return new ValueLine(ValueLineKind.Error, $"Fetch failed: {error}");
+        }
+
+        if (GetMissingText(entry, dictionary) is { } missing)
+        {
+            return new ValueLine(ValueLineKind.Pending, $"{label}: {missing}");
+        }
+
+        var query = GetPreviewQuery(entry, dictionary);
         if (_preview is not { } preview || !ReferenceEquals(preview.Answer, answer) || preview.Query != query)
         {
             var isValue = Evaluate(answer, query, out var text);
-            _preview = preview = new Preview(answer, query, isValue, text);
+            var line = (isValue, entry.Kind) switch
+            {
+                (false, _) => new ValueLine(ValueLineKind.Error, text),
+                (_, VirtualEntryKind.Dictionary) => new ValueLine(ValueLineKind.Value, text),
+                _ => new ValueLine(ValueLineKind.Value, $"Value: {text}")
+            };
+            _preview = preview = new Preview(answer, query, line);
         }
 
-        return preview;
+        return preview.Line;
     }
 
-    private static PreviewQuery? GetPreviewQuery(VirtualEntryDraft entry, VirtualEntryDraft? dictionary)
+    // What the line waits for before it can show a value, such as the query; null when the query, the key and the data
+    // type that a preview needs are there.
+    private static string? GetMissingText(VirtualEntryDraft entry, VirtualEntryDraft? dictionary)
     {
         if (string.IsNullOrWhiteSpace(entry.Json))
         {
-            return null;
+            return "enter a query";
         }
 
         if (entry.Kind == VirtualEntryKind.Dictionary)
         {
-            return string.IsNullOrWhiteSpace(entry.Key) ? null : new PreviewQuery(entry.Json, entry.Key, null, null, null);
+            return string.IsNullOrWhiteSpace(entry.Key) ? "enter a key" : null;
         }
 
-        if (entry.DataType is not { } dataType)
+        if (entry.DataType is null)
         {
-            return null;
+            return "choose a data type";
         }
 
-        if (dictionary is null)
-        {
-            return new PreviewQuery(entry.Json, null, null, entry.Aggregate, dataType);
-        }
-
-        return string.IsNullOrWhiteSpace(dictionary.Json) || string.IsNullOrWhiteSpace(dictionary.Key)
-            ? null
-            : new PreviewQuery(dictionary.Json, dictionary.Key, entry.Json, entry.Aggregate, dataType);
+        return dictionary is not null && (string.IsNullOrWhiteSpace(dictionary.Json) || string.IsNullOrWhiteSpace(dictionary.Key))
+            ? $"enter the query and the key of {VirtualEntriesEditor.GetNameText(dictionary.Name)}"
+            : null;
     }
+
+    // Called once GetMissingText has found nothing missing.
+    private static PreviewQuery GetPreviewQuery(VirtualEntryDraft entry, VirtualEntryDraft? dictionary) => entry.Kind switch
+    {
+        VirtualEntryKind.Dictionary => new PreviewQuery(entry.Json!, entry.Key, null, null, null),
+        _ when dictionary is null => new PreviewQuery(entry.Json!, null, null, entry.Aggregate, entry.DataType),
+        _ => new PreviewQuery(dictionary.Json!, dictionary.Key, entry.Json, entry.Aggregate, entry.DataType)
+    };
 
     private static bool Evaluate(HttpSourceAnswer answer, PreviewQuery query, out string text) => query switch
     {
@@ -407,6 +449,20 @@
     // query with its aggregate and data type on the first item of a dictionary.
     private sealed record PreviewQuery(string Query, string? Key, string? ItemQuery, VirtualAggregate? Aggregate, VirtualDataType? DataType);
 
-    // What a query gives for an answer: the value or the items as text, or the error.
-    private sealed record Preview(HttpSourceAnswer Answer, PreviewQuery Query, bool IsValue, string Text);
+    // What a query gives for an answer: the line with the value or the items, or with the error.
+    private sealed record Preview(HttpSourceAnswer Answer, PreviewQuery Query, ValueLine Line);
+
+    private enum ValueLineKind
+    {
+        // What the fields give, such as "Value: 57".
+        Value,
+
+        // Why there is no value yet, such as "Value: enter a query", or the label before Fetch.
+        Pending,
+
+        // Why there is no value, such as an invalid query or a failed fetch.
+        Error
+    }
+
+    private readonly record struct ValueLine(ValueLineKind Kind, string Text);
 }

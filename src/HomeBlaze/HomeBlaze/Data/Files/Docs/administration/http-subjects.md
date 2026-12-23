@@ -14,8 +14,8 @@ An HTTP subject has the same entries as a [virtual subject](virtual-subjects.md)
 Create a subject of the type **HTTP subject**. A new subject is set up in the create dialog and finished with **Create**; an existing one opens in the same editor with the pencil on the subject panel in the Browser and is finished with **Save**. The editor is the one of [virtual subjects](virtual-subjects.md#the-editor), with a **Sources** tab for the URLs. A source with an issue is marked in the list, and the issue shows under the field it is about, such as the URL.
 
 1. On the **Sources** tab, add a source with **Source** below the list. Give it a name such as `downstream` and the URL of the device.
-2. Select **Fetch**. The editor reads the URL once and shows the answer.
-3. On the **Properties** tab, select the subject at the top of the tree and add a property. Choose **JSON**, pick the source, enter a [query](#queries) such as `$.downstream.channels[*]`, choose the aggregate `Count` and the data type. The editor shows the value that the query gives for the fetched answer.
+2. Select **Fetch** below the URL. The editor reads the URL once and shows the answer. The raw answer shows only here, on the **Sources** tab.
+3. On the **Properties** tab, select the subject at the top of the tree and add a property. Choose **JSON**, pick the source, enter a [query](#queries) such as `$.downstream.channels[*]`, choose the aggregate `Count` and the data type. The line below the data type shows the value that the query gives for the fetched answer. Before the source has been fetched, it shows **Fetch** in place of the value, and after a fetch a button to fetch again. A fetch on either tab serves both, and a failed fetch shows its error on that line.
 4. Select **Create**, or **Save** for an existing subject.
 
 The values show as soon as the first answer has arrived. Until then the status is **Starting**.
@@ -162,7 +162,7 @@ The values of an item have paths such as `Downstream/Channels[1]/Snr`, which alw
 
 Dictionaries are allowed in HTTP subjects only, also in their nested subjects. A dictionary has no `aggregate`, data type, state or attributes, but an item entry can have an `aggregate`. The `items` have no bindings, nested subjects or dictionaries. A dictionary is read-only like a JSON entry: only the answers of its source set its items.
 
-In the editor, **Dictionary** adds a dictionary to the selected subject, and **Property** with the dictionary or one of its entries selected adds an item entry. After **Fetch**, the dictionary shows how many items it finds, the keys of the first ten in the order of the answer and how many it skips, and each item entry shows its value for the first item with a usable key.
+In the editor, **Dictionary** adds a dictionary to the selected subject, and **Property** with the dictionary or one of its entries selected adds an item entry. After a fetch, the line below the fields of the dictionary shows how many items it finds, the keys of the first ten in the order of the answer and how many it skips, and each item entry shows its value for the first item with a usable key.
 
 ## Values
 
