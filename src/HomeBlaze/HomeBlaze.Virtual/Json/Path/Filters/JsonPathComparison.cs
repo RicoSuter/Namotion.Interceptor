@@ -42,7 +42,7 @@ internal sealed record JsonPathComparison(
     private int? GetOrder(JsonElement value) => value.ValueKind != Literal.Kind ? null : Literal.Kind switch
     {
         JsonValueKind.Number when value.TryGetDecimal(out var number) => number.CompareTo(Literal.Number),
-        JsonValueKind.String when JsonValueConverter.TryGetText(value, out var text, out _) => string.CompareOrdinal(text, Literal.Text),
+        JsonValueKind.String when JsonPathText.TryGetText(value, out var text) => string.CompareOrdinal(text, Literal.Text),
         _ => null
     };
 }

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
+using HomeBlaze.Virtual.Json.Path;
 using HomeBlaze.Virtual.Model;
 
 namespace HomeBlaze.Virtual.Json;
@@ -274,20 +275,10 @@ internal static class JsonValueConverter
     }
 
     /// <summary>Reads a string value. False when it has an unpaired surrogate escape and so cannot be read.</summary>
-    public static bool TryGetText(JsonElement element, [NotNullWhen(true)] out string? text, [NotNullWhen(false)] out string? error)
+    private static bool TryGetText(JsonElement element, [NotNullWhen(true)] out string? text, [NotNullWhen(false)] out string? error)
     {
-        try
-        {
-            text = element.GetString()!;
-            error = null;
-            return true;
-        }
-        catch (InvalidOperationException)
-        {
-            text = null;
-            error = "The text is not valid.";
-            return false;
-        }
+        error = JsonPathText.TryGetText(element, out text) ? null : "The text is not valid.";
+        return error is null;
     }
 
     private static bool HasOffset(string text)
