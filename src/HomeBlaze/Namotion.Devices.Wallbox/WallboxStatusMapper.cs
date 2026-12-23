@@ -82,7 +82,8 @@ internal static class WallboxStatusMapper
     }
 
     // As IEC 61851 reads it from the control pilot: status_id is the state of the firmware in decimal, whose high nibble follows the groups
-    // of the pilot (A no vehicle, B vehicle connected, C charging), and D is the own group of Wallbox for a locked charger.
+    // of the pilot (A no vehicle, B vehicle connected, C charging), and D is the own group of Wallbox for a locked charger. The exception is
+    // 164 (0xA4, Finish, mapped to Waiting): in group A, but the session ended with the vehicle still connected, so it maps to true.
     private static bool? MapIsPluggedIn(WallboxChargerStatus status) => status switch
     {
         WallboxChargerStatus.Ready or WallboxChargerStatus.Locked => false,
