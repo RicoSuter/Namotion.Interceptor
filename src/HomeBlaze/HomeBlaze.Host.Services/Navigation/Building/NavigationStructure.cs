@@ -180,7 +180,8 @@ internal sealed class NavigationStructure
                     }
 
                     // A subject referenced more than once has one canonical path, and the menu keys its items by path.
-                    // A child without a path is not listed but still counts for the sidebar flag of its parent.
+                    // A child reached from the root has a path unless the graph changed during the walk; one without a
+                    // path is not listed but still counts for the sidebar flag of its parent.
                     var path = _pathResolver.GetPath(child, PathStyle.Canonical);
                     var isListed = path is not null && _listedPaths.Add(path);
                     AddChild(new NavigationStructureChild(
