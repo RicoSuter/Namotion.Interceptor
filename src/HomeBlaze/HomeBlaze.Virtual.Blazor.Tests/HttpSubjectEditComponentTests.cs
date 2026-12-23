@@ -143,6 +143,29 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenAQueryIsTypedAfterAFetch_ThenOnlyTheResultOfTheFetchIsAnnounced()
+    {
+        // Arrange
+        UseMeter(("Power", Json("$.meter.power")));
+        var editor = Render();
+        await editor.ShowTabAsync("properties");
+        await editor.SelectEntryAsync("Power");
+        var status = editor.Find("[aria-live=polite][data-testid=http-fetch-status]").TextContent;
+        await editor.Find("[data-testid=http-fetch]").ClickAsync();
+        var fetched = editor.Find("[aria-live=polite][data-testid=http-fetch-status]").TextContent;
+
+        // Act
+        await editor.Find("[data-testid=http-json-query]").InputAsync("$.meter.missing");
+
+        // Assert
+        Assert.Equal(string.Empty, status);
+        Assert.Equal("Value: 57", fetched);
+        Assert.Equal("Value: No value", editor.Find("[data-testid=http-json-value]").TextContent);
+        Assert.Equal("Value: 57", editor.Find("[aria-live=polite][data-testid=http-fetch-status]").TextContent);
+        Assert.Empty(editor.FindAll(".http-value-text[aria-live]"));
+    }
+
+    [Fact]
     public async Task WhenTheFetchFails_ThenItsMessageIsShown()
     {
         // Arrange
@@ -242,8 +265,9 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Assert
         Assert.Equal("Reading the source", progress);
         Assert.False(hasFetch);
-        var error = editor.Find("[aria-live=polite] [data-testid=http-json-error]");
+        var error = editor.Find("[data-testid=http-json-error]");
         Assert.Equal("Fetch failed: No answer within 10 seconds.", error.TextContent);
+        Assert.Equal("Fetch failed: No answer within 10 seconds.", editor.Find("[aria-live=polite][data-testid=http-fetch-status]").TextContent);
         Assert.Contains("mud-error-text", error.ClassList);
         Assert.NotNull(editor.Find("[data-testid=http-fetch-again]"));
     }
@@ -455,6 +479,20 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Assert
         Assert.Equal("Source modem: The URL must be an absolute http or https URL.", text);
         Assert.Equal("modem", editor.Find("[data-testid=http-source-name]").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task WhenASourceHasNoName_ThenTheListOfIssuesSaysSo()
+    {
+        // Arrange
+        _subject.Sources = new Dictionary<string, HttpSource> { [""] = new() { Url = Url } };
+        var editor = Render();
+
+        // Act
+        var problems = await _context.OpenProblemsAsync(editor);
+
+        // Assert
+        Assert.Contains(problems, element => element.TextContent.StartsWith("Source (no name): "));
     }
 
     [Fact]
@@ -901,7 +939,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         // Assert
         Assert.False(editor.Instance.IsValid);
         Assert.Contains((await _context.OpenProblemsAsync(editor)).Select(problem => problem.TextContent), text => text.StartsWith("Channels[*]/Snr: "));
-        Assert.NotEmpty(editor.FindAll("[data-testid='virtual-entry-Channels[*]/Snr'] > .mud-treeview-item-content .mud-error-text"));
+        Assert.NotEmpty(editor.FindAll("[data-testid='virtual-entry-Channels[*]/Snr'] > .mud-treeview-item-content [role=img][aria-label='Has problems'] .mud-error-text"));
         Assert.Empty(editor.FindAll("[data-testid=virtual-entry-Channels] > .mud-treeview-item-content .mud-error-text"));
         Assert.NotNull(editor.GetFieldError("http-json-query"));
         Assert.Empty(editor.FindAll(".virtual-detail-column .mud-alert"));

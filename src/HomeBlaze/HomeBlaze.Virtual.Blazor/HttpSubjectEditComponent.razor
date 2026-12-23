@@ -17,6 +17,7 @@
 
     private readonly Dictionary<HttpSourceDraft, HttpSourceAnswer> _answers = [];
     private readonly Dictionary<HttpSourceDraft, CancellationTokenSource> _fetches = [];
+    private (HttpSourceAnswer Answer, VirtualEntryDraft Entry, string Text)? _fetchStatus;
     private VirtualEditorState? _state;
 
     // The preview shown last, so that a render without a change does not run the query again.
@@ -120,7 +121,7 @@
                            OnClick="@(() => RemoveSource(source))" data-testid="http-source-delete">Delete</MudButton>
             </div>
             <div class="virtual-detail-body">
-                <MudStack Spacing="3" Class="virtual-detail-fields" data-testid="http-source-detail">
+                <MudStack Spacing="3" Class="virtual-detail-fields">
                     @* An error takes the place of the helper text of its field, so the fields stay where they are as it comes and goes. *@
                     @{
                         var nameError = _state.GetErrorText(source, VirtualIssueField.Name);
@@ -215,8 +216,9 @@
                 _ => "http-json-value"
             };
             <div class="http-value-line">
-                @* Announces the value or the error, such as a failed fetch, once it arrives. *@
-                <div class="http-value-text" aria-live="polite">
+                @* Announces the line as it was when the answer arrived, such as the value or a failed fetch, but not each change while typing. *@
+                <span class="http-fetch-status" aria-live="polite" data-testid="http-fetch-status">@GetFetchStatus(source, entry, line)</span>
+                <div class="http-value-text">
                     <MudText Typo="Typo.body2" Color="@(line.Kind == ValueLineKind.Error ? Color.Error : Color.Default)"
                              Class="@(line.Kind == ValueLineKind.Pending ? "mud-text-secondary" : null)" data-testid="@testId">@line.Text</MudText>
                 </div>
@@ -345,6 +347,25 @@
         {
             fetch.Cancel();
         }
+    }
+
+    // The line of the selected entry as it was when the answer of its source arrived; empty while there is no answer, so
+    // that the next answer is announced even when its text is the same.
+    private string GetFetchStatus(HttpSourceDraft? source, VirtualEntryDraft entry, ValueLine line)
+    {
+        var answer = source is null || _fetches.ContainsKey(source) ? null : _answers.GetValueOrDefault(source);
+        if (answer is null)
+        {
+            _fetchStatus = null;
+            return string.Empty;
+        }
+
+        if (_fetchStatus is not { } status || !ReferenceEquals(status.Answer, answer) || !ReferenceEquals(status.Entry, entry))
+        {
+            _fetchStatus = status = (answer, entry, line.Text);
+        }
+
+        return status.Text;
     }
 
     // The text of the line below the fields of a JSON entry or a dictionary; only the label while the line shows Fetch or the

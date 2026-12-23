@@ -19,7 +19,7 @@
                             <MudText Typo="Typo.caption" Class="px-3">Fix these before saving:</MudText>
                             @foreach (var (source, issue) in State.SourceIssues)
                             {
-                                <MudMenuItem OnClick="@(() => SelectSource(source))">Source @source.Name: @issue.Message</MudMenuItem>
+                                <MudMenuItem OnClick="@(() => SelectSource(source))">Source @GetNameText(source.Name): @issue.Message</MudMenuItem>
                             }
                             @foreach (var issue in Issues)
                             {
@@ -63,11 +63,24 @@
                                             @if (context.Value!.Entry is { } entry)
                                             {
                                                 <MudTreeViewItem T="TreeNode" Value="@context.Value" Items="@context.Children" @bind-Expanded="@context.Expanded"
-                                                                 Selected="@ReferenceEquals(entry, Selected)"
-                                                                 Text="@GetTreeText(entry)" Icon="@GetIcon(entry)" IconColor="@GetIconColor(entry)"
-                                                                 EndText="@GetValueText(entry)" EndTextTypo="Typo.caption"
-                                                                 EndIcon="@(HasIssue(entry) ? Icons.Material.Filled.Error : null)" EndIconColor="Color.Error"
-                                                                 data-testid="@($"virtual-entry-{entry.GetPath()}")" />
+                                                                 Selected="@ReferenceEquals(entry, Selected)" Icon="@GetIcon(entry)" IconColor="@GetIconColor(entry)"
+                                                                 data-testid="@($"virtual-entry-{entry.GetPath()}")">
+                                                    @* In place of Text, EndText and EndIcon, so that the name has a title and the problem marker a text alternative. *@
+                                                    <BodyContent Context="item">
+                                                        @{ var treeText = GetTreeText(entry); }
+                                                        <MudText Typo="Typo.body1" Class="mud-treeview-item-label" title="@treeText">@treeText</MudText>
+                                                        @if (GetValueText(entry) is { } valueText)
+                                                        {
+                                                            <MudText Typo="Typo.caption" Class="virtual-tree-value" title="@valueText">@valueText</MudText>
+                                                        }
+                                                        @if (HasIssue(entry))
+                                                        {
+                                                            <span class="mud-treeview-item-icon virtual-tree-marker" role="img" aria-label="Has problems" title="Has problems">
+                                                                <MudIcon Icon="@Icons.Material.Filled.Error" Color="Color.Error" />
+                                                            </span>
+                                                        }
+                                                    </BodyContent>
+                                                </MudTreeViewItem>
                                             }
                                             else
                                             {
@@ -148,8 +161,10 @@
                                         }
                                         else
                                         {
+                                            var kindError = State.GetErrorText(selected, VirtualIssueField.Kind);
                                             <div>
-                                                <MudToggleGroup T="VirtualEntryKind" Value="@selected.Kind" Color="Color.Primary" Outlined="true"
+                                                <MudToggleGroup T="VirtualEntryKind" Value="@selected.Kind" Color="Color.Primary" Outlined="true" aria-label="Kind"
+                                                                aria-describedby="@(kindError is null ? null : _kindErrorId)"
                                                                 ValueChanged="@((VirtualEntryKind kind) => Edit(() => selected.SetKind(kind, draft.Sources)))" data-testid="virtual-source">
                                                     @if (!IsInDictionary(selected))
                                                     {
@@ -162,11 +177,11 @@
                                                     }
                                                 </MudToggleGroup>
                                                 @* The toggle group has no error text, so this is the markup of the error text of an outlined field. *@
-                                                @if (State.GetErrorText(selected, VirtualIssueField.Kind) is { } kindError)
+                                                @if (kindError is not null)
                                                 {
                                                     <div class="mud-input-control-helper-container px-2">
                                                         <div class="d-flex mud-input-helper-text mud-input-error">
-                                                            <div class="me-auto" data-testid="virtual-kind-error">@kindError</div>
+                                                            <div class="me-auto" id="@_kindErrorId" data-testid="virtual-kind-error">@kindError</div>
                                                         </div>
                                                     </div>
                                                 }
@@ -286,6 +301,10 @@
 
 @code {
     private static readonly Dictionary<string, object> GeneralTab = new() { ["data-testid"] = "virtual-tab-general" };
+
+    // The editor is shown in a dialog, one at a time, so the id is unique on the page.
+    // One per editor, as the page edit panel and a dialog can show an editor at the same time.
+    private readonly string _kindErrorId = $"virtual-kind-error-{Guid.NewGuid():N}";
 
     private readonly ProblemTab _sourcesTab = new("Sources", "virtual-tab-sources");
     private readonly ProblemTab _propertiesTab = new("Properties", "virtual-tab-properties");
@@ -494,7 +513,9 @@
         : (GetTitleText(draft, "Subject"), State!.TypeName);
 
     // The title of the header of an entry or a source, which still names one whose name is being typed.
-    internal static string GetNameText(string name) => string.IsNullOrWhiteSpace(name) ? "Unnamed" : name;
+    internal static string GetNameText(string name) => string.IsNullOrWhiteSpace(name) ? NoNameText : name;
+
+    private const string NoNameText = "(no name)";
 
     // What an entry is and where it sits, such as "Property in Internet" or "Attribute of Power".
     private static string GetKindText(VirtualEntryDraft entry)

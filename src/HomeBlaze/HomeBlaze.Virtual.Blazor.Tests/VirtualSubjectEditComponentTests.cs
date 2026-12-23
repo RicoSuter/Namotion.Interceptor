@@ -164,7 +164,11 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         await editor.SelectEntryAsync("Power");
 
         // Assert
-        Assert.Equal("A virtual subject cannot read JSON; use an HTTP subject.", editor.Find("[data-testid=virtual-kind-error]").TextContent.Trim());
+        var kindError = editor.Find("[data-testid=virtual-kind-error]");
+        Assert.Equal("A virtual subject cannot read JSON; use an HTTP subject.", kindError.TextContent.Trim());
+        var kind = editor.Find("[data-testid=virtual-source]");
+        Assert.Equal("Kind", kind.GetAttribute("aria-label"));
+        Assert.Equal(kindError.Id, kind.GetAttribute("aria-describedby"));
         Assert.Null(editor.GetFieldError("virtual-name"));
     }
 
@@ -501,6 +505,6 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         // Assert
         Assert.Equal("Property", initialTitle);
         Assert.Equal("Pressure", typedTitle);
-        Assert.Equal("Unnamed", editor.Find("[data-testid=virtual-detail-title]").TextContent);
+        Assert.Equal("(no name)", editor.Find("[data-testid=virtual-detail-title]").TextContent);
     }
 }

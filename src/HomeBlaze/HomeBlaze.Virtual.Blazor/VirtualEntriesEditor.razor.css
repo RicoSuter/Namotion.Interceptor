@@ -44,6 +44,19 @@
     white-space: nowrap;
 }
 
+/* One line each, cut with an ellipsis, so that typing a long name never wraps its row, moves the fields below the tree or pushes the problem marker out of the box; the title of an entry shows all of it. */
+.virtual-editor ::deep .virtual-list-box .mud-treeview-item-label,
+.virtual-editor ::deep .virtual-list-box .virtual-tree-value {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.virtual-editor ::deep .virtual-list-box .virtual-tree-marker {
+    flex: none;
+}
+
 /* From the md breakpoint of MudBlazor (960px) the list box fills its column above its add buttons and scrolls, and the fields of the details scroll below their header; below it the columns stack, each as high as its content, and the dialog scrolls as a whole. */
 @media (min-width: 960px) {
     .virtual-editor {

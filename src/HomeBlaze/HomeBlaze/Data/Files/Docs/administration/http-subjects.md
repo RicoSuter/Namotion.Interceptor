@@ -246,3 +246,6 @@ HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads o
 
 - Each read buffers the answer twice (the response buffer and the parsed document); answers over 85 KB at short intervals create large object heap garbage.
 - Each poll of a dictionary allocates two dictionaries per answer, a key string per item and a closure when a source has no dictionaries; small at the item limit and polling intervals.
+- Marking problems in the editor's tree builds each row's path and a closure on every render, so the work grows with the rows times the problems on each keystroke.
+- Selecting a problem of a duplicate name in the problems menu opens the first entry with that name.
+- The limits of a read (1 MB answer, 10,000 values per query, 500 items per dictionary) are fixed; make them configurable when a device needs more.

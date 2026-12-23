@@ -150,7 +150,12 @@ public class HttpSubjectEditorTests
         Assert.True(propertiesBadge.Left + propertiesBadge.Width <= propertiesTab.Left + propertiesTab.Width + 0.5, "The count of the Properties tab sticks out of the tab.");
         Assert.True(propertiesTab.Left + propertiesTab.Width <= problems.Left + 0.5, "The Properties tab reaches under the problems.");
         Assert.True(problems.Left + problems.Width <= bar.Left + bar.Width + 0.5, "The problems stick out of the row of the tabs.");
-        await Assertions.Expect(tabs.Locator(".mud-tabs-scroll-button")).ToHaveCountAsync(0);
+
+        // MudTabs shows scroll buttons when its tabs are wider than the content of its bar. When they fit, its measuring after
+        // the resize changes nothing on the page, so no count of the buttons waits for it; this checks its rule on the boxes.
+        var tabBar = await PageGeometry.GetBoxesAsync(tabs.Locator(".mud-tabs-tabbar-content"), tabs.Locator(".mud-tabs-tabbar-wrapper"));
+        var (tabContent, allTabs) = (tabBar[0], tabBar[1]);
+        Assert.True(allTabs.Width <= tabContent.Width + 0.5, $"The tabs are {allTabs.Width}px wide in a bar of {tabContent.Width}px, so MudTabs shows scroll buttons.");
     }
 
     [Fact]
