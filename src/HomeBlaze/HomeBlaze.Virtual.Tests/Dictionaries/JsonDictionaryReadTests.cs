@@ -29,6 +29,8 @@ public class JsonDictionaryReadTests
     [InlineData("1.50", "1.5")]
     [InlineData("0.10", "0.1")]
     [InlineData("1E-3", "0.001")]
+    [InlineData("0.00001", "0.00001")]
+    [InlineData("-0.0", "0")]
     [InlineData("9007199254740993", "9007199254740993")]
     [InlineData("\"a-b.c:d_e\"", "a-b.c:d_e")]
     public void WhenAKeyIsANumberOrText_ThenItIsItsInvariantText(string json, string expected)
@@ -105,6 +107,21 @@ public class JsonDictionaryReadTests
         // Assert
         Assert.Equal(500, read.Items!.Count);
         Assert.Equal("2 items over the limit of 500", read.Skipped);
+    }
+
+    [Fact]
+    public void WhenTheQuerySelectsMoreItemsThanTheQueryLimit_ThenTheErrorSaysSoInsteadOfSkippingThem()
+    {
+        // Arrange
+        var items = string.Join(",", Enumerable.Range(0, 10_001).Select(index => $$"""{"id":{{index}}}"""));
+
+        // Act
+        var read = Read($$"""{"c":[{{items}}]}""", "$.c[*]", "$.id");
+
+        // Assert
+        Assert.Equal("The query selects more than 10000 values, the limit of a query.", read.Error);
+        Assert.Null(read.Items);
+        Assert.Null(read.Skipped);
     }
 
     [Fact]

@@ -17,6 +17,9 @@ internal sealed record JsonDictionaryRead(OrderedDictionary<string, JsonElement>
 {
     public const int MaximumItems = 500;
 
+    // Plain digits for all 28 decimal places, as G29 writes a key below 0.0001 with an exponent.
+    private const string PlainNumberFormat = "0.############################";
+
     /// <summary>
     /// Parses the query of a dictionary, which needs a wildcard or filter, and its key, which selects at most one value.
     /// The parse error of the key starts with "Key: ".
@@ -60,11 +63,17 @@ internal sealed record JsonDictionaryRead(OrderedDictionary<string, JsonElement>
 
     /// <summary>
     /// Selects the items on the document and reads the key of each. Does not throw for an answer the queries do not
-    /// match: a missing array is the <see cref="Error"/> of the result, an empty one has no items.
+    /// match: a missing array and a query that selects more than <see cref="JsonPath.MaximumSelectedValues"/> items
+    /// are the <see cref="Error"/> of the result, an empty array has no items.
     /// </summary>
     public static JsonDictionaryRead Read(JsonElement document, JsonPath query, JsonPath key)
     {
         var selection = query.Select(document);
+        if (selection.Error is not null)
+        {
+            return new JsonDictionaryRead(null, selection.Error, null);
+        }
+
         if (selection.IsMissing)
         {
             return new JsonDictionaryRead(null, "The query finds no array.", null);
@@ -137,7 +146,7 @@ internal sealed record JsonDictionaryRead(OrderedDictionary<string, JsonElement>
         {
             JsonValueKind.String => JsonPathText.TryGetText(value, out var stringText) ? stringText : null,
             // Never through double: it would merge distinct large integers into one key.
-            JsonValueKind.Number => value.TryGetDecimal(out var number) ? number.ToString("G29", CultureInfo.InvariantCulture) : null,
+            JsonValueKind.Number => value.TryGetDecimal(out var number) ? number.ToString(PlainNumberFormat, CultureInfo.InvariantCulture) : null,
             _ => null
         };
 

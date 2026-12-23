@@ -148,7 +148,7 @@ The values of an item have paths such as `Downstream/Channels[1]/Snr`, which alw
 - **Each answer sets the items.** A new key adds a subject, a missing key removes it, and the others stay with their history.
 - **The items are ordered by key**, whatever order the answer has: keys that are numbers by their value (1, 2, 10), then the other keys ordinally.
 - **An item is skipped** when its key is missing, is not text or a number, is a number too large to be exact, or has other characters than letters, digits, `_`, `-`, `.` and `:` (or is empty, `.` or `..`), when an earlier item has the same key, and after 500 items with a usable key. The status counts them, such as `Downstream/Channels: 2 items without a usable key`.
-- **A missing array is not an empty one.** A failed read keeps the items and empties their values. So does an answer in which the first wildcard or filter of the query finds no array or object, and the status says why: `Downstream/Channels: The query finds no array.` An empty array removes all items.
+- **A missing array is not an empty one.** A failed read keeps the items and empties their values. So does an answer in which the first wildcard or filter of the query finds no array or object, and the status says why: `Downstream/Channels: The query finds no array.` So does a query that selects more than 10,000 items, the [limit](#limits) of a query, before any item is skipped. An empty array removes all items.
 - **An error of an item entry is shown once** for all items, such as `Downstream/Channels[*]/Snr: The text is not a number. ... (2 items)`.
 
 Dictionaries are allowed in HTTP subjects only, also in their nested subjects. A dictionary has no `aggregate`, data type, state or attributes, but an item entry can have an `aggregate`. The `items` have no bindings, nested subjects or dictionaries. A dictionary is read-only like a JSON entry: only the answers of its source set its items.
@@ -181,7 +181,7 @@ The status describes the reads of all sources.
 | All sources failed | Error | No | Each source with its reason |
 | A source or an entry is not valid | Error | By the last reads | What is wrong, such as an unknown source name |
 | A result does not fit its data type or cannot be aggregated | Unchanged | Unchanged | The path of the entry and why |
-| A dictionary finds no array or skips items | Unchanged | Unchanged | The path of the dictionary and why |
+| A dictionary finds no array, skips items or an item entry fails | Unchanged | Unchanged | The path of the dictionary or of the item entry and why |
 
 The icon is red for an error, yellow when only some sources fail, and neutral otherwise, also while the subject starts. `LastUpdated` is the time of the last successful read of any source.
 
@@ -228,3 +228,4 @@ HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads o
 ## Follow-ups
 
 - Each read buffers the answer twice (the response buffer and the parsed document); answers over 85 KB at short intervals create large object heap garbage.
+- Each poll of a dictionary allocates two dictionaries per answer, a key string per item and a closure when a source has no dictionaries; small at the item limit and polling intervals.

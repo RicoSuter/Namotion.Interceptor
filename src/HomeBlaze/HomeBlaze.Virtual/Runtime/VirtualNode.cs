@@ -49,10 +49,10 @@ internal partial class VirtualNode : ITitleProvider, ILifecycleHandler
             return;
         }
 
-        // A node is added only to a registered subject, so the registry, a lifecycle handler of the context, has placed it.
-        if (change.IsContextAttach)
+        // Without a registry when a dictionary assigns the node while its parent is detached; the node materializes on its next attach.
+        if (change.IsContextAttach && this.TryGetRegisteredSubject() is { } registered)
         {
-            VirtualPropertyMaterializer.Apply(this.TryGetRegisteredSubject()!, _entries, _path, _rejected, _runtime, Item);
+            VirtualPropertyMaterializer.Apply(registered, _entries, _path, _rejected, _runtime, Item);
         }
     }
 }
