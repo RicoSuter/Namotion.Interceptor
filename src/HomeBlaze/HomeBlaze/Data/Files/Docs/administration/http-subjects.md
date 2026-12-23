@@ -118,7 +118,7 @@ A JSON value is converted to the data type of the entry:
 | `Number` | A number, or text that holds one: invariant culture, an optional sign, decimals and an exponent, without thousands separators or units |
 | `Boolean` | `true`, `false`, and the numbers 0 and 1 |
 | `Text` | Text, a number or a boolean, which is shown as `true` or `false` |
-| `Duration` | A number, in seconds |
+| `Duration` | A number of seconds, or text in ISO 8601 such as `PT1H30M`, `P1DT2H` or `PT0.5S` in days, hours, minutes and seconds (years and months have no fixed length and are rejected), or in the form `d.hh:mm:ss` such as `1.05:07:29` or `00:00:30` |
 | `DateTime` | Text in ISO 8601 with `Z` or an offset, such as `2026-12-20T14:00:00Z` |
 
 JSON `null` and a field that is not there are no value. A value is also no value when it does not fit, such as a number out of range, an array, an object or text that is not a number. Then the status message names the entry and says why.
