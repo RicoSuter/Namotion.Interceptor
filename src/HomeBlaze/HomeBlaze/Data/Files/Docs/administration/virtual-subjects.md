@@ -5,7 +5,7 @@ navTitle: Virtual Subjects
 
 # Virtual Subjects
 
-A virtual subject has properties that come from other subjects instead of a device. Each property is either an **expression**, which is read-only and is calculated again whenever a value it reads changes, or a **binding**, which reads another property and writes through to it. To read values from a URL that answers JSON, use an [HTTP subject](http-subjects.md), which has the same entries plus JSON properties. Use a virtual subject to gather the values of a few devices in one place, to compute a value such as a share or a sum, or to give a value a name and a unit of your own.
+A virtual subject has properties that come from other subjects instead of a device. Each property is either an **expression**, which is read-only and is calculated again whenever a value it reads changes, or a **binding**, which reads another property and writes through to it. To read values from a URL that answers JSON, use an [HTTP subject](http-subjects.md), which has the same entries plus JSON properties and dictionaries. Use a virtual subject to gather the values of a few devices in one place, to compute a value such as a share or a sum, or to give a value a name and a unit of your own.
 
 ## Quick start
 
@@ -23,10 +23,9 @@ A virtual subject is stored as a JSON file. Its `properties` are a tree in which
 |---|---|---|
 | Expression property | `expression` and `dataType` | A read-only property, calculated again when a value it reads changes |
 | Binding property | `path` and `dataType` | A property that reads the target and writes through to it |
-| JSON property | `json`, `source` and `dataType` | A read-only property that takes its value from the JSON answer of a URL. Only an [HTTP subject](http-subjects.md) has these; a virtual subject reports an issue |
 | Nested subject | `properties` | A subject with entries of its own |
 
-Every property can also have `state` and `attributes`, except a [dictionary](http-subjects.md#dictionaries) of an HTTP subject:
+Every property can also have `state` and `attributes`:
 
 ```json
 {

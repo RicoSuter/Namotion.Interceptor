@@ -96,11 +96,122 @@ public class JsonValueConverterTests
     [InlineData("7e28")]
     [InlineData("922337203685.4776")]
     [InlineData("-922337203685.4776")]
-    [InlineData("\"00:01:00\"")]
+    [InlineData("true")]
     public void WhenDurationDoesNotFit_ThenItIsAnError(string json)
     {
         // Act & Assert
         AssertError(json, VirtualDataType.Duration);
+    }
+
+    public static TheoryData<string, TimeSpan> IsoDurations() => new()
+    {
+        { "PT1H30M", new TimeSpan(1, 30, 0) },
+        { "P1DT2H", new TimeSpan(1, 2, 0, 0) },
+        { "PT0.5S", TimeSpan.FromMilliseconds(500) },
+        { "P2D", TimeSpan.FromDays(2) },
+        { "PT90S", TimeSpan.FromSeconds(90) },
+        { "P1DT1H1M1.25S", new TimeSpan(1, 1, 1, 1, 250) },
+        { "-PT30S", TimeSpan.FromSeconds(-30) },
+        { "PT922337203685.4775807S", TimeSpan.MaxValue },
+        { "-PT922337203685.4775808S", TimeSpan.MinValue }
+    };
+
+    [Theory]
+    [MemberData(nameof(IsoDurations))]
+    public void WhenDurationIsIsoText_ThenItIsTheDuration(string text, TimeSpan expected)
+    {
+        // Act & Assert
+        Assert.Equal(expected, AssertValue($"\"{text}\"", VirtualDataType.Duration));
+    }
+
+    public static TheoryData<string, TimeSpan> ConstantDurations() => new()
+    {
+        { "1.05:07:29", new TimeSpan(1, 5, 7, 29) },
+        { "00:00:30", TimeSpan.FromSeconds(30) },
+        { "00:00:00.5", TimeSpan.FromMilliseconds(500) },
+        { "-00:01:00", TimeSpan.FromMinutes(-1) },
+        { "10675199.02:48:05.4775807", TimeSpan.MaxValue }
+    };
+
+    [Theory]
+    [MemberData(nameof(ConstantDurations))]
+    public void WhenDurationIsConstantText_ThenItIsTheDuration(string text, TimeSpan expected)
+    {
+        // Act & Assert
+        Assert.Equal(expected, AssertValue($"\"{text}\"", VirtualDataType.Duration));
+    }
+
+    [Theory]
+    [InlineData("P1Y")]
+    [InlineData("P2M")]
+    [InlineData("P1Y2M3D")]
+    [InlineData("P1MT1H")]
+    public void WhenIsoDurationHasYearsOrMonths_ThenItIsAnError(string text)
+    {
+        // Act
+        var error = AssertError($"\"{text}\"", VirtualDataType.Duration);
+
+        // Assert
+        Assert.Equal("The duration has years or months, which have no fixed length. Use days instead, such as P30D.", error);
+    }
+
+    [Theory]
+    [InlineData("P")]
+    [InlineData("PT")]
+    [InlineData("P1DT")]
+    [InlineData("P1W")]
+    [InlineData("PT1.5M")]
+    [InlineData("PT1M1H")]
+    [InlineData("P1H")]
+    [InlineData("PT1D")]
+    [InlineData("PT1S2S")]
+    [InlineData("PTT1S")]
+    [InlineData("PT.5S")]
+    [InlineData("PT1.S")]
+    [InlineData("PT1")]
+    [InlineData("pt1s")]
+    [InlineData("PT1,5S")]
+    [InlineData("P-1D")]
+    public void WhenIsoDurationIsMalformed_ThenItIsAnError(string text)
+    {
+        // Act
+        var error = AssertError($"\"{text}\"", VirtualDataType.Duration);
+
+        // Assert
+        Assert.StartsWith("The text is not", error);
+    }
+
+    [Theory]
+    [InlineData("PT922337203685.4775808S")]
+    [InlineData("-PT922337203685.4775809S")]
+    [InlineData("P10675200D")]
+    [InlineData("P99999999999999999999999999999999D")]
+    [InlineData("P10675199DT10675199H")]
+    public void WhenIsoDurationIsOutOfRange_ThenItIsTooLarge(string text)
+    {
+        // Act
+        var error = AssertError($"\"{text}\"", VirtualDataType.Duration);
+
+        // Assert
+        Assert.Equal("The duration is too large.", error);
+    }
+
+    [Theory]
+    [InlineData("30")]
+    [InlineData("1.05")]
+    [InlineData("01:30")]
+    [InlineData("24:00:00")]
+    [InlineData("00:60:00")]
+    [InlineData("10675199.02:48:05.4775808")]
+    [InlineData("1 day")]
+    [InlineData("")]
+    public void WhenDurationTextHasNoKnownForm_ThenItIsAnError(string text)
+    {
+        // Act
+        var error = AssertError($"\"{text}\"", VirtualDataType.Duration);
+
+        // Assert
+        Assert.StartsWith("The text is not a duration.", error);
     }
 
     [Theory]
@@ -163,6 +274,7 @@ public class JsonValueConverterTests
     [Theory]
     [InlineData(VirtualDataType.Number)]
     [InlineData(VirtualDataType.Text)]
+    [InlineData(VirtualDataType.Duration)]
     [InlineData(VirtualDataType.DateTime)]
     public void WhenTextIsNotValidUtf16_ThenItIsAnErrorAndDoesNotThrow(VirtualDataType dataType)
     {

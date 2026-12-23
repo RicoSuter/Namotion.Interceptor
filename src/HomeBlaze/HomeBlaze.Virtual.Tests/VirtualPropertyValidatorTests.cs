@@ -407,7 +407,7 @@ public class VirtualPropertyValidatorTests
             ["Power"] = Json() with { Attributes = new Dictionary<string, VirtualProperty> { ["Maximum"] = Valid } },
             ["Nested"] = new() { Properties = new Dictionary<string, VirtualProperty> { ["Grid"] = Json("$.grid.w", "Grid") } },
             ["Channels"] = Json("$.channels[*]") with { Aggregate = VirtualAggregate.Count },
-            ["WorstSnr"] = Json("$.channels[?@.locked == true].snr") with { Aggregate = VirtualAggregate.Min },
+            ["WorstSnr"] = Json("$.channels[?@.locked == true].snr") with { Aggregate = VirtualAggregate.Minimum },
             ["Modulation"] = Json("$.channels[*].modulation", dataType: VirtualDataType.Text) with { Aggregate = VirtualAggregate.First },
             ["LastEvent"] = Json("$.events[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.First },
             ["Double"] = Expression("Power * 2")
@@ -447,9 +447,9 @@ public class VirtualPropertyValidatorTests
         { Json("$.channels[*]", dataType: VirtualDataType.Text) with { Aggregate = VirtualAggregate.Count }, "The aggregate Count needs the data type Number.", VirtualIssueField.DataType },
         { Json("$.channels[*]", dataType: VirtualDataType.Boolean) with { Aggregate = VirtualAggregate.Count }, "The aggregate Count needs the data type Number.", VirtualIssueField.DataType },
         { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Sum }, "The aggregate Sum gives a number, so it cannot have the data type DateTime.", VirtualIssueField.DataType },
-        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Min }, "The aggregate Min gives a number, so it cannot have the data type DateTime.", VirtualIssueField.DataType },
-        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Max }, "The aggregate Max gives a number, so it cannot have the data type DateTime.", VirtualIssueField.DataType },
-        { Json() with { Aggregate = VirtualAggregate.Max }, "The aggregate needs a query that selects several values, such as $.channels[*].power.", VirtualIssueField.Aggregate },
+        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Minimum }, "The aggregate Minimum gives a number, so it cannot have the data type DateTime.", VirtualIssueField.DataType },
+        { Json("$.channels[*].time", dataType: VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Maximum }, "The aggregate Maximum gives a number, so it cannot have the data type DateTime.", VirtualIssueField.DataType },
+        { Json() with { Aggregate = VirtualAggregate.Maximum }, "The aggregate needs a query that selects several values, such as $.channels[*].power.", VirtualIssueField.Aggregate },
         { Json("$.channels[*]") with { Aggregate = (VirtualAggregate)99 }, "The aggregate 99 is not known.", VirtualIssueField.Aggregate }
     };
 
@@ -526,7 +526,7 @@ public class VirtualPropertyValidatorTests
         { Dictionary(Items(("Snr", Item(dataType: null)))), "Channels[*]/Snr", "A data type is required.", VirtualIssueField.DataType },
         { Dictionary(Items(("Snr", Item("$[")))), "Channels[*]/Snr", ParseError("$["), VirtualIssueField.Value },
         {
-            Dictionary(Items(("Snr", Item() with { Aggregate = VirtualAggregate.Max }))), "Channels[*]/Snr",
+            Dictionary(Items(("Snr", Item() with { Aggregate = VirtualAggregate.Maximum }))), "Channels[*]/Snr",
             "The aggregate needs a query that selects several values, such as $.channels[*].power.", VirtualIssueField.Aggregate
         },
         {
@@ -534,8 +534,8 @@ public class VirtualPropertyValidatorTests
             "The aggregate Count needs the data type Number.", VirtualIssueField.DataType
         },
         {
-            Dictionary(Items(("Latest", Item("$.events[*].time", VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Max }))), "Channels[*]/Latest",
-            "The aggregate Max gives a number, so it cannot have the data type DateTime.", VirtualIssueField.DataType
+            Dictionary(Items(("Latest", Item("$.events[*].time", VirtualDataType.DateTime) with { Aggregate = VirtualAggregate.Maximum }))), "Channels[*]/Latest",
+            "The aggregate Maximum gives a number, so it cannot have the data type DateTime.", VirtualIssueField.DataType
         },
         { Dictionary(Items(("Ratio", Valid with { Aggregate = VirtualAggregate.Sum }))), "Channels[*]/Ratio", "Only a JSON entry has an aggregate.", VirtualIssueField.Aggregate },
         {
@@ -568,7 +568,7 @@ public class VirtualPropertyValidatorTests
         { Dictionary(key: "") with { Json = " " }, "The query is empty.", VirtualIssueField.Value },
         { Dictionary(key: "$[") with { Json = "$.channels" }, SingularQueryMessage, VirtualIssueField.Value },
         { Json(" ", source: null), "A JSON entry needs a source.", VirtualIssueField.Source },
-        { Json(" ") with { Aggregate = VirtualAggregate.Max }, "The query is empty.", VirtualIssueField.Value },
+        { Json(" ") with { Aggregate = VirtualAggregate.Maximum }, "The query is empty.", VirtualIssueField.Value },
         { Json(" ") with { DataType = null }, "The query is empty.", VirtualIssueField.Value },
         {
             Json("$.power", dataType: VirtualDataType.Text) with { Aggregate = VirtualAggregate.Count },
@@ -598,7 +598,7 @@ public class VirtualPropertyValidatorTests
         {
             ["Channels"] = Dictionary(Items(
                 ("Timeouts", Item("$.events[?@.code == 'T3']") with { Aggregate = VirtualAggregate.Count }),
-                ("WorstSnr", Item("$.subcarriers[*].snr") with { Aggregate = VirtualAggregate.Min })))
+                ("WorstSnr", Item("$.subcarriers[*].snr") with { Aggregate = VirtualAggregate.Minimum })))
         });
 
         // Assert

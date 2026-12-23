@@ -238,7 +238,7 @@ internal static class VirtualEntryChecks
             return (VirtualIssueField.DataType, "The aggregate Count needs the data type Number.");
         }
 
-        return property.Aggregate is VirtualAggregate.Sum or VirtualAggregate.Min or VirtualAggregate.Max && dataType == VirtualDataType.DateTime
+        return property.Aggregate is VirtualAggregate.Sum or VirtualAggregate.Minimum or VirtualAggregate.Maximum && dataType == VirtualDataType.DateTime
             ? (VirtualIssueField.DataType, $"The aggregate {property.Aggregate} gives a number, so it cannot have the data type DateTime.")
             : null;
     }

@@ -384,7 +384,7 @@ public class HttpSubjectTests
         var device = AddDevice(
             Sources(("Modem", Modem)),
             ("ChannelCount", Json("$.channels[*]", "Modem") with { Aggregate = VirtualAggregate.Count }),
-            ("WorstQamSnr", Json("$.channels[?@.type == 'sc_qam'].snr", "Modem") with { Aggregate = VirtualAggregate.Min }));
+            ("WorstQamSnr", Json("$.channels[?@.type == 'sc_qam'].snr", "Modem") with { Aggregate = VirtualAggregate.Minimum }));
         await WaitForReadsAsync(1);
 
         // Assert

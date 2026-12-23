@@ -277,7 +277,7 @@ public class HttpSubjectDraftTests
                             State = new VirtualState { Title = "SNR (dB)" },
                             Attributes = new Dictionary<string, VirtualProperty> { ["Minimum"] = new() { Expression = "0", DataType = VirtualDataType.Number } }
                         },
-                        ["WorstLevel"] = new() { Json = "$.levels[*]", Aggregate = VirtualAggregate.Min, DataType = VirtualDataType.Number }
+                        ["WorstLevel"] = new() { Json = "$.levels[*]", Aggregate = VirtualAggregate.Minimum, DataType = VirtualDataType.Number }
                     }
                 }
             }

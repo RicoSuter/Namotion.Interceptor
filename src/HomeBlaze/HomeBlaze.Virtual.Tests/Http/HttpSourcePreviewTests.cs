@@ -132,9 +132,9 @@ public class HttpSourcePreviewTests
     [InlineData("$.phases", null, VirtualDataType.Number, false, "The result is an array, not a number. Add an index such as [0] to the query to take the first item.")]
     [InlineData("$.phases[*]", null, VirtualDataType.Number, false, "The query finds 2 values; set aggregate to combine them.")]
     [InlineData("$.phases[*]", VirtualAggregate.Count, VirtualDataType.Number, true, "2")]
-    [InlineData("$.phases[*]", VirtualAggregate.Max, VirtualDataType.Number, true, "7")]
+    [InlineData("$.phases[*]", VirtualAggregate.Maximum, VirtualDataType.Number, true, "7")]
     [InlineData("$.missing[*]", VirtualAggregate.Count, VirtualDataType.Number, true, "No value")]
-    [InlineData("$.power", VirtualAggregate.Max, VirtualDataType.Number, false, "The aggregate needs a query that selects several values, such as $.channels[*].power.")]
+    [InlineData("$.power", VirtualAggregate.Maximum, VirtualDataType.Number, false, "The aggregate needs a query that selects several values, such as $.channels[*].power.")]
     [InlineData("$.power", null, (VirtualDataType)99, false, "The data type is not known.")]
     public void WhenAQueryIsEvaluated_ThenTheValueIsShownAsTheSubjectConvertsIt(
         string query, VirtualAggregate? aggregate, VirtualDataType dataType, bool expectedIsValue, string expected)
@@ -248,7 +248,7 @@ public class HttpSourcePreviewTests
 
     [Theory]
     [InlineData("$.snr", null, "40")]
-    [InlineData("$.levels[*]", VirtualAggregate.Max, "7")]
+    [InlineData("$.levels[*]", VirtualAggregate.Maximum, "7")]
     [InlineData("$.missing", null, "No value")]
     public void WhenAnItemEntryIsEvaluated_ThenItHasTheValueOfTheFirstItemWithAUsableKey(string itemQuery, VirtualAggregate? aggregate, string expected)
     {

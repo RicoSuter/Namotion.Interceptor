@@ -225,7 +225,7 @@ public class VirtualSubjectDraftTests
         {
             Json = "$.channels[*].power",
             Source = "meter",
-            Aggregate = VirtualAggregate.Max,
+            Aggregate = VirtualAggregate.Maximum,
             DataType = VirtualDataType.Number,
             State = new VirtualState()
         };

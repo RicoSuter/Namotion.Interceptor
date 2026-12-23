@@ -632,7 +632,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         await editor.SelectEntryAsync("Power");
 
         // Act
-        await ChooseAggregateAsync(editor, "Max");
+        await ChooseAggregateAsync(editor, "Maximum");
 
         // Assert
         Assert.Null(editor.GetFieldError("http-json-query"));
@@ -714,21 +714,21 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         var errorWithoutAggregate = editor.Find("[data-testid=http-json-error]").TextContent;
 
         // Act
-        await ChooseAggregateAsync(editor, "Max");
+        await ChooseAggregateAsync(editor, "Maximum");
         var preview = editor.Find("[data-testid=http-json-value]").TextContent;
         await editor.SaveAsync();
 
         // Assert
         Assert.Equal("The query finds 2 values; set aggregate to combine them.", errorWithoutAggregate);
         Assert.Equal("Value: 40", preview);
-        Assert.Equal(Json("$.channels[*].snr") with { Aggregate = VirtualAggregate.Max }, _subject.Properties!["Snr"]);
+        Assert.Equal(Json("$.channels[*].snr") with { Aggregate = VirtualAggregate.Maximum }, _subject.Properties!["Snr"]);
     }
 
     [Fact]
     public async Task WhenTheAggregateIsNone_ThenTheEntrySavesNoAggregate()
     {
         // Arrange
-        UseMeter(("Snr", Json("$.channels[*].snr") with { Aggregate = VirtualAggregate.Max }));
+        UseMeter(("Snr", Json("$.channels[*].snr") with { Aggregate = VirtualAggregate.Maximum }));
         var editor = Render();
         await editor.ShowTabAsync("properties");
         await editor.SelectEntryAsync("Snr");
@@ -757,7 +757,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
     {
         { Json(" "), "E" },
         { Json("$.meter.power") with { Source = null }, "E" },
-        { Json("$.meter.power") with { Aggregate = VirtualAggregate.Max }, "E" },
+        { Json("$.meter.power") with { Aggregate = VirtualAggregate.Maximum }, "E" },
         { Json("$.channels[*]") with { Aggregate = VirtualAggregate.Count, DataType = VirtualDataType.Text }, "E" },
         { Json("$.meter.power") with { DataType = null }, "E" },
         { new VirtualProperty { Expression = " ", DataType = VirtualDataType.Number }, "E" },
@@ -768,7 +768,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         { Dictionary(("Snr", Item("$.snr"))) with { Key = " " }, "E" },
         { Dictionary(("Snr", Item("$.snr"))) with { Key = "$.ids[*]" }, "E" },
         { Dictionary(("Snr", Item("$.snr["))), "E[*]/Snr" },
-        { Dictionary(("Snr", Item("$.snr") with { Aggregate = VirtualAggregate.Max })), "E[*]/Snr" },
+        { Dictionary(("Snr", Item("$.snr") with { Aggregate = VirtualAggregate.Maximum })), "E[*]/Snr" },
         { Dictionary(("Snr", Item("$.snr") with { DataType = null })), "E[*]/Snr" },
         { Dictionary(("Title", Item("$.title"))), "E[*]/Title" },
         { Json("$.meter.power") with { Attributes = new Dictionary<string, VirtualProperty> { ["Max"] = Json("$.max") with { State = null } } }, "E@Max" },
@@ -857,14 +857,14 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
         var errorWithoutAggregate = editor.Find("[data-testid=http-json-error]").TextContent;
 
         // Act
-        await ChooseAggregateAsync(editor, "Max");
+        await ChooseAggregateAsync(editor, "Maximum");
         var preview = editor.Find("[data-testid=http-json-value]").TextContent;
         await editor.SaveAsync();
 
         // Assert
         Assert.Equal("The query finds 2 values; set aggregate to combine them.", errorWithoutAggregate);
         Assert.Equal("Value: 7", preview);
-        Assert.Equal(Item("$.levels[*]") with { Aggregate = VirtualAggregate.Max }, _subject.Properties!["Channels"].Items!["Level"]);
+        Assert.Equal(Item("$.levels[*]") with { Aggregate = VirtualAggregate.Maximum }, _subject.Properties!["Channels"].Items!["Level"]);
     }
 
     [Fact]

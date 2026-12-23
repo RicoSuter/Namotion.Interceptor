@@ -12,7 +12,7 @@ internal sealed record JsonPathNameSegment(string Name) : JsonPathSegment
             // Not TryGetProperty, which takes the last of duplicate names.
             foreach (var property in value.EnumerateObject())
             {
-                if (IsNamed(property))
+                if (MatchesName(property))
                 {
                     child = property.Value;
                     return true;
@@ -24,7 +24,7 @@ internal sealed record JsonPathNameSegment(string Name) : JsonPathSegment
         return false;
     }
 
-    private bool IsNamed(JsonProperty property)
+    private bool MatchesName(JsonProperty property)
     {
         try
         {

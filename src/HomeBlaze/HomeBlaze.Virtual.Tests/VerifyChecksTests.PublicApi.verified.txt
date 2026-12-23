@@ -101,8 +101,8 @@ namespace HomeBlaze.Virtual.Model
     {
         Count = 0,
         Sum = 1,
-        Min = 2,
-        Max = 3,
+        Minimum = 2,
+        Maximum = 3,
         First = 4,
     }
     public enum VirtualDataType

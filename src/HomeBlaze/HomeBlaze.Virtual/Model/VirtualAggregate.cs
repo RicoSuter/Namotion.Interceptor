@@ -10,10 +10,10 @@ public enum VirtualAggregate
     Sum,
 
     /// <summary>The smallest selected number; no value when there are none. A value that is not a number is an error.</summary>
-    Min,
+    Minimum,
 
     /// <summary>The largest selected number; no value when there are none. A value that is not a number is an error.</summary>
-    Max,
+    Maximum,
 
     /// <summary>The first selected value that is not null, in document order; no value when there is none.</summary>
     First
