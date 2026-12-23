@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
@@ -8,7 +9,6 @@ using HomeBlaze.Virtual.Validation;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
-using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
@@ -24,18 +24,22 @@ namespace HomeBlaze.Virtual;
 [DisplayName("Virtual subject")]
 [SubjectIcon("AccountTree")]
 [InterceptorSubject]
-public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IVirtualSubject, ILifecycleHandler
+public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IVirtualSubject, IVirtualEntryOwner, ILifecycleHandler
 {
-    private const string MissingRegistryMessage = "A virtual subject needs a context with a registry.";
-
     private readonly VirtualRuntime _runtime;
+    private readonly VirtualEntryHost _host;
 
     /// <summary>Creates a virtual subject; the services come from dependency injection.</summary>
     public VirtualSubject(SubjectPathResolver pathResolver, ILogger<VirtualSubject> logger)
     {
         _runtime = new VirtualRuntime(pathResolver, logger);
+        _host = new VirtualEntryHost(this, _runtime);
         Status = ServiceStatus.Stopped;
     }
+
+    /// <summary>The rules of the entries of a virtual subject: its declared properties are reserved, and it has no sources.</summary>
+    // Not initialized in place: the generated DefaultProperties is initialized after the fields of this file.
+    internal static VirtualEntryRules EntryRules => field ??= new("virtual subject", DefaultProperties.Keys.ToFrozenSet());
 
     /// <summary>The title of the subject.</summary>
     [Configuration]
@@ -82,6 +86,8 @@ public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitlePr
         return subjects;
     }
 
+    VirtualEntries IVirtualEntryOwner.GetEntries() => new(Properties, EntryRules);
+
     /// <inheritdoc />
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -94,36 +100,9 @@ public partial class VirtualSubject : IConfigurable, IMonitoredService, ITitlePr
 
         if (change.IsContextAttach)
         {
-            var properties = Properties;
-            // The registry has placed the subject by now, so its path is known.
-            var ownPath = _runtime.Resolver.GetPath(this, PathStyle.Canonical);
-            // Only the subject's own entries: the editor checks cycles across virtual subjects, and a read that closes
-            // one gets no value at runtime instead of overflowing the stack.
-            var issues = VirtualPropertyValidator.Validate(properties, ownPath, otherSubjects: null, out var rejected);
-            if (this.TryGetRegisteredSubject() is not { } registered)
-            {
-                _runtime.Logger.LogError("The virtual subject {Title} added no properties: {Message}", Title, MissingRegistryMessage);
-                Status = ServiceStatus.Error;
-                StatusMessage = MissingRegistryMessage;
-                return;
-            }
-
-            _runtime.TakenNames.Clear();
-            VirtualPropertyMaterializer.Apply(registered, properties, prefix: null, rejected, _runtime);
-            issues = issues.AddRange(_runtime.TakenNames);
-
-            if (issues.IsEmpty)
-            {
-                Status = ServiceStatus.Running;
-                StatusMessage = null;
-            }
-            else
-            {
-                var message = string.Join("; ", issues.Select(issue => $"{issue.Path}: {issue.Message}"));
-                _runtime.Logger.LogWarning("The virtual subject {Path} skipped entries: {Issues}", ownPath ?? Title, message);
-                Status = ServiceStatus.Error;
-                StatusMessage = message;
-            }
+            _host.Attach();
+            Status = _host.Issues is null ? ServiceStatus.Running : ServiceStatus.Error;
+            StatusMessage = _host.Issues;
         }
         else if (change.IsContextDetach)
         {

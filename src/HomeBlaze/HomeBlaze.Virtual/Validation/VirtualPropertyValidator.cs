@@ -9,7 +9,7 @@ namespace HomeBlaze.Virtual.Validation;
 public static class VirtualPropertyValidator
 {
     private const string CycleMessage = "The entry reads itself through other entries.";
-    private const string NameMessage = "A name has letters, digits and underscores only and does not start with a digit.";
+    internal const string NameMessage = "A name has letters, digits and underscores only and does not start with a digit.";
 
     // A much longer chain can overflow a small thread stack when a source changes, as each entry recalculates the
     // entries that read it; 64 leaves a wide margin.
@@ -34,20 +34,21 @@ public static class VirtualPropertyValidator
         IReadOnlyDictionary<string, VirtualProperty>? properties,
         string? ownPath = null,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>? otherSubjects = null) =>
-        Validate(properties, ownPath, otherSubjects, out _);
+        Validate(new VirtualEntries(properties, VirtualSubject.EntryRules), ownPath, otherSubjects, out _);
 
     /// <summary>
     /// Gets the issues of a tree and the paths of the entries to skip. An entry whose name is no identifier is not among
     /// them, as its path can equal the path of a valid entry, such as <c>Pv/Good</c>; it is skipped by its name instead.
     /// </summary>
     internal static ImmutableArray<VirtualPropertyIssue> Validate(
-        IReadOnlyDictionary<string, VirtualProperty>? properties, string? ownPath,
+        VirtualEntries entries, string? ownPath,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>? otherSubjects, out ImmutableHashSet<string> rejected)
     {
-        var issues = ImmutableArray.CreateBuilder<VirtualPropertyIssue>();
-        var rejectedPaths = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
-        var computed = new Dictionary<string, ComputedEntry>(StringComparer.Ordinal);
-        Walk(properties, VirtualEntryPlace.Root, parentPath: null, level: [], issues, rejectedPaths, computed);
+        var findings = new Findings(entries.Rules);
+        var issues = findings.Issues;
+        var rejectedPaths = findings.Rejected;
+        var computed = findings.Computed;
+        Walk(entries.Properties, VirtualEntryPlace.Root, parentPath: null, level: [], findings);
         var graph = new Dictionary<string, GraphEntry>(StringComparer.Ordinal);
         AddEntries(graph, ownPath, computed);
         foreach (var (path, _) in FindCycles(graph, otherGraph: null, computed, ownPath))
@@ -87,74 +88,6 @@ public static class VirtualPropertyValidator
     internal static bool IsIdentifier(string name) =>
         name.Length > 0 && (char.IsAsciiLetter(name[0]) || name[0] == '_') && name.All(character => char.IsAsciiLetterOrDigit(character) || character == '_');
 
-    /// <summary>
-    /// Checks one entry with a valid name, not the entries below it; null when it is valid, otherwise the message of the
-    /// issue.
-    /// </summary>
-    private static string? Check(string name, VirtualProperty property, VirtualEntryPlace place)
-    {
-        // The generated properties of a subject type list every property it declares, so a new one is reserved too.
-        if (place == VirtualEntryPlace.Root && VirtualSubject.DefaultProperties.ContainsKey(name))
-        {
-            return $"The name {name} is taken by a property of the virtual subject.";
-        }
-
-        if (place == VirtualEntryPlace.Nested && VirtualNode.DefaultProperties.ContainsKey(name))
-        {
-            return $"The name {name} is taken by a property of the nested subject.";
-        }
-
-        var sourceCount = (property.Expression is null ? 0 : 1) + (property.Path is null ? 0 : 1) + (property.Properties is null ? 0 : 1);
-        if (sourceCount != 1)
-        {
-            return "An entry has exactly one of expression, path or properties.";
-        }
-
-        return property.Properties is null ? CheckValueEntry(property) : CheckNestedEntry(property, place);
-    }
-
-    private static string? CheckNestedEntry(VirtualProperty property, VirtualEntryPlace place)
-    {
-        if (place == VirtualEntryPlace.Attribute)
-        {
-            return "An attribute cannot hold properties.";
-        }
-
-        return property.DataType is null && property.State is null && property.Attributes is null
-            ? null
-            : "A nested subject has no data type, state or attributes.";
-    }
-
-    private static string? CheckValueEntry(VirtualProperty property)
-    {
-        if (property.DataType is not { } dataType)
-        {
-            return "A data type is required.";
-        }
-
-        if (!Enum.IsDefined(dataType))
-        {
-            return "The data type is not known.";
-        }
-
-        if (property.Path is { } path && string.IsNullOrWhiteSpace(path))
-        {
-            return "A path is required.";
-        }
-
-        if (property.Expression is not { } text)
-        {
-            return null;
-        }
-
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return "An expression is required.";
-        }
-
-        return VirtualExpression.TryParse(text, out _, out var error) ? null : error;
-    }
-
     // Collects the issues of the entries and the valid expression and binding entries by their path in the tree; an
     // attribute's path joins its property's path with '@', as the registry names attribute properties.
     private static void Walk(
@@ -162,9 +95,7 @@ public static class VirtualPropertyValidator
         VirtualEntryPlace place,
         string? parentPath,
         string[] level,
-        ImmutableArray<VirtualPropertyIssue>.Builder issues,
-        ImmutableHashSet<string>.Builder rejected,
-        Dictionary<string, ComputedEntry> computed)
+        Findings findings)
     {
         if (entries is null)
         {
@@ -177,26 +108,26 @@ public static class VirtualPropertyValidator
             var path = parentPath is null ? name : parentPath + separator + name;
             if (!IsIdentifier(name))
             {
-                issues.Add(new VirtualPropertyIssue(path, NameMessage));
+                findings.Issues.Add(new VirtualPropertyIssue(path, NameMessage));
                 continue;
             }
 
-            if (Check(name, property, place) is { } message)
+            if (VirtualEntryChecks.Check(name, property, findings.Rules, place) is { } message)
             {
-                issues.Add(new VirtualPropertyIssue(path, message));
-                rejected.Add(path);
+                findings.Issues.Add(new VirtualPropertyIssue(path, message));
+                findings.Rejected.Add(path);
                 continue;
             }
 
             if (property.Properties is { } children)
             {
-                Walk(children, VirtualEntryPlace.Nested, path, [.. level, name], issues, rejected, computed);
+                Walk(children, VirtualEntryPlace.Nested, path, [.. level, name], findings);
                 continue;
             }
 
             // An attribute is on the same subject as its property, so its relative paths start at the same level.
-            computed[path] = new ComputedEntry(level, GetReadPaths(property));
-            Walk(property.Attributes, VirtualEntryPlace.Attribute, path, level, issues, rejected, computed);
+            findings.Computed[path] = new ComputedEntry(level, GetReadPaths(property));
+            Walk(property.Attributes, VirtualEntryPlace.Attribute, path, level, findings);
         }
     }
 
@@ -207,6 +138,7 @@ public static class VirtualPropertyValidator
             return [path];
         }
 
+        // A JSON entry reads no other entry.
         return property.Expression is { } text && VirtualExpression.TryParse(text, out var expression, out _) ? [.. expression.Paths] : [];
     }
 
@@ -222,9 +154,9 @@ public static class VirtualPropertyValidator
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, VirtualProperty>?> otherSubjects)
     {
         var graph = new Dictionary<string, GraphEntry>(StringComparer.Ordinal);
-        foreach (var (subjectPath, entries) in otherSubjects)
+        foreach (var (subjectPath, properties) in otherSubjects)
         {
-            AddEntries(graph, subjectPath, Collect(entries));
+            AddEntries(graph, subjectPath, Collect(new VirtualEntries(properties, VirtualSubject.EntryRules)));
         }
 
         return graph;
@@ -235,11 +167,11 @@ public static class VirtualPropertyValidator
         Dictionary<string, GraphEntry> graph, Dictionary<string, GraphEntry>? otherGraph, string path, out GraphEntry entry) =>
         graph.TryGetValue(path, out entry) || (otherGraph is not null && otherGraph.TryGetValue(path, out entry));
 
-    private static Dictionary<string, ComputedEntry> Collect(IReadOnlyDictionary<string, VirtualProperty>? properties)
+    private static Dictionary<string, ComputedEntry> Collect(VirtualEntries entries)
     {
-        var computed = new Dictionary<string, ComputedEntry>(StringComparer.Ordinal);
-        Walk(properties, VirtualEntryPlace.Root, parentPath: null, level: [], ImmutableArray.CreateBuilder<VirtualPropertyIssue>(), ImmutableHashSet.CreateBuilder<string>(), computed);
-        return computed;
+        var findings = new Findings(entries.Rules);
+        Walk(entries.Properties, VirtualEntryPlace.Root, parentPath: null, level: [], findings);
+        return findings.Computed;
     }
 
     // The entries of the subject that read themselves through the graph, with the entries in between.
@@ -376,6 +308,18 @@ public static class VirtualPropertyValidator
         }
 
         return true;
+    }
+
+    // What a walk over a tree collects, under the rules of the subject type of the tree.
+    private sealed class Findings(VirtualEntryRules rules)
+    {
+        public VirtualEntryRules Rules { get; } = rules;
+
+        public ImmutableArray<VirtualPropertyIssue>.Builder Issues { get; } = ImmutableArray.CreateBuilder<VirtualPropertyIssue>();
+
+        public ImmutableHashSet<string>.Builder Rejected { get; } = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
+
+        public Dictionary<string, ComputedEntry> Computed { get; } = new(StringComparer.Ordinal);
     }
 
     // An expression or binding entry: the level of the subject it is on, as path segments, and the paths it reads.

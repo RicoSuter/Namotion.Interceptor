@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.ComponentModel;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Services;
+using HomeBlaze.Virtual.Json;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Validation;
 using Microsoft.Extensions.Logging;
@@ -58,27 +59,7 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
 
             try
             {
-                var existing = subject.TryGetProperty(name);
-                if (existing is not null && !IsEntry(existing, path))
-                {
-                    continue;
-                }
-
-                if (entry.Properties is { } children)
-                {
-                    if (existing is null)
-                    {
-                        // The node applies its entries when this assignment attaches it.
-                        var node = new VirtualNode(name, children, path, rejected, runtime);
-                        subject.AddProperty(name, typeof(VirtualNode), _ => node, null, EntryMarkerOnly);
-                    }
-
-                    continue;
-                }
-
-                var property = existing
-                    ?? AddValue(entry, subject.Subject, (type, read, write, attributes) => subject.AddDerivedProperty(name, type, read, write, attributes));
-                ApplyAttributes(property, entry.Attributes, subject.Subject, path, rejected);
+                ApplyEntry(subject, name, entry, path, rejected);
             }
             catch (Exception exception)
             {
@@ -86,6 +67,32 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
                 runtime.Logger.LogError(exception, "The virtual property {Path} could not be added.", path);
             }
         }
+    }
+
+    private void ApplyEntry(RegisteredSubject subject, string name, VirtualProperty entry, string path, ImmutableHashSet<string> rejected)
+    {
+        var existing = subject.TryGetProperty(name);
+        if (existing is not null && !IsEntry(existing, path))
+        {
+            return;
+        }
+
+        if (entry.Properties is { } children)
+        {
+            if (existing is null)
+            {
+                // The node applies its entries when this assignment attaches it.
+                var node = new VirtualNode(name, children, path, rejected, runtime);
+                subject.AddProperty(name, typeof(VirtualNode), _ => node, null, EntryMarkerOnly);
+            }
+
+            return;
+        }
+
+        var property = existing ?? (entry.Json is not null
+            ? AddJson(subject, name, entry, path)
+            : AddValue(entry, subject.Subject, (type, read, write, attributes) => subject.AddDerivedProperty(name, type, read, write, attributes)));
+        ApplyAttributes(property, entry.Attributes, subject.Subject, path, rejected);
     }
 
     private void ApplyAttributes(
@@ -141,6 +148,24 @@ internal sealed class VirtualPropertyMaterializer(VirtualRuntime runtime)
 
         runtime.TakenNames.Add(new VirtualPropertyIssue(path, TakenNameMessage));
         return false;
+    }
+
+    // The property reads the entry, which needs the property to publish, so the entry is created after it.
+    private RegisteredSubjectProperty AddJson(RegisteredSubject subject, string name, VirtualProperty entry, string path)
+    {
+        // The validator has checked that the entry has a data type, a source and a query that parses with its aggregate.
+        if (!JsonQuery.TryParse(entry.Json!, entry.Aggregate, out var query, out var error))
+        {
+            throw new InvalidOperationException(error);
+        }
+
+        var dataType = entry.DataType!.Value;
+        JsonEntry? jsonEntry = null;
+        var property = subject.AddDerivedProperty(
+            name, VirtualDataTypes.GetClrType(dataType), _ => jsonEntry?.Value, null, CreateAttributes(entry.State));
+        jsonEntry = new JsonEntry(property.Reference, path, entry.Source!, query, dataType);
+        runtime.JsonEntries.Add(jsonEntry);
+        return property;
     }
 
     private RegisteredSubjectProperty AddValue(
