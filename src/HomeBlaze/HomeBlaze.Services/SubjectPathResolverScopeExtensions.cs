@@ -61,10 +61,10 @@ public static class SubjectPathResolverScopeExtensions
 
         if (!IsHeldReadablyBelow(named, start, permissions))
         {
-            // ResolveSubject reads the paths version before it finds a member not readable, which a caller that tracks
-            // its reads depends on to resolve again once the graph changes.
+            // Depends on the version and asks again, as SubjectPathResolver.CanRead does for one member.
             _ = resolver.PathsVersion;
-            return null;
+            if (!IsHeldReadablyBelow(named, start, permissions))
+                return null;
         }
 
         var remainingStart = separator < 0 ? path.Length : separator + 1;
