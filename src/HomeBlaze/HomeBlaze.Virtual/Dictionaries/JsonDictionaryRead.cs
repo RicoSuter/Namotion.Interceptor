@@ -135,7 +135,7 @@ internal sealed record JsonDictionaryRead(OrderedDictionary<string, JsonElement>
         var value = selection[0];
         var text = value.ValueKind switch
         {
-            JsonValueKind.String => JsonValueConverter.TryGetText(value, out var stringText, out _) ? stringText : null,
+            JsonValueKind.String => JsonPathText.TryGetText(value, out var stringText) ? stringText : null,
             // Never through double: it would merge distinct large integers into one key.
             JsonValueKind.Number => value.TryGetDecimal(out var number) ? number.ToString("G29", CultureInfo.InvariantCulture) : null,
             _ => null

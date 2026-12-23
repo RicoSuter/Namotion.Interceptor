@@ -19,8 +19,8 @@ internal static class JsonAggregation
         {
             VirtualAggregate.Count => JsonValueConverter.TryConvert(Count(selection), dataType, out value, out error),
             VirtualAggregate.Sum => TrySum(selection, dataType, out value, out error),
-            VirtualAggregate.Min => TryTakeExtreme(selection, takeLargest: false, dataType, out value, out error),
-            VirtualAggregate.Max => TryTakeExtreme(selection, takeLargest: true, dataType, out value, out error),
+            VirtualAggregate.Minimum => TryTakeMinimumOrMaximum(selection, takeLargest: false, dataType, out value, out error),
+            VirtualAggregate.Maximum => TryTakeMinimumOrMaximum(selection, takeLargest: true, dataType, out value, out error),
             VirtualAggregate.First => TryTakeFirst(selection, dataType, out value, out error),
             _ => throw new ArgumentOutOfRangeException(nameof(aggregate), aggregate, null)
         };
@@ -74,13 +74,13 @@ internal static class JsonAggregation
     }
 
     // The selected element is converted rather than its number, so that it follows the same rules as a single value.
-    private static bool TryTakeExtreme(
+    private static bool TryTakeMinimumOrMaximum(
         JsonPathSelection selection, bool takeLargest, VirtualDataType dataType, out object? value, [NotNullWhen(false)] out string? error)
     {
         value = null;
 
-        JsonElement extreme = default;
-        var extremeNumber = 0m;
+        JsonElement selected = default;
+        var selectedNumber = 0m;
         for (var index = 0; index < selection.Count; index++)
         {
             var element = selection[index];
@@ -94,15 +94,15 @@ internal static class JsonAggregation
                 return false;
             }
 
-            if (extreme.ValueKind == JsonValueKind.Undefined || (takeLargest ? number > extremeNumber : number < extremeNumber))
+            if (selected.ValueKind == JsonValueKind.Undefined || (takeLargest ? number > selectedNumber : number < selectedNumber))
             {
-                extreme = element;
-                extremeNumber = number;
+                selected = element;
+                selectedNumber = number;
             }
         }
 
         // Without a number the element is still undefined, which converts to no value.
-        return JsonValueConverter.TryConvert(extreme, dataType, out value, out error);
+        return JsonValueConverter.TryConvert(selected, dataType, out value, out error);
     }
 
     private static bool TryTakeFirst(

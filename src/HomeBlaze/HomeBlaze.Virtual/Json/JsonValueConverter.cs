@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
+using HomeBlaze.Virtual.Json.Path;
 using HomeBlaze.Virtual.Model;
 
 namespace HomeBlaze.Virtual.Json;
@@ -9,11 +10,11 @@ namespace HomeBlaze.Virtual.Json;
 internal static class JsonValueConverter
 {
     private const NumberStyles TextNumberStyles = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
-    private const decimal MaxSeconds = 922337203685.4775807m;
-    private const decimal MinSeconds = -922337203685.4775808m;
+    internal const decimal MaxSeconds = 922337203685.4775807m;
+    internal const decimal MinSeconds = -922337203685.4775808m;
+    internal const string DurationTooLargeMessage = "The duration is too large.";
     private const string NumberOutOfRangeMessage = "The number is too large or too precise.";
     private const string NotZeroOrOneMessage = "The number is not 0 or 1.";
-    private const string TooManySecondsMessage = "The number of seconds is too large.";
     private const string FirstItemHint = " Add an index such as [0] to the query to take the first item.";
 
     public static bool TryConvert(JsonElement element, VirtualDataType dataType, out object? value, [NotNullWhen(false)] out string? error)
@@ -78,23 +79,6 @@ internal static class JsonValueConverter
     {
         error = element.TryGetDecimal(out number) ? null : NumberOutOfRangeMessage;
         return error is null;
-    }
-
-    /// <summary>Reads a string value. False when it has an unpaired surrogate escape and so cannot be read.</summary>
-    public static bool TryGetText(JsonElement element, [NotNullWhen(true)] out string? text, [NotNullWhen(false)] out string? error)
-    {
-        try
-        {
-            text = element.GetString()!;
-            error = null;
-            return true;
-        }
-        catch (InvalidOperationException)
-        {
-            text = null;
-            error = "The text is not valid.";
-            return false;
-        }
     }
 
     private static bool TryConvertScalar(JsonElement element, VirtualDataType dataType, out object? value, [NotNullWhen(false)] out string? error)
@@ -212,18 +196,41 @@ internal static class JsonValueConverter
         value = null;
         error = null;
 
-        if (element.ValueKind != JsonValueKind.Number)
+        if (element.ValueKind == JsonValueKind.Number)
         {
-            error = $"The result is {DescribeKind(element)}, not a number of seconds.";
+            if (element.TryGetDecimal(out var seconds))
+            {
+                return TryConvertDuration(seconds, out value, out error);
+            }
+
+            error = DurationTooLargeMessage;
             return false;
         }
 
-        if (element.TryGetDecimal(out var seconds))
+        if (element.ValueKind != JsonValueKind.String)
         {
-            return TryConvertDuration(seconds, out value, out error);
+            error = $"The result is {DescribeKind(element)}, not a duration.";
+            return false;
         }
 
-        error = TooManySecondsMessage;
+        if (!TryGetText(element, out var text, out error))
+        {
+            return false;
+        }
+
+        if (IsoDuration.IsIsoDuration(text))
+        {
+            return IsoDuration.TryParseSeconds(text, out var seconds, out error) && TryConvertDuration(seconds, out value, out error);
+        }
+
+        // The constant format reads a bare number as days, so it needs hours, minutes and seconds.
+        if (text.AsSpan().Count(':') == 2 && TimeSpan.TryParseExact(text, "c", CultureInfo.InvariantCulture, out var duration))
+        {
+            value = duration;
+            return true;
+        }
+
+        error = "The text is not a duration. Use ISO 8601, such as PT1H30M, or d.hh:mm:ss, such as 1.05:07:29.";
         return false;
     }
 
@@ -237,7 +244,7 @@ internal static class JsonValueConverter
         }
 
         value = null;
-        error = TooManySecondsMessage;
+        error = DurationTooLargeMessage;
         return false;
     }
 
@@ -267,6 +274,13 @@ internal static class JsonValueConverter
         return false;
     }
 
+    /// <summary>Reads a string value. False when it has an unpaired surrogate escape and so cannot be read.</summary>
+    private static bool TryGetText(JsonElement element, [NotNullWhen(true)] out string? text, [NotNullWhen(false)] out string? error)
+    {
+        error = JsonPathText.TryGetText(element, out text) ? null : "The text is not valid.";
+        return error is null;
+    }
+
     private static bool HasOffset(string text)
     {
         if (text.EndsWith('Z') || text.EndsWith('z'))
@@ -283,7 +297,7 @@ internal static class JsonValueConverter
         VirtualDataType.Number => "a number",
         VirtualDataType.Boolean => "true or false",
         VirtualDataType.Text => "text",
-        VirtualDataType.Duration => "a number of seconds",
+        VirtualDataType.Duration => "a duration",
         _ => "a date and time"
     };
 }

@@ -79,7 +79,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
             _ = _run?.Cancellation.CancelAsync();
             _run = run;
             _states = [.. runSources.Select(source => new HttpSourceState(source.Name, null, null, null))];
-            HttpSourceRead.None.Keep(run.Entries, run.Dictionaries, ref changedEntries);
+            HttpSourceReadResult.None.Keep(run.Entries, run.Dictionaries, ref changedEntries);
         }
 
         Publish(label, changedEntries);
@@ -174,24 +174,24 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         }
     }
 
-    private async Task<HttpSourceRead> ReadAsync(RunSource source, CancellationToken cancellationToken)
+    private async Task<HttpSourceReadResult> ReadAsync(RunSource source, CancellationToken cancellationToken)
     {
         try
         {
             using var document = await reader.ReadAsync(source.Url, cancellationToken).ConfigureAwait(false);
-            return HttpSourceRead.Evaluate(document.RootElement, source.Entries, source.Dictionaries);
+            return HttpSourceReadResult.Evaluate(document.RootElement, source.Entries, source.Dictionaries);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             // Also one of the evaluation, as nothing awaits the loop. Only the stack trace of an unexpected exception, as its
             // message can contain the URL.
             var failure = exception as HttpSourceException ?? HttpSourceException.Unexpected(exception);
-            return HttpSourceRead.Failed(failure.Message, failure.IsUnexpected ? failure.InnerException?.StackTrace : null);
+            return HttpSourceReadResult.Failed(failure.Message, failure.IsUnexpected ? failure.InnerException?.StackTrace : null);
         }
     }
 
     // Returns the state before, or null without changing anything when the run is not the current one anymore.
-    private HttpSourceState? TryKeep(RunSource source, Run run, HttpSourceRead result, out List<JsonEntry>? changedEntries)
+    private HttpSourceState? TryKeep(RunSource source, Run run, HttpSourceReadResult result, out List<JsonEntry>? changedEntries)
     {
         changedEntries = null;
         lock (_lock)
@@ -211,7 +211,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         }
     }
 
-    private void LogChange(RunSource source, HttpSourceState previousState, HttpSourceRead result)
+    private void LogChange(RunSource source, HttpSourceState previousState, HttpSourceReadResult result)
     {
         if (result.Error is null)
         {
@@ -254,7 +254,7 @@ internal sealed class HttpPolling(HttpSourceReader reader, TimeProvider timeProv
         }
     }
 
-    private void Reconcile(RunSource source, HttpSourceRead result)
+    private void Reconcile(RunSource source, HttpSourceReadResult result)
     {
         for (var index = 0; index < source.Dictionaries.Length; index++)
         {
