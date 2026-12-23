@@ -68,6 +68,11 @@ internal sealed class JsonQuery
         error = null;
 
         var selection = Path.Select(document);
+        if (selection.Error is not null)
+        {
+            error = selection.Error;
+            return false;
+        }
 
         // A missing array gives no value for every aggregate, unlike an empty one, which has a count and a sum of 0.
         if (selection.IsMissing)

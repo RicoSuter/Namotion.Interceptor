@@ -173,6 +173,41 @@ public class JsonPathSelectTests
         Assert.Throws<ArgumentOutOfRangeException>(() => selection[index]);
     }
 
+    [Theory]
+    [InlineData("$.a[*]")]
+    [InlineData("$.a[?@ >= 0]")]
+    [InlineData("$.*[*]")]
+    public void WhenAQuerySelectsAsManyValuesAsTheLimit_ThenItSelectsAll(string query)
+    {
+        // Arrange
+        using var document = JsonDocument.Parse(Numbers(JsonPath.MaximumSelectedValues));
+
+        // Act
+        var selection = Parse(query).Select(document.RootElement);
+
+        // Assert
+        Assert.Null(selection.Error);
+        Assert.Equal(10_000, selection.Count);
+    }
+
+    [Theory]
+    [InlineData("$.a[*]")]
+    [InlineData("$.a[?@ >= 0]")]
+    [InlineData("$.*[*]")]
+    public void WhenAQuerySelectsMoreValuesThanTheLimit_ThenTheSelectionFails(string query)
+    {
+        // Arrange
+        using var document = JsonDocument.Parse(Numbers(JsonPath.MaximumSelectedValues + 1));
+
+        // Act
+        var selection = Parse(query).Select(document.RootElement);
+
+        // Assert
+        Assert.Equal("The query selects more than 10000 values, the limit of a query.", selection.Error);
+        Assert.False(selection.IsMissing);
+        Assert.Equal(0, selection.Count);
+    }
+
     [Fact]
     public void WhenASingularPathIsSelected_ThenNothingIsAllocated()
     {
@@ -219,4 +254,7 @@ public class JsonPathSelectTests
 
         return (string.Join(",", values), selection.IsMissing);
     }
+
+    private static string Numbers(int count) =>
+        $"{{\"a\":[{string.Join(",", Enumerable.Range(0, count))}]}}";
 }

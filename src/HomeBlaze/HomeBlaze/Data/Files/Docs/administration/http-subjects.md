@@ -156,7 +156,8 @@ A read fails when there is no answer, the server does not answer with a success 
 | Time for a read | 10 seconds |
 | Size of an answer | 1 MB, after decompression |
 | Compressed answers | Accepted (gzip, deflate and Brotli) |
-| Redirects | Not followed. The message names the target without its query |
+| Values a query selects | 10,000; more fails the query, not the read, with `The query selects more than 10000 values, the limit of a query.` |
+| Redirects | Not followed. The message says only whether the target is on the same host, such as `The server answered 301, a redirect to https on the same host, which is not followed.`, and never names the target |
 
 ## Security
 
@@ -164,6 +165,7 @@ HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads o
 
 - **A URL, and a token in it, is stored and shown as plain text** in the configuration file and wherever the configuration of the subject is shown, so anyone who can read the configuration sees it. Use a URL with a token only when everyone who can read the configuration may see the token.
 - **URLs never appear in messages and logs.** They name the source instead, so that a token in a URL does not leak through the status or the log.
+- **A source can read any address that the server can reach**, also `localhost`, the internal network and cloud metadata endpoints such as `169.254.169.254`, which browsers on your network may not reach. Whoever can edit the configuration can read JSON from them, so only let trusted users configure sources.
 
 ## Limitations
 
@@ -174,3 +176,7 @@ HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads o
 - **Read only.** An HTTP subject does not write to the device.
 - **Numbers are decimals.** Numbers are compared and converted as decimals with about 28 significant digits, so values in an answer beyond that are rounded, for example 1e-400 becomes 0. A query with such a number fails validation.
 - **The [limitations of virtual subjects](virtual-subjects.md#limitations) apply too.**
+
+## Follow-ups
+
+- Each read buffers the answer twice (the response buffer and the parsed document); answers over 85 KB at short intervals create large object heap garbage.
