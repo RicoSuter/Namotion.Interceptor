@@ -147,7 +147,7 @@ No usable .NET implementation of Matter exists: MatterDotNet is AGPL-3.0 and ina
 
 ### Ordered delivery of the snapshot and the events
 
-Events enter one channel in the order their frames arrive, and the consumer applies them one by one after the `StartListeningAsync` snapshot. The server sends the snapshot before any event, so the buffered events follow it. This is correct because attribute events carry absolute values: an event sent after the snapshot was taken is either already contained in it, so applying it again changes nothing, or newer.
+Events enter one channel in the order their frames arrive, and the consumer applies them one by one after the `StartListeningAsync` snapshot. The server sends the snapshot before any event, so the buffered events follow it. This is correct because attribute events carry absolute values: an event sent after the snapshot was taken is either already contained in it, so applying it again changes nothing, or newer. The same holds for a node that `RefreshNodeAsync` delivers: its response bypasses the server's event queue, but the server builds queued attribute updates and node snapshots only when it sends them, so a frame that arrives after a snapshot never carries an older value.
 
 ### No reflection
 
