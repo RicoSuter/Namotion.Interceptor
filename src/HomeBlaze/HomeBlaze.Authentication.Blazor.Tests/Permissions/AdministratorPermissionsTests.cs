@@ -42,8 +42,8 @@ public class AdministratorPermissionsTests
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, anonymousRoles: [BuiltInRoles.ReaderName]);
 
         // Act
-        await graph.StoreAdministratorFlagAsync(NameRules.AnonymousUserName, true);
-        await graph.StoreAdministratorFlagAsync(NameRules.McpUserName, true);
+        await graph.StoreAdministratorFlagAsync(BuiltInUsers.AnonymousName, true);
+        await graph.StoreAdministratorFlagAsync(BuiltInUsers.McpName, true);
         var inputs = UserIdentity.SignedOut.GetPolicyInputs(graph.UserStore);
 
         // Assert
@@ -51,7 +51,7 @@ public class AdministratorPermissionsTests
         Assert.False(graph.Permissions.IsFullAdministrator);
         Assert.True(graph.Permissions.CanRead(GetDeviceMember(graph, "Temperature")));
         Assert.False(graph.Permissions.CanWrite(GetDeviceMember(graph, nameof(PermissionsTestDevice.Host))));
-        Assert.False(graph.UserStore.IsAdministrator(graph.UserStore.GetUserId(NameRules.McpUserName)!));
+        Assert.False(graph.UserStore.IsAdministrator(graph.UserStore.GetUserId(BuiltInUsers.McpName)!));
     }
 
     [Fact]

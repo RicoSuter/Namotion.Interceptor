@@ -194,7 +194,7 @@ public class PeopleAuthorizationTests
 
     private async Task SetAnonymousRolesAsync(IReadOnlyCollection<string> roles)
     {
-        var result = await _fixture.CreateAdministration().SetRolesAsync(NameRules.AnonymousUserName, roles, CancellationToken.None);
+        var result = await _fixture.CreateAdministration().SetRolesAsync(BuiltInUsers.AnonymousName, roles, CancellationToken.None);
         Assert.True(result.Succeeded, result.Error);
     }
 }

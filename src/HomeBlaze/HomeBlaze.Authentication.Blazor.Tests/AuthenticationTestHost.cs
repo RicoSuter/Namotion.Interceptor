@@ -252,7 +252,7 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
 
             if (setup.AnonymousRoles is not null)
             {
-                var result = await host.AdministrationAsAdmin.SetRolesAsync(NameRules.AnonymousUserName, setup.AnonymousRoles, CancellationToken.None);
+                var result = await host.AdministrationAsAdmin.SetRolesAsync(BuiltInUsers.AnonymousName, setup.AnonymousRoles, CancellationToken.None);
                 Assert.True(result.Succeeded, result.Error);
             }
         }

@@ -389,6 +389,7 @@ src/HomeBlaze/HomeBlaze/Data/AutomationState/
 src/HomeBlaze/HomeBlaze/Data/OpcUa/
 src/HomeBlaze/HomeBlaze/Data/DataProtection-Keys/
 src/HomeBlaze/HomeBlaze/Data/Secrets.json
+src/HomeBlaze/HomeBlaze/Data/authentication.db*
 # Performance pass artifacts
 benchmark_*.md
 .claude/scheduled_tasks.lock

@@ -112,7 +112,7 @@ public sealed class AccountGateTests : AccountComponentsTestContext
         var administration = new UserAdministration(graph.UserStore, () => graph.UserStore.GetUserId(AdminSeeding.AdminUserName));
 
         // Act
-        var granted = await administration.SetRolesAsync(NameRules.AnonymousUserName, [BuiltInRoles.ReaderName], CancellationToken.None);
+        var granted = await administration.SetRolesAsync(BuiltInUsers.AnonymousName, [BuiltInRoles.ReaderName], CancellationToken.None);
 
         // Assert
         Assert.True(granted.Succeeded, granted.Error);
@@ -123,7 +123,7 @@ public sealed class AccountGateTests : AccountComponentsTestContext
         });
 
         // Act
-        var removed = await administration.SetRolesAsync(NameRules.AnonymousUserName, [], CancellationToken.None);
+        var removed = await administration.SetRolesAsync(BuiltInUsers.AnonymousName, [], CancellationToken.None);
 
         // Assert
         Assert.True(removed.Succeeded, removed.Error);

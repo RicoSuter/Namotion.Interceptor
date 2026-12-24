@@ -32,8 +32,8 @@ public class AdminSeedingTests
         Assert.True(admin.IsAdministrator);
         Assert.True(graph.UserStore.IsAdministrator(graph.AdminUserId));
         Assert.True(graph.Authorization.Users["admin"].IsAdministrator);
-        Assert.False(graph.Authorization.Users[NameRules.AnonymousUserName].IsAdministrator);
-        Assert.False(graph.Authorization.Users[NameRules.McpUserName].IsAdministrator);
+        Assert.False(graph.Authorization.Users[BuiltInUsers.AnonymousName].IsAdministrator);
+        Assert.False(graph.Authorization.Users[BuiltInUsers.McpName].IsAdministrator);
         Assert.Empty(await graph.UserManager.GetRolesAsync(admin));
         Assert.True(File.Exists(AdminSeeding.MarkerPath(graph.DatabasePath)));
         Assert.True(graph.Database.IsAvailable);
@@ -53,8 +53,8 @@ public class AdminSeedingTests
             BuiltInRoles.All.Select(role => role.Name).Order(StringComparer.Ordinal),
             (await graph.GetBuiltInRoleNamesAsync()).Order(StringComparer.Ordinal));
 
-        var anonymous = await graph.UserManager.FindByNameAsync(NameRules.AnonymousUserName);
-        var mcp = await graph.UserManager.FindByNameAsync(NameRules.McpUserName);
+        var anonymous = await graph.UserManager.FindByNameAsync(BuiltInUsers.AnonymousName);
+        var mcp = await graph.UserManager.FindByNameAsync(BuiltInUsers.McpName);
         Assert.NotNull(anonymous);
         Assert.NotNull(mcp);
         foreach (var user in new[] { anonymous, mcp })
@@ -74,7 +74,7 @@ public class AdminSeedingTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var mcpRolesChanged = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync(NameRules.McpUserName, [], CancellationToken.None);
+        var mcpRolesChanged = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync(BuiltInUsers.McpName, [], CancellationToken.None);
         var adminId = graph.AdminUserId;
         File.Delete(AdminSeeding.MarkerPath(graph.DatabasePath));
 
@@ -121,7 +121,7 @@ public class AdminSeedingTests
             // Act & Assert
             await Assert.ThrowsAnyAsync<Exception>(graph.SeedAsync);
             Assert.Null(await graph.UserManager.FindByNameAsync("admin"));
-            Assert.Null(await graph.UserManager.FindByNameAsync(NameRules.McpUserName));
+            Assert.Null(await graph.UserManager.FindByNameAsync(BuiltInUsers.McpName));
             Assert.False(graph.Database.IsAvailable);
             Assert.Equal(AdminSeeding.SeedingFailedReason, graph.Database.UnavailableReason);
         }

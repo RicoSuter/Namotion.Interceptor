@@ -241,8 +241,8 @@ public class UserStoreTests
     }
 
     [Theory]
-    [InlineData(NameRules.AnonymousUserName)]
-    [InlineData(NameRules.McpUserName)]
+    [InlineData(BuiltInUsers.AnonymousName)]
+    [InlineData(BuiltInUsers.McpName)]
     public async Task WhenAFullAdministratorRemovesLocksOrResetsABuiltInUser_ThenItIsRefusedButTheirRolesCanChange(string userName)
     {
         // Arrange
@@ -264,7 +264,7 @@ public class UserStoreTests
         Assert.False(reset.Succeeded);
         Assert.Equal($"The built-in user '{userName}' cannot be removed, locked or have its password reset.", reset.Error);
         Assert.True(roles.Succeeded, roles.Error);
-        Assert.Equal([BuiltInRoles.OperatorName], userName == NameRules.McpUserName ? graph.UserStore.McpRoles : graph.UserStore.AnonymousRoles);
+        Assert.Equal([BuiltInRoles.OperatorName], userName == BuiltInUsers.McpName ? graph.UserStore.McpRoles : graph.UserStore.AnonymousRoles);
     }
 
     [Fact]
@@ -862,8 +862,8 @@ public class UserStoreTests
     }
 
     [Theory]
-    [InlineData(NameRules.AnonymousUserName)]
-    [InlineData(NameRules.McpUserName)]
+    [InlineData(BuiltInUsers.AnonymousName)]
+    [InlineData(BuiltInUsers.McpName)]
     public async Task WhenAFullAdministratorSetsTheDisplayNameOfABuiltInUser_ThenItIsRefused(string userName)
     {
         // Arrange
@@ -921,14 +921,14 @@ public class UserStoreTests
         // Act
         var unknown = await graph.UserStore.SetOwnDisplayNameAsync("unknown-id", "Ghost", CancellationToken.None);
         var locked = await graph.UserStore.SetOwnDisplayNameAsync(graph.UserStore.GetUserId("mom")!, "Mom", CancellationToken.None);
-        var builtIn = await graph.UserStore.SetOwnDisplayNameAsync(graph.UserStore.GetUserId(NameRules.AnonymousUserName)!, "Visitors", CancellationToken.None);
+        var builtIn = await graph.UserStore.SetOwnDisplayNameAsync(graph.UserStore.GetUserId(BuiltInUsers.AnonymousName)!, "Visitors", CancellationToken.None);
 
         // Assert
         Assert.False(unknown.Succeeded);
         Assert.False(locked.Succeeded);
         Assert.False(builtIn.Succeeded);
         Assert.Null(graph.Authorization.Users["mom"].DisplayName);
-        Assert.Null(graph.Authorization.Users[NameRules.AnonymousUserName].DisplayName);
+        Assert.Null(graph.Authorization.Users[BuiltInUsers.AnonymousName].DisplayName);
     }
 
     [Fact]

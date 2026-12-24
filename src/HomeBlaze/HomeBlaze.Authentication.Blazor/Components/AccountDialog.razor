@@ -41,7 +41,7 @@
                 <input type="hidden" name="returnUrl" value="@ReturnUrl" />
                 <label for="account-display-name-input">The name shown in place of your user name; leave it empty for none</label>
                 <input id="account-display-name-input" name="displayName" type="text" value="@_displayName"
-                       maxlength="@NameRules.MaximumDisplayNameLength" autocomplete="name" />
+                       maxlength="@DisplayNameRules.MaximumLength" autocomplete="name" />
             </AccountForm>
             <MudText Typo="Typo.subtitle2" Class="mb-2 mt-3">Change your password</MudText>
             <PasswordFields UserName="@_userName" RequiresCurrentPassword="true" ReturnUrl="@ReturnUrl" SubmitText="Change password"

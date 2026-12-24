@@ -264,7 +264,7 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
 
         if (anonymousRoles is not null)
         {
-            var result = await AdministrationAsAdmin.SetRolesAsync(NameRules.AnonymousUserName, anonymousRoles, CancellationToken.None);
+            var result = await AdministrationAsAdmin.SetRolesAsync(BuiltInUsers.AnonymousName, anonymousRoles, CancellationToken.None);
             Assert.True(result.Succeeded, result.Error);
         }
 

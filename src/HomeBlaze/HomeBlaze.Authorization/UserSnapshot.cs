@@ -11,8 +11,8 @@ namespace HomeBlaze.Authorization;
 /// </param>
 /// <param name="MustChangePassword">Whether the user must set a password before anything else.</param>
 /// <param name="LastLogin">The time of the last successful sign-in, or null.</param>
-/// <param name="IsBuiltIn">Whether this is a built-in user, such as <see cref="NameRules.AnonymousUserName"/>.</param>
-/// <param name="HasKey">Whether this is the built-in user <see cref="NameRules.McpUserName"/> and it has a key.</param>
+/// <param name="IsBuiltIn">Whether this is a built-in user, such as <see cref="BuiltInUsers.AnonymousName"/>.</param>
+/// <param name="HasKey">Whether this is the built-in user <see cref="BuiltInUsers.McpName"/> and it has a key.</param>
 /// <param name="DisplayName">The name shown for the user in place of <paramref name="UserName"/>, or null.</param>
 /// <param name="IsAdministrator">Whether the user is a person who is an administrator, locked or not; never a built-in user.</param>
 public sealed record UserSnapshot(

@@ -29,7 +29,7 @@ public partial class NavigationAuthorizationTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        await SetRolesAsync(NameRules.AnonymousUserName);
+        await SetRolesAsync(BuiltInUsers.AnonymousName);
         var roleStore = _fixture.CreateRoleAdministration();
         var result = await roleStore.DeleteRoleAsync(_guestRole, roleStore.GetConcurrencyStamp(_guestRole), CancellationToken.None);
         Assert.True(result.Succeeded, result.Error);
@@ -39,7 +39,7 @@ public partial class NavigationAuthorizationTests : IAsyncLifetime
     public async Task WhenAVisitorMayReadOnePage_ThenNeitherTheFirstResponseNorTheOpenTabLinksAnother()
     {
         // Arrange
-        await SetRolesAsync(NameRules.AnonymousUserName, _guestRole);
+        await SetRolesAsync(BuiltInUsers.AnonymousName, _guestRole);
         var page = await _fixture.CreatePageAsync(SignedInAs.None);
 
         // Act
@@ -63,7 +63,7 @@ public partial class NavigationAuthorizationTests : IAsyncLifetime
     public async Task WhenAVisitorMayNotReadTheStartPage_ThenHomeDoesNotOpenIt()
     {
         // Arrange: the start page of an administrator is a page of the top bar.
-        await SetRolesAsync(NameRules.AnonymousUserName, _guestRole);
+        await SetRolesAsync(BuiltInUsers.AnonymousName, _guestRole);
         var page = await _fixture.CreatePageAsync(SignedInAs.None);
 
         // Act
@@ -79,7 +79,7 @@ public partial class NavigationAuthorizationTests : IAsyncLifetime
     {
         // Arrange: the dashboard is on the left of the top bar, the other page in its menu.
         await SaveGuestRoleAsync(isNew: false, "MenuPage.md");
-        await SetRolesAsync(NameRules.AnonymousUserName, _guestRole);
+        await SetRolesAsync(BuiltInUsers.AnonymousName, _guestRole);
         var page = await _fixture.CreatePageAsync(SignedInAs.None);
 
         // Act
@@ -97,7 +97,7 @@ public partial class NavigationAuthorizationTests : IAsyncLifetime
         var name = TestNames.Create("start");
         var (secretPath, openPath) = (_fixture.GetPagePath($"{name}-a.md"), _fixture.GetPagePath($"{name}-b.md"));
         await SaveGuestRoleAsync(isNew: false, $"{name}-b.md");
-        await SetRolesAsync(NameRules.AnonymousUserName, _guestRole);
+        await SetRolesAsync(BuiltInUsers.AnonymousName, _guestRole);
         try
         {
             await File.WriteAllTextAsync(secretPath, "# Secret\n");
@@ -159,7 +159,7 @@ public partial class NavigationAuthorizationTests : IAsyncLifetime
     public async Task WhenAVisitorSignsInAndOut_ThenTheNavigationIsThatOfWhoeverIsSignedIn()
     {
         // Arrange
-        await SetRolesAsync(NameRules.AnonymousUserName, _guestRole);
+        await SetRolesAsync(BuiltInUsers.AnonymousName, _guestRole);
         var userName = TestNames.Create("visiting");
         await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
         var page = await _fixture.CreatePageAsync(SignedInAs.None);

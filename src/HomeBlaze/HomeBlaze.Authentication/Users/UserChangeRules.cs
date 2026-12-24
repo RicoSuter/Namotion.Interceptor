@@ -76,7 +76,7 @@ internal sealed class UserChangeRules(
 
     /// <summary>
     /// Gets why the acting person may not create or revoke the key of <paramref name="mcpUser"/>, the built-in user
-    /// <see cref="NameRules.McpUserName"/> or null when there is none, or null. Only a full administrator may.
+    /// <see cref="BuiltInUsers.McpName"/> or null when there is none, or null. Only a full administrator may.
     /// </summary>
     public string? GetMcpKeyRefusal(UserState state, string actingUserId, UserEntry? mcpUser, bool create)
     {
@@ -87,7 +87,7 @@ internal sealed class UserChangeRules(
 
         if (mcpUser is null)
         {
-            return $"The user '{NameRules.McpUserName}' does not exist.";
+            return $"The user '{BuiltInUsers.McpName}' does not exist.";
         }
 
         var user = projection.Target?.Users.GetValueOrDefault(mcpUser.UserName);
@@ -200,7 +200,7 @@ internal sealed class UserChangeRules(
             return error;
         }
 
-        if (NameRules.IsBuiltInUserName(userName))
+        if (BuiltInUsers.IsBuiltIn(userName))
         {
             return $"The user name '{userName}' is reserved for a built-in user.";
         }
@@ -224,7 +224,7 @@ internal sealed class UserChangeRules(
         }
 
         // A role set that does not compile would leave the user with nothing allowed.
-        return roles.Count > 0 && authorizationService.GetPolicy(roles, NameRules.GetPrincipalKind(userName)).Error is { } error ? error : null;
+        return roles.Count > 0 && authorizationService.GetPolicy(roles, BuiltInUsers.GetPrincipalKind(userName)).Error is { } error ? error : null;
     }
 
     private sealed record ActingUser(string UserId, PrincipalPermissions Permissions);

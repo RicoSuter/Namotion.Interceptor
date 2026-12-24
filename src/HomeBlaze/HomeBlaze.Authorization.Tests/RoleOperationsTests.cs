@@ -30,6 +30,21 @@ public sealed class RoleOperationsTests
     }
 
     [Fact]
+    public void WhenTheRulesOfAnEditRepeatTheirPaths_ThenTheyAreRefusedAndNotReadAsAllowingEverywhere()
+    {
+        // Arrange
+        const string rules = """[{"paths":["Home/**"],"paths":[],"actions":["read"]}]""";
+
+        // Act
+        var success = ParameterConverter.TryParseJson(rules, typeof(IReadOnlyList<PermissionRule>), isNullable: false, out var value, out var error);
+
+        // Assert
+        Assert.False(success);
+        Assert.Null(value);
+        Assert.Contains("Duplicate property", error);
+    }
+
+    [Fact]
     public void WhenRolesAreReplaced_ThenTheBuiltInRolesComeFirstWithTheirRulesAndDescriptions()
     {
         // Act

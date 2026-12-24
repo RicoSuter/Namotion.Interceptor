@@ -1,3 +1,5 @@
+using System.Text.Json;
+using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authorization;
 using Namotion.Interceptor.Authorization;
 using Xunit;
@@ -213,6 +215,42 @@ public class RoleStoreTests
         Assert.Equal([allow], role.Allow);
         Assert.Equal([deny], role.Deny);
         Assert.Empty(role.Includes);
+    }
+
+    [Fact]
+    public async Task WhenTheNameInAStoredDefinitionDiffersFromTheRow_ThenTheNameOfTheRowIsLoaded()
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await AddRowAsync(graph, "family", """{"Name":"guest","Includes":["reader"]}""");
+
+        // Act
+        await graph.RoleStore.LoadAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(["family"], GetCustomRoleNames(graph));
+        Assert.Equal([BuiltInRoles.ReaderName], graph.Authorization.Roles["family"].Includes);
+    }
+
+    [Theory]
+    [InlineData("""{"Deny":[]}""")]
+    [InlineData("""{"Name":"family","Denny":[{"Paths":["**"],"Actions":["read"]}]}""")]
+    [InlineData("""{"Name":"family","Deny":null}""")]
+    [InlineData("""{"Name":"family","Deny":[{"Paths":["**"],"Actions":["read"]}],"Deny":[]}""")]
+    [InlineData("null")]
+    public async Task WhenAStoredDefinitionLacksItsNameOrHasAMisspelledNullOrRepeatedDeny_ThenTheLoadFailsAndNamesTheRole(string definition)
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await AddRowAsync(graph, "family", definition);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => graph.RoleStore.LoadAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal("The stored definition of the role 'family' cannot be read.", exception.Message);
+        Assert.IsType<JsonException>(exception.InnerException);
+        Assert.Empty(GetCustomRoleNames(graph));
     }
 
     [Fact]
@@ -520,6 +558,9 @@ public class RoleStoreTests
         Assert.Equal([BuiltInRoles.OperatorName], graph.Authorization.Roles["admins"].Includes);
         Assert.True(graph.UserStore.IsAdministrator(graph.AdminUserId));
     }
+
+    private static async Task AddRowAsync(AuthenticationTestGraph graph, string name, string definition) =>
+        Assert.True((await graph.RoleManager.CreateAsync(new ApplicationRole { Name = name, Definition = definition })).Succeeded);
 
     private static IEnumerable<string> GetCustomRoleNames(AuthenticationTestGraph graph) =>
         graph.Authorization.Roles.Where(entry => !entry.Value.IsBuiltIn).Select(entry => entry.Key);

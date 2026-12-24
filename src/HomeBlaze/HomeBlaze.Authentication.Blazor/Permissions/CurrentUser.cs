@@ -9,7 +9,7 @@ namespace HomeBlaze.Authentication.Blazor.Permissions;
 /// <summary>
 /// The person of the current circuit, from its <see cref="AuthenticationStateProvider"/>, with the roles the
 /// <see cref="UserStore"/> holds for them now. A visitor who is not signed in holds the roles of
-/// <see cref="NameRules.AnonymousUserName"/>; a signed-in person the store no longer knows, and anybody while the
+/// <see cref="BuiltInUsers.AnonymousName"/>; a signed-in person the store no longer knows, and anybody while the
 /// authentication state is not known, holds none. A person who must change their password holds their roles, but neither
 /// <see cref="PolicyUserPermissions"/> nor the user administration of the circuit lets them act until they change it.
 /// Scoped per circuit; thread-safe.
@@ -146,7 +146,7 @@ internal sealed class CurrentUser : IDisposable
         var identity = _identity;
         var isAffected = identity.IsSignedIn
             ? string.Equals(identity.UserId, userId, StringComparison.Ordinal)
-            : string.Equals(_userStore.GetUserId(NameRules.AnonymousUserName), userId, StringComparison.Ordinal);
+            : string.Equals(_userStore.GetUserId(BuiltInUsers.AnonymousName), userId, StringComparison.Ordinal);
         if (isAffected)
         {
             ChangedHandlers.Raise(Changed, _logger, nameof(CurrentUser));
