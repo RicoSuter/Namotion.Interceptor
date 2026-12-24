@@ -134,3 +134,21 @@ Commissioning has no timeout; canceling stops waiting, and a node that still get
 ## Errors and Timeouts
 
 A failed request throws `MatterException` with `ErrorCode` and, when a device answered, `Status` and `ClusterStatus`. A write the device rejects throws with the status it answered. A server answer the client cannot read also throws `MatterException`, with the read error as `InnerException`. Requests other than commissioning time out after `RequestTimeout` with `TimeoutException`. A timed invoke takes a `timedRequestTimeout` from 0 to 65535 milliseconds, which some commands such as door lock commands require; anything else throws `ArgumentOutOfRangeException`. Canceling a request's token throws `OperationCanceledException`. Requests can run concurrently.
+
+## Design Decisions
+
+### matterjs-server instead of a native .NET Matter stack
+
+No usable .NET implementation of Matter exists: MatterDotNet is AGPL-3.0 and inactive since February 2025, MatterNet is stale, and the Apple bindings run on Apple platforms only. Writing one means TLV, the reliable messaging protocol over UDP, SPAKE2+ (P-256 point arithmetic, which .NET does not expose), Sigma sessions, Matter certificates, device attestation, the interaction model and Bluetooth commissioning, which is months of security-sensitive work. Open-source home automation hubs run matter.js out of process instead, and matterjs-server is the one maintained for that purpose.
+
+### An API in Matter terms
+
+`IMatterController`, `MatterValue` and `IMatterValueWriter` describe Matter, not the server's JSON. A native backend could replace the WebSocket backend later without breaking consumers, and a later library that exposes devices to other ecosystems can build on the same types.
+
+### Ordered delivery of the snapshot and the events
+
+Events enter one channel in the order their frames arrive, and the consumer applies them one by one after the `StartListeningAsync` snapshot. The server sends the snapshot before any event, so the buffered events follow it. This is correct because attribute events carry absolute values: an event sent after the snapshot was taken is either already contained in it, so applying it again changes nothing, or newer.
+
+### No reflection
+
+Frames are reassembled into pooled buffers and parsed with `JsonDocument` in place. Everything an event or snapshot keeps, including each `MatterValue`, is cloned out of the buffer, and node IDs, event numbers and timestamps are read as 64-bit integers, which keeps them exact. Messages are written with `Utf8JsonWriter`, without reflection-based serialization, so the library works with Native AOT.
