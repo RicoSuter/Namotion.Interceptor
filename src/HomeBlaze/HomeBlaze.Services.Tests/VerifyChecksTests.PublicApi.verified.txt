@@ -78,10 +78,6 @@ namespace HomeBlaze.Services
         public static string GetRootConfigurationPath(Microsoft.Extensions.Configuration.IConfiguration? configuration) { }
         public static string GetSecretsPath(Microsoft.Extensions.Configuration.IConfiguration? configuration) { }
     }
-    public interface IConfigurationReadHandler
-    {
-        void OnConfigurationRead(System.Collections.Generic.IReadOnlyList<HomeBlaze.Services.SkippedConfigurationProperty> skipped, bool isReadAgain);
-    }
     public interface ISubjectPathRecorder
     {
         void AddParentStep(Namotion.Interceptor.IInterceptorSubject subject, System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Registry.Abstractions.SubjectPropertyParent> parents);

@@ -26,9 +26,6 @@ namespace HomeBlaze.Services;
 /// <remarks>
 /// Every method that reads or writes JSON takes a <see cref="ConfigurationNaming"/>. It defaults to
 /// <see cref="ConfigurationNaming.JsonProperty"/>, the naming of configuration files.
-/// Every method that reads JSON into a subject gives the keys that name none of its configuration properties to its
-/// <see cref="JsonExtensionDataAttribute"/> property, if it has one, and tells an <see cref="IConfigurationReadHandler"/>
-/// which properties were skipped.
 /// </remarks>
 public class ConfigurableSubjectSerializer
 {
@@ -176,18 +173,7 @@ public class ConfigurableSubjectSerializer
                 continue;
             }
 
-            var node = JsonSerializer.SerializeToNode(value, property.PropertyType, options);
-            if (property.IsExtensionData)
-            {
-                foreach (var (key, unknownValue) in node?.AsObject() ?? [])
-                {
-                    result[key] = unknownValue?.DeepClone();
-                }
-            }
-            else
-            {
-                result[property.Name] = node;
-            }
+            result[property.Name] = JsonSerializer.SerializeToNode(value, property.PropertyType, options);
         }
 
         return result.ToJsonString(options);
@@ -292,8 +278,8 @@ public class ConfigurableSubjectSerializer
     /// created inside its value before the conversion failed is in no property. If its constructor attached
     /// it to the context, <see cref="Release"/> of the returned subject does not detach it.
     /// A value that the JSON reader does not support, such as a subject without a type discriminator, makes
-    /// this method throw a <see cref="NotSupportedException"/> without the callback. With the callback, or for an
-    /// <see cref="IConfigurationReadHandler"/>, the property is skipped and reported like the others.
+    /// this method throw a <see cref="NotSupportedException"/> without the callback. With the callback the
+    /// property is skipped and handed to it like the others.
     /// </remarks>
     public IConfigurable? Deserialize(
         string json,
@@ -337,7 +323,7 @@ public class ConfigurableSubjectSerializer
             created(interceptorSubject);
         }
 
-        ReadConfiguration(subject, root, defaults: null, skipped, naming, isReadAgain: false);
+        PopulateConfigurationProperties(subject, type, root, skipped, naming);
         return subject;
     }
 
@@ -473,79 +459,23 @@ public class ConfigurableSubjectSerializer
     }
 
     /// <summary>
-    /// Sets the configuration properties and the unknown keys of the subject, and tells it what could not be read.
+    /// Populates [Configuration] properties on a newly created subject.
+    /// Uses registry attribute lookup when available, falls back to reflection.
     /// </summary>
-    private void ReadConfiguration(
-        object subject,
-        JsonElement root,
-        JsonElement? defaults,
-        Action<SkippedConfigurationProperty>? skipped,
-        ConfigurationNaming naming,
-        bool isReadAgain)
-    {
-        SetUnknownKeys(subject, root, naming);
-
-        var handler = subject as IConfigurationReadHandler;
-        var collected = new List<SkippedConfigurationProperty>();
-        var report = handler is null ? skipped : property =>
-        {
-            collected.Add(property);
-            skipped?.Invoke(property);
-        };
-
-        // A subject that is read again is only updated through the registry.
-        if (subject is IInterceptorSubject interceptorSubject && (isReadAgain || interceptorSubject.TryGetRegisteredSubject() is not null))
-        {
-            SetConfigurationProperties(interceptorSubject, root, defaults, report, naming);
-        }
-        else
-        {
-            SetConfigurationPropertiesByReflection(subject, root, report, naming);
-        }
-
-        handler?.OnConfigurationRead(collected, isReadAgain);
-    }
-
-    // The serializer does this itself for a nested object.
-    private void SetUnknownKeys(object subject, JsonElement root, ConfigurationNaming naming)
-    {
-        // Looked up first, so that a type without such a property loads also when the serializer has no metadata for it.
-        var type = subject.GetType();
-        if (!type.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-                .Any(property => property.IsDefined(typeof(JsonExtensionDataAttribute))))
-        {
-            return;
-        }
-
-        var properties = GetOptions(naming).GetTypeInfo(type).Properties;
-        if (properties.FirstOrDefault(property => property.IsExtensionData) is not { Set: { } setUnknownKeys } extensionData)
-        {
-            return;
-        }
-
-        // The resolver has removed the properties without [Configuration] of a type with extension data.
-        var unknownKeys = root.Deserialize<Dictionary<string, JsonElement>>()!;
-        unknownKeys.Remove(TypeDiscriminatorPropertyName);
-        foreach (var property in properties.Where(property => !property.IsExtensionData))
-        {
-            unknownKeys.Remove(GetJsonName(((MemberInfo)property.AttributeProvider!).Name, naming));
-        }
-
-        setUnknownKeys(subject, unknownKeys.Count > 0
-            ? JsonSerializer.SerializeToElement(unknownKeys).Deserialize(extensionData.PropertyType)
-            : null);
-    }
-
-    /// <summary>
-    /// Sets the configuration properties of a newly created subject that is not registered.
-    /// </summary>
-    private void SetConfigurationPropertiesByReflection(
-        object subject,
+    private void PopulateConfigurationProperties(
+        IConfigurable subject,
+        Type type,
         JsonElement root,
         Action<SkippedConfigurationProperty>? skipped,
         ConfigurationNaming naming)
     {
-        var type = subject.GetType();
+        if (subject is IInterceptorSubject interceptorSubject && interceptorSubject.TryGetRegisteredSubject() != null)
+        {
+            SetConfigurationProperties(interceptorSubject, root, defaults: null, skipped, naming);
+            return;
+        }
+
+        // Fallback to reflection for subjects without registry context
         var options = GetOptions(naming);
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
@@ -710,9 +640,7 @@ public class ConfigurableSubjectSerializer
     /// Such a property is skipped and keeps its value, with and without the callback. The properties
     /// before and after it are updated. A value that the JSON reader does not support, such as a subject
     /// without a type discriminator, makes this method throw a <see cref="NotSupportedException"/> without
-    /// the callback. With the callback, or for an <see cref="IConfigurationReadHandler"/>, the property is skipped and
-    /// reported like the others. The unknown keys that a <see cref="JsonExtensionDataAttribute"/> property holds are
-    /// replaced by those of the JSON, also when it has none.
+    /// the callback. With the callback the property is skipped and handed to it like the others.
     /// </remarks>
     public void UpdateConfiguration(
         IInterceptorSubject subject,
@@ -721,8 +649,7 @@ public class ConfigurableSubjectSerializer
         ConfigurationNaming naming = ConfigurationNaming.JsonProperty)
     {
         using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
-        ReadConfiguration(subject, root, defaults: null, skipped, naming, isReadAgain: true);
+        SetConfigurationProperties(subject, document.RootElement, defaults: null, skipped, naming);
     }
 
     /// <summary>
@@ -741,8 +668,7 @@ public class ConfigurableSubjectSerializer
         ConfigurationNaming naming = ConfigurationNaming.JsonProperty)
     {
         using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
         var defaults = GetDefaultConfiguration(subject.GetType(), naming);
-        ReadConfiguration(subject, root, defaults, skipped, naming, isReadAgain: true);
+        SetConfigurationProperties(subject, document.RootElement, defaults, skipped, naming);
     }
 }
