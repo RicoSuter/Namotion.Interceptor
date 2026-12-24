@@ -29,8 +29,10 @@
 
     <MudTextField @bind-Value="_serialNumber"
                   Label="Serial Number"
-                  Required="true"
+                  ReadOnly="!CanEditSerialNumber"
+                  Required="CanEditSerialNumber"
                   RequiredError="Serial number is required"
+                  HelperText="@(CanEditSerialNumber ? "Fixed once the charger starts its first request." : "To use another charger, add it as a new charger.")"
                   Immediate="true"
                   OnKeyUp="OnFieldChanged"
                   Class="mt-4" />
@@ -41,27 +43,24 @@
                      Max="600"
                      Class="mt-4" />
 
-    @if (!IsCreating)
+    <MudDivider Class="my-4" />
+    <MudText Typo="Typo.subtitle2" Class="mb-2">Current State</MudText>
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+        <MudText>Connection:</MudText>
+        <MudChip T="string"
+                 Size="Size.Small"
+                 Color="@(Charger?.IsConnected == true ? Color.Success : Color.Error)"
+                 Variant="Variant.Filled">
+            @(Charger?.IsConnected == true ? "Connected" : "Disconnected")
+        </MudChip>
+    </MudStack>
+    @if (Charger?.SoftwareVersion != null)
     {
-        <MudDivider Class="my-4" />
-        <MudText Typo="Typo.subtitle2" Class="mb-2">Current State</MudText>
-        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-            <MudText>Connection:</MudText>
-            <MudChip T="string"
-                     Size="Size.Small"
-                     Color="@(Charger?.IsConnected == true ? Color.Success : Color.Error)"
-                     Variant="Variant.Filled">
-                @(Charger?.IsConnected == true ? "Connected" : "Disconnected")
-            </MudChip>
-        </MudStack>
-        @if (Charger?.SoftwareVersion != null)
-        {
-            <MudText Class="mt-1">Firmware: @Charger.SoftwareVersion</MudText>
-        }
-        @if (Charger?.Model != null)
-        {
-            <MudText>Model: @Charger.Model</MudText>
-        }
+        <MudText Class="mt-1">Firmware: @Charger.SoftwareVersion</MudText>
+    }
+    @if (Charger?.Model != null)
+    {
+        <MudText>Model: @Charger.Model</MudText>
     }
 </MudForm>
 
@@ -69,10 +68,14 @@
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
+    // Always false here, because the dialog creates a charger with the setup component.
     [Parameter]
     public bool IsCreating { get; set; }
 
     private WallboxCharger? Charger => Subject as WallboxCharger;
+
+    // A charger without a serial number has sent no request, so its number can still be set (see WallboxCharger.SerialNumber).
+    private bool CanEditSerialNumber => Charger != null && string.IsNullOrEmpty(Charger.SerialNumber);
 
     private string _name = string.Empty;
     private string _email = string.Empty;
@@ -91,7 +94,7 @@
 
     public bool IsValid => !string.IsNullOrWhiteSpace(_email) &&
                            (_hasPassword || IsPasswordChanged) &&
-                           !string.IsNullOrWhiteSpace(_serialNumber);
+                           (!CanEditSerialNumber || !string.IsNullOrWhiteSpace(_serialNumber));
 
     public bool IsDirty => _name != _originalName ||
                            _email != _originalEmail ||
@@ -141,8 +144,12 @@
 
             _password = null;
 
-            Charger.SerialNumber = _serialNumber;
             Charger.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
+            if (CanEditSerialNumber)
+            {
+                _serialNumber = _serialNumber.Trim();
+                Charger.SerialNumber = _serialNumber;
+            }
 
             _originalName = _name;
             _originalEmail = _email;

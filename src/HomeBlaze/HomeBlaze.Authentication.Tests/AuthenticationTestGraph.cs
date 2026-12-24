@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authentication.Roles;
@@ -227,8 +228,8 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
     /// </summary>
     public async Task AssignRoleThatDoesNotCompileAsync(string userName, string roleName)
     {
-        var definition = new RoleDefinition([], [new PermissionRule { Paths = ["/Home/**"], Actions = [PermissionAction.Read] }], []);
-        Assert.True((await RoleManager.CreateAsync(new ApplicationRole { Name = roleName, Definition = definition.Serialize() })).Succeeded);
+        var role = new AuthorizationRole { Name = roleName, Allow = [new PermissionRule { Paths = ["/Home/**"], Actions = [PermissionAction.Read] }] };
+        Assert.True((await RoleManager.CreateAsync(new ApplicationRole { Name = roleName, Definition = JsonSerializer.Serialize(role, JsonSerializerOptions.Strict) })).Succeeded);
         var userManager = UserManager;
         Assert.True((await userManager.AddToRoleAsync((await userManager.FindByNameAsync(userName))!, roleName)).Succeeded);
         await RoleStore.LoadAsync(CancellationToken.None);

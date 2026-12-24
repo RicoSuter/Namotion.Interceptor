@@ -13,7 +13,7 @@ namespace HomeBlaze.Authentication;
 /// <see cref="AuthorizationSubject.Users"/>. Users change only through a <see cref="UserAdministration"/>; a change runs
 /// one at a time with the changes of roles, through the <see cref="AuthorizationChangeGate"/>, and is committed before
 /// the projection changes. As <see cref="IMcpClientAccess"/>, gives the roles of the built-in user
-/// <see cref="NameRules.McpUserName"/>; checks its key against the hash held in memory, refreshed on every load and change
+/// <see cref="BuiltInUsers.McpName"/>; checks its key against the hash held in memory, refreshed on every load and change
 /// of the key. Thread-safe.
 /// </summary>
 public sealed class UserStore : IMcpClientAccess
@@ -76,10 +76,10 @@ public sealed class UserStore : IMcpClientAccess
     public event Action<string>? UserChanged;
 
     /// <summary>The roles of the built-in user of visitors who are not signed in; empty when it does not exist.</summary>
-    public IReadOnlyCollection<string> AnonymousRoles => GetRolesByName(NameRules.AnonymousUserName);
+    public IReadOnlyCollection<string> AnonymousRoles => GetRolesByName(BuiltInUsers.AnonymousName);
 
     /// <summary>The roles of the built-in user of the external MCP endpoint; empty when it does not exist.</summary>
-    internal IReadOnlyCollection<string> McpRoles => GetRolesByName(NameRules.McpUserName);
+    internal IReadOnlyCollection<string> McpRoles => GetRolesByName(BuiltInUsers.McpName);
 
     /// <summary>
     /// Whether the seeded administrator <see cref="AdminSeeding.AdminUserName"/> still signs in with an empty password,
@@ -90,10 +90,10 @@ public sealed class UserStore : IMcpClientAccess
     /// <inheritdoc />
     IReadOnlyCollection<string> IMcpClientAccess.Roles => McpRoles;
 
-    /// <summary>Whether the built-in user <see cref="NameRules.McpUserName"/> has a key; without one the external MCP endpoint is closed.</summary>
+    /// <summary>Whether the built-in user <see cref="BuiltInUsers.McpName"/> has a key; without one the external MCP endpoint is closed.</summary>
     public bool HasMcpKey => _state.McpKeyHash is not null;
 
-    /// <summary>Whether <paramref name="presentedKey"/> is the key of the built-in user <see cref="NameRules.McpUserName"/>, compared in constant time; false when there is no key.</summary>
+    /// <summary>Whether <paramref name="presentedKey"/> is the key of the built-in user <see cref="BuiltInUsers.McpName"/>, compared in constant time; false when there is no key.</summary>
     public bool Verify(string presentedKey)
     {
         ArgumentNullException.ThrowIfNull(presentedKey);
@@ -243,7 +243,7 @@ public sealed class UserStore : IMcpClientAccess
 
     /// <summary>
     /// Sets the display name of the person with <paramref name="userId"/> as they change it themselves, see
-    /// <see cref="NameRules.GetDisplayNameError"/>; an empty one removes it. Refused for a user who is unknown, built in,
+    /// <see cref="DisplayNameRules.GetError"/>; an empty one removes it. Refused for a user who is unknown, built in,
     /// locked by an administrator or who must change their password. Their sessions keep going.
     /// </summary>
     public Task<UserChangeResult> SetOwnDisplayNameAsync(string userId, string? displayName, CancellationToken cancellationToken)
@@ -251,7 +251,7 @@ public sealed class UserStore : IMcpClientAccess
         ArgumentNullException.ThrowIfNull(userId);
 
         var change = UserChange.SetDisplayName(displayName);
-        if (NameRules.GetDisplayNameError(change.DisplayName) is { } error)
+        if (change.DisplayNameError is { } error)
         {
             return Task.FromResult(new UserChangeResult(false, error));
         }
@@ -339,7 +339,7 @@ public sealed class UserStore : IMcpClientAccess
     {
         ArgumentNullException.ThrowIfNull(userName);
 
-        if (NameRules.GetDisplayNameError(change.DisplayName) is { } displayNameError)
+        if (change.DisplayNameError is { } displayNameError)
         {
             return Task.FromResult(new UserChangeResult(false, displayNameError));
         }

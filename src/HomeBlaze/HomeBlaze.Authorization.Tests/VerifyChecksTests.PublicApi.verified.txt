@@ -98,12 +98,25 @@ namespace HomeBlaze.Authorization
         public static string? GetDescription(string name) { }
         public static bool IsBuiltIn(string name) { }
     }
+    public static class BuiltInUsers
+    {
+        public const string AnonymousName = "anonymous";
+        public const string McpName = "mcp";
+        public static HomeBlaze.Authorization.PrincipalKind GetPrincipalKind(string userName) { }
+        public static bool IsBuiltIn(string name) { }
+    }
     public sealed class DenyRuleMatcher
     {
         public bool Matches(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool MatchesAny(System.Collections.Generic.IEnumerable<Namotion.Interceptor.Registry.Abstractions.RegisteredSubject> subjects) { }
         public static HomeBlaze.Authorization.DenyRuleMatcher? Create(Namotion.Interceptor.Authorization.PermissionRule rule, HomeBlaze.Authorization.AuthorizationService authorizationService) { }
         public static HomeBlaze.Authorization.DenyRuleMatcher? Create(Namotion.Interceptor.Authorization.PermissionRule rule, Namotion.Interceptor.Registry.Paths.PathProviderBase pathProvider, Namotion.Interceptor.IInterceptorSubject root) { }
+    }
+    public static class DisplayNameRules
+    {
+        public const int MaximumLength = 100;
+        public static string? GetError(string? displayName) { }
+        public static string? Normalize(string? displayName) { }
     }
     public sealed class HomeBlazeMemberTagProvider : Namotion.Interceptor.Authorization.IMemberTagProvider
     {
@@ -166,14 +179,7 @@ namespace HomeBlaze.Authorization
     }
     public static class NameRules
     {
-        public const string AnonymousUserName = "anonymous";
-        public const int MaximumDisplayNameLength = 100;
-        public const string McpUserName = "mcp";
-        public static string? GetDisplayNameError(string? displayName) { }
         public static string? GetNameError(string? name, string kindOfName) { }
-        public static HomeBlaze.Authorization.PrincipalKind GetPrincipalKind(string userName) { }
-        public static bool IsBuiltInUserName(string name) { }
-        public static string? NormalizeDisplayName(string? displayName) { }
     }
     public enum PrincipalKind
     {
@@ -278,7 +284,7 @@ namespace HomeBlaze.Authorization
         public override char PathSeparator { get; }
         public override bool TryGetPropertySegment(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? segment) { }
     }
-    public static class SystemRules
+    public static class SystemDenyRules
     {
         public static System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.PermissionRule> For(HomeBlaze.Authorization.PrincipalKind kind) { }
         public static System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.PermissionRule> ForAdministrator() { }

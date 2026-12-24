@@ -16,7 +16,7 @@ namespace HomeBlaze.Authentication.Users;
 /// </summary>
 internal static class UserDatabase
 {
-    /// <summary>Reads every user with the names of their roles, and the stored hash of the key of the built-in user <see cref="NameRules.McpUserName"/>.</summary>
+    /// <summary>Reads every user with the names of their roles, and the stored hash of the key of the built-in user <see cref="BuiltInUsers.McpName"/>.</summary>
     public static async Task<UserState> LoadAsync(IServiceScopeFactory scopeFactory, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();

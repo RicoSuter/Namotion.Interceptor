@@ -25,8 +25,8 @@ public sealed class UserOperationsTests
         [
             new UserSnapshot("mom", null, [], false, null, false, null, IsBuiltIn: false, HasKey: false, DisplayName: "Mom M\u00fcller", IsAdministrator: false),
             new UserSnapshot("dad", null, [], false, null, false, null, IsBuiltIn: false, HasKey: false, DisplayName: null, IsAdministrator: false),
-            new UserSnapshot(NameRules.AnonymousUserName, null, [], false, null, false, null, IsBuiltIn: true, HasKey: false, DisplayName: null, IsAdministrator: false),
-            new UserSnapshot(NameRules.McpUserName, null, [], false, null, false, null, IsBuiltIn: true, HasKey: false, DisplayName: null, IsAdministrator: false)
+            new UserSnapshot(BuiltInUsers.AnonymousName, null, [], false, null, false, null, IsBuiltIn: true, HasKey: false, DisplayName: null, IsAdministrator: false),
+            new UserSnapshot(BuiltInUsers.McpName, null, [], false, null, false, null, IsBuiltIn: true, HasKey: false, DisplayName: null, IsAdministrator: false)
         ]);
     }
 
@@ -37,8 +37,8 @@ public sealed class UserOperationsTests
     public void WhenTheUserIsBuiltIn_ThenTheOperationIsDisabledWithTheReason(string operationName)
     {
         // Act
-        var anonymous = GetOperation(NameRules.AnonymousUserName, operationName);
-        var mcp = GetOperation(NameRules.McpUserName, operationName);
+        var anonymous = GetOperation(BuiltInUsers.AnonymousName, operationName);
+        var mcp = GetOperation(BuiltInUsers.McpName, operationName);
 
         // Assert
         Assert.False(anonymous.IsMethodEnabled());
@@ -66,8 +66,8 @@ public sealed class UserOperationsTests
     {
         // Act
         var person = GetOperation("mom", operationName);
-        var anonymous = GetOperation(NameRules.AnonymousUserName, operationName);
-        var mcp = GetOperation(NameRules.McpUserName, operationName);
+        var anonymous = GetOperation(BuiltInUsers.AnonymousName, operationName);
+        var mcp = GetOperation(BuiltInUsers.McpName, operationName);
 
         // Assert
         Assert.False(person.IsMethodEnabled());
@@ -82,7 +82,7 @@ public sealed class UserOperationsTests
     public void WhenTheUserIsBuiltIn_ThenSetRolesStaysEnabled()
     {
         // Act
-        var anonymous = GetOperation(NameRules.AnonymousUserName, "SetRoles");
+        var anonymous = GetOperation(BuiltInUsers.AnonymousName, "SetRoles");
         var person = GetOperation("mom", "SetRoles");
 
         // Assert
@@ -135,8 +135,8 @@ public sealed class UserOperationsTests
     public void WhenTheUserIsBuiltIn_ThenSetDisplayNameIsDisabledWithTheReason()
     {
         // Act
-        var anonymous = GetOperation(NameRules.AnonymousUserName, "SetDisplayName");
-        var mcp = GetOperation(NameRules.McpUserName, "SetDisplayName");
+        var anonymous = GetOperation(BuiltInUsers.AnonymousName, "SetDisplayName");
+        var mcp = GetOperation(BuiltInUsers.McpName, "SetDisplayName");
         var person = GetOperation("mom", "SetDisplayName");
 
         // Assert
@@ -170,8 +170,8 @@ public sealed class UserOperationsTests
     public void WhenTheUserIsBuiltIn_ThenSetAdministratorIsDisabledWithTheReason()
     {
         // Act
-        var anonymous = GetOperation(NameRules.AnonymousUserName, "SetAdministrator");
-        var mcp = GetOperation(NameRules.McpUserName, "SetAdministrator");
+        var anonymous = GetOperation(BuiltInUsers.AnonymousName, "SetAdministrator");
+        var mcp = GetOperation(BuiltInUsers.McpName, "SetAdministrator");
         var person = GetOperation("mom", "SetAdministrator");
 
         // Assert

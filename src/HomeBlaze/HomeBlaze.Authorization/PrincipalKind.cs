@@ -1,7 +1,7 @@
 namespace HomeBlaze.Authorization;
 
 /// <summary>
-/// The kind of principal a policy is compiled for, which selects its system rules, see <see cref="SystemRules.For"/>.
+/// The kind of principal a policy is compiled for, which selects its system rules, see <see cref="SystemDenyRules.For"/>.
 /// </summary>
 public enum PrincipalKind
 {

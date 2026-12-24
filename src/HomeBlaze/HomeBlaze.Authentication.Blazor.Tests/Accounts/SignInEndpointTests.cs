@@ -112,8 +112,8 @@ public class SignInEndpointTests
     }
 
     [Theory]
-    [InlineData(NameRules.AnonymousUserName)]
-    [InlineData(NameRules.McpUserName)]
+    [InlineData(BuiltInUsers.AnonymousName)]
+    [InlineData(BuiltInUsers.McpName)]
     public async Task WhenABuiltInUserSignsIn_ThenItFails(string userName)
     {
         // Arrange
@@ -224,7 +224,7 @@ public class SignInEndpointTests
         [
             ("typed-secret", "wrong password"),
             ("typed-secret", string.Empty),
-            (NameRules.McpUserName, "wrong password"),
+            (BuiltInUsers.McpName, "wrong password"),
             (AdminSeeding.AdminUserName, "wrong password"),
             (AdminSeeding.AdminUserName, string.Empty),
             ("mom", "wrong password"),

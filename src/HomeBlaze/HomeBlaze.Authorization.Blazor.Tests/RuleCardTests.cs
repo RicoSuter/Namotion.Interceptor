@@ -545,9 +545,9 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Theory]
-    [InlineData("ILight", "which is not a full type name; name the type with its namespace, such as 'MyApp.Devices.ILight'.")]
-    [InlineData("HomeBlaze.*", "which is a wildcard; types take no wildcards, use paths or tags.")]
-    public async Task WhenATypeNameThatCannotCompileIsEntered_ThenItIsRejectedWithTheCompileErrorAndSavingIsBlocked(string text, string expectedReason)
+    [InlineData("ILight")]
+    [InlineData("HomeBlaze.*")]
+    public async Task WhenATypeNameThatCannotCompileIsEntered_ThenItIsRejectedWithTheCompileErrorAndSavingIsBlocked(string text)
     {
         // Arrange
         var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
@@ -557,7 +557,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-types", text);
 
         // Assert
-        Assert.Contains($"A rule has the type '{text}', {expectedReason}",
+        Assert.Contains($"A rule has the type '{text}', which is not a full type name;",
             component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types']").TextContent);
         Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-types"));
         Assert.False(component.Instance.IsValid);

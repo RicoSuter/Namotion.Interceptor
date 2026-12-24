@@ -1,4 +1,4 @@
-using Namotion.Interceptor.Authorization.Internal;
+using Namotion.Interceptor.Authorization.Internal.Compilation;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace Namotion.Interceptor.Authorization;

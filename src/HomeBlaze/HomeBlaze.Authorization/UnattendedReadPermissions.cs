@@ -8,7 +8,7 @@ namespace HomeBlaze.Authorization;
 /// <summary>
 /// The permissions that trusted configuration such as automations and virtual subjects reads values and resolves paths
 /// with, whatever the roles of its owner: every value, opt-in members included, except what the system rules of non-human principals deny, such as secrets, the private details of users and
-/// agents, see <see cref="PrincipalPermissions.CreateUnattendedReader"/> and <see cref="SystemRules.For"/>. They only
+/// agents, see <see cref="PrincipalPermissions.CreateUnattendedReader"/> and <see cref="SystemDenyRules.For"/>. They only
 /// read: they never allow a write, a call or administration. One instance per authorization service, which follows its
 /// policies. Thread-safe.
 /// </summary>

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authentication.Roles;
@@ -103,7 +104,7 @@ public sealed class RoleStore
             {
                 if (row.Name is { } name)
                 {
-                    roles[name] = (RoleDefinition.Deserialize(row.Definition).ToRole(name), row.ConcurrencyStamp ?? string.Empty);
+                    roles[name] = (ReadDefinition(name, row.Definition), row.ConcurrencyStamp ?? string.Empty);
                 }
             }
 
@@ -417,7 +418,7 @@ public sealed class RoleStore
 
             row.Name = role.Name;
             row.NormalizedName = Normalize(role.Name);
-            row.Definition = RoleDefinition.From(role).Serialize();
+            row.Definition = JsonSerializer.Serialize(role, JsonSerializerOptions.Strict);
             row.ConcurrencyStamp = Guid.NewGuid().ToString();
             stamps[role.Name] = row.ConcurrencyStamp;
         }
@@ -425,6 +426,22 @@ public sealed class RoleStore
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (stamps, null);
+    }
+
+    // The name of the row wins over the one in the definition. Strict, so that a misspelled or repeated list is refused and
+    // a role never loads without its deny rules; the exception names the role for the log.
+    private static AuthorizationRole ReadDefinition(string name, string definition)
+    {
+        try
+        {
+            var role = JsonSerializer.Deserialize<AuthorizationRole>(definition, JsonSerializerOptions.Strict)
+                ?? throw new JsonException("The definition is null.");
+            return role with { Name = name };
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidOperationException($"The stored definition of the role '{name}' cannot be read.", exception);
+        }
     }
 
     private static string? JoinWarnings(string? first, string? second) =>

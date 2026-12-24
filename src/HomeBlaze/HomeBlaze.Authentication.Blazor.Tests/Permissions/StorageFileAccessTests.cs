@@ -108,7 +108,7 @@ public class StorageFileAccessTests
             Deny = [new PermissionRule { Paths = ["Plans/**"], Actions = [PermissionAction.Read] }]
         }, null, CancellationToken.None);
         Assert.True(saved.Succeeded, saved.Error);
-        var result = await host.AdministrationAsAdmin.SetRolesAsync(NameRules.AnonymousUserName, [anonymousRole], CancellationToken.None);
+        var result = await host.AdministrationAsAdmin.SetRolesAsync(BuiltInUsers.AnonymousName, [anonymousRole], CancellationToken.None);
         Assert.True(result.Succeeded, result.Error);
         using var browser = host.CreateBrowser();
 

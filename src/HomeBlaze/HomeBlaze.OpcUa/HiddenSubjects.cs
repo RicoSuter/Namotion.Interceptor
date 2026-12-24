@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions.Security;
 using Namotion.Interceptor.Registry.Abstractions;
 
@@ -9,7 +9,8 @@ namespace HomeBlaze.OpcUa;
 /// </summary>
 internal static class HiddenSubjects
 {
-    private static readonly ConcurrentDictionary<Type, bool> HoldsHiddenSubjectsCache = new();
+    // Weak, so that the types of an unloaded plugin are not kept alive.
+    private static readonly ConditionalWeakTable<Type, StrongBox<bool>> HoldsHiddenSubjectsByType = new();
 
     /// <summary>
     /// Gets whether the property is a member of an <see cref="IHiddenFromConnectors"/> subject, or holds subjects and its
@@ -22,19 +23,21 @@ internal static class HiddenSubjects
     // Decided by the declared type, not the current value, so the answer never changes while the server runs; a subject
     // held through a broader type, such as a storage folder's children, shows up as an object without members.
     private static bool HoldsHiddenSubjects(Type type) =>
-        HoldsHiddenSubjectsCache.GetOrAdd(type, static type =>
+        HoldsHiddenSubjectsByType.GetValue(type, static type => new StrongBox<bool>(IsOrHoldsHiddenSubject(type))).Value;
+
+    private static bool IsOrHoldsHiddenSubject(Type type)
+    {
+        if (typeof(IHiddenFromConnectors).IsAssignableFrom(type))
         {
-            if (typeof(IHiddenFromConnectors).IsAssignableFrom(type))
-            {
-                return true;
-            }
+            return true;
+        }
 
-            if (type.IsArray)
-            {
-                return typeof(IHiddenFromConnectors).IsAssignableFrom(type.GetElementType());
-            }
+        if (type.IsArray)
+        {
+            return typeof(IHiddenFromConnectors).IsAssignableFrom(type.GetElementType());
+        }
 
-            return type.IsGenericType &&
-                Array.Exists(type.GetGenericArguments(), typeof(IHiddenFromConnectors).IsAssignableFrom);
-        });
+        return type.IsGenericType &&
+            Array.Exists(type.GetGenericArguments(), typeof(IHiddenFromConnectors).IsAssignableFrom);
+    }
 }

@@ -43,9 +43,9 @@ internal sealed record UserEntry
     /// <summary>Whether the user is a person, not a built-in user, who is an administrator, locked or not.</summary>
     public bool IsPersonAdministrator => IsAdministrator && !IsBuiltIn;
 
-    /// <summary>Whether <paramref name="user"/> is the built-in user <see cref="NameRules.McpUserName"/>.</summary>
+    /// <summary>Whether <paramref name="user"/> is the built-in user <see cref="BuiltInUsers.McpName"/>.</summary>
     public static bool IsMcpUser(UserEntry user) =>
-        user.IsBuiltIn && string.Equals(user.UserName, NameRules.McpUserName, StringComparison.Ordinal);
+        user.IsBuiltIn && string.Equals(user.UserName, BuiltInUsers.McpName, StringComparison.Ordinal);
 
     /// <summary>Gets the user as stored in <paramref name="user"/>, holding <paramref name="roles"/>, which are normalized.</summary>
     public static UserEntry From(ApplicationUser user, ReadOnlyCollection<string> roles) => new()

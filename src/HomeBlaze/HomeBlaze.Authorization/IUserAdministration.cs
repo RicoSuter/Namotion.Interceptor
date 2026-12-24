@@ -32,7 +32,7 @@ public interface IUserAdministration
     Task<UserChangeResult> SetRolesAsync(string userName, IReadOnlyCollection<string> roles, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Sets the display name of the user, see <see cref="NameRules.GetDisplayNameError"/>; an empty one removes it. Their
+    /// Sets the display name of the user, see <see cref="DisplayNameRules.GetError"/>; an empty one removes it. Their
     /// open sessions keep going. Built-in users have none.
     /// </summary>
     Task<UserChangeResult> SetDisplayNameAsync(string userName, string? displayName, CancellationToken cancellationToken);
@@ -44,13 +44,13 @@ public interface IUserAdministration
     Task<UserChangeResult> SetAdministratorAsync(string userName, bool isAdministrator, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Creates the key of the built-in user <see cref="NameRules.McpUserName"/>, replacing an earlier one, which clients of
+    /// Creates the key of the built-in user <see cref="BuiltInUsers.McpName"/>, replacing an earlier one, which clients of
     /// the external MCP endpoint must present. Only a full administrator may.
     /// </summary>
     Task<UserChangeResult> CreateMcpKeyAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Removes the key of the built-in user <see cref="NameRules.McpUserName"/>, which closes the external MCP endpoint
+    /// Removes the key of the built-in user <see cref="BuiltInUsers.McpName"/>, which closes the external MCP endpoint
     /// until a key is created again. Only a full administrator may.
     /// </summary>
     Task<UserChangeResult> RevokeMcpKeyAsync(CancellationToken cancellationToken);
@@ -60,7 +60,7 @@ public interface IUserAdministration
 /// <param name="Succeeded">Whether the change was committed.</param>
 /// <param name="Error">Why the change was refused; null when it succeeded.</param>
 /// <param name="InitialPassword">The initial password of an added or reset user, shown once; otherwise null.</param>
-/// <param name="McpKey">The created key of the built-in user <see cref="NameRules.McpUserName"/>, shown once; otherwise null.</param>
+/// <param name="McpKey">The created key of the built-in user <see cref="BuiltInUsers.McpName"/>, shown once; otherwise null.</param>
 public readonly record struct UserChangeResult(bool Succeeded, string? Error, string? InitialPassword = null, string? McpKey = null)
 {
     /// <summary>How long an initial password signs in after it was created.</summary>

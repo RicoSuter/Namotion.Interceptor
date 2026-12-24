@@ -42,15 +42,15 @@ internal sealed class RoleCompiler
         foreach (var kind in kinds)
         {
             _definitions[(int)kind] = new Lazy<AuthorizationDefinition>(() =>
-                AuthorizationDefinition.Create(roles, SystemRules.For(kind), AuthorizationActions.All, pathProvider, root, TagProvider));
+                AuthorizationDefinition.Create(roles, SystemDenyRules.For(kind), AuthorizationActions.All, pathProvider, root, TagProvider));
         }
 
         _administratorDefinition = new Lazy<AuthorizationDefinition>(() =>
-            AuthorizationDefinition.Create(roles.Add(AllowAllRole), SystemRules.ForAdministrator(), AuthorizationActions.All, pathProvider, root, TagProvider));
+            AuthorizationDefinition.Create(roles.Add(AllowAllRole), SystemDenyRules.ForAdministrator(), AuthorizationActions.All, pathProvider, root, TagProvider));
 
         // Its role alone, so that the policy depends on no role that can change or be named.
         _unattendedReaderDefinition = new Lazy<AuthorizationDefinition>(() =>
-            AuthorizationDefinition.Create([UnattendedReaderRole], SystemRules.For(PrincipalKind.NonHuman), AuthorizationActions.All, pathProvider, root, TagProvider));
+            AuthorizationDefinition.Create([UnattendedReaderRole], SystemDenyRules.For(PrincipalKind.NonHuman), AuthorizationActions.All, pathProvider, root, TagProvider));
     }
 
     /// <summary>Compiles the policy of a principal of <paramref name="kind"/> holding <paramref name="roleNames"/>, or denies everything with the reason.</summary>
@@ -59,7 +59,7 @@ internal sealed class RoleCompiler
     /// <summary>
     /// Compiles the policy of a signed-in person with the administrator setting holding <paramref name="roleNames"/>: every
     /// action on every member, opt-in members included, narrowed by the deny rules of their roles and
-    /// <see cref="SystemRules.ForAdministrator"/>; or denies everything with the reason, as for any other principal.
+    /// <see cref="SystemDenyRules.ForAdministrator"/>; or denies everything with the reason, as for any other principal.
     /// </summary>
     public AuthorizationResult CompileAdministrator(string[] roleNames) => Compile(_administratorDefinition, [.. roleNames, AllowAllRoleName]);
 
