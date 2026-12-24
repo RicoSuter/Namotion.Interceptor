@@ -136,6 +136,7 @@ namespace HomeBlaze.History.Abstractions
         bool IsRecording { get; }
         int Priority { get; }
         System.Collections.Generic.IReadOnlySet<string> SupportedAggregations { get; }
+        bool AnswersFor(string propertyPath);
         System.Threading.Tasks.ValueTask<HomeBlaze.History.Abstractions.HistoryPoint?> GetLastNumericSampleBeforeAsync(string propertyPath, System.DateTimeOffset before, System.Threading.CancellationToken cancellationToken);
         System.Threading.Tasks.ValueTask<HomeBlaze.History.Abstractions.HistoryPoint?> GetSampleAtOrBeforeAsync(string propertyPath, System.DateTimeOffset asOf, System.Threading.CancellationToken cancellationToken);
         System.Threading.Tasks.Task<HomeBlaze.History.Abstractions.HistorySeries> QueryAsync(HomeBlaze.History.Abstractions.HistoryQuery query, System.Threading.CancellationToken cancellationToken);

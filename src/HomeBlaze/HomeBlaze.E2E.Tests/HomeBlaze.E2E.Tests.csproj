@@ -45,6 +45,10 @@
     <None Update="Golden\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <!-- Outside of TestData, so that only the tests that need the demo load it. -->
+    <None Include="..\HomeBlaze\Data\Files\Demo\SimulatedHouse.json;..\HomeBlaze\Data\Files\Demo\EnergyManager.json" Link="ShippedDemo\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <!-- Copy plugin nupkgs after build; the Content Include glob cannot be used because

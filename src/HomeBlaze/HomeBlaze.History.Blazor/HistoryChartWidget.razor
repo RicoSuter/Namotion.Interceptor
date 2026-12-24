@@ -612,7 +612,6 @@
                 return;
             }
 
-            var storeAggregations = HistoryChartQuery.GetSupportedAggregations(stores);
             var series = _series;
             var requests = new List<HistoryChartSeriesRequest>(series.Count);
             var requestSeries = new List<int>(series.Count);
@@ -642,7 +641,8 @@
                 }
 
                 var aggregation = HistoryChartSeriesResolver.ChooseAggregation(
-                    property.Type, isBand, entry.IsCumulative, entry.Unit, period.IsRaw, storeAggregations, entry.Aggregation);
+                    property.Type, isBand, entry.IsCumulative, entry.Unit, period.IsRaw,
+                    HistoryChartQuery.GetSupportedAggregations(stores, path), entry.Aggregation);
                 queryNotes[index] = HistoryChartSeriesResolver.GetAggregationNote(entry, period.IsRaw, aggregation);
                 requestSeries.Add(index);
                 requests.Add(new HistoryChartSeriesRequest(
@@ -653,8 +653,8 @@
             var drawnKind = _drawnKind;
             var isBars = HistoryChartQuery.QueriesBars(drawnKind, requests);
             var to = TimeProvider.GetUtcNow();
-            var bucket = PropertyHistoryChartModel.ResolveBucket(
-                period, range, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to), isBars);
+            var coverage = HistoryChartQuery.GetAvailableCoverage(stores, [.. requests.Select(request => request.PropertyPath)], to);
+            var bucket = PropertyHistoryChartModel.ResolveBucket(period, range, TimeZone.Zone ?? TimeZoneInfo.Utc, coverage, isBars);
             var from = PropertyHistoryChartModel.GetWindowStart(to, range, bucket);
             _isCalendarQuery = bucket is { CalendarUnit: not null };
             var result = await HistoryChartQuery.QueryAsync(stores, requests, from, to, bucket, isBars, _reuseState, cancellationToken);

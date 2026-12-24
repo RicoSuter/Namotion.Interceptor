@@ -57,6 +57,8 @@ public interface IHistoryStore
 
     bool IsRecording => true;
 
+    bool AnswersFor(string propertyPath) => true;
+
     Task<HistorySeries> QueryAsync(
         HistoryQuery query,
         CancellationToken cancellationToken);
@@ -107,6 +109,8 @@ public record HistorySeries(
 
 Queries require a non-empty path and aggregation, `From < To`, an optional bucket that is either a positive fixed size or a defined calendar unit, and a positive `MaxPoints`. Every entry point validates these invariants and honors cancellation.
 
+`AnswersFor` says whether the store answers for a property path. A store that records the whole installation does so for every path, which is the default. A store with the values of a few properties only, such as the sample history of a simulated house, returns false for all others, because its coverage guarantees nothing about them. The merger leaves such a store out, and whatever reads `CoverageRanges` itself must do the same: for example the chart when it picks the bucket and reuses bars. The answer follows a property when its subject moves, like the samples do.
+
 `IsRecording` says whether the coverage of a store can still grow, which is the default. It is false for a finished import and for a store that was started disabled, has failed or has stopped. Whoever needs a complete history up to a time waits only for the stores that record.
 
 `GetSampleAtOrBeforeAsync` is coverage-scoped: it returns null when `asOf` is not covered and never a sample older than the start of the coverage range containing it. `GetLastNumericSampleBeforeAsync` returns the newest finite numeric reading strictly before an instant regardless of coverage, for `Delta`, whose counter reading bridges coverage gaps.
@@ -123,7 +127,7 @@ A range means:
 
 > The store was actively collecting its configured history stream throughout this interval and detected no loss.
 
-The configured stream coalesces repeated updates to the same property within `BufferTimeMilliseconds`, keeping the oldest old value and newest new value. It is a time-series sampling policy, not an audit log of every setter invocation. After that policy is applied, no sample for a property inside a covered interval means that the property did not change. Coverage is intentionally store-wide and all-or-nothing. Per-property coverage would make routing and correctness dependent on a large and continuously changing metadata set.
+The configured stream coalesces repeated updates to the same property within `BufferTimeMilliseconds`, keeping the oldest old value and newest new value. It is a time-series sampling policy, not an audit log of every setter invocation. After that policy is applied, no sample for a property inside a covered interval means that the property did not change. Coverage is intentionally store-wide and all-or-nothing for the paths that the store answers for. Per-property coverage would make routing and correctness dependent on a large and continuously changing metadata set.
 
 Ranges are necessary because continuity can be lost independently of retention:
 
@@ -260,7 +264,7 @@ Numeric aggregations on JSON properties throw `HistoryAggregationNotSupportedExc
 
 ## Cross-store merge
 
-The merger orders stores by descending priority and snapshots coverage once. It uses two planners:
+The merger takes the stores that answer for the queried path (`AnswersFor`), orders them by descending priority and snapshots coverage once. A store that does not answer for the path is asked nothing, whatever its priority: its coverage would otherwise win buckets and vouch for held values without having any of the samples. It uses two planners:
 
 - Raw queries use coverage subtraction. Higher-priority ranges claim their overlap first and lower-priority stores fill uncovered pieces.
 - Bucketed queries assign each bucket to one store that supports the aggregation: the highest-priority store covering the whole bucket, otherwise the store covering most of it, with ties going to priority. For `Last`, `TimeWeightedAverage` and `Integral`, a partial store covering the bucket start wins over any that does not, because only it can carry the held value into the bucket; the largest overlap then decides among the stores covering the start. A bucket is never split across stores, avoiding invalid combinations such as an average of averages. The newest bucket is clipped to the end of the requested range for both purposes, so it is still served when the range ends mid-bucket and its point never aggregates samples from after that end.
@@ -400,7 +404,7 @@ A `[Historizable]` value that is neither a number nor a state, such as a `GeoCoo
 
 The response carries the resolved `from` and `to`, the `time_zone`, one coverage summary and a per-path `series` map:
 
-- `coverage`: the covered fraction of the range (`ratio`, rounded toward zero so a range with a gap never reads as 1), the number of `gaps` and the `largest_gap` as a compact duration such as `2h14m`. With `coverage: "ranges"` it also lists the covered `ranges` as `[from, to]` pairs. The summary and the ranges describe `[from, to)`. For a bucketed query, `partial` lists the buckets of the returned grid that the series coverage covers only partly (partial buckets: [Query semantics](#query-semantics)), including an oldest bucket that lacks coverage before `from`, in the form of the points' first element (a calendar label or a full timestamp); their `Count`, `Sum` and `Integral` are lower bounds over the covered part. `partial` is omitted when empty and for raw queries. The whole `coverage` object is that of the first served series; a series whose coverage differs, for example because the point limit truncated it, carries its own `ranges` when ranges are requested.
+- `coverage`: the covered fraction of the range (`ratio`, rounded toward zero so a range with a gap never reads as 1), the number of `gaps` and the `largest_gap` as a compact duration such as `2h14m`. With `coverage: "ranges"` it also lists the covered `ranges` as `[from, to]` pairs. The summary and the ranges describe `[from, to)`. For a bucketed query, `partial` lists the buckets of the returned grid that the series coverage covers only partly (partial buckets: [Query semantics](#query-semantics)), including an oldest bucket that lacks coverage before `from`, in the form of the points' first element (a calendar label or a full timestamp); their `Count`, `Sum` and `Integral` are lower bounds over the covered part. `partial` is omitted when empty and for raw queries. The whole `coverage` object is that of the first served series; a series whose coverage differs, for example because the point limit truncated it or other stores answer for it, carries its own `ranges` when ranges are requested.
 - per path: a value type hint (number / string / boolean / enum, or object for a `[Historizable]` type whose points are JSON values, and null when history does not record the property), the `unit` when the property's State attribute has one other than `Default` (the `StateUnit` name, for example `WattHour`), points as `[timestamp, value]` pairs, where a null value means no coverage or no known value. The point limit keeps the newest points and drops the oldest: a cut series carries `truncated: true` and `complete_from`, the full timestamp of its first returned point, from which the series is complete (for calendar buckets too, not a label). A caller narrows `from` and `to` or uses a coarser bucket to see older data. `Delta` returns the counter's own unit, so a `WattHour` counter yields Wh per bucket. `Integral` returns the hour-based unit, so a `Watt` property yields `WattHour`, and its series lists in its own `partial` the buckets whose value was known for only part of them, unrecorded or recorded as null, as `[bucket, known share]` pairs with the share floored to four decimals. Values an aggregation computes (`SampleAverage`, `TimeWeightedAverage`, `Sum`, `StandardDeviation`, `Delta` and `Integral`) are rounded to 12 significant digits (`500.18000000000757` becomes `500.18`); raw samples and the aggregations that return a recorded sample (`Last`, `First`, `Minimum`, `Maximum`) and `Count` are returned as recorded.
 
 When no path could be served, `coverage` is omitted.
@@ -448,6 +452,7 @@ The planned snapshot layer stores periodic compressed whole-graph snapshots and 
 |---|---|
 | Independent store subjects | Matches HomeBlaze connector configuration and avoids a central lifecycle owner |
 | Store-wide coverage ranges | Makes completeness explicit while keeping metadata and routing bounded |
+| Stores say which paths they answer for | Lets a store hold the values of a few properties without claiming its time for all others |
 | Immutable coverage snapshots | Prevents torn reads and avoids allocations during merger planning |
 | Persisted SQLite health ranges | Preserves restart and drop gaps without scanning years of samples |
 | Per-bucket single-owner dispatch | Prevents mathematically invalid aggregate merging |

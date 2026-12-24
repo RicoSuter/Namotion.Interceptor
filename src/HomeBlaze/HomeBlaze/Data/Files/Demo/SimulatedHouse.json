@@ -1,0 +1,37 @@
+{
+  "$type": "HomeBlaze.Samples.SimulatedHouse",
+  "name": "Simulated house",
+  "speedFactor": 1,
+  "peakPower": 10000,
+  "batteryCapacity": 10,
+  "maximumBatteryPower": 5000,
+  "persons": 4,
+  "cloudiness": 0.4,
+  "seed": 33,
+  "sharedCableCurrent": 16,
+  "isSampleHistoryEnabled": true,
+  "chargers": {
+    "Left": {
+      "name": "Charger left",
+      "phases": 3,
+      "installationCurrent": 16,
+      "carName": "Small car",
+      "carCapacity": 18,
+      "dailyEnergy": 16,
+      "arrivalTime": "08:15",
+      "departureTime": "17:30",
+      "daysBetweenEarlyDepartures": 14
+    },
+    "Right": {
+      "name": "Charger right",
+      "phases": 3,
+      "installationCurrent": 16,
+      "carName": "Family car",
+      "carCapacity": 75,
+      "carReportInterval": "08:00:00",
+      "dailyEnergy": 9,
+      "arrivalTime": "18:00",
+      "departureTime": "07:15"
+    }
+  }
+}

@@ -59,8 +59,8 @@ internal sealed record HistoryChartResult(
 /// <param name="To">The end of the window.</param>
 /// <param name="Bucket">The calendar bucket of the lines.</param>
 /// <param name="Series">The query result of each request, in request order.</param>
-/// <param name="Coverage">What the stores covered together before the query ran.</param>
-/// <param name="CommittedTo">The earliest end of what a store covered before the query ran.</param>
+/// <param name="Coverage">What the stores that answer for the requests covered together before the query ran.</param>
+/// <param name="CommittedTo">The earliest end of what one of these stores covered before the query ran.</param>
 internal sealed record HistoryChartReuseState(
     IReadOnlyList<HistoryChartSeriesRequest> Requests,
     IReadOnlyList<IHistoryStore> Stores,
@@ -81,13 +81,16 @@ internal static class HistoryChartQuery
     public static IHistoryStore[] GetStores(ISubjectRegistry? registry) =>
         registry?.KnownSubjects.Keys.OfType<IHistoryStore>().ToArray() ?? [];
 
-    /// <summary>Gets the aggregations that at least one of the stores supports.</summary>
-    public static IReadOnlySet<string> GetSupportedAggregations(IEnumerable<IHistoryStore> stores)
+    /// <summary>Gets the aggregations that at least one of the stores that answer for the path supports.</summary>
+    public static IReadOnlySet<string> GetSupportedAggregations(IEnumerable<IHistoryStore> stores, string propertyPath)
     {
         var aggregations = new HashSet<string>(StringComparer.Ordinal);
         foreach (var store in stores)
         {
-            aggregations.UnionWith(store.SupportedAggregations);
+            if (store.AnswersFor(propertyPath))
+            {
+                aggregations.UnionWith(store.SupportedAggregations);
+            }
         }
 
         return aggregations;
@@ -122,17 +125,24 @@ internal static class HistoryChartQuery
 
     /// <summary>
     /// Gets how much recorded history lies before <paramref name="to"/>: from the earliest instant a store
-    /// covers, or null when no store covers anything before it. An auto bucket is clamped to it, so a range
+    /// that answers for one of the paths covers, or null when none covers anything before it. An auto bucket is clamped to it, so a range
     /// far wider than the recorded data still renders.
     /// </summary>
     /// <param name="stores">The history stores.</param>
+    /// <param name="propertyPaths">The paths of the charted properties.</param>
     /// <param name="to">The end of the chart window.</param>
     /// <returns>The span from the earliest covered instant to <paramref name="to"/>, or null.</returns>
-    public static TimeSpan? GetAvailableCoverage(IEnumerable<IHistoryStore> stores, DateTimeOffset to)
+    public static TimeSpan? GetAvailableCoverage(
+        IEnumerable<IHistoryStore> stores, IReadOnlyCollection<string> propertyPaths, DateTimeOffset to)
     {
         DateTimeOffset? earliest = null;
         foreach (var store in stores)
         {
+            if (!propertyPaths.Any(store.AnswersFor))
+            {
+                continue;
+            }
+
             foreach (var range in store.CoverageRanges)
             {
                 if (earliest is null || range.From < earliest)
@@ -205,7 +215,7 @@ internal static class HistoryChartQuery
         isBars &= bucket is not null;
 
         // Taken before the queries, so everything it vouches for was committed when they ran.
-        var committed = isBars && bucket!.Value.CalendarUnit is not null ? GetCommittedCoverage(stores) : null;
+        var committed = isBars && bucket!.Value.CalendarUnit is not null ? GetCommittedCoverage(stores, requests) : null;
         var reuse = committed is { } current && previous is not null
             ? GetReuse(previous, current.Coverage, stores, requests, from, to, bucket!.Value)
             : null;
@@ -363,7 +373,7 @@ internal static class HistoryChartQuery
     private readonly record struct Reuse(DateTimeOffset KeepFrom, DateTimeOffset QueryFrom);
 
     private static (ImmutableArray<HistoryCoverage> Coverage, DateTimeOffset CommittedTo)? GetCommittedCoverage(
-        IReadOnlyList<IHistoryStore> stores)
+        IReadOnlyList<IHistoryStore> stores, IReadOnlyList<HistoryChartSeriesRequest> requests)
     {
         // The earliest end counts: the union would hide a store that serves an older bucket and has not flushed yet
         // behind one that covers up to now.
@@ -372,7 +382,7 @@ internal static class HistoryChartQuery
         foreach (var store in stores)
         {
             var storeRanges = store.CoverageRanges;
-            if (storeRanges.IsEmpty)
+            if (storeRanges.IsEmpty || !requests.Any(request => store.AnswersFor(request.PropertyPath)))
             {
                 continue;
             }

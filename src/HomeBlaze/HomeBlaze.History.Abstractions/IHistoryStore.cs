@@ -19,9 +19,9 @@ public interface IHistoryStore
 
     /// <summary>
     /// Gets the ordered, non-overlapping, store-wide half-open time ranges [From, To) for which
-    /// this store guarantees complete recording across every eligible property. The immutable
-    /// snapshot can change between reads as the store records, restarts, loses continuity, or
-    /// evicts data.
+    /// this store guarantees complete recording across every eligible property that it answers for
+    /// (<see cref="AnswersFor"/>). The immutable snapshot can change between reads as the store
+    /// records, restarts, loses continuity, or evicts data.
     /// </summary>
     ImmutableArray<HistoryCoverage> CoverageRanges { get; }
 
@@ -37,6 +37,13 @@ public interface IHistoryStore
     /// </summary>
     /// <remarks>A store that wraps another one must pass on its value.</remarks>
     bool IsRecording => true;
+
+    /// <summary>
+    /// Whether the store answers for a property path, which a store that records the whole installation does for every path.
+    /// For any other path its <see cref="CoverageRanges"/> guarantee nothing and it has no samples, so it must be left out
+    /// of a query. The answer follows the property when its subject moves, like the samples do.
+    /// </summary>
+    bool AnswersFor(string propertyPath) => true;
 
     /// <summary>
     /// Queries the store for raw samples (when <see cref="HistoryQuery.Bucket"/> is null)

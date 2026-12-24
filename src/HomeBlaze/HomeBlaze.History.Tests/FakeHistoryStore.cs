@@ -32,6 +32,11 @@ public sealed class FakeHistoryStore : IHistoryStore
     public IReadOnlySet<string> SupportedAggregations { get; set; } =
         new HashSet<string>(HistoryAggregations.All, StringComparer.Ordinal);
 
+    /// <summary>The paths this store answers for, or null for all of them.</summary>
+    public IReadOnlySet<string>? AnsweredPaths { get; set; }
+
+    public bool AnswersFor(string propertyPath) => AnsweredPaths?.Contains(propertyPath) ?? true;
+
     /// <summary>Records the queries this store received, for routing assertions.</summary>
     public List<HistoryQuery> ReceivedQueries { get; } = new();
 

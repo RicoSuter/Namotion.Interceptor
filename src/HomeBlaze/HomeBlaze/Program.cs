@@ -3,6 +3,7 @@ using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Automation;
 using HomeBlaze.Components;
+using HomeBlaze.Energy;
 using HomeBlaze.History.Blazor;
 using HomeBlaze.History.InMemory.Blazor;
 using HomeBlaze.History.Mcp;
@@ -180,6 +181,8 @@ typeProvider
     .AddAssembly(typeof(HomeBlaze.Automation.Blazor.AutomationPage).Assembly)               // HomeBlaze.Automation.Blazor
     .AddAssembly(typeof(HomeBlaze.Virtual.VirtualSubject).Assembly)                             // HomeBlaze.Virtual
     .AddAssembly(typeof(HomeBlaze.Virtual.Blazor.VirtualSubjectEditComponent).Assembly)         // HomeBlaze.Virtual.Blazor
+    .AddAssembly(typeof(EnergyManager).Assembly)                                                // HomeBlaze.Energy
+    .AddAssembly(typeof(HomeBlaze.Energy.Blazor.EnergyManagerPage).Assembly)                    // HomeBlaze.Energy.Blazor
     .AddAssembly(typeof(LlmAgent).Assembly)                                                     // HomeBlaze.AI
     .AddAssembly(typeof(HomeBlaze.AI.ClaudeCli.ClaudeCliProvider).Assembly)                     // HomeBlaze.AI.ClaudeCli
     .AddAssembly(typeof(HomeBlaze.AI.ClaudeCli.Blazor.ClaudeCliProviderEditComponent).Assembly) // HomeBlaze.AI.ClaudeCli.Blazor

@@ -19,6 +19,7 @@ public class PlaywrightFixture : IAsyncLifetime
 {
     private IPlaywright? _playwright;
     private IBrowser? _browser;
+    private IBrowser? _webKit;
     private WebTestingHostFactory<App>? _factory;
     private IBrowserContext? _context;
 
@@ -104,6 +105,11 @@ public class PlaywrightFixture : IAsyncLifetime
         if (_browser != null)
         {
             await _browser.CloseAsync();
+        }
+
+        if (_webKit is not null)
+        {
+            await _webKit.CloseAsync();
         }
 
         _playwright?.Dispose();
@@ -223,6 +229,19 @@ public class PlaywrightFixture : IAsyncLifetime
         configure?.Invoke(subject);
         await GetRoot().AddSubjectAsync($"{name}.json", subject, CancellationToken.None);
         return new StoredSubject<T>(this, name, GetPagePath($"{name}.json"), subject);
+    }
+
+    /// <summary>
+    /// Stores a subject of the demo that ships with the application as a JSON file of the demo folder, at the path that it has there.
+    /// </summary>
+    /// <param name="name">The name of its file without the extension.</param>
+    public async Task<StoredSubject<T>> AddShippedDemoSubjectAsync<T>(string name)
+        where T : class, IInterceptorSubject
+    {
+        var json = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "ShippedDemo", $"{name}.json"));
+        var subject = (T)ServerServices.GetRequiredService<ConfigurableSubjectSerializer>().Deserialize(json)!;
+        await GetRoot().AddSubjectAsync($"Demo/{name}.json", subject, CancellationToken.None);
+        return new StoredSubject<T>(this, $"Demo/{name}", GetDemoPagePath($"{name}.json"), subject);
     }
 
     /// <summary>
@@ -412,9 +431,9 @@ public class PlaywrightFixture : IAsyncLifetime
     /// <summary>
     /// Opens the page of a subject, given by its path, in a new page and waits until the circuit renders it.
     /// </summary>
-    public async Task<IPage> OpenSubjectPageAsync(string path)
+    public async Task<IPage> OpenSubjectPageAsync(string path, BrowserName browser = BrowserName.Chromium)
     {
-        var page = await CreatePageAsync();
+        var page = await CreatePageAsync(browser: browser);
         await page.GotoAsync($"{ServerAddress}pages/{path}");
         await page.WaitUntilInteractiveAsync();
         return page;
@@ -425,7 +444,8 @@ public class PlaywrightFixture : IAsyncLifetime
     /// Closes the previous test's context, so only one is ever open.
     /// </summary>
     /// <param name="contextOptions">The options of the browser context, such as a touch device, or null for the defaults.</param>
-    public async Task<IPage> CreatePageAsync(BrowserNewContextOptions? contextOptions = null)
+    /// <param name="browser">The browser. A test takes WebKit from <see cref="WebKitDataAttribute"/>, which skips it where it is not installed.</param>
+    public async Task<IPage> CreatePageAsync(BrowserNewContextOptions? contextOptions = null, BrowserName browser = BrowserName.Chromium)
     {
         // An open context keeps its page's Blazor circuit alive, and the host renders every connected
         // circuit on each state change. Holding one per test for the whole run left the last tests
@@ -438,9 +458,13 @@ public class PlaywrightFixture : IAsyncLifetime
         }
 
         _serverLogCountAtPage = ServerLog.Count;
-        _context = await Browser.NewContextAsync(contextOptions);
+        _context = await (browser == BrowserName.WebKit ? await GetWebKitAsync() : Browser).NewContextAsync(contextOptions);
         return await _context.NewPageAsync();
     }
+
+    // Started with the first test that needs it, because most runs need none.
+    private async Task<IBrowser> GetWebKitAsync() =>
+        _webKit ??= await _playwright!.Webkit.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
 
     /// <summary>
     /// Waits until the app has navigated the page to a URL that <paramref name="isUrl"/> accepts. A timeout fails with what the

@@ -590,10 +590,27 @@ public class HistoryChartQueryTests
         var old = new TestHistoryStore(new HistoryCoverage(At(-90), At(-60)));
 
         // Act
-        var coverage = HistoryChartQuery.GetAvailableCoverage([recent, old], At(60));
+        var coverage = HistoryChartQuery.GetAvailableCoverage([recent, old], ["/pump/CurrentSpeed"], At(60));
 
         // Assert
         Assert.Equal(TimeSpan.FromMinutes(150), coverage);
+    }
+
+    [Fact]
+    public void WhenAStoreAnswersForOtherPathsOnly_ThenItGivesTheChartNeitherCoverageNorAggregations()
+    {
+        // Arrange
+        var recent = new TestHistoryStore(new HistoryCoverage(At(-30), At(60)));
+        var other = new TestHistoryStore(new HistoryCoverage(At(-90), At(0))) { AnsweredPath = "/other/Speed" };
+
+        // Act
+        var coverage = HistoryChartQuery.GetAvailableCoverage([recent, other], ["/pump/CurrentSpeed"], At(60));
+        var withOther = HistoryChartQuery.GetAvailableCoverage([recent, other], ["/pump/CurrentSpeed", "/other/Speed"], At(60));
+
+        // Assert
+        Assert.Equal((TimeSpan.FromMinutes(90), TimeSpan.FromMinutes(150)), (coverage, withOther));
+        Assert.Empty(HistoryChartQuery.GetSupportedAggregations([other], "/pump/CurrentSpeed"));
+        Assert.NotEmpty(HistoryChartQuery.GetSupportedAggregations([other], "/other/Speed"));
     }
 
     [Fact]
@@ -603,8 +620,8 @@ public class HistoryChartQueryTests
         var later = new TestHistoryStore(new HistoryCoverage(At(70), At(80)));
 
         // Act
-        var withLaterStore = HistoryChartQuery.GetAvailableCoverage([later], At(60));
-        var withoutStore = HistoryChartQuery.GetAvailableCoverage([], At(60));
+        var withLaterStore = HistoryChartQuery.GetAvailableCoverage([later], ["/pump/CurrentSpeed"], At(60));
+        var withoutStore = HistoryChartQuery.GetAvailableCoverage([], ["/pump/CurrentSpeed"], At(60));
 
         // Assert
         Assert.Null(withLaterStore);

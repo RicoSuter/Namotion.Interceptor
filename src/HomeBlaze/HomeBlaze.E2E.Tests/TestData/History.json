@@ -3,5 +3,5 @@
   "isEnabled": true,
   "bufferTimeMilliseconds": 50,
   "maxAgeSeconds": 3600,
-  "maxPointsPerProperty": 40000
+  "maxPointsPerProperty": 100000
 }

@@ -25,6 +25,9 @@ internal sealed class TestHistoryStore : IHistoryStore
     public IReadOnlySet<string> SupportedAggregations { get; } =
         new HashSet<string>(HistoryAggregations.All, StringComparer.Ordinal);
 
+    /// <summary>The only path the store answers for, or null for all of them.</summary>
+    public string? AnsweredPath { get; init; }
+
     /// <summary>Whether every answer says it was cut to the point cap.</summary>
     public bool IsTruncated { get; set; }
 
@@ -55,6 +58,8 @@ internal sealed class TestHistoryStore : IHistoryStore
         samples.Sort((left, right) => left.Timestamp.CompareTo(right.Timestamp));
         return this;
     }
+
+    public bool AnswersFor(string propertyPath) => AnsweredPath is null || propertyPath == AnsweredPath;
 
     public Task<HistorySeries> QueryAsync(HistoryQuery query, CancellationToken cancellationToken)
     {

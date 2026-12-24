@@ -69,6 +69,26 @@ public sealed class HistoryChartQueryReuseTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenAStoreForOtherPathsEndedLongAgo_ThenTheBarsAreReusedAsWithoutIt()
+    {
+        // Arrange
+        var (store, recorder, _) = CreateStore("InMemory");
+        var recording = new QueryRecordingStore(store);
+        IHistoryStore[] stores = [recording, new TestHistoryStore(new HistoryCoverage(Day(0), Day(2))) { AnsweredPath = "/other/TotalImportedEnergy" }];
+        RecordCounters(recorder, Day(0), Day(4).AddHours(11));
+        _now = Day(4).AddHours(10);
+        var previous = await HistoryChartQuery.QueryAsync(stores, Requests, Day(1), _now, Bucket, isBars: true, CancellationToken.None);
+        _now = Day(4).AddHours(11);
+        recording.Clear();
+
+        // Act
+        await HistoryChartQuery.QueryAsync(stores, Requests, Day(1), _now, Bucket, isBars: true, previous.ReuseState, CancellationToken.None);
+
+        // Assert
+        AssertQueriedFrom(recording, Day(4));
+    }
+
+    [Fact]
     public async Task WhenAReadingIsFlushedAfterThePreviousQuery_ThenItsDayIsQueriedAgain()
     {
         // Arrange - the last reading of day 3 is still pending when the first query of day 4 runs, so the store

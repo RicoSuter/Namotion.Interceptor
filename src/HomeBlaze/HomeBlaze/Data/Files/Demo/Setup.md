@@ -5,7 +5,7 @@ navTitle: Demo Setup
 
 # Demo Setup Guide
 
-This demo showcases a simple industrial facility monitoring system with 5 motors representing common industrial equipment.
+This demo showcases a simple industrial facility monitoring system with 5 motors representing common industrial equipment. It also has a [simulated house with an energy manager](#energy-demo).
 
 ## Demo Overview
 
@@ -43,6 +43,26 @@ These properties auto-calculate when dependencies change:
 - **SpeedDelta** - Difference between the speed the motor aims at (the target scaled by the mode, 0 while not powered) and the current speed
 - **IsAtTargetSpeed** - True when within 50 RPM of the speed the motor aims at
 
+## Energy Demo
+
+The demo also has a simulated house with PV, a battery and two chargers, and an energy manager that shows what charging the cars with solar power would save. Nobody needs a PV system to try it out, and nothing real is controlled.
+
+| Subject | Values |
+|---------|--------|
+| **Simulated house** | PV {{ ../SimulatedHouse/ProductionMeter/MeasuredPower }}, grid {{ ../SimulatedHouse/GridMeter/MeasuredPower }}, battery {{ ../SimulatedHouse/Battery/BatteryLevel }} |
+| **Energy manager** | Saving {{ ../EnergyManager/Saving }} in {{ ../EnergyManager/CoveredDays }} days |
+
+- **The house** lives in an endless spring with sunny, changeable and dark days. The same two weeks repeat, so everyone sees about the same numbers. One car is at home during the day and leaves early once in two weeks, the other one is only there from the evening to the morning. Both chargers share one cable of 16 A. The small car comes home with 20 % and reports its charge level every minute, the family car reports it only every 8 hours.
+- **The sample history** fills the 14 days before HomeBlaze began to record, so that the energy manager has results a few seconds after the start. It is calculated again at every start. When history has already recorded the last 30 days, there is no room for it, and the results come with the days that the house runs. The samples count for the devices of this house only, so they change nothing in the history of any other device.
+- **The prices** in the energy manager are invented.
+- **Another energy manager** for real devices needs an installation without this house. It would take the sample days for recorded ones, find no values in them and calculate everything again every minute.
+
+Things to try in the **Browser**:
+- Plug in or unplug a car at a charger, pause it, or set its maximum current
+- Start a cloud at the house and end it again
+- Take a meter or a charger offline. The values of a meter are then unknown. A charger keeps its last values, as a real one that cannot be reached, and its commands fail
+- Set **SpeedFactor** of the house to 60, so that a day takes 24 minutes. History still records with the real time, so set it back to 1 for useful results of the energy manager
+
 ## File Structure
 
 ```
@@ -53,6 +73,8 @@ Data/Files/
     CoolingFan.json      # 1800 RPM HVAC system
     WaterPump.json       # 2400 RPM water circulation
     Compressor.json       # 3000 RPM compressed air
+    SimulatedHouse.json  # House with PV, battery and chargers
+    EnergyManager.json   # Energy manager of the simulated house
     Setup.md             # This file
 ```
 

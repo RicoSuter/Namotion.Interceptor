@@ -9,7 +9,8 @@ namespace HomeBlaze.History;
 /// of <see cref="IHistoryStore"/> instances by planning non-overlapping sub-queries (raw coverage
 /// subtraction or per-bucket single-owner dispatch) and executing them under a shared point budget.
 /// The merger is a pure function over the store set, which is the extraction-ready seam: the host
-/// decides where the set comes from (HomeBlaze: the registry's known subjects).
+/// decides where the set comes from (HomeBlaze: the registry's known subjects). Stores that do not
+/// answer for the queried path (<see cref="IHistoryStore.AnswersFor"/>) are left out.
 /// </summary>
 public static class HistoryStoreMerger
 {
@@ -23,7 +24,7 @@ public static class HistoryStoreMerger
     {
         query.Validate();
         cancellationToken.ThrowIfCancellationRequested();
-        var ordered = OrderByPriority(stores);
+        var ordered = OrderByPriority(stores, query.PropertyPath);
         HistoryDispatchPlanner.EnsureAggregationSupported(ordered, query);
         // Clipped to the planned span once, so per-bucket coverage lookups skip every older range.
         var plannedSpan = query.Bucket is { } bucket
@@ -57,7 +58,7 @@ public static class HistoryStoreMerger
     /// </summary>
     public static Task<HistoryPoint?> GetValueAtAsync(
         this IEnumerable<IHistoryStore> stores, string propertyPath, DateTimeOffset asOf, CancellationToken cancellationToken) =>
-        ResolveHeldValueAsync(OrderByPriority(stores), propertyPath, asOf, cancellationToken);
+        ResolveHeldValueAsync(OrderByPriority(stores, propertyPath), propertyPath, asOf, cancellationToken);
 
     /// <summary>
     /// Gets the value held at <paramref name="asOf"/> from the registry's history stores. Convenience
@@ -68,14 +69,15 @@ public static class HistoryStoreMerger
         registry.KnownSubjects.Keys.OfType<IHistoryStore>().GetValueAtAsync(propertyPath, asOf, cancellationToken);
 
     /// <summary>
-    /// Orders the stores highest priority first. The store set comes from a dictionary's key
+    /// Orders the stores that answer for the path, highest priority first. The store set comes from a dictionary's key
     /// enumeration, whose order is not guaranteed, so equal priorities are broken by type name:
     /// without it, which of two equally ranked stores won an overlap could differ between runs and
     /// the same query would answer from a different store each time. Two instances of the same store
     /// type at the same priority remain genuinely ambiguous; give them distinct priorities.
     /// </summary>
-    private static IHistoryStore[] OrderByPriority(IEnumerable<IHistoryStore> stores) =>
+    private static IHistoryStore[] OrderByPriority(IEnumerable<IHistoryStore> stores, string propertyPath) =>
         stores
+            .Where(store => store.AnswersFor(propertyPath))
             .OrderByDescending(store => store.Priority)
             .ThenBy(store => store.GetType().FullName, StringComparer.Ordinal)
             .ToArray();

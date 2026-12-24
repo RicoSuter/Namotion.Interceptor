@@ -1,0 +1,41 @@
+{
+  "$type": "HomeBlaze.Energy.EnergyManager",
+  "title": "Energy manager",
+  "site": {
+    "gridMeters": [ { "path": "/Demo/SimulatedHouse/GridMeter/MeasuredPower" } ],
+    "productionMeters": [ { "path": "/Demo/SimulatedHouse/ProductionMeter/MeasuredPower" } ],
+    "productionIncludesBattery": false,
+    "batteries": [
+      {
+        "levelPath": "/Demo/SimulatedHouse/Battery/BatteryLevel",
+        "powerPath": "/Demo/SimulatedHouse/Battery/Power",
+        "capacity": 10,
+        "reserveLevel": 0.1,
+        "maximumChargePower": 5000,
+        "maximumDischargePower": 5000,
+        "roundTripEfficiency": 0.9
+      }
+    ]
+  },
+  "circuits": {
+    "Cable": { "maximumCurrent": 16, "isEnforcedByDevices": true }
+  },
+  "loads": {
+    "Left": {
+      "$type": "HomeBlaze.Energy.Loads.ChargerLoad",
+      "chargerPath": "/Demo/SimulatedHouse/Chargers[Left]",
+      "circuit": "Cable"
+    },
+    "Right": {
+      "$type": "HomeBlaze.Energy.Loads.ChargerLoad",
+      "chargerPath": "/Demo/SimulatedHouse/Chargers[Right]",
+      "circuit": "Cable",
+      "whenNoSurplus": "Minimum"
+    }
+  },
+  "tariff": {
+    "importPrice": 0.22,
+    "exportPrice": 0.08,
+    "windows": [ { "from": "07:00", "to": "21:00", "importPrice": 0.30 } ]
+  }
+}

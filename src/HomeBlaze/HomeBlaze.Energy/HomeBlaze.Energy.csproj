@@ -3,6 +3,7 @@
     <ItemGroup>
         <InternalsVisibleTo Include="HomeBlaze.Energy.Tests" />
         <InternalsVisibleTo Include="HomeBlaze.Energy.Blazor.Tests" />
+        <InternalsVisibleTo Include="HomeBlaze.Samples.Tests" />
     </ItemGroup>
 
     <ItemGroup>
