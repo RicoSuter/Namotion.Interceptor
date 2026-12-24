@@ -1,0 +1,91 @@
+@inherits MinuteComponentBase
+@using global::HomeBlaze.Energy.Configuration
+@using global::HomeBlaze.Services.Components
+@inject ITimeZoneDisplay TimeZone
+@inject IDialogService DialogService
+@inject SubjectComponentRegistry ComponentRegistry
+@inject SubjectPathResolver PathResolver
+
+@{
+    var hasResults = Manager.Comparison is not null;
+}
+<div class="energy-status" data-testid="energy-status">
+    @if (Manager is { Status: ServiceStatus.Running, Progress: < 1m and var progress })
+    {
+        <div data-testid="energy-progress" role="status">
+            <div class="energy-progress-text">
+                <span>Calculating the recorded days</span>
+                <span>@EnergyFormat.Percent(progress)</span>
+            </div>
+            <MudProgressLinear Value="@((double)progress * 100)" Color="Color.Primary" Rounded="true" Size="Size.Medium" aria-label="Calculating the recorded days" />
+            @if (hasResults)
+            {
+                <div class="energy-progress-note">Until then, the numbers are still from before the last change.</div>
+            }
+        </div>
+    }
+    else if (Manager.Status == ServiceStatus.Error && IsNotSetUp())
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" data-testid="energy-not-set-up">
+            <div>This energy manager is not set up yet. It needs to know your meters, your wallbox and your prices.</div>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2" Style="min-height: 44px;" OnClick="OpenSettingsAsync" data-testid="energy-set-up">Set it up</MudButton>
+        </MudAlert>
+    }
+    else if (Manager.Status == ServiceStatus.Stopped)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" data-testid="energy-info">The energy manager is not running.</MudAlert>
+    }
+    else if (StatusNotice.Create(Manager, PathResolver, TimeProvider) is { } notice)
+    {
+        var isError = Manager.Status == ServiceStatus.Error;
+        <StatusAlert Severity="@GetSeverity()" TestId="@(isError ? "energy-error" : "energy-message")" Details="@notice.Details" IsCompact="hasResults">
+            <ChildContent>
+                @notice.Text
+                @if (isError && hasResults)
+                {
+                    <div>The numbers are still from before this problem.</div>
+                }
+                @if (Manager.Control == ControlState.Error)
+                {
+                    <div>Until then, the energy manager controls nothing.</div>
+                }
+                @if (notice.IsWaiting)
+                {
+                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Rounded="true" Size="Size.Medium" Class="my-2" aria-label="Waiting" />
+                }
+            </ChildContent>
+            <Actions><SettingsLink Manager="Manager" Section="notice.Section" /></Actions>
+        </StatusAlert>
+    }
+    else if (!hasResults)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" data-testid="energy-info">No results yet.</MudAlert>
+    }
+
+    <ControlAlerts Manager="Manager" />
+    @if (hasResults && Manager.SimulatedUntil is { } until && ResultAge.GetOutdated(Manager, TimeProvider.GetUtcNow()) is { } age)
+    {
+        <StatusAlert Severity="Severity.Warning" TestId="energy-age" IsCompact="true">
+            The results are @EnergyFormat.Duration(age) old, from @EnergyTime.FormatTimeNear(TimeZone, until, TimeProvider.GetUtcNow()). Nothing newer was recorded or calculated.
+        </StatusAlert>
+    }
+</div>
+
+@code {
+    /// <summary>The energy manager whose status is shown. Nothing is shown while it has current results and no problem.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    private Severity GetSeverity() => Manager switch
+    {
+        { Status: ServiceStatus.Error } => Severity.Error,
+        // Without simulated time it only waits for its start or for the first recorded values.
+        { SimulatedFrom: null } => Severity.Info,
+        _ => Severity.Warning
+    };
+
+    private Task OpenSettingsAsync() => EnergyManagerSettings.ShowAsync(DialogService, ComponentRegistry, Manager);
+
+    // A file with a mistake can look empty as well, but then the message says what to correct.
+    private bool IsNotSetUp() =>
+        DeviceSuggestions.IsEmpty(Manager) && new EnergyConfigurationEditor(Manager, PathResolver, TimeProvider).GetIgnoredSettings().Count == 0;
+}

@@ -1,0 +1,62 @@
+.energy-verdict {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 12px;
+}
+
+.energy-verdict-title {
+    font-weight: 600;
+}
+
+.energy-verdict-text {
+    max-width: 70ch;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-reliability-link {
+    margin-top: 12px;
+    font-size: 0.875rem;
+    line-height: 24px;
+}
+
+@media (max-width: 599.98px) {
+    .energy-reliability-link {
+        line-height: 44px;
+    }
+}
+
+.energy-reliability-days {
+    max-width: 70ch;
+    margin-top: 16px;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-reliability {
+    width: 100%;
+    max-width: 560px;
+    margin-top: 16px;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.energy-reliability ::deep th,
+.energy-reliability ::deep td {
+    padding: 8px 0 8px 12px;
+    border-bottom: 1px solid var(--mud-palette-divider);
+    font-weight: 400;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+
+.energy-reliability ::deep th:first-child {
+    padding-left: 0;
+    text-align: start;
+}
+
+.energy-reliability ::deep thead th {
+    color: var(--mud-palette-text-secondary);
+}

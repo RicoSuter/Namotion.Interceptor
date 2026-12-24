@@ -1,0 +1,27 @@
+@if (GetText() is { } text)
+{
+    <div class="energy-hint energy-hint-warning" data-testid="energy-solar-battery-hint">
+        <MudIcon Icon="@Icons.Material.Filled.Warning" Size="Size.Small" Color="Color.Warning" />
+        <span>@text</span>
+    </div>
+}
+
+@code {
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The meters and batteries, and what the owner has chosen.</summary>
+    [Parameter, EditorRequired] public SiteDraft Site { get; set; } = null!;
+
+    // Read here and not in the section, so that a new value of a meter renders nothing else.
+    private string? GetText()
+    {
+        if (SolarBatteryCheck.Read(Site, Editor.Values) is not { } reading || reading.IsBatteryIncluded == Site.ProductionIncludesBattery)
+        {
+            return null;
+        }
+
+        return reading.IsBatteryIncluded
+            ? "The present values only fit together when the solar value contains the battery. Switch this on, or check the directions above."
+            : $"Right now the battery supplies {EnergyFormat.Power(reading.Battery)}, but the solar value is only {EnergyFormat.Power(reading.Solar)}. So it does not contain the battery. Switch this off, or check the directions above.";
+    }
+}

@@ -1,0 +1,49 @@
+@{
+    var isShort = IsCompact && !_isOpen;
+}
+<MudAlert Severity="@Severity" Dense="true" data-testid="@TestId">
+    <div class="energy-alert-row">
+        <div class="@(isShort ? "energy-alert energy-alert-short" : "energy-alert")">
+            <div class="energy-alert-content">@ChildContent</div>
+            @if (IsCompact)
+            {
+                @* Only on a small screen, where the style shows two lines until then. The whole message is always there for a screen reader. *@
+                <button type="button" class="energy-alert-toggle" aria-label="Whole message" aria-expanded="@(_isOpen ? "true" : "false")" @onclick="() => _isOpen = !_isOpen">
+                    <MudIcon Icon="@(_isOpen ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" />
+                </button>
+            }
+        </div>
+        <div class="@(isShort ? "energy-alert-actions energy-alert-hidden" : "energy-alert-actions")">
+            @Actions
+            @if (Details is not null)
+            {
+                <details class="energy-alert-details" data-testid="energy-message-details">
+                    <summary>Details</summary>
+                    <div>@Details</div>
+                </details>
+            }
+        </div>
+    </div>
+</MudAlert>
+
+@code {
+    private bool _isOpen;
+
+    /// <summary>How important the message is.</summary>
+    [Parameter, EditorRequired] public Severity Severity { get; set; }
+
+    /// <summary>The test id of the message.</summary>
+    [Parameter, EditorRequired] public string TestId { get; set; } = null!;
+
+    /// <summary>Whether something below the message needs the room on a small screen, so that it is short there at first.</summary>
+    [Parameter] public bool IsCompact { get; set; }
+
+    /// <summary>The message.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>The technical part, which is only shown on request, or null.</summary>
+    [Parameter] public string? Details { get; set; }
+
+    /// <summary>What can be done about it, or null.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

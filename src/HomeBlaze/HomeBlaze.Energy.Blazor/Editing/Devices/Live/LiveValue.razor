@@ -1,0 +1,21 @@
+@inherits TrackedComponentBase
+
+@if (GetText() is { } text)
+{
+    <span class="energy-live-value">@text</span>
+}
+
+@code {
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>What the address leads to.</summary>
+    [Parameter, EditorRequired] public DeviceValueKind Kind { get; set; }
+
+    /// <summary>The address whose present value is shown.</summary>
+    [Parameter, EditorRequired] public string? Path { get; set; }
+
+    /// <summary>What stands in front of a value of now.</summary>
+    [Parameter] public string? Prefix { get; set; }
+
+    private string? GetText() => LiveText.Get(Editor.Values, Kind, Path, Prefix);
+}

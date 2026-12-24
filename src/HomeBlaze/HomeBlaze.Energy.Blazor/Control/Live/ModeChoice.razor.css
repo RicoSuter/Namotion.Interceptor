@@ -1,0 +1,30 @@
+.energy-mode {
+    max-width: 100%;
+    min-height: 36px;
+    padding: 2px 8px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    background: var(--mud-palette-background);
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+}
+
+.energy-mode:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+.energy-mode-note {
+    margin-top: 4px;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--mud-palette-text-secondary);
+}
+
+@media (max-width: 599.98px) {
+    .energy-mode {
+        min-height: 44px;
+    }
+}

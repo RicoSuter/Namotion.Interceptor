@@ -1,0 +1,107 @@
+@inherits TrackedComponentBase
+@inject ITimeZoneDisplay TimeZone
+
+@if (Manager.Comparison is { } results)
+{
+    var currency = CurrencyText.Get(Manager);
+    var hasBattery = HouseBattery.Exists(Manager);
+    var check = ReliabilityCheck.Create(results, hasBattery);
+    var (icon, color, title, text) = Describe(check, hasBattery);
+    <div class="energy-verdict" data-testid="energy-verdict">
+        <MudIcon Icon="@icon" Color="@color" />
+        <div>
+            <div class="energy-verdict-title">@title</div>
+            <div class="energy-verdict-text">@text</div>
+        </div>
+    </div>
+    @foreach (var hint in check.Hints)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-3" data-testid="energy-hint">@hint</MudAlert>
+    }
+    @if (check.IsDoubtful || check.Level == ReliabilityLevel.Fair)
+    {
+        <div class="energy-reliability-link"><SettingsLink Manager="Manager" Section="EditSection.House" /></div>
+    }
+    <p class="energy-reliability-days" data-testid="energy-covered">
+        @EnergyFormat.Percent(check.CoveredShare) of the time since @EnergyTime.FormatDay(TimeZone, results.CoveredFrom ?? results.From) was recorded completely. Only this time counts.
+        @if (check.LeavesOutDays)
+        {
+            <text>Compared without the days of a car that is still plugged in.</text>
+        }
+    </p>
+    @* Without a day to compare, zeros would look like measured values. *@
+    @if (check.Level != ReliabilityLevel.Unknown)
+    {
+        <table class="energy-reliability">
+            <thead>
+                <tr>
+                    <th scope="col"></th>
+                    <th scope="col">Your meters</th>
+                    <th scope="col">Simulation</th>
+                </tr>
+            </thead>
+            <tbody>
+                @Row("Bought from the grid", EnergyFormat.Energy(check.Real.ImportedEnergy), EnergyFormat.Energy(check.Simulated.ImportedEnergy))
+                @Row("Sold to the grid", EnergyFormat.Energy(check.Real.ExportedEnergy), EnergyFormat.Energy(check.Simulated.ExportedEnergy))
+                @Row("Cost of these days", EnergyFormat.Money(check.Real.Cost, currency), EnergyFormat.Money(check.Simulated.Cost, currency))
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    /// <summary>The energy manager whose results are checked.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    private static (string Icon, Color Color, string Title, string Text) Describe(ReliabilityCheck check, bool hasBattery) => check.Level switch
+    {
+        ReliabilityLevel.Good => (
+            Icons.Material.Filled.CheckCircle,
+            Color.Success,
+            "The simulation matches your meters well",
+            $"It differs by {DescribeDeviation(check)} from the energy that you really bought and sold."),
+        ReliabilityLevel.Fair => (
+            Icons.Material.Filled.Info,
+            Color.Info,
+            "The simulation is roughly right",
+            $"It differs by {DescribeDeviation(check)} from the energy that you really bought and sold. "
+                + $"Take the saving as a direction, not as an exact amount.{DescribeCheck(check, hasBattery)}"),
+        ReliabilityLevel.Poor => (
+            Icons.Material.Filled.Warning,
+            Color.Warning,
+            "The simulation is far from your meters",
+            $"It differs by {DescribeDeviation(check)} from the energy that you really bought and sold.{DescribeCheck(check, hasBattery)}"),
+        _ => (
+            Icons.Material.Filled.HourglassEmpty,
+            Color.Default,
+            "Not known yet",
+            "The simulation can be compared with your meters after the first full day, when the cars have left again.")
+    };
+
+    // A hint already says what to check, and its cause is never normal.
+    private static string? DescribeCheck(ReliabilityCheck check, bool hasBattery)
+    {
+        if (!check.Hints.IsEmpty)
+        {
+            return null;
+        }
+
+        var parts = hasBattery ? "the meters and the battery" : "the meters";
+        return (check.HasControlledDays, check.HasOtherDays) switch
+        {
+            (true, false) => $" Check {parts} in the settings.",
+            (true, true) => " This is normal for days on which no energy manager controlled your cars and they did not charge at once, for example with a timer. "
+                + $"Otherwise check {parts} in the settings.",
+            _ => $" This is normal when your cars do not charge at once today, for example with a timer. Otherwise check {parts} in the settings."
+        };
+    }
+
+    private static string DescribeDeviation(ReliabilityCheck check) =>
+        check.Deviation is < 0.01m ? "less than 1%" : EnergyFormat.Percent(check.Deviation ?? 0m);
+
+    private static RenderFragment Row(string label, string real, string simulated) => @<tr>
+        <th scope="row">@label</th>
+        <td>@real</td>
+        <td>@simulated</td>
+    </tr>;
+}

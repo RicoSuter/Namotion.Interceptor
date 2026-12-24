@@ -1,0 +1,97 @@
+@using global::HomeBlaze.Energy.Loads.Setpoints
+@inject SubjectPathResolver PathResolver
+
+@{
+    var names = LoadNames.Get(Manager);
+    var conflicts = OtherManagers.Find(Manager, PathResolver);
+    var canConfirm = conflicts.Count == 0 && Manager.Loads.Values.Any(load => load?.CanBeControlled() != false);
+}
+<MudDialog>
+    <DialogContent>
+        <div class="energy-control-dialog" data-testid="energy-control-dialog">
+            <p>It will control:</p>
+            <ul class="energy-control-wallboxes">
+                @foreach (var (key, load) in Manager.Loads.Where(entry => entry.Value is not null && names.ContainsKey(entry.Key)))
+                {
+                    <li data-testid="energy-control-wallbox">
+                        <strong>@names[key]</strong>
+                        @DescribeLoad(load)
+                    </li>
+                }
+            </ul>
+            @foreach (var (other, loadNames) in conflicts)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" data-testid="energy-control-conflict">
+                    "@other.GetTitle()" already controls @string.Join(" and ", loadNames.Select(name => names.GetValueOrDefault(name, name))), and only one energy manager can. Switch that one back to simulation first.
+                </MudAlert>
+            }
+            @if (DescribeCheck() is { } check)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" data-testid="energy-control-check">@check</MudAlert>
+            }
+            <h3>What it does</h3>
+            <p>
+                It pauses your cars and changes how fast they charge, so that they follow the sun. It never lets a car charge faster than the limit that is set at the wallbox.@foreach (var (name, power) in FindOwnLimits(names))
+                {
+                    @($" At {name} it can be up to {EnergyFormat.Power(power)}, as you have set it here, also when less is set at the wallbox.")
+                }
+            </p>
+            <h3>How you go back</h3>
+            <p>
+                "Back to simulation" on the page gives your wallboxes back within some minutes.@(Manager.Loads.Values.Any(load => load is { Mode: FlexibleLoadMode.Off }) ? " One that is set to \"Never charge\" stays paused until you change that." : null)
+            </p>
+            <h3>When HomeBlaze is off</h3>
+            <p>When you stop HomeBlaze, it gives your wallboxes back first. After a power failure or a crash it cannot, so a paused car stays paused until HomeBlaze runs again. If the car needs energy before that, start the charging in the app of the wallbox.</p>
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => Dialog?.Cancel())" data-testid="energy-control-cancel">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!canConfirm)" OnClick="@(() => Dialog?.Close(DialogResult.Ok(true)))" data-testid="energy-control-confirm">Let it control</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance? Dialog { get; set; }
+
+    /// <summary>The energy manager.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    /// <summary>Asks whether the energy manager may control the wallboxes.</summary>
+    internal static async Task<bool> ShowAsync(IDialogService dialogService, EnergyManager manager)
+    {
+        var parameters = new DialogParameters<ControlDialog> { { dialog => dialog.Manager, manager } };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+        var dialog = await dialogService.ShowAsync<ControlDialog>($"Let it control {ControlSummary.GetWallboxes(manager)}?", parameters, options);
+        return await dialog.Result is { Canceled: false, Data: true };
+    }
+
+    private static string DescribeLoad(FlexibleLoadAdapter load) => load.CanBeControlled() switch
+    {
+        false => "cannot be controlled, because it takes no commands",
+        null => "cannot be found now. It is controlled once it is there",
+        _ => LoadText.GetMode(load.Mode)
+    };
+
+    private string? DescribeCheck()
+    {
+        const string NothingToCompare = "There are not enough recorded days yet to check whether your meters are right.";
+        if (Manager.Comparison is not { } results)
+        {
+            return NothingToCompare;
+        }
+
+        return ReliabilityCheck.Create(results, HouseBattery.Exists(Manager)) switch
+        {
+            { IsDoubtful: true } => "The energy manager does not fit your meters yet, so it can charge at the wrong times. Look at the tab Check first.",
+            { Level: ReliabilityLevel.Unknown } => NothingToCompare,
+            _ => null
+        };
+    }
+
+    private IEnumerable<(string Name, decimal Power)> FindOwnLimits(IReadOnlyDictionary<string, string> names) => Manager.Loads
+        .Where(load => load.Value is ChargerLoad { MaximumCurrent: not null } && load.Value.CanBeControlled() != false)
+        .Select(load => (names.GetValueOrDefault(load.Key, load.Key), GetMaximumPower((ChargerLoad)load.Value)));
+
+    private decimal GetMaximumPower(ChargerLoad load) =>
+        load.MaximumCurrent!.Value * Manager.Site.Voltage * ((PathResolver.ResolveSubject(load.ChargerPath ?? string.Empty, PathStyle.Canonical, Manager) as global::HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerState)?.ChargingPhases ?? load.Phases);
+}

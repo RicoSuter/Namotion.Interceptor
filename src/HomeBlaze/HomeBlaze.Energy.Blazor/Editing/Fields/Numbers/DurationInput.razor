@@ -1,0 +1,26 @@
+@inherits SettingField
+<NumberField Item="Item" Setting="@Setting" Label="@Label" Help="@Help" Unit="min" Default="@ToMinutes(Default)" DefaultText="@DefaultText" Value="@ToMinutes(Value)"
+             Changed="@(minutes => Changed?.Invoke(minutes is { } value ? ToDuration(value) : null))" />
+
+@code {
+    // Longer than any allowed duration, but low enough for a TimeSpan.
+    private const decimal MaximumMinutes = 1_000_000m;
+
+    /// <summary>What applies to an empty field.</summary>
+    [Parameter] public TimeSpan? Default { get; set; }
+
+    /// <inheritdoc cref="NumberField.DefaultText" />
+    [Parameter] public string? DefaultText { get; set; }
+
+    /// <summary>The duration.</summary>
+    [Parameter] public TimeSpan? Value { get; set; }
+
+    /// <summary>Takes the duration that the owner has typed in minutes, null for an empty field. The dialog renders again by itself.</summary>
+    [Parameter] public Action<TimeSpan?>? Changed { get; set; }
+
+    private static decimal? ToMinutes(TimeSpan? duration) =>
+        duration is { } value ? Math.Round((decimal)value.Ticks / TimeSpan.TicksPerMinute, 4) : null;
+
+    private static TimeSpan ToDuration(decimal minutes) =>
+        TimeSpan.FromTicks((long)(Math.Clamp(minutes, -MaximumMinutes, MaximumMinutes) * TimeSpan.TicksPerMinute));
+}

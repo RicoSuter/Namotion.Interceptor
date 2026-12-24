@@ -1,0 +1,357 @@
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(EnergyManager))]
+@implements ISubjectEditComponent
+@implements IAsyncDisposable
+@using Microsoft.JSInterop
+@inject SubjectPathResolver PathResolver
+@inject TimeProvider TimeProvider
+@inject ConfigurableSubjectSerializer Serializer
+@inject IJSRuntime JavaScript
+
+@if (_editor is { } editor)
+{
+    <div class="energy-editor" data-testid="energy-editor" @ref="_element">
+        @* Fixed, because a cascading value that renders its consumers again gives them their other parameters from before the edit. *@
+        <CascadingValue @key="editor" Value="editor" IsFixed="true">
+            <div class="energy-editor-columns">
+                <nav class="energy-editor-navigation energy-overlay-host" aria-label="Sections">
+                    @* Only on a phone, which has no room for all sections. *@
+                    <button type="button" class="energy-section-button energy-section-menu" aria-expanded="@(_isSectionListOpen ? "true" : "false")" aria-controls="@SectionListId"
+                            @onclick="@(() => _isSectionListOpen = !_isSectionListOpen)" data-testid="energy-edit-sections">
+                        <SectionLabel Section="_section" Editor="editor" Revision="editor.Revision" />
+                        <span class="energy-section-position">@(Array.IndexOf(EditSections.All, _section) + 1) of @EditSections.All.Length</span>
+                        <MudIcon Icon="@(_isSectionListOpen ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Size="Size.Small" />
+                    </button>
+                    <div class="@(_isSectionListOpen ? "energy-editor-sections energy-overlay-open" : "energy-editor-sections")" id="@SectionListId">
+                        @foreach (var section in EditSections.All)
+                        {
+                            <button type="button" class="@(section == _section ? "energy-section-button energy-section-selected" : "energy-section-button")" aria-current="@(section == _section ? "true" : null)"
+                                    @onclick="@(() => Choose(section))" data-testid="@($"energy-edit-tab-{section}".ToLowerInvariant())">
+                                <SectionLabel Section="section" Editor="editor" Revision="editor.Revision" />
+                            </button>
+                        }
+                    </div>
+                </nav>
+                <div class="energy-editor-content">
+                    <div class="energy-editor-notices">
+                        <ChangedSettingsNotice Editor="editor" Reload="Reload" />
+                        <IgnoredSettingsNotice Settings="editor.IgnoredSettings" />
+                        @if (editor.IsNew && _section == EditSection.House)
+                        {
+                            <MudText Typo="Typo.body2" data-testid="energy-edit-intro">
+                                The first three sections are enough to start. What HomeBlaze can find out is already filled in. The energy manager controls nothing: it only calculates what you would have saved.
+                            </MudText>
+                        }
+                    </div>
+                    <EditorSection Section="EditSection.House" Selected="_section" SelectedChanged="Open"
+                                   Description="Where the power of your house is measured. Below each value you see what it says right now, so you can check its direction.">
+                        <HouseSettings Draft="editor.Draft" />
+                    </EditorSection>
+                    <EditorSection Section="EditSection.Wallboxes" Selected="_section" SelectedChanged="Open" Description="The ones that should follow the sun.">
+                        <WallboxSettings Draft="editor.Draft" />
+                    </EditorSection>
+                    <EditorSection Section="EditSection.Prices" Selected="_section" SelectedChanged="Open"
+                                   Description="All prices are for one kWh. They only change what things cost: the energy manager does not wait for cheap hours yet.">
+                        <PriceSettings Draft="editor.Draft" />
+                    </EditorSection>
+                    <EditorSection Section="EditSection.Cables" Selected="_section" SelectedChanged="Open"
+                                   Description="Only for several wallboxes on one cable or fuse, which together must not take more than it can carry. Other devices on the cable do not count.">
+                        <CableSettings Draft="editor.Draft" />
+                    </EditorSection>
+                    <EditorSection Section="EditSection.WaitingTimes" Selected="_section" SelectedChanged="Open"
+                                   Description="They keep the car from starting and stopping with every cloud. The defaults are right for most houses.">
+                        <TimingFields Timing="editor.Draft.Timing" />
+                    </EditorSection>
+                    <EditorSection Section="EditSection.Notifications" Selected="_section" SelectedChanged="Open"
+                                   Description="The energy manager only sends messages while it controls your wallboxes.">
+                        <NotificationSettings Draft="editor.Draft" />
+                    </EditorSection>
+                    <EditorSection Section="EditSection.General" Selected="_section" SelectedChanged="Open">
+                        <GeneralSettings Draft="editor.Draft" />
+                    </EditorSection>
+                </div>
+            </div>
+            <ProblemLine Editor="editor" Revision="editor.Revision" Section="_section" IsOpen="_isProblemListOpen" IsOpenChanged="@(isOpen => _isProblemListOpen = isOpen)" ProblemOpened="OpenProblem" />
+        </CascadingValue>
+    </div>
+}
+
+@* The size of the dialog that contains this component, which its own style sheet cannot reach. Without it every section would have another height.
+   The setup dialog has a fixed height of its own. *@
+<style>
+    .mud-dialog.mud-dialog:not(.subject-setup-dialog):has(.energy-editor) {
+        height: min(90dvh, 900px);
+    }
+
+    @@media (max-width: 599.98px) {
+        .mud-dialog.mud-dialog.mud-dialog:has(.energy-editor) {
+            width: 100%;
+            max-width: none;
+            height: 100dvh;
+            max-height: none;
+            margin: 0;
+            border-radius: 0;
+        }
+    }
+
+    /* Only the settings scroll. Clipped and not hidden, because a script that goes to a field also scrolls what is only hidden, and the owner
+       could not scroll it back. A screen that is too low for this, such as a phone in landscape, scrolls everything. */
+    @@media (min-height: 500px) {
+        .mud-dialog .mud-dialog-content:has(.energy-editor) {
+            overflow: clip;
+        }
+
+        .mud-dialog .mud-dialog-content:has(.energy-editor),
+        .mud-dialog .mud-dialog-content :has(.energy-editor) {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .mud-dialog .mud-dialog-content :has(.energy-editor) {
+            flex: 1 1 auto;
+        }
+
+        /* The field for the name while creating would otherwise take a part of the room that a short section leaves. */
+        .mud-dialog .mud-dialog-content :has(.energy-editor) > .mud-input-control {
+            flex: none;
+        }
+    }
+</style>
+
+@code {
+    private const string ModulePath = "./_content/HomeBlaze.Energy.Blazor/Editing/EnergyManagerEditComponent.razor.js";
+
+    private const string SectionListId = "energy-editor-section-list";
+
+    private EnergyEditorState? _editor;
+    private EditSection _section;
+    private bool _startsAtTop;
+    private bool _isSectionListOpen;
+    private bool _isProblemListOpen;
+    private ElementReference _element;
+    private DotNetObjectReference<EnergyManagerEditComponent>? _reference;
+    private IJSObjectReference? _module;
+    private bool _wasValid;
+    private bool _isDisposed;
+
+    /// <inheritdoc />
+    [Parameter] public IInterceptorSubject? Subject { get; set; }
+
+    /// <inheritdoc />
+    [Parameter] public bool IsCreating { get; set; }
+
+    /// <summary>The section that is open at first, or null for the first one that needs something.</summary>
+    [Parameter] public EditSection? InitialSection { get; set; }
+
+    /// <inheritdoc />
+    public event Action<bool>? IsValidChanged;
+
+    /// <inheritdoc />
+    public event Action<bool>? IsDirtyChanged;
+
+    /// <inheritdoc />
+    public string PreferredDialogSize => "Large";
+
+    /// <inheritdoc />
+    public bool IsValid => _editor is { IsValid: true };
+
+    /// <inheritdoc />
+    public bool IsDirty { get; private set; }
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        if (Subject is EnergyManager manager)
+        {
+            _editor = CreateEditor(manager);
+            _section = InitialSection ?? (_editor.Problems.Count > 0 ? _editor.Problems[0].Section : EditSection.House);
+        }
+
+        _wasValid = IsValid;
+    }
+
+    /// <summary>Closes the list that a field has opened. Called by the browser.</summary>
+    [JSInvokable]
+    public Task CloseOpenListAsync() => _editor?.CloseOpenListAsync() ?? Task.CompletedTask;
+
+    /// <summary>Closes the list of the sections, which only a phone has, and the one of the problems. Called by the browser when the owner leaves them.</summary>
+    [JSInvokable]
+    public void CloseOverlays()
+    {
+        _isSectionListOpen = _isProblemListOpen = false;
+        StateHasChanged();
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var field = _editor?.TakeFieldToFocus();
+        var startsAtTop = _startsAtTop;
+        _startsAtTop = false;
+        try
+        {
+            if (firstRender && _editor is not null)
+            {
+                _reference = DotNetObjectReference.Create(this);
+                _module = await JavaScript.InvokeAsync<IJSObjectReference>("import", ModulePath);
+                await _module.InvokeVoidAsync("closeListsOnEscape", _element, _reference);
+                await _module.InvokeVoidAsync("selectTextOfLists", _element);
+                await _module.InvokeVoidAsync("closeOverlaysWhenLeft", _element, _reference);
+                await _module.InvokeVoidAsync("keepFieldInPlace", _element);
+            }
+
+            if (field is not null && _module is not null)
+            {
+                await _module.InvokeVoidAsync("focusField", field);
+            }
+
+            if (startsAtTop && _module is not null)
+            {
+                await _module.InvokeVoidAsync("scrollToTop", _element);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page was closed.
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (_editor is { } editor)
+        {
+            try
+            {
+                await editor.SaveAsync();
+            }
+            finally
+            {
+                ReportValidity();
+                StateHasChanged();
+            }
+
+            SetDirty(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        if (_editor is not null)
+        {
+            _editor.Changed -= OnChanged;
+        }
+
+        _reference?.Dispose();
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The page was closed.
+            }
+        }
+
+        GC.SuppressFinalize(this);
+    }
+
+    private EnergyEditorState CreateEditor(EnergyManager manager)
+    {
+        var editor = new EnergyEditorState(manager, PathResolver, TimeProvider, Serializer) { IsInputIncompleteAsync = IsInputIncompleteAsync };
+        editor.Changed += OnChanged;
+        return editor;
+    }
+
+    private void Reload()
+    {
+        if (_editor is { } previous)
+        {
+            previous.Changed -= OnChanged;
+            _editor = CreateEditor(previous.Manager);
+            SetDirty(false);
+            ReportValidity();
+        }
+    }
+
+    private async Task<bool> IsInputIncompleteAsync(string fieldId)
+    {
+        try
+        {
+            return _module is not null && await _module.InvokeAsync<bool>("isIncomplete", fieldId);
+        }
+        catch (JSDisconnectedException)
+        {
+            return false;
+        }
+    }
+
+    private void Choose(EditSection section)
+    {
+        if (_isSectionListOpen)
+        {
+            // The pressed button disappears with the list, so the section gets the focus.
+            _isSectionListOpen = false;
+            Open(section);
+        }
+        else
+        {
+            SelectSection(section);
+        }
+    }
+
+    private void SelectSection(EditSection section) => (_section, _startsAtTop) = (section, true);
+
+    private void Open(EditSection section)
+    {
+        SelectSection(section);
+        _editor?.Focus(EditorSection.GetHeadingId(section));
+    }
+
+    private void OpenProblem(string fieldId)
+    {
+        if (_editor is { } editor && editor.Problems.FirstOrDefault(problem => EnergyEditorState.GetFieldId(problem.Item, problem.Setting) == fieldId) is { } problem)
+        {
+            (_section, _isProblemListOpen) = (problem.Section, false);
+            editor.FocusProblem(problem);
+        }
+    }
+
+    // A field also raises it when it is disposed during a render, where StateHasChanged queues another one.
+    private void OnChanged(bool isEdit) => _ = InvokeAsync(() =>
+    {
+        if (!_isDisposed)
+        {
+            if (isEdit)
+            {
+                SetDirty(true);
+            }
+
+            ReportValidity();
+            StateHasChanged();
+        }
+    });
+
+    // Raised on transitions only, because the host renders its save button again on each event.
+    private void ReportValidity()
+    {
+        if (IsValid != _wasValid)
+        {
+            _wasValid = IsValid;
+            IsValidChanged?.Invoke(_wasValid);
+        }
+    }
+
+    private void SetDirty(bool isDirty)
+    {
+        if (IsDirty != isDirty)
+        {
+            IsDirty = isDirty;
+            IsDirtyChanged?.Invoke(isDirty);
+        }
+    }
+}

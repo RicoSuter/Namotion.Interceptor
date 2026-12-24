@@ -1,0 +1,25 @@
+<div class="@(IsMain ? "energy-figure-main" : null)">
+    <div class="energy-figure-label">@Label</div>
+    <div class="@(IsDoubtful ? "energy-figure-value energy-figure-doubtful" : "energy-figure-value")" data-testid="@TestId">@Value</div>
+    <div class="energy-figure-label" data-testid="@($"{TestId}-note")">@ChildContent</div>
+</div>
+
+@code {
+    /// <summary>What the figure is.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = null!;
+
+    /// <summary>The figure with its unit.</summary>
+    [Parameter, EditorRequired] public string Value { get; set; } = null!;
+
+    /// <summary>The test id of the figure. The note below it has the same one with "-note".</summary>
+    [Parameter, EditorRequired] public string TestId { get; set; } = null!;
+
+    /// <summary>Whether it is the answer to the question of the section, so it is the largest one.</summary>
+    [Parameter] public bool IsMain { get; set; }
+
+    /// <summary>Whether nobody should rely on the figure, so it stands back.</summary>
+    [Parameter] public bool IsDoubtful { get; set; }
+
+    /// <summary>What belongs to it, such as what it is compared with.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

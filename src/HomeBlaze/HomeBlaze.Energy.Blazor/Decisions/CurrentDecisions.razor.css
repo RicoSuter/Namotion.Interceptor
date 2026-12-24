@@ -1,0 +1,149 @@
+/* As narrow as a phone also in a widget. */
+.energy-decisions-room {
+    container-type: inline-size;
+}
+
+/* The widget stands on pages that have a style for every table. */
+.energy-decisions-room > .energy-decisions {
+    margin: 0;
+}
+
+.energy-decisions-room > .energy-decisions :is(th, td) {
+    border-width: 0 0 1px;
+    background: none;
+}
+
+.energy-decision-headline {
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1.4;
+}
+
+.energy-decision-reason {
+    max-width: 70ch;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-decisions ::deep .energy-decision-icon {
+    flex: 0 0 auto;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-decisions ::deep .energy-decision-charging {
+    color: var(--mud-palette-success);
+}
+
+.energy-decision-note {
+    max-width: 70ch;
+    margin-top: 4px;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: color-mix(in srgb, var(--mud-palette-warning) 75%, var(--mud-palette-text-primary));
+}
+
+.energy-decision-note summary {
+    min-height: 28px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.energy-decisions {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+.energy-decisions th,
+.energy-decisions td {
+    padding: 12px 24px 12px 0;
+    border-bottom: 1px solid var(--mud-palette-divider);
+    font-weight: 400;
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.energy-decisions thead th {
+    padding-top: 0;
+    padding-bottom: 8px;
+    font-size: 0.875rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-decisions tbody tr:last-child > * {
+    border-bottom: 0;
+}
+
+.energy-decisions-name {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    line-height: 1.4;
+}
+
+.energy-decisions-label {
+    display: none;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-decisions-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@container (max-width: 599.98px) {
+    .energy-decisions,
+    .energy-decisions tbody {
+        display: block;
+    }
+
+    /* Out of sight, but still read by screen readers as the headers of the cells. */
+    .energy-decisions thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .energy-decisions tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        gap: 8px 16px;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--mud-palette-divider);
+    }
+
+    .energy-decisions tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    .energy-decisions tbody th,
+    .energy-decisions tbody td {
+        padding: 0;
+        border: 0;
+    }
+
+    .energy-decisions tbody th,
+    .energy-decisions tbody td[colspan],
+    .energy-decisions .energy-decision-live td {
+        grid-column: 1 / -1;
+    }
+
+    .energy-decision-note summary {
+        min-height: 44px;
+        line-height: 44px;
+    }
+
+    .energy-decisions-label {
+        display: block;
+    }
+}

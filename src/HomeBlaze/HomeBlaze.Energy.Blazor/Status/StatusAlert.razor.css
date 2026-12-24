@@ -1,0 +1,83 @@
+/* One line where there is room for it, also with the link and the details. These take the next lines when they are open. */
+.energy-alert-row,
+.energy-alert-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 16px;
+}
+
+.energy-alert-details[open] {
+    flex: 1 0 100%;
+}
+
+.energy-alert {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.energy-alert-content {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.energy-alert-toggle {
+    display: none;
+}
+
+.energy-alert-details summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.energy-alert-details div {
+    overflow-wrap: anywhere;
+}
+
+/* So that the message leaves room for the content. */
+@media (max-width: 599.98px), (max-height: 649.98px) {
+    .energy-alert-toggle {
+        position: static;
+        display: block;
+        flex: 0 0 24px;
+        min-height: 24px;
+        color: inherit;
+        cursor: pointer;
+    }
+
+    /* The whole message can be tapped, except for what is below it. */
+    .energy-alert {
+        position: relative;
+        flex: 1 1 100%;
+    }
+
+    .energy-alert-toggle::after {
+        position: absolute;
+        inset: -8px 0 -8px -40px;
+        content: "";
+    }
+
+    .energy-alert-toggle:focus-visible {
+        outline: 2px solid currentColor;
+    }
+
+    .energy-alert-short .energy-alert-content {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+    }
+
+    .energy-alert-hidden {
+        display: none;
+    }
+
+    .energy-alert-details summary {
+        min-height: 44px;
+    }
+}

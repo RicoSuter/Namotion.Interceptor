@@ -1,0 +1,69 @@
+<MudDialog data-testid="energy-add-wallbox-dialog">
+    <DialogContent>
+        @if (_found.Count > 0)
+        {
+            <MudText Typo="Typo.body2" Class="mb-2">Which one does your car charge at?</MudText>
+            <div class="d-flex flex-column gap-2">
+                @foreach (var charger in _found)
+                {
+                    <MudButton Variant="Variant.Outlined" FullWidth="true" Style="justify-content: flex-start; text-transform: none; text-align: start; min-height: 56px;"
+                               StartIcon="@Icons.Material.Filled.EvStation" OnClick="@(() => Close(charger.Path))" data-testid="energy-found-wallbox">
+                        <span>
+                            <span class="d-block">@charger.Name</span>
+                            <span class="d-block mud-text-secondary" style="font-size: 0.8125rem; font-weight: 400;">
+                                @(LiveText.Get(Editor.Values, DeviceValueKind.Charger, charger.Path) ?? charger.Path)
+                            </span>
+                        </span>
+                    </MudButton>
+                }
+            </div>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" data-testid="energy-no-wallbox">
+                No @(Editor.Draft.Loads.Count > 0 ? "other " : null)wallbox found. Add it to HomeBlaze first, then come back.
+            </MudAlert>
+        }
+        <details class="mt-4">
+            <summary style="cursor: pointer; padding: 11px 0;">It is not in the list</summary>
+            <MudTextField T="string" @bind-Value="_address" Label="Address of the wallbox" Placeholder="/Devices/Wallbox" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          Immediate="true" HelperText="For a wallbox that is offline now. You find its address in the Browser under Details." data-testid="energy-wallbox-address" />
+            <MudButton Color="Color.Primary" Class="mt-2" Style="min-height: 44px;" Disabled="@string.IsNullOrWhiteSpace(_address)" OnClick="@(() => Close(_address!.Trim()))"
+                       data-testid="energy-add-address">Add this address</MudButton>
+        </details>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => Dialog?.Cancel())">Cancel</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private IReadOnlyList<DeviceValue> _found = [];
+    private string? _address;
+
+    [CascadingParameter] private IMudDialogInstance? Dialog { get; set; }
+
+    /// <summary>The draft with the wallboxes that are not offered again.</summary>
+    [Parameter, EditorRequired] public EnergyEditorState Editor { get; set; } = null!;
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        var values = Editor.Values;
+        var used = Editor.Draft.Loads.Select(load => values.FindSubject(load.ChargerPath)).ToHashSet();
+        _found = [.. values.Find(DeviceValueKind.Charger).Where(charger => !used.Contains(values.FindSubject(charger.Path)))];
+    }
+
+    /// <summary>Asks which wallbox to add.</summary>
+    /// <returns>Its address, or null when the owner canceled.</returns>
+    internal static async Task<string?> ShowAsync(IDialogService dialogService, EnergyEditorState editor)
+    {
+        var parameters = new DialogParameters<AddLoadDialog> { { dialog => dialog.Editor, editor } };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+        var dialog = await dialogService.ShowAsync<AddLoadDialog>("Add a wallbox", parameters, options);
+        var result = await dialog.Result;
+        return result is { Canceled: false, Data: string path } ? path : null;
+    }
+
+    private void Close(string path) => Dialog?.Close(DialogResult.Ok(path));
+}

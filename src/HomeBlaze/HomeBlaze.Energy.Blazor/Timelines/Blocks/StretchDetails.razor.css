@@ -1,0 +1,52 @@
+.energy-details {
+    padding: 12px 0 4px;
+    border-top: 1px solid var(--mud-palette-divider);
+}
+
+.energy-details-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.energy-details-title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.energy-details-subtitle,
+.energy-details-reason {
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-details-state {
+    margin: 4px 0 8px;
+    font-size: 0.875rem;
+    line-height: 1.45;
+}
+
+.energy-details-reason {
+    margin-top: 6px;
+}
+
+/* The details stay in view below the timeline, so a day with many pauses must not cover it. */
+.energy-details-parts {
+    max-height: 22vh;
+    margin-top: 6px;
+    overflow-y: auto;
+    padding-inline-start: 18px;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-details-parts:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+}
+
+.energy-details-parts li {
+    list-style: disc;
+    margin-top: 4px;
+}

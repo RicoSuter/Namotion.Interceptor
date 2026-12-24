@@ -1,0 +1,65 @@
+@inherits TypedField<decimal>
+@implements IDisposable
+
+@{
+    var problem = FindProblem();
+    var hint = problem is null && Value is { } number && NumberText.IsCalculable(number) ? FindHint(NumberText.ToNumber(number, Factor)) : null;
+}
+<MudTextField T="string" InputId="@FieldId" Label="@Label" Value="@Text" ValueChanged="SetText" Immediate="true"
+              Variant="Variant.Outlined" Margin="Margin.Dense" InputMode="@(InputMode.@decimal)" Adornment="Adornment.End" AdornmentText="@Unit"
+              Placeholder="@(Default is { } defaultValue ? NumberText.Format(defaultValue, Factor) : null)"
+              HelperText="@FieldText.GetHelp(problem, GetHelp(), hint)" Error="@(problem is { IsMissing: false })" ErrorText="@problem?.Text"
+              Class="@FieldText.GetClass(problem, hint, isShort: true)" data-testid="@TestId" />
+
+@code {
+    private const string NonBreakingSpace = "\u00a0";
+
+    /// <summary>The unit that the owner types the value in.</summary>
+    [Parameter] public string? Unit { get; set; }
+
+    /// <summary>How much of the configuration one unit is, such as 1000 W for 1 kW.</summary>
+    [Parameter] public decimal Factor { get; set; } = 1m;
+
+    /// <summary>Finds a number in the unit of the field that is hardly meant, instead of the usual check by the unit.</summary>
+    [Parameter] public Func<decimal, string?>? GetHint { get; set; }
+
+    /// <summary>What applies to an empty field, or null when that is nothing.</summary>
+    [Parameter] public decimal? Default { get; set; }
+
+    /// <summary>What <see cref="Default"/> does, right after it in the help text.</summary>
+    [Parameter] public string? DefaultNote { get; set; }
+
+    /// <summary>What the help text says about an empty field instead of <see cref="Default"/>.</summary>
+    [Parameter] public string? DefaultText { get; set; }
+
+    /// <inheritdoc />
+    protected override string FormatValue(decimal value) => NumberText.Format(value, Factor);
+
+    private string? FindHint(decimal number) => GetHint is null ? NumberHint.Get(Unit, number) : GetHint(number);
+
+    private string GetHelp()
+    {
+        var defaultText = DefaultText ?? (Default is { } value ? $"Default: {NumberText.Format(value, Factor)}{NonBreakingSpace}{Unit}{DefaultNote}." : null);
+        return $"{Help} {defaultText}".Trim();
+    }
+
+    private void SetText(string? text)
+    {
+        Text = text ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(Text))
+        {
+            Accept(null, Default);
+        }
+        else if (NumberText.TryParse(Text, out var number))
+        {
+            Accept(NumberText.ToValue(number, Factor));
+        }
+        else
+        {
+            Reject("This is no number. Enter one such as 5 or 0.30.");
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => ForgetText();
+}

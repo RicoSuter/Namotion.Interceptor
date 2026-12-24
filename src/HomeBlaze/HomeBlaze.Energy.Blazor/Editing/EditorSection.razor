@@ -1,0 +1,40 @@
+@* All sections stay in the page, so that a text that is no value yet survives a look at another section. *@
+<section hidden="@(Selected != Section)" aria-label="@EditSections.GetTitle(Section)" data-testid="@($"energy-edit-{Section}".ToLowerInvariant())">
+    <CascadingValue Value="Section" IsFixed="true">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="energy-editor-title" id="@GetHeadingId(Section)" tabindex="-1">@EditSections.GetTitle(Section)</MudText>
+        @if (Description is not null)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">@Description</MudText>
+        }
+        @ChildContent
+        @if (NextRequired is { } next)
+        {
+            <div class="d-flex justify-end mt-6">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" EndIcon="@Icons.Material.Filled.ArrowForward" Class="energy-touch"
+                           OnClick="@(() => SelectedChanged.InvokeAsync(next))" data-testid="energy-edit-next">Next: @EditSections.GetTitle(next)</MudButton>
+            </div>
+        }
+    </CascadingValue>
+</section>
+
+@code {
+    /// <summary>The section.</summary>
+    [Parameter, EditorRequired] public EditSection Section { get; set; }
+
+    /// <summary>The section that is shown.</summary>
+    [Parameter, EditorRequired] public EditSection Selected { get; set; }
+
+    /// <summary>Raised when the owner goes on to the next section.</summary>
+    [Parameter] public EventCallback<EditSection> SelectedChanged { get; set; }
+
+    /// <summary>What the section is about.</summary>
+    [Parameter] public string? Description { get; set; }
+
+    /// <summary>The settings.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The id of the heading, which gets the focus when the owner goes on to the section.</summary>
+    internal static string GetHeadingId(EditSection section) => $"energy-edit-heading-{section}";
+
+    private EditSection? NextRequired => EditSections.IsRequired(Section + 1) ? Section + 1 : null;
+}

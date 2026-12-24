@@ -1,0 +1,24 @@
+.energy-status {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-wrap: anywhere;
+}
+
+.energy-status:empty {
+    display: none;
+}
+
+.energy-progress-text {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+    font-size: 0.875rem;
+}
+
+.energy-progress-note {
+    margin-top: 6px;
+    font-size: 0.875rem;
+    color: var(--mud-palette-text-secondary);
+}

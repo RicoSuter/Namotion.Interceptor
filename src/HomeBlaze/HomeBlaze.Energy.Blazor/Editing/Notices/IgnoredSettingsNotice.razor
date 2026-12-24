@@ -1,0 +1,17 @@
+@if (Settings.Count > 0)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true" data-testid="energy-edit-ignored">
+        <div>The configuration file has something that the energy manager cannot use. It is lost when you save:</div>
+        <ul class="pl-5" style="list-style: disc;">
+            @foreach (var setting in Settings)
+            {
+                <li style="overflow-wrap: anywhere;">There is no setting '@setting'. It may be misspelled. Enter here what it should do.</li>
+            }
+        </ul>
+    </MudAlert>
+}
+
+@code {
+    /// <summary>The places of the settings in the configuration file.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Settings { get; set; } = [];
+}

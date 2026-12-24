@@ -1,0 +1,826 @@
+.energy-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.energy-editor-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+}
+
+.energy-editor ::deep .energy-overlay-host,
+.energy-editor-navigation {
+    position: relative;
+}
+
+.energy-editor-sections {
+    display: grid;
+    gap: 4px;
+}
+
+.energy-section-button {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 48px;
+    padding: 4px 8px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    text-align: start;
+    cursor: pointer;
+}
+
+/* The present section on a phone, which opens the list of all of them. */
+.energy-section-menu {
+    width: 100%;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.energy-section-position {
+    margin-inline-start: auto;
+    font-weight: 400;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-section-button:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.energy-section-button:focus-visible,
+.energy-editor ::deep .energy-link:focus-visible,
+.energy-editor ::deep summary:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.energy-section-selected {
+    border-color: var(--mud-palette-primary);
+    background: var(--mud-palette-primary-hover);
+    font-weight: 600;
+}
+
+.energy-editor ::deep .energy-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* The texts for screen readers are positioned in it. Otherwise they would make the dialog around it longer than what is visible. */
+.energy-editor-content {
+    position: relative;
+    min-width: 0;
+}
+
+.energy-editor-notices ::deep > * {
+    margin-bottom: 16px;
+}
+
+/* The same height as in the style of the component, which limits the dialog. */
+@media (min-height: 500px) {
+    .energy-editor {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .energy-editor-columns {
+        flex: 1 1 auto;
+        grid-template-rows: auto minmax(0, 1fr);
+        min-height: 0;
+    }
+
+    /* The padding is for the labels and outlines of the fields, which reach over their edges. */
+    .energy-editor-content {
+        overflow-y: auto;
+        overflow-anchor: none;
+        padding: 8px 4px;
+        scrollbar-gutter: stable;
+    }
+}
+
+.energy-editor ::deep .energy-editor-title {
+    outline: none;
+}
+
+/* Without a description below it. */
+.energy-editor ::deep .energy-editor-title:not(:has(+ p)) {
+    margin-bottom: 12px;
+}
+
+.energy-editor ::deep .energy-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.energy-editor ::deep .energy-fields {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    gap: 10px;
+    min-width: 0;
+}
+
+.energy-editor ::deep .energy-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px 16px;
+}
+
+/* An entry of a list with the button that removes it. */
+.energy-editor ::deep .energy-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    margin: 4px 0;
+}
+
+.energy-editor ::deep .energy-item + .energy-item {
+    margin-top: 12px;
+}
+
+.energy-editor ::deep .energy-wallbox-control {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+/* Its touch area is higher than what is visible, which already keeps it apart from its neighbors. */
+.energy-editor ::deep .energy-fields > .energy-switch {
+    margin-top: -6px;
+}
+
+.energy-editor ::deep .energy-fields > .energy-switch:not(:has(.energy-switch-help)) {
+    margin-bottom: -6px;
+}
+
+.energy-editor ::deep .energy-switch > .energy-switch-help {
+    margin-top: -6px;
+}
+
+.energy-editor ::deep .energy-item-outlined {
+    padding: 12px 4px 12px 12px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+}
+
+/* A part of the year: one line, and below it what it opens. */
+.energy-editor ::deep .energy-part {
+    position: relative;
+    margin-bottom: 8px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+}
+
+.energy-editor ::deep .energy-part-heading {
+    margin: 0;
+    font: inherit;
+}
+
+.energy-editor ::deep .energy-part-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 16px;
+    width: 100%;
+    min-height: 60px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+}
+
+/* The whole year, which is always open, has only its name. */
+.energy-editor ::deep .energy-part-line:not(.energy-part-toggle) {
+    min-height: 0;
+    padding: 12px 12px 4px;
+}
+
+.energy-editor ::deep .energy-part-toggle {
+    cursor: pointer;
+}
+
+.energy-editor ::deep .energy-part-toggle:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.energy-editor ::deep .energy-part-toggle:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
+
+.energy-editor ::deep .energy-part-title,
+.energy-editor ::deep .energy-part-prices {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.energy-editor ::deep .energy-part-name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.energy-editor ::deep .energy-part-detail {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-editor ::deep .energy-part-prices {
+    grid-row: 2;
+    grid-column: 1 / -1;
+}
+
+/* As wide for every word and as high as the button that removes the part, next to which it stands. */
+.energy-editor ::deep .energy-part-action {
+    display: flex;
+    align-self: start;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    width: 84px;
+    min-height: 44px;
+    color: var(--mud-palette-primary);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-align: end;
+}
+
+.energy-editor ::deep .energy-part-mistake {
+    color: var(--mud-palette-error);
+}
+
+.energy-editor ::deep .energy-part-incomplete {
+    color: var(--mud-palette-warning-darken);
+}
+
+.homeblaze-dark-mode .energy-editor ::deep .energy-part-incomplete {
+    color: var(--mud-palette-warning-lighten);
+}
+
+/* While the name is typed it must not need a second line, which would move its field. */
+.energy-editor ::deep .energy-part-open .energy-part-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.energy-editor ::deep .energy-part-note {
+    padding: 0 12px;
+}
+
+.energy-editor ::deep .energy-part-content {
+    padding: 8px 12px 12px;
+}
+
+.energy-editor ::deep .energy-part-content[hidden] {
+    display: none;
+}
+
+/* Over the line, because a button cannot contain another one. */
+.energy-editor ::deep .energy-part-remove {
+    position: absolute;
+    top: 8px;
+    right: 4px;
+}
+
+.energy-editor ::deep .energy-part-removable .energy-part-title {
+    min-height: 44px;
+    align-content: center;
+}
+
+.energy-editor ::deep .energy-part-removable .energy-part-action {
+    margin-inline-end: 40px;
+}
+
+.energy-editor ::deep .energy-touch,
+.energy-editor ::deep .energy-remove {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.energy-editor ::deep .energy-field-notice .mud-input-helper-text,
+.energy-editor ::deep .energy-missing {
+    color: var(--mud-palette-warning-darken);
+}
+
+.homeblaze-dark-mode .energy-editor ::deep .energy-field-notice .mud-input-helper-text,
+.homeblaze-dark-mode .energy-editor ::deep .energy-missing {
+    color: var(--mud-palette-warning-lighten);
+}
+
+.energy-editor ::deep .energy-missing {
+    margin-top: 4px;
+    font-size: 0.8125rem;
+}
+
+.energy-editor ::deep .energy-error {
+    color: var(--mud-palette-error);
+    font-size: 0.75rem;
+}
+
+.energy-editor ::deep .energy-link {
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* Always as high, whatever it says. */
+.energy-editor ::deep .energy-problems {
+    flex: none;
+}
+
+.energy-editor ::deep .energy-problems-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 44px;
+    border-top: 1px solid var(--mud-palette-divider);
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+
+.energy-editor ::deep .energy-problems-text {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.energy-editor ::deep .energy-problems-fine {
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-editor ::deep .energy-problems-more {
+    flex: none;
+}
+
+/* Over the settings, so that nothing moves when it opens. */
+.energy-editor ::deep .energy-problems-list {
+    position: absolute;
+    z-index: 2;
+    right: 0;
+    bottom: calc(100% + 4px);
+    left: 0;
+    max-width: 640px;
+    max-height: min(320px, 45dvh);
+    padding: 4px;
+    overflow-y: auto;
+    border-radius: var(--mud-default-borderradius);
+    background: var(--mud-palette-surface);
+    box-shadow: var(--mud-elevation-8);
+    white-space: normal;
+}
+
+.energy-editor ::deep .energy-problems-rejection {
+    padding: 8px;
+}
+
+.energy-editor ::deep .energy-problem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: var(--mud-default-borderradius);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.energy-editor ::deep .energy-problem:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.energy-editor ::deep .energy-problem:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
+
+.energy-editor ::deep .energy-problem-section {
+    flex: none;
+    margin-inline-start: auto;
+    font-size: 0.8125rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-editor ::deep .energy-direction {
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--mud-default-borderradius);
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 6%, transparent);
+}
+
+.energy-editor ::deep .energy-direction-headline {
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.energy-editor ::deep .energy-direction-detail,
+.energy-editor ::deep .energy-switch-help,
+.energy-editor ::deep .energy-level,
+.energy-editor ::deep .energy-hint,
+.energy-editor ::deep .energy-suggestion {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-editor ::deep .energy-car-level {
+    min-height: 1.45em;
+}
+
+.energy-editor ::deep .energy-suggestion,
+.energy-editor ::deep .energy-hint-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+/* Its link is as high as a finger needs, which is enough space. */
+.energy-editor ::deep .energy-hint:has(.energy-touch) {
+    margin: -10px 0;
+}
+
+/* The text must not touch the prices above it, where a phone needs a line of its own for the link. */
+.energy-editor ::deep .energy-part-note:has(.energy-touch) {
+    margin: 0 0 -6px;
+}
+
+.energy-editor ::deep .energy-hint strong {
+    color: var(--mud-palette-text-primary);
+}
+
+.energy-editor ::deep .energy-switch-help {
+    max-width: 70ch;
+}
+
+.energy-editor ::deep .energy-advanced > summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--mud-palette-primary);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    list-style: none;
+}
+
+.energy-editor ::deep .energy-advanced > summary::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin: 0 4px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s;
+}
+
+.energy-editor ::deep .energy-advanced[open] > summary::before {
+    transform: rotate(45deg);
+}
+
+.energy-editor ::deep .energy-group-title {
+    margin: 16px 0 6px;
+    font-weight: 600;
+}
+
+.energy-editor ::deep .energy-wallbox {
+    margin-bottom: 8px;
+    padding: 8px 12px 0;
+}
+
+.energy-editor ::deep .energy-wallbox-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+
+.energy-editor ::deep .energy-wallbox-title {
+    flex: 1 1 160px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.energy-editor ::deep .energy-wallbox-name {
+    font-weight: 600;
+}
+
+.energy-editor ::deep .energy-wallbox-detail {
+    /* Two lines, also while no wallbox is chosen and there is no live value. */
+    min-height: 2.9em;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+/* While the settings below are edited, the title must not need another line, which would move their fields. */
+.energy-editor ::deep .energy-wallbox:has(details[open]) .energy-wallbox-name,
+.energy-editor ::deep .energy-wallbox:has(details[open]) .energy-wallbox-detail,
+.energy-editor ::deep .energy-wallbox:has(details[open]) .energy-wallbox-detail > div {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.energy-editor ::deep .energy-wallbox-actions {
+    display: flex;
+    margin-inline-start: auto;
+}
+
+.energy-editor ::deep .energy-arrow-end {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.energy-editor ::deep .energy-checks {
+    padding: 0;
+    border: 0;
+}
+
+.energy-editor ::deep .energy-checks legend {
+    padding: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.energy-editor ::deep .energy-dates,
+.energy-editor ::deep .energy-window-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 12px;
+    align-items: start;
+}
+
+.energy-editor ::deep .energy-window-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 44px;
+}
+
+/* Next to the times, also where the prices are below them. */
+.energy-editor ::deep .energy-window-remove {
+    grid-row: 1;
+    grid-column: -2;
+}
+
+/* The unit of a price is long and the fields next to each other are narrow. */
+.energy-editor ::deep .energy-window-fields .mud-input-adornment p {
+    font-size: 0.6875rem;
+}
+
+.energy-editor ::deep .energy-window {
+    padding-top: 14px;
+    border-top: 1px solid var(--mud-palette-divider);
+}
+
+.energy-editor ::deep .energy-days {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+    outline: none;
+}
+
+.energy-editor ::deep .energy-week {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 10px;
+    align-items: center;
+    padding-right: 8px;
+}
+
+.energy-editor ::deep .energy-week-day {
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+.energy-editor ::deep .energy-week-bar {
+    position: relative;
+    display: block;
+    height: 28px;
+}
+
+.energy-editor ::deep .energy-price {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid var(--mud-palette-surface);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--mud-palette-primary) var(--energy-price-share), var(--mud-palette-surface));
+    color: var(--mud-palette-text-primary);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+/* The price at every other time, which nobody has entered for these hours. */
+.energy-editor ::deep .energy-price-normal {
+    border: 1px dashed var(--mud-palette-text-secondary);
+    font-weight: 400;
+}
+
+.energy-editor ::deep .energy-price-missing {
+    border: 1px dashed var(--mud-palette-warning);
+    background: none;
+}
+
+.energy-editor ::deep .energy-price-mistake {
+    background: var(--mud-palette-error);
+    color: var(--mud-palette-error-text);
+}
+
+.energy-editor ::deep .energy-week-legend {
+    height: 20px;
+    margin-top: -6px;
+    overflow: hidden;
+    font-size: 0.8125rem;
+    line-height: 20px;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-editor ::deep .energy-week-hours {
+    position: relative;
+    height: 16px;
+    font-size: 0.6875rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-editor ::deep .energy-week-hours span {
+    position: absolute;
+    transform: translateX(-50%);
+}
+
+/* A phone has no room next to the fields, neither for the button that removes an entry nor for the symbol of the time picker, which opens with a tap. */
+@media (max-width: 599.98px) {
+    /* Over the settings, so that nothing below it moves. */
+    .energy-editor-sections {
+        position: absolute;
+        z-index: 2;
+        top: calc(100% + 4px);
+        right: 0;
+        left: 0;
+        display: none;
+        padding: 4px;
+        border-radius: var(--mud-default-borderradius);
+        background: var(--mud-palette-surface);
+        box-shadow: var(--mud-elevation-8);
+    }
+
+    .energy-editor-sections.energy-overlay-open {
+        display: grid;
+    }
+
+    .energy-editor-sections .energy-section-button {
+        min-height: 44px;
+        border-color: transparent;
+        font-size: 0.875rem;
+    }
+
+    /* Two lines for every text, because it follows the meter and must not move the fields below it while the owner taps them. */
+    .energy-editor ::deep .energy-direction-detail {
+        min-height: 2.9em;
+    }
+
+    .energy-editor ::deep .energy-item {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .energy-editor ::deep .energy-item-outlined {
+        padding: 12px 10px;
+    }
+
+    .energy-editor ::deep .energy-remove {
+        align-self: flex-end;
+    }
+
+    /* The prices, whose label, number and unit need a whole row. */
+    .energy-editor ::deep .energy-window-price {
+        grid-column: 1 / 3;
+    }
+
+    .energy-editor ::deep input[type="time"]::-webkit-calendar-picker-indicator {
+        display: none;
+    }
+}
+
+@media (min-width: 600px) {
+    .energy-section-menu {
+        display: none;
+    }
+
+    .energy-editor-sections {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    /* Only the field and not the text below it. */
+    .energy-editor ::deep .energy-field-short > .mud-input-control-input-container {
+        max-width: var(--energy-field-width, 200px);
+    }
+
+    /* Their columns already have the right width. All rows of a part of the year end at the same place, and a price is as wide as a day with its month. */
+    .energy-editor ::deep .energy-price-columns,
+    .energy-editor ::deep .energy-dates,
+    .energy-editor ::deep .energy-window-fields {
+        --energy-field-width: none;
+    }
+
+    .energy-editor ::deep .energy-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .energy-editor ::deep .energy-part-content > .mud-input-control {
+        max-width: 676px;
+    }
+
+    .energy-editor ::deep .energy-price-columns {
+        grid-template-columns: repeat(2, minmax(0, 332px));
+        column-gap: 12px;
+    }
+
+    .energy-editor ::deep .energy-dates {
+        grid-template-columns: repeat(4, minmax(0, 160px));
+    }
+}
+
+@media (min-width: 768px) {
+    /* A price with four decimals next to a unit such as "CHF per kWh" needs more room than a time. */
+    .energy-editor ::deep .energy-window-fields {
+        grid-template-columns: repeat(2, minmax(0, 3fr)) repeat(2, minmax(0, 4fr)) 44px;
+        max-width: 732px;
+    }
+
+    .energy-editor ::deep .energy-part-line {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) auto;
+    }
+
+    .energy-editor ::deep .energy-part-prices {
+        grid-row: 1;
+        grid-column: 2;
+    }
+
+    .energy-editor ::deep .energy-part-action {
+        grid-column: 3;
+    }
+
+    /* The rest of the year has no button that removes it, but its bar ends where the others do. */
+    .energy-editor ::deep .energy-part-action {
+        margin-inline-end: 40px;
+    }
+}
+
+@media (min-width: 960px) {
+    .energy-editor-columns {
+        grid-template-rows: minmax(0, 1fr);
+        grid-template-columns: 200px minmax(0, 1fr);
+        gap: 28px;
+    }
+
+    .energy-editor-navigation {
+        align-self: start;
+    }
+
+    .energy-editor-sections {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .energy-section-button {
+        min-height: 44px;
+        border-color: transparent;
+        font-size: 0.875rem;
+    }
+
+    .energy-editor-content ::deep > section {
+        max-width: 820px;
+    }
+}

@@ -1,0 +1,37 @@
+@using global::HomeBlaze.Energy.Loads.Setpoints
+@inherits TrackedComponentBase
+@inject ISnackbar Snackbar
+
+<select class="energy-mode" aria-label="@($"How {Name} charges")" value="@Load.Mode" @onchange="ChooseAsync" data-testid="energy-mode">
+    @foreach (var mode in Modes.Append(Load.Mode).Distinct())
+    {
+        <option value="@mode">@LoadText.GetMode(mode)</option>
+    }
+</select>
+@if (Describe() is { } note)
+{
+    <div class="energy-mode-note">@note</div>
+}
+
+@code {
+    // Full power is the same as at once for a wallbox, so it is only there for a file that has it.
+    private static readonly FlexibleLoadMode[] Modes = [FlexibleLoadMode.Optimize, FlexibleLoadMode.Normal, FlexibleLoadMode.Off];
+
+    /// <summary>The energy manager.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    /// <summary>The wallbox.</summary>
+    [Parameter, EditorRequired] public FlexibleLoadAdapter Load { get; set; } = null!;
+
+    /// <summary>The name of the wallbox.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = null!;
+
+    private string? Describe() => Load switch
+    {
+        { Mode: FlexibleLoadMode.Off, Control: not LoadControlState.KeptOff } => "Also when you go back to the simulation.",
+        ChargerLoad { Mode: FlexibleLoadMode.Normal, ReturnToOptimizeOnUnplug: true } => "The next car follows the sun again.",
+        _ => null
+    };
+
+    private Task ChooseAsync(ChangeEventArgs change) => ControlSwitch.SetModeAsync(Manager, Load, Enum.Parse<FlexibleLoadMode>((string)change.Value!), Snackbar);
+}

@@ -1,0 +1,40 @@
+@using System.Globalization
+@* Every hour of the week in the color of its price, so that an owner sees a gap or a mistake at once. *@
+@{
+    var spans = DayPrices.Create(Prices, Prices.ImportPrice ?? Tariff.ImportPrice).SelectMany(day => day.Spans).ToArray();
+}
+<div class="energy-week" data-testid="energy-week">
+    @foreach (var day in DayPrices.AllDays)
+    {
+        <div class="energy-week-day">@PriceText.GetDayName(day)</div>
+        <PriceBar Day="day" Prices="Prices" Tariff="Tariff" MarksNormalPrice="true" />
+    }
+    <div></div>
+    <div class="energy-week-hours" aria-hidden="true">
+        @foreach (var hour in new[] { 0, 6, 12, 18, 24 })
+        {
+            <span style="@GetHourStyle(hour)">@hour</span>
+        }
+    </div>
+</div>
+@* Always one line, so that the times below it do not move while one of them is edited. *@
+<div class="energy-week-legend">
+    @if (Array.Exists(spans, span => span.Windows.Count > 1))
+    {
+        <span class="energy-error" data-testid="energy-week-mistake">Red: two prices apply at the same time.</span>
+    }
+    else if (Array.Exists(spans, span => span.Windows.Count == 0))
+    {
+        <span data-testid="energy-week-normal">Dashed: the price at the top of this box.</span>
+    }
+</div>
+
+@code {
+    /// <summary>The prices of the part of the year whose week is shown.</summary>
+    [Parameter, EditorRequired] public PricesDraft Prices { get; set; } = null!;
+
+    /// <summary>The tariff with the prices.</summary>
+    [Parameter, EditorRequired] public TariffDraft Tariff { get; set; } = null!;
+
+    private static string GetHourStyle(int hour) => string.Create(CultureInfo.InvariantCulture, $"left: {hour / 24.0 * 100:0.##}%");
+}

@@ -1,0 +1,83 @@
+@using HomeBlaze.Components
+@using HomeBlaze.Energy.Site
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+
+<div class="energy-item" data-testid="energy-battery">
+    <div class="energy-fields">
+        <PathField Item="Battery" Setting="@nameof(Battery.PowerPath)" Label="Power of the battery" Help="How fast it charges or supplies the house."
+                   Kind="DeviceValueKind.BatteryPower" Value="@Battery.PowerPath" Changed="@(path => (Battery.PowerPath, Battery.IsSuggested) = (path, false))" />
+        <LiveDirection Kind="DeviceValueKind.BatteryPower" Path="@Battery.PowerPath" IsInverted="Battery.IsInverted" />
+        @if (!string.IsNullOrWhiteSpace(Battery.PowerPath))
+        {
+            <SwitchField Setting="@nameof(Battery.IsInverted)" Label="Turn the direction around" Value="@Battery.IsInverted"
+                         Changed="@(isInverted => Battery.IsInverted = isInverted)" />
+        }
+        <PathField Item="Battery" Setting="@nameof(Battery.LevelPath)" Label="Charge level of the battery" Help="How full it is, in percent."
+                   Kind="DeviceValueKind.BatteryLevel" Value="@Battery.LevelPath" Changed="@(path => (Battery.LevelPath, Battery.IsSuggested) = (path, false))" />
+        @if (!string.IsNullOrWhiteSpace(Battery.LevelPath))
+        {
+            <div class="energy-level" data-testid="energy-level"><LiveValue Kind="DeviceValueKind.BatteryLevel" Path="@Battery.LevelPath" Prefix="Now at " /></div>
+        }
+        @* Below both fields that it is about, so that neither of them moves when it disappears. *@
+        @if (Battery.IsSuggested)
+        {
+            <SuggestionNote />
+        }
+        <div class="energy-hint" data-testid="energy-battery-numbers">
+            <strong>Where you find the next numbers:</strong> in the data sheet of the battery. Without one, take the highest values that you see in the
+            @if (GetChart() is { } chart)
+            {
+                <button type="button" class="energy-link" @onclick="chart" data-testid="energy-battery-chart">chart of its power</button>
+            }
+            else
+            {
+                <text>chart of its power</text>
+            }
+            over some sunny days and evenings.
+        </div>
+        <div class="energy-columns">
+            <NumberField Item="Battery" Setting="@nameof(Battery.Capacity)" Label="Size" Unit="kWh" Help="As much as you can use, often called usable capacity."
+                         Value="@Battery.Capacity" Changed="@(value => Battery.Capacity = value)" />
+            <NumberField Item="Battery" Setting="@nameof(Battery.ReserveLevel)" Label="Stops at" Unit="%" Factor="0.01m" Default="Defaults.ReserveLevel"
+                         Help="Below this level it no longer supplies the house." Value="@Battery.ReserveLevel"
+                         Changed="@(value => Battery.ReserveLevel = value ?? Defaults.ReserveLevel)" />
+            <NumberField Item="Battery" Setting="@nameof(Battery.MaximumChargePower)" Label="Charges with at most" Unit="kW" Factor="1000m"
+                         Help="The fastest it can be filled." Value="@Battery.MaximumChargePower" Changed="@(value => Battery.MaximumChargePower = value)" />
+            <NumberField Item="Battery" Setting="@nameof(Battery.MaximumDischargePower)" Label="Supplies at most" Unit="kW" Factor="1000m"
+                         Help="The most it can give to the house." Value="@Battery.MaximumDischargePower" Changed="@(value => Battery.MaximumDischargePower = value)" />
+        </div>
+        <AdvancedSettings Title="More about this battery">
+            <NumberField Item="Battery" Setting="@nameof(Battery.RoundTripEfficiency)" Label="Comes out again" Unit="%" Factor="0.01m" Default="Defaults.RoundTripEfficiency"
+                         Help="The share of the stored energy that you get back." Value="@Battery.RoundTripEfficiency"
+                         Changed="@(value => Battery.RoundTripEfficiency = value ?? Defaults.RoundTripEfficiency)" />
+        </AdvancedSettings>
+    </div>
+    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Class="energy-remove" aria-label="@($"Remove {Label}")" OnClick="Remove"
+                   data-testid="energy-remove" />
+</div>
+
+@code {
+    private static readonly BatteryReference Defaults = new();
+
+    private IPropertyHistoryViewer? _viewer;
+
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The battery.</summary>
+    [Parameter, EditorRequired] public BatteryDraft Battery { get; set; } = null!;
+
+    /// <inheritdoc cref="SettingField.Label" />
+    [Parameter, EditorRequired] public string Label { get; set; } = null!;
+
+    /// <summary>Removes the battery from the draft.</summary>
+    [Parameter, EditorRequired] public Action Remove { get; set; } = null!;
+
+    /// <inheritdoc />
+    protected override void OnInitialized() => _viewer = Services.GetService<IPropertyHistoryViewer>();
+
+    private Func<Task>? GetChart() =>
+        _viewer is { } viewer && Editor.Values.FindProperty(Battery.PowerPath) is { } property && viewer.CanShow(property)
+            ? () => viewer.ShowAsync(property, "Power of the battery")
+            : null;
+}

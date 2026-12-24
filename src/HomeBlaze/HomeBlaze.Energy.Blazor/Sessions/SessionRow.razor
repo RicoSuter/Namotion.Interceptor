@@ -1,0 +1,149 @@
+@inherits TrackedComponentBase
+@inject ITimeZoneDisplay TimeZone
+
+@{
+    var sides = SessionSides.Create(Session);
+    var fullEnergy = Math.Max(sides.WithoutManager.Energy.Total, sides.WithManager.Energy.Total);
+    var missingEnergy = sides.WithManager.MissingEnergy;
+}
+<tr role="row" class="energy-session" data-testid="energy-session">
+    <th scope="row" role="rowheader" class="energy-session-charge">
+        <div class="energy-session-date">@Day</div>
+        <div class="energy-session-note">@Name, @DescribePeriod()</div>
+        @if (SessionLevelText.DescribeCar(Session) is { } car)
+        {
+            <div class="energy-session-note" data-testid="energy-session-car">@car</div>
+        }
+        @if (Session.IsIncomplete)
+        {
+            <div class="energy-session-note" data-testid="energy-session-incomplete">Only @EnergyFormat.Percent(Session.CoveredShare) recorded, so the energy is too low on both sides</div>
+        }
+        @if (Session.OtherActiveShare > 0m)
+        {
+            <div class="energy-session-note" data-testid="energy-session-other">Another energy manager controlled it</div>
+        }
+    </th>
+    <td role="cell" class="energy-session-variant" data-testid="energy-session-real">
+        @RenderCharging(sides.WithoutManager, VariantText.WithoutManager, isReal: !sides.IsControlled, fullEnergy)
+    </td>
+    <td role="cell" class="energy-session-variant">
+        <div data-testid="energy-session-managed">@RenderCharging(sides.WithManager, VariantText.WithManager, isReal: sides.IsControlled, fullEnergy)</div>
+        @if (missingEnergy >= SessionSummary.MinimumMissingEnergy)
+        {
+            if (Session.IsPreliminary)
+            {
+                <div class="energy-session-note" data-testid="energy-session-open">About @EnergyFormat.Energy(missingEnergy) would still be to come@(SessionLevelText.DescribeOtherLevel(Session))</div>
+            }
+            else
+            {
+                <div class="energy-session-missing" data-testid="energy-session-missing">Would have left with @EnergyFormat.Energy(missingEnergy) less@(SessionLevelText.DescribeOtherLevel(Session))</div>
+            }
+        }
+        @if (SessionLevelText.DescribeBelowMinimum(Session, sides.IsControlled) is { } belowMinimum)
+        {
+            <div class="@(SessionLevelText.WasReallyBelowMinimum(Session) ? "energy-session-note" : "energy-session-missing")" data-testid="energy-session-below">@belowMinimum</div>
+        }
+    </td>
+    <td role="cell" class="energy-session-saved" data-testid="energy-session-saved">
+        <span class="energy-session-label" aria-hidden="true">Saved </span>@DescribeSaving(sides)
+    </td>
+    <td role="cell" class="energy-session-day">
+        @if (DayAddress is not null)
+        {
+            @* Covers the whole row. *@
+            <a href="@DayAddress" aria-label="@($"Show the day of {Name}, {Day}, {DescribePeriod()}")" title="Show the day" data-testid="energy-session-day">
+                <MudIcon Icon="@Icons.Material.Filled.ChevronRight" />
+            </a>
+        }
+    </td>
+</tr>
+
+@code {
+    private const string NoAmount = "–";
+
+    private static readonly TimeSpan OneNight = TimeSpan.FromDays(1);
+
+    /// <summary>The session.</summary>
+    [Parameter, EditorRequired] public SessionResult Session { get; set; } = null!;
+
+    /// <summary>The name of the wallbox.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = null!;
+
+    /// <summary>The day of the plug in, such as "Today". It is a parameter, because it changes at midnight without any other change.</summary>
+    [Parameter, EditorRequired] public string Day { get; set; } = null!;
+
+    /// <summary>Whether the car was already plugged in when the simulated time begins, so that nobody knows since when and what it did before.</summary>
+    [Parameter] public bool WasThereAtStart { get; set; }
+
+    /// <summary>Whether the energy manager really controlled any of the charges, so that every one has to say which side is real.</summary>
+    [Parameter] public bool WasControlled { get; set; }
+
+    /// <summary>The currency of the costs, see <see cref="CurrencyText"/>.</summary>
+    [Parameter, EditorRequired] public string? Currency { get; set; }
+
+    /// <summary>The address of the day on which the car was plugged in, or null when it is not kept anymore.</summary>
+    [Parameter] public string? DayAddress { get; set; }
+
+    private RenderFragment RenderCharging(SessionCharging charging, string side, bool isReal, decimal fullEnergy)
+    {
+        var text = DescribeCharging(charging, isReal);
+        return @<text>
+            <div class="energy-session-text">
+                <span>@if (WasControlled){<span class="energy-session-label" aria-hidden="true">@VariantText.GetShort(side)</span>}<span class="@(WasControlled ? "energy-session-mark" : "energy-session-label")" aria-hidden="@(WasControlled ? null : "true")">@(isReal ? "Real" : "Simulated"): </span>@text</span>
+                <span class="energy-session-cost">@(HasCost(charging) ? EnergyFormat.Money(charging.Cost.Total, Currency) : NoAmount)</span>
+            </div>
+            <EnergyBar Energy="charging.Energy" FullEnergy="fullEnergy" HasLegend="false" />
+        </text>;
+    }
+
+    private static bool Lacks(SessionCharging charging) => charging.MissingEnergy >= SessionSummary.MinimumMissingEnergy;
+
+    // No cost looks like the best result of all, also for a car that got nothing or still waits for the most.
+    private bool HasCost(SessionCharging charging) => charging.StartedAt is not null && !(Session.IsPreliminary && Lacks(charging));
+
+    // Without the same energy in the car it would praise a car that is not full.
+    private string DescribeSaving(SessionSides sides) => sides is { WithoutManager.EndedAt: not null, WithManager.EndedAt: not null } && !Lacks(sides.WithManager)
+        ? EnergyFormat.Money(
+            EnergyFormat.RoundMoney(sides.WithoutManager.Cost.Total, Currency) - EnergyFormat.RoundMoney(sides.WithManager.Cost.Total, Currency), Currency)
+        : NoAmount;
+
+    private string DescribePeriod()
+    {
+        var start = FormatStart(Session.PluggedInAt);
+        if (Session.UnpluggedAt is not { } end)
+        {
+            return $"plugged in since {start}";
+        }
+
+        return $"{start} to {(end - Session.PluggedInAt < OneNight ? EnergyTime.FormatTime(TimeZone, end) : EnergyTime.FormatTimeNear(TimeZone, end, Session.PluggedInAt))}";
+    }
+
+    private string DescribeCharging(SessionCharging charging, bool isReal)
+    {
+        if (charging.StartedAt is not { } start)
+        {
+            return (isReal, Session.IsPreliminary) switch
+            {
+                (true, _) when WasThereAtStart => "took no power after that",
+                (false, _) when WasThereAtStart => "would have taken no power after that",
+                (true, true) => "not charged yet",
+                (true, false) => "did not charge",
+                (false, true) => "would not have charged yet",
+                _ => "would not have charged"
+            };
+        }
+
+        var energy = EnergyFormat.Energy(charging.Energy.Total);
+        var from = isReal ? FormatStart(start) : EnergyTime.FormatTime(TimeZone, start);
+        return charging.EndedAt is { } end
+            ? $"{energy}, {from} to {EnergyTime.FormatTime(TimeZone, end)}"
+            : $"{energy} since {from}, still charging";
+    }
+
+    // What really began with the simulated time can have begun earlier. The simulated car begins exactly then.
+    private string FormatStart(DateTimeOffset time)
+    {
+        var text = EnergyTime.FormatTime(TimeZone, time);
+        return WasThereAtStart && time <= Session.PluggedInAt ? $"before {text}" : text;
+    }
+}

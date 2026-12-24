@@ -1,0 +1,25 @@
+@inherits SettingField
+@* A price for one kWh in the currency of the tariff. *@
+@{
+    var currency = CurrencyText.Get(Editor.Draft.Tariff.Currency);
+    var unit = PriceText.GetUnit(currency);
+}
+<NumberField Item="Item" Setting="@Setting" Label="@Label" ProblemLabel="@ProblemLabel" Unit="@unit" Help="@Help" Default="@Default" DefaultText="@DefaultText" Value="@Value" Changed="Changed"
+             GetHint="@(price => NumberHint.GetForPrice(currency, unit, price))" />
+
+@code {
+    /// <inheritdoc cref="TypedField{TValue}.ProblemLabel" />
+    [Parameter, EditorRequired] public string ProblemLabel { get; set; } = null!;
+
+    /// <inheritdoc cref="NumberField.Default" />
+    [Parameter] public decimal? Default { get; set; }
+
+    /// <inheritdoc cref="NumberField.DefaultText" />
+    [Parameter] public string? DefaultText { get; set; }
+
+    /// <summary>The price.</summary>
+    [Parameter] public decimal? Value { get; set; }
+
+    /// <inheritdoc cref="TypedField{TValue}.Changed" />
+    [Parameter] public Action<decimal?>? Changed { get; set; }
+}

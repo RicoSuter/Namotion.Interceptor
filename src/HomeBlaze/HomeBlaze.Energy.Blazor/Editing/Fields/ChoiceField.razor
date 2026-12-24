@@ -1,0 +1,33 @@
+@typeparam TValue
+@inherits SettingField
+
+@{
+    var problem = FindProblem();
+}
+<MudSelect T="TValue" @ref="_input" OpenChanged="@(isOpen => Editor.SetOpenList(isOpen ? () => _input!.CloseMenu() : null))" InputId="@FieldId" Label="@Label" Value="@Value" Variant="Variant.Outlined" Margin="Margin.Dense"
+           ValueChanged="@((TValue value) => Editor.Edit(() => Changed?.Invoke(value)))" HelperText="@FieldText.GetHelp(problem, Help)" ToStringFunc="GetText"
+           Error="@(problem is { IsMissing: false })" ErrorText="@problem?.Text" Class="@FieldText.GetClass(problem, isShort: IsShort)" data-testid="@TestId">
+    @foreach (var (value, text) in Choices)
+    {
+        <MudSelectItem T="TValue" Value="@value">@text</MudSelectItem>
+    }
+</MudSelect>
+
+@code {
+    private MudSelect<TValue>? _input;
+
+    /// <summary>The choices with their texts. Another value shows as it is.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<(TValue Value, string Text)> Choices { get; set; } = [];
+
+    /// <summary>Whether all texts are short.</summary>
+    [Parameter] public bool IsShort { get; set; }
+
+    /// <summary>The chosen value.</summary>
+    [Parameter] public TValue? Value { get; set; }
+
+    /// <summary>Takes what the owner has chosen. The dialog renders again by itself.</summary>
+    [Parameter] public Action<TValue>? Changed { get; set; }
+
+    private string? GetText(TValue? value) =>
+        Choices.Where(choice => EqualityComparer<TValue>.Default.Equals(choice.Value, value)).Select(choice => choice.Text).FirstOrDefault() ?? value?.ToString();
+}

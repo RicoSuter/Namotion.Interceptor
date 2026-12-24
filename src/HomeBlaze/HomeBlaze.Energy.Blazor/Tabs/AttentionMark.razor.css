@@ -1,0 +1,17 @@
+.energy-attention {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--energy-attention);
+}
+
+/* Only for screen readers. */
+.energy-attention-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

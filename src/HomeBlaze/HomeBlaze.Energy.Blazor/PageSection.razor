@@ -1,0 +1,28 @@
+<section data-testid="@TestId">
+    <div class="energy-section-header">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Style="line-height: 1.3;">@Title</MudText>
+        @Note
+    </div>
+    @if (Subtitle is not null)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@Subtitle</MudText>
+    }
+    <div class="mt-4">@ChildContent</div>
+</section>
+
+@code {
+    /// <summary>The question that the section answers.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = null!;
+
+    /// <summary>Something short next to the title, such as a time.</summary>
+    [Parameter] public RenderFragment? Note { get; set; }
+
+    /// <summary>What to know before reading the answer, or null.</summary>
+    [Parameter] public string? Subtitle { get; set; }
+
+    /// <summary>The test id of the section.</summary>
+    [Parameter] public string? TestId { get; set; }
+
+    /// <summary>The answer.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

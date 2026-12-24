@@ -1,0 +1,116 @@
+.energy-savings-link {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.energy-savings-note {
+    max-width: 70ch;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-costs-heading {
+    margin: 28px 0 12px;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.energy-cost {
+    margin-bottom: 16px;
+}
+
+.energy-cost-text {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 0.875rem;
+}
+
+.energy-cost-amount {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.energy-cost-track {
+    height: 12px;
+    margin-top: 6px;
+    border-radius: 4px;
+    background: var(--mud-palette-action-default-hover);
+}
+
+.energy-cost-bar {
+    height: 100%;
+    border-radius: 4px;
+}
+
+.energy-cost-bar-without {
+    background: var(--energy-real);
+}
+
+.energy-cost-bar-with {
+    background: var(--energy-managed);
+}
+
+.energy-details {
+    margin-top: 16px;
+    font-size: 0.875rem;
+}
+
+.energy-details summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.energy-details summary::before {
+    content: "\25B8";
+    display: inline-block;
+    width: 16px;
+}
+
+.energy-details[open] summary::before {
+    content: "\25BE";
+}
+
+.energy-details p {
+    max-width: 70ch;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-table {
+    width: 100%;
+    max-width: 560px;
+    margin-top: 12px;
+    border-collapse: collapse;
+}
+
+.energy-table ::deep th,
+.energy-table ::deep td {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--mud-palette-divider);
+    font-weight: 400;
+    text-align: start;
+}
+
+.energy-table ::deep td {
+    padding-inline-start: 16px;
+    text-align: end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.energy-table ::deep .energy-table-total th,
+.energy-table ::deep .energy-table-total td {
+    font-weight: 600;
+}
+
+.energy-table ::deep tr:last-child th,
+.energy-table ::deep tr:last-child td {
+    border-bottom: 0;
+}

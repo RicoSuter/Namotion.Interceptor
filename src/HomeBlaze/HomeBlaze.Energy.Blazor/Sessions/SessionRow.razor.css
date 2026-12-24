@@ -1,0 +1,133 @@
+.energy-session {
+    position: relative;
+}
+
+.energy-session:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.energy-session th,
+.energy-session td {
+    padding: 10px 32px 10px 0;
+    border-bottom: 1px solid var(--mud-palette-divider);
+    font-weight: 400;
+    text-align: start;
+    vertical-align: top;
+}
+
+.energy-session .energy-session-charge {
+    padding-right: 12px;
+}
+
+.energy-session-date,
+.energy-session-cost,
+.energy-session .energy-session-saved {
+    font-weight: 600;
+}
+
+.energy-session-note,
+.energy-session-text {
+    line-height: 20px;
+    color: var(--mud-palette-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.energy-session-text {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 4px;
+}
+
+.energy-session-cost,
+.energy-session-saved {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.energy-session-cost {
+    color: var(--mud-palette-text-primary);
+}
+
+/* Dark enough for text in the light mode. */
+.energy-session-missing {
+    margin-top: 4px;
+    line-height: 20px;
+    color: color-mix(in srgb, var(--energy-attention) 75%, var(--mud-palette-text-primary));
+}
+
+.energy-session .energy-session-saved {
+    padding-right: 8px;
+    text-align: end;
+    vertical-align: middle;
+}
+
+.energy-session .energy-session-day {
+    padding-right: 0;
+    text-align: end;
+    vertical-align: middle;
+}
+
+.energy-session-day a {
+    display: inline-flex;
+    color: var(--mud-palette-primary);
+}
+
+.energy-session-day a::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+}
+
+.energy-session-day a:focus-visible::after {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
+
+.energy-session-label {
+    display: none;
+}
+
+.energy-session-mark {
+    color: var(--mud-palette-text-primary);
+}
+
+@media (max-width: 959.98px) {
+    .energy-session td {
+        padding-right: 16px;
+    }
+
+    .energy-session-text {
+        gap: 4px;
+    }
+}
+
+@media (max-width: 599.98px) {
+    .energy-session {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto 24px;
+        gap: 8px 4px;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--mud-palette-divider);
+    }
+
+    .energy-session th,
+    .energy-session td {
+        padding: 0;
+        border: 0;
+    }
+
+    .energy-session .energy-session-variant {
+        grid-column: 1 / -1;
+        order: 1;
+    }
+
+    .energy-session .energy-session-saved {
+        padding-right: 0;
+    }
+
+    .energy-session-label {
+        display: inline;
+        font-weight: 400;
+    }
+}

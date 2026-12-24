@@ -1,0 +1,148 @@
+@using global::HomeBlaze.Energy.Allocation.Decisions
+@using global::HomeBlaze.Energy.Loads.Setpoints
+@using global::HomeBlaze.Energy.Control.Notices
+@inherits MinuteComponentBase
+@inject SubjectPathResolver PathResolver
+@inject ITimeZoneDisplay TimeZone
+
+@{
+    var names = LoadNames.Get(Manager);
+    var isLive = IsLive(Manager);
+    var loads = Manager.Loads.Where(entry => entry.Value is not null).OrderBy(entry => entry.Value.Priority).ToArray();
+}
+@if (loads.Length > 0 && (isLive || Manager.SimulatedUntil is not null))
+{
+    <DecisionTime Manager="Manager" IsShown="IsCompact" />
+    @* The roles keep it a table for screen readers also on phones and in a widget, where the style puts the cells below each other. *@
+    <div class="energy-decisions-room">
+    <table class="energy-decisions" role="table" aria-label="Right now" data-testid="energy-decisions">
+        <thead role="rowgroup">
+            <tr role="row">
+                <th scope="col" role="columnheader"><span class="energy-decisions-hidden">Wallbox</span></th>
+                <th scope="col" role="columnheader">@(isLive ? "Now" : "Really")</th>
+                <th scope="col" role="columnheader">@(isLive ? "How it charges" : VariantText.WithManager)</th>
+            </tr>
+        </thead>
+        <tbody role="rowgroup">
+            @foreach (var (key, load) in loads)
+            {
+                var device = LiveDevice.Read(Manager, load, PathResolver, TimeProvider.GetUtcNow());
+                var decision = CurrentDecision.Create(load, HasFullCar(key));
+                var real = GetRealState(key);
+                <tr role="row" @key="key" class="@(isLive ? "energy-decision-live" : null)" data-testid="@(isLive ? "energy-live" : "energy-decision")">
+                    <th scope="row" role="rowheader">
+                        <span class="energy-decisions-name">@RenderIcon(isLive ? device.IsCharging : decision.IsCharging)<span>@names[key]</span></span>
+                        @if (isLive ? device.IsPluggedIn == true : real is not null && !device.IsUnreachable)
+                        {
+                            @if (IsCompact && CarText.Describe(load, TimeProvider.GetUtcNow()) is { } car)
+                            {
+                                <div class="energy-decision-reason" data-testid="energy-decision-car">@car</div>
+                            }
+                            @if (!IsCompact && load is ChargerLoad { Vehicles.Count: > 0 } charger)
+                            {
+                                <PluggedInCar Manager="Manager" Load="charger" Name="@names[key]" Names="names" />
+                            }
+                        }
+                    </th>
+                    @if (isLive)
+                    {
+                        var live = LiveLoad.Create(load, device, TimeProvider.GetUtcNow(), time => EnergyTime.FormatTime(TimeZone, time), HouseBattery.Exists(Manager), Manager.Control == ControlState.Active);
+                        <td role="cell">
+                            <div class="energy-decision-headline">@live.Headline</div>
+                            <div class="energy-decision-reason">
+                                @live.Reason @string.Join(' ', load.ControlNotices.Where(notice => notice.Kind == ControlNoticeKind.Information).Select(notice => notice.Text))
+                            </div>
+                            @foreach (var notice in load.ControlNotices.Where(notice => notice.Kind != ControlNoticeKind.Information))
+                            {
+                                <div class="energy-decision-note" data-testid="energy-live-note">
+                                    @notice.Text
+                                    @if (notice.Details is not null)
+                                    {
+                                        <details><summary>Details</summary>@notice.Details</details>
+                                    }
+                                </div>
+                            }
+                        </td>
+                        <td role="cell"><ModeChoice Manager="Manager" Load="load" Name="@names[key]" /></td>
+                    }
+                    else if (real is null && decision.Reason?.Kind == LoadReasonKind.NotReady)
+                    {
+                        <td role="cell" colspan="2"><div class="energy-decision-reason">@(device.IsUnreachable ? "Cannot be reached." : "No car is plugged in.")</div></td>
+                    }
+                    else
+                    {
+                        <td role="cell">
+                            @* A wallbox without a result yet is not known to be empty. *@
+                            @if (decision.Reason is not null)
+                            {
+                                <div class="energy-decisions-label" aria-hidden="true">Really</div>
+                                <div class="energy-decision-headline">@(device.IsUnreachable ? "Cannot be reached" : real?.Headline ?? "No car")</div>
+                                <div class="energy-decision-reason">@(real is null || device.IsUnreachable ? null : DescribeSince(real, Manager.SimulatedUntil!.Value))</div>
+                            }
+                        </td>
+                        <td role="cell">
+                            <div class="energy-decisions-label" aria-hidden="true">@VariantText.WithManager</div>
+                            <div class="energy-decision-headline">@decision.Headline</div>
+                            <div class="energy-decision-reason">@DescribeReason(load, decision, Manager.SimulatedUntil!.Value)@DescribeSimulation(key, load)</div>
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+    </div>
+}
+else
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="energy-no-decisions">
+        @(loads.Length == 0 ? "No wallbox is set up yet." : "No result yet.")
+    </MudText>
+}
+
+@code {
+    /// <summary>The energy manager whose chargers are listed.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    /// <summary>Whether it is as narrow as a widget, without a table.</summary>
+    [Parameter] public bool IsCompact { get; set; }
+
+    /// <summary>Whether the energy manager controls wallboxes, or something of its control is still left at one.</summary>
+    internal static bool IsLive(EnergyManager manager) =>
+        manager.IsControlSwitchedOn() || manager.Loads.Values.Any(load => load?.Control is not (null or LoadControlState.NotControlled));
+
+    private bool HasFullCar(string loadId) => FindOpenSession(loadId) is { } session && FullCar.GetFullSince(session, session.WithManager) is not null;
+
+    private SessionResult? FindOpenSession(string loadId) =>
+        Manager.Comparison?.Sessions.LastOrDefault(session => session.LoadId == loadId) is { IsPreliminary: true } session ? session : null;
+
+    private string? DescribeSimulation(string loadId, FlexibleLoadAdapter load) =>
+        CarText.DescribeSimulation(load, FindOpenSession(loadId)) is { } text ? $" {text}" : null;
+
+    private RealState? GetRealState(string loadId) => Manager.Comparison is { } results ? RealState.Create(results, loadId) : null;
+
+    private string DescribeSince(RealState state, DateTimeOffset simulatedUntil) => $"{state.SinceLabel} {EnergyTime.FormatTimeNear(TimeZone, state.Since, simulatedUntil)}";
+
+    private static RenderFragment RenderIcon(bool isCharging) => @<MudIcon Icon="@(isCharging ? Icons.Material.Filled.ElectricCar : Icons.Material.Outlined.ElectricCar)" Size="Size.Small"
+        Class="@(isCharging ? "energy-decision-icon energy-decision-charging" : "energy-decision-icon")" />;
+
+    private string? DescribeReason(FlexibleLoadAdapter load, CurrentDecision decision, DateTimeOffset simulatedUntil)
+    {
+        if (decision is { IsFull: true } or { Reason: null })
+        {
+            return decision.IsFull ? ReasonText.Full : null;
+        }
+
+        var reason = decision.Reason;
+        if (SteadyReason.IsShortDeficit(reason, simulatedUntil, SteadyReason.GetStopDelay(Manager, load)))
+        {
+            return ReasonText.ShortDeficit;
+        }
+
+        // The decision is some minutes old, so what it announces can already be over.
+        var until = reason.Until is { } end ? EnergyTime.FormatTime(TimeZone, end) : null;
+        var hasBattery = HouseBattery.Exists(Manager);
+        return reason.Until <= TimeProvider.GetUtcNow()
+            ? ReasonText.DescribePast(reason.Kind, until, hasBattery)
+            : ReasonText.Describe(reason.Kind, until, hasBattery);
+    }
+}

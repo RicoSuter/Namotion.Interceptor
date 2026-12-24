@@ -1,0 +1,27 @@
+@inherits TrackedComponentBase
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@if (Manager.IsControlSwitchedOn())
+{
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Class="energy-control-button" OnClick="StopAsync" data-testid="energy-control-stop">Back to simulation</MudButton>
+}
+else if (Manager is { Status: ServiceStatus.Running, Loads.Count: > 0 })
+{
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Class="energy-control-button" OnClick="StartAsync" data-testid="energy-control-start">Let it control @ControlSummary.GetWallboxes(Manager)</MudButton>
+}
+
+@code {
+    /// <summary>The energy manager.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    private async Task StartAsync()
+    {
+        if (await ControlDialog.ShowAsync(DialogService, Manager))
+        {
+            await ControlSwitch.StartAsync(Manager, Snackbar);
+        }
+    }
+
+    private Task StopAsync() => ControlSwitch.StopAsync(Manager, Snackbar);
+}

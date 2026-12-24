@@ -1,0 +1,106 @@
+.energy-day-picker {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1 1 280px;
+    min-width: 0;
+    max-width: 380px;
+}
+
+.energy-day-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    background: var(--mud-palette-background);
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+    text-align: center;
+    text-align-last: center;
+}
+
+.energy-day-select:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+.energy-charts {
+    display: grid;
+    gap: 24px 32px;
+}
+
+.energy-chart {
+    min-width: 0;
+}
+
+.energy-chart-title {
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+
+.energy-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin-bottom: 4px;
+    font-size: 0.8125rem;
+    line-height: 20px;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-chart-swatch {
+    display: inline-block;
+    width: 14px;
+    height: 3px;
+    margin-right: 6px;
+    border-radius: 2px;
+    vertical-align: middle;
+}
+
+.energy-charts-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    margin-top: 24px;
+}
+
+.energy-day-heading {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.energy-charts-toggle {
+    min-width: 64px;
+    min-height: 44px;
+    color: var(--mud-palette-primary);
+    font-weight: 600;
+    text-align: end;
+    cursor: pointer;
+}
+
+@media (max-width: 599.98px) {
+    .energy-charts-collapsed {
+        display: none;
+    }
+}
+
+@media (min-width: 600px) {
+    .energy-charts-toggle {
+        display: none;
+    }
+}
+
+@media (min-width: 960px) {
+    .energy-charts {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+}
+
+@container energy-panels (min-width: 2100px) {
+    .energy-charts {
+        grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+    }
+}

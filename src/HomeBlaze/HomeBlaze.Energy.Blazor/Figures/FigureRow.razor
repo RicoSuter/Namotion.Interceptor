@@ -1,0 +1,6 @@
+<div class="energy-figures">@ChildContent</div>
+
+@code {
+    /// <summary>The figures.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+}

@@ -1,0 +1,211 @@
+@using System.Globalization
+@using Microsoft.JSInterop
+
+@{
+    var axis = TimelineAxis.Create(Timeline, Date, TimeProvider.LocalTimeZone);
+    var lanes = Timeline.ShownLoadIds;
+    var blocks = Columns.Select(column => GetBlocks(column, lanes, axis)).ToArray();
+
+    // A short charging just before midnight needs some room below the axis.
+    var overhang = blocks.SelectMany(column => column).Select(block => block.Block.Top + block.Block.Height - axis.Height).DefaultIfEmpty().Max();
+    var selected = FindSelected();
+}
+<div class="energy-timeline-view">
+    <div class="energy-timeline" style="@($"padding-bottom: {Format(Math.Max(0d, overhang))}px;")" data-testid="energy-timeline">
+        <div class="energy-timeline-header">
+            <div class="energy-timeline-summaries">
+                @foreach (var column in Columns)
+                {
+                    <ColumnSummary Column="column" Text="Text" />
+                }
+            </div>
+            @if (Text.HasSeveralLoads)
+            {
+                @foreach (var column in Columns)
+                {
+                    <div class="energy-timeline-names" aria-hidden="true" @key="column.Title">
+                        @foreach (var loadId in lanes)
+                        {
+                            <div>@Text.GetName(loadId)</div>
+                        }
+                    </div>
+                }
+            }
+        </div>
+        <div class="energy-timeline-axis" style="@($"height: {Format(axis.Height)}px;")" aria-hidden="true">
+            @foreach (var hour in axis.Hours)
+            {
+                <div class="energy-timeline-hour" style="@($"top: {Format(axis.GetTop(hour))}px;")">@Text.FormatTime(hour)</div>
+            }
+        </div>
+        @foreach (var (column, columnBlocks) in Columns.Zip(blocks))
+        {
+            <div class="energy-timeline-column" role="group" aria-label="@column.Title" style="@($"height: {Format(axis.Height)}px; --hour-height: {Format(TimelineAxis.HourHeight)}px;")"
+                 data-testid="energy-timeline-column">
+                @foreach (var (from, to) in Timeline.Gaps.Where(gap => gap.To > axis.From && gap.From < axis.To))
+                {
+                    <div class="energy-timeline-gap" style="@GetPosition(Math.Max(0d, axis.GetTop(from)), Math.Min(axis.Height, axis.GetTop(to)))" aria-hidden="true">Not recorded</div>
+                }
+                @foreach (var change in column.Switches.Where(change => change.Time > axis.From && change.Time < axis.To))
+                {
+                    <div class="energy-timeline-switch" style="@($"top: {Format(axis.GetTop(change.Time))}px;")" aria-hidden="true" data-testid="energy-timeline-switch"></div>
+                }
+                @* In the order of time over all lanes, which is the order for the keyboard and a screen reader. *@
+                @foreach (var (block, lane) in columnBlocks)
+                {
+                    <button type="button" @key="(block.Stretch.LoadId, block.Stretch.From)" @ref="_buttons[GetKey(column, block.Stretch)]" class="@GetClass(block, axis)" style="@GetStyle(block, lane, lanes.Length)"
+                            aria-label="@Text.DescribeName(block.Stretch)" aria-pressed="@(ReferenceEquals(block.Stretch, selected?.Stretch) ? "true" : "false")"
+                            @onclick="() => Select(column, block.Stretch)" data-testid="energy-block">
+                        @if (block.HasRoomForText)
+                        {
+                            <span class="energy-block-text">@TimelineText.DescribeShortly(block.Stretch)</span>
+                            @if (IsLong(block))
+                            {
+                                <span class="energy-block-text energy-block-average">~@EnergyFormat.Power(block.Stretch.AveragePower)</span>
+                            }
+                        }
+                    </button>
+                }
+            </div>
+        }
+    </div>
+    <div class="energy-details-area" aria-live="polite">
+        @if (selected is { } selection)
+        {
+            <StretchDetails Stretch="selection.Stretch" Parts="GetParts(selection.Column, selection.Stretch, axis)" Title="@selection.Column.Title" Text="Text" Closed="CloseAsync" />
+        }
+        else
+        {
+            <p class="energy-details-hint">Select a block to see its energy, cost and reason.</p>
+        }
+    </div>
+</div>
+
+@code {
+    // Such as "11.1 kW", which fits into a lane on a phone.
+    private const int ShortTextLength = 8;
+
+    private readonly Dictionary<(string Title, string LoadId, DateTimeOffset From), ElementReference> _buttons = [];
+
+    private (string Title, string LoadId, DateTimeOffset From)? _selected;
+    private (string LoadId, DateTimeOffset PluggedInAt)? _followed;
+
+    [Inject] private TimeProvider TimeProvider { get; set; } = null!;
+
+    /// <summary>The day.</summary>
+    [Parameter, EditorRequired] public DayTimeline Timeline { get; set; } = null!;
+
+    /// <summary>The texts.</summary>
+    [Parameter, EditorRequired] public TimelineText Text { get; set; } = null!;
+
+    /// <summary>A charge that was followed to this day and is selected at first, or null. Every other one that comes later is selected too.</summary>
+    [Parameter] public SessionResult? Followed { get; set; }
+
+    /// <summary>The date of the day.</summary>
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        (string LoadId, DateTimeOffset PluggedInAt)? followed = Followed is { } session ? (session.LoadId, session.PluggedInAt) : null;
+        if (followed == _followed)
+        {
+            return;
+        }
+
+        // What the energy manager would have done is what the owner wants to know, and first of all its charging.
+        _followed = followed;
+        var stretches = Timeline.Right.Stretches.Where(stretch => ReferenceEquals(stretch.Session, Followed)).ToArray();
+        _selected = (Array.Find(stretches, stretch => stretch.Kind == StretchKind.Charging) ?? stretches.FirstOrDefault()) is { } first && Followed is not null
+            ? GetKey(Timeline.Right, first)
+            : _selected;
+    }
+
+    private TimelineColumn[] Columns => [Timeline.Left, Timeline.Right];
+
+    // The stretches are new ones after every update, and the last one of today grows.
+    private (TimelineColumn Column, TimelineStretch Stretch)? FindSelected()
+    {
+        if (_selected is not { } key || Columns.FirstOrDefault(column => column.Title == key.Title) is not { } column)
+        {
+            return null;
+        }
+
+        return column.Stretches.FirstOrDefault(stretch => stretch.LoadId == key.LoadId && stretch.From == key.From) is { } stretch ? (column, stretch) : null;
+    }
+
+    private void Select(TimelineColumn column, TimelineStretch stretch)
+    {
+        var key = GetKey(column, stretch);
+        _selected = _selected == key ? null : key;
+    }
+
+    // Their button disappears with the details, so the focus goes back to the block.
+    private async Task CloseAsync()
+    {
+        if (_selected is not { } key)
+        {
+            return;
+        }
+
+        _selected = null;
+
+        // A short wait has details when one has followed its charge, but no block.
+        if (!_buttons.TryGetValue(key, out var button))
+        {
+            return;
+        }
+
+        try
+        {
+            await button.FocusAsync();
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or OperationCanceledException)
+        {
+            // A new result has removed the block, or the page was closed.
+        }
+    }
+
+    private static (string Title, string LoadId, DateTimeOffset From) GetKey(TimelineColumn column, TimelineStretch stretch) =>
+        (column.Title, stretch.LoadId, stretch.From);
+
+    private static (TimelineBlock Block, int Lane)[] GetBlocks(TimelineColumn column, ImmutableArray<string> lanes, TimelineAxis axis) => [.. lanes
+        .SelectMany((loadId, lane) => GetLane(column, loadId, axis).Select(block => (Block: block, Lane: lane)))
+        .OrderBy(block => block.Block.Stretch.From)];
+
+    private static IEnumerable<TimelineBlock> GetLane(TimelineColumn column, string loadId, TimelineAxis axis) =>
+        TimelineBlockLayout.Create([.. column.Stretches.Where(stretch => stretch.LoadId == loadId)], axis);
+
+    private static IReadOnlyList<TimelineStretch> GetParts(TimelineColumn column, TimelineStretch stretch, TimelineAxis axis) =>
+        BlockParts.Get([.. GetLane(column, stretch.LoadId, axis)], stretch, column.Parts.Where(part => part.LoadId == stretch.LoadId));
+
+    private static bool IsLong(TimelineBlock block) => TimelineText.DescribeShortly(block.Stretch).Length > ShortTextLength;
+
+    private static string GetClass(TimelineBlock block, TimelineAxis axis)
+    {
+        var kind = block.Stretch.Kind == StretchKind.Charging
+            ? block.Stretch.MainSource switch
+            {
+                EnergySource.Sun => "energy-block-charging energy-from-sun",
+                EnergySource.Battery => "energy-block-charging energy-from-battery",
+                _ => "energy-block-charging energy-from-grid"
+            }
+            : "energy-block-idle";
+        return string.Join(' ', new[]
+        {
+            "energy-block",
+            kind,
+            IsLong(block) ? "energy-block-long" : null,
+            block.Stretch.From < axis.From || block.Stretch.BeganBefore ? "energy-block-from-before" : null,
+            block.Stretch.To > axis.To || block.Stretch.ContinuesAfter || block.Stretch.IsOngoing ? "energy-block-until-after" : null
+        }.Where(name => name is not null));
+    }
+
+    private static string GetStyle(TimelineBlock block, int lane, int laneCount) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"top: {block.Top:0.#}px; height: {block.Height:0.#}px; left: {100d * lane / laneCount:0.##}%; width: calc({100d / laneCount:0.##}% - 4px);");
+
+    private static string GetPosition(double top, double bottom) => string.Create(CultureInfo.InvariantCulture, $"top: {top:0.#}px; height: {bottom - top:0.#}px;");
+
+    private static string Format(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+}

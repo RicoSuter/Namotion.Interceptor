@@ -1,0 +1,37 @@
+@inject NavigationManager Navigation
+
+@{
+    var summary = SessionSummary.Create(Results);
+}
+@if (summary is { SunShareWithoutManager: { } withoutManager, SunShareWithManager: { } withManager })
+{
+    <Figure Label="Solar power in your cars" Value="@EnergyFormat.Percent(withManager)" TestId="energy-sun-share" IsDoubtful="IsDoubtful">instead of @EnergyFormat.Percent(withoutManager)</Figure>
+}
+@if (summary.ChargedCount > 0)
+{
+    <Figure Label="Car would leave with less" Value="@(summary.MissingCount == 0 ? "Never" : $"{summary.MissingCount} of {summary.ChargedCount} times")" TestId="energy-less" IsDoubtful="IsDoubtful">
+        @if (summary.MissingCount == 0)
+        {
+            <text>in @EnergyFormat.Count(summary.ChargedCount, "charge")</text>
+        }
+        else if (HasLink)
+        {
+            <a class="energy-figure-link" href="@PageAddress.GetCharges(Navigation, showsOnlyLess: true)" data-testid="energy-less-link">Show them</a>
+        }
+        else
+        {
+            <text>@EnergyFormat.Energy(summary.MissingEnergy) in total</text>
+        }
+    </Figure>
+}
+
+@code {
+    /// <summary>The results with the charges.</summary>
+    [Parameter, EditorRequired] public SimulationComparison Results { get; set; } = null!;
+
+    /// <summary>Whether nobody should rely on the figures.</summary>
+    [Parameter] public bool IsDoubtful { get; set; }
+
+    /// <summary>Whether a link leads to the charges after which a car would have left with less.</summary>
+    [Parameter] public bool HasLink { get; set; }
+}

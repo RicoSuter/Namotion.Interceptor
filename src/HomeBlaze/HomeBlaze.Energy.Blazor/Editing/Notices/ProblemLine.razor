@@ -1,0 +1,75 @@
+@* One line of a fixed height, because a list that grows and shrinks above or below the settings would move the field that is edited. *@
+@{
+    var problems = GetProblems();
+    var isFine = problems.Count == 0 && Editor.Rejection is null;
+    var isOpen = IsOpen && !isFine && problems.Count != 1;
+}
+<div class="energy-problems energy-overlay-host">
+    <div class="energy-problems-line" data-testid="energy-edit-problems">
+        @if (isFine)
+        {
+            <MudIcon Icon="@Icons.Material.Outlined.CheckCircle" Color="Color.Default" Size="Size.Small" />
+            <span class="energy-problems-text energy-problems-fine">Nothing to correct</span>
+        }
+        else
+        {
+            var hasMistake = problems.Count == 0 || problems.Exists(problem => !problem.IsMissing);
+            <MudIcon Icon="@(hasMistake ? Icons.Material.Filled.Error : Icons.Material.Outlined.Circle)" Color="@(hasMistake ? Color.Error : Color.Warning)" Size="Size.Small" />
+            @if (problems.Count > 0)
+            {
+                <span>@(hasMistake ? "To correct:" : "Still needed:")</span>
+                <button type="button" class="energy-link energy-problems-text energy-touch" title="@problems[0].Label" @onclick="@(() => Choose(problems[0]))" data-testid="energy-edit-first-problem">@problems[0].Label</button>
+            }
+            else
+            {
+                <span class="energy-problems-text">The energy manager does not accept this.</span>
+            }
+            @if (problems.Count != 1)
+            {
+                <button type="button" class="energy-link energy-problems-more energy-touch" aria-expanded="@(isOpen ? "true" : "false")" aria-controls="@ListId" @onclick="@(() => IsOpenChanged.InvokeAsync(!IsOpen))"
+                        data-testid="energy-edit-more-problems">@(problems.Count == 0 ? "Show why" : $"and {problems.Count - 1} more")</button>
+            }
+        }
+    </div>
+    <div class="@(isOpen ? "energy-problems-list energy-overlay-open" : "energy-problems-list")" id="@ListId" hidden="@(!isOpen)" data-testid="energy-edit-problem-list">
+        @if (problems.Count == 0)
+        {
+            <div class="energy-problems-rejection">@Editor.Rejection</div>
+        }
+        @foreach (var problem in problems)
+        {
+            <button type="button" class="energy-problem" @onclick="@(() => Choose(problem))">
+                <MudIcon Icon="@(problem.IsMissing ? Icons.Material.Outlined.Circle : Icons.Material.Filled.Error)" Color="@(problem.IsMissing ? Color.Warning : Color.Error)" Size="Size.Small" />
+                <span data-testid="energy-edit-problem">@problem.Label</span>
+                <span class="energy-problem-section">@EditSections.GetTitle(problem.Section)</span>
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    private const string ListId = "energy-edit-problem-list";
+
+    /// <summary>The draft with its problems.</summary>
+    [Parameter, EditorRequired] public EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The number of the last change of the draft, which renders the line again.</summary>
+    [Parameter, EditorRequired] public int Revision { get; set; }
+
+    /// <summary>The section that is shown. Its problems come first.</summary>
+    [Parameter, EditorRequired] public EditSection Section { get; set; }
+
+    /// <summary>Whether the list with all problems is open.</summary>
+    [Parameter] public bool IsOpen { get; set; }
+
+    /// <summary>Raised when the owner opens or closes the list.</summary>
+    [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
+
+    /// <summary>Raised with the id of the field that the owner wants to go to.</summary>
+    [Parameter] public EventCallback<string> ProblemOpened { get; set; }
+
+    private List<DraftProblem> GetProblems() =>
+        [.. Editor.Problems.OrderBy(problem => problem.IsMissing).ThenBy(problem => problem.Section != Section).ThenBy(problem => problem.Section)];
+
+    private Task Choose(DraftProblem problem) => ProblemOpened.InvokeAsync(EnergyEditorState.GetFieldId(problem.Item, problem.Setting));
+}

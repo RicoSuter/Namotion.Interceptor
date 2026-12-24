@@ -1,0 +1,20 @@
+<div class="energy-legend" aria-hidden="true" data-testid="energy-legend">
+    @if (Title is not null)
+    {
+        <span>@Title</span>
+    }
+    <span><span class="energy-legend-swatch energy-legend-sun"></span>Sun</span>
+    @if (HasBattery)
+    {
+        <span><span class="energy-legend-swatch energy-legend-battery"></span>Battery</span>
+    }
+    <span><span class="energy-legend-swatch energy-legend-grid"></span>Grid</span>
+</div>
+
+@code {
+    /// <summary>What the colors mean, or null when this is clear.</summary>
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>Whether the house has a battery.</summary>
+    [Parameter, EditorRequired] public bool HasBattery { get; set; }
+}

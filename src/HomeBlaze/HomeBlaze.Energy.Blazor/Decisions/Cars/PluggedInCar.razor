@@ -1,0 +1,70 @@
+@inherits MinuteComponentBase
+@inject ISnackbar Snackbar
+
+@{
+    var names = Load.Vehicles.Keys.ToArray();
+    var isGuest = Load.VehicleSelection is { Name: null };
+    var selected = isGuest ? names.Length : Array.IndexOf(names, Load.AssumedVehicle);
+}
+<div class="energy-car" data-testid="energy-car">
+    <select class="energy-car-choice" aria-label="@($"Car at {Name}")" value="@selected" @onchange="@(change => ChooseAsync(names, int.Parse((string)change.Value!)))" data-testid="energy-car-choice">
+        @if (selected < 0)
+        {
+            <option value="-1" disabled>Which car is it?</option>
+        }
+        @foreach (var (index, car) in names.Index())
+        {
+            <option value="@index">@car</option>
+        }
+        <option value="@names.Length">A guest</option>
+    </select>
+    @if (Load.VehicleStatus is { } status)
+    {
+        var level = CarLevelText.Describe(status, TimeProvider.GetUtcNow());
+        <div class="energy-car-note" data-testid="energy-car-level">@char.ToUpperInvariant(level[0])@level[1..]</div>
+        @if (CarLevelText.DescribeUnknown(status) is { } reason)
+        {
+            <div class="energy-car-note">@reason</div>
+        }
+    }
+    @if (FindOtherPlace() is { } other)
+    {
+        <div class="energy-car-note" data-testid="energy-car-twice">It also counts as plugged in at @other. Choose which car is where.</div>
+    }
+</div>
+
+@code {
+    /// <summary>The energy manager.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    /// <summary>The wallbox, at which a car is plugged in.</summary>
+    [Parameter, EditorRequired] public ChargerLoad Load { get; set; } = null!;
+
+    /// <summary>The name of the wallbox.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = null!;
+
+    /// <summary>The names of all wallboxes by their load.</summary>
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, string> Names { get; set; } = null!;
+
+    private static string? GetPath(ChargerLoad load) => load.VehicleStatus is { } status ? load.Vehicles.GetValueOrDefault(status.Name)?.VehiclePath : null;
+
+    // A car can charge at several wallboxes, but not at the same time.
+    private string? FindOtherPlace() => GetPath(Load) is { } path
+        ? Manager.Loads
+            .Where(load => load.Value is ChargerLoad charger && !ReferenceEquals(charger, Load) && GetPath(charger) == path)
+            .Select(load => Names.GetValueOrDefault(load.Key, load.Key))
+            .FirstOrDefault()
+        : null;
+
+    private async Task ChooseAsync(string[] names, int index)
+    {
+        try
+        {
+            await (index < names.Length ? Load.SelectVehicleAsync(names[index], CancellationToken.None) : Load.SelectGuestAsync(CancellationToken.None));
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(exception.Message, Severity.Warning);
+        }
+    }
+}

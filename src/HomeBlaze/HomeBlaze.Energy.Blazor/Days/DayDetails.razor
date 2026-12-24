@@ -1,0 +1,84 @@
+@using global::HomeBlaze.Energy.Results.Profiles
+@using global::HomeBlaze.History.Blazor
+@inherits MinuteComponentBase
+@inject ITimeZoneDisplay TimeZone
+@inject NavigationManager Navigation
+
+@if (Manager.Comparison is { DayProfiles: { IsEmpty: false } profiles } results)
+{
+    var index = DayChoice.Find(results, Address.Day);
+    var profile = profiles[index];
+    var followed = profile.Date == Address.Day ? results.Sessions.FirstOrDefault(session => (session.LoadId, session.PluggedInAt) == Address.Charge) : null;
+    <DayTimelines Manager="Manager" Results="results" Index="index" Followed="followed">
+        <div class="energy-day-picker">
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Disabled="@(index == 0)" aria-label="Previous day" Style="width: 44px; height: 44px;"
+                           OnClick="@(() => Select(profiles, index - 1))" data-testid="energy-previous-day" />
+            <select class="energy-day-select" aria-label="Day" value="@index" @onchange="@(change => Select(profiles, int.Parse((string)change.Value!)))" data-testid="energy-day">
+                @for (var option = profiles.Length - 1; option >= 0; option--)
+                {
+                    <option value="@option">@DescribeDay(profiles[option].Date)</option>
+                }
+            </select>
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Disabled="@(index == profiles.Length - 1)" aria-label="Next day" Style="width: 44px; height: 44px;"
+                           OnClick="@(() => Select(profiles, index + 1))" data-testid="energy-next-day" />
+        </div>
+    </DayTimelines>
+
+    <div class="energy-charts-header">
+        <h3 class="energy-day-heading">Power over the day</h3>
+        @* Only on a phone, where the style hides the charts until then. *@
+        <button type="button" class="energy-charts-toggle" aria-expanded="@(_areChartsShown ? "true" : "false")" @onclick="() => _areChartsShown = !_areChartsShown"
+                data-testid="energy-charts-toggle">@(_areChartsShown ? "Hide" : "Show")</button>
+    </div>
+    <div class="energy-charts @(_areChartsShown ? null : "energy-charts-collapsed")">
+        @foreach (var chart in GetCharts(results, profile))
+        {
+            <div class="energy-chart" @key="chart.Title" data-testid="energy-chart">
+                <div class="energy-chart-title">@chart.Title</div>
+                <div class="energy-chart-legend">
+                    @foreach (var line in chart.Data.Lines)
+                    {
+                        <span class="energy-chart-entry"><span class="energy-chart-swatch" style="@($"background: {line.Color};")"></span>@line.Label</span>
+                    }
+                </div>
+                <div role="img" aria-label="@chart.Summary">
+                    <HistoryChartView Data="chart.Data" MaxHeight="220" MinHeight="220" AxisMinimum="0" AxisMaximum="chart.Maximum" />
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private bool _areChartsShown;
+    private DayProfile? _chartedProfile;
+    private TimeZoneInfo? _chartedZone;
+    private ImmutableArray<DayChartData> _charts = [];
+
+    [CascadingParameter] private PageAddress Address { get; set; } = null!;
+
+    /// <summary>The energy manager whose days are shown.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    private void Select(ImmutableArray<DayProfile> profiles, int index) => Navigation.NavigateTo(PageAddress.GetDay(Navigation, profiles[index].Date));
+
+    // A finished day keeps its profile, so its charts are not drawn again with every update.
+    private ImmutableArray<DayChartData> GetCharts(SimulationComparison results, DayProfile profile)
+    {
+        if (!ReferenceEquals(_chartedProfile, profile) || !ReferenceEquals(_chartedZone, TimeZone.Zone))
+        {
+            (_chartedProfile, _chartedZone) = (profile, TimeZone.Zone);
+            _charts = DayChartBuilder.Create(
+                profile,
+                ActiveTime.Create(results),
+                TimeProvider.LocalTimeZone,
+                LoadNames.Get(Manager),
+                HouseBattery.Exists(Manager),
+                time => EnergyTime.FormatTime(TimeZone, time));
+        }
+
+        return _charts;
+    }
+
+    private string DescribeDay(DateOnly date) => EnergyTime.DescribeDay(date, DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime));
+}

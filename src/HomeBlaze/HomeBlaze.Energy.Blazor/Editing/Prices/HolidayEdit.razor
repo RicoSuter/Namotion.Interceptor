@@ -1,0 +1,41 @@
+@using System.Globalization
+
+<AdvancedSettings Title="@($"Holidays ({Tariff.Holidays.Count})")" TestId="energy-holidays">
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">Days that have the prices of a Sunday.</MudText>
+    @if (Tariff.Holidays.Count > 0)
+    {
+        <div class="d-flex flex-wrap gap-1">
+            @foreach (var holiday in Tariff.Holidays)
+            {
+                <MudChip T="string" @key="holiday" CloseIcon="@Icons.Material.Filled.Close" OnClose="@((MudChip<string> _) => Editor.Edit(() => Tariff.Holidays.Remove(holiday)))"
+                         data-testid="energy-holiday">@holiday.ToString("ddd d MMM yyyy", CultureInfo.InvariantCulture)</MudChip>
+            }
+        </div>
+    }
+    <div class="d-flex align-start gap-2">
+        <MudTextField T="string" @bind-Value="_date" Label="Date" InputType="InputType.Date" ShrinkLabel="true" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                      data-testid="energy-holiday-date" />
+        <MudButton Color="Color.Primary" Class="energy-touch" Disabled="@(GetDate() is null)" OnClick="Add" data-testid="energy-add-holiday">Add</MudButton>
+    </div>
+</AdvancedSettings>
+
+@code {
+    private string? _date;
+
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The tariff with the holidays.</summary>
+    [Parameter, EditorRequired] public TariffDraft Tariff { get; set; } = null!;
+
+    private DateOnly? GetDate() =>
+        DateOnly.TryParse(_date, CultureInfo.InvariantCulture, out var date) && !Tariff.Holidays.Contains(date) ? date : null;
+
+    private void Add()
+    {
+        if (GetDate() is { } date)
+        {
+            _date = null;
+            Editor.Edit(() => Tariff.Holidays.Add(date));
+        }
+    }
+}

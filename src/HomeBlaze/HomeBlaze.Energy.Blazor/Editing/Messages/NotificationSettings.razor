@@ -1,0 +1,64 @@
+@using HomeBlaze.Energy.Configuration.Notifications
+@inject SubjectPathResolver PathResolver
+
+@{
+    var recipients = MessageRecipients.Find(PathResolver, Editor.Values, Draft.NotificationTargets);
+}
+<div class="energy-fields">
+    @foreach (var (topic, label, help) in Topics)
+    {
+        <SwitchField Setting="@topic.ToString()" Label="@label" Help="@help" Value="@Draft.NotifyAbout.HasFlag(topic)"
+                     Changed="@(isOn => Draft.NotifyAbout = isOn ? Draft.NotifyAbout | topic : Draft.NotifyAbout & ~topic)" />
+    }
+    @if (recipients.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" data-testid="energy-no-recipient">
+            Nobody in this installation can get messages yet. For messages on your phone, add a service to HomeBlaze that can send them.
+        </MudAlert>
+    }
+    else
+    {
+        <SwitchField Setting="@nameof(Draft.HasOwnTargets)" Label="Only for some" Help="@(Draft.HasOwnTargets ? null : "Off: everybody who can get messages from HomeBlaze gets them.")"
+                     Value="@Draft.HasOwnTargets" Changed="@(hasOwnTargets => Draft.HasOwnTargets = hasOwnTargets)" />
+        @if (Draft.HasOwnTargets)
+        {
+            <fieldset class="energy-recipients" id="@EnergyEditorState.GetFieldId(Draft, nameof(Draft.HasOwnTargets))" tabindex="-1">
+                <legend>Who gets the messages</legend>
+                @foreach (var (path, name) in recipients)
+                {
+                    <label @key="path" data-testid="energy-recipient">
+                        <input type="checkbox" checked="@Draft.NotificationTargets.Contains(path)" @onchange="@(change => Choose(path, change.Value is true))" />
+                        <span>@name</span>
+                    </label>
+                }
+                @if (Editor.FindProblem(Draft, nameof(Draft.HasOwnTargets)) is { } problem)
+                {
+                    <div class="energy-recipients-problem">@problem.Text</div>
+                }
+            </fieldset>
+        }
+    }
+</div>
+
+@code {
+    private static readonly (NotificationTopics Topic, string Label, string Help)[] Topics =
+    [
+        (NotificationTopics.Problems, "Problems", "When you should look at something, such as a meter or a wallbox that does not answer. On by default."),
+        (NotificationTopics.Sessions, "Cars", "When a car is plugged in with its plan, when it is unplugged, and when somebody else pauses it."),
+        (NotificationTopics.Throttling, "Less power", "When a car gets less than it could, because the shared cable is full or somebody has changed the limit of the wallbox.")
+    ];
+
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The draft. A part that gets nothing of it would not render again after an edit.</summary>
+    [Parameter, EditorRequired] public EnergyManagerDraft Draft { get; set; } = null!;
+
+    private void Choose(string path, bool isChosen) => Editor.Edit(() =>
+    {
+        Draft.NotificationTargets.RemoveAll(target => target == path);
+        if (isChosen)
+        {
+            Draft.NotificationTargets.Add(path);
+        }
+    });
+}

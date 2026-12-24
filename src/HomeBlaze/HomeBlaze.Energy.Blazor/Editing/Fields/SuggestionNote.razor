@@ -1,0 +1,9 @@
+<div class="energy-suggestion" data-testid="energy-suggestion">
+    <MudIcon Icon="@Icons.Material.Outlined.Lightbulb" Size="Size.Small" Color="Color.Info" />
+    <span>@Text</span>
+</div>
+
+@code {
+    /// <summary>What was chosen.</summary>
+    [Parameter] public string Text { get; set; } = "Chosen for you, because it is the only one that fits. Please check it.";
+}

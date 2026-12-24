@@ -1,0 +1,41 @@
+<div class="energy-item" data-testid="energy-meter">
+    <div class="energy-fields">
+        <PathField Item="Meter" Setting="@nameof(Meter.Path)" Label="@Label" Help="@Help" Kind="Kind" Value="@Meter.Path" Changed="Choose" />
+        @if (Meter.IsSuggested)
+        {
+            <SuggestionNote />
+        }
+        <LiveDirection Kind="Kind" Path="@Meter.Path" IsInverted="Meter.IsInverted" />
+        @if (!string.IsNullOrWhiteSpace(Meter.Path))
+        {
+            <SwitchField Setting="@nameof(Meter.IsInverted)" Label="Turn the direction around" Value="@Meter.IsInverted"
+                         Changed="@(isInverted => Meter.IsInverted = isInverted)" />
+        }
+    </div>
+    @if (Remove is not null)
+    {
+        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Class="energy-remove" aria-label="@($"Remove {Label}")" OnClick="Remove"
+                       data-testid="energy-remove" />
+    }
+</div>
+
+@code {
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The meter.</summary>
+    [Parameter, EditorRequired] public MeterDraft Meter { get; set; } = null!;
+
+    /// <summary>What the meter measures.</summary>
+    [Parameter, EditorRequired] public DeviceValueKind Kind { get; set; }
+
+    /// <inheritdoc cref="SettingField.Label" />
+    [Parameter, EditorRequired] public string Label { get; set; } = null!;
+
+    /// <inheritdoc cref="SettingField.Help" />
+    [Parameter] public string? Help { get; set; }
+
+    /// <summary>Removes the meter from the draft, or null when it is required.</summary>
+    [Parameter] public Action? Remove { get; set; }
+
+    private void Choose(string? path) => (Meter.Path, Meter.IsSuggested) = (path, false);
+}

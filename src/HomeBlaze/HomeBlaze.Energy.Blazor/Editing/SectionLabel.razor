@@ -1,0 +1,22 @@
+@inherits TrackedComponentBase
+@* On its own, so that a new value of a meter renders nothing else. *@
+@{
+    var (icon, color, text) = EditSections.GetState(Section, Problems, Section == EditSection.House && IsContradicted());
+}
+<MudIcon Icon="@icon" Color="@color" Size="Size.Small" />
+<span>@EditSections.GetTitle(Section)<span class="energy-visually-hidden">, @text</span></span>
+
+@code {
+    /// <summary>The section.</summary>
+    [Parameter, EditorRequired] public EditSection Section { get; set; }
+
+    /// <summary>The draft.</summary>
+    [Parameter, EditorRequired] public EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The number of the last change of the draft, which renders the label again.</summary>
+    [Parameter, EditorRequired] public int Revision { get; set; }
+
+    private IReadOnlyList<DraftProblem> Problems => Editor.Problems;
+
+    private bool IsContradicted() => SolarBatteryCheck.IsContradicted(Editor.Draft.Site, Editor.Values);
+}

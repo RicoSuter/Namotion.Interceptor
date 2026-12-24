@@ -1,0 +1,74 @@
+@inherits MinuteComponentBase
+
+@if (!string.IsNullOrWhiteSpace(Path))
+{
+    var (icon, color, headline, detail, status) = Describe();
+    <div class="energy-direction" data-testid="energy-direction">
+        <MudIcon Icon="@icon" Color="@color" Size="Size.Small" />
+        <div>
+            <div class="energy-direction-headline">@headline</div>
+            <div class="energy-direction-detail">@detail</div>
+        </div>
+    </div>
+    @* Without the power, so that a screen reader says a new direction but not every new value. *@
+    <div class="energy-visually-hidden" role="status" data-testid="energy-direction-status">@status</div>
+}
+
+@code {
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>What the power belongs to.</summary>
+    [Parameter, EditorRequired] public DeviceValueKind Kind { get; set; }
+
+    /// <summary>The address of the power.</summary>
+    [Parameter, EditorRequired] public string? Path { get; set; }
+
+    /// <summary>Whether the value counts the other way round.</summary>
+    [Parameter, EditorRequired] public bool IsInverted { get; set; }
+
+    private (string Icon, Color Color, string Headline, string Detail, string Status) Describe()
+    {
+        if (Editor.Values.FindProperty(Path) is null)
+        {
+            return Warn("Nothing is at this address now", "Is the device offline or still loading? Otherwise choose another one.");
+        }
+
+        var live = Editor.Values.Read(Path);
+        if (!live.IsConnected)
+        {
+            return Warn("The device is not connected", "Look again when it is back. Until then, its value does not change.");
+        }
+
+        if (live.Value is not { } value)
+        {
+            return Warn("No value right now", "The device does not report one. Look again later.");
+        }
+
+        var reading = DirectionReading.Create(Kind, value, IsInverted);
+        if (live.OutdatedAge is { } age)
+        {
+            var isIdle = reading.State == DirectionState.Idle;
+            return (
+                Icons.Material.Outlined.History, isIdle ? Color.Default : Color.Warning, reading.GetPast(age),
+                isIdle ? $"Nothing has changed since. {reading.Detail}" : "Nothing has changed since. Check whether the device still works.", "No new value");
+        }
+
+        var status = $"Now {reading.Direction}";
+        return reading.State switch
+        {
+            DirectionState.Clear => (GetIcon(), Color.Primary, reading.Now, $"{reading.Detail} If that is wrong, turn the direction around.", status),
+            DirectionState.Doubtful => (Icons.Material.Filled.Warning, Color.Warning, reading.Now, $"{reading.Detail} Turn it around.", status),
+            _ => (Icons.Material.Outlined.Schedule, Color.Default, reading.Now, reading.Detail, status)
+        };
+    }
+
+    private static (string Icon, Color Color, string Headline, string Detail, string Status) Warn(string headline, string detail) =>
+        (Icons.Material.Outlined.CloudOff, Color.Warning, headline, detail, headline);
+
+    private string GetIcon() => Kind switch
+    {
+        DeviceValueKind.GridPower => Icons.Material.Filled.ElectricMeter,
+        DeviceValueKind.SolarPower => Icons.Material.Filled.WbSunny,
+        _ => Icons.Material.Filled.BatteryChargingFull
+    };
+}

@@ -1,0 +1,19 @@
+@inherits MinuteComponentBase
+@inject ITimeZoneDisplay TimeZone
+
+@* What is controlled is always as of now. *@
+@if (Manager.SimulatedUntil is { } simulatedUntil && Manager.Loads.Count > 0 && IsShown && !CurrentDecisions.IsLive(Manager))
+{
+    <span class="energy-decisions-time" data-testid="energy-decisions-time">@Prefix @EnergyTime.FormatTimeNear(TimeZone, simulatedUntil, TimeProvider.GetUtcNow())</span>
+}
+
+@code {
+    /// <summary>The energy manager whose decisions are from this time.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    /// <summary>Whether it is shown here at all.</summary>
+    [Parameter] public bool IsShown { get; set; } = true;
+
+    /// <summary>The words before the time.</summary>
+    [Parameter] public string Prefix { get; set; } = "As of";
+}

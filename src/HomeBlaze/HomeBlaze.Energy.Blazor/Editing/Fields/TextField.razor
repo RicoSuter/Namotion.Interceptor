@@ -1,0 +1,25 @@
+@inherits SettingField
+@{
+    var problem = FindProblem();
+}
+<MudTextField T="string" InputId="@FieldId" Label="@Label" Value="@Value" Immediate="true"
+              ValueChanged="@((string? value) => Editor.Edit(() => Changed?.Invoke(value ?? string.Empty)))" Variant="Variant.Outlined" Margin="Margin.Dense"
+              Placeholder="@Placeholder" HelperText="@FieldText.GetHelp(problem, Help, Hint)"
+              Error="@(problem is { IsMissing: false })" ErrorText="@problem?.Text" Class="@FieldText.GetClass(problem, Hint, IsShort)" data-testid="@TestId" />
+
+@code {
+    /// <summary>What the owner should look at, although the text is valid.</summary>
+    [Parameter] public string? Hint { get; set; }
+
+    /// <summary>What an empty field shows.</summary>
+    [Parameter] public string? Placeholder { get; set; }
+
+    /// <summary>Whether the text is always short.</summary>
+    [Parameter] public bool IsShort { get; set; }
+
+    /// <summary>The text.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    /// <summary>Takes the text that the owner has typed. The dialog renders again by itself.</summary>
+    [Parameter] public Action<string>? Changed { get; set; }
+}

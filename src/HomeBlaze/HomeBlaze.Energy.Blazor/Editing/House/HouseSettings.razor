@@ -1,0 +1,101 @@
+@using HomeBlaze.Energy.Site
+
+@{
+    var site = Draft.Site;
+}
+<div class="energy-groups">
+    <div>
+        <MudText Typo="Typo.subtitle1" HtmlTag="h3">Grid</MudText>
+        @foreach (var (index, meter) in site.GridMeters.Index())
+        {
+            <MeterEdit @key="meter" Meter="meter" Kind="DeviceValueKind.GridPower" Label="@SiteValidator.GetLabel("Grid meter", index, site.GridMeters.Count)"
+                       Help="The power at the connection of your house to the grid, which you buy or sell."
+                       Remove="@(site.GridMeters.Count > 1 ? () => Remove(site.GridMeters, meter, AddGridMeterId) : null)" />
+        }
+    </div>
+    <div>
+        <MudText Typo="Typo.subtitle1" HtmlTag="h3">Solar system</MudText>
+        @foreach (var (index, meter) in site.ProductionMeters.Index())
+        {
+            <MeterEdit @key="meter" Meter="meter" Kind="DeviceValueKind.SolarPower" Label="@SiteValidator.GetLabel("Solar power", index, site.ProductionMeters.Count)"
+                       Help="The power of your panels, usually from the inverter." Remove="@(() => Remove(site.ProductionMeters, meter, AddSolarSystemId))" />
+        }
+        <MudButton id="@AddSolarSystemId" StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Class="energy-touch" OnClick="@(() => Editor.Edit(() => site.ProductionMeters.Add(new MeterDraft())))"
+                   data-testid="energy-add-solar">@(site.ProductionMeters.Count == 0 ? "Add a solar system" : "Add another solar system")</MudButton>
+    </div>
+    <div>
+        <MudText Typo="Typo.subtitle1" HtmlTag="h3">House battery</MudText>
+        @if (site.Batteries.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">None. Add it if your house has one.</MudText>
+        }
+        @foreach (var (index, battery) in site.Batteries.Index())
+        {
+            <BatteryEdit @key="battery" Battery="battery" Label="@SiteValidator.GetLabel("House battery", index, site.Batteries.Count)"
+                         Remove="@(() => Editor.Remove(site.Batteries, battery, next => EnergyEditorState.GetFieldId(next, nameof(next.PowerPath)), AddBatteryId))" />
+        }
+        <MudButton id="@AddBatteryId" StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Class="energy-touch" OnClick="@(() => Editor.Edit(() => site.Batteries.Add(new BatteryDraft())))"
+                   data-testid="energy-add-battery">@(site.Batteries.Count == 0 ? "Add a house battery" : "Add another house battery")</MudButton>
+        @if (site.Batteries.Count > 0 && site.ProductionMeters.Count > 0)
+        {
+            <div class="mt-1">
+                <SwitchField Setting="@nameof(site.ProductionIncludesBattery)" Label="The solar value contains the battery" Value="@site.ProductionIncludesBattery"
+                             Help="Often the inverter counts both. Compare them at night, while the battery supplies the house: if the solar value is clearly above 0, leave this on. If it is about 0, switch it off."
+                             Changed="@(isIncluded => (site.ProductionIncludesBattery, site.IsBatteryInclusionChosen, site.IsBatteryInclusionSuggested) = (isIncluded, true, false))" />
+                @if (site.IsBatteryInclusionSuggested)
+                {
+                    <SuggestionNote Text="Chosen for you from the present values. Please check it." />
+                }
+                <SolarBatteryHint Site="site" />
+            </div>
+        }
+    </div>
+    <AdvancedSettings Title="Who gets the sun first, and more" TestId="energy-house-advanced">
+        @if (site.Batteries.Count > 0 || _showsLevelsWithoutBattery)
+        {
+            <NumberField Item="site" Setting="@nameof(site.PriorityLevel)" Label="Battery comes first up to" Unit="%" Factor="0.01m" Default="Defaults.PriorityLevel"
+                         Help="Below this level the sun fills the house battery, above it the car comes first."
+                         Value="@site.PriorityLevel" Changed="@(value => site.PriorityLevel = value ?? Defaults.PriorityLevel)" />
+            <NumberField Item="site" Setting="@nameof(site.BufferLevel)" Label="Battery helps the car from" Unit="%" Factor="0.01m" Default="Defaults.BufferLevel"
+                         Help="From this level on, the house battery helps a car that already charges." DefaultNote=", which switches it off"
+                         Value="@site.BufferLevel" Changed="@(value => site.BufferLevel = value ?? Defaults.BufferLevel)" />
+            <NumberField Item="site" Setting="@nameof(site.BufferStartLevel)" Label="Battery starts the car from" Unit="%" Factor="0.01m" Default="Defaults.BufferStartLevel"
+                         Help="From this level on, a car may start without sun. Set it higher than the one above." DefaultNote=", which switches it off"
+                         Value="@site.BufferStartLevel" Changed="@(value => site.BufferStartLevel = value ?? Defaults.BufferStartLevel)" />
+        }
+        <NumberField Item="site" Setting="@nameof(site.ResidualPower)" Label="Always left over" Unit="kW" Factor="1000m" Default="Defaults.ResidualPower"
+                     Help="So much of the spare power goes to no car, so that small changes do not draw from the grid."
+                     Value="@site.ResidualPower" Changed="@(value => site.ResidualPower = value ?? Defaults.ResidualPower)" />
+        <NumberField Item="site" Setting="@nameof(site.Voltage)" Label="Voltage" Unit="V" Default="Defaults.Voltage"
+                     Help="230 in most countries, 240 in the US and Canada (with one phase), 200 in Japan."
+                     Value="@site.Voltage" Changed="@(value => site.Voltage = value ?? Defaults.Voltage)" />
+        <div>
+            <MudButton id="@AddGridMeterId" StartIcon="@Icons.Material.Filled.Add" Class="energy-touch" OnClick="@(() => Editor.Edit(() => site.GridMeters.Add(new MeterDraft())))"
+                       data-testid="energy-add-grid">Add another grid meter</MudButton>
+            <div class="energy-switch-help">Only for a house with several connections to the grid. Their powers are added up.</div>
+        </div>
+    </AdvancedSettings>
+</div>
+
+@code {
+    private const string AddGridMeterId = "energy-add-grid-button";
+    private const string AddSolarSystemId = "energy-add-solar-button";
+    private const string AddBatteryId = "energy-add-battery-button";
+
+    private static readonly EnergySite Defaults = new();
+
+    private bool _showsLevelsWithoutBattery;
+
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The draft. A part that gets nothing of it would not render again after an edit.</summary>
+    [Parameter, EditorRequired] public EnergyManagerDraft Draft { get; set; } = null!;
+
+    /// <inheritdoc />
+    // Once shown they stay, because a corrected field must not disappear while it is edited.
+    protected override void OnParametersSet() => _showsLevelsWithoutBattery |= Editor.Problems.Any(problem =>
+        problem.Item == Draft.Site && problem.Setting is nameof(SiteDraft.PriorityLevel) or nameof(SiteDraft.BufferLevel) or nameof(SiteDraft.BufferStartLevel));
+
+    private void Remove(List<MeterDraft> meters, MeterDraft meter, string addButtonId) =>
+        Editor.Remove(meters, meter, next => EnergyEditorState.GetFieldId(next, nameof(next.Path)), addButtonId);
+}

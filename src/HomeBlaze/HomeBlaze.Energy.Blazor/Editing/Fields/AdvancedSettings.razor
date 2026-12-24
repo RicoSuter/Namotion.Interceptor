@@ -1,0 +1,22 @@
+@* The browser opens and closes it, so it works with a keyboard and keeps its fields in the page. *@
+<details class="energy-advanced" open="@IsOpen" data-testid="@TestId">
+    <summary class="energy-touch" id="@SummaryId">@Title</summary>
+    <div class="energy-fields pt-2">@ChildContent</div>
+</details>
+
+@code {
+    /// <summary>What is in it.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = null!;
+
+    /// <summary>Whether it is open at first.</summary>
+    [Parameter] public bool IsOpen { get; set; }
+
+    /// <summary>The id of the line that opens it, which can get the focus.</summary>
+    [Parameter] public string? SummaryId { get; set; }
+
+    /// <summary>The test id.</summary>
+    [Parameter] public string? TestId { get; set; }
+
+    /// <summary>The settings.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

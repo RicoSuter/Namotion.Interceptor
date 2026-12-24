@@ -1,0 +1,73 @@
+@typeparam TValue where TValue : struct
+@inherits TypedField<TValue>
+@implements IDisposable
+
+@{
+    var problem = FindProblem();
+}
+<MudTextField T="string" InputId="@FieldId" Label="@Label" Value="@Text" ValueChanged="SetTextAsync" OnBlur="LeaveAsync" Immediate="true"
+              InputType="@InputType" ShrinkLabel="true" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="@FieldText.GetHelp(problem, Help)"
+              Error="@(problem is { IsMissing: false })" ErrorText="@problem?.Text" Class="@FieldText.GetClass(problem, isShort: true)" data-testid="@TestId" />
+
+@code {
+    /// <summary>A date or a time, for which the browser has its own picker.</summary>
+    [Parameter, EditorRequired] public InputType InputType { get; set; }
+
+    /// <summary>Whether the field must have a value.</summary>
+    [Parameter] public bool IsRequired { get; set; }
+
+    /// <summary>What is said while the text is no value.</summary>
+    [Parameter, EditorRequired] public string UnreadableText { get; set; } = null!;
+
+    /// <summary>Turns a value into the text that the browser works with, whatever it shows.</summary>
+    [Parameter, EditorRequired] public Func<TValue, string> Format { get; set; } = null!;
+
+    /// <summary>Turns the text of the browser into a value, or null when it is none.</summary>
+    [Parameter, EditorRequired] public Func<string, TValue?> Parse { get; set; } = null!;
+
+    /// <inheritdoc />
+    protected override string FormatValue(TValue value) => Format(value);
+
+    private async Task SetTextAsync(string? text)
+    {
+        Text = text ?? string.Empty;
+        if (Parse(Text) is { } value)
+        {
+            Accept(value);
+            return;
+        }
+
+        Reject(UnreadableText);
+        await Editor.CheckInputAsync(CheckEmptyAsync);
+    }
+
+    // A browser reports no change when only some parts are entered into an empty field or removed from an incomplete one.
+    private Task LeaveAsync() => Editor.CheckInputAsync(CheckEmptyAsync);
+
+    // The text is empty both without any part and with only some of them, and only the browser knows which it is.
+    private async Task CheckEmptyAsync()
+    {
+        if (IsRequired || Text.Length > 0)
+        {
+            return;
+        }
+
+        var isIncomplete = await Editor.IsInputIncompleteAsync(FieldId);
+        if (Text.Length > 0)
+        {
+            return;
+        }
+
+        if (isIncomplete)
+        {
+            Reject(UnreadableText);
+        }
+        else if (Value is not null || FindProblem() is not null)
+        {
+            Accept(null);
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => ForgetText();
+}

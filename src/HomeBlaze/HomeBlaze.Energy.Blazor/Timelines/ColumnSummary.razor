@@ -1,0 +1,22 @@
+<div class="energy-column" data-testid="energy-column">
+    <div class="energy-column-title"><span class="energy-column-name">@Column.Title </span><span class="energy-column-short" aria-hidden="true">@VariantText.GetShort(Column.Title)</span><span class="energy-column-label">@Text.DescribeLabel(Column)</span></div>
+    @if (Column.SunShare is { } sunShare)
+    {
+        <div class="energy-column-values">
+            <span class="energy-column-sun">@EnergyFormat.Percent(sunShare) sun</span>
+            <span>@Text.DescribeAmount(Column.Energy.Total, Column.Cost)</span>
+        </div>
+    }
+    else
+    {
+        <div class="energy-column-values">No charging</div>
+    }
+</div>
+
+@code {
+    /// <summary>The timeline.</summary>
+    [Parameter, EditorRequired] public TimelineColumn Column { get; set; } = null!;
+
+    /// <summary>The texts.</summary>
+    [Parameter, EditorRequired] public TimelineText Text { get; set; } = null!;
+}

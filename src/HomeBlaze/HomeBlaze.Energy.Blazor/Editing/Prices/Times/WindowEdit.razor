@@ -1,0 +1,55 @@
+@using HomeBlaze.Energy.Tariffs
+
+@{
+    var label = PriceText.GetTime(Window);
+    var place = $"{PartName}, {label}";
+    var days = Editor.FindProblem(Window, nameof(Window.Days));
+}
+<div class="energy-window" data-testid="energy-window">
+    <div class="energy-window-fields">
+        <PickerField TValue="TimeOnly" Item="Window" Setting="@nameof(Window.From)" Label="From" ProblemLabel="@($"{place}: from")" InputType="InputType.Time" IsRequired="true" UnreadableText="@IncompleteTime"
+                     Format="PriceText.FormatTime" Parse="ParseTime" Value="@Window.From" Changed="@(time => Window.From = time ?? Window.From)" />
+        <PickerField TValue="TimeOnly" Item="Window" Setting="@nameof(Window.To)" Label="To" ProblemLabel="@($"{place}: to")" InputType="InputType.Time" IsRequired="true" UnreadableText="@IncompleteTime"
+                     Format="PriceText.FormatTime" Parse="ParseTime" Value="@Window.To" Changed="@(time => Window.To = time ?? Window.To)" />
+        <div class="energy-window-price">
+            <PriceField Item="Window" Setting="@nameof(Window.ImportPrice)" Label="You pay" ProblemLabel="@($"{place}: what you pay")" Value="@Window.ImportPrice" Changed="@(price => Window.ImportPrice = price)" />
+        </div>
+        <div class="energy-window-price">
+            <PriceField Item="Window" Setting="@nameof(Window.ExportPrice)" Label="You get" ProblemLabel="@($"{place}: what you get")" Value="@Window.ExportPrice" Default="@DefaultExportPrice" DefaultText="Empty: as at every other time."
+                         Changed="@(price => Window.ExportPrice = price)" />
+        </div>
+        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Class="energy-touch energy-window-remove" aria-label="@($"Remove {label}")" OnClick="Remove"
+                       data-testid="energy-remove-time" />
+    </div>
+    <div class="energy-days" role="group" aria-label="Days" id="@EnergyEditorState.GetFieldId(Window, nameof(Window.Days))" tabindex="-1">
+        @foreach (var day in DayPrices.AllDays)
+        {
+            <MudCheckBox T="bool" Value="@((Window.Days & day) != 0)" ValueChanged="@((bool _) => Editor.Edit(() => Window.Days ^= day))" Label="@PriceText.GetDayName(day)"
+                         Dense="true" Color="Color.Primary" Class="energy-touch" data-testid="energy-window-day" />
+        }
+        @if (days is not null)
+        {
+            <span class="energy-error">@days.Text</span>
+        }
+    </div>
+</div>
+
+@code {
+    private const string IncompleteTime = "Enter hours and minutes.";
+
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The time with its price.</summary>
+    [Parameter, EditorRequired] public WindowDraft Window { get; set; } = null!;
+
+    /// <summary>The part of the year with the time, for a list of problems.</summary>
+    [Parameter, EditorRequired] public string PartName { get; set; } = null!;
+
+    /// <summary>What applies without a price for what is sold.</summary>
+    [Parameter] public decimal? DefaultExportPrice { get; set; }
+
+    /// <summary>Removes the time from the draft.</summary>
+    [Parameter, EditorRequired] public Action Remove { get; set; } = null!;
+
+    private static TimeOnly? ParseTime(string text) => TimeOnly.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, out var time) ? time : null;
+}

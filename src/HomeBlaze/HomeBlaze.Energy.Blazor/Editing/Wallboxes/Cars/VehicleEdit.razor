@@ -1,0 +1,58 @@
+@using HomeBlaze.Energy.Configuration
+
+<div class="energy-item" data-testid="energy-car">
+    <div class="energy-fields">
+        <PathField Item="Vehicle" Setting="@nameof(Vehicle.VehiclePath)" Label="@Label" Help="@(HasCar ? "Only cars that report their level." : null)"
+                   Kind="DeviceValueKind.Car" Value="@Vehicle.VehiclePath" Changed="@(path => VehicleSuggestions.Choose(Vehicle, Load, path, Editor.Values))" />
+        @* Also there without a car, so that the fields below it stay in their place when one is chosen. *@
+        <div class="energy-level energy-car-level" data-testid="energy-car-level">
+            @if (HasCar)
+            {
+                <CarLevel Load="Load" Vehicle="Vehicle" />
+            }
+        </div>
+        @if (Vehicle.IsSuggested)
+        {
+            <SuggestionNote />
+        }
+        <NumberField Item="Vehicle" Setting="@nameof(Vehicle.MinimumLevel)" Label="Always at least" Unit="%" Factor="0.01m" Default="Defaults.MinimumLevel"
+                     Help="The level to which the car charges at once." Value="@Vehicle.MinimumLevel" Changed="@(value => Vehicle.MinimumLevel = value ?? Defaults.MinimumLevel)" />
+        <NumberField Item="Vehicle" Setting="@nameof(Vehicle.Capacity)" Label="Size of its battery" Unit="kWh" Help="@GetCapacityHelp()"
+                     Value="@Vehicle.Capacity" Changed="@(value => (Vehicle.Capacity, Vehicle.IsCapacitySuggested) = (value, false))" />
+        <AdvancedSettings Title="More about this car" TestId="energy-car-advanced">
+            <NumberField Item="Vehicle" Setting="@nameof(Vehicle.Efficiency)" Label="Lost while charging" Unit="%" Factor="0.01m" Default="1m - Defaults.Efficiency"
+                         Help="So much of the energy from the wallbox does not reach the battery. It is more when the car charges slowly."
+                         Value="@(1m - Vehicle.Efficiency)" Changed="@(value => Vehicle.Efficiency = 1m - value ?? Defaults.Efficiency)" />
+            <TextField Item="Vehicle" Setting="@nameof(Vehicle.Name)" Label="Name" Value="@Vehicle.Name" Help="You see it on the page, where you choose which car is plugged in."
+                       Changed="@(name => (Vehicle.Name, Vehicle.IsNameSuggested) = (name, false))" />
+        </AdvancedSettings>
+    </div>
+    @if (Remove is not null)
+    {
+        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Class="energy-remove" aria-label="Remove this car" title="Remove" OnClick="@(() => Remove())" data-testid="energy-remove-car" />
+    }
+</div>
+
+@code {
+    private static readonly VehicleConfiguration Defaults = new();
+
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The wallbox at which the car charges.</summary>
+    [Parameter, EditorRequired] public ChargerLoadDraft Load { get; set; } = null!;
+
+    /// <summary>The car.</summary>
+    [Parameter, EditorRequired] public VehicleDraft Vehicle { get; set; } = null!;
+
+    /// <summary>What the car is called, with its number when there are several.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = null!;
+
+    /// <summary>Removes the car, or null for the only one.</summary>
+    [Parameter] public Action? Remove { get; set; }
+
+    private bool HasCar => !string.IsNullOrWhiteSpace(Vehicle.VehiclePath);
+
+    private string GetCapacityHelp() => Editor.Values.FindBatteryCapacity(Vehicle.VehiclePath) is { } capacity
+        ? $"The car estimates about {capacity:0.#} kWh. This is usually a few percent too low."
+        : "Usable size from its papers, often less than advertised.";
+}

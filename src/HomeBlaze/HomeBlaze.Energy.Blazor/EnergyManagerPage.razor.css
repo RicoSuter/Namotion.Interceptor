@@ -1,0 +1,71 @@
+/* The colors of the sources and variants, the same in all parts of the page. All have a contrast of at least 3:1 to the background,
+   and those that are next to each other can be told apart with a color vision deficiency. */
+.energy-page {
+    --energy-sun: #ad7300;
+    --energy-battery: #008089;
+    --energy-grid: #b3124a;
+    --energy-house: #7c3aed;
+    --energy-real: #7a828e;
+    --energy-managed: #2f6fe4;
+    --energy-attention: #b87000;
+    --energy-block-tint: 16%;
+
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: calc(100vh - var(--mud-appbar-height));
+    height: calc(100dvh - var(--mud-appbar-height));
+    max-height: 100%;
+}
+
+.homeblaze-dark-mode .energy-page {
+    --energy-sun: #cc9200;
+    --energy-battery: #1ba6b0;
+    --energy-grid: #ef5a86;
+    --energy-house: #a584f0;
+    --energy-real: #a3a9b5;
+    --energy-managed: #4f8bff;
+    --energy-attention: var(--mud-palette-warning);
+    --energy-block-tint: 22%;
+}
+
+.energy-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+}
+
+.energy-page-control {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+.energy-page-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* On a small screen too little would be left for the content, so the whole page scrolls and only the tabs stay in view. */
+@media (max-width: 599.98px), (max-height: 649.98px) {
+    .energy-page {
+        height: auto;
+        max-height: none;
+    }
+}
+
+/* On a phone the settings stay next to the title and the control moves below them. */
+@media (max-width: 599.98px) {
+    .energy-page-control {
+        order: 1;
+        flex-basis: 100%;
+    }
+
+    .energy-page-control ::deep .energy-control-button {
+        min-height: 44px;
+    }
+}

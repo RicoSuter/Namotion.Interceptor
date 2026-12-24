@@ -1,0 +1,13 @@
+.energy-figure-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    color: var(--mud-palette-primary);
+    text-decoration: underline;
+}
+
+@media (max-width: 599.98px) {
+    .energy-figure-link {
+        min-height: 44px;
+    }
+}

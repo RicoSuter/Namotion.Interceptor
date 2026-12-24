@@ -1,0 +1,63 @@
+@inherits SettingField
+@{
+    var problem = FindProblem();
+}
+@* SelectOnActivation is off, because its script also focuses the field. With a slow connection that brings the focus back after the owner has gone on. *@
+<MudAutocomplete T="string" @ref="_input" SelectOnActivation="false" OpenChanged="@(isOpen => Editor.SetOpenList(isOpen ? _input!.CloseMenuAsync : null))" InputId="@FieldId" Label="@Label" Value="@Value" ValueChanged="Choose" SearchFunc="SearchAsync"
+                 ToStringFunc="GetName" Strict="false" MaxItems="null" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="150"
+                 Placeholder="Search your devices" ResetValueOnEmptyText="true" HelperText="@FieldText.GetHelp(problem, Help)"
+                 Error="@(problem is { IsMissing: false })" ErrorText="@problem?.Text" Class="@FieldText.GetClass(problem)" data-testid="@TestId">
+    <ItemTemplate Context="path">
+        @* Shown outside of the dialog, where neither its cascading values nor its styles apply. *@
+        <div style="white-space: normal; overflow-wrap: anywhere;" data-testid="energy-device">
+            <div>@GetName(path)</div>
+            <div class="mud-text-secondary" style="font-size: 0.8125rem;"><CascadingValue Value="Editor"><LiveValue Kind="Kind" Path="@path" /></CascadingValue> <span>(@path)</span></div>
+        </div>
+    </ItemTemplate>
+    <NoItemsTemplate>
+        <div class="px-4 py-2" data-testid="energy-no-device">@GetNothingFoundText()</div>
+    </NoItemsTemplate>
+</MudAutocomplete>
+
+@code {
+    private MudAutocomplete<string>? _input;
+
+    /// <summary>What the address must lead to.</summary>
+    [Parameter, EditorRequired] public DeviceValueKind Kind { get; set; }
+
+    /// <summary>The address.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    /// <summary>Takes the address that the owner has chosen, null for none. The dialog renders again by itself.</summary>
+    [Parameter] public Action<string?>? Changed { get; set; }
+
+    private void Choose(string? path)
+    {
+        if (path != Value)
+        {
+            Editor.Edit(() => Changed?.Invoke(path));
+        }
+    }
+
+    private string? GetName(string? path) => string.IsNullOrEmpty(path) ? path : Editor.Values.GetName(Kind, path);
+
+    private Task<IEnumerable<string>> SearchAsync(string? text, CancellationToken cancellationToken) =>
+        Task.FromResult<IEnumerable<string>>(DeviceSearch.Find(Editor.Values.Find(Kind), text, Editor.Draft.Paths.Where(path => path != Value)));
+
+    private string GetNothingFoundText()
+    {
+        if (Kind == DeviceValueKind.Charger)
+        {
+            return "No wallbox found. Add it to HomeBlaze first.";
+        }
+
+        if (Kind == DeviceValueKind.Car)
+        {
+            return "No other car found that reports its charge level. Add it to HomeBlaze first.";
+        }
+
+        return Kind == DeviceValueKind.BatteryLevel
+            ? "Nothing found. Only charge levels that HomeBlaze records are listed."
+            : "Nothing found. Only powers in watts that HomeBlaze records are listed.";
+    }
+}

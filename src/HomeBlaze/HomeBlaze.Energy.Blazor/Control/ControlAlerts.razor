@@ -1,0 +1,67 @@
+@using global::HomeBlaze.Energy.Control.Notices
+@inherits TrackedComponentBase
+@inject SubjectPathResolver PathResolver
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@foreach (var notice in Find(Manager, PathResolver))
+{
+    <StatusAlert Severity="@GetSeverity(notice.Kind)" TestId="energy-control-alert" Details="@notice.Details" IsCompact="@(Manager.Comparison is not null)">
+        <ChildContent>@notice.Text</ChildContent>
+        <Actions>
+            @if (notice.Kind is ControlNoticeKind.InvalidConfiguration or ControlNoticeKind.SurplusUnknown)
+            {
+                <SettingsLink Manager="Manager" Section="@(notice.Kind == ControlNoticeKind.SurplusUnknown ? EditSection.House : null)" />
+            }
+            @if (notice.DeviceKey is { } deviceKey)
+            {
+                <button type="button" style="text-decoration: underline; cursor: pointer;" @onclick="() => ForgetAsync(deviceKey)" data-testid="energy-device-checked">I have checked it</button>
+            }
+        </Actions>
+    </StatusAlert>
+}
+
+@code {
+    /// <summary>The energy manager.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    /// <summary>Finds what stands at the top of the page.</summary>
+    internal static IEnumerable<ControlNotice> Find(EnergyManager manager, SubjectPathResolver resolver) => manager.ControlNotices.Where(notice => notice.Kind switch
+    {
+        // The simulation has found the same mistake, and the page names the setting.
+        ControlNoticeKind.InvalidConfiguration => manager.Status != ServiceStatus.Error,
+        ControlNoticeKind.SurplusUnknown => manager.Control == ControlState.DataMissing,
+        ControlNoticeKind.CircuitUnprotected => OtherManagers.Find(manager, resolver).Count == 0,
+        _ => true
+    });
+
+    private async Task ForgetAsync(string deviceKey)
+    {
+        var isConfirmed = await DialogService.ShowMessageBoxAsync(
+            "Have you checked the wallbox?",
+            "The energy manager then forgets what it has changed there. The wallbox is not given back anymore, also when it comes back. So make sure first in its app that "
+                + "it is not paused and that its limit is right.",
+            yesText: "I have checked it",
+            cancelText: "Cancel");
+        if (isConfirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            LeftDevices.Forget(Manager, deviceKey);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(exception.Message, Severity.Warning);
+        }
+    }
+
+    private static Severity GetSeverity(ControlNoticeKind kind) => kind switch
+    {
+        ControlNoticeKind.Information => Severity.Info,
+        ControlNoticeKind.Error or ControlNoticeKind.InvalidConfiguration => Severity.Error,
+        _ => Severity.Warning
+    };
+}

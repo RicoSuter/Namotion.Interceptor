@@ -1,0 +1,25 @@
+@inherits TrackedComponentBase
+
+@* Reads the settings of the energy manager while it renders, so it shows up as soon as one of them changes. *@
+@if (Editor.IsChangedElsewhere)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true" id="@ElementId" tabindex="-1" data-testid="energy-edit-changed">
+        <div>The settings were changed elsewhere while this was open, for example in the file. Which ones do you want?</div>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            <MudButton Variant="Variant.Outlined" Class="energy-touch" OnClick="Reload" data-testid="energy-edit-reload">Load the changed ones</MudButton>
+            <MudButton Variant="Variant.Outlined" Class="energy-touch" OnClick="Editor.OverwriteChanges" data-testid="energy-edit-overwrite">Overwrite them with mine</MudButton>
+        </div>
+        <div class="mt-1">Loading them loses what you have entered here. Mine are only written when you save.</div>
+    </MudAlert>
+}
+
+@code {
+    /// <summary>The id of the notice, which gets the focus when the owner saves without a decision.</summary>
+    internal const string ElementId = "energy-edit-changed";
+
+    /// <summary>The draft that the changed settings are compared with.</summary>
+    [Parameter, EditorRequired] public EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>Raised when the owner wants to continue with the changed settings.</summary>
+    [Parameter] public EventCallback Reload { get; set; }
+}

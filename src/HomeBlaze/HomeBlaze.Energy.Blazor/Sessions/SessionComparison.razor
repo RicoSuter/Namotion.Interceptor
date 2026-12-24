@@ -1,0 +1,94 @@
+@using global::HomeBlaze.Energy.Blazor.Timelines
+@inherits MinuteComponentBase
+@inject NavigationManager Navigation
+@inject ITimeZoneDisplay TimeZone
+
+@if (Manager.Comparison is { } results)
+{
+    var names = LoadNames.Get(Manager);
+    var currency = CurrencyText.Get(Manager);
+    var lessCount = SessionSummary.Create(results).MissingCount;
+    var showsOnlyLess = Address.ShowsOnlyLess;
+    @if (results.Sessions.IsEmpty)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="energy-no-sessions">No car was plugged in yet while everything was recorded.</MudText>
+    }
+    else
+    {
+        <FigureRow><CarFigures Results="results" /></FigureRow>
+        <div class="energy-sessions-header">
+            <h3 class="energy-sessions-heading">Each charge</h3>
+            @if (lessCount > 0 || showsOnlyLess)
+            {
+                <ChoiceSwitch Label="Shown charges" Options="@([("All", "energy-sessions-all"), ($"Left with less ({lessCount})", "energy-sessions-less")])" SelectedIndex="@(showsOnlyLess ? 1 : 0)"
+                              SelectedIndexChanged="@(index => Navigation.NavigateTo(PageAddress.GetCharges(Navigation, showsOnlyLess: index == 1)))" />
+            }
+        </div>
+        var sessions = results.Sessions.Reverse().Where(session => !showsOnlyLess || SessionSummary.IsLess(session, results)).ToArray();
+        @if (sessions.Length == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="energy-sessions-none">No car would have left with less.</MudText>
+        }
+        else
+        {
+            var hasBattery = HouseBattery.Exists(Manager);
+            var wasControlled = results.Sessions.Any(session => session.ActiveShare > 0m);
+            <div class="energy-sessions-legend"><SourceLegend HasBattery="hasBattery" /></div>
+            @* The roles keep it a table for screen readers also on phones, where the style puts the cells below each other. *@
+            <table class="energy-sessions" role="table" aria-label="Each charge" data-testid="energy-sessions">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader" class="energy-sessions-charge"><span class="energy-sessions-hidden">Charge</span><SourceLegend HasBattery="hasBattery" /></th>
+                        <th scope="col" role="columnheader">@(wasControlled ? VariantText.WithoutManager : VariantText.Real)</th>
+                        <th scope="col" role="columnheader">@VariantText.WithManager</th>
+                        <th scope="col" role="columnheader" class="energy-sessions-saved">Saved</th>
+                        <th scope="col" role="columnheader" class="energy-sessions-day"><span class="energy-sessions-hidden">Day</span></th>
+                    </tr>
+                </thead>
+                <tbody role="rowgroup">
+                    @* The ones that were asked for are few, so all of them are there at once. *@
+                    @foreach (var session in sessions.Take(_isExpanded || showsOnlyLess ? int.MaxValue : CollapsedCount))
+                    {
+                        <SessionRow @key="(session.LoadId, session.PluggedInAt)" Session="session" Name="@names.GetValueOrDefault(session.LoadId, session.LoadId)"
+                                    Day="@EnergyTime.DescribeDay(TimeZone, session.PluggedInAt, TimeProvider.GetUtcNow())" WasThereAtStart="SessionSummary.WasThereAtStart(session, results)"
+                                    WasControlled="wasControlled" Currency="@currency" DayAddress="@GetDayAddress(results, session)" />
+                    }
+                </tbody>
+            </table>
+        }
+        @if (!showsOnlyLess && sessions.Length > CollapsedCount)
+        {
+            <MudButton Variant="Variant.Text" Class="mt-2" Style="min-height: 44px;" OnClick="@(() => _isExpanded = !_isExpanded)" data-testid="energy-sessions-toggle">
+                @(_isExpanded ? "Show less" : $"Show all {sessions.Length}")
+            </MudButton>
+        }
+        <p class="energy-session-costs" data-testid="energy-session-costs">
+            The costs count solar power with what you would have got for selling it@(HouseBattery.Exists(Manager) ? ", and energy from the house battery with the average price from the grid" : null).
+        </p>
+        @if (results.KnownLevelShare is < 1m)
+        {
+            <p class="energy-session-costs" data-testid="energy-session-levels">@DescribeKnownLevels(results)</p>
+        }
+    }
+}
+
+@code {
+    private const int CollapsedCount = 10;
+
+    private bool _isExpanded;
+
+    [CascadingParameter] private PageAddress Address { get; set; } = null!;
+
+    /// <summary>The energy manager whose sessions are compared.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    private static string DescribeKnownLevels(SimulationComparison results) =>
+        $"The level of the car is known in {results.KnownLevelCount} of {EnergyFormat.Count(results.LevelSessionCount, "charge")}. In the others the energy manager does what you chose for an unknown level.";
+
+    // The days before are not kept, so there is nothing to lead to.
+    private string? GetDayAddress(SimulationComparison results, SessionResult session)
+    {
+        var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(session.PluggedInAt, TimeProvider.LocalTimeZone).DateTime);
+        return results.DayProfiles.Any(profile => profile.Date == day) ? PageAddress.GetDay(Navigation, day, session) : null;
+    }
+}

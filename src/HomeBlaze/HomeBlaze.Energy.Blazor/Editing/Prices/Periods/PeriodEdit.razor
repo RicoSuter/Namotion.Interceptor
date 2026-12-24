@@ -1,0 +1,41 @@
+<PartOfYear Prices="Period" Tariff="Tariff" Title="@PriceText.GetName(Period)" Dates="@(string.IsNullOrWhiteSpace(Period.Name) ? null : PriceText.GetTime(Period))"
+            Remove="Remove" TestId="energy-period">
+    <TextField Item="Period" Setting="@nameof(Period.Name)" Label="Name, if you like" Placeholder="@PriceText.GetTime(Period)" Value="@Period.Name" Changed="@(name => Period.Name = name)" />
+    <div class="energy-dates">
+        <NumberField Item="Period" Setting="@nameof(Period.FromDay)" Label="From day" ProblemLabel="@($"Period '{PriceText.GetName(Period)}': first day")" Value="@Period.FromDay" Changed="@(day => Period.FromDay = day)" />
+        <ChoiceField TValue="int" Item="Period" Setting="@nameof(Period.FromMonth)" Label="Month" Choices="Months" Value="@Period.FromMonth" Changed="@(month => Period.FromMonth = month)" />
+        <NumberField Item="Period" Setting="@nameof(Period.ToDay)" Label="To day" ProblemLabel="@($"Period '{PriceText.GetName(Period)}': last day")" Value="@Period.ToDay" Changed="@(day => Period.ToDay = day)" />
+        <ChoiceField TValue="int" Item="Period" Setting="@nameof(Period.ToMonth)" Label="Month" Choices="Months" Value="@Period.ToMonth" Changed="@(month => Period.ToMonth = month)" />
+    </div>
+    @if (YearDays.LeavesOutLeapDay(Period, Tariff.Periods))
+    {
+        <div class="energy-hint" data-testid="energy-leap-day">
+            In leap years, 29 February has the prices of the rest of the year.
+            <button type="button" class="energy-link energy-touch" @onclick="@(() => Editor.Edit(AddLeapDay))" data-testid="energy-add-leap-day">Add 29 February to this period</button>
+        </div>
+    }
+    <PricesEdit Prices="Period" Tariff="Tariff" />
+</PartOfYear>
+
+@code {
+    private static readonly (int, string)[] Months = [.. Enumerable.Range(1, 12).Select(month => (month, PriceText.GetMonthName(month)))];
+
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The period.</summary>
+    [Parameter, EditorRequired] public PeriodDraft Period { get; set; } = null!;
+
+    /// <summary>The tariff with the period.</summary>
+    [Parameter, EditorRequired] public TariffDraft Tariff { get; set; } = null!;
+
+    // The button disappears, so the changed field gets the focus.
+    private void AddLeapDay()
+    {
+        Period.ToDay = 29;
+        Editor.Focus(EnergyEditorState.GetFieldId(Period, nameof(Period.ToDay)));
+    }
+
+    // After the last period comes the rest of the year, which has no line of its own without any period.
+    private void Remove() => Editor.Remove(
+        Tariff.Periods, Period, PartOfYear.GetToggleId, Tariff.Periods.Count > 1 ? PartOfYear.GetToggleId(Tariff) : PriceSettings.AddButtonId);
+}

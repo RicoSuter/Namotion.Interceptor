@@ -1,0 +1,31 @@
+.energy-switch {
+    display: inline-flex;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    overflow: hidden;
+}
+
+.energy-switch button {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 0.875rem;
+    color: var(--mud-palette-text-secondary);
+    cursor: pointer;
+}
+
+.energy-switch button[aria-pressed=true] {
+    background: var(--mud-palette-action-default-hover);
+    color: var(--mud-palette-text-primary);
+    font-weight: 600;
+}
+
+.energy-switch button:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
+
+@media (min-width: 600px) {
+    .energy-switch button {
+        min-height: 36px;
+    }
+}

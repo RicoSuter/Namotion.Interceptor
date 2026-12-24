@@ -1,0 +1,20 @@
+<div class="energy-switch" role="group" aria-label="@Label">
+    @foreach (var (index, (text, testId)) in Options.Index())
+    {
+        <button type="button" aria-pressed="@(index == SelectedIndex ? "true" : "false")" @onclick="() => SelectedIndexChanged.InvokeAsync(index)" data-testid="@testId">@text</button>
+    }
+</div>
+
+@code {
+    /// <summary>What is chosen, for a screen reader.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = null!;
+
+    /// <summary>The texts of the choices with their test ids.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<(string Text, string TestId)> Options { get; set; } = null!;
+
+    /// <summary>The index of the present choice.</summary>
+    [Parameter, EditorRequired] public int SelectedIndex { get; set; }
+
+    /// <summary>Raised with the index of another choice.</summary>
+    [Parameter] public EventCallback<int> SelectedIndexChanged { get; set; }
+}

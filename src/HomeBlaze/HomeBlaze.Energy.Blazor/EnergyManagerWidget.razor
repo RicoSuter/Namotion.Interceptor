@@ -1,0 +1,77 @@
+@attribute [SubjectComponent(SubjectComponentType.Widget, typeof(EnergyManager))]
+@implements ISubjectComponent
+@inject SubjectPathResolver PathResolver
+
+@if (Subject is EnergyManager manager)
+{
+    var path = PathResolver.GetPath(manager, PathStyle.Canonical);
+    <MudPaper Class="pa-4" data-testid="energy-widget">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                <MudIcon Icon="@Icons.Material.Filled.SolarPower" Size="Size.Small" />
+                @if (path is not null)
+                {
+                    <MudLink Href="@($"/pages{path}")" Typo="Typo.subtitle1" Style="overflow-wrap: anywhere;">@manager.GetTitle()</MudLink>
+                }
+                else
+                {
+                    <MudText Typo="Typo.subtitle1" Style="overflow-wrap: anywhere;">@manager.GetTitle()</MudText>
+                }
+            </MudStack>
+            <div><ControlLabel Manager="manager" /></div>
+            <ManagerStatus Manager="manager" />
+            @if (manager.Comparison is { } results)
+            {
+                var currency = CurrencyText.Get(manager);
+                var summary = SavingSummary.Create(results, currency);
+                <div>
+                    <div class="energy-widget-label">@DescribeSaving(summary)</div>
+                    <div class="energy-widget-amount" data-testid="energy-widget-saving">
+                        @(summary.Kind == SavingKind.AboutZero ? "About zero" : EnergyFormat.Money(Math.Abs(summary.Saving), currency))
+                    </div>
+                    <div class="energy-widget-label">
+                        in @EnergyFormat.Days(summary.CoveredDays)@(summary is { Kind: not SavingKind.AboutZero, SavingPerDay: { } perDay } ? $", about {EnergyFormat.Money(Math.Abs(perDay), currency)} per day" : null)@(results.IsPreliminary ? ", preliminary" : null)
+                    </div>
+                    @if (SessionSummary.Create(results).MissingCount is > 0 and var lessCount)
+                    {
+                        <div class="energy-widget-less" data-testid="energy-widget-less">
+                            @if (path is not null)
+                            {
+                                <MudLink Href="@($"/pages{path}{PageAddress.OnlyLessQuery}")" Typo="Typo.inherit" Color="Color.Inherit" Underline="Underline.Always">@DescribeLess(lessCount)</MudLink>
+                            }
+                            else
+                            {
+                                @DescribeLess(lessCount)
+                            }
+                        </div>
+                    }
+                    @if (ReliabilityCheck.Create(results, HouseBattery.Exists(manager)).IsDoubtful)
+                    {
+                        <div class="energy-widget-doubtful" data-testid="energy-widget-doubtful">
+                            <MudIcon Icon="@Icons.Material.Filled.Warning" Size="Size.Small" Color="Color.Warning" />
+                            <span>Not reliable yet, see the page</span>
+                        </div>
+                    }
+                </div>
+            }
+            @if (manager.Comparison is not null || CurrentDecisions.IsLive(manager))
+            {
+                <MudDivider />
+                <div><CurrentDecisions Manager="manager" IsCompact="true" /></div>
+            }
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    /// <inheritdoc />
+    [Parameter] public IInterceptorSubject? Subject { get; set; }
+
+    private static string DescribeSaving(SavingSummary summary)
+    {
+        var verb = summary.Kind == SavingKind.CostsMore ? "cost more" : "saved";
+        return summary.IsReal ? $"Has {verb}" : $"Would have {verb}";
+    }
+
+    private static string DescribeLess(int count) => $"{EnergyFormat.Count(count, "time")} a car would have left with less";
+}

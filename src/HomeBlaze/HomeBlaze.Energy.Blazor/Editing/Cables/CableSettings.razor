@@ -1,0 +1,72 @@
+@{
+    var circuits = Draft.Circuits;
+}
+@foreach (var circuit in circuits)
+{
+    <div class="energy-item energy-item-outlined" @key="circuit" data-testid="energy-cable">
+        <div class="energy-fields">
+            <div class="energy-columns">
+                <TextField Item="circuit" Setting="@nameof(circuit.Name)" Label="Name" Help="Any name you like, such as Garage." Value="@circuit.Name"
+                           Changed="@(name => circuit.Name = name)" />
+                <NumberField Item="circuit" Setting="@nameof(circuit.MaximumCurrent)" Label="It can carry" Unit="A" Value="@circuit.MaximumCurrent"
+                             Help="The number on its fuse." DefaultText="@($"{DescribePower(circuit)} Empty: no limit.".TrimStart())" Changed="@(value => circuit.MaximumCurrent = value)" />
+            </div>
+            <fieldset class="energy-checks">
+                <legend>Wallboxes on this cable</legend>
+                @foreach (var load in Draft.Loads)
+                {
+                    <MudCheckBox T="bool" @key="load" Value="@(load.Circuit == circuit)" Label="@LoadText.GetName(load, Editor.Values)" Class="energy-touch" Color="Color.Primary"
+                                 ValueChanged="@((bool isConnected) => Editor.Edit(() => (load.Circuit, load.UnknownCircuit) = (isConnected ? circuit : null, null)))"
+                                 data-testid="energy-cable-wallbox" />
+                }
+            </fieldset>
+            <SwitchField Setting="@nameof(circuit.IsEnforcedByDevices)" Label="The wallboxes keep the limit themselves" Value="@circuit.IsEnforcedByDevices"
+                         Help="Switch this on when an electrician has set them up to share the cable. Default: off."
+                         Changed="@(isEnforced => circuit.IsEnforcedByDevices = isEnforced)" />
+            <AdvancedSettings Title="More about this cable">
+                <NumberField Item="circuit" Setting="@nameof(circuit.MaximumPower)" Label="Highest power" Unit="kW" Factor="1000m" Value="@circuit.MaximumPower"
+                             Help="All phases together. Empty: no limit." Changed="@(value => circuit.MaximumPower = value)" />
+                @if (circuits.Count > 1 || circuit.UnknownParent is not null)
+                {
+                    <ChoiceField TValue="CircuitDraft" Item="circuit" Setting="@nameof(circuit.Parent)" Label="Branches off from" Value="@circuit.Parent"
+                                 Help="The larger cable that supplies this one. Default: none." Choices="GetParents(circuit)"
+                                 Changed="@(parent => (circuit.Parent, circuit.UnknownParent) = (parent, null))" />
+                }
+            </AdvancedSettings>
+        </div>
+        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Class="energy-remove" aria-label="Remove this cable" OnClick="@(() => Remove(circuit))"
+                       data-testid="energy-remove" />
+    </div>
+}
+<MudButton id="@AddButtonId" StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Class="energy-touch" OnClick="@(() => Editor.Edit(Add))" data-testid="energy-add-cable">
+    @(circuits.Count == 0 ? "Add a shared cable" : "Add another shared cable")
+</MudButton>
+
+@code {
+    private const string AddButtonId = "energy-add-cable-button";
+
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The draft. A part that gets nothing of it would not render again after an edit.</summary>
+    [Parameter, EditorRequired] public EnergyManagerDraft Draft { get; set; } = null!;
+
+    private string? DescribePower(CircuitDraft circuit) => CircuitText.GetPhases(circuit, Draft.Loads, Editor.Values) is { } phases
+        ? CurrentText.Describe(circuit.MaximumCurrent, phases, Draft.Site.Voltage)
+        : null;
+
+    private void Remove(CircuitDraft circuit) => Editor.Edit(() =>
+    {
+        var index = Draft.Circuits.IndexOf(circuit);
+        Draft.RemoveCircuit(circuit);
+        Editor.FocusNext(Draft.Circuits, index, next => EnergyEditorState.GetFieldId(next, nameof(next.Name)), AddButtonId);
+    });
+
+    private void Add()
+    {
+        var circuits = Draft.Circuits;
+        circuits.Add(new CircuitDraft(UniqueNames.Create("Cable", circuits.Select(circuit => circuit.Name))));
+    }
+
+    private IReadOnlyList<(CircuitDraft, string)> GetParents(CircuitDraft circuit) =>
+        [(null!, "None"), .. Draft.Circuits.Where(other => other != circuit).Select(other => (other, CircuitText.GetName(other)))];
+}

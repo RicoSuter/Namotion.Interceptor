@@ -1,0 +1,55 @@
+@attribute [SubjectComponent(SubjectComponentType.Page, typeof(EnergyManager))]
+@implements ISubjectComponent
+@using global::HomeBlaze.Services.Components
+@inject IDialogService DialogService
+@inject SubjectComponentRegistry ComponentRegistry
+
+@if (Subject is EnergyManager manager)
+{
+    @* Fills the viewport below the app bar, so the header, problems and the tabs stay in view and the tab content scrolls on its own, except on a small screen.
+       The max height caps it to the pane when the page is shown next to its editor. *@
+    <div class="energy-page pt-2 pt-sm-4 pb-2" data-testid="energy-page">
+        @* The right padding keeps the title clear of the page's edit mode menu, which floats over the top right corner. *@
+        <div class="energy-page-header pr-12">
+            <div class="energy-page-title">
+                <MudIcon Icon="@Icons.Material.Filled.SolarPower" />
+                <MudText Typo="Typo.h5" HtmlTag="h1" Style="overflow-wrap: anywhere;">@manager.GetTitle()</MudText>
+            </div>
+            <div class="energy-page-control">
+                <ControlLabel Manager="manager" />
+                <ControlButton Manager="manager" />
+            </div>
+            <MudSpacer />
+            @* Both variants render, so neither flashes in after prerendering; CSS shows one per breakpoint. *@
+            <div class="d-flex d-sm-none">
+                <MudIconButton Icon="@Icons.Material.Filled.Settings" Variant="Variant.Outlined" Color="Color.Primary" aria-label="Settings"
+                               OnClick="@(() => EnergyManagerSettings.ShowAsync(DialogService, ComponentRegistry, manager))" Style="width: 44px; height: 44px;"
+                               data-testid="energy-settings-icon" />
+            </div>
+            <div class="d-none d-sm-flex">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Settings"
+                           OnClick="@(() => EnergyManagerSettings.ShowAsync(DialogService, ComponentRegistry, manager))" data-testid="energy-settings">Settings</MudButton>
+            </div>
+        </div>
+        <ManagerStatus Manager="manager" />
+        @if (manager.Comparison is not null)
+        {
+            <ManagerTabs Manager="manager" />
+        }
+        else
+        {
+            <div class="flex-grow-1 overflow-y-auto">
+                @if (CurrentDecisions.IsLive(manager))
+                {
+                    <PageSection Title="Right now"><CurrentDecisions Manager="manager" /></PageSection>
+                }
+                <ComparisonTable Manager="manager" />
+            </div>
+        }
+    </div>
+}
+
+@code {
+    /// <inheritdoc />
+    [Parameter] public IInterceptorSubject? Subject { get; set; }
+}

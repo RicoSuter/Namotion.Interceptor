@@ -1,0 +1,19 @@
+.energy-control-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+}
+
+.energy-control-dialog h3 {
+    margin-top: 12px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+}
+
+.energy-control-wallboxes {
+    margin: 0 0 4px;
+    padding-inline-start: 20px;
+    list-style: disc;
+}

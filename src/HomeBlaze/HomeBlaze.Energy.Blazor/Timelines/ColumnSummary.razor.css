@@ -1,0 +1,74 @@
+.energy-column {
+    font-weight: 400;
+    text-align: start;
+}
+
+.energy-column-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.energy-column-short {
+    display: none;
+}
+
+.energy-column-label {
+    display: inline-block;
+    margin-inline-start: 6px;
+    padding: 0 6px;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 16px;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-column-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    font-size: 0.8125rem;
+    line-height: 20px;
+    color: var(--mud-palette-text-secondary);
+}
+
+/* One short line, because it stays in view. */
+@media (max-width: 599.98px) {
+    .energy-column {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0 6px;
+    }
+
+    .energy-column-name {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .energy-column-label {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        line-height: 20px;
+        color: var(--mud-palette-text-primary);
+    }
+
+    .energy-column-short {
+        display: inline;
+        font-size: 0.8125rem;
+        line-height: 20px;
+    }
+
+    .energy-column-sun {
+        display: none;
+    }
+}

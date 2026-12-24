@@ -1,0 +1,78 @@
+@* The prices of a part of the year: at the top those at every time without another one, then the week, then the times with another one. *@
+@{
+    var importPrice = Prices.ImportPrice ?? Tariff.ImportPrice;
+    var exportPrice = Prices.ExportPrice ?? Tariff.ExportPrice;
+    var gaps = DayPrices.CreateWindowsForGaps(Prices, importPrice);
+}
+<div class="energy-columns energy-price-columns">
+    <PriceField Item="Prices" Setting="@nameof(Prices.ImportPrice)" Label="You pay for one kWh" ProblemLabel="@GetProblemLabel("you pay")" Value="@Prices.ImportPrice" Changed="@(price => Prices.ImportPrice = price)"
+                Help="@(IsPeriod ? null : "With all fees and taxes that come with each kWh.")" Default="@(IsPeriod ? Tariff.ImportPrice : null)" DefaultText="@GetDefaultText(Prices.ImportPrice)" />
+    <PriceField Item="Prices" Setting="@nameof(Prices.ExportPrice)" Label="You get for one kWh" ProblemLabel="@GetProblemLabel("you get")" Value="@Prices.ExportPrice" Changed="@(price => Prices.ExportPrice = price)"
+                Help="@(IsPeriod ? null : "For what you sell to the grid. It can be below 0.")" Default="@(IsPeriod ? Tariff.ExportPrice : null)" DefaultText="@GetDefaultText(Prices.ExportPrice)" />
+</div>
+@* With the same two prices all year, there is nothing to look at. *@
+@if (Prices.Windows.Count > 0 || Tariff.Periods.Count > 0)
+{
+    <WeekPreview Prices="Prices" Tariff="Tariff" />
+}
+@foreach (var window in Prices.Windows)
+{
+    <WindowEdit @key="window" Window="window" PartName="@PriceText.GetName(Prices, Tariff)" DefaultExportPrice="@exportPrice" Remove="@(() => Editor.Remove(Prices.Windows, window, next => EnergyEditorState.GetFieldId(next, nameof(next.From)), AddButtonId))" />
+}
+<div>
+    <MudButton id="@AddButtonId" StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Class="energy-touch" OnClick="@(() => Editor.Edit(AddWindow))"
+               data-testid="energy-add-time">@(Prices.Windows.Count == 0 ? "Add a time with another price, such as the night" : "Add a time with another price")</MudButton>
+    @if (gaps.Count > 0 && Prices.Windows.Count > 0)
+    {
+        <MudButton Class="energy-touch" OnClick="@(() => Editor.Edit(() => Prices.Windows.AddRange(gaps)))" data-testid="energy-fill-gaps">Add the remaining times</MudButton>
+    }
+    @if (Prices is PeriodDraft period && YearDays.FindFree(Tariff.Periods, period) is not null)
+    {
+        <MudButton StartIcon="@Icons.Material.Outlined.ContentCopy" Color="Color.Primary" Class="energy-touch" OnClick="@(() => Editor.Edit(() => Copy(period)))"
+                   title="The same times and prices for another part of the year" data-testid="energy-copy-period">Copy for other dates</MudButton>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The prices of a period, or those of the tariff for the rest of the year.</summary>
+    [Parameter, EditorRequired] public PricesDraft Prices { get; set; } = null!;
+
+    /// <summary>The tariff with the prices.</summary>
+    [Parameter, EditorRequired] public TariffDraft Tariff { get; set; } = null!;
+
+    private string AddButtonId => $"{Prices.Id}-add-time";
+
+    private bool IsPeriod => Prices != Tariff;
+
+    private string GetProblemLabel(string price) => IsPeriod ? $"Period '{PriceText.GetName(Prices, Tariff)}': what {price}" : $"What {price}";
+
+    // The owner has to check what is added, so it gets the focus.
+    private void AddWindow()
+    {
+        var window = PeriodEditing.AddWindow(Prices);
+        Editor.Focus(EnergyEditorState.GetFieldId(window, nameof(window.From)));
+    }
+
+    private void Copy(PeriodDraft period)
+    {
+        if (PeriodEditing.CopyPeriod(Tariff, period) is { } copy)
+        {
+            Editor.Focus(EnergyEditorState.GetFieldId(copy, nameof(copy.FromDay)));
+        }
+    }
+
+    private string? GetDefaultText(decimal? price)
+    {
+        if (!IsPeriod)
+        {
+            return null;
+        }
+
+        // An empty price takes only the price, so a period without times has it also where the rest of the year has another one.
+        return price is null && Prices.Windows.Count == 0 && Tariff.Windows.Count > 0
+            ? "Empty: as in the rest of the year, but all day. The other times of the rest of the year do not apply here."
+            : "Empty: as in the rest of the year.";
+    }
+}

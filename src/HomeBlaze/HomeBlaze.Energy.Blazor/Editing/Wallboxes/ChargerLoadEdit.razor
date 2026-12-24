@@ -1,0 +1,93 @@
+@using HomeBlaze.Abstractions.Devices.Energy
+@using HomeBlaze.Energy.Loads.Setpoints
+@using HomeBlaze.Energy.Allocation.Inputs
+
+<div class="energy-fields" data-testid="energy-wallbox-settings">
+    <PathField Item="Load" Setting="@nameof(Load.ChargerPath)" Label="Wallbox" Help="The one that your car is plugged into." Kind="DeviceValueKind.Charger"
+               Value="@Load.ChargerPath" Changed="@(path => (Load.ChargerPath, Load.IsSuggested) = (path, false))" />
+    @if (Load.IsSuggested)
+    {
+        <SuggestionNote Text="Added for you, because it is your only wallbox." />
+    }
+    <ChoiceField TValue="FlexibleLoadMode" Item="Load" Setting="@nameof(Load.Mode)" Label="How it charges" Help="@($"Default: {LoadText.GetMode(Defaults.Mode)}.")" Choices="GetModes()"
+                 Value="@Load.Mode" Changed="@(mode => Load.Mode = mode)" />
+    @if (Load.Mode is not (FlexibleLoadMode.Normal or FlexibleLoadMode.Fast or FlexibleLoadMode.Off) || HasProblemWithoutSun())
+    {
+        <ChoiceField TValue="WhenNoSurplus" Item="Load" Setting="@nameof(Load.WhenNoSurplus)" Label="Without enough sun" Choices="WithoutSun"
+                     Help="@($"Choose the second one for a car that must be ready also on dark days, or that does not wake up after a pause. Default: {GetText(WithoutSun, Defaults.WhenNoSurplus)}.")"
+                     Value="@Load.WhenNoSurplus" Changed="@(behavior => Load.WhenNoSurplus = behavior)" />
+        <MinimumLevelSettings Load="Load" />
+    }
+    <AdvancedSettings Title="More about this wallbox" TestId="energy-wallbox-advanced">
+        @if (Editor.Draft.Circuits.Count > 0 || Load.UnknownCircuit is not null)
+        {
+            <ChoiceField TValue="CircuitDraft" Item="Load" Setting="@nameof(Load.Circuit)" Label="Shared cable" Choices="GetCircuits()" Value="@Load.Circuit"
+                         Help="The cable that it shares with other wallboxes. Default: none."
+                         Changed="@(circuit => (Load.Circuit, Load.UnknownCircuit) = (circuit, null))" />
+        }
+        <NumberField Item="Load" Setting="@nameof(Load.Allowance)" Label="Help without enough sun" Unit="kW" Factor="1000m" Default="Defaults.Allowance"
+                     Help="A car that charges may take so much from the house battery or the grid before it pauses. More means fewer pauses when clouds pass."
+                     Value="@Load.Allowance" Changed="@(value => Load.Allowance = value ?? Defaults.Allowance)" />
+        <ChoiceField TValue="int" Item="Load" Setting="@nameof(Load.Phases)" Label="Phases that the car uses" Choices="Phases" IsShort="true"
+                     Help="@($"Only needed when the wallbox does not report it. Default: {GetText(Phases, Defaults.Phases)}.")" Value="@Load.Phases" Changed="@(phases => Load.Phases = phases)" />
+        <NumberField Item="Load" Setting="@nameof(Load.MaximumCurrent)" Label="Highest current" Unit="A" Value="@Load.MaximumCurrent"
+                     Help="@($"In each phase, from {CurrentText.GetMinimum(Editor.Values, Load.ChargerPath):0.##} A. {CurrentText.Describe(Load.MaximumCurrent ?? ChargerLoad.DefaultMaximumCurrent, Load.Phases, Editor.Draft.Site.Voltage)} Default: what the wallbox reports, otherwise {ChargerLoad.DefaultMaximumCurrent} A.")"
+                     Changed="@(value => Load.MaximumCurrent = value)" />
+        <DurationInput Item="Load" Setting="@nameof(Load.ReportingDelay)" Label="Delay of its values" Default="Defaults.ReportingDelay"
+                       Help="How long it takes at most until HomeBlaze sees a change at the wallbox." Value="@Load.ReportingDelay"
+                       Changed="@(value => Load.ReportingDelay = value ?? Defaults.ReportingDelay)" />
+        <TextField Item="Load" Setting="@nameof(Load.Name)" Label="Name in the file" Value="@Load.Name" Changed="@(name => Load.Name = name)"
+                   Help="Its results are recorded under this name. With another one, their history starts again." />
+        <div class="energy-wallbox-control">While the energy manager controls it</div>
+        <ChoiceField TValue="WhenDataMissing" Item="Load" Setting="@nameof(Load.WhenDataMissing)" Label="Without values of the meters" Choices="LoadText.WithoutData"
+                     Help="@($"What it does when nobody knows for 3 minutes how much solar power is left over. Default: {GetText(LoadText.WithoutData, Defaults.WhenDataMissing)}.")"
+                     Value="@Load.WhenDataMissing" Changed="@(behavior => Load.WhenDataMissing = behavior)" />
+        <ChoiceField TValue="ExternalChange" Item="Load" Setting="@nameof(Load.ExternalChange)" Label="After a pause by somebody else" Choices="LoadText.AfterPause"
+                     Help="@($"For example in the app of the wallbox. Default: {GetText(LoadText.AfterPause, Defaults.ExternalChange)}.")"
+                     Value="@Load.ExternalChange" Changed="@(behavior => Load.ExternalChange = behavior)" />
+        <SwitchField Setting="@nameof(Load.ReturnToOptimizeOnUnplug)" Label="The next car follows the sun again" Value="@Load.ReturnToOptimizeOnUnplug"
+                     Help="@($"\"{LoadText.GetMode(FlexibleLoadMode.Normal)}\" then only counts until the car is unplugged.")"
+                     Changed="@(returns => Load.ReturnToOptimizeOnUnplug = returns)" />
+        <SwitchField Setting="@nameof(Load.HasOwnTiming)" Label="Other waiting times for this wallbox" Value="@Load.HasOwnTiming"
+                     Changed="@(hasOwnTiming => Load.HasOwnTiming = hasOwnTiming)" />
+        @if (Load.HasOwnTiming)
+        {
+            <TimingFields Timing="Load.Timing" DefaultText="Empty: as for all wallboxes." />
+        }
+    </AdvancedSettings>
+</div>
+
+@code {
+    private static readonly ChargerLoad Defaults = new();
+
+    private static readonly (WhenNoSurplus, string)[] WithoutSun =
+        [(WhenNoSurplus.Off, "Pause until the sun is back"), (WhenNoSurplus.Minimum, "Charge slowly, from the grid if needed")];
+
+    private static readonly (int, string)[] Phases = [(1, "1 phase"), (3, "3 phases")];
+
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The wallbox.</summary>
+    [Parameter, EditorRequired] public ChargerLoadDraft Load { get; set; } = null!;
+
+    // They are also there for a wallbox that does not follow the sun, because they must be correct to be saved.
+    private bool HasProblemWithoutSun() =>
+        Editor.FindProblem(Load, nameof(Load.WhenNoSurplus)) is not null
+        || Editor.FindProblem(Load, nameof(Load.WhenUnknown)) is not null
+        || Editor.Problems.Any(problem => problem.Item is VehicleDraft vehicle && Load.Vehicles.Contains(vehicle));
+
+    private static string GetText<TValue>((TValue Value, string Text)[] choices, TValue value) =>
+        Array.Find(choices, choice => EqualityComparer<TValue>.Default.Equals(choice.Value, value)).Text;
+
+    // Full power is the same as charging at once for a wallbox, so it is only there for a file that has it.
+    private IReadOnlyList<(FlexibleLoadMode, string)> GetModes() =>
+    [
+        (FlexibleLoadMode.Optimize, LoadText.GetMode(FlexibleLoadMode.Optimize)),
+        (FlexibleLoadMode.Normal, LoadText.GetMode(FlexibleLoadMode.Normal)),
+        (FlexibleLoadMode.Off, LoadText.GetMode(FlexibleLoadMode.Off)),
+        .. Load.Mode == FlexibleLoadMode.Fast ? new[] { (FlexibleLoadMode.Fast, LoadText.GetMode(FlexibleLoadMode.Fast)) } : []
+    ];
+
+    private IReadOnlyList<(CircuitDraft, string)> GetCircuits() =>
+        [(null!, "None"), .. Editor.Draft.Circuits.Select(circuit => (circuit, CircuitText.GetName(circuit)))];
+}

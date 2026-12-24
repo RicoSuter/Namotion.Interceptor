@@ -1,0 +1,85 @@
+@using System.Globalization
+@using HomeBlaze.Energy.Tariffs
+@* The hours of one day in the color of their price. Only spans, because it is also a part of a button. *@
+@{
+    var day = DayPrices.Create(Prices, Prices.ImportPrice ?? Tariff.ImportPrice).Single(prices => prices.Days == Day);
+}
+<span class="energy-week-bar" role="img" aria-label="@Describe(day)">
+    @foreach (var span in day.Spans)
+    {
+        <span class="@GetClass(span)" style="@GetStyle(span)" title="@Describe(span)" data-testid="energy-price-span">
+            @* A narrow part has no room for its price, which its title still has. *@
+            @if (span.To - span.From >= TimeSpan.FromHours(4))
+            {
+                <span>@GetText(span)</span>
+            }
+        </span>
+    }
+</span>
+
+@code {
+    /// <summary>The kind of day.</summary>
+    [Parameter, EditorRequired] public TariffDays Day { get; set; }
+
+    /// <summary>The prices of the part of the year.</summary>
+    [Parameter, EditorRequired] public PricesDraft Prices { get; set; } = null!;
+
+    /// <summary>The tariff with the prices.</summary>
+    [Parameter, EditorRequired] public TariffDraft Tariff { get; set; } = null!;
+
+    /// <summary>Whether the hours without a price of their own look different.</summary>
+    [Parameter] public bool MarksNormalPrice { get; set; }
+
+    private string GetClass(PriceSpan span) => span switch
+    {
+        { Windows.Count: > 1 } => "energy-price energy-price-mistake",
+        { ImportPrice: null } => "energy-price energy-price-missing",
+        { Windows.Count: 0 } when MarksNormalPrice => "energy-price energy-price-normal",
+        _ => "energy-price"
+    };
+
+    private static string GetText(PriceSpan span)
+    {
+        if (span.Windows.Count > 1)
+        {
+            return "twice";
+        }
+
+        return span.ImportPrice is { } price ? PriceText.FormatPrice(price) : "?";
+    }
+
+    private string Describe(PriceSpan span)
+    {
+        var time = $"{PriceText.FormatTime(span.From)} to {PriceText.FormatTime(span.To)}";
+        return span switch
+        {
+            { Windows.Count: > 1 } => $"{time}: two prices at the same time",
+            { ImportPrice: null } => $"{time}: no price yet",
+            { Windows.Count: 0 } when MarksNormalPrice => $"{time}: {PriceText.FormatPrice(span.ImportPrice.Value)}, the price at every other time",
+            _ => $"{time}: {PriceText.FormatPrice(span.ImportPrice.Value)}"
+        };
+    }
+
+    private string Describe(DayPrices day) => $"{PriceText.GetDayName(day.Days)}. {string.Join("; ", day.Spans.Select(Describe))}";
+
+    private string GetStyle(PriceSpan span)
+    {
+        var left = span.From / TimeSpan.FromDays(1) * 100;
+        var width = (span.To - span.From) / TimeSpan.FromDays(1) * 100;
+        return string.Create(CultureInfo.InvariantCulture, $"left: {left:0.###}%; width: {width:0.###}%; --energy-price-share: {GetShare(span.ImportPrice):0.#}%");
+    }
+
+    // The same price has the same color in all parts of the year: light for the lowest and dark for the highest one.
+    private double GetShare(decimal? price)
+    {
+        const double lightest = 14;
+        const double darkest = 58;
+        decimal[] prices =
+        [
+            .. Tariff.Periods.Append<PricesDraft>(Tariff).SelectMany(part => part.Windows.Select(window => window.ImportPrice).Append(part.ImportPrice))
+                .OfType<decimal>().Distinct().Order()
+        ];
+        var rank = price is { } value ? Array.IndexOf(prices, value) : 0;
+        return prices.Length < 2 ? (lightest + darkest) / 2 : lightest + (darkest - lightest) * rank / (prices.Length - 1);
+    }
+}

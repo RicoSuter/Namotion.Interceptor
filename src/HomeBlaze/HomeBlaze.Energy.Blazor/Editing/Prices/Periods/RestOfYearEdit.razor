@@ -1,0 +1,49 @@
+@* The days that are in no period. Always there, because the prices of a tariff are required. *@
+@{
+    var parts = YearDays.GetUncovered(Tariff.Periods);
+}
+<PartOfYear Prices="Tariff" Tariff="Tariff" Title="@PriceText.GetRestName(Tariff)" Dates="@DescribeDates(parts)" HasDays="@(parts.Count > 0)" IsCollapsible="@(Tariff.Periods.Count > 0)"
+            TestId="energy-rest-of-year">
+    <Note>
+        @if (Tariff.Periods.Find(period => YearDays.LeavesOutLeapDay(period, Tariff.Periods)) is { } shortened)
+        {
+            <div class="energy-hint energy-part-note" data-testid="energy-leap-day">
+                29 February is only here because the period '@PriceText.GetName(shortened)' ends one day before it.
+                <button type="button" class="energy-link energy-touch" @onclick="@(() => Editor.Edit(() => AddLeapDay(shortened)))" data-testid="energy-add-leap-day">Add it to that period</button>
+            </div>
+        }
+    </Note>
+    <ChildContent>
+        @if (parts.Count == 0)
+        {
+            <div class="energy-switch-help" data-testid="energy-rest-without-days">
+                @(Tariff.Windows.Count > 0 ? "The times in this box do not apply. " : null)Its two prices only apply where a period has none of its own. To add another period, make one of them shorter.
+            </div>
+        }
+        <PricesEdit Prices="Tariff" Tariff="Tariff" />
+    </ChildContent>
+</PartOfYear>
+
+@code {
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The tariff whose own prices apply in the rest of the year.</summary>
+    [Parameter, EditorRequired] public TariffDraft Tariff { get; set; } = null!;
+
+    // The button disappears, so the line gets the focus.
+    private void AddLeapDay(PeriodDraft period)
+    {
+        period.ToDay = 29;
+        Editor.Focus(PartOfYear.GetToggleId(Tariff));
+    }
+
+    private string? DescribeDates(IReadOnlyList<(DateOnly From, DateOnly To)> parts)
+    {
+        if (Tariff.Periods.Count == 0)
+        {
+            return null;
+        }
+
+        return parts.Count > 0 ? PriceText.GetTimes(parts) : "No days, because the periods cover the whole year";
+    }
+}

@@ -1,0 +1,106 @@
+.energy-managers {
+    width: 100%;
+    max-width: 1200px;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.energy-managers th,
+.energy-managers td {
+    padding: 10px 0 10px 16px;
+    text-align: end;
+    vertical-align: baseline;
+}
+
+.energy-managers th:first-child {
+    padding-left: 0;
+    text-align: start;
+}
+
+.energy-managers thead th {
+    vertical-align: bottom;
+}
+
+.energy-managers tr {
+    border-bottom: 1px solid var(--mud-palette-divider);
+}
+
+.energy-managers tbody tr:last-child {
+    border-bottom: 0;
+}
+
+.energy-managers-name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.energy-managers thead th,
+.energy-managers-note,
+.energy-managers-empty,
+.energy-managers-label {
+    font-weight: 400;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-managers-note {
+    margin-inline-start: 6px;
+}
+
+/* The cost. */
+.energy-managers td:nth-child(2):not(.energy-managers-empty) {
+    font-weight: 600;
+}
+
+/* As on pages of text: the primary color is too dark for text on cards in the dark mode. */
+.energy-managers-link {
+    color: var(--mud-palette-primary);
+}
+
+.homeblaze-dark-mode .energy-managers-link {
+    color: var(--mud-palette-primary-lighten);
+}
+
+@media (min-width: 960px) {
+    .energy-managers-label {
+        display: none;
+    }
+}
+
+@media (max-width: 959.98px) {
+    .energy-managers,
+    .energy-managers tbody {
+        display: block;
+    }
+
+    /* Out of sight, but still read by screen readers as the headers of the cells. */
+    .energy-managers thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .energy-managers tbody tr {
+        display: grid;
+        gap: 4px;
+        padding: 12px 0;
+    }
+
+    .energy-managers tbody th,
+    .energy-managers tbody td {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 0;
+    }
+
+    .energy-managers tbody th {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 0;
+        font-size: 1rem;
+    }
+}

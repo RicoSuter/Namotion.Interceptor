@@ -1,0 +1,7 @@
+.energy-figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 16px 32px;
+    align-items: start;
+    max-width: 960px;
+}

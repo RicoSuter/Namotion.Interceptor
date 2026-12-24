@@ -1,0 +1,100 @@
+@using HomeBlaze.Energy.Tariffs
+@* One line with the name, the dates and the prices of a part of the year. It opens to edit the part. *@
+@{
+    var id = $"{Prices.Id}-part";
+    var isOpen = !IsCollapsible || Prices.IsOpen;
+    var problem = Editor.FindProblem(Prices);
+    var days = DayPrices.Create(Prices, Prices.ImportPrice ?? Tariff.ImportPrice);
+}
+<div class="@($"energy-part{(Remove is null ? null : " energy-part-removable")}{(isOpen ? " energy-part-open" : null)}")" data-testid="@TestId">
+    <h3 class="energy-part-heading">
+        @if (IsCollapsible)
+        {
+            <button type="button" class="energy-part-line energy-part-toggle" id="@GetToggleId(Prices)" aria-expanded="@(isOpen ? "true" : "false")" aria-controls="@($"{id}-content")" aria-labelledby="@($"{id}-title")"
+                    aria-describedby="@(isOpen || !HasDays ? null : $"{id}-prices")" @onclick="@(() => Prices.IsOpen = !Prices.IsOpen)" data-testid="energy-part-toggle">
+                @RenderTitle(id, problem)
+                @if (!isOpen && HasDays)
+                {
+                    <span class="energy-part-prices" id="@($"{id}-prices")" data-testid="energy-part-prices">
+                        <PriceBar Day="TariffDays.Weekday" Prices="Prices" Tariff="Tariff" />
+                        @if (PriceText.GetOtherDays(days) is { } otherDays)
+                        {
+                            <span class="energy-part-detail" data-testid="energy-part-other-days">Mon to Fri, @otherDays</span>
+                        }
+                    </span>
+                }
+                @* As wide and high with every word, so that nothing moves when an edit of another part gives this one a problem. *@
+                @if (isOpen || problem is null)
+                {
+                    <span class="energy-part-action" aria-hidden="true" data-testid="energy-part-action">@(isOpen ? "Close" : "Edit")</span>
+                }
+                else
+                {
+                    <span class="@(problem.IsMissing ? "energy-part-action energy-part-incomplete" : "energy-part-action energy-part-mistake")" aria-hidden="true" data-testid="energy-part-action">
+                        <MudIcon Icon="@(problem.IsMissing ? Icons.Material.Outlined.Circle : Icons.Material.Filled.Error)" Size="Size.Small" />@(problem.IsMissing ? "Fill in" : "Correct")
+                    </span>
+                }
+            </button>
+        }
+        else
+        {
+            <span class="energy-part-line">@RenderTitle(id, problem)</span>
+        }
+    </h3>
+    @Note
+    <div class="energy-fields energy-part-content" id="@($"{id}-content")" hidden="@(!isOpen)" data-testid="energy-part-content">@ChildContent</div>
+    @if (Remove is not null)
+    {
+        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Class="energy-part-remove energy-touch" aria-label="@($"Remove {Title}")" OnClick="Remove"
+                       data-testid="energy-remove" />
+    }
+</div>
+
+@code {
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The prices of a period, or those of the tariff for the rest of the year.</summary>
+    [Parameter, EditorRequired] public PricesDraft Prices { get; set; } = null!;
+
+    /// <summary>The tariff with the prices.</summary>
+    [Parameter, EditorRequired] public TariffDraft Tariff { get; set; } = null!;
+
+    /// <summary>The name.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = null!;
+
+    /// <summary>The dates, or null when they are the name.</summary>
+    [Parameter] public string? Dates { get; set; }
+
+    /// <summary>Whether any day has the prices. Otherwise the line does not show them.</summary>
+    [Parameter] public bool HasDays { get; set; } = true;
+
+    /// <summary>Whether the part can be closed. It is always open otherwise.</summary>
+    [Parameter] public bool IsCollapsible { get; set; } = true;
+
+    /// <summary>Removes the part from the draft, or null for one that is always there.</summary>
+    [Parameter] public Action? Remove { get; set; }
+
+    /// <summary>What is said below the line, also while the part is closed.</summary>
+    [Parameter] public RenderFragment? Note { get; set; }
+
+    /// <summary>The test id.</summary>
+    [Parameter] public string? TestId { get; set; }
+
+    /// <summary>The settings.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The id of the line that opens a part of the year.</summary>
+    internal static string GetToggleId(PricesDraft prices) => $"{prices.Id}-part-toggle";
+
+    private RenderFragment RenderTitle(string id, DraftProblem? problem) => @<span class="energy-part-title" id="@($"{id}-title")">
+        <span class="energy-part-name">@Title</span>
+        @if (Dates is not null)
+        {
+            <span class="energy-part-detail" data-testid="energy-part-dates">@Dates</span>
+        }
+        @if (problem is not null)
+        {
+            <span class="energy-visually-hidden">, @(problem.IsMissing ? "something is still needed" : "has a mistake")</span>
+        }
+    </span>;
+}

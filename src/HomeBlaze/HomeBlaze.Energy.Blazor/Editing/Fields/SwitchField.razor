@@ -1,0 +1,27 @@
+<div class="energy-switch">
+    <MudSwitch T="bool" Value="@Value" ValueChanged="@((bool value) => Editor.Edit(() => Changed?.Invoke(value)))" Color="Color.Primary" Label="@Label"
+               Class="energy-touch" data-testid="@($"energy-field-{Setting}")" />
+    @if (Help is not null)
+    {
+        <div class="energy-switch-help">@Help</div>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <inheritdoc cref="SettingField.Setting" />
+    [Parameter, EditorRequired] public string Setting { get; set; } = null!;
+
+    /// <inheritdoc cref="SettingField.Label" />
+    [Parameter, EditorRequired] public string Label { get; set; } = null!;
+
+    /// <inheritdoc cref="SettingField.Help" />
+    [Parameter] public string? Help { get; set; }
+
+    /// <summary>Whether it is on.</summary>
+    [Parameter] public bool Value { get; set; }
+
+    /// <summary>Takes what the owner has chosen. The dialog renders again by itself.</summary>
+    [Parameter] public Action<bool>? Changed { get; set; }
+}

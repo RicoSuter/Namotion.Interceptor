@@ -1,0 +1,97 @@
+.energy-tabs {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.energy-tabs > ::deep .mud-tabs {
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+/* A container, so that the content knows how much of it is visible at once. */
+.energy-tabs > ::deep .mud-tabs > .mud-tabs-panels {
+    container: energy-panels / size;
+    flex: 1 1 0;
+    overflow-y: auto;
+}
+
+@media (max-width: 599.98px), (max-height: 649.98px) {
+    .energy-tabs {
+        --energy-app-bar-height: var(--mud-appbar-height);
+
+        /* Below the app bar and the tab bar. */
+        --energy-sticky-top: calc(var(--energy-app-bar-height) + 48px);
+
+        flex: 0 0 auto;
+        scroll-margin-top: var(--energy-app-bar-height);
+    }
+
+    .energy-tabs > ::deep .mud-tabs {
+        flex: 0 0 auto;
+    }
+
+    .energy-tabs > ::deep .mud-tabs > .mud-tabs-tabbar {
+        position: sticky;
+        top: var(--energy-app-bar-height);
+        z-index: 3;
+    }
+
+    .energy-tabs > ::deep .mud-tabs > .mud-tabs-panels {
+        container-type: inline-size;
+        overflow: visible;
+    }
+}
+
+/* On a phone the app bar of MudBlazor is lower. */
+@media (max-width: 599.98px) {
+    .energy-tabs {
+        --energy-app-bar-height: calc(var(--mud-appbar-height) * 7 / 8);
+    }
+}
+
+@media (max-width: 599.98px) and (orientation: landscape) {
+    .energy-tabs {
+        --energy-app-bar-height: calc(var(--mud-appbar-height) * 3 / 4);
+    }
+}
+
+.energy-tab {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+    padding-bottom: 24px;
+}
+
+@media (min-width: 600px) {
+    .energy-tab {
+        /* Keeps the scroll bar clear of the content. */
+        padding-inline: 4px 16px;
+    }
+}
+
+/* Two columns where both have enough room, so that nothing is wider than one can read. */
+@container energy-panels (min-width: 1200px) {
+    .energy-tab-overview {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 40px 64px;
+        align-items: start;
+    }
+}
+
+@container energy-panels (min-width: 1400px) {
+    .energy-tab-check {
+        display: grid;
+        grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+        gap: 40px 64px;
+        align-items: start;
+    }
+}
+
+.energy-tab-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}

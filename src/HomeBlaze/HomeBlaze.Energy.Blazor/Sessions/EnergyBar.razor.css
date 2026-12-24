@@ -1,0 +1,56 @@
+.energy-bar-track {
+    display: flex;
+    gap: 2px;
+    height: 12px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--mud-palette-action-default-hover);
+}
+
+.energy-bar {
+    height: 100%;
+    min-width: 2px;
+}
+
+.energy-bar-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.energy-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin-top: 6px;
+    font-size: 0.8125rem;
+    line-height: 20px;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-legend-entry {
+    white-space: nowrap;
+}
+
+.energy-legend-swatch {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    border-radius: 2px;
+}
+
+.energy-source-sun {
+    background: var(--energy-sun);
+}
+
+.energy-source-battery {
+    background: var(--energy-battery);
+}
+
+.energy-source-grid {
+    background: var(--energy-grid);
+}

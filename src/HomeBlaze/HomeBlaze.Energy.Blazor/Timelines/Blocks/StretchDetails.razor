@@ -1,0 +1,60 @@
+<div class="energy-details" data-testid="energy-details">
+    <div class="energy-details-header">
+        <div>
+            <div class="energy-details-title">@Text.GetName(Stretch.LoadId), @Text.DescribeTime(Stretch)</div>
+            <div class="energy-details-subtitle">@Title</div>
+        </div>
+        <MudIconButton Icon="@Icons.Material.Filled.Close" aria-label="Close the details" Style="width: 44px; height: 44px; margin: -8px -8px 0 0;" OnClick="Closed"
+                       data-testid="energy-details-close" />
+    </div>
+    <div class="energy-details-state">
+        @TimelineText.Describe(Stretch)@(Stretch.Kind == StretchKind.Charging ? $", {Text.DescribeAmount(Stretch)}" : null)
+    </div>
+    @if (Stretch.Kind == StretchKind.Charging)
+    {
+        <EnergyBar Energy="Stretch.Energy" FullEnergy="Stretch.Energy.Total" />
+    }
+    @if (TimelineText.DescribeLevel(Stretch) is { } level)
+    {
+        <div class="energy-details-reason" data-testid="energy-details-level">@level</div>
+    }
+    @if (Text.DescribeReason(Stretch) is { } reason)
+    {
+        <div class="energy-details-reason" data-testid="energy-details-reason">@reason</div>
+    }
+    @if (TimelineText.DescribePauses(Stretch) is { } pauses)
+    {
+        <div class="energy-details-reason">@pauses</div>
+    }
+    @if (Parts.Count > 1)
+    {
+        @* It scrolls on an unsteady day, so the keyboard has to reach it. *@
+        <ul class="energy-details-parts" role="list" tabindex="0" aria-label="In detail" data-testid="energy-details-parts">
+            @foreach (var part in Parts)
+            {
+                <li @key="part.From">@Text.DescribePart(part)</li>
+            }
+        </ul>
+    }
+    @if (Stretch is { Kind: StretchKind.Charging } and ({ BeganBefore: true } or { ContinuesAfter: true }))
+    {
+        <div class="energy-details-reason">Energy and cost are only those of this day.</div>
+    }
+</div>
+
+@code {
+    /// <summary>The stretch.</summary>
+    [Parameter, EditorRequired] public TimelineStretch Stretch { get; set; } = null!;
+
+    /// <summary>What happened in this stretch and shortly before and after it, see <see cref="BlockParts"/>. A single part says nothing more.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<TimelineStretch> Parts { get; set; } = null!;
+
+    /// <summary>What its timeline shows.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = null!;
+
+    /// <summary>The texts.</summary>
+    [Parameter, EditorRequired] public TimelineText Text { get; set; } = null!;
+
+    /// <summary>Raised when the details should disappear.</summary>
+    [Parameter, EditorRequired] public EventCallback Closed { get; set; }
+}

@@ -1,0 +1,35 @@
+.energy-figure-label {
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-figure-value {
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.energy-figure-main .energy-figure-value {
+    font-size: 2.25rem;
+    line-height: 1.2;
+}
+
+.energy-figure-doubtful {
+    font-weight: 400;
+    color: var(--mud-palette-text-secondary);
+}
+
+@media (max-width: 599.98px) {
+    .energy-figure-main {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (min-width: 600px) {
+    .energy-figure-value {
+        font-size: 2rem;
+        line-height: calc(2.25rem * 1.2);
+    }
+}

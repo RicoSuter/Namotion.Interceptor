@@ -1,0 +1,19 @@
+@inherits TrackedComponentBase
+
+@GetText()
+
+@code {
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The wallbox at which the car charges.</summary>
+    [Parameter, EditorRequired] public ChargerLoadDraft Load { get; set; } = null!;
+
+    /// <summary>The car whose present level is shown.</summary>
+    [Parameter, EditorRequired] public VehicleDraft Vehicle { get; set; } = null!;
+
+    // Only the saved settings have an estimate, and only while the car is plugged in. Otherwise the last level of the car has to do.
+    private string GetText() => Editor.Manager.Loads.GetValueOrDefault(Load.Name) is ChargerLoad { VehicleStatus: { } status } saved
+        && saved.Vehicles.GetValueOrDefault(status.Name)?.VehiclePath == Vehicle.VehiclePath
+            ? CarLevelText.DescribeFully(status, Editor.Values.Now)
+            : CarLevelText.DescribeReading(Editor.Values.ReadCar(Vehicle.VehiclePath), Editor.Values.Now);
+}

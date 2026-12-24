@@ -1,0 +1,126 @@
+@inherits TrackedComponentBase
+@inject ITimeZoneDisplay TimeZone
+@inject NavigationManager Navigation
+
+@if (Manager.Comparison is { } results)
+{
+    var summary = SavingSummary.Create(results, CurrencyText.Get(Manager));
+    var period = EnergyFormat.Days(summary.CoveredDays);
+    var hasBattery = HouseBattery.Exists(Manager);
+    var isEarning = summary.CostWithoutManager < 0m || summary.CostWithManager < 0m;
+    // Bars cannot show a cost below zero.
+    var fullCost = isEarning ? null : (decimal?)Math.Max(summary.CostWithoutManager, summary.CostWithManager);
+    var isDoubtful = ReliabilityCheck.Create(results, hasBattery).IsDoubtful;
+    @if (isDoubtful)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-4" data-testid="energy-saving-doubtful">
+            Do not rely on these numbers yet: the simulation does not fit your meters. What to do is in the tab
+            <a class="energy-savings-link" href="@PageAddress.GetTab(Navigation, PageTab.Check)" data-testid="energy-saving-check">Check</a>.
+        </MudAlert>
+    }
+    <FigureRow>
+        <Figure Label="@($"In {period} you {(summary.IsReal ? "have" : "would have")} {(summary.Kind == SavingKind.CostsMore ? "paid more" : "saved")}")"
+                Value="@(summary.Kind == SavingKind.AboutZero ? "About zero" : Money(Math.Abs(summary.Saving)))" TestId="energy-saving" IsMain="true" IsDoubtful="isDoubtful">
+            @if (summary is { Kind: not SavingKind.AboutZero, SavingPerDay: { } perDay })
+            {
+                <text>About @Money(Math.Abs(perDay)) per day on average</text>
+            }
+            else if (summary.Kind == SavingKind.AboutZero)
+            {
+                <text>Less than 1% of the cost, so it makes no difference</text>
+            }
+        </Figure>
+        <CarFigures Results="results" IsDoubtful="isDoubtful" HasLink="true" />
+    </FigureRow>
+
+    <h3 class="energy-costs-heading">Electricity for the whole house, @period</h3>
+    @CostRow("Without the energy manager", summary.CostWithoutManager, fullCost, "energy-cost-bar-without", "energy-cost-without")
+    @CostRow(VariantText.WithManager, summary.CostWithManager, fullCost, "energy-cost-bar-with", "energy-cost-with")
+    @if (isEarning)
+    {
+        <p class="energy-savings-note">A cost below zero means that you @(summary.IsReal ? "have" : "would have") earned money.</p>
+    }
+    @if (DescribeNote(results, summary) is { Length: > 0 } note)
+    {
+        <p class="energy-savings-note" data-testid="energy-saving-changes">@note</p>
+    }
+    @if (summary.HasFewDays)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mt-4" data-testid="energy-saving-hint">
+            This says little yet, after @period. Come back after some weeks.
+        </MudAlert>
+    }
+
+    <details class="energy-details" data-testid="energy-saving-details">
+        <summary>How is this calculated?</summary>
+        <p>
+            The recorded days from @EnergyTime.FormatDay(TimeZone, results.CoveredFrom ?? results.From) to @EnergyTime.FormatDay(TimeZone, results.To) are simulated
+            twice: once with cars that charge at once, and once with the energy manager.@(summary.ControlledDays > 0m ? " While it really controlled your cars, they charge in the second one as they really did." : null) Its cost also contains what is missing in
+            @(hasBattery ? "the house battery and in the cars" : "the cars") in the end, because this energy has to be bought some other time.
+        </p>
+        <table class="energy-table">
+            <tbody>
+                @Row("Electricity bought, less what was sold", summary.BoughtWithManager)
+                @if (summary.BatteryCost != 0m)
+                {
+                    @Row(summary.BatteryCost > 0m ? "Less energy left in the house battery" : "More energy left in the house battery", summary.BatteryCost)
+                }
+                @Row(DescribeMissingEnergy(results.MissingEnergy), summary.MissingEnergyCost)
+                @Row("Cost with the energy manager", summary.CostWithManager, isTotal: true)
+                @Row("Cost without the energy manager", summary.CostWithoutManager)
+                @Row("Saving", summary.Saving, isTotal: true)
+            </tbody>
+        </table>
+    </details>
+}
+
+@code {
+    /// <summary>The energy manager whose saving is shown.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    private string Money(decimal amount) => EnergyFormat.Money(amount, CurrencyText.Get(Manager));
+
+    // Nearly always true in the first months or in the evening, so it is no warning. Few days have their own box.
+    private static string DescribeNote(SimulationComparison results, SavingSummary summary) => string.Join(
+        ' ',
+        new[]
+        {
+            DescribeControl(summary),
+            results.IsPreliminary ? "This can still change, because a car is plugged in." : null,
+            summary is { HasOneSeason: true, HasFewDays: false } ? "All days are from the same season, in others the result will be different." : null
+        }.Where(text => text is not null));
+
+    private static string? DescribeControl(SavingSummary summary) => summary is { ControlledDays: > 0m, IsReal: false }
+        ? $"The energy manager really controlled your cars in {EnergyFormat.Days(summary.ControlledDays)} of it, the rest is simulated."
+        : null;
+
+    private static string DescribeMissingEnergy(decimal missingEnergy)
+    {
+        // Not 0 next to an amount.
+        var energy = Math.Abs(missingEnergy) is > 0m and < EnergyFormat.SmallestEnergy
+            ? $"less than {EnergyFormat.Energy(2 * EnergyFormat.SmallestEnergy)}"
+            : EnergyFormat.Energy(Math.Abs(missingEnergy));
+        return missingEnergy < 0m ? $"More energy in the cars ({energy})" : $"Energy that the cars did not get ({energy})";
+    }
+
+    private RenderFragment CostRow(string label, decimal cost, decimal? fullCost, string barClass, string testId) => @<div class="energy-cost">
+        <div class="energy-cost-text">
+            <span>@label</span>
+            <span class="energy-cost-amount" data-testid="@testId">@Money(cost)</span>
+        </div>
+        @if (fullCost > 0m)
+        {
+            <div class="energy-cost-track" aria-hidden="true">
+                <div class="energy-cost-bar @barClass" style="@GetBarStyle(cost / fullCost.Value)"></div>
+            </div>
+        }
+    </div>;
+
+    private RenderFragment Row(string label, decimal amount, bool isTotal = false) => @<tr class="@(isTotal ? "energy-table-total" : null)">
+        <th scope="row">@label</th>
+        <td>@Money(amount)</td>
+    </tr>;
+
+    private static string GetBarStyle(decimal share) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"width: {share * 100m:0.#}%;");
+}

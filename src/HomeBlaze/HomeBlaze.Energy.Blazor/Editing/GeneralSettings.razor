@@ -1,0 +1,23 @@
+@using System.Globalization
+
+<div class="energy-fields">
+    <TextField Item="Draft" Setting="@nameof(Draft.Title)" Label="Title" Placeholder="@EnergyManager.DefaultTitle" Help="@($"The name that HomeBlaze shows. Default: {EnergyManager.DefaultTitle}.")"
+               Value="@Draft.Title" Changed="@(title => Draft.Title = title)" />
+    <PickerField TValue="DateOnly" Item="Draft" Setting="@nameof(Draft.SimulationStart)" Label="First day that counts" InputType="InputType.Date"
+                 Help="@($"The results start with this day, or with the first recorded one. Default: the day {EnergyManager.DefaultSimulatedDays} days ago.")"
+                 UnreadableText="This is no whole date. Enter day, month and year, or remove all of them." Format="FormatDate" Parse="ParseDate"
+                 Value="@Draft.SimulationStart" Changed="@(date => Draft.SimulationStart = date)" />
+</div>
+
+@code {
+    // What the browser gives and takes for a date, whatever it shows.
+    private const string DateFormat = "yyyy-MM-dd";
+
+    /// <summary>The draft. A part that gets nothing of it would not render again after an edit.</summary>
+    [Parameter, EditorRequired] public EnergyManagerDraft Draft { get; set; } = null!;
+
+    private static string FormatDate(DateOnly date) => date.ToString(DateFormat, CultureInfo.InvariantCulture);
+
+    private static DateOnly? ParseDate(string text) =>
+        DateOnly.TryParseExact(text, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+}

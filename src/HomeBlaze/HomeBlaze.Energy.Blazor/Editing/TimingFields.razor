@@ -1,0 +1,31 @@
+@using HomeBlaze.Energy.Configuration
+
+<div class="energy-columns" data-testid="energy-timing">
+    <DurationInput Item="Timing" Setting="@nameof(Timing.StartDelay)" Label="Wait before the start" Default="@GetDefault(TimingConfiguration.DefaultStartDelay)"
+                   DefaultText="@DefaultText" Help="There must be enough sun for so long before the car starts."
+                   Value="@Timing.StartDelay" Changed="@(value => Timing.StartDelay = value)" />
+    <DurationInput Item="Timing" Setting="@nameof(Timing.StopDelay)" Label="Wait before a pause" Default="@GetDefault(TimingConfiguration.DefaultStopDelay)"
+                   DefaultText="@DefaultText"
+                   Help="There must be too little sun for so long before the car pauses. Meanwhile the house battery or the grid helps."
+                   Value="@Timing.StopDelay" Changed="@(value => Timing.StopDelay = value)" />
+    <DurationInput Item="Timing" Setting="@nameof(Timing.MinimumOnTime)" Label="Charge at least" Default="@GetDefault(TimingConfiguration.DefaultMinimumOnTime)"
+                   DefaultText="@DefaultText" Help="A car that has started charges at least for so long."
+                   Value="@Timing.MinimumOnTime" Changed="@(value => Timing.MinimumOnTime = value)" />
+    <DurationInput Item="Timing" Setting="@nameof(Timing.MinimumOffTime)" Label="Pause at least" Default="@GetDefault(TimingConfiguration.DefaultMinimumOffTime)"
+                   DefaultText="@DefaultText" Help="A car that has paused waits at least for so long."
+                   Value="@Timing.MinimumOffTime" Changed="@(value => Timing.MinimumOffTime = value)" />
+    <DurationInput Item="Timing" Setting="@nameof(Timing.ChangeInterval)" Label="Keep the power at least" Default="@GetDefault(TimingConfiguration.DefaultChangeInterval)"
+                   DefaultText="@DefaultText" Help="The charging power stays the same at least for so long."
+                   Value="@Timing.ChangeInterval" Changed="@(value => Timing.ChangeInterval = value)" />
+</div>
+
+@code {
+    /// <summary>The waiting times.</summary>
+    [Parameter, EditorRequired] public TimingDraft Timing { get; set; } = null!;
+
+    /// <summary>What an empty field means, or null when it means the default of the energy manager.</summary>
+    [Parameter] public string? DefaultText { get; set; }
+
+    // An empty field of a wallbox means what applies to all of them, which is not shown as if it were a default.
+    private TimeSpan? GetDefault(TimeSpan value) => DefaultText is null ? value : null;
+}

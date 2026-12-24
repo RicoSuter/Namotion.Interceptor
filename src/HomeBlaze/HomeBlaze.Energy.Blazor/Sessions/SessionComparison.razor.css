@@ -1,0 +1,111 @@
+.energy-session-costs {
+    max-width: 70ch;
+    margin: 20px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-sessions-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    min-height: 44px;
+    margin: 32px 0 12px;
+}
+
+.energy-sessions-heading {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.energy-sessions {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
+}
+
+.energy-sessions thead th {
+    position: sticky;
+    top: var(--energy-sticky-top, 0px);
+    z-index: 2;
+    padding: 8px 32px 8px 0;
+    border-bottom: 1px solid var(--mud-palette-divider);
+    background: var(--mud-palette-background);
+    font-weight: 600;
+    text-align: start;
+    vertical-align: bottom;
+}
+
+.energy-sessions .energy-sessions-charge {
+    width: 264px;
+    padding-right: 12px;
+}
+
+.energy-sessions .energy-sessions-saved {
+    width: 104px;
+    padding-right: 8px;
+    text-align: end;
+}
+
+.energy-sessions .energy-sessions-day {
+    width: 32px;
+    padding-right: 0;
+}
+
+.energy-sessions-legend {
+    display: none;
+}
+
+.energy-sessions-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@media (max-width: 959.98px) {
+    .energy-sessions {
+        font-size: 0.8125rem;
+    }
+
+    .energy-sessions thead th {
+        padding-right: 16px;
+    }
+
+    .energy-sessions .energy-sessions-charge {
+        width: 172px;
+        padding-right: 4px;
+    }
+
+    .energy-sessions .energy-sessions-saved {
+        width: 80px;
+    }
+}
+
+@media (max-width: 599.98px) {
+    .energy-sessions {
+        font-size: 0.875rem;
+    }
+
+    .energy-sessions-legend,
+    .energy-sessions,
+    .energy-sessions tbody {
+        display: block;
+    }
+
+    /* Out of sight, but still read by screen readers as the headers of the cells. */
+    .energy-sessions thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+}

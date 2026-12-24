@@ -1,0 +1,102 @@
+@using global::HomeBlaze.Energy.Blazor.Timelines.Blocks
+@inherits TrackedComponentBase
+@inject ITimeZoneDisplay TimeZone
+
+@{
+    var timeline = DayTimelineBuilder.Create(Results, Index, _hiddenLoadIds);
+    var names = LoadNames.Get(Manager);
+    var text = new TimelineText(TimeZone, names, CurrencyText.Get(Manager), HouseBattery.Exists(Manager), Results.AverageImportPrice);
+}
+<div class="energy-timelines" data-testid="energy-timelines">
+    <div class="energy-timelines-toolbar">
+        @ChildContent
+        @if (!timeline.LoadIds.IsEmpty)
+        {
+            @if (text.DescribeSaving(timeline) is { } saving)
+            {
+                <div class="energy-timelines-saving" data-testid="energy-day-saving">@saving</div>
+            }
+            <div class="energy-timelines-row">
+                @if (timeline.LoadIds.Length > 1)
+                {
+                    <div class="energy-load-filter" role="group" aria-label="Shown wallboxes">
+                        @foreach (var loadId in timeline.LoadIds)
+                        {
+                            <button type="button" aria-pressed="@(timeline.ShownLoadIds.Contains(loadId) ? "true" : "false")" @onclick="() => Toggle(loadId, timeline)" data-testid="energy-load-filter">
+                                <MudIcon Icon="@(timeline.ShownLoadIds.Contains(loadId) ? Icons.Material.Filled.Check : Icons.Material.Outlined.VisibilityOff)" Size="Size.Small" />
+                                <span>@text.GetName(loadId)</span>
+                            </button>
+                        }
+                    </div>
+                }
+                <div class="energy-timelines-legend"><SourceLegend Title="Largest source" HasBattery="text.HasBattery" /></div>
+            </div>
+        }
+    </div>
+    @if (timeline.LoadIds.IsEmpty)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="energy-timelines-empty">@DescribeEmpty(timeline)</MudText>
+    }
+    else
+    {
+        <TimelineView Timeline="timeline" Text="text" Date="Results.DayProfiles[Index].Date" Followed="Followed" />
+        @foreach (var change in timeline.Right.Switches)
+        {
+            <p class="energy-timelines-note" data-testid="energy-timelines-switch">@text.DescribeSwitch(change)</p>
+        }
+        @if (Results.Days.FirstOrDefault(day => day.Date == Results.DayProfiles[Index].Date) is { OtherActiveShare: > 0m })
+        {
+            <p class="energy-timelines-note" data-testid="energy-timelines-other">Another energy manager controlled a wallbox on this day, so the left side is not what happens without one.</p>
+        }
+    }
+    @if (timeline.IsRecorded)
+    {
+        @foreach (var (from, to) in timeline.Gaps)
+        {
+            <p class="energy-timelines-note" data-testid="energy-timelines-gap">Nothing was recorded from @text.FormatTime(from) to @text.FormatTime(to)@(timeline.LoadIds.IsEmpty ? null : ", so this time is missing on both sides").</p>
+        }
+    }
+</div>
+
+@code {
+    private readonly HashSet<string> _hiddenLoadIds = new(StringComparer.Ordinal);
+
+    /// <summary>The energy manager whose day is shown.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    /// <summary>The results with the day.</summary>
+    [Parameter, EditorRequired] public SimulationComparison Results { get; set; } = null!;
+
+    /// <summary>The index of the day in <see cref="SimulationComparison.DayProfiles"/>.</summary>
+    [Parameter, EditorRequired] public int Index { get; set; }
+
+    /// <summary>A charge that was followed to this day, whose block is selected, or null.</summary>
+    [Parameter] public SessionResult? Followed { get; set; }
+
+    /// <summary>The controls that choose the day, shown above the timelines.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    // Without any charger there is nothing to see, so hiding the last one shows the others again. What is shown decides and not what was hidden,
+    // because a day on which only hidden chargers had a car shows them.
+    private void Toggle(string loadId, DayTimeline timeline)
+    {
+        var isShown = timeline.ShownLoadIds.Contains(loadId);
+        var isLast = isShown && timeline.ShownLoadIds.Length == 1;
+        _hiddenLoadIds.ExceptWith(isLast ? timeline.LoadIds : timeline.ShownLoadIds);
+        if (isShown)
+        {
+            _hiddenLoadIds.Add(loadId);
+        }
+        else
+        {
+            _hiddenLoadIds.Remove(loadId);
+        }
+    }
+
+    private static string DescribeEmpty(DayTimeline timeline) => timeline switch
+    {
+        { IsRecorded: false } => "Nothing was recorded on this day.",
+        { Gaps.IsEmpty: false } => "No car was plugged in while values were recorded.",
+        _ => "No car was plugged in on this day."
+    };
+}

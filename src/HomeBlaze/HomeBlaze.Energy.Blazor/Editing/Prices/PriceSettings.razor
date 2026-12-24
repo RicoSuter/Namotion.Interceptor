@@ -1,0 +1,50 @@
+@{
+    var tariff = Draft.Tariff;
+}
+<div class="energy-groups">
+    <div>
+        <TextField Item="tariff" Setting="@nameof(tariff.Currency)" Label="Currency" IsShort="true" Placeholder="@CurrencyText.Detected" Value="@tariff.Currency"
+                   Help="@($"Its three letters, such as EUR, CHF or USD.{(CurrencyText.Detected is { } detected ? $" Empty: {detected}, from the language of the computer." : null)}")"
+                   Hint="@(string.IsNullOrWhiteSpace(tariff.Currency) && CurrencyText.Detected is null ? "Please enter it. Without it, amounts are shown as plain numbers." : null)"
+                   Changed="@(currency => (tariff.Currency, tariff.IsCurrencySuggested) = (currency.Trim(), false))" />
+        @if (tariff.IsCurrencySuggested)
+        {
+            <SuggestionNote Text="Chosen for you from the language of the computer. Please check it." />
+        }
+    </div>
+    <div>
+        @foreach (var period in tariff.Periods)
+        {
+            <PeriodEdit @key="period" Period="period" Tariff="tariff" />
+        }
+        <RestOfYearEdit Tariff="tariff" />
+        @if (YearDays.FindFree(tariff.Periods, previous: null) is not null)
+        {
+            <MudButton id="@AddButtonId" StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Class="energy-touch" OnClick="@(() => Editor.Edit(AddPeriod))"
+                       data-testid="energy-add-period">@(tariff.Periods.Count == 0 ? "Add a part of the year with other prices, such as the winter" : "Add another period")</MudButton>
+            <div class="energy-switch-help">It starts with the prices and times of the @PriceText.GetRestName(tariff).ToLowerInvariant().@(tariff.Windows.Count > 0 ? " Remove the times for one price all day." : "")</div>
+        }
+    </div>
+    @if (tariff.Holidays.Count > 0 || tariff.Windows.Count > 0 || tariff.Periods.Exists(period => period.Windows.Count > 0))
+    {
+        <HolidayEdit Tariff="tariff" />
+    }
+</div>
+
+@code {
+    /// <summary>The id of the button that adds a period.</summary>
+    internal const string AddButtonId = "energy-add-period-button";
+
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The draft. A part that gets nothing of it would not render again after an edit.</summary>
+    [Parameter, EditorRequired] public EnergyManagerDraft Draft { get; set; } = null!;
+
+    private void AddPeriod()
+    {
+        if (PeriodEditing.AddPeriod(Draft.Tariff) is { } period)
+        {
+            Editor.Focus(EnergyEditorState.GetFieldId(period, nameof(period.FromDay)));
+        }
+    }
+}

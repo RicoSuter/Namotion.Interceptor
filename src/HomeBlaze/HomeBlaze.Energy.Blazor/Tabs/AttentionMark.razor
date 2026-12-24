@@ -1,0 +1,9 @@
+@if (Manager.Comparison is { } results && ReliabilityCheck.Create(results, HouseBattery.Exists(Manager)).IsDoubtful)
+{
+    <span class="energy-attention" data-testid="energy-attention"><span class="energy-attention-text">, needs attention</span></span>
+}
+
+@code {
+    /// <summary>The energy manager. The mark is only shown while its results are doubtful.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+}

@@ -1,0 +1,28 @@
+.energy-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    font-size: 0.8125rem;
+    line-height: 20px;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-legend-swatch {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    border-radius: 2px;
+}
+
+.energy-legend-sun {
+    background: var(--energy-sun);
+}
+
+.energy-legend-battery {
+    background: var(--energy-battery);
+}
+
+.energy-legend-grid {
+    background: var(--energy-grid);
+}

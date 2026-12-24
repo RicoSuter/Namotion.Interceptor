@@ -1,0 +1,50 @@
+@inject IDialogService DialogService
+
+@{
+    var loads = Draft.Loads;
+    var groups = LoadRanking.GetGroups(loads);
+    var titles = LoadText.GetGroupTitles(groups);
+    var missing = Editor.FindProblem(Draft, nameof(Draft.Loads));
+}
+@if (loads.Count > 1)
+{
+    <MudText Typo="Typo.body2" Class="mb-3">The arrows say which car gets the sun first.</MudText>
+}
+@* One list without elements for the groups, so that a wallbox which moves keeps its place in the page and with it the focus. *@
+@foreach (var (index, group) in groups.Index())
+{
+    var priority = group[0].Priority;
+    @if (loads.Count > 1)
+    {
+        <div class="energy-group-title" @key="priority" data-testid="energy-wallbox-group">@titles[index]</div>
+    }
+    @foreach (var load in group)
+    {
+        <LoadCard @key="load" Load="load" IsOpen="@(loads.Count == 1 || load == _added)" />
+    }
+}
+<MudButton id="@EnergyEditorState.GetFieldId(Draft, nameof(Draft.Loads))" StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Class="energy-touch"
+           Variant="@(loads.Count == 0 ? Variant.Filled : Variant.Text)" OnClick="AddAsync" data-testid="energy-add-wallbox">@(loads.Count == 0 ? "Add your wallbox" : "Add another wallbox")</MudButton>
+@if (missing is not null)
+{
+    <div class="energy-missing">@missing.Text</div>
+}
+
+@code {
+    private ChargerLoadDraft? _added;
+
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The draft. A part that gets nothing of it would not render again after an edit.</summary>
+    [Parameter, EditorRequired] public EnergyManagerDraft Draft { get; set; } = null!;
+
+    private async Task AddAsync()
+    {
+        if (await AddLoadDialog.ShowAsync(DialogService, Editor) is { } path)
+        {
+            var name = Editor.Values.FindSubject(path) is null ? "Wallbox" : Editor.Values.GetName(DeviceValueKind.Charger, path);
+            _added = DeviceSuggestions.CreateLoad(Draft, new DeviceValue(path, name, Rank: 0));
+            Editor.Edit(() => Draft.Loads.Add(_added));
+        }
+    }
+}

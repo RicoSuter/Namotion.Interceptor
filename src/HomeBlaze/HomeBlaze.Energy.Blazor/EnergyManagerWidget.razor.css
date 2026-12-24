@@ -1,0 +1,24 @@
+.energy-widget-label {
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+.energy-widget-amount {
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.energy-widget-doubtful {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: 0.875rem;
+}
+
+.energy-widget-less {
+    font-size: 0.875rem;
+    line-height: 24px;
+}

@@ -1,0 +1,72 @@
+.energy-timelines-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-bottom: 16px;
+}
+
+.energy-load-filter button {
+    min-height: 44px;
+    font-size: 0.875rem;
+    color: var(--mud-palette-text-secondary);
+    cursor: pointer;
+}
+
+.energy-load-filter button:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
+
+.energy-timelines-saving {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.energy-timelines-row {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    min-width: 0;
+}
+
+.energy-load-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+}
+
+.energy-load-filter button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: 22px;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+.energy-load-filter button[aria-pressed=true] {
+    color: var(--mud-palette-text-primary);
+}
+
+.energy-timelines-note {
+    margin-top: 12px;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+@media (min-width: 600px) {
+    .energy-timelines-legend {
+        margin-inline-start: auto;
+    }
+
+    .energy-load-filter button {
+        min-height: 36px;
+    }
+}

@@ -1,0 +1,103 @@
+@using global::Namotion.Interceptor.Registry.Abstractions
+@inherits MinuteComponentBase
+@inject SubjectPathResolver PathResolver
+
+@{
+    // Managers that are added or removed change no property that is read here, so the list is read again with every result, and every minute
+    // for a manager without any.
+    _ = Manager.Comparison;
+    var managers = Find(Manager);
+}
+@if (managers.Length >= 2)
+{
+    // Sites in different countries: amounts in other currencies say nothing about each other.
+    var isComparable = managers.Where(manager => manager.Comparison is not null).Select(CurrencyText.Get).Distinct().Count() <= 1;
+    <PageSection Title="@(isComparable ? "Which settings are the best?" : "All energy managers")" TestId="energy-comparison"
+                 Subtitle="@(isComparable ? "All energy managers of this installation. Compare them only over the same days." : "They have different currencies, so do not compare their costs and savings with each other.")">
+        @* The roles keep it a table for screen readers also on phones, where the style shows every row as a card. *@
+        <table class="energy-managers" role="table" aria-label="Energy managers">
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th scope="col" role="columnheader">Energy manager</th>
+                    @foreach (var header in Headers)
+                    {
+                        <th scope="col" role="columnheader">@header</th>
+                    }
+                </tr>
+            </thead>
+            <tbody role="rowgroup">
+                @foreach (var manager in managers)
+                {
+                    var path = PathResolver.GetPath(manager, PathStyle.Canonical);
+                    var isCurrent = ReferenceEquals(manager, Manager);
+                    <tr role="row" class="@(isCurrent ? "energy-managers-current" : null)" data-testid="energy-comparison-row">
+                        <th scope="row" role="rowheader" class="energy-managers-name">
+                            @if (path is not null && !isCurrent)
+                            {
+                                <a class="energy-managers-link" href="@($"/pages{path}")">@manager.GetTitle()</a>
+                            }
+                            else
+                            {
+                                @manager.GetTitle()
+                            }
+                            @if (isCurrent)
+                            {
+                                <span class="energy-managers-note">(this one)</span>
+                            }
+                        </th>
+                        @if (manager.Comparison is { } results)
+                        {
+                            @foreach (var (header, value) in Headers.Zip(GetValues(manager, results)))
+                            {
+                                <td role="cell"><span class="energy-managers-label" aria-hidden="true">@header</span><span>@value</span></td>
+                            }
+                        }
+                        else
+                        {
+                            <td role="cell" colspan="@Headers.Length" class="energy-managers-empty">No results yet</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-3">
+            The cost is with the energy manager. It also contains what is missing in @(managers.Any(HouseBattery.Exists) ? "the house battery and in the cars" : "the cars") in the end.
+            The deviation says how far the simulation is from your meters.
+        </MudText>
+    </PageSection>
+}
+
+@code {
+    private static readonly string[] Headers = ["Cost", "Saving", "Own solar power used", "Energy in the cars", "Deviation", "Time"];
+
+    /// <summary>The energy manager whose page shows the table.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    private static EnergyManager[] Find(EnergyManager manager) =>
+        ((IInterceptorSubject)manager).Context.TryGetService<ISubjectRegistry>() is { } registry
+            ? [.. registry.KnownSubjects.Keys.OfType<EnergyManager>().OrderBy(manager => manager.GetTitle(), StringComparer.CurrentCultureIgnoreCase)]
+            : [];
+
+    // In the order of the headers.
+    private static string[] GetValues(EnergyManager manager, SimulationComparison results)
+    {
+        var currency = CurrencyText.Get(manager);
+        var summary = SavingSummary.Create(results, currency);
+        return
+        [
+            EnergyFormat.Money(summary.CostWithManager, currency),
+            summary.Kind == SavingKind.AboutZero ? "about zero" : EnergyFormat.Money(summary.Saving, currency),
+            results.WithManager.SelfConsumption is { } share ? EnergyFormat.Percent(share) : "unknown",
+            DescribeEnergy(results.MissingEnergy),
+            ReliabilityCheck.Create(results, HouseBattery.Exists(manager)).Deviation is { } deviation ? EnergyFormat.Percent(deviation) : "unknown",
+            EnergyFormat.Days(summary.CoveredDays)
+        ];
+    }
+
+    private static string DescribeEnergy(decimal missingEnergy) => missingEnergy switch
+    {
+        >= EnergyFormat.SmallestEnergy => $"{EnergyFormat.Energy(missingEnergy)} less",
+        <= -EnergyFormat.SmallestEnergy => $"{EnergyFormat.Energy(-missingEnergy)} more",
+        _ => "the same"
+    };
+}

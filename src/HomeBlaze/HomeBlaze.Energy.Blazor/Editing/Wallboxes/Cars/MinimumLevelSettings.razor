@@ -1,0 +1,52 @@
+@using HomeBlaze.Energy.Loads.Vehicles
+
+@* Nobody whose cars do not report their level can use it, so it is not there for them. *@
+@if (_hasCars || Load.HasMinimumLevel)
+{
+    <SwitchField Setting="@nameof(Load.HasMinimumLevel)" Label="Always charge to a minimum level first" Value="@Load.HasMinimumLevel" Changed="Switch"
+                 Help="Below this level the car charges at once, also at night and from the grid. Above it, it waits for the sun." />
+    @if (Load.HasMinimumLevel)
+    {
+        @foreach (var (index, vehicle) in Load.Vehicles.Index())
+        {
+            <VehicleEdit @key="vehicle" Load="Load" Vehicle="vehicle" Label="@SiteValidator.GetLabel("Car", index, Load.Vehicles.Count)" Remove="@(Load.Vehicles.Count > 1 ? () => Remove(vehicle) : null)" />
+        }
+        <div>
+            <MudButton id="@AddButtonId" StartIcon="@Icons.Material.Filled.Add" Class="energy-touch" OnClick="@(() => Editor.Edit(Add))" data-testid="energy-add-car">Add another car</MudButton>
+            <div class="energy-switch-help">Only if it also charges at this wallbox.</div>
+        </div>
+        <ChoiceField TValue="WhenUnknown" Item="Load" Setting="@nameof(Load.WhenUnknown)" Label="While its level is not known" Choices="Choices" Value="@Load.WhenUnknown"
+                     Help="@($"Some cars report their level hours after a drive, or never. Default: {Choices[0].Item2}.")" Changed="@(whenUnknown => Load.WhenUnknown = whenUnknown)" />
+    }
+}
+
+@code {
+    private static readonly (WhenUnknown, string)[] Choices = [(WhenUnknown.SurplusOnly, "Charge only with the sun"), (WhenUnknown.Fast, "Charge at once")];
+
+    private bool _hasCars;
+
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The wallbox.</summary>
+    [Parameter, EditorRequired] public ChargerLoadDraft Load { get; set; } = null!;
+
+    private string AddButtonId => EnergyEditorState.GetFieldId(Load, nameof(Load.Vehicles));
+
+    /// <inheritdoc />
+    // Only once, because a switch that appears later would move the fields below it.
+    protected override void OnInitialized() => _hasCars = Editor.Values.Find(DeviceValueKind.Car).Count > 0;
+
+    private void Switch(bool isOn)
+    {
+        Load.HasMinimumLevel = isOn;
+        if (isOn && Load.Vehicles.Count == 0)
+        {
+            Add();
+        }
+    }
+
+    private void Add() => Load.Vehicles.Add(VehicleSuggestions.Create(Load, Editor.Values));
+
+    private void Remove(VehicleDraft vehicle) =>
+        Editor.Remove(Load.Vehicles, vehicle, next => EnergyEditorState.GetFieldId(next, nameof(next.VehiclePath)), AddButtonId);
+}

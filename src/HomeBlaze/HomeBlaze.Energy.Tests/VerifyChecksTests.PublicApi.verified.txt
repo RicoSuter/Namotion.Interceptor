@@ -1,0 +1,837 @@
+﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Energy.Blazor.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Energy.Tests")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace HomeBlaze.Energy.Allocation.Decisions
+{
+    public sealed class LoadReason : System.IEquatable<HomeBlaze.Energy.Allocation.Decisions.LoadReason>
+    {
+        public LoadReason(HomeBlaze.Energy.Allocation.Decisions.LoadReasonKind Kind, System.DateTimeOffset? Until = default) { }
+        public HomeBlaze.Energy.Allocation.Decisions.LoadReasonKind Kind { get; init; }
+        public System.DateTimeOffset? Until { get; init; }
+    }
+    public enum LoadReasonKind
+    {
+        SwitchedOff = 0,
+        NotReady = 1,
+        Normal = 2,
+        Fast = 3,
+        BelowMinimumLevel = 4,
+        OnSurplus = 5,
+        OnGridAllowance = 6,
+        OnBattery = 7,
+        WaitingForSurplus = 8,
+        StartingSoon = 9,
+        StoppingSoon = 10,
+        KeptRunning = 11,
+        WaitingAfterStop = 12,
+        KeptAtMinimum = 13,
+        LimitedByCircuit = 14,
+        DrawsLess = 15,
+        UnknownLevel = 16,
+    }
+}
+namespace HomeBlaze.Energy.Allocation.Inputs
+{
+    public enum WhenNoSurplus
+    {
+        Off = 0,
+        Minimum = 1,
+    }
+}
+namespace HomeBlaze.Energy.Configuration
+{
+    [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class CircuitConfiguration : HomeBlaze.Abstractions.IConfigurable, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public CircuitConfiguration() { }
+        public CircuitConfiguration(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public bool IsEnforcedByDevices { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal? MaximumCurrent { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal? MaximumPower { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Parent { get; set; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public static class CurrencyCode
+    {
+        public static bool IsValid(string? code) { }
+    }
+    public sealed class EnergyConfigurationEditor
+    {
+        public EnergyConfigurationEditor(HomeBlaze.Energy.EnergyManager manager, HomeBlaze.Services.SubjectPathResolver pathResolver, System.TimeProvider timeProvider) { }
+        public void DiscardIgnoredSettings() { }
+        public string? FindError(System.Action<HomeBlaze.Energy.EnergyManager> configure) { }
+        public System.Collections.Generic.IReadOnlyList<string> GetIgnoredSettings() { }
+    }
+    public enum EnergyManagerMode
+    {
+        Simulation = 0,
+        Active = 1,
+    }
+    public static class EntryName
+    {
+        public static string? Create(string title) { }
+        public static bool IsValid(string? name) { }
+    }
+    [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class TariffConfiguration : HomeBlaze.Abstractions.IConfigurable, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public TariffConfiguration() { }
+        public TariffConfiguration(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Currency { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal? ExportPrice { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.DateOnly[] Holidays { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal? ImportPrice { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Configuration.TariffPeriodConfiguration[] Periods { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Configuration.TariffWindowConfiguration[] Windows { get; set; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public sealed class TariffPeriodConfiguration
+    {
+        public TariffPeriodConfiguration() { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal? ExportPrice { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public int FromDay { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public int FromMonth { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal? ImportPrice { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Name { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public int ToDay { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public int ToMonth { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Configuration.TariffWindowConfiguration[] Windows { get; init; }
+    }
+    public sealed class TariffWindowConfiguration
+    {
+        public TariffWindowConfiguration() { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Tariffs.TariffDays Days { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal? ExportPrice { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeOnly From { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal? ImportPrice { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeOnly To { get; init; }
+    }
+    [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class TimingConfiguration : HomeBlaze.Abstractions.IConfigurable, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public static readonly System.TimeSpan DefaultChangeInterval;
+        public static readonly System.TimeSpan DefaultMinimumOffTime;
+        public static readonly System.TimeSpan DefaultMinimumOnTime;
+        public static readonly System.TimeSpan DefaultStartDelay;
+        public static readonly System.TimeSpan DefaultStopDelay;
+        public static readonly System.TimeSpan MaximumDuration;
+        public TimingConfiguration() { }
+        public TimingConfiguration(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan? ChangeInterval { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan? MinimumOffTime { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan? MinimumOnTime { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan? StartDelay { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan? StopDelay { get; set; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class VehicleConfiguration : HomeBlaze.Abstractions.IConfigurable, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public VehicleConfiguration() { }
+        public VehicleConfiguration(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal? Capacity { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal Efficiency { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal MinimumLevel { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        [HomeBlaze.Abstractions.Attributes.SubjectPath(typeof(HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingState))]
+        public string? VehiclePath { get; set; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+}
+namespace HomeBlaze.Energy.Configuration.Notifications
+{
+    [System.Flags]
+    public enum NotificationTopics
+    {
+        None = 0,
+        Problems = 1,
+        Throttling = 2,
+        Sessions = 4,
+    }
+}
+namespace HomeBlaze.Energy.Control.Notices
+{
+    public sealed class ControlNotice : System.IEquatable<HomeBlaze.Energy.Control.Notices.ControlNotice>
+    {
+        public ControlNotice(HomeBlaze.Energy.Control.Notices.ControlNoticeKind Kind, string Text, string? Details = null) { }
+        public string? Details { get; init; }
+        public string? DeviceKey { get; init; }
+        public HomeBlaze.Energy.Control.Notices.ControlNoticeKind Kind { get; init; }
+        public string Text { get; init; }
+    }
+    public enum ControlNoticeKind
+    {
+        Information = 0,
+        Warning = 1,
+        Error = 2,
+        InvalidConfiguration = 3,
+        SurplusUnknown = 4,
+        CircuitUnprotected = 5,
+    }
+    public static class LeftDevices
+    {
+        public static void Forget(HomeBlaze.Energy.EnergyManager manager, string deviceKey) { }
+    }
+}
+namespace HomeBlaze.Energy
+{
+    public enum ControlState
+    {
+        Off = 0,
+        GivingBack = 1,
+        Starting = 2,
+        Active = 3,
+        DataMissing = 4,
+        Error = 5,
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectIcon("SolarPower")]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.Category("Energy")]
+    [System.ComponentModel.Description("Simulates with the recorded days what charging cars with solar surplus would save" +
+        ", and controls the wallboxes when it is switched on.")]
+    [System.ComponentModel.DisplayName("Energy manager")]
+    public class EnergyManager : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public const int DefaultSimulatedDays = 30;
+        public const string DefaultTitle = "Energy manager";
+        public EnergyManager(HomeBlaze.Services.SubjectPathResolver pathResolver, System.TimeProvider timeProvider, Microsoft.Extensions.Hosting.IHostApplicationLifetime? applicationLifetime, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Energy.EnergyManager> logger) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.Collections.Generic.Dictionary<string, HomeBlaze.Energy.Configuration.CircuitConfiguration> Circuits { get; set; }
+        public HomeBlaze.Energy.Results.SimulationComparison? Comparison { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Control", IsDiscrete=true, Position=40)]
+        [System.ComponentModel.Category("Control")]
+        public HomeBlaze.Energy.ControlState Control { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Control Message", Position=41)]
+        [System.ComponentModel.Category("Control")]
+        public string? ControlMessage { get; }
+        public HomeBlaze.Energy.Control.Notices.ControlNotice[] ControlNotices { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Covered Days", Position=12)]
+        [System.ComponentModel.Category("Simulation")]
+        public decimal? CoveredDays { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Covered Share", Position=13, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
+        [System.ComponentModel.Category("Simulation")]
+        public decimal? CoveredShare { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? IconColor { get; }
+        public string? IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Controls Loads", IsDiscrete=true, Position=42)]
+        [System.ComponentModel.Category("Control")]
+        public bool? IsControlling { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public bool IsEnabled { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.Collections.Generic.Dictionary<string, HomeBlaze.Energy.Loads.FlexibleLoadAdapter> Loads { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Configuration.EnergyManagerMode Mode { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string[] NotificationTargets { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Configuration.Notifications.NotificationTopics NotifyAbout { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=14, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
+        [System.ComponentModel.Category("Simulation")]
+        public decimal? Progress { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Saving", IsEstimated=true, Position=1, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Currency)]
+        [System.ComponentModel.Category("Saving")]
+        public decimal? Saving { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Simulated From", Position=10)]
+        [System.ComponentModel.Category("Simulation")]
+        public System.DateTimeOffset? SimulatedFrom { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Simulated Until", IsHistorized=false, Position=11)]
+        [System.ComponentModel.Category("Simulation")]
+        public System.DateTimeOffset? SimulatedUntil { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.DateOnly? SimulationStart { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Site.EnergySite Site { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=910)]
+        public HomeBlaze.Abstractions.ServiceStatus Status { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=911)]
+        public string? StatusMessage { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Configuration.TariffConfiguration Tariff { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Configuration.TimingConfiguration Timing { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Title { get; set; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected override System.Threading.Tasks.Task ExecuteAsync(System.Threading.CancellationToken stoppingToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        public string GetTitle() { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        public bool IsControlSwitchedOn() { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+}
+namespace HomeBlaze.Energy.Loads
+{
+    [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
+    [HomeBlaze.Abstractions.Attributes.SubjectIcon("EvStation")]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.DisplayName("Vehicle charger")]
+    public class ChargerLoad : HomeBlaze.Energy.Loads.FlexibleLoadAdapter, Namotion.Interceptor.IInterceptorSubject
+    {
+        [System.Runtime.CompilerServices.DecimalConstant(0, 0, 0u, 0u, 16u)]
+        public static readonly decimal DefaultMaximumCurrent;
+        public static readonly System.TimeSpan MaximumReportingDelay;
+        [System.Runtime.CompilerServices.DecimalConstant(0, 0, 0u, 0u, 6u)]
+        public static readonly decimal StandardMinimumCurrent;
+        public ChargerLoad() { }
+        public ChargerLoad(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.State("Assumed Vehicle", Position=5)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? AssumedVehicle { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        [HomeBlaze.Abstractions.Attributes.SubjectPath(typeof(HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerState))]
+        public string? ChargerPath { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State("Detected Vehicle", Position=7)]
+        public string? DetectedVehicle { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal? MaximumCurrent { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public int Phases { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan ReportingDelay { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public bool ReturnToOptimizeOnUnplug { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State("Vehicle Level", IsEstimated=true, Position=6, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public decimal? VehicleLevel { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Loads.VehicleSelection? VehicleSelection { get; set; }
+        public HomeBlaze.Energy.Loads.Vehicles.VehicleStatus? VehicleStatus { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.Collections.Generic.Dictionary<string, HomeBlaze.Energy.Configuration.VehicleConfiguration> Vehicles { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Loads.Vehicles.WhenUnknown WhenUnknown { get; set; }
+        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public override bool? CanBeControlled() { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Icon="Person", Title="Select Guest")]
+        public System.Threading.Tasks.Task SelectGuestAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Icon="DirectionsCar", Title="Select Vehicle")]
+        public System.Threading.Tasks.Task SelectVehicleAsync(string name, System.Threading.CancellationToken cancellationToken) { }
+        public static decimal? FindMinimumCurrent(HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerCurrentLimitState? charger) { }
+    }
+    public enum ExternalChange
+    {
+        RespectUntilNotReady = 0,
+        RespectUntilModeChanged = 1,
+        Override = 2,
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public abstract class FlexibleLoadAdapter : HomeBlaze.Abstractions.IConfigurable, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public FlexibleLoadAdapter(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal Allowance { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Circuit { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State("Control", IsDiscrete=true, IsHistorized=false, Position=11)]
+        [System.ComponentModel.Category("Control")]
+        public HomeBlaze.Energy.Loads.LoadControlState? Control { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Control Message", Position=15)]
+        [System.ComponentModel.Category("Control")]
+        public string? ControlMessage { get; }
+        public HomeBlaze.Energy.Control.Notices.ControlNotice[] ControlNotices { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Control Reason", IsDiscrete=true, Position=13)]
+        [System.ComponentModel.Category("Control")]
+        public HomeBlaze.Energy.Allocation.Decisions.LoadReasonKind? ControlReason { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Control Reason Until", Position=14)]
+        [System.ComponentModel.Category("Control")]
+        public System.DateTimeOffset? ControlReasonUntil { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Loads.ExternalChange ExternalChange { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Loads.Setpoints.FlexibleLoadMode Mode { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public int Priority { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State("Recorded Control", IsDiscrete=true, Position=16)]
+        [System.ComponentModel.Category("Control")]
+        public HomeBlaze.Energy.Loads.LoadControlState? RecordedControl { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Mode", IsDiscrete=true, Position=10)]
+        [System.ComponentModel.Category("Control")]
+        public HomeBlaze.Energy.Loads.Setpoints.FlexibleLoadMode? RecordedMode { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Requested Power", Position=12, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
+        [System.ComponentModel.Category("Control")]
+        public decimal? RequestedPower { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsEstimated=true, Position=1, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
+        [System.ComponentModel.Category("Simulation")]
+        public decimal? SimulatedPower { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=2)]
+        [System.ComponentModel.Category("Simulation")]
+        public HomeBlaze.Energy.Allocation.Decisions.LoadReasonKind? SimulatedReason { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=3)]
+        [System.ComponentModel.Category("Simulation")]
+        public System.DateTimeOffset? SimulatedReasonUntil { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Configuration.TimingConfiguration? Timing { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Loads.WhenDataMissing WhenDataMissing { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Allocation.Inputs.WhenNoSurplus WhenNoSurplus { get; set; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        public abstract bool? CanBeControlled();
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public enum LoadControlState
+    {
+        NotControlled = 0,
+        TakingOver = 1,
+        Steering = 2,
+        GivingBack = 3,
+        KeptOff = 4,
+        LeftToOwner = 5,
+        Refused = 6,
+    }
+    public static class LoadNames
+    {
+        public static System.Collections.Generic.IReadOnlyDictionary<string, string> Get(HomeBlaze.Energy.EnergyManager manager) { }
+    }
+    public sealed class VehicleSelection : System.IEquatable<HomeBlaze.Energy.Loads.VehicleSelection>
+    {
+        public VehicleSelection() { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Name { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.DateTimeOffset SelectedAt { get; init; }
+    }
+    public enum WhenDataMissing
+    {
+        Normal = 0,
+        Minimum = 1,
+        Off = 2,
+    }
+}
+namespace HomeBlaze.Energy.Loads.Chargers
+{
+    public static class ChargerConnection
+    {
+        public static bool? IsReachable(HomeBlaze.Energy.Loads.FlexibleLoadAdapter? load, System.DateTimeOffset now) { }
+    }
+}
+namespace HomeBlaze.Energy.Loads.Setpoints
+{
+    public enum FlexibleLoadMode
+    {
+        Off = 0,
+        Normal = 1,
+        Optimize = 2,
+        Fast = 3,
+    }
+}
+namespace HomeBlaze.Energy.Loads.Vehicles
+{
+    public static class LiveVehicle
+    {
+        public static System.Collections.Generic.IReadOnlyList<string> RecordedProperties { get; }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Level",
+                "MeasuredAt"})]
+        public static System.ValueTuple<decimal, System.DateTimeOffset>? ReadLevel(HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingState vehicle) { }
+    }
+    public enum VehicleLevelUnknownReason
+    {
+        NoReading = 0,
+        UnpluggedSinceReading = 1,
+        TooMuchEnergy = 2,
+        OtherCar = 3,
+        NotPluggedIn = 4,
+    }
+    public sealed class VehicleStatus : System.IEquatable<HomeBlaze.Energy.Loads.Vehicles.VehicleStatus>
+    {
+        public VehicleStatus(string Name, decimal? Level, HomeBlaze.Energy.Loads.Vehicles.VehicleLevelUnknownReason? UnknownReason, System.DateTimeOffset? MeasuredAt, decimal ChargedEnergy) { }
+        public decimal ChargedEnergy { get; init; }
+        public bool IsEstimated { get; }
+        public decimal? Level { get; init; }
+        public System.DateTimeOffset? MeasuredAt { get; init; }
+        public string Name { get; init; }
+        public HomeBlaze.Energy.Loads.Vehicles.VehicleLevelUnknownReason? UnknownReason { get; init; }
+    }
+    public enum WhenUnknown
+    {
+        SurplusOnly = 0,
+        Fast = 1,
+    }
+}
+namespace HomeBlaze.Energy.Results
+{
+    public sealed class DayResult : System.IEquatable<HomeBlaze.Energy.Results.DayResult>
+    {
+        public DayResult(System.DateOnly Date, decimal CoveredShare, bool IsPreliminary, HomeBlaze.Energy.Results.EnergyTotals Real, HomeBlaze.Energy.Results.EnergyTotals WithoutManager, HomeBlaze.Energy.Results.EnergyTotals WithManager) { }
+        public decimal ActiveShare { get; init; }
+        public decimal CoveredShare { get; init; }
+        public System.DateOnly Date { get; init; }
+        public bool IsPreliminary { get; init; }
+        public decimal OtherActiveShare { get; init; }
+        public HomeBlaze.Energy.Results.EnergyTotals Real { get; init; }
+        public HomeBlaze.Energy.Results.EnergyTotals Reference { get; init; }
+        public HomeBlaze.Energy.Results.EnergyTotals WithManager { get; init; }
+        public HomeBlaze.Energy.Results.EnergyTotals WithoutManager { get; init; }
+    }
+    public readonly struct EnergyCost : System.IEquatable<HomeBlaze.Energy.Results.EnergyCost>
+    {
+        public EnergyCost(decimal FromPv, decimal FromBattery, decimal FromGrid) { }
+        public decimal FromBattery { get; init; }
+        public decimal FromGrid { get; init; }
+        public decimal FromPv { get; init; }
+        public decimal Total { get; }
+    }
+    public sealed class EnergyTotals : System.IEquatable<HomeBlaze.Energy.Results.EnergyTotals>
+    {
+        public EnergyTotals(decimal ImportedEnergy, decimal ExportedEnergy, decimal Cost, decimal PvEnergy, decimal BatteryChange, System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.LoadTotals> Loads) { }
+        public decimal BatteryChange { get; init; }
+        public decimal Cost { get; init; }
+        public decimal ExportedEnergy { get; init; }
+        public decimal ImportedEnergy { get; init; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.LoadTotals> Loads { get; init; }
+        public decimal MissingEnergy { get; }
+        public decimal PvEnergy { get; init; }
+        public decimal? SelfConsumption { get; }
+    }
+    public sealed class LoadTotals : System.IEquatable<HomeBlaze.Energy.Results.LoadTotals>
+    {
+        public LoadTotals(string LoadId, HomeBlaze.Energy.Simulation.House.EnergySplit Energy, decimal MissingEnergy) { }
+        public HomeBlaze.Energy.Simulation.House.EnergySplit Energy { get; init; }
+        public string LoadId { get; init; }
+        public decimal MissingEnergy { get; init; }
+    }
+    public sealed class SessionCharging : System.IEquatable<HomeBlaze.Energy.Results.SessionCharging>
+    {
+        public SessionCharging(System.DateTimeOffset? StartedAt, System.DateTimeOffset? EndedAt, HomeBlaze.Energy.Simulation.House.EnergySplit Energy, HomeBlaze.Energy.Results.EnergyCost Cost, decimal MissingEnergy) { }
+        public HomeBlaze.Energy.Results.EnergyCost Cost { get; init; }
+        public System.DateTimeOffset? EndedAt { get; init; }
+        public HomeBlaze.Energy.Simulation.House.EnergySplit Energy { get; init; }
+        public decimal? Level { get; init; }
+        public decimal MissingEnergy { get; init; }
+        public System.DateTimeOffset? StartedAt { get; init; }
+    }
+    public sealed class SessionResult : System.IEquatable<HomeBlaze.Energy.Results.SessionResult>
+    {
+        public SessionResult(string LoadId, System.DateTimeOffset PluggedInAt, System.DateTimeOffset? UnpluggedAt, decimal CoveredShare, HomeBlaze.Energy.Results.SessionCharging Real, HomeBlaze.Energy.Results.SessionCharging WithoutManager, HomeBlaze.Energy.Results.SessionCharging WithManager) { }
+        public decimal ActiveShare { get; init; }
+        public decimal CoveredShare { get; init; }
+        public bool IsBelowMinimumLevel { get; }
+        public bool IsIncomplete { get; }
+        public bool IsPreliminary { get; }
+        public string LoadId { get; init; }
+        public decimal OtherActiveShare { get; init; }
+        public System.DateTimeOffset PluggedInAt { get; init; }
+        public HomeBlaze.Energy.Results.SessionCharging Real { get; init; }
+        public System.DateTimeOffset? UnpluggedAt { get; init; }
+        public HomeBlaze.Energy.Results.SessionVehicle? Vehicle { get; init; }
+        public HomeBlaze.Energy.Results.SessionCharging WithManager { get; init; }
+        public HomeBlaze.Energy.Results.SessionCharging WithoutManager { get; init; }
+        public static System.TimeSpan MinimumPauseOfFullCar { get; }
+    }
+    public sealed class SessionVehicle : System.IEquatable<HomeBlaze.Energy.Results.SessionVehicle>
+    {
+        public SessionVehicle(string? Name, decimal? LevelAtPlugIn, decimal? MinimumLevel) { }
+        public bool IsReallyBelowLimit { get; init; }
+        public decimal? LevelAtPlugIn { get; init; }
+        public decimal? MinimumLevel { get; init; }
+        public string? Name { get; init; }
+    }
+    public sealed class SimulationComparison : System.IEquatable<HomeBlaze.Energy.Results.SimulationComparison>
+    {
+        public SimulationComparison(System.DateTimeOffset From, System.DateTimeOffset To, decimal CoveredShare, System.DateTimeOffset? CoveredFrom, decimal AverageImportPrice, HomeBlaze.Energy.Results.EnergyTotals Real, HomeBlaze.Energy.Results.EnergyTotals WithoutManager, HomeBlaze.Energy.Results.EnergyTotals WithManager, decimal NegativeConsumption, decimal NegativePvEnergy, System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.DayResult> Days, System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.SessionResult> Sessions, System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.Profiles.DayProfile> DayProfiles) { }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.RealManager.ActivePeriod> ActivePeriods { get; init; }
+        public decimal AverageImportPrice { get; init; }
+        public decimal BatteryValue { get; }
+        public decimal CostDifference { get; }
+        public System.DateTimeOffset? CoveredFrom { get; init; }
+        public decimal CoveredShare { get; init; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.Profiles.DayProfile> DayProfiles { get; init; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.DayResult> Days { get; init; }
+        public System.DateTimeOffset From { get; init; }
+        public bool IsPreliminary { get; }
+        public int KnownLevelCount { get; }
+        public decimal? KnownLevelShare { get; }
+        public int LevelSessionCount { get; }
+        public decimal MissingEnergy { get; }
+        public decimal MissingEnergyValue { get; }
+        public decimal NegativeConsumption { get; init; }
+        public decimal NegativePvEnergy { get; init; }
+        public HomeBlaze.Energy.Results.EnergyTotals Real { get; init; }
+        public decimal Saving { get; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.SessionResult> Sessions { get; init; }
+        public System.DateTimeOffset To { get; init; }
+        public HomeBlaze.Energy.Results.EnergyTotals WithManager { get; init; }
+        public HomeBlaze.Energy.Results.EnergyTotals WithoutManager { get; init; }
+    }
+}
+namespace HomeBlaze.Energy.Results.Profiles
+{
+    public sealed class DayProfile : System.IEquatable<HomeBlaze.Energy.Results.Profiles.DayProfile>
+    {
+        public DayProfile(System.DateOnly Date, System.DateTimeOffset Start, System.Collections.Immutable.ImmutableArray<float> PvPower, System.Collections.Immutable.ImmutableArray<float> BaseLoad, HomeBlaze.Energy.Results.Profiles.VariantProfile Real, HomeBlaze.Energy.Results.Profiles.VariantProfile WithoutManager, HomeBlaze.Energy.Results.Profiles.VariantProfile WithManager) { }
+        public System.Collections.Immutable.ImmutableArray<float> BaseLoad { get; init; }
+        public System.DateOnly Date { get; init; }
+        public System.Collections.Immutable.ImmutableArray<float> PvPower { get; init; }
+        public HomeBlaze.Energy.Results.Profiles.VariantProfile Real { get; init; }
+        public System.DateTimeOffset Start { get; init; }
+        public HomeBlaze.Energy.Results.Profiles.VariantProfile WithManager { get; init; }
+        public HomeBlaze.Energy.Results.Profiles.VariantProfile WithoutManager { get; init; }
+        public static System.TimeSpan Interval { get; }
+    }
+    public sealed class LoadPeriod : System.IEquatable<HomeBlaze.Energy.Results.Profiles.LoadPeriod>
+    {
+        public LoadPeriod(System.DateTimeOffset From, System.DateTimeOffset To, HomeBlaze.Energy.Allocation.Decisions.LoadReasonKind? Reason, decimal MinimumPower, decimal MaximumPower, HomeBlaze.Energy.Simulation.House.EnergySplit Energy, decimal PvCost, decimal GridCost) { }
+        public HomeBlaze.Energy.Simulation.House.EnergySplit Energy { get; init; }
+        public System.DateTimeOffset From { get; init; }
+        public decimal GridCost { get; init; }
+        public bool IsCharging { get; }
+        public decimal? LevelAfter { get; init; }
+        public decimal? LevelBefore { get; init; }
+        public decimal MaximumPower { get; init; }
+        public decimal MinimumPower { get; init; }
+        public decimal PvCost { get; init; }
+        public HomeBlaze.Energy.Allocation.Decisions.LoadReasonKind? Reason { get; init; }
+        public System.DateTimeOffset To { get; init; }
+        public HomeBlaze.Energy.Results.EnergyCost GetCost(decimal averageImportPrice) { }
+    }
+    public sealed class LoadProfile : System.IEquatable<HomeBlaze.Energy.Results.Profiles.LoadProfile>
+    {
+        public LoadProfile(string LoadId, System.Collections.Immutable.ImmutableArray<float> Power, System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.Profiles.LoadPeriod> Periods) { }
+        public string LoadId { get; init; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.Profiles.LoadPeriod> Periods { get; init; }
+        public System.Collections.Immutable.ImmutableArray<float> Power { get; init; }
+    }
+    public sealed class VariantProfile : System.IEquatable<HomeBlaze.Energy.Results.Profiles.VariantProfile>
+    {
+        public VariantProfile(System.Collections.Immutable.ImmutableArray<float> BatteryLevel, System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.Profiles.LoadProfile> Loads) { }
+        public System.Collections.Immutable.ImmutableArray<float> BatteryLevel { get; init; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.Profiles.LoadProfile> Loads { get; init; }
+    }
+}
+namespace HomeBlaze.Energy.Results.RealManager
+{
+    public sealed class ActivePeriod : System.IEquatable<HomeBlaze.Energy.Results.RealManager.ActivePeriod>
+    {
+        public ActivePeriod(System.DateTimeOffset From, System.DateTimeOffset To) { }
+        public System.DateTimeOffset From { get; init; }
+        public System.DateTimeOffset To { get; init; }
+    }
+}
+namespace HomeBlaze.Energy.Simulation.House
+{
+    public sealed class BatteryOptions : System.IEquatable<HomeBlaze.Energy.Simulation.House.BatteryOptions>
+    {
+        public BatteryOptions(decimal Capacity, decimal ReserveLevel, decimal MaximumChargePower, decimal MaximumDischargePower, decimal RoundTripEfficiency) { }
+        public decimal Capacity { get; }
+        public decimal MaximumChargePower { get; }
+        public decimal MaximumDischargePower { get; }
+        public decimal ReserveLevel { get; }
+        public decimal RoundTripEfficiency { get; }
+    }
+    public readonly struct EnergySplit : System.IEquatable<HomeBlaze.Energy.Simulation.House.EnergySplit>
+    {
+        public EnergySplit(decimal FromPv, decimal FromBattery, decimal FromGrid) { }
+        public decimal FromBattery { get; init; }
+        public decimal FromGrid { get; init; }
+        public decimal FromPv { get; init; }
+        public decimal Total { get; }
+    }
+    public readonly struct HouseStep : System.IEquatable<HomeBlaze.Energy.Simulation.House.HouseStep>
+    {
+        public HouseStep(decimal GridPower, decimal BatteryPower, decimal BatteryLevel, decimal PvPower, decimal LoadPower) { }
+        public decimal BatteryLevel { get; init; }
+        public decimal BatteryPower { get; init; }
+        public decimal GridPower { get; init; }
+        public decimal LoadPower { get; init; }
+        public decimal PvPower { get; init; }
+    }
+    public readonly struct VehicleModel : System.IEquatable<HomeBlaze.Energy.Simulation.House.VehicleModel>
+    {
+        public VehicleModel(decimal RemainingEnergy, decimal MaximumPower) { }
+        public decimal MaximumPower { get; }
+        public decimal RemainingEnergy { get; }
+        public HomeBlaze.Energy.Simulation.House.VehicleModel Step(decimal offeredPower, System.TimeSpan duration, out decimal power) { }
+    }
+    public readonly struct VirtualHouse
+    {
+        public VirtualHouse(HomeBlaze.Energy.Simulation.House.BatteryOptions? batteryOptions, decimal initialBatteryLevel) { }
+        public decimal BatteryLevel { get; }
+        public HomeBlaze.Energy.Simulation.House.VirtualHouse Step(decimal pvPower, decimal loadPower, System.TimeSpan duration, out HomeBlaze.Energy.Simulation.House.HouseStep step) { }
+    }
+}
+namespace HomeBlaze.Energy.Site
+{
+    [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class BatteryReference : HomeBlaze.Abstractions.IConfigurable, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public BatteryReference() { }
+        public BatteryReference(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal? Capacity { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public bool IsInverted { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        [HomeBlaze.Abstractions.Attributes.SubjectPath(ValueTypes=new System.Type[] {
+                typeof(System.Numerics.INumber<!0>)})]
+        public string? LevelPath { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal? MaximumChargePower { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal? MaximumDischargePower { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        [HomeBlaze.Abstractions.Attributes.SubjectPath(ValueTypes=new System.Type[] {
+                typeof(System.Numerics.INumber<!0>)})]
+        public string? PowerPath { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal ReserveLevel { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal RoundTripEfficiency { get; set; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class EnergySite : HomeBlaze.Abstractions.IConfigurable, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        [System.Runtime.CompilerServices.DecimalConstant(0, 0, 0u, 0u, 230u)]
+        public static readonly decimal DefaultVoltage;
+        [System.Runtime.CompilerServices.DecimalConstant(0, 0, 0u, 0u, 250u)]
+        public static readonly decimal MaximumVoltage;
+        [System.Runtime.CompilerServices.DecimalConstant(0, 0, 0u, 0u, 100u)]
+        public static readonly decimal MinimumVoltage;
+        public EnergySite() { }
+        public EnergySite(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Site.BatteryReference[] Batteries { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal BufferLevel { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal BufferStartLevel { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Site.PowerMeterReference[] GridMeters { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal PriorityLevel { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public bool ProductionIncludesBattery { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.Energy.Site.PowerMeterReference[] ProductionMeters { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal ResidualPower { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public decimal Voltage { get; set; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class PowerMeterReference : HomeBlaze.Abstractions.IConfigurable, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public PowerMeterReference() { }
+        public PowerMeterReference(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public bool IsInverted { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        [HomeBlaze.Abstractions.Attributes.SubjectPath(ValueTypes=new System.Type[] {
+                typeof(System.Numerics.INumber<!0>)})]
+        public string? Path { get; set; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+}
+namespace HomeBlaze.Energy.Tariffs
+{
+    [System.Flags]
+    public enum TariffDays
+    {
+        Weekday = 1,
+        Saturday = 2,
+        SundayAndHoliday = 4,
+    }
+}

@@ -1,0 +1,17 @@
+@using global::HomeBlaze.Services.Components
+@inject IDialogService DialogService
+@inject SubjectComponentRegistry ComponentRegistry
+
+@{
+    var text = Section is { } section ? $"Open \"{EditSections.GetTitle(section)}\" in the settings" : "Open the settings";
+}
+<MudLink Typo="Typo.inherit" Underline="Underline.Always" Color="Color.Inherit" Class="energy-settings-link" OnClick="@(() => EnergyManagerSettings.ShowAsync(DialogService, ComponentRegistry, Manager, Section))"
+         data-testid="energy-open-settings">@text</MudLink>
+
+@code {
+    /// <summary>The energy manager whose settings are opened.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+
+    /// <summary>The section to open, or null for the first one that needs something.</summary>
+    [Parameter] public EditSection? Section { get; set; }
+}

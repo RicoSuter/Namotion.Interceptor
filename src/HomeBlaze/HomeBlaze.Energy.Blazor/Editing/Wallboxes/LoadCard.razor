@@ -1,0 +1,58 @@
+<MudPaper Outlined="true" Class="energy-wallbox" data-testid="energy-wallbox">
+    <div class="energy-wallbox-header">
+        <div class="energy-wallbox-title">
+            <div class="energy-wallbox-name" data-testid="energy-wallbox-name">@LoadText.GetName(Load, Editor.Values)</div>
+            <div class="energy-wallbox-detail">
+                @LoadText.GetMode(Load.Mode)@(Load.Circuit is { } circuit ? $", on {CircuitText.GetName(circuit)}" : null)
+                <div><LiveValue Kind="DeviceValueKind.Charger" Path="@Load.ChargerPath" /></div>
+            </div>
+        </div>
+        <div class="energy-wallbox-actions">
+            @if (CanMove)
+            {
+                @* Not disabled at the end, because a button that is would lose the focus of a keyboard. *@
+                var canMoveUp = LoadRanking.CanMoveUp(Loads, Load);
+                var canMoveDown = LoadRanking.CanMoveDown(Loads, Load);
+                <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Class="@GetArrowClass(canMoveUp)" aria-disabled="@(canMoveUp ? null : "true")" aria-label="More important"
+                               title="More important" OnClick="@(() => Move(canMoveUp, LoadRanking.MoveUp))" data-testid="energy-wallbox-up" />
+                <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Class="@GetArrowClass(canMoveDown)" aria-disabled="@(canMoveDown ? null : "true")" aria-label="Less important"
+                               title="Less important" OnClick="@(() => Move(canMoveDown, LoadRanking.MoveDown))" data-testid="energy-wallbox-down" />
+            }
+            <MudIconButton Icon="@Icons.Material.Outlined.Delete" Class="energy-touch" aria-label="Remove this wallbox" title="Remove"
+                           OnClick="Remove" data-testid="energy-remove-wallbox" />
+        </div>
+    </div>
+    <AdvancedSettings Title="Settings" IsOpen="@IsOpen" SummaryId="@GetSettingsId(Load)" TestId="energy-wallbox-details">
+        <ChargerLoadEdit Load="Load" />
+    </AdvancedSettings>
+</MudPaper>
+
+@code {
+    [CascadingParameter] private EnergyEditorState Editor { get; set; } = null!;
+
+    /// <summary>The wallbox.</summary>
+    [Parameter, EditorRequired] public ChargerLoadDraft Load { get; set; } = null!;
+
+    /// <summary>Whether its settings are open at first.</summary>
+    [Parameter] public bool IsOpen { get; set; }
+
+    private List<ChargerLoadDraft> Loads => Editor.Draft.Loads;
+
+    private bool CanMove => Loads.Count > 1;
+
+    private static string GetSettingsId(ChargerLoadDraft load) => EnergyEditorState.GetFieldId(load, "Settings");
+
+    // Not the next button that removes one, which a second press of Enter would also press.
+    private void Remove() => Editor.Remove(
+        Loads, Load, GetSettingsId, EnergyEditorState.GetFieldId(Editor.Draft, nameof(Editor.Draft.Loads)));
+
+    private static string GetArrowClass(bool canMove) => canMove ? "energy-touch" : "energy-touch energy-arrow-end";
+
+    private void Move(bool canMove, Action<IReadOnlyCollection<ChargerLoadDraft>, ChargerLoadDraft> move)
+    {
+        if (canMove)
+        {
+            Editor.Edit(() => move(Loads, Load));
+        }
+    }
+}

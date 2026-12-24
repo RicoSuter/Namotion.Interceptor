@@ -1,0 +1,1221 @@
+﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Energy.Blazor.Tests")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace HomeBlaze.Energy.Blazor
+{
+    public class ChoiceSwitch : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public ChoiceSwitch() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Label { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        [System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Text",
+                "TestId"})]
+        public System.Collections.Generic.IReadOnlyList<System.ValueTuple<string, string>> Options { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public int SelectedIndex { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.EventCallback<int> SelectedIndexChanged { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    [HomeBlaze.Components.Abstractions.Attributes.SubjectComponent(HomeBlaze.Components.Abstractions.Attributes.SubjectComponentType.Page, typeof(HomeBlaze.Energy.EnergyManager))]
+    public class EnergyManagerPage : Microsoft.AspNetCore.Components.ComponentBase, HomeBlaze.Components.Abstractions.ISubjectComponent
+    {
+        public EnergyManagerPage() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Namotion.Interceptor.IInterceptorSubject? Subject { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    [HomeBlaze.Components.Abstractions.Attributes.SubjectComponent(HomeBlaze.Components.Abstractions.Attributes.SubjectComponentType.Widget, typeof(HomeBlaze.Energy.EnergyManager))]
+    public class EnergyManagerWidget : Microsoft.AspNetCore.Components.ComponentBase, HomeBlaze.Components.Abstractions.ISubjectComponent
+    {
+        public EnergyManagerWidget() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Namotion.Interceptor.IInterceptorSubject? Subject { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class PageSection : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public PageSection() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment? ChildContent { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment? Note { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Subtitle { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? TestId { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Title { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class _Imports
+    {
+        public _Imports() { }
+        protected void Execute() { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Control
+{
+    public class ControlAlerts : Namotion.Interceptor.Blazor.TrackedComponentBase
+    {
+        public ControlAlerts() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class ControlButton : Namotion.Interceptor.Blazor.TrackedComponentBase
+    {
+        public ControlButton() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class ControlDialog : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public ControlDialog() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class ControlLabel : HomeBlaze.Energy.Blazor.Status.MinuteComponentBase
+    {
+        public ControlLabel() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Control.Live
+{
+    public class ModeChoice : Namotion.Interceptor.Blazor.TrackedComponentBase
+    {
+        public ModeChoice() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Loads.FlexibleLoadAdapter Load { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Name { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Days
+{
+    public class DayDetails : HomeBlaze.Energy.Blazor.Status.MinuteComponentBase
+    {
+        public DayDetails() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Decisions.Cars
+{
+    public class PluggedInCar : HomeBlaze.Energy.Blazor.Status.MinuteComponentBase
+    {
+        public PluggedInCar() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Loads.ChargerLoad Load { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Name { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Collections.Generic.IReadOnlyDictionary<string, string> Names { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Decisions
+{
+    public class CurrentDecisions : HomeBlaze.Energy.Blazor.Status.MinuteComponentBase
+    {
+        public CurrentDecisions() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsCompact { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class DecisionTime : HomeBlaze.Energy.Blazor.Status.MinuteComponentBase
+    {
+        public DecisionTime() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsShown { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Prefix { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.Cables
+{
+    public class CableSettings : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public CableSettings() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.EnergyManagerDraft Draft { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.Devices
+{
+    public enum DeviceValueKind
+    {
+        GridPower = 0,
+        SolarPower = 1,
+        BatteryPower = 2,
+        BatteryLevel = 3,
+        Charger = 4,
+        Car = 5,
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.Devices.Live
+{
+    public class LiveValue : Namotion.Interceptor.Blazor.TrackedComponentBase
+    {
+        public LiveValue() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Devices.DeviceValueKind Kind { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Path { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Prefix { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.Drafts
+{
+    public sealed class BatteryDraft : HomeBlaze.Energy.Blazor.Editing.Drafts.DraftItem { }
+    public sealed class ChargerLoadDraft : HomeBlaze.Energy.Blazor.Editing.Drafts.DraftItem { }
+    public sealed class CircuitDraft : HomeBlaze.Energy.Blazor.Editing.Drafts.DraftItem { }
+    public abstract class DraftItem { }
+    public sealed class EnergyManagerDraft : HomeBlaze.Energy.Blazor.Editing.Drafts.DraftItem { }
+    public sealed class MeterDraft : HomeBlaze.Energy.Blazor.Editing.Drafts.DraftItem { }
+    public sealed class SiteDraft : HomeBlaze.Energy.Blazor.Editing.Drafts.DraftItem { }
+    public sealed class TimingDraft : HomeBlaze.Energy.Blazor.Editing.Drafts.DraftItem { }
+    public sealed class VehicleDraft : HomeBlaze.Energy.Blazor.Editing.Drafts.DraftItem { }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs
+{
+    public sealed class PeriodDraft : HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.PricesDraft { }
+    public abstract class PricesDraft : HomeBlaze.Energy.Blazor.Editing.Drafts.DraftItem { }
+    public sealed class TariffDraft : HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.PricesDraft { }
+    public sealed class WindowDraft : HomeBlaze.Energy.Blazor.Editing.Drafts.DraftItem { }
+}
+namespace HomeBlaze.Energy.Blazor.Editing
+{
+    public enum EditSection
+    {
+        House = 0,
+        Wallboxes = 1,
+        Prices = 2,
+        Cables = 3,
+        WaitingTimes = 4,
+        Notifications = 5,
+        General = 6,
+    }
+    public class EditorSection : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public EditorSection() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment? ChildContent { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Description { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.EditSection Section { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.EditSection Selected { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.EventCallback<HomeBlaze.Energy.Blazor.Editing.EditSection> SelectedChanged { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public sealed class EnergyEditorState { }
+    [HomeBlaze.Components.Abstractions.Attributes.SubjectComponent(HomeBlaze.Components.Abstractions.Attributes.SubjectComponentType.Edit, typeof(HomeBlaze.Energy.EnergyManager))]
+    public class EnergyManagerEditComponent : Microsoft.AspNetCore.Components.ComponentBase, HomeBlaze.Components.Abstractions.ISubjectComponent, HomeBlaze.Components.Abstractions.ISubjectEditComponent, System.IAsyncDisposable
+    {
+        public EnergyManagerEditComponent() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.EditSection? InitialSection { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsCreating { get; set; }
+        public bool IsDirty { get; }
+        public bool IsValid { get; }
+        public string PreferredDialogSize { get; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Namotion.Interceptor.IInterceptorSubject? Subject { get; set; }
+        public event System.Action<bool>? IsDirtyChanged;
+        public event System.Action<bool>? IsValidChanged;
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+        [Microsoft.JSInterop.JSInvokable]
+        public System.Threading.Tasks.Task CloseOpenListAsync() { }
+        [Microsoft.JSInterop.JSInvokable]
+        public void CloseOverlays() { }
+        public System.Threading.Tasks.ValueTask DisposeAsync() { }
+        protected override System.Threading.Tasks.Task OnAfterRenderAsync(bool firstRender) { }
+        protected override void OnInitialized() { }
+        public System.Threading.Tasks.Task SaveAsync(System.Threading.CancellationToken cancellationToken) { }
+    }
+    public class GeneralSettings : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public GeneralSettings() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.EnergyManagerDraft Draft { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class SectionLabel : Namotion.Interceptor.Blazor.TrackedComponentBase
+    {
+        public SectionLabel() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.EnergyEditorState Editor { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public int Revision { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.EditSection Section { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class SettingsLink : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public SettingsLink() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.EditSection? Section { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class TimingFields : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public TimingFields() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? DefaultText { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.TimingDraft Timing { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.Fields
+{
+    public class AdvancedSettings : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public AdvancedSettings() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment? ChildContent { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsOpen { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? SummaryId { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? TestId { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Title { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class ChoiceField<TValue> : HomeBlaze.Energy.Blazor.Editing.Fields.SettingField
+    {
+        public ChoiceField() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Action<TValue>? Changed { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        [System.Runtime.CompilerServices.TupleElementNames(new string?[]?[] {
+                "Value",
+                "Text"})]
+        public System.Collections.Generic.IReadOnlyList<System.ValueTuple<TValue, string>> Choices { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsShort { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public TValue Value { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class PathField : HomeBlaze.Energy.Blazor.Editing.Fields.SettingField
+    {
+        public PathField() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Action<string?>? Changed { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Devices.DeviceValueKind Kind { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Value { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class PickerField<TValue> : HomeBlaze.Energy.Blazor.Editing.Fields.TypedField<TValue>, System.IDisposable
+        where TValue :  struct
+    {
+        public PickerField() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Func<TValue, string> Format { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public MudBlazor.InputType InputType { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsRequired { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Func<string, TValue?> Parse { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string UnreadableText { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+        public void Dispose() { }
+        protected override string FormatValue(TValue value) { }
+    }
+    public abstract class SettingField : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        protected SettingField() { }
+        [Microsoft.AspNetCore.Components.CascadingParameter]
+        protected HomeBlaze.Energy.Blazor.Editing.EnergyEditorState Editor { get; set; }
+        protected string FieldId { get; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Help { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.DraftItem Item { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Label { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Setting { get; set; }
+        protected string TestId { get; }
+    }
+    public class SuggestionNote : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public SuggestionNote() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Text { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class SwitchField : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public SwitchField() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Action<bool>? Changed { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Help { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Label { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Setting { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool Value { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class TextField : HomeBlaze.Energy.Blazor.Editing.Fields.SettingField
+    {
+        public TextField() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Action<string>? Changed { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Hint { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsShort { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Placeholder { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Value { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public abstract class TypedField<TValue> : HomeBlaze.Energy.Blazor.Editing.Fields.SettingField
+        where TValue :  struct
+    {
+        protected TypedField() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Action<TValue?>? Changed { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? ProblemLabel { get; set; }
+        protected string Text { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public TValue? Value { get; set; }
+        protected void Accept(TValue? value, TValue? defaultValue = default) { }
+        protected void ForgetText() { }
+        protected abstract string FormatValue(TValue value);
+        protected override void OnParametersSet() { }
+        protected void Reject(string reason) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.Fields.Numbers
+{
+    public class DurationInput : HomeBlaze.Energy.Blazor.Editing.Fields.SettingField
+    {
+        public DurationInput() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Action<System.TimeSpan?>? Changed { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.TimeSpan? Default { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? DefaultText { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.TimeSpan? Value { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class NumberField : HomeBlaze.Energy.Blazor.Editing.Fields.TypedField<decimal>, System.IDisposable
+    {
+        public NumberField() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public decimal? Default { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? DefaultNote { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? DefaultText { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public decimal Factor { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Func<decimal, string?>? GetHint { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Unit { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+        public void Dispose() { }
+        protected override string FormatValue(decimal value) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.House
+{
+    public class BatteryEdit : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public BatteryEdit() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.BatteryDraft Battery { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Label { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Action Remove { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+        protected override void OnInitialized() { }
+    }
+    public class HouseSettings : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public HouseSettings() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.EnergyManagerDraft Draft { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+        protected override void OnParametersSet() { }
+    }
+    public class LiveDirection : HomeBlaze.Energy.Blazor.Status.MinuteComponentBase
+    {
+        public LiveDirection() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsInverted { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Devices.DeviceValueKind Kind { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Path { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class MeterEdit : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public MeterEdit() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Help { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Devices.DeviceValueKind Kind { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Label { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.MeterDraft Meter { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Action? Remove { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class SolarBatteryHint : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public SolarBatteryHint() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.SiteDraft Site { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.Messages
+{
+    public class NotificationSettings : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public NotificationSettings() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.EnergyManagerDraft Draft { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.Notices
+{
+    public class ChangedSettingsNotice : Namotion.Interceptor.Blazor.TrackedComponentBase
+    {
+        public ChangedSettingsNotice() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.EnergyEditorState Editor { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.EventCallback Reload { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class IgnoredSettingsNotice : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public IgnoredSettingsNotice() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Collections.Generic.IReadOnlyList<string> Settings { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class ProblemLine : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public ProblemLine() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.EnergyEditorState Editor { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsOpen { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.EventCallback<bool> IsOpenChanged { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.EventCallback<string> ProblemOpened { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public int Revision { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.EditSection Section { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.Prices
+{
+    public class HolidayEdit : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public HolidayEdit() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.TariffDraft Tariff { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class PriceField : HomeBlaze.Energy.Blazor.Editing.Fields.SettingField
+    {
+        public PriceField() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Action<decimal?>? Changed { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public decimal? Default { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? DefaultText { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string ProblemLabel { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public decimal? Value { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class PriceSettings : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public PriceSettings() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.EnergyManagerDraft Draft { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class PricesEdit : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public PricesEdit() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.PricesDraft Prices { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.TariffDraft Tariff { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.Prices.Periods
+{
+    public class PartOfYear : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public PartOfYear() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment? ChildContent { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Dates { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool HasDays { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsCollapsible { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment? Note { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.PricesDraft Prices { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Action? Remove { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.TariffDraft Tariff { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? TestId { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Title { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class PeriodEdit : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public PeriodEdit() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.PeriodDraft Period { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.TariffDraft Tariff { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class RestOfYearEdit : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public RestOfYearEdit() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.TariffDraft Tariff { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.Prices.Times
+{
+    public class PriceBar : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public PriceBar() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Tariffs.TariffDays Day { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool MarksNormalPrice { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.PricesDraft Prices { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.TariffDraft Tariff { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class WeekPreview : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public WeekPreview() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.PricesDraft Prices { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.TariffDraft Tariff { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class WindowEdit : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public WindowEdit() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public decimal? DefaultExportPrice { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string PartName { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Action Remove { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.Tariffs.WindowDraft Window { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.Wallboxes
+{
+    public class AddLoadDialog : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public AddLoadDialog() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.EnergyEditorState Editor { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+        protected override void OnInitialized() { }
+    }
+    public class ChargerLoadEdit : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public ChargerLoadEdit() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.ChargerLoadDraft Load { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class LoadCard : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public LoadCard() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsOpen { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.ChargerLoadDraft Load { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class WallboxSettings : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public WallboxSettings() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.EnergyManagerDraft Draft { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Editing.Wallboxes.Cars
+{
+    public class CarLevel : Namotion.Interceptor.Blazor.TrackedComponentBase
+    {
+        public CarLevel() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.ChargerLoadDraft Load { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.VehicleDraft Vehicle { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class MinimumLevelSettings : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public MinimumLevelSettings() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.ChargerLoadDraft Load { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+        protected override void OnInitialized() { }
+    }
+    public class VehicleEdit : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public VehicleEdit() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Label { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.ChargerLoadDraft Load { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Action? Remove { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Editing.Drafts.VehicleDraft Vehicle { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Figures
+{
+    public class CarFigures : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public CarFigures() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool HasLink { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsDoubtful { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Results.SimulationComparison Results { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class Figure : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public Figure() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment? ChildContent { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsDoubtful { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsMain { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Label { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string TestId { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Value { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class FigureRow : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public FigureRow() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment ChildContent { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Reliability
+{
+    public class ReliabilityInfo : Namotion.Interceptor.Blazor.TrackedComponentBase
+    {
+        public ReliabilityInfo() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Savings
+{
+    public class ComparisonTable : HomeBlaze.Energy.Blazor.Status.MinuteComponentBase
+    {
+        public ComparisonTable() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class SavingsSummary : Namotion.Interceptor.Blazor.TrackedComponentBase
+    {
+        public SavingsSummary() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Sessions
+{
+    public class EnergyBar : Namotion.Interceptor.Blazor.TrackedComponentBase
+    {
+        public EnergyBar() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Simulation.House.EnergySplit Energy { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public decimal FullEnergy { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool HasLegend { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class SessionComparison : HomeBlaze.Energy.Blazor.Status.MinuteComponentBase
+    {
+        public SessionComparison() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class SessionRow : Namotion.Interceptor.Blazor.TrackedComponentBase
+    {
+        public SessionRow() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Currency { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Day { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? DayAddress { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Name { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Results.SessionResult Session { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool WasControlled { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool WasThereAtStart { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Status
+{
+    public class ManagerStatus : HomeBlaze.Energy.Blazor.Status.MinuteComponentBase
+    {
+        public ManagerStatus() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public abstract class MinuteComponentBase : Namotion.Interceptor.Blazor.TrackedComponentBase, System.IDisposable
+    {
+        protected MinuteComponentBase() { }
+        [Microsoft.AspNetCore.Components.Inject]
+        protected System.TimeProvider TimeProvider { get; set; }
+        public void Dispose() { }
+        protected virtual void Dispose(bool disposing) { }
+        protected override void OnAfterRender(bool firstRender) { }
+    }
+    public class StatusAlert : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public StatusAlert() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment? Actions { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment ChildContent { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Details { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsCompact { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public MudBlazor.Severity Severity { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string TestId { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Tabs
+{
+    public class AttentionMark : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public AttentionMark() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class ManagerTabs : Namotion.Interceptor.Blazor.TrackedComponentBase, System.IAsyncDisposable
+    {
+        public ManagerTabs() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+        public System.Threading.Tasks.ValueTask DisposeAsync() { }
+        protected override System.Threading.Tasks.Task OnAfterRenderAsync(bool firstRender) { }
+        protected override void OnInitialized() { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Timelines.Blocks
+{
+    public class StretchDetails : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public StretchDetails() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.EventCallback Closed { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Collections.Generic.IReadOnlyList<HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch> Parts { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch Stretch { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Timelines.TimelineText Text { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string Title { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public class TimelineView : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public TimelineView() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.DateOnly Date { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Results.SessionResult? Followed { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Timelines.TimelineText Text { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Timelines.DayTimeline Timeline { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+        protected override void OnParametersSet() { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Timelines
+{
+    public class ColumnSummary : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public ColumnSummary() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Timelines.TimelineColumn Column { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Blazor.Timelines.TimelineText Text { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public sealed class DayTimeline : System.IEquatable<HomeBlaze.Energy.Blazor.Timelines.DayTimeline>
+    {
+        public DayTimeline(System.DateTimeOffset From, System.DateTimeOffset To, System.Collections.Immutable.ImmutableArray<string> LoadIds, System.Collections.Immutable.ImmutableArray<string> ShownLoadIds, System.DateTimeOffset SimulatedFrom, System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.SessionResult> Sessions, HomeBlaze.Energy.Blazor.Timelines.TimelineColumn Left, HomeBlaze.Energy.Blazor.Timelines.TimelineColumn Right, [System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "From",
+                "To"})] System.Collections.Immutable.ImmutableArray<System.ValueTuple<System.DateTimeOffset, System.DateTimeOffset>> Gaps, bool IsRecorded) { }
+        public System.DateTimeOffset From { get; init; }
+        [System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "From",
+                "To"})]
+        public System.Collections.Immutable.ImmutableArray<System.ValueTuple<System.DateTimeOffset, System.DateTimeOffset>> Gaps { get; init; }
+        public bool IsRecorded { get; init; }
+        public HomeBlaze.Energy.Blazor.Timelines.TimelineColumn Left { get; init; }
+        public System.Collections.Immutable.ImmutableArray<string> LoadIds { get; init; }
+        public HomeBlaze.Energy.Blazor.Timelines.TimelineColumn Right { get; init; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.SessionResult> Sessions { get; init; }
+        public System.Collections.Immutable.ImmutableArray<string> ShownLoadIds { get; init; }
+        public System.DateTimeOffset SimulatedFrom { get; init; }
+        public System.DateTimeOffset To { get; init; }
+        public bool IsArrival(HomeBlaze.Energy.Results.SessionResult session) { }
+    }
+    public class DayTimelines : Namotion.Interceptor.Blazor.TrackedComponentBase
+    {
+        public DayTimelines() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment? ChildContent { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Results.SessionResult? Followed { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public int Index { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.EnergyManager Manager { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.Energy.Results.SimulationComparison Results { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public sealed class ManagerSwitch : System.IEquatable<HomeBlaze.Energy.Blazor.Timelines.ManagerSwitch>
+    {
+        public ManagerSwitch(System.DateTimeOffset Time, bool IsOn) { }
+        public bool IsOn { get; init; }
+        public System.DateTimeOffset Time { get; init; }
+    }
+    public class SourceLegend : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public SourceLegend() { }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool HasBattery { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Title { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+    }
+    public sealed class TimelineColumn : System.IEquatable<HomeBlaze.Energy.Blazor.Timelines.TimelineColumn>
+    {
+        public TimelineColumn(string Title, bool BeginsReal, System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Blazor.Timelines.ManagerSwitch> Switches, System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch> Stretches, System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch> Parts, HomeBlaze.Energy.Simulation.House.EnergySplit Energy, decimal Cost, decimal MissingEnergy) { }
+        public bool BeginsReal { get; init; }
+        public decimal Cost { get; init; }
+        public HomeBlaze.Energy.Simulation.House.EnergySplit Energy { get; init; }
+        public bool IsReal { get; }
+        public decimal MissingEnergy { get; init; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch> Parts { get; init; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch> Stretches { get; init; }
+        public decimal? SunShare { get; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Blazor.Timelines.ManagerSwitch> Switches { get; init; }
+        public string Title { get; init; }
+    }
+    public sealed class TimelineSource : System.IEquatable<HomeBlaze.Energy.Blazor.Timelines.TimelineSource>
+    {
+        public TimelineSource(bool IsReal, System.Func<HomeBlaze.Energy.Results.Profiles.DayProfile, HomeBlaze.Energy.Results.Profiles.VariantProfile> GetVariant, System.Func<HomeBlaze.Energy.Results.SessionResult, HomeBlaze.Energy.Results.SessionCharging> GetCharging) { }
+        public System.Func<HomeBlaze.Energy.Results.SessionResult, HomeBlaze.Energy.Results.SessionCharging> GetCharging { get; init; }
+        public System.Func<HomeBlaze.Energy.Results.Profiles.DayProfile, HomeBlaze.Energy.Results.Profiles.VariantProfile> GetVariant { get; init; }
+        public bool IsReal { get; init; }
+        public static HomeBlaze.Energy.Blazor.Timelines.TimelineSource Real { get; }
+        public static HomeBlaze.Energy.Blazor.Timelines.TimelineSource WithManager { get; }
+        public static HomeBlaze.Energy.Blazor.Timelines.TimelineSource WithoutManager { get; }
+    }
+    public sealed class TimelineText
+    {
+        public TimelineText(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay timeZone, System.Collections.Generic.IReadOnlyDictionary<string, string> names, string? currency, bool hasBattery, decimal averageImportPrice) { }
+        public bool HasBattery { get; }
+        public bool HasSeveralLoads { get; }
+        public string DescribeAmount(HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch stretch) { }
+        public string DescribeAmount(decimal energy, decimal cost) { }
+        public string DescribeLabel(HomeBlaze.Energy.Blazor.Timelines.TimelineColumn column) { }
+        public string DescribeName(HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch stretch) { }
+        public string DescribePart(HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch part) { }
+        public string? DescribeReason(HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch stretch) { }
+        public string? DescribeSaving(HomeBlaze.Energy.Blazor.Timelines.DayTimeline timeline) { }
+        public string DescribeSwitch(HomeBlaze.Energy.Blazor.Timelines.ManagerSwitch change) { }
+        public string DescribeTime(HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch stretch) { }
+        public string FormatTime(System.DateTimeOffset time) { }
+        public string GetName(string loadId) { }
+        public static string Describe(HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch stretch) { }
+        public static string? DescribeLevel(HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch stretch) { }
+        public static string? DescribePauses(HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch stretch) { }
+        public static string DescribePower(HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch stretch) { }
+        public static string DescribeShortly(HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch stretch) { }
+    }
+}
+namespace HomeBlaze.Energy.Blazor.Timelines.Stretches
+{
+    public enum EnergySource
+    {
+        Sun = 0,
+        Battery = 1,
+        Grid = 2,
+    }
+    public enum StretchKind
+    {
+        Charging = 0,
+        Waiting = 1,
+        Full = 2,
+    }
+    public sealed class TimelineStretch : System.IEquatable<HomeBlaze.Energy.Blazor.Timelines.Stretches.TimelineStretch>
+    {
+        public TimelineStretch(string LoadId, HomeBlaze.Energy.Results.SessionResult? Session, HomeBlaze.Energy.Blazor.Timelines.TimelineSource Source, HomeBlaze.Energy.Blazor.Timelines.Stretches.StretchKind Kind, System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.Profiles.LoadPeriod> Periods, bool BeganBefore, bool BeganBeforeSimulation, bool ContinuesAfter, bool IsOngoing) { }
+        public decimal AveragePower { get; }
+        public bool BeganBefore { get; init; }
+        public bool BeganBeforeSimulation { get; init; }
+        public System.TimeSpan ChargingTime { get; }
+        public bool ContinuesAfter { get; init; }
+        public HomeBlaze.Energy.Simulation.House.EnergySplit Energy { get; }
+        public System.DateTimeOffset From { get; }
+        public bool HasOtherReasons { get; }
+        public bool IsMainReasonMostly { get; }
+        public bool IsOngoing { get; init; }
+        public HomeBlaze.Energy.Blazor.Timelines.Stretches.StretchKind Kind { get; init; }
+        public string LoadId { get; init; }
+        public HomeBlaze.Energy.Allocation.Decisions.LoadReasonKind? MainReason { get; }
+        public HomeBlaze.Energy.Blazor.Timelines.Stretches.EnergySource MainSource { get; }
+        public decimal MaximumPower { get; }
+        public decimal MinimumPower { get; }
+        public int PauseCount { get; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Energy.Results.Profiles.LoadPeriod> Periods { get; init; }
+        public HomeBlaze.Energy.Results.SessionResult? Session { get; init; }
+        public HomeBlaze.Energy.Blazor.Timelines.TimelineSource Source { get; init; }
+        public System.DateTimeOffset To { get; }
+        public decimal GetCost(decimal averageImportPrice) { }
+    }
+}

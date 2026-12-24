@@ -1,0 +1,37 @@
+/* Below the name of the wallbox, where the symbol ends. */
+.energy-car {
+    padding-left: 32px;
+    margin-top: 4px;
+}
+
+.energy-car-choice {
+    max-width: 100%;
+    min-height: 32px;
+    padding: 2px 8px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    background: var(--mud-palette-background);
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+}
+
+.energy-car-choice:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+.energy-car-note {
+    margin-top: 4px;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+
+/* High enough for a finger. */
+@media (pointer: coarse) {
+    .energy-car-choice {
+        min-height: 44px;
+    }
+}

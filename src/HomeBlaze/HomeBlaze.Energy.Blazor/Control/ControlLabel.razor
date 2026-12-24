@@ -1,0 +1,14 @@
+@inherits MinuteComponentBase
+@inject SubjectPathResolver PathResolver
+
+@{
+    var summary = ControlSummary.Create(Manager, PathResolver, TimeProvider.GetUtcNow());
+}
+<MudChip T="string" Size="Size.Small" Variant="@(summary.IsControlling ? Variant.Filled : Variant.Outlined)" Color="summary.Color" Icon="@summary.Icon" Class="ma-0" role="status" data-testid="energy-control-label">
+    @summary.Text
+</MudChip>
+
+@code {
+    /// <summary>The energy manager.</summary>
+    [Parameter, EditorRequired] public EnergyManager Manager { get; set; } = null!;
+}
