@@ -125,6 +125,8 @@ The border router needs the host's network and the `NET_ADMIN` capability, so us
 
 The Aspire AppHost has no Thread border router, see [Design Decisions](#the-border-router-runs-only-with-compose). It starts matterjs-server when `AppHost:Matter` is `true` (for example `dotnet run --project src/HomeBlaze/HomeBlaze.AppHost -- --AppHost:Matter=true`). It uses host networking, which Docker supports on Linux only, and listens on `127.0.0.1:5580`; set the controller's `ServerUrl` to `ws://localhost:5580/ws`.
 
+The integration is built on three libraries, each documented in its README: [Namotion.Matter](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Matter/README.md), the client of matterjs-server with the generated cluster types, [Namotion.Matter.Generator](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Matter.Generator/README.md), which generates those types from the matter.js model, and [Namotion.Devices.Matter.Generator](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Devices.Matter.Generator/README.md), which generates the cluster subjects and decides which commands become operations.
+
 ## Adding Devices
 
 On the Matter page, enter the device's QR code payload (`MT:...`, the text of the QR code) or its 11- or 21-digit manual pairing code in **Add device** and select **Add device**. The panel first shows what the code says: the vendor and product IDs and how the device can be found, which a manual code does not say. Commissioning can take a few minutes, during which the panel shows a progress bar; the server gives up by itself when it finds no device, by default after 3 minutes. **Cancel** only stops waiting: the server has no way to stop commissioning, so the device can still appear. The new node appears in the list marked **New** and opens.
@@ -182,6 +184,31 @@ A node shows the manufacturer, model, product code, serial number and hardware r
 
 Every device shows its identity (`IDeviceInfo`): a bridged device and each of its parts show the identity the bridge reports for that bridged device, every other device shows the node's. A device has an **Identify** operation when it can identify itself, for example by blinking. A light offers what its device type can do; when it lacks a cluster or feature its type allows, such as color temperature on an extended color light, it shows no value for it, and the matching operation reports that it is not supported. Brightness, color temperature and humidity are fractions from 0 to 1 (shown as percent), temperatures are in °C and illuminance in lux. A device title is the name the bridge reports for the device. Without one, a bridged device takes the product name the bridge reports for it, a part of a bridged device the name of that bridged device, and every other device the name set on the node, else the node's product name. A bridged device without any name of its own takes the bridge's name with its endpoint number ("Living Room Bridge 3"), never the bare bridge name. When devices of one node, or parts of one device, would get the same title from such a fallback, each gets its endpoint number, such as the outlets of a power strip ("Power Strip 1", "Power Strip 2").
 
+### Conversions
+
+| Value | Matter attribute | Conversion |
+|---|---|---|
+| Temperature (°C) | Temperature Measurement MeasuredValue (0.01 °C) | value / 100 |
+| Humidity (0 to 1) | Relative Humidity Measurement MeasuredValue (0.01 %) | value / 10000 |
+| Illuminance (lux) | Illuminance Measurement MeasuredValue (10,000 × log10(lux) + 1) | 10^((value - 1) / 10000), rounded to 0.01 lux; 0, too low to measure, gives 0 |
+| Presence | Occupancy Sensing Occupancy | the Occupied bit |
+| Door state | Boolean State StateValue | `true` (in contact) is `Closed`, `false` is `Open` |
+| On | On/Off OnOff | as is; turning on and off sends On and Off |
+| Brightness (0 to 1) | Level Control CurrentLevel (1 to 254) | value / 254; setting 0 sends Off, any other value MoveToLevelWithOnOff with the level clamped to MinLevel and MaxLevel |
+| Color temperature (0 warm to 1 cool) | Color Control ColorTemperatureMireds | (max - value) / (max - min) over ColorTempPhysicalMinMireds and ColorTempPhysicalMaxMireds, clamped; empty unless the light is in color temperature mode. Setting it sends MoveToColorTemperature |
+| Color (`#RRGGBB`) | Color Control, by color mode | Hue and saturation mode: CurrentHue × 360 / 254 (EnhancedCurrentHue × 360 / 65536 in enhanced mode) and CurrentSaturation / 254, as HSV with full value. XY mode: CurrentX and CurrentY / 65536 as CIE xy with Y = 1, through sRGB (D65) scaled to the largest channel. Empty in color temperature mode. Setting it sends MoveToColor when the light has the XY feature, else MoveToHueAndSaturation when it has the hue and saturation feature. Brightness stays with Level Control |
+
+A `MatterButton` turns the events of the Switch cluster into its `ButtonState`:
+
+| Switch event | `ButtonState` |
+|---|---|
+| InitialPress | `Down` |
+| LongPress | `Repeat` |
+| ShortRelease | `Release` |
+| LongRelease | `LongRelease` |
+| MultiPressComplete | `Release`, only on a switch without the MomentarySwitchRelease feature, which sends no ShortRelease |
+| MultiPressOngoing | none |
+
 ### Availability
 
 A node is connected while the server reaches it, and a bridged device while its bridge reports it reachable. While a node or device is not connected, its readings are empty, so automations treat them as unknown; its name and identity stay. The values return as soon as the device reports again. When HomeBlaze loses the connection to the server, every reading is empty until it has connected again, which it tries every `RetryInterval`. A command or operation that waits while the connection ends fails with "The connection to the Matter server was closed." after a configuration change or shutdown, or "The connection to the Matter server was lost." otherwise.
@@ -194,7 +221,12 @@ The commands of a cluster are operations of the cluster subject, so even a devic
 
 ### Events
 
-A `MatterButton` publishes a `ButtonEvent` for each press (`Down`), long press (`Repeat`), release (`Release`) and long release (`LongRelease`), which automations can trigger on. Every other Matter event is published by its cluster subject as its own event type, such as `SwitchMultiPressCompleteEvent` with the number of presses, or `BooleanStateStateChangeEvent`.
+A `MatterButton` publishes a `ButtonEvent` for each press (`Down`), long press (`Repeat`), release (`Release`) and long release (`LongRelease`), which automations can trigger on. Every other Matter event is published by its cluster subject as its own event type, such as `SwitchMultiPressCompleteEvent` with the number of presses, or `BooleanStateStateChangeEvent`. An event carries the time the device reports when that is a date and time; when the device reports the time since it started, or no time, the event carries the time it was received.
+
+## Limitations
+
+- Device classes exist only for the device types listed under [Subjects](#subjects). Door locks, window coverings, energy measurement and thermostats are controlled through their raw clusters.
+- Clusters that a manufacturer defines (issue #1061), group commands, firmware updates, Intermittently Connected Devices management and the camera clusters are not supported, and there is no QR code scanning with the camera.
 
 ## Security
 
@@ -215,6 +247,10 @@ The REST API of the Thread border router has no authentication either, returns t
 - **A bridged device shows no values**: the bridge reports it unreachable; check the device in the bridge's own app.
 
 ## Design Decisions
+
+### Generated subjects instead of a connector
+
+Matter's data model is standardized, so subjects generated from it cover every cluster, and the device classes map them to the HomeBlaze interfaces. A connector that maps attributes to properties of any subject, like the Modbus connector, pays off when users model their own subjects; here its only user would be the generated code.
 
 ### Device classes own the values, raw clusters stay readable
 
