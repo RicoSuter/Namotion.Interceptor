@@ -182,7 +182,7 @@ An application supplies:
 - **The path provider its tools use**, so patterns mean what request paths mean.
 - **System deny rules** for invariants no role may break, and `DenyAll` for any principal whose definition cannot be created or whose policy cannot be compiled.
 
-It enforces at every entry point where a principal touches the graph: every read, write and method or operation call checks the member and the action; browsing and search check `IsReadable(subject)` and leave out what is not readable, typically answering a request for an unreadable member as not found so that a denial does not reveal what exists; expressions or templates evaluated on behalf of a principal resolve values through that principal's policy. An operation whose argument names another subject asks two ordinary questions, one for the operation's member and one for the target's member.
+It enforces at every entry point where a principal touches the graph: every read, write and method or operation call checks the member and the action, and that its subject is readable; browsing and search check `IsReadable(subject)` and leave out what is not readable, typically answering a request for an unreadable member as not found so that a denial does not reveal what exists; expressions or templates evaluated on behalf of a principal resolve values through that principal's policy. An operation whose argument names another subject asks two ordinary questions, one for the operation's member and one for the target's member.
 
 The MCP library's tools consult an `IMcpAccessPolicy` per member and action name (see [Access Policy](../mcp.md#access-policy)), so an application connects a policy to them through a small adapter, without the MCP library referencing this one.
 

@@ -8,10 +8,15 @@ namespace Namotion.Interceptor.Authorization;
 /// <summary>
 /// Selectors and actions of one rule. The rule applies to an action on a member when the action is listed and every
 /// selector that is not empty matches. Whether the rule allows or denies is decided by the list of
-/// <see cref="AuthorizationRole"/> it is in. The lists are never default.
+/// <see cref="AuthorizationRole"/> it is in. The lists are never default. Unknown JSON properties are rejected.
 /// </summary>
-/// <remarks>Two instances are equal when every property is equal element by element, tags and actions ignoring case like matching, the other selector values exactly.</remarks>
-[JsonConverter(typeof(PermissionRuleJsonConverter))]
+/// <remarks>
+/// Two instances are equal when every property is equal element by element, tags and actions ignoring case like matching,
+/// the other selector values exactly. A repeated JSON property is rejected only by options with
+/// <see cref="System.Text.Json.JsonSerializerOptions.AllowDuplicateProperties"/> set to false, such as strict ones; other
+/// options keep the last value, so a repeated selector can make an allow rule apply everywhere.
+/// </remarks>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PermissionRule
 {
     /// <summary>

@@ -20,13 +20,13 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 | Tags | `HomeBlazeMemberTagProvider` tags members from the existing markers: `state`, `configuration`, `query`, `operation`, `requires-confirmation`, `requires-user-interface`, `subjects`, `attribute`, `metadata`, and the opt-in tags `secret` on a secret configuration property and `access-control` on every member of `Authorization` and `Role`. No subject type needs an attribute of its own. The tags of a member are cached until an attribute is added to it, and only a property of type `MethodMetadata` is read |
 | Built-in roles | `reader` (read and history on every member, execute on queries) and `operator` (`reader`, write on every member, execute on operations, which include Replace Text and Replace Content of pages) in code (`BuiltInRoles`), always present, not editable, names reserved, and never covering a member with an opt-in tag. They are broad: `operator` allows every write and operation the system rules leave; restriction is the job of custom roles |
 | Custom roles | The `Roles` dictionary of the single `Authorization` subject, a `[Configuration, InlinePaths]` dictionary of `Role` subjects with `Includes`, `Allow` and `Deny`, stored in a JSON file such as `Files/Authorization.json` |
-| System rules | `SystemRules`, compiled into every policy as the library's system deny rules |
+| System rules | `SystemDenyRules`, compiled into every policy as the library's system deny rules |
 | Policies | `AuthorizationService.GetPolicy(roleNames)` |
 | Enforcement | `AuthorizationMcpAccessPolicy`, the `IMcpAccessPolicy` of the MCP tools, and the methods `McpMethodInvoker` refuses |
 
 ### System Rules
 
-`SystemRules` holds the deny rules listed in [System Rules](../../administration/authorization.md#system-rules), which apply to every non-human client. The policy decides an operation that requires confirmation or a user interface through its tag and system rule. `McpMethodInvoker` refuses such an operation as well, before it asks the policy, so the client is told the actual reason and a configuration with another policy still fails closed. `[Browsable(false)]` stays separate: it decides what user interfaces list, not who may reach it.
+`SystemDenyRules` holds the deny rules listed in [System Rules](../../administration/authorization.md#system-rules), which apply to every non-human client. The policy decides an operation that requires confirmation or a user interface through its tag and system rule. `McpMethodInvoker` refuses such an operation as well, before it asks the policy, so the client is told the actual reason and a configuration with another policy still fails closed. `[Browsable(false)]` stays separate: it decides what user interfaces list, not who may reach it.
 
 ### Policies
 
