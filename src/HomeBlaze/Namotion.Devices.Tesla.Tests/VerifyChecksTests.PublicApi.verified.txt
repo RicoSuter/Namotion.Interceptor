@@ -103,7 +103,7 @@ namespace Namotion.Devices.Tesla
     }
     [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class TeslaChargeState : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class TeslaChargeState : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Vehicles.IVehicleBatteryCapacityState, HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         [HomeBlaze.Abstractions.Attributes.State(Position=18, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.WattHour)]
         public decimal? AddedEnergy { get; }
@@ -139,6 +139,7 @@ namespace Namotion.Devices.Tesla
         public Namotion.Devices.Tesla.TeslaChargingState? ChargingState { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsEstimated=true, Position=51, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.WattHour)]
         [Namotion.Interceptor.Attributes.Derived]
+        [System.ComponentModel.Category("")]
         public decimal? EstimatedBatteryCapacity { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsEstimated=true, Position=10, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Kilometer)]
         public decimal? EstimatedRange { get; }
