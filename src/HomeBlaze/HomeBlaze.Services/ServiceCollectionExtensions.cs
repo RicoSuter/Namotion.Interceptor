@@ -1,8 +1,10 @@
 using HomeBlaze.Abstractions.Discovery;
+using HomeBlaze.Abstractions.Messaging;
 using HomeBlaze.Services.Clients;
 using HomeBlaze.Services.Diagnostics;
 using HomeBlaze.Services.Discovery;
 using HomeBlaze.Services.Discovery.MulticastDns;
+using HomeBlaze.Services.Messaging;
 using HomeBlaze.Services.Secrets;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,14 +40,16 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(serviceProvider => new SecretStore(
             HomeBlazePaths.GetSecretsPath(serviceProvider.GetService<IConfiguration>())));
         services.AddSingleton<ConfigurableSubjectSerializer>();
+        services.AddSingleton<EventBus>();
+        services.AddSingleton<IEventBus>(serviceProvider => serviceProvider.GetRequiredService<EventBus>());
         services.AddSingleton<RootManager>();
         // The root accessor is deferred so constructing the resolver does not pull in RootManager,
         // which depends on the resolver.
         services.AddSingleton(sp => new SubjectPathResolver(context, () => sp.GetRequiredService<RootManager>().Root));
         services.AddSingleton<DeveloperModeService>();
-        services.AddSingleton(serviceProvider => new ClientConnectionService(
+        services.AddSingleton(serviceProvider => new ClientCircuitService(
             serviceProvider.GetService<TimeProvider>() ?? TimeProvider.System,
-            serviceProvider.GetService<ILogger<ClientConnectionService>>() ?? NullLogger<ClientConnectionService>.Instance));
+            serviceProvider.GetService<ILogger<ClientCircuitService>>() ?? NullLogger<ClientCircuitService>.Instance));
         services.AddSingleton<ISsdpSearch>(serviceProvider => new SsdpSearch(
             serviceProvider.GetService<ILogger<SsdpSearch>>() ?? NullLogger<SsdpSearch>.Instance));
         services.AddSingleton<IMulticastDnsBrowser>(serviceProvider => new MulticastDnsBrowser(
@@ -56,6 +60,7 @@ public static class ServiceCollectionExtensions
         // The logging factory creates the provider when the host builds it, so the store fills from startup on,
         // before a host system subject configures it.
         services.TryAddSingleton(serviceProvider => new RecentLogStore(serviceProvider.GetService<TimeProvider>()));
+        services.TryAddSingleton(_ => new RecentEventStore());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ILoggerProvider, RecentLogLoggerProvider>(
             serviceProvider => new RecentLogLoggerProvider(serviceProvider.GetRequiredService<RecentLogStore>())));
         // It subscribes before any hosted service starts and unsubscribes after all have stopped. Registered

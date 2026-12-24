@@ -82,6 +82,12 @@ public partial class ShellySwitch :
     {
         _device = device;
         Index = index;
+        ClearValues();
+    }
+
+    /// <summary>Sets every reported value back to unknown, as on a new switch.</summary>
+    internal void ClearValues()
+    {
         IsOn = null;
         Source = null;
         MeasuredPower = null;

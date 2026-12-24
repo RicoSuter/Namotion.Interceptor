@@ -10,8 +10,9 @@ namespace HomeBlaze.History.Sqlite;
 /// <c>[BucketStart(from) .. &lt; to)</c>, applying the SAME empty-bucket, partial-bucket and carry rules as
 /// <c>InMemoryHistoryStore.AggregateBucket</c>/<c>AggregateNumeric</c>. Numeric partials combine across
 /// partitions (Count sum, Sum sum, Min/Max min/max, SampleAverage=Sum/Count, StandardDeviation from Count+Sum+SumOfSquares);
-/// First picks the smallest <c>FirstTicks</c>, Last the largest <c>LastTicks</c>; TWA carries the covered
-/// integral (<c>WeightedSum</c> over <c>TotalDuration</c>), which the reader computes and the assembler divides.
+/// First picks the smallest <c>FirstTicks</c>, Last the largest <c>LastTicks</c>; TWA and Integral carry the covered
+/// integral (<c>WeightedSum</c> in value ticks, <c>TotalDuration</c> in ticks), which the reader computes and the
+/// assembler divides: TWA by the known duration, Integral by the ticks of an hour.
 /// For Delta, <c>Sum</c> holds the bucket's increase, written by the ordered Delta scan.
 /// </summary>
 internal readonly record struct BucketPartial(
@@ -20,7 +21,7 @@ internal readonly record struct BucketPartial(
     double? Sum, double? Min, double? Max, double? SumOfSquares,   // numeric reductions
     long? FirstTicks, double? FirstNumber, string? FirstJson,       // earliest sample in bucket
     long? LastTicks, double? LastNumber, string? LastJson,          // latest sample in bucket
-    double WeightedSum, double TotalDuration)                       // TWA partials
+    double WeightedSum, double TotalDuration)                       // TWA and Integral partials
 {
     /// <summary>
     /// Combines two partials for the same bucket (the per-partition reductions) into one.
@@ -100,7 +101,7 @@ internal static class BucketAssembler
         var aggregation = query.Aggregation;
 
         // Only Last threads a held value (Number and Json) here, and Delta whether a reading is held; the reader
-        // integrates the TimeWeightedAverage carry and sums the Delta steps itself.
+        // integrates the TimeWeightedAverage and Integral carry and sums the Delta steps itself.
         var isLast = aggregation == HistoryAggregations.Last;
         var carriedNumber = lastSeed?.Number;
         var carriedJson = lastSeed?.Json;
@@ -217,6 +218,14 @@ internal static class BucketAssembler
                     bucketStart,
                     partial is { TotalDuration: > 0 } integrated ? integrated.WeightedSum / integrated.TotalDuration : null,
                     null);
+
+            case HistoryAggregations.Integral:
+                return partial is { TotalDuration: > 0 } integral
+                    ? new HistoryIntegralPoint(
+                        bucketStart,
+                        integral.WeightedSum / TimeSpan.TicksPerHour,
+                        TimeSpan.FromTicks((long)Math.Round(integral.TotalDuration)))
+                    : new HistoryIntegralPoint(bucketStart, null, TimeSpan.Zero);
 
             default:
                 return AggregateNumeric(aggregation, bucketStart, partial);

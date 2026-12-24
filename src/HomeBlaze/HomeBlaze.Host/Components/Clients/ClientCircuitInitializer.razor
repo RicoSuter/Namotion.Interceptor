@@ -1,0 +1,58 @@
+@using HomeBlaze.Abstractions.Messaging
+@using HomeBlaze.Host.Clients
+@using HomeBlaze.Services.Clients
+@using Microsoft.Extensions.Logging
+
+@implements IClientCircuitCallbacks
+@implements IDisposable
+
+@inject ClientCircuitService ClientCircuits
+@inject CurrentClientCircuit CurrentCircuit
+@inject BrowserPreferences Preferences
+@inject ClientRequestDetailsProvider RequestDetails
+@inject IDialogService DialogService
+@inject ILogger<ClientCircuitInitializer> Logger
+
+@code {
+    private ClientCircuit? _circuit;
+
+    protected override void OnInitialized()
+    {
+        // The prerender is no circuit, so only the interactive render registers one.
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        _circuit = ClientCircuits.Connect(Preferences.Get(BrowserPreferenceKeys.ClientToken), RequestDetails.Details, this);
+        CurrentCircuit.Circuit = _circuit;
+    }
+
+    Task IClientCircuitCallbacks.ShowNotificationAsync(Notification notification, CancellationToken cancellationToken) =>
+        InvokeAsync(async () => await ClientNotificationDialog.ShowAsync(DialogService, notification));
+
+    async Task IClientCircuitCallbacks.StoreClientTokenAsync(string token)
+    {
+        try
+        {
+            await InvokeAsync(async () => await Preferences.SetAsync(BrowserPreferenceKeys.ClientToken, token));
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Storing the client token in the browser failed.");
+        }
+    }
+
+    // Runs when the circuit closes, which disposes its components.
+    public void Dispose()
+    {
+        if (_circuit is not null)
+        {
+            ClientCircuits.Disconnect(_circuit);
+            if (ReferenceEquals(CurrentCircuit.Circuit, _circuit))
+            {
+                CurrentCircuit.Circuit = null;
+            }
+        }
+    }
+}

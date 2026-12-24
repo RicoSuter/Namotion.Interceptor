@@ -1,10 +1,9 @@
-using System.Diagnostics;
-
 namespace HomeBlaze.Services.Diagnostics;
 
 /// <summary>
-/// Owns the <see cref="Stopwatch"/> timestamp of the baseline a rate is computed against and decides when enough
-/// time passed since it. The caller keeps the cumulative values of the baseline.
+/// Owns the <see cref="TimeProvider"/> timestamp of the baseline a rate is computed against and decides when enough
+/// time passed since it. The caller keeps the cumulative values of the baseline. A default window uses
+/// <see cref="TimeProvider.System"/>.
 /// </summary>
 internal struct RateWindow
 {
@@ -14,7 +13,14 @@ internal struct RateWindow
     /// </summary>
     public static readonly TimeSpan MinimumElapsed = TimeSpan.FromMilliseconds(900);
 
+    private readonly TimeProvider? _timeProvider;
     private long? _baselineTimestamp;
+
+    /// <param name="timeProvider">The clock whose timestamps are passed in.</param>
+    public RateWindow(TimeProvider timeProvider)
+    {
+        _timeProvider = timeProvider;
+    }
 
     public readonly bool HasBaseline => _baselineTimestamp.HasValue;
 
@@ -40,7 +46,7 @@ internal struct RateWindow
             return false;
         }
 
-        elapsed = Stopwatch.GetElapsedTime(baselineTimestamp, timestamp);
+        elapsed = GetElapsedTime(baselineTimestamp, timestamp);
         if (elapsed < MinimumElapsed)
         {
             return false;
@@ -61,7 +67,10 @@ internal struct RateWindow
             return TimeSpan.Zero;
         }
 
-        var remaining = MinimumElapsed - Stopwatch.GetElapsedTime(baselineTimestamp, timestamp);
+        var remaining = MinimumElapsed - GetElapsedTime(baselineTimestamp, timestamp);
         return remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
     }
+
+    private readonly TimeSpan GetElapsedTime(long startingTimestamp, long endingTimestamp) =>
+        (_timeProvider ?? TimeProvider.System).GetElapsedTime(startingTimestamp, endingTimestamp);
 }

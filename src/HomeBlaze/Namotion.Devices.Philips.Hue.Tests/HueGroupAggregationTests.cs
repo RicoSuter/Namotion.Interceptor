@@ -46,6 +46,96 @@ public class HueGroupAggregationTests
     }
 
     [Fact]
+    public void WhenAllLightsHaveTheSameColor_ThenTheGroupReportsTheFirstLightsValues()
+    {
+        // Arrange
+        // The color includes the brightness, so only the color temperature tells the lights apart.
+        var light1 = TestHelpers.CreateColorLightbulb(x: 0.6, y: 0.3, brightness: 40.0, mirek: 200);
+        var light2 = TestHelpers.CreateColorLightbulb(x: 0.6, y: 0.3, brightness: 40.0, mirek: 400);
+        var group = new HueGroup(TestHelpers.CreateRoom(), null, [light1, light2], null!);
+
+        // Act
+        var color = group.Color;
+        var colorTemperature = group.ColorTemperature;
+        var brightness = group.Brightness;
+
+        // Assert
+        Assert.NotNull(color);
+        Assert.Equal(light1.Color, color);
+        Assert.NotEqual(light2.ColorTemperature, colorTemperature);
+        Assert.Equal(light1.ColorTemperature, colorTemperature);
+        Assert.Equal(0.4m, brightness);
+    }
+
+    [Fact]
+    public void WhenLightsHaveDifferentColors_ThenColorColorTemperatureAndBrightnessAreNull()
+    {
+        // Arrange
+        var light1 = TestHelpers.CreateColorLightbulb(x: 0.6, y: 0.3, brightness: 40.0, mirek: 200);
+        var light2 = TestHelpers.CreateColorLightbulb(x: 0.2, y: 0.1, brightness: 40.0, mirek: 200);
+        var group = new HueGroup(TestHelpers.CreateRoom(), null, [light1, light2], null!);
+
+        // Act
+        var color = group.Color;
+        var colorTemperature = group.ColorTemperature;
+        var brightness = group.Brightness;
+
+        // Assert
+        Assert.NotEqual(light1.Color, light2.Color);
+        Assert.Null(color);
+        Assert.Null(colorTemperature);
+        Assert.Null(brightness);
+    }
+
+    [Fact]
+    public void WhenOnlyOneLightHasAColor_ThenColorIsNull()
+    {
+        // Arrange
+        var light1 = TestHelpers.CreateLightbulb("LCT001", isOn: true, brightness: 40.0, mirek: 200);
+        var light2 = TestHelpers.CreateColorLightbulb(x: 0.6, y: 0.3, brightness: 40.0, mirek: 200);
+        var group = new HueGroup(TestHelpers.CreateRoom(), null, [light1, light2], null!);
+
+        // Act
+        var color = group.Color;
+        var colorTemperature = group.ColorTemperature;
+
+        // Assert
+        Assert.Null(color);
+        Assert.Null(colorTemperature);
+    }
+
+    [Fact]
+    public void WhenNoLightHasAColor_ThenColorTemperatureIsTheFirstLightsValue()
+    {
+        // Arrange
+        var light1 = TestHelpers.CreateLightbulb("LTW001", isOn: true, brightness: 40.0, mirek: 200);
+        var light2 = TestHelpers.CreateLightbulb("LTW001", isOn: true, brightness: 80.0, mirek: 400);
+        var group = new HueGroup(TestHelpers.CreateRoom(), null, [light1, light2], null!);
+
+        // Act
+        var color = group.Color;
+        var colorTemperature = group.ColorTemperature;
+        var brightness = group.Brightness;
+
+        // Assert
+        Assert.Null(color);
+        Assert.Equal(light1.ColorTemperature, colorTemperature);
+        Assert.Equal(0.4m, brightness);
+    }
+
+    [Fact]
+    public void WhenGroupHasNoLights_ThenColorColorTemperatureAndBrightnessAreNull()
+    {
+        // Arrange
+        var group = new HueGroup(TestHelpers.CreateRoom(), null, [], null!);
+
+        // Act & Assert
+        Assert.Null(group.Color);
+        Assert.Null(group.ColorTemperature);
+        Assert.Null(group.Brightness);
+    }
+
+    [Fact]
     public void WhenGroupIsOnFromGroupedLight_ThenIsOnTrue()
     {
         // Arrange
