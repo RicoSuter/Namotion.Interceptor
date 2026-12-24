@@ -87,7 +87,7 @@
     @if (_isDiscoveredEncrypted)
     {
         <MudAlert Severity="Severity.Info" Class="mt-2">
-            This button sends encrypted broadcasts. Enter its encryption key, which the Shelly app shows where encryption is turned on.
+            This button sends encrypted broadcasts. Enter its encryption key, which the Shelly BLE Debug app shows under Info. The PIN is not the key.
         </MudAlert>
     }
 
@@ -162,7 +162,7 @@
     private string EncryptionKeyHelperText =>
         _removeEncryptionKey ? "Saving removes the current key" :
         HasStoredEncryptionKey ? "Leave empty to keep the current key" :
-        "Only needed when encryption is turned on in the Shelly app";
+        "Only needed when encryption is on: the 32 hex characters that the Shelly BLE Debug app shows under Info, not the PIN";
 
     public bool IsValid => IsMacAddress(_macAddress) &&
                            (_removeEncryptionKey || string.IsNullOrWhiteSpace(_encryptionKey) || IsEncryptionKey(_encryptionKey));
