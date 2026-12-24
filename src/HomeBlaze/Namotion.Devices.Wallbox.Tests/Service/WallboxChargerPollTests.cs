@@ -1,15 +1,16 @@
-using Microsoft.Extensions.Logging.Abstractions;
+using HomeBlaze.Abstractions;
 using Namotion.Devices.Wallbox.Model;
+using Namotion.Devices.Wallbox.Tests.Testing;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
-namespace Namotion.Devices.Wallbox.Tests;
+namespace Namotion.Devices.Wallbox.Tests.Service;
 
 public class WallboxChargerPollTests
 {
     private static WallboxCharger CreateCharger()
     {
-        var httpClientFactory = new TestHttpClientFactory();
-        return new WallboxCharger(httpClientFactory, NullLogger<WallboxCharger>.Instance);
+        return TestCharger.CreateWithoutCloud();
     }
 
     // Connection
@@ -21,10 +22,10 @@ public class WallboxChargerPollTests
     {
         // Arrange
         var charger = CreateCharger();
-        var status = new ChargerStatusResponse { StatusId = statusId, IsFinished = false };
+        var status = new ChargerStatusResponse { StatusId = statusId };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.False(charger.IsConnected);
@@ -41,33 +42,49 @@ public class WallboxChargerPollTests
     {
         // Arrange
         var charger = CreateCharger();
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = 0 });
+        charger.PostStatus(new ChargerStatusResponse { StatusId = 0 });
 
         // Act
-        charger.ApplyStatus(new ChargerStatusResponse { StatusId = statusId });
+        charger.PostStatus(new ChargerStatusResponse { StatusId = statusId });
 
         // Assert
         Assert.True(charger.IsConnected);
         Assert.Null(charger.StatusMessage);
-        Assert.NotNull(charger.IsPluggedIn);
     }
 
     // IsPluggedIn
 
     [Theory]
-    [InlineData(161, false, false)]  // Ready status → not plugged in regardless of Finished
-    [InlineData(193, false, true)]   // Charging, Finished=false → plugged in
-    [InlineData(193, true, false)]   // Charging, Finished=true → not plugged in (API says finished)
-    [InlineData(178, false, true)]   // Paused, Finished=false → plugged in
-    [InlineData(210, false, true)]   // LockedCarConnected, Finished=false → plugged in
-    public void WhenStatusReceived_ThenIsPluggedInDerivedCorrectly(int statusId, bool finished, bool expectedPluggedIn)
+    [InlineData(161, false)]  // Ready
+    [InlineData(162, false)]  // Ready
+    [InlineData(165, false)]  // Locked
+    [InlineData(209, false)]  // Locked
+    [InlineData(164, true)]   // Waiting
+    [InlineData(177, true)]   // Scheduled
+    [InlineData(178, true)]   // Paused
+    [InlineData(180, true)]   // WaitingForCarDemand
+    [InlineData(183, true)]   // WaitingInQueueByPowerSharing
+    [InlineData(185, true)]   // WaitingInQueueByPowerBoost
+    [InlineData(187, true)]   // WaitingMidFailed
+    [InlineData(188, true)]   // WaitingMidSafetyMarginExceeded
+    [InlineData(189, true)]   // WaitingInQueueByEcoSmart
+    [InlineData(193, true)]   // Charging
+    [InlineData(196, true)]   // Discharging
+    [InlineData(210, true)]   // LockedCarConnected
+    [InlineData(14, null)]    // Error
+    [InlineData(15, null)]    // Error
+    [InlineData(166, null)]   // Updating
+    [InlineData(0, null)]     // Disconnected
+    [InlineData(163, null)]   // Disconnected
+    [InlineData(999, null)]   // Unknown
+    public void WhenStatusReceived_ThenIsPluggedInFollowsTheStatus(int statusId, bool? expectedPluggedIn)
     {
         // Arrange
         var charger = CreateCharger();
-        var status = new ChargerStatusResponse { StatusId = statusId, IsFinished = finished };
+        var status = new ChargerStatusResponse { StatusId = statusId };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(expectedPluggedIn, charger.IsPluggedIn);
@@ -90,7 +107,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = statusId };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(expectedCharging, charger.IsCharging);
@@ -112,7 +129,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(16m, charger.ChargingCurrent);
@@ -132,7 +149,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert — 7360 / 230 = 32.0A
         Assert.Equal(32.0m, charger.ChargingCurrent);
@@ -152,7 +169,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert — 11040 / (230 × 3) = 16.0A
         Assert.Equal(16.0m, charger.ChargingCurrent);
@@ -172,7 +189,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(0m, charger.ChargingCurrent);
@@ -188,7 +205,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = 193, ChargingPowerInKw = 7.36m };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(7360m, charger.ChargingPower);
@@ -204,11 +221,11 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = 193, MaxAvailablePower = 16m, CurrentMode = 3 };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert — 16A × 230V × 3 phases = 11040W
         Assert.Equal(11040m, charger.MaximumChargingPower);
-        Assert.Equal(16m, charger.MaximumAvailableChargingCurrent);
+        Assert.Equal(16m, charger.MaximumChargingCurrentLimit);
     }
 
     [Fact]
@@ -219,11 +236,11 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = 193, MaxAvailablePower = 16m, CurrentMode = 0 };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Null(charger.MaximumChargingPower);
-        Assert.Equal(16m, charger.MaximumAvailableChargingCurrent);
+        Assert.Equal(16m, charger.MaximumChargingCurrentLimit);
     }
 
     [Fact]
@@ -234,17 +251,17 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = 193, MaxAvailablePower = 0m };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Null(charger.MaximumChargingPower);
-        Assert.Null(charger.MaximumAvailableChargingCurrent);
+        Assert.Null(charger.MaximumChargingCurrentLimit);
     }
 
-    // MaximumChargingCurrent (from config)
+    // ChargingCurrentLimit (from config)
 
     [Fact]
-    public void WhenConfigMaxChargingCurrent_ThenSetsValue()
+    public void WhenConfigMaxChargingCurrent_ThenSetsTheLimit()
     {
         // Arrange
         var charger = CreateCharger();
@@ -255,10 +272,10 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
-        Assert.Equal(12m, charger.MaximumChargingCurrent);
+        Assert.Equal(12m, charger.ChargingCurrentLimit);
     }
 
     // IsLocked
@@ -277,7 +294,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(expected, charger.IsLocked);
@@ -291,7 +308,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = 193 };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Null(charger.IsLocked);
@@ -307,7 +324,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = 193, StateOfCharge = 75 };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(0.75m, charger.Session.ChargeLevel);
@@ -322,7 +339,7 @@ public class WallboxChargerPollTests
         var status = new ChargerStatusResponse { StatusId = 193, StateOfCharge = null };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Null(charger.Session.ChargeLevel);
@@ -345,7 +362,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(5500m, charger.Session.AddedEnergy);
@@ -369,7 +386,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert — cost not yet calculated by API during active session
         Assert.Null(charger.Session.SessionCost);
@@ -388,7 +405,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal(0m, charger.Session.SessionCost);
@@ -411,7 +428,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.True(charger.IsEcoSmartEnabled);
@@ -433,7 +450,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.False(charger.IsEcoSmartEnabled);
@@ -462,7 +479,7 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal("5.5.10", charger.SoftwareVersion);
@@ -489,16 +506,56 @@ public class WallboxChargerPollTests
         };
 
         // Act
-        charger.ApplyStatus(status);
+        charger.PostStatus(status);
 
         // Assert
         Assert.Equal("5.6.0", charger.SoftwareVersion);
         Assert.Null(charger.AvailableSoftwareUpdate);
     }
 
+    // Failure
 
-    private class TestHttpClientFactory : IHttpClientFactory
+    [Fact]
+    public async Task WhenApplyingAStatusFails_ThenNoValueOfItStaysAndTheChargerCountsAsNotAnswered()
     {
-        public HttpClient CreateClient(string name) => new();
+        // Arrange
+        var (charger, _) = TestCharger.Create(() => Task.FromResult("""{"status_id":194,"config_data":{"max_charging_current":16,"part_number":"PLP1-0-2-4-9-002"}}"""));
+        var modelWrite = PropertyWriteHook.Attach(charger, nameof(WallboxCharger.Model));
+        modelWrite.RunAfterNextWrite(() => throw new InvalidOperationException("Write failed."));
+
+        // Act
+        var pollException = await Record.ExceptionAsync(() => charger.PollAsync(CancellationToken.None));
+        var sendException = await Record.ExceptionAsync(() => charger.PauseChargingAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal("Write failed.", Assert.IsType<InvalidOperationException>(pollException).Message);
+        Assert.Equal(
+            (null, false, null, null, null, WallboxChargerStatus.Unknown),
+            (charger.LastUpdated, charger.IsConnected, charger.IsPluggedIn, charger.ChargingCurrentLimit, charger.Model, charger.ChargerStatus));
+        Assert.Contains($"{TestCharger.SerialNumber} has not answered yet", Assert.IsType<InvalidOperationException>(sendException).Message);
+    }
+
+    [Fact]
+    public async Task WhenACommandReadsAStatusAfterAFailedPoll_ThenTheServiceRunsAgainOnceTheChargerIsConnected()
+    {
+        // Arrange: the poll fails and the status read after the command succeeds.
+        var statusReads = 0;
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => Interlocked.Increment(ref statusReads) == 1
+            ? throw new HttpRequestException("No route to host.")
+            : Task.FromResult("""{"status_id":194}"""));
+        var pollException = await Record.ExceptionAsync(() => charger.PollAsync(CancellationToken.None));
+        var statusAfterPoll = (charger.IsConnected, charger.Status, charger.StatusMessage);
+        var statusAtConnection = new TaskCompletionSource<(ServiceStatus, string?)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        TestCharger.RunOnFirstChange(charger, nameof(WallboxCharger.IsConnected),
+            () => statusAtConnection.SetResult((charger.Status, charger.StatusMessage)));
+
+        // Act
+        await charger.PauseChargingAsync(CancellationToken.None);
+
+        // Assert
+        Assert.IsType<HttpRequestException>(pollException);
+        Assert.Equal((false, ServiceStatus.Error, "No route to host."), statusAfterPoll);
+        Assert.Equal((ServiceStatus.Running, null), await statusAtConnection.Task.WaitAsync(TestTimeouts.Default));
+        Assert.True(charger.IsConnected);
     }
 }
