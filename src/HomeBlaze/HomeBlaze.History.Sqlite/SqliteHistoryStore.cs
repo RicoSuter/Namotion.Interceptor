@@ -33,7 +33,8 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
         HistoryAggregations.Sum,
         HistoryAggregations.Count,
         HistoryAggregations.StandardDeviation,
-        HistoryAggregations.Delta
+        HistoryAggregations.Delta,
+        HistoryAggregations.Integral
     };
 
     private readonly int _priority;
@@ -64,7 +65,11 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
 
     private readonly object _pendingLock = new();
     private readonly object _flushLock = new();
-    private readonly List<PendingSample> _pending = new();
+    private List<PendingSample> _pending = new();
+
+    // The list a flush writes, swapped with _pending so a flush copies nothing. The flush empties it in its
+    // finally, so the next swap never hands back a list still holding samples. Under _flushLock.
+    private List<PendingSample> _flushedBuffer = new();
     private readonly List<HistoryMove> _pendingMoves = new();
     private int _inFlightSampleCount;
     private DateTimeOffset? _earliestPendingTimestamp;
@@ -82,6 +87,10 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
 
     private readonly object _connectionLock = new();
     private readonly Dictionary<string, SqliteConnection> _connections = new(StringComparer.Ordinal);
+
+    // Per cached partition connection, the paths its file has interned (see SqliteHistoryWriter.WritePartition).
+    // Dropped with the connection, so a reopened or recreated file is read again. Under _connectionLock.
+    private readonly Dictionary<string, Dictionary<string, InternedPath>> _internedPaths = new(StringComparer.Ordinal);
 
     // _connections.Count, published on every change so metrics read it without waiting for _connectionLock, which
     // a long query holds for its whole run.
@@ -323,14 +332,15 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
 
         lock (_flushLock)
         {
-            PendingSample[] batch;
+            List<PendingSample> batch;
             HistoryMove[] moveBatch;
             bool startsNewCoverageRange;
             DateTimeOffset coverageStart;
             lock (_pendingLock)
             {
-                batch = _pending.ToArray();
-                _pending.Clear();
+                batch = _pending;
+                _pending = _flushedBuffer;
+                _flushedBuffer = batch;
                 moveBatch = _pendingMoves.ToArray();
                 _pendingMoves.Clear();
                 _earliestInFlightTimestamp = _earliestPendingTimestamp;
@@ -339,24 +349,13 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
                 // skipped or failed coverage update cannot silently swallow a gap marker.
                 startsNewCoverageRange = _pendingStartsNewCoverageRange;
                 coverageStart = _pendingCoverageStart;
-                _inFlightSampleCount = batch.Length + moveBatch.Length;
+                _inFlightSampleCount = batch.Count + moveBatch.Length;
                 PublishUncommittedWatermark();
             }
 
             try
             {
-                var byPartition = new Dictionary<string, List<PendingSample>>(StringComparer.Ordinal);
-                foreach (var sample in batch)
-                {
-                    var key = SqlitePartition.PartitionKey(sample.Timestamp, _partitionInterval);
-                    if (!byPartition.TryGetValue(key, out var list))
-                    {
-                        list = new List<PendingSample>();
-                        byPartition[key] = list;
-                    }
-
-                    list.Add(sample);
-                }
+                var byPartition = GroupByPartition(batch);
 
                 lock (_connectionLock)
                 {
@@ -374,10 +373,18 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
                         }
                     }
 
-                    foreach (var (key, samples) in byPartition)
+                    foreach (var (start, samples) in byPartition)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        SqliteHistoryWriter.WritePartition(OpenPartition(key), samples);
+                        var key = SqlitePartition.FormatKey(start, _partitionInterval);
+                        var connection = OpenPartition(key);
+                        if (!_internedPaths.TryGetValue(key, out var internedPaths))
+                        {
+                            internedPaths = new Dictionary<string, InternedPath>(StringComparer.Ordinal);
+                            _internedPaths[key] = internedPaths;
+                        }
+
+                        SqliteHistoryWriter.WritePartition(connection, samples, internedPaths);
                     }
 
                     if (moveBatch.Length > 0)
@@ -488,9 +495,52 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
 
                 throw;
             }
+            finally
+            {
+                batch.Clear();
+            }
         }
 
         return Task.CompletedTask;
+    }
+
+    // The batch split by the start of the partition each sample falls into, in arrival order within each. A
+    // batch almost always falls into a single partition, which then gets the batch itself rather than a copy.
+    private Dictionary<DateTime, List<PendingSample>> GroupByPartition(List<PendingSample> batch)
+    {
+        var byPartition = new Dictionary<DateTime, List<PendingSample>>();
+        if (batch.Count == 0)
+        {
+            return byPartition;
+        }
+
+        var firstStart = SqlitePartition.PartitionStart(batch[0].Timestamp, _partitionInterval);
+        var index = 1;
+        while (index < batch.Count &&
+               SqlitePartition.PartitionStart(batch[index].Timestamp, _partitionInterval) == firstStart)
+        {
+            index++;
+        }
+
+        if (index == batch.Count)
+        {
+            byPartition[firstStart] = batch;
+            return byPartition;
+        }
+
+        foreach (var sample in batch)
+        {
+            var start = SqlitePartition.PartitionStart(sample.Timestamp, _partitionInterval);
+            if (!byPartition.TryGetValue(start, out var samples))
+            {
+                samples = [];
+                byPartition[start] = samples;
+            }
+
+            samples.Add(sample);
+        }
+
+        return byPartition;
     }
 
     private void DisposeConnections()
@@ -502,6 +552,7 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
         }
 
         _connections.Clear();
+        _internedPaths.Clear();
         Volatile.Write(ref _openConnectionCount, 0);
         _partitionLastUsed.Clear();
     }
@@ -1141,6 +1192,7 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
     private bool ClosePartition(string key)
     {
         _partitionLastUsed.Remove(key);
+        _internedPaths.Remove(key);
         if (!_connections.Remove(key, out var connection))
         {
             return false;

@@ -78,6 +78,7 @@ public class ConnectorMetrics
         }
 
         Interlocked.Exchange(ref _startTicks, startTicks);
+        NotifyChanged();
     }
 
     /// <summary>
@@ -130,7 +131,10 @@ public class ConnectorMetrics
         ArgumentNullException.ThrowIfNull(error);
 
         Volatile.Write(ref _lastError, error);
+        NotifyChanged();
     }
+
+    internal event Action? Changed;
 
     internal bool? IsOperational => Volatile.Read(ref _liveness).IsOperational;
 
@@ -168,9 +172,10 @@ public class ConnectorMetrics
 
     private void SetOperational(bool isOperational, bool terminal)
     {
+        Liveness current;
         lock (_livenessLock)
         {
-            var current = _liveness;
+            current = _liveness;
             if (current.IsStopped && !terminal)
             {
                 return;
@@ -190,6 +195,32 @@ public class ConnectorMetrics
                 : new Liveness(isOperational, DateTimeOffset.UtcNow.UtcTicks, stopped);
 
             Volatile.Write(ref _liveness, updated);
+        }
+
+        // After the lock, so a handler cannot hold up or deadlock another transition. Handlers read the current value, so
+        // the order in which two concurrent transitions arrive here does not matter.
+        if (current.IsOperational != isOperational)
+        {
+            NotifyChanged();
+        }
+    }
+
+    private void NotifyChanged()
+    {
+        // Without it, reading the handlers could overtake the write of the change, and a consumer that subscribes and then
+        // reads the values at that moment would see neither the change nor its signal.
+        Interlocked.MemoryBarrier();
+
+        foreach (var handler in Delegate.EnumerateInvocationList(Changed))
+        {
+            try
+            {
+                handler();
+            }
+            catch
+            {
+                // A consumer's fault must neither fail the connector nor be recorded as its error.
+            }
         }
     }
 }

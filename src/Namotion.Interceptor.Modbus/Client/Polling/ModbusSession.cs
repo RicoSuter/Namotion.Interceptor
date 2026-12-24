@@ -19,7 +19,12 @@ internal sealed class ModbusSession : IDisposable
     public ModbusPoller Poller { get; }
 
     /// <inheritdoc cref="ModbusPoller.ReadAsync" />
-    public Task ReadAsync(CancellationToken cancellationToken) => Poller.ReadAsync(_connection, cancellationToken);
+    public ValueTask ReadAsync(CancellationToken cancellationToken) => Poller.ReadAsync(_connection, cancellationToken);
+
+    /// <summary>
+    /// Ends the paced start-up: later requests are no longer delayed.
+    /// </summary>
+    public void EndStartup() => _connection.RequestDelay = TimeSpan.Zero;
 
     public void Dispose() => _connection.Dispose();
 }

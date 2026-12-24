@@ -99,7 +99,6 @@ public class PropertyTriggerEngineTests
     public void WhenNothingIsDueOrReadByATrigger_ThenATickAReadersCheckAndTheNextDueTimeAllocateNothing()
     {
         // Arrange
-        const int repetitions = 1000;
         var graph = new TestGraph();
         var weather = new TestSensor();
         graph.Add("Weather", weather);
@@ -114,18 +113,32 @@ public class PropertyTriggerEngineTests
         engine.GetNextDueAt(rules, Now);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var index = 0; index < repetitions; index++)
-        {
-            engine.OnTick(rules);
-            engine.ObserveReaders(rules, unread);
-            engine.GetNextDueAt(rules, Now);
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = MeasureTickAllocations(engine, rules, unread);
 
         // Assert
         Assert.Equal(0, allocated);
+    }
+
+    // On a loaded runner, a one-time allocation of the runtime on the thread of the test can fall into a measurement. It
+    // falls into one round, while an allocation of the engine falls into every round, so the rounds end with the first one
+    // without any.
+    private static long MeasureTickAllocations(PropertyTriggerEngine engine, IReadOnlyList<CompiledRule> rules, IReadOnlySet<PropertyReference> unread)
+    {
+        var allocated = long.MaxValue;
+        for (var round = 0; round < 3 && allocated > 0; round++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var index = 0; index < 1000; index++)
+            {
+                engine.OnTick(rules);
+                engine.ObserveReaders(rules, unread);
+                engine.GetNextDueAt(rules, Now);
+            }
+
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        return allocated;
     }
 
     [Fact]

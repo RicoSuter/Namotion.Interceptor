@@ -11,6 +11,8 @@
         <ProjectReference Include="..\Namotion.Devices.MyStrom.HomeBlaze\Namotion.Devices.MyStrom.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Nuki\Namotion.Devices.Nuki.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Nuki.HomeBlaze\Namotion.Devices.Nuki.HomeBlaze.csproj" />
+        <ProjectReference Include="..\Namotion.Devices.Nut\Namotion.Devices.Nut.csproj" />
+        <ProjectReference Include="..\Namotion.Devices.Nut.HomeBlaze\Namotion.Devices.Nut.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Services.Pushover\Namotion.Services.Pushover.csproj" />
         <ProjectReference Include="..\Namotion.Services.Pushover.HomeBlaze\Namotion.Services.Pushover.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Shelly\Namotion.Devices.Shelly.csproj" />
@@ -19,6 +21,8 @@
         <ProjectReference Include="..\Namotion.Devices.Sonos.HomeBlaze\Namotion.Devices.Sonos.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.FritzBox\Namotion.Devices.FritzBox.csproj" />
         <ProjectReference Include="..\Namotion.Devices.FritzBox.HomeBlaze\Namotion.Devices.FritzBox.HomeBlaze.csproj" />
+        <ProjectReference Include="..\Namotion.Devices.UniFi\Namotion.Devices.UniFi.csproj" />
+        <ProjectReference Include="..\Namotion.Devices.UniFi.HomeBlaze\Namotion.Devices.UniFi.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.SunSpec\Namotion.Devices.SunSpec.csproj" />
         <ProjectReference Include="..\Namotion.Devices.SunSpec.HomeBlaze\Namotion.Devices.SunSpec.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Wallbox\Namotion.Devices.Wallbox.csproj" />
@@ -43,6 +47,8 @@
         <ProjectReference Include="..\HomeBlaze.AI.Blazor\HomeBlaze.AI.Blazor.csproj" />
         <ProjectReference Include="..\HomeBlaze.Automation\HomeBlaze.Automation.csproj" />
         <ProjectReference Include="..\HomeBlaze.Automation.Blazor\HomeBlaze.Automation.Blazor.csproj" />
+        <ProjectReference Include="..\HomeBlaze.Virtual\HomeBlaze.Virtual.csproj" />
+        <ProjectReference Include="..\HomeBlaze.Virtual.Blazor\HomeBlaze.Virtual.Blazor.csproj" />
         <ProjectReference Include="..\HomeBlaze.History.Mcp\HomeBlaze.History.Mcp.csproj" />
         <ProjectReference Include="..\HomeBlaze.Host\HomeBlaze.Host.csproj" />
         <ProjectReference Include="..\HomeBlaze.Samples\HomeBlaze.Samples.csproj" />

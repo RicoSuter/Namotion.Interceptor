@@ -1,0 +1,226 @@
+@using System.Text
+@using System.Text.Encodings.Web
+@using System.Text.Json
+@using HomeBlaze.Components.Abstractions.TimeZones
+@using HomeBlaze.Services.Diagnostics
+@inject ITimeZoneDisplay TimeZone
+
+@* Fills the tab panel, so only the body of the table scrolls and its header stays in view. *@
+<div class="d-flex flex-column gap-2 flex-grow-1" style="min-height: 0;">
+    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
+        <MudTextField T="string" Value="_subjectPath" ValueChanged="OnSubjectPathChanged" Label="Subject" Placeholder="Start of the path, such as /Hall"
+                      Immediate="true" DebounceInterval="300" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                      data-testid="recent-events-subject" />
+        <MudSelect T="string" Value="_eventType" ValueChanged="OnEventTypeChanged" Label="Type" Placeholder="Any type"
+                   Clearable="true" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width: 200px;"
+                   data-testid="recent-events-type">
+            @foreach (var eventType in _eventTypes)
+            {
+                <MudSelectItem T="string" Value="eventType">@eventType</MudSelectItem>
+            }
+        </MudSelect>
+        @* The badge and the fixed width keep the row from moving when the button toggles or new events arrive while paused. *@
+        <MudBadge Dot="true" Overlap="true" Color="Color.Info" Visible="_hasNewEvents" BadgeClass="recent-events-new"
+                  BadgeAriaLabel="New events" Style="flex-shrink: 0;">
+            <MudButton Variant="Variant.Outlined" StartIcon="@(_isPaused ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)"
+                       OnClick="TogglePause" aria-pressed="@(_isPaused ? "true" : "false")" Style="min-width: 8rem;"
+                       title="@(_hasNewEvents ? "New events arrived while paused" : null)" data-testid="recent-events-pause">
+                @(_isPaused ? "Resume" : "Pause")
+            </MudButton>
+        </MudBadge>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="flex-shrink: 0; font-variant-numeric: tabular-nums;"
+                 title="Events kept in memory, newest first. When it is full, the oldest event makes room." data-testid="recent-events-counts">
+            @_entryCount.ToString("N0") of @_capacity.ToString("N0") events
+            @if (_droppedCount > 0)
+            {
+                <span class="mud-error-text" title="Events that arrived faster than they could be kept">, @_droppedCount.ToString("N0") dropped</span>
+            }
+        </MudText>
+    </MudStack>
+
+    @if (_entries.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="recent-events-empty">No events.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" Hover="true" FixedHeader="true" Class="recent-entries-table">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Time</th>
+                    <th>Subject</th>
+                    <th>Type</th>
+                    <th style="width: 100%;">Payload</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var entry in _entries)
+                {
+                    var isExpanded = _expandedEntries.Contains(entry);
+                    var subject = entry.SubjectPath ?? entry.SubjectType;
+                    <tr data-testid="recent-event-row" style="cursor: pointer; vertical-align: top;" @onclick="() => ToggleExpanded(entry)">
+                        <td @onclick:stopPropagation="true">
+                            <MudIconButton Icon="@(isExpanded ? Icons.Material.Filled.ExpandMore : Icons.Material.Filled.ChevronRight)"
+                                           Size="Size.Small" Class="pa-0" OnClick="() => ToggleExpanded(entry)"
+                                           aria-label="@(isExpanded ? "Collapse payload" : "Expand payload")"
+                                           aria-expanded="@(isExpanded ? "true" : "false")" />
+                        </td>
+                        <td style="white-space: nowrap;">@HostSystemPage.FormatTime(TimeZone, entry.Timestamp)</td>
+                        <td style="white-space: nowrap; max-width: 40ch; overflow: hidden; text-overflow: ellipsis;" title="@subject">@subject</td>
+                        <td style="white-space: nowrap;">@entry.EventType</td>
+                        @if (isExpanded)
+                        {
+                            <td><pre style="margin: 0; white-space: pre-wrap; overflow-wrap: anywhere;" data-testid="recent-event-payload">@FormatIndented(entry.Payload)</pre></td>
+                        }
+                        else
+                        {
+                            @* A one-line cell that cannot widen the table: the text is cut at the width the other columns leave. *@
+                            <td style="max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: monospace;"
+                                data-testid="recent-event-payload">@entry.Payload.GetRawText()</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+</div>
+
+@code {
+    private const int MaximumCount = 500;
+
+    // Text is HTML encoded by the render; escaping it here as well would only make it harder to read.
+    private static readonly JsonWriterOptions IndentedWriterOptions = new() { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    private readonly HashSet<RecentEventEntry> _expandedEntries = new(ReferenceEqualityComparer.Instance);
+    private readonly SortedSet<string> _eventTypes = new(StringComparer.Ordinal);
+
+    private HostSystem? _queriedHostSystem;
+    private IReadOnlyList<RecentEventEntry> _entries = [];
+    private long _shownVersion;
+    private string? _subjectPath;
+    private string? _eventType;
+    private bool _isPaused;
+    private bool _hasNewEvents;
+
+    // The counts as shown. A drop is not reported through ChangeVersion, so Refresh compares them on their own.
+    private int _entryCount;
+    private long _droppedCount;
+    private int _capacity;
+
+    [Parameter, EditorRequired] public HostSystem HostSystem { get; set; } = null!;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_queriedHostSystem, HostSystem))
+        {
+            _queriedHostSystem = HostSystem;
+            Query();
+        }
+    }
+
+    /// <summary>
+    /// Queries the entries again and renders when an event was kept since the last query; while paused it only shows
+    /// that there are new events. Renders changed counts in either case.
+    /// </summary>
+    public void Refresh()
+    {
+        var hasCountsChanged = UpdateCounts();
+        if (HostSystem.Events.ChangeVersion == _shownVersion || _isPaused)
+        {
+            var hasNewEvents = _isPaused && HostSystem.Events.ChangeVersion != _shownVersion;
+            if (hasCountsChanged || hasNewEvents != _hasNewEvents)
+            {
+                _hasNewEvents = hasNewEvents;
+                StateHasChanged();
+            }
+
+            return;
+        }
+
+        Query();
+        StateHasChanged();
+    }
+
+    private void Query()
+    {
+        // Read before the query, so an event kept during it leads to another query.
+        var events = HostSystem.Events;
+        _shownVersion = events.ChangeVersion;
+        _hasNewEvents = false;
+        UpdateCounts();
+        _entries = events.GetRecentEvents(
+            subjectPath: string.IsNullOrWhiteSpace(_subjectPath) ? null : _subjectPath,
+            eventType: _eventType,
+            maxCount: MaximumCount);
+
+        // The types offered stay once seen, so filtering by one type still offers the others.
+        foreach (var entry in _entries)
+        {
+            _eventTypes.Add(entry.EventType);
+        }
+
+        if (_expandedEntries.Count > 0)
+        {
+            _expandedEntries.IntersectWith(_entries);
+        }
+    }
+
+    // Returns whether a count changed since it was last shown.
+    private bool UpdateCounts()
+    {
+        var events = HostSystem.Events;
+        var entryCount = events.CurrentEntryCount;
+        var droppedCount = events.CurrentDroppedCount;
+        var capacity = events.Capacity;
+        if (entryCount == _entryCount && droppedCount == _droppedCount && capacity == _capacity)
+        {
+            return false;
+        }
+
+        _entryCount = entryCount;
+        _droppedCount = droppedCount;
+        _capacity = capacity;
+        return true;
+    }
+
+    private void OnSubjectPathChanged(string? subjectPath)
+    {
+        _subjectPath = subjectPath;
+        Query();
+    }
+
+    private void OnEventTypeChanged(string? eventType)
+    {
+        _eventType = eventType;
+        Query();
+    }
+
+    private void TogglePause()
+    {
+        _isPaused = !_isPaused;
+        if (!_isPaused)
+        {
+            Query();
+        }
+    }
+
+    private void ToggleExpanded(RecentEventEntry entry)
+    {
+        if (!_expandedEntries.Remove(entry))
+        {
+            _expandedEntries.Add(entry);
+        }
+    }
+
+    private static string FormatIndented(JsonElement payload)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream, IndentedWriterOptions))
+        {
+            payload.WriteTo(writer);
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+}

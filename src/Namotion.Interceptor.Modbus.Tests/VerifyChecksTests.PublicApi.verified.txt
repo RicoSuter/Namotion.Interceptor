@@ -23,6 +23,8 @@ namespace Namotion.Interceptor.Modbus.Attributes
         public Namotion.Interceptor.Modbus.ModbusAddressSpace AddressSpace { get; init; }
         public Namotion.Interceptor.Modbus.ModbusDataType DataType { get; }
         public int Length { get; init; }
+        public double Maximum { get; init; }
+        public double Minimum { get; init; }
         public Namotion.Interceptor.Modbus.ModbusNotAvailableValue NotAvailableValue { get; init; }
         public double Scale { get; init; }
         public string? ScaleFactorProperty { get; init; }
@@ -39,8 +41,10 @@ namespace Namotion.Interceptor.Modbus.Client
     {
         public ModbusClientConfiguration() { }
         public System.TimeSpan BufferTime { get; init; }
+        public System.TimeSpan ConnectRequestDelay { get; init; }
         public required string Host { get; init; }
         public int MaximumRegisterGap { get; init; }
+        public int? MaximumUnreadCycles { get; init; }
         public System.TimeSpan PollingInterval { get; init; }
         public int Port { get; init; }
         public System.TimeSpan RequestTimeout { get; init; }
@@ -70,6 +74,7 @@ namespace Namotion.Interceptor.Modbus.Client
         public long TotalPolls { get; }
         public int UnavailablePropertyCount { get; }
     }
+    public sealed class ModbusProtocolException : System.IO.IOException { }
     public sealed class ModbusResponseException : System.Exception
     {
         public int ExceptionCode { get; }
@@ -80,6 +85,7 @@ namespace Namotion.Interceptor.Modbus.Client
         [get: System.Runtime.CompilerServices.PreserveBaseOverrides]
         public virtual Namotion.Interceptor.Modbus.Client.ModbusClientDiagnostics Diagnostics { get; }
         public override Namotion.Interceptor.IInterceptorSubject RootSubject { get; }
+        public event System.Action? PollCompleted;
         public override void Dispose() { }
         public System.Threading.Tasks.ValueTask DisposeAsync() { }
         public override System.Threading.Tasks.Task<System.Action?> LoadInitialStateAsync(System.Threading.CancellationToken cancellationToken) { }
@@ -92,6 +98,10 @@ namespace Namotion.Interceptor.Modbus
     public interface IModbusBaseAddressProvider
     {
         int BaseAddress { get; }
+    }
+    public interface IModbusGuardProvider
+    {
+        Namotion.Interceptor.Modbus.ModbusGuard? Guard { get; }
     }
     public interface IModbusScaleFactorProvider
     {
@@ -128,6 +138,13 @@ namespace Namotion.Interceptor.Modbus
         String = 6,
         U64 = 7,
         S64 = 8,
+    }
+    public readonly struct ModbusGuard : System.IEquatable<Namotion.Interceptor.Modbus.ModbusGuard>
+    {
+        public long? ExpectedValue { get; }
+        public string PropertyName { get; }
+        public static Namotion.Interceptor.Modbus.ModbusGuard Equal(string propertyName, long expectedValue) { }
+        public static Namotion.Interceptor.Modbus.ModbusGuard NotZero(string propertyName) { }
     }
     public enum ModbusNotAvailableValue
     {

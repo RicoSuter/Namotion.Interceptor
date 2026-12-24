@@ -50,11 +50,30 @@ public sealed class ModbusClientConfiguration
     public TimeSpan BufferTime { get; init; } = TimeSpan.FromMilliseconds(8);
 
     /// <summary>
+    /// Gets the pause from the end of one request to the start of the next while a connection starts up: the reads of
+    /// <see cref="IModbusDiscovery"/> and the initial load, on the first connect and on every reconnect. The first
+    /// request after the connect is not delayed and poll cycles are never paced. 0 turns it off, 0 to 1 hour.
+    /// Default is 100 milliseconds.
+    /// </summary>
+    public TimeSpan ConnectRequestDelay { get; init; } = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>
     /// Gets how many unmapped registers or bits a read request may span to merge neighbouring mappings.
     /// 0 reads strictly contiguous blocks, which is safe for devices that reject reads of unmapped addresses. 0 to 124.
     /// Default is 0.
     /// </summary>
     public int MaximumRegisterGap { get; init; }
+
+    /// <summary>
+    /// Gets the number of poll cycles in a row after which a mapping that ended each of them without a current value
+    /// (its request failed transiently, or its scale factor or guard was not read) is set to <c>null</c>, at least 1.
+    /// It is set to <c>null</c> once, again after a local write while it stays unread, and applied in full on its next
+    /// cycle with a current value. <c>String</c> mappings and properties of a non-nullable value type keep their last
+    /// value. Default is <c>null</c>, which keeps the last value of such a mapping until it is read.
+    /// </summary>
+    public int? MaximumUnreadCycles { get; init; }
+
+    internal TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
     /// <summary>
     /// Throws <see cref="ArgumentException"/> when a value is out of range.
@@ -75,10 +94,16 @@ public sealed class ModbusClientConfiguration
         ValidateDelay(RequestTimeout, allowZero: false, nameof(RequestTimeout));
         ValidateDelay(RetryTime, allowZero: false, nameof(RetryTime));
         ValidateDelay(BufferTime, allowZero: true, nameof(BufferTime));
+        ValidateDelay(ConnectRequestDelay, allowZero: true, nameof(ConnectRequestDelay));
 
         if (MaximumRegisterGap is < 0 or > MaximumRegisterGapLimit)
         {
             throw new ArgumentException($"MaximumRegisterGap must be between 0 and {MaximumRegisterGapLimit}, got: {MaximumRegisterGap}");
+        }
+
+        if (MaximumUnreadCycles < 1)
+        {
+            throw new ArgumentException($"MaximumUnreadCycles must be at least 1 or null, got: {MaximumUnreadCycles}");
         }
     }
 

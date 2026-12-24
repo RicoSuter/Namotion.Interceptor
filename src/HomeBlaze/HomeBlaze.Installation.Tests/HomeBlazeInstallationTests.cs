@@ -23,8 +23,8 @@ public class HomeBlazeInstallationTests
         TimeProvider? timeProvider = null,
         DeveloperModeService? developerMode = null,
         TimeSpan? requestTimeout = null,
-        ClientConnectionService? clientConnections = null) =>
-        new(build, "Production", createHttpClient ?? CreateNoReleaseClient, developerMode ?? new DeveloperModeService(), clientConnections ?? new ClientConnectionService(TimeProvider.System, NullLogger<ClientConnectionService>.Instance), timeProvider ?? TimeProvider.System, NullLogger.Instance, requestTimeout);
+        ClientCircuitService? clientCircuits = null) =>
+        new(build, "Production", createHttpClient ?? CreateNoReleaseClient, developerMode ?? new DeveloperModeService(), clientCircuits ?? new ClientCircuitService(TimeProvider.System, NullLogger<ClientCircuitService>.Instance), timeProvider ?? TimeProvider.System, NullLogger.Instance, requestTimeout);
 
     private static HttpClient CreateNoReleaseClient() =>
         new(new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound)));

@@ -84,7 +84,7 @@ public class RootManagerRootLoadedTests : IDisposable
 
         RootManager? rootManager = null;
         var pathResolver = new SubjectPathResolver(context, () => rootManager!.Root);
-        rootManager = new RootManager(typeRegistry, serializer, context, pathResolver, configuration.Object);
+        rootManager = new RootManager(typeRegistry, serializer, context, pathResolver, new HomeBlaze.Services.Messaging.EventBus(), configuration.Object);
 
         _disposables.Add(serviceProvider);
         _disposables.Add(rootManager);

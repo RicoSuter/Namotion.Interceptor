@@ -130,7 +130,7 @@ An event trigger fires on every event of one type that a subject publishes, also
 | Field | Meaning |
 |---|---|
 | **From** | The subject that publishes the events, or **This automation**, whose events are its own state changes. |
-| **Event** | The event type, such as `ButtonEvent` of a Hue button or `SwitchEvent` of a Shelly switch. The dropdown shows the name with its words split, such as "Button", and the configuration stores the type name `ButtonEvent`. A subject publishes the event types `T` of the `IObservable<T>` interfaces it implements. |
+| **Event** | The event type, such as `ButtonEvent` of a Hue button or `SwitchEvent` of a Shelly switch. The dropdown shows the name with its words split, such as "Button", and the configuration stores the type name `ButtonEvent`. A subject publishes the event types `T` of the `IObservable<T>` interfaces it implements. To check that a device publishes events at all, look at its events in [Recent events](monitoring.md#recent-events). |
 | **Only events where** | A filter over the event, such as `event/ButtonState == Release`. The rows of the filter offer the fields of the event. |
 
 The filter is checked just before the rule runs, after the earlier rules of the same event ran, as Only if is, so it sees what an earlier rule changed. `event` is the event and `subject` its publisher, as in `event/ButtonState` or `subject/Name`. The arguments of the actions of a rule with an event trigger can read both; they hold the event that started the run. A state change of an automation has the fields `event/PreviousState`, `event/NewState` and `event/Timestamp`, and restoring the state after a restart raises no event.
