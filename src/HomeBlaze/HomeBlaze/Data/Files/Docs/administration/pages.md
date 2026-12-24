@@ -170,8 +170,10 @@ graph LR
 
 The navigation follows pages that are added, removed or changed while a browser tab is open:
 
-- **Sidebar.** The menu re-reads its items every 5 seconds, including the contents of every expanded folder. A folder appears once it contains a page for the sidebar, at any depth.
-- **Top bar.** The top bar re-reads its items, including the entries of its menu, from every folder every 5 seconds and on navigation: the pages with `location: AppBar` and the subjects whose metadata sets `location` to `AppBar`.
+- **Sidebar.** The menu updates right after a page is added, removed or changed, including the contents of every expanded folder. A folder appears once it contains a page for the sidebar, at any depth.
+- **Top bar.** The top bar, including the entries of its menu, updates right after a page is added, removed or changed. It shows the pages with `location: AppBar` and the subjects whose metadata sets `location` to `AppBar`, from every folder.
+
+How the navigation follows changes, how quickly, and what it does not follow is described in [Navigation](../architecture/design/navigation.md).
 
 ---
 
@@ -238,11 +240,13 @@ The conveyor runs fast: {{ /Demo/Conveyor/CurrentSpeed > 500 }}.
 
 With the pipe `map` a condition shows the text of a case instead, such as `{{ /Demo/Conveyor/CurrentSpeed > 500 | map:fastslow }}` with a map whose cases have `Value=True` and `Value=False`.
 
-- **Comparisons**: `==`, `!=`, `<`, `<=`, `>` and `>=` compare a value with a number, `true`, `false`, `null`, a text in quotes, or another path. A word after an operator is a path when it holds a slash or an index in brackets, such as `mymotor/Speed`, `../Pump/Speed`, `/Demo/Pump/Speed` or `/Devices[0]`. Any other word is a text, such as the name of an enum value: `{{ mymotor/Status == Running }}`. A word in arithmetic is a path, so `mymotor/Speed > Limit + 5` reads `Limit` as a path.
+- **Comparisons**: `==`, `!=`, `<`, `<=`, `>` and `>=` compare a value with a number, `true`, `false`, `null`, a text in quotes, or another path. A word after an operator is a path when it holds a slash or an index in brackets, such as `mymotor/Speed`, `../Pump/Speed`, `/Demo/Pump/Speed` or `/Devices[0]`. Any other word is a text, such as the name of an enum value: `{{ mymotor/Status == Running }}`. A word in arithmetic is a path, so `mymotor/Speed > Limit + 5` reads `Limit` as a path, and so is a word in the parentheses after the operator or in the arguments of `min` and `max`, as in `mymotor/Speed > (Limit ?? 5)` or `mymotor/Speed > max(Limit, 5)`.
 - **Missing values and `null`**: `== null` is true for a missing value and `!= null` is false, so neither is ever unknown. Any other operator with `null` is unknown.
 - **Logic**: `and` (`&&`), `or` (`||`), `not` (`!`) and parentheses combine comparisons. A missing value makes a comparison unknown, and an unknown part makes the whole unknown unless the rest decides it: `false and unknown` is `false`.
 - **Texts and enums** compare without regard to upper and lower case. A date compares with a text in ISO 8601, such as `'2026-10-01'`.
 - **Arithmetic**: `+`, `-`, `*` and `/` compute with numbers, dates and durations, with a space before and after the operator: `{{ /Demo/Meter/Import - /Demo/Meter/Export }}`. A `-` directly before a path or a parenthesis negates it, as in `{{ -/Demo/Meter/Export }}`, and directly before a digit it is the sign of a number, as in `-5`. A duration is written like `90s`, `15m` or `1h30m`, with lower-case units from the largest to the smallest; a date minus a date is a duration, and a date plus or minus a duration is a date. A computed value is shown without the unit of a property.
+- **Fallback values**: `??` takes the value on its right while the value on its left is missing, as in `{{ /Demo/Battery/Power ?? 0 }}`. A `false` or a `0` is a value and is kept. `??` binds looser than `+` and `-`, so put it in parentheses inside a sum: `{{ /Demo/Inverter/Power + (/Demo/Battery/Power ?? 0) }}`. Next to a comparison, `and`, `or` or `not` it needs parentheses too: `{{ (/Demo/Battery/Power ?? 0) > 100 }}`.
+- **`min` and `max`**: `min(a, b, ...)` and `max(a, b, ...)` give the smallest and the largest of two or more values, such as `{{ max(0, /Demo/Meter/Power) }}` for the import only. The name is directly followed by `(`. A missing value, or two values that do not compare, makes the result missing.
 - **Exact numbers**: Whole numbers and numbers with a decimal point, such as `0.1`, compute exactly as long as the result is exact, so `0.1 + 0.2 == 0.3` is true. A division by zero, or any missing operand, is missing.
 - **Errors**: A mistake shows its message and where it is, such as `expected ')' at position 16`, in place of the value. See [Page Errors](page-errors.md#expression-errors).
 
@@ -457,7 +461,7 @@ The body of the card.
 ~~~~
 
 ~~~~text
-Line 1: Card has no configuration property 'title'. Did you mean 'Title'? Available: AspectRatio, Elevation, Height, Href, Icon, IconColor, Image, Outlined, Subtitle, Title.
+Line 1: Card has no configuration property 'title'. Did you mean 'Title'? Available: AspectRatio, Color, Elevation, Height, Href, Icon, IconColor, Image, Outlined, Subtitle, TextColor, Title.
 ~~~~
 
 ### Closing and Nesting
@@ -970,7 +974,7 @@ A block that cannot be shown is replaced by a red box with the line number of th
 
 ## What an Edit of the Page Keeps
 
-When the text of a page changes, the page is read again. A subject that is still on the page is not created again, it is updated in place. This is what keeps a running motor running while you edit the text around it. A subject that is created again starts from its configuration, the same as after a restart of HomeBlaze.
+When the text of a page changes, the page is read again. A subject that is still on the page is not created again, it is updated in place. This is what keeps a running motor running while you edit the text around it. A subject that is created again starts from its configuration, the same as after a restart of HomeBlaze. [Updating in place or recreating](../development/configurable-subject.md#updating-in-place-or-recreating) lists when a subject is created again.
 
 ~~~~markdown
 :: HomeBlaze.Samples.Motor#keptmotor Name="Named Motor" TargetSpeed=2000
@@ -982,7 +986,7 @@ When the text of a page changes, the page is read again. A subject that is still
 
 Add a block above both motors and save the page: the named motor keeps its speed, and the unnamed motor starts again at zero, because its position among the blocks changed. Text and expressions above it change nothing.
 
-The page knows a block by its key. The key is the `#name` of the block. A block without a name has its type and its position as key. The rule: a block keeps its subject when its key and its type are unchanged, no argument was removed, and the block around it kept its subject.
+The page knows a block by its key. The key is the `#name` of the block. A block without a name has its type and its position as key. The rule: a block keeps its subject when its key and its type are unchanged, no argument was removed, no argument of a property marked [`RecreateOnChange`](../development/configurable-subject.md#updating-in-place-or-recreating) changed, and the block around it kept its subject.
 
 - **With a name**: A subject with a `#name` is kept as long as its block keeps its name and its type and stays directly inside the same block, or directly on the page. Changing or adding an argument updates it.
 - **Without a name**: The position counts the blocks before the block at the same level, which is the page or the block around it. Adding or removing a block before it creates its subject again. Text and expressions do not count. A block that is moved, inserted or deleted in Inline mode leaves every other subject in place, see [Editing the blocks of a page inline](#editing-the-blocks-of-a-page-inline).

@@ -270,6 +270,7 @@ public class LuxtronikHeatPumpTests
                 Host = "127.0.0.1",
                 Port = server.Port,
                 PollingInterval = TimeSpan.FromMilliseconds(100),
+                ConnectRequestDelay = TimeSpan.Zero,
                 RetryTime = TimeSpan.FromMilliseconds(200)
             },
             NullLogger.Instance);

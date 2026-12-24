@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace HomeBlaze.History.Abstractions;
 
 /// <summary>
@@ -27,12 +29,16 @@ public enum ValueColumn
 /// </summary>
 public static class HistoryColumns
 {
+    // Nullable.GetUnderlyingType allocates the generic argument array of every Nullable<T> it is given, and history
+    // unwraps the property type on every recorded change. Weak, so that the types of an unloaded plugin are not kept alive.
+    private static readonly ConditionalWeakTable<Type, Type> UnderlyingTypeByNullableType = new();
+
     /// <summary>
     /// Returns the column a value of <paramref name="propertyType"/> is stored in.
     /// </summary>
     public static ValueColumn GetValueColumnFor(Type propertyType)
     {
-        var type = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
+        var type = UnwrapNullable(propertyType);
         if (type == typeof(double) || type == typeof(float) || type == typeof(decimal)) return ValueColumn.Double;
         if (IsBigIntCompatible(type)) return ValueColumn.Long;
         return ValueColumn.Json; // string, enum, encoded JSON, (v1.1) path references
@@ -45,7 +51,7 @@ public static class HistoryColumns
     /// </summary>
     public static bool IsRecordable(Type propertyType)
     {
-        var type = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
+        var type = UnwrapNullable(propertyType);
         if (type == typeof(double) || type == typeof(float)) return true; // value_double
         if (IsBigIntCompatible(type)) return true;                        // value_long
         if (type == typeof(decimal)) return true;                         // value_double (exact text in value_json)
@@ -59,7 +65,12 @@ public static class HistoryColumns
     /// to value_json; read paths COALESCE across both columns.
     /// </summary>
     public static bool IsUlongProperty(Type propertyType) =>
-        (Nullable.GetUnderlyingType(propertyType) ?? propertyType) == typeof(ulong);
+        UnwrapNullable(propertyType) == typeof(ulong);
+
+    private static Type UnwrapNullable(Type type) =>
+        type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Nullable<>)
+            ? UnderlyingTypeByNullableType.GetValue(type, static nullableType => Nullable.GetUnderlyingType(nullableType) ?? nullableType)
+            : type;
 
     /// <summary>
     /// Returns true for integer types and bool, which all store losslessly in value_long.

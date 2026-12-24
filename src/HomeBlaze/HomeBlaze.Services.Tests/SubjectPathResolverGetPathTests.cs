@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services.Tests.Models;
+using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Services.Tests;
 
@@ -287,6 +288,251 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
         Assert.Equal("/Children[Shortcut]", allPaths[0]);
         Assert.Equal("/Child/Child", allPaths[1]);
         Assert.Equal("/Children[Shortcut]", firstPath);
+    }
+
+    #endregion
+
+    #region Ancestors with several parents
+
+    [Fact]
+    public void WhenASubjectIsHeldShallowerThanThroughItsFirstParent_ThenItsDescendantFollowsTheFirstParent()
+    {
+        // Arrange
+        var (shared, leaf, _, _) = CreateSharedSubjectHeldDeeperFirst();
+
+        // Act
+        var sharedPaths = Resolver.GetPaths(shared, PathStyle.Canonical);
+        var leafPath = Resolver.GetPath(leaf, PathStyle.Canonical);
+
+        // Assert
+        Assert.Equal(["/Children[Short]", "/Child/Child"], sharedPaths);
+        Assert.Equal("/Child/Child/Child", leafPath);
+    }
+
+    [Fact]
+    public void WhenTheFirstParentOfAnAncestorHoldsItAgain_ThenItsDescendantFollowsTheParentThatIsFirstNow()
+    {
+        // Arrange
+        var (shared, leaf, intermediate, _) = CreateSharedSubjectHeldDeeperFirst();
+
+        // Act
+        intermediate.Child = null;
+        intermediate.Child = shared;
+
+        // Assert
+        Assert.Equal(["/Children[Short]", "/Child/Child"], Resolver.GetPaths(shared, PathStyle.Canonical));
+        Assert.Equal("/Children[Short]/Child", Resolver.GetPath(leaf, PathStyle.Canonical));
+    }
+
+    [Fact]
+    public void WhenTheFirstParentOfAnAncestorReleasesIt_ThenItsDescendantFollowsTheNextParent()
+    {
+        // Arrange
+        var (_, leaf, intermediate, _) = CreateSharedSubjectHeldDeeperFirst();
+        Assert.Equal("/Child/Child/Child", Resolver.GetPath(leaf, PathStyle.Canonical));
+        var before = Resolver.PathsVersion;
+
+        // Act
+        intermediate.Child = null;
+
+        // Assert
+        Assert.NotEqual(before, Resolver.PathsVersion);
+        Assert.Equal("/Children[Short]/Child", Resolver.GetPath(leaf, PathStyle.Canonical));
+    }
+
+    [Fact]
+    public void WhenAListHoldsASubjectTwice_ThenItsPathIsAtItsFirstPosition()
+    {
+        // Arrange
+        var first = new TestContainer(Context) { Name = "First" };
+        var second = new TestContainer(Context) { Name = "Second" };
+        var root = new TestContainerWithItemList(Context);
+        RootManager.Root = root;
+        root.Items = [first, second, first];
+        var pathsBefore = Resolver.GetPaths(first, PathStyle.Canonical);
+
+        // Act
+        root.Items = [second, first, first];
+        var pathsAfterReorder = Resolver.GetPaths(first, PathStyle.Canonical);
+        var versionAfterReorder = Resolver.PathsVersion;
+        root.Items = [second, first];
+
+        // Assert
+        Assert.Equal(["/Items[0]"], pathsBefore);
+        Assert.Equal(["/Items[1]"], pathsAfterReorder);
+        Assert.Equal(["/Items[1]"], Resolver.GetPaths(first, PathStyle.Canonical));
+        Assert.Equal(versionAfterReorder, Resolver.PathsVersion);
+    }
+
+    [Fact]
+    public void WhenTheFirstParentOfAnAncestorLeadsIntoACycle_ThenThePathFollowsItsNextParent()
+    {
+        // Arrange
+        var (cycleEntry, sharedInCycle, leaf, _) = CreateCycleMovedUnderAnotherParent();
+
+        // Act
+        var cycleEntryPaths = Resolver.GetPaths(cycleEntry, PathStyle.Canonical);
+        var sharedPaths = Resolver.GetPaths(sharedInCycle, PathStyle.Canonical);
+        var leafPath = Resolver.GetPath(leaf, PathStyle.Canonical);
+
+        // Assert
+        Assert.Equal(["/Children[B]/Child"], cycleEntryPaths);
+        Assert.Equal(["/Children[B]"], sharedPaths);
+        Assert.Equal("/Children[B]/Child/Children[Leaf]", leafPath);
+        Assert.Same(cycleEntry, Resolver.ResolveSubject(cycleEntryPaths[0], PathStyle.Canonical));
+        Assert.Same(leaf, Resolver.ResolveSubject(leafPath!, PathStyle.Canonical));
+    }
+
+    [Fact]
+    public void WhenTheFirstParentOfASubjectIsOutsideTheRoot_ThenItAndItsDescendantHaveOnlyPathsFromTheRoot()
+    {
+        // Arrange
+        var shared = new TestContainer(Context) { Name = "Shared" };
+        var leaf = new TestContainer(Context) { Name = "Leaf" };
+        var root = new TestContainer(Context) { Name = "Root" };
+        RootManager.Root = root;
+        var outside = new TestContainer(Context) { Name = "Outside" };
+        outside.Children = new Dictionary<string, TestContainer> { ["X"] = shared };
+        root.Child = shared;
+        shared.Child = leaf;
+
+        // Act
+        var sharedPaths = Resolver.GetPaths(shared, PathStyle.Canonical);
+        var leafPath = Resolver.GetPath(leaf, PathStyle.Canonical);
+
+        // Assert
+        Assert.Equal(["/Child"], sharedPaths);
+        Assert.Equal("/Child/Child", leafPath);
+        Assert.Same(leaf, Resolver.ResolveSubject(leafPath!, PathStyle.Canonical));
+    }
+
+    [Fact]
+    public void WhenNoRootIsSet_ThenAPathStartsAtTheAncestorWithoutParents()
+    {
+        // Arrange
+        var leaf = new TestContainer(Context) { Name = "Leaf" };
+        var middle = new TestContainer(Context) { Name = "Middle", Child = leaf };
+        _ = new TestContainer(Context) { Name = "Top", Children = new Dictionary<string, TestContainer> { ["Middle"] = middle } };
+        var resolver = new SubjectPathResolver(Context, () => null);
+
+        // Act
+        var path = resolver.GetPath(leaf, PathStyle.Canonical);
+
+        // Assert
+        Assert.Equal("/Children[Middle]/Child", path);
+    }
+
+    // Every path that reached the root before is still among the paths; another parent whose ancestor's first parent
+    // leads into a cycle now has a path through that ancestor's next parent, which is shallower and so becomes the first.
+    [Fact]
+    public void WhenAnotherParentHasAShallowerPathThroughTheNextParentOfItsAncestor_ThenThatPathIsTheFirst()
+    {
+        // Arrange
+        var subject = new TestContainer(Context) { Name = "Subject" };
+        var deep = new TestContainer(Context) { Name = "Deep" };
+        var deeper = new TestContainer(Context) { Name = "Deeper" };
+        var ancestor = new TestContainer(Context) { Name = "Ancestor" };
+        var cycle = new TestContainer(Context) { Name = "Cycle" };
+        var root = new TestContainer(Context) { Name = "Root" };
+        RootManager.Root = root;
+        root.Child = deep;
+        deep.Child = deeper;
+        deeper.Child = subject;
+        cycle.Child = ancestor;
+        ancestor.Children = new Dictionary<string, TestContainer> { ["Cycle"] = cycle };
+        root.Children = new Dictionary<string, TestContainer> { ["A"] = ancestor };
+        ancestor.Child = subject;
+
+        // Act
+        var paths = Resolver.GetPaths(subject, PathStyle.Canonical);
+
+        // Assert
+        Assert.Equal(["/Children[A]/Child", "/Child/Child/Child"], paths);
+        Assert.Equal("/Children[A]/Child", Resolver.GetPath(subject, PathStyle.Canonical));
+    }
+
+    // The search through the first parent finds the middle subject unreachable only because the chain passes the
+    // container; the search through the second parent passes the middle subject to the container.
+    [Fact]
+    public void WhenASubjectFoundUnreachableOnOneChainReachesTheRootOnTheChainOfAnotherParent_ThenThatParentHasAPath()
+    {
+        // Arrange
+        var container = new TestContainer(Context) { Name = "Container" };
+        var middle = new TestContainer(Context) { Name = "Middle" };
+        var subject = new TestContainer(Context) { Name = "Subject" };
+        var root = new TestContainer(Context) { Name = "Root" };
+        RootManager.Root = root;
+        middle.Children = new Dictionary<string, TestContainer> { ["C"] = container };
+        container.Children = new Dictionary<string, TestContainer> { ["M"] = middle };
+        root.Children = new Dictionary<string, TestContainer> { ["C"] = container };
+        container.Child = subject;
+        middle.Child = subject;
+
+        // Act
+        var paths = Resolver.GetPaths(subject, PathStyle.Canonical);
+
+        // Assert
+        Assert.Equal(["/Children[C]/Child", "/Children[C]/Children[M]/Child"], paths);
+    }
+
+    [Fact]
+    public void WhenNoRootIsSetAndTheFirstParentOfAnAncestorLeadsIntoACycle_ThenTheSubjectHasNoPath()
+    {
+        // Arrange
+        var (leaf, _) = CreateCycleAboveTheFirstParentOfAnAncestor();
+        var resolver = new SubjectPathResolver(Context, () => null);
+
+        // Act
+        var path = resolver.GetPath(leaf, PathStyle.Canonical);
+
+        // Assert
+        Assert.Null(path);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenASubjectIsNestedThousandsOfLevelsDeep_ThenItsPathIsFoundOnASmallStack(bool hasRoot)
+    {
+        // Arrange
+        const int depth = 5_000;
+        var root = new TestContainer(Context) { Name = "Root" };
+        RootManager.Root = root;
+
+        // Without a root, the path starts at the ancestor without parents, which is the root container, so it is the same.
+        var resolver = hasRoot ? Resolver : new SubjectPathResolver(Context, () => null);
+
+        // Attached one level at a time, so that only the resolver runs deep.
+        var deepest = root;
+        for (var i = 0; i < depth; i++)
+        {
+            var child = new TestContainer(Context);
+            deepest.Child = child;
+            deepest = child;
+        }
+
+        string? path = null;
+        Exception? exception = null;
+
+        // Act: a stack overflow cannot be caught, so a regression ends the test host instead of failing here.
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                path = resolver.GetPath(deepest, PathStyle.Canonical);
+            }
+            catch (Exception caught)
+            {
+                exception = caught;
+            }
+        }, maxStackSize: 256 * 1024) { IsBackground = true };
+        thread.Start();
+        var hasFinished = thread.Join(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(hasFinished);
+        Assert.Null(exception);
+        Assert.Equal(string.Concat(Enumerable.Repeat("/Child", depth)), path);
     }
 
     #endregion

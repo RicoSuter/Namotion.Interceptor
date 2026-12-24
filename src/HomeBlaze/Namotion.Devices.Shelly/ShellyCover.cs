@@ -131,6 +131,12 @@ public partial class ShellyCover :
     {
         _device = device;
         Index = index;
+        ClearValues();
+    }
+
+    /// <summary>Sets every reported value back to unknown, as on a new cover.</summary>
+    internal void ClearValues()
+    {
         MeasuredPower = null;
         TotalImportedEnergy = null;
         ElectricalVoltage = null;

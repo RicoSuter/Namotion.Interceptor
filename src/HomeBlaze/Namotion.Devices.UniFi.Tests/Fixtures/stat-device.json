@@ -1,0 +1,78 @@
+{
+  "meta": {
+    "rc": "ok"
+  },
+  "data": [
+    {
+      "mac": "00:00:5e:00:53:33",
+      "type": "usw",
+      "model": "USWED76",
+      "name": "Switch 02",
+      "x_authkey": "00000000000000000000000000000000",
+      "has_temperature": true,
+      "general_temperature": 52.5,
+      "upgradable": true,
+      "upgrade_to_firmware": "7.6.12.17300",
+      "port_table": [
+        { "port_idx": 1, "poe_enable": true, "poe_mode": "auto", "poe_power": "8.73" },
+        { "port_idx": 2, "poe_enable": true, "poe_mode": "auto", "poe_power": "3.62" },
+        { "port_idx": 3, "poe_enable": true, "poe_mode": "auto", "poe_power": "0.00" },
+        { "port_idx": 4, "poe_enable": true, "poe_mode": "auto", "poe_power": "3.29" },
+        { "port_idx": 5, "poe_enable": true, "poe_mode": "auto", "poe_power": "0.00" },
+        { "port_idx": 6, "poe_enable": true, "poe_mode": "auto", "poe_power": "0.00" },
+        { "port_idx": 7, "poe_enable": true, "poe_mode": "auto", "poe_power": "0.00" },
+        { "port_idx": 8, "poe_enable": true, "poe_mode": "auto", "poe_power": "0.00" },
+        { "port_idx": 9, "poe_enable": false, "poe_power": null },
+        { "port_idx": 10, "poe_enable": false }
+      ]
+    },
+    {
+      "mac": "00:00:5e:00:53:36",
+      "type": "udm",
+      "model": "UDMA6A8",
+      "name": "Gateway 01",
+      "x_authkey": "11111111111111111111111111111111",
+      "has_temperature": false,
+      "general_temperature": null,
+      "upgradable": false,
+      "upgrade_to_firmware": null,
+      "port_table": [
+        { "port_idx": 1, "poe_power": "0.00" },
+        { "port_idx": 2, "poe_power": "0.00" }
+      ]
+    },
+    {
+      "mac": "00:00:5e:00:53:32",
+      "type": "usw",
+      "model": "USWED35",
+      "name": "Switch 01",
+      "x_authkey": "22222222222222222222222222222222",
+      "has_temperature": false,
+      "upgradable": true,
+      "upgrade_to_firmware": "",
+      "port_table": [
+        { "port_idx": 1, "poe_power": null }
+      ]
+    },
+    {
+      "mac": "00:00:5e:00:53:35",
+      "type": "uap",
+      "model": "UAPA6A9",
+      "name": "Access Point 01",
+      "x_authkey": "33333333333333333333333333333333",
+      "has_temperature": false,
+      "general_temperature": null,
+      "upgradable": false,
+      "upgrade_to_firmware": null,
+      "port_table": []
+    },
+    {
+      "mac": "00:00:5e:00:53:99",
+      "type": "usw",
+      "model": "USWED35",
+      "name": "Switch not adopted",
+      "has_temperature": true,
+      "general_temperature": 40
+    }
+  ]
+}

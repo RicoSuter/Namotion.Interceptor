@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Definitions\Json\model_*.json" LogicalName="SunSpec/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Blocks\Definitions\Json\*.json" LogicalName="SunSpecBlocks/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

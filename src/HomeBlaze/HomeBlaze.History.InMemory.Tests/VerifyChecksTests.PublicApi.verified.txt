@@ -48,6 +48,7 @@ namespace HomeBlaze.History.InMemory
         public double IncomingChangesPerSecond { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public bool IsEnabled { get; set; }
+        public bool IsRecording { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public int MaxAgeSeconds { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
