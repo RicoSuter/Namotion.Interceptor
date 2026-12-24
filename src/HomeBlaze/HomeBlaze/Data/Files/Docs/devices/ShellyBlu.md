@@ -48,7 +48,7 @@ A BLU button can encrypt its broadcasts (AES-CCM). To turn encryption on and get
 1. Turn on encryption in a Shelly app and choose a 6-digit PIN. The PIN is not the key: it only lets a phone connect to the button.
 2. Install Shelly BLE Debug, the setup app of Shelly for BLU devices ([iOS](https://apps.apple.com/us/app/shelly-ble-debug/id6449539118), [Android](https://play.google.com/store/apps/details?id=cloud.shelly.bledebug)). Hold the button for about 10 seconds, then connect to it, with the PIN if asked.
 3. Tap Info, copy `encryptionKey` (32 hex characters) into the encryption key field in HomeBlaze and save.
-4. Press the button once. `StatusMessage` clears.
+4. Press the button once. `LastUpdated` changes and `StatusMessage` stays empty. With a wrong key it shows "Decryption failed, check the encryption key".
 
 Setting a new PIN creates a new key. If the app cannot connect or a firmware update fails, remove the button from the Bluetooth settings of the phone and try again.
 
