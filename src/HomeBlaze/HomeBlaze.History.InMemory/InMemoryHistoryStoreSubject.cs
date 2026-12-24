@@ -34,9 +34,6 @@ public partial class InMemoryHistoryStoreSubject :
     private HistoryChangeRecorder? _recorder;
     private InMemoryHistoryStore? _engine;
 
-    // Set before the status and reset by the next start.
-    private volatile bool _hasFailed;
-
     public InMemoryHistoryStoreSubject(ILogger<InMemoryHistoryStoreSubject> logger)
     {
         _logger = logger;
@@ -160,7 +157,7 @@ public partial class InMemoryHistoryStoreSubject :
         _engine?.CoverageRanges ?? ImmutableArray<HistoryCoverage>.Empty;
 
     /// <inheritdoc />
-    public bool IsRecording => IsEnabled && !_hasFailed;
+    public bool IsRecording => ExecuteTask is { } run ? !run.IsCompleted : IsEnabled;
 
     /// <inheritdoc />
     public IReadOnlySet<string> SupportedAggregations => InMemoryHistoryStore.AllAggregations;
@@ -204,7 +201,6 @@ public partial class InMemoryHistoryStoreSubject :
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _hasFailed = false;
         if (!IsEnabled)
         {
             Status = "Disabled";
@@ -216,7 +212,6 @@ public partial class InMemoryHistoryStoreSubject :
         var resolver = context.TryGetService<ISubjectPathResolver>();
         if (resolver is null)
         {
-            _hasFailed = true;
             Status = "Error";
             _logger.LogError("No ISubjectPathResolver is registered in the context; cannot record history.");
             return;

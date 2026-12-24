@@ -39,9 +39,6 @@ public partial class SqliteHistoryStoreSubject :
     // query still holding the engine when stop disposes it gets empty results (see SqliteHistoryStore.Dispose).
     private volatile SqliteHistoryStore? _engine;
 
-    // Set before the status and reset by the next start.
-    private volatile bool _hasFailed;
-
     public SqliteHistoryStoreSubject(ILogger<SqliteHistoryStoreSubject> logger)
     {
         _logger = logger;
@@ -198,7 +195,7 @@ public partial class SqliteHistoryStoreSubject :
         _engine?.CoverageRanges ?? ImmutableArray<HistoryCoverage>.Empty;
 
     /// <inheritdoc />
-    public bool IsRecording => IsEnabled && !_hasFailed;
+    public bool IsRecording => ExecuteTask is { } run ? !run.IsCompleted : IsEnabled;
 
     /// <inheritdoc />
     public IReadOnlySet<string> SupportedAggregations => SqliteHistoryStore.AllAggregations;
@@ -250,7 +247,6 @@ public partial class SqliteHistoryStoreSubject :
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _hasFailed = false;
         if (!IsEnabled)
         {
             Status = "Disabled";
@@ -262,7 +258,6 @@ public partial class SqliteHistoryStoreSubject :
         var resolver = context.TryGetService<ISubjectPathResolver>();
         if (resolver is null)
         {
-            _hasFailed = true;
             Status = "Error";
             LastError = "No subject path resolver is registered; cannot record history.";
             _logger.LogError("No ISubjectPathResolver is registered in the context; cannot record history.");
@@ -286,7 +281,6 @@ public partial class SqliteHistoryStoreSubject :
         }
         catch (Exception exception)
         {
-            _hasFailed = true;
             Status = "Error";
             LastError = exception.Message;
             _logger.LogError(exception, "Failed to open the SQLite history directory '{Directory}'.", directory);
@@ -371,8 +365,6 @@ public partial class SqliteHistoryStoreSubject :
                 }
                 else
                 {
-                    _hasFailed = true;
-
                     // After the refresh, which would replace the message with the engine's own error.
                     Status = "Error";
                     LastError = failure.Message;
