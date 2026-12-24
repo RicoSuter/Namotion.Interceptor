@@ -9,6 +9,7 @@ public interface IConfigurationReadObserver
     /// <summary>
     /// Called by <see cref="ConfigurableSubjectSerializer"/> each time it has read a configuration into this subject,
     /// after the properties are set. Not called for a subject that is nested in the configuration of another one.
+    /// <see cref="ConfigurableSubjectSerializer.GetDefaultConfiguration"/> also calls it, on a subject that is never used.
     /// </summary>
     /// <param name="skipped">The properties that were left as they were, empty when all of them could be read.</param>
     /// <param name="isReadAgain">

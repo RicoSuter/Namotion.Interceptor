@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
@@ -69,6 +70,46 @@ public class ConfigurableSubjectSerializerReadObserverTests
     }
 
     [Fact]
+    public void WhenAPropertyIsExcluded_ThenTheUnknownKeysAreStillWrittenBackAsTheyWere()
+    {
+        // Arrange
+        var serializer = CreateSerializer(hasRegistry: true);
+        var subject = (ObservingSubject)serializer.Deserialize($$"""{ {{Type}}, "nmae": "a", "name": "b" }""")!;
+
+        // Act
+        using var json = JsonDocument.Parse(serializer.Serialize(subject, property => property.Name == nameof(ObservingSubject.Name)));
+
+        // Assert
+        Assert.Equal(["$type", "count", "nmae"], json.RootElement.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("a", json.RootElement.GetProperty("nmae").GetString());
+    }
+
+    [Fact]
+    public void WhenTheExtensionDataHasAnotherType_ThenItHoldsTheUnknownKeysAsWell()
+    {
+        // Arrange
+        var serializer = CreateSerializer(hasRegistry: true);
+
+        // Act
+        var subject = (SubjectWithJsonObject)serializer.Deserialize(
+            $$"""{ "$type": "{{typeof(SubjectWithJsonObject).FullName}}", "name": "a", "nmae": "b" }""")!;
+
+        // Assert
+        Assert.Equal("""{"nmae":"b"}""", subject.UnknownKeys!.ToJsonString());
+        Assert.Contains("\"nmae\": \"b\"", serializer.Serialize(subject));
+    }
+
+    [Fact]
+    public void WhenTheReaderDoesNotSupportAValue_ThenAnObserverIsToldAlsoWithoutACallback()
+    {
+        // Act: nothing says which type the part has.
+        var subject = (ObservingSubject)CreateSerializer(hasRegistry: true).Deserialize($$"""{ {{Type}}, "part": {}, "name": "a" }""")!;
+
+        // Assert
+        Assert.Equal(["created a: Part"], subject.Reads);
+    }
+
+    [Fact]
     public void WhenAnUnknownKeyIsCorrected_ThenTheExtensionDataIsEmpty()
     {
         // Arrange
@@ -96,7 +137,7 @@ public class ConfigurableSubjectSerializerReadObserverTests
     private static ConfigurableSubjectSerializer CreateSerializer(bool hasRegistry)
     {
         var typeProvider = new TypeProvider();
-        typeProvider.AddTypes([typeof(ObservingSubject), typeof(ChildSubject)]);
+        typeProvider.AddTypes([typeof(ObservingSubject), typeof(ChildSubject), typeof(SubjectWithJsonObject)]);
         var services = new ServiceCollection();
         if (hasRegistry)
         {
@@ -125,15 +166,31 @@ public partial class ObservingSubject : IConfigurable, IConfigurationReadObserve
     [Configuration]
     public partial ChildSubject? Child { get; set; }
 
+    [Configuration]
+    public partial IConfigurable? Part { get; set; }
+
     [JsonExtensionData]
     [JsonInclude]
     internal Dictionary<string, JsonElement>? UnknownKeys { get; set; }
 
     /// <summary>The kind of each read, the name at that time, and the properties that could not be read.</summary>
-    internal List<string> Reads { get; } = [];
+    public List<string> Reads { get; } = [];
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     void IConfigurationReadObserver.OnConfigurationRead(IReadOnlyList<SkippedConfigurationProperty> skipped, bool isReadAgain) =>
         Reads.Add($"{(isReadAgain ? "read again" : "created")} {Name}: {string.Join(", ", skipped.Select(property => property.PropertyName).Order())}");
+}
+
+/// <summary>A subject that holds its unknown keys as a JSON object.</summary>
+[InterceptorSubject]
+public partial class SubjectWithJsonObject : IConfigurable
+{
+    [Configuration]
+    public partial string? Name { get; set; }
+
+    [JsonExtensionData]
+    public JsonObject? UnknownKeys { get; set; }
+
+    public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
