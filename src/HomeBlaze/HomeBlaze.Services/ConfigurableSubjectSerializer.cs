@@ -27,7 +27,7 @@ namespace HomeBlaze.Services;
 /// Every method that reads or writes JSON takes a <see cref="ConfigurationNaming"/>. It defaults to
 /// <see cref="ConfigurationNaming.JsonProperty"/>, the naming of configuration files.
 /// Every method that reads JSON into a subject gives the keys that name none of its configuration properties to its
-/// <see cref="JsonExtensionDataAttribute"/> property, if it has one, and tells an <see cref="IConfigurationReadObserver"/>
+/// <see cref="JsonExtensionDataAttribute"/> property, if it has one, and tells an <see cref="IConfigurationReadHandler"/>
 /// which properties were skipped.
 /// </remarks>
 public class ConfigurableSubjectSerializer
@@ -293,7 +293,7 @@ public class ConfigurableSubjectSerializer
     /// it to the context, <see cref="Release"/> of the returned subject does not detach it.
     /// A value that the JSON reader does not support, such as a subject without a type discriminator, makes
     /// this method throw a <see cref="NotSupportedException"/> without the callback. With the callback, or for an
-    /// <see cref="IConfigurationReadObserver"/>, the property is skipped and reported like the others.
+    /// <see cref="IConfigurationReadHandler"/>, the property is skipped and reported like the others.
     /// </remarks>
     public IConfigurable? Deserialize(
         string json,
@@ -485,9 +485,9 @@ public class ConfigurableSubjectSerializer
     {
         SetUnknownKeys(subject, root, naming);
 
-        var observer = subject as IConfigurationReadObserver;
+        var handler = subject as IConfigurationReadHandler;
         var collected = new List<SkippedConfigurationProperty>();
-        var report = observer is null ? skipped : property =>
+        var report = handler is null ? skipped : property =>
         {
             collected.Add(property);
             skipped?.Invoke(property);
@@ -503,7 +503,7 @@ public class ConfigurableSubjectSerializer
             SetConfigurationPropertiesByReflection(subject, root, report, naming);
         }
 
-        observer?.OnConfigurationRead(collected, isReadAgain);
+        handler?.OnConfigurationRead(collected, isReadAgain);
     }
 
     // The serializer does this itself for a nested object.
@@ -710,7 +710,7 @@ public class ConfigurableSubjectSerializer
     /// Such a property is skipped and keeps its value, with and without the callback. The properties
     /// before and after it are updated. A value that the JSON reader does not support, such as a subject
     /// without a type discriminator, makes this method throw a <see cref="NotSupportedException"/> without
-    /// the callback. With the callback, or for an <see cref="IConfigurationReadObserver"/>, the property is skipped and
+    /// the callback. With the callback, or for an <see cref="IConfigurationReadHandler"/>, the property is skipped and
     /// reported like the others. The unknown keys that a <see cref="JsonExtensionDataAttribute"/> property holds are
     /// replaced by those of the JSON, also when it has none.
     /// </remarks>

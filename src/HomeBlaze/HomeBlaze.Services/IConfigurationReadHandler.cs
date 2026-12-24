@@ -4,7 +4,7 @@ namespace HomeBlaze.Services;
 /// A configurable subject that wants to know which of its configuration properties could not be read, for example to
 /// show it in its status instead of running with the default or old value of such a property.
 /// </summary>
-public interface IConfigurationReadObserver
+public interface IConfigurationReadHandler
 {
     /// <summary>
     /// Called by <see cref="ConfigurableSubjectSerializer"/> each time it has read a configuration into this subject,

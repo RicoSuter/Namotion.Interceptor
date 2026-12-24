@@ -16,9 +16,9 @@ namespace HomeBlaze.Services.Tests.Serialization;
 /// <summary>
 /// The root subject of a configuration gets the keys it does not know, like a nested one, and is told which values could not be read.
 /// </summary>
-public class ConfigurableSubjectSerializerReadObserverTests
+public class ConfigurableSubjectSerializerReadHandlerTests
 {
-    private const string Type = "\"$type\": \"HomeBlaze.Services.Tests.Serialization.ObservingSubject\"";
+    private const string Type = "\"$type\": \"HomeBlaze.Services.Tests.Serialization.SubjectWithReadHandler\"";
 
     [Theory]
     [InlineData(true)]
@@ -30,7 +30,7 @@ public class ConfigurableSubjectSerializerReadObserverTests
         var reported = new List<SkippedConfigurationProperty>();
 
         // Act
-        var subject = (ObservingSubject)serializer.Deserialize(
+        var subject = (SubjectWithReadHandler)serializer.Deserialize(
             $$"""{ {{Type}}, "count": "three", "child": { "childConfig": 5 }, "name": "a" }""", created: null, reported.Add)!;
 
         // Assert
@@ -43,7 +43,7 @@ public class ConfigurableSubjectSerializerReadObserverTests
     {
         // Arrange
         var serializer = CreateSerializer(hasRegistry: true);
-        var subject = (ObservingSubject)serializer.Deserialize($$"""{ {{Type}}, "name": "a" }""")!;
+        var subject = (SubjectWithReadHandler)serializer.Deserialize($$"""{ {{Type}}, "name": "a" }""")!;
 
         // Act
         serializer.UpdateConfiguration(subject, """{ "count": "three" }""");
@@ -62,7 +62,7 @@ public class ConfigurableSubjectSerializerReadObserverTests
         var serializer = CreateSerializer(hasRegistry);
 
         // Act
-        var subject = (ObservingSubject)serializer.Deserialize($$"""{ {{Type}}, "nmae": "a", "Name": "b", "reads": [], "count": "three" }""")!;
+        var subject = (SubjectWithReadHandler)serializer.Deserialize($$"""{ {{Type}}, "nmae": "a", "Name": "b", "reads": [], "count": "three" }""")!;
 
         // Assert: a value that could not be read is no unknown key, and neither is the type.
         Assert.Equal(["Name", "nmae", "reads"], subject.UnknownKeys!.Keys.Order(StringComparer.Ordinal));
@@ -74,10 +74,10 @@ public class ConfigurableSubjectSerializerReadObserverTests
     {
         // Arrange
         var serializer = CreateSerializer(hasRegistry: true);
-        var subject = (ObservingSubject)serializer.Deserialize($$"""{ {{Type}}, "nmae": "a", "name": "b" }""")!;
+        var subject = (SubjectWithReadHandler)serializer.Deserialize($$"""{ {{Type}}, "nmae": "a", "name": "b" }""")!;
 
         // Act
-        using var json = JsonDocument.Parse(serializer.Serialize(subject, property => property.Name == nameof(ObservingSubject.Name)));
+        using var json = JsonDocument.Parse(serializer.Serialize(subject, property => property.Name == nameof(SubjectWithReadHandler.Name)));
 
         // Assert
         Assert.Equal(["$type", "count", "nmae"], json.RootElement.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
@@ -100,10 +100,10 @@ public class ConfigurableSubjectSerializerReadObserverTests
     }
 
     [Fact]
-    public void WhenTheReaderDoesNotSupportAValue_ThenAnObserverIsToldAlsoWithoutACallback()
+    public void WhenTheReaderDoesNotSupportAValue_ThenTheHandlerIsToldAlsoWithoutACallback()
     {
         // Act: nothing says which type the part has.
-        var subject = (ObservingSubject)CreateSerializer(hasRegistry: true).Deserialize($$"""{ {{Type}}, "part": {}, "name": "a" }""")!;
+        var subject = (SubjectWithReadHandler)CreateSerializer(hasRegistry: true).Deserialize($$"""{ {{Type}}, "part": {}, "name": "a" }""")!;
 
         // Assert
         Assert.Equal(["created a: Part"], subject.Reads);
@@ -114,7 +114,7 @@ public class ConfigurableSubjectSerializerReadObserverTests
     {
         // Arrange
         var serializer = CreateSerializer(hasRegistry: true);
-        var subject = (ObservingSubject)serializer.Deserialize($$"""{ {{Type}}, "nmae": "a" }""")!;
+        var subject = (SubjectWithReadHandler)serializer.Deserialize($$"""{ {{Type}}, "nmae": "a" }""")!;
 
         // Act
         serializer.ReplaceConfiguration(subject, $$"""{ {{Type}}, "name": "a" }""", skipped: null);
@@ -127,7 +127,7 @@ public class ConfigurableSubjectSerializerReadObserverTests
     public void WhenPropertiesAreNamedAsDeclared_ThenTheirKeysAreKnown()
     {
         // Act
-        var subject = (ObservingSubject)CreateSerializer(hasRegistry: true)
+        var subject = (SubjectWithReadHandler)CreateSerializer(hasRegistry: true)
             .Deserialize($$"""{ {{Type}}, "Name": "a", "count": 3 }""", ConfigurationNaming.CSharpProperty)!;
 
         // Assert
@@ -137,7 +137,7 @@ public class ConfigurableSubjectSerializerReadObserverTests
     private static ConfigurableSubjectSerializer CreateSerializer(bool hasRegistry)
     {
         var typeProvider = new TypeProvider();
-        typeProvider.AddTypes([typeof(ObservingSubject), typeof(ChildSubject), typeof(SubjectWithJsonObject)]);
+        typeProvider.AddTypes([typeof(SubjectWithReadHandler), typeof(ChildSubject), typeof(SubjectWithJsonObject)]);
         var services = new ServiceCollection();
         if (hasRegistry)
         {
@@ -155,7 +155,7 @@ public class ConfigurableSubjectSerializerReadObserverTests
 
 /// <summary>A subject that remembers what it is told about reading its configuration.</summary>
 [InterceptorSubject]
-public partial class ObservingSubject : IConfigurable, IConfigurationReadObserver
+public partial class SubjectWithReadHandler : IConfigurable, IConfigurationReadHandler
 {
     [Configuration]
     public partial string? Name { get; set; }
@@ -178,7 +178,7 @@ public partial class ObservingSubject : IConfigurable, IConfigurationReadObserve
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    void IConfigurationReadObserver.OnConfigurationRead(IReadOnlyList<SkippedConfigurationProperty> skipped, bool isReadAgain) =>
+    void IConfigurationReadHandler.OnConfigurationRead(IReadOnlyList<SkippedConfigurationProperty> skipped, bool isReadAgain) =>
         Reads.Add($"{(isReadAgain ? "read again" : "created")} {Name}: {string.Join(", ", skipped.Select(property => property.PropertyName).Order())}");
 }
 

@@ -78,7 +78,7 @@ namespace HomeBlaze.Services
         public static string GetRootConfigurationPath(Microsoft.Extensions.Configuration.IConfiguration? configuration) { }
         public static string GetSecretsPath(Microsoft.Extensions.Configuration.IConfiguration? configuration) { }
     }
-    public interface IConfigurationReadObserver
+    public interface IConfigurationReadHandler
     {
         void OnConfigurationRead(System.Collections.Generic.IReadOnlyList<HomeBlaze.Services.SkippedConfigurationProperty> skipped, bool isReadAgain);
     }
