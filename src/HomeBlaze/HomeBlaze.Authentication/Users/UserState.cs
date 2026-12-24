@@ -5,7 +5,7 @@ namespace HomeBlaze.Authentication.Users;
 
 /// <summary>
 /// The users of the user store, indexed by id and by name, and the stored hash of the key of the built-in user
-/// <see cref="NameRules.McpUserName"/>; never changed once built.
+/// <see cref="BuiltInUsers.McpName"/>; never changed once built.
 /// </summary>
 internal sealed class UserState
 {
@@ -36,7 +36,7 @@ internal sealed class UserState
     public bool HasOtherUnlockedAdministrator(string exceptUserId) =>
         ById.Values.Any(user => user.Id != exceptUserId && user.IsPersonAdministrator && !user.IsLockedByAdministrator);
 
-    /// <summary>The stored hash of the key of the built-in user <see cref="NameRules.McpUserName"/>, or null when it has none.</summary>
+    /// <summary>The stored hash of the key of the built-in user <see cref="BuiltInUsers.McpName"/>, or null when it has none.</summary>
     public string? McpKeyHash { get; }
 
     /// <summary>Gets a state with <paramref name="user"/> added, or in place of the user with its id.</summary>
@@ -53,7 +53,7 @@ internal sealed class UserState
             ? user with { Roles = Rename(user.Roles, oldName, newName) }
             : user)], McpKeyHash);
 
-    /// <summary>Gets a state with <paramref name="mcpKeyHash"/> as the stored hash of the key of the built-in user <see cref="NameRules.McpUserName"/>.</summary>
+    /// <summary>Gets a state with <paramref name="mcpKeyHash"/> as the stored hash of the key of the built-in user <see cref="BuiltInUsers.McpName"/>.</summary>
     public UserState WithMcpKeyHash(string? mcpKeyHash) => new([.. ById.Values], mcpKeyHash);
 
     private static ReadOnlyCollection<string> Rename(IEnumerable<string> roles, string oldName, string newName) =>

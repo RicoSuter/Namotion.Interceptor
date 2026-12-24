@@ -63,13 +63,13 @@ public partial class User : ITitleProvider, IHiddenFromConnectors
 
     /// <summary>
     /// Whether the user has the key that clients of the external MCP endpoint must present, which is closed without one;
-    /// only the built-in user <see cref="NameRules.McpUserName"/> can have it, so it is false for every other user.
+    /// only the built-in user <see cref="BuiltInUsers.McpName"/> can have it, so it is false for every other user.
     /// </summary>
     [State]
     public partial bool HasKey { get; internal set; }
 
     /// <summary>
-    /// What makes the user a risk, or null: the built-in user <see cref="NameRules.AnonymousUserName"/> holding roles,
+    /// What makes the user a risk, or null: the built-in user <see cref="BuiltInUsers.AnonymousName"/> holding roles,
     /// which apply to everyone who can reach the user interface.
     /// </summary>
     [State]
@@ -84,7 +84,7 @@ public partial class User : ITitleProvider, IHiddenFromConnectors
     private const string BuiltInUserReason = "Built-in users cannot be removed, reset, locked or unlocked.";
     private const string BuiltInDisplayNameReason = "Built-in users have no display name.";
     private const string BuiltInAdministratorReason = "Built-in users cannot be administrators.";
-    private static readonly string KeyReason = $"Only the built-in user {NameRules.McpUserName} has a key.";
+    private static readonly string KeyReason = $"Only the built-in user {BuiltInUsers.McpName} has a key.";
 
     /// <summary>Why <see cref="RemoveAsync"/> does not apply, or null.</summary>
     [Derived]
@@ -126,7 +126,7 @@ public partial class User : ITitleProvider, IHiddenFromConnectors
     [PropertyAttribute("RevokeKey", KnownAttributes.DisabledReason)]
     public string? RevokeKeyDisabledReason => IsMcpUser ? null : KeyReason;
 
-    private bool IsMcpUser => IsBuiltIn && string.Equals(UserName, NameRules.McpUserName, StringComparison.Ordinal);
+    private bool IsMcpUser => IsBuiltIn && string.Equals(UserName, BuiltInUsers.McpName, StringComparison.Ordinal);
 
     public User()
     {
@@ -173,8 +173,8 @@ public partial class User : ITitleProvider, IHiddenFromConnectors
     }
 
     private static string? GetWarning(UserSnapshot user) =>
-        user.IsBuiltIn && user.Roles.Count > 0 && string.Equals(user.UserName, NameRules.AnonymousUserName, StringComparison.Ordinal)
-            ? $"{NameRules.AnonymousUserName} holds {string.Join(", ", user.Roles)}: everyone who can reach the user interface gets these roles without signing in. Give {NameRules.AnonymousUserName} roles only on a trusted network."
+        user.IsBuiltIn && user.Roles.Count > 0 && string.Equals(user.UserName, BuiltInUsers.AnonymousName, StringComparison.Ordinal)
+            ? $"{BuiltInUsers.AnonymousName} holds {string.Join(", ", user.Roles)}: everyone who can reach the user interface gets these roles without signing in. Give {BuiltInUsers.AnonymousName} roles only on a trusted network."
             : null;
 
     /// <summary>Removes the user.</summary>
@@ -254,7 +254,7 @@ public partial class User : ITitleProvider, IHiddenFromConnectors
 
     /// <summary>
     /// Creates the key that clients of the external MCP endpoint must present, replacing an earlier one, and returns it
-    /// once. Only for the built-in user <see cref="NameRules.McpUserName"/>.
+    /// once. Only for the built-in user <see cref="BuiltInUsers.McpName"/>.
     /// </summary>
     [Operation(Title = "Create Key", Description = "Opens the external MCP endpoint to clients that present the key, which is shown next, once. A new key replaces the current one, which clients then can no longer use.", Icon = "Key", RequiresAdministration = true, RequiresConfirmation = true)]
     public async Task<OneTimeSecret> CreateKeyAsync([FromServices] IUserAdministration administration, CancellationToken cancellationToken)
@@ -265,14 +265,14 @@ public partial class User : ITitleProvider, IHiddenFromConnectors
         var result = await administration.CreateMcpKeyAsync(cancellationToken);
         ThrowIfRefused(result);
         return new OneTimeSecret(
-            $"Key of {NameRules.McpUserName}",
+            $"Key of {BuiltInUsers.McpName}",
             "Clients of the external MCP endpoint must present this key as a bearer token. It is shown only now; creating a key again replaces it.",
             result.McpKey!);
     }
 
     /// <summary>
     /// Removes the key, which closes the external MCP endpoint until a key is created again. Only for the built-in user
-    /// <see cref="NameRules.McpUserName"/>.
+    /// <see cref="BuiltInUsers.McpName"/>.
     /// </summary>
     [Operation(Title = "Revoke Key", Description = "Closes the external MCP endpoint: every client is refused until a key is created again.", Icon = "KeyOff", RequiresAdministration = true, RequiresConfirmation = true)]
     public async Task RevokeKeyAsync([FromServices] IUserAdministration administration, CancellationToken cancellationToken)
@@ -295,7 +295,7 @@ public partial class User : ITitleProvider, IHiddenFromConnectors
     {
         if (!IsMcpUser)
         {
-            throw new InvalidOperationException($"Only the built-in user '{NameRules.McpUserName}' has a key.");
+            throw new InvalidOperationException($"Only the built-in user '{BuiltInUsers.McpName}' has a key.");
         }
     }
 }

@@ -6,20 +6,20 @@ namespace HomeBlaze.Authentication.Blazor.Middleware;
 
 /// <summary>
 /// Answers every request at and below the path of the external MCP endpoint by the key of the built-in user
-/// <see cref="NameRules.McpUserName"/>, as documented on the <c>mcpPath</c> parameter of
+/// <see cref="BuiltInUsers.McpName"/>, as documented on the <c>mcpPath</c> parameter of
 /// <see cref="AuthenticationWebExtensions.UseHomeBlazeWebAuthentication"/>; it grants nothing.
 /// </summary>
 /// <remarks>
 /// Runs after <see cref="AuthenticationUnavailableMiddleware"/>, which refuses every request until the users are loaded,
 /// as the key is not known before. Runs before authentication and authorization, so that these answers depend neither on
-/// the session nor on the roles of <see cref="NameRules.AnonymousUserName"/>.
+/// the session nor on the roles of <see cref="BuiltInUsers.AnonymousName"/>.
 /// </remarks>
 internal sealed class McpClientKeyMiddleware(RequestDelegate next, UserStore userStore, PathString mcpPath)
 {
     private const string BearerPrefix = "Bearer ";
 
     private const string NoKeyMessage =
-        $"This MCP endpoint is closed until it has a key. An administrator creates the key with the operation \"Create Key\" on the user \"{NameRules.McpUserName}\".";
+        $"This MCP endpoint is closed until it has a key. An administrator creates the key with the operation \"Create Key\" on the user \"{BuiltInUsers.McpName}\".";
 
     public Task InvokeAsync(HttpContext context)
     {

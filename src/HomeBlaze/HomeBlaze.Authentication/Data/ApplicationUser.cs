@@ -10,8 +10,8 @@ public class ApplicationUser : IdentityUser
     /// <summary>The end of the lockout that an administrator sets, which lasts until they unlock the user.</summary>
     public static readonly DateTimeOffset AdministratorLockoutEnd = DateTimeOffset.MaxValue;
 
-    /// <summary>The name shown for the user in place of their user name, or null, see <see cref="NameRules.GetDisplayNameError"/>.</summary>
-    [MaxLength(NameRules.MaximumDisplayNameLength)]
+    /// <summary>The name shown for the user in place of their user name, or null, see <see cref="DisplayNameRules.GetError"/>.</summary>
+    [MaxLength(DisplayNameRules.MaximumLength)]
     public string? DisplayName { get; set; }
 
     /// <summary>

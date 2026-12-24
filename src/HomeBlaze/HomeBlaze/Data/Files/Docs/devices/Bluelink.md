@@ -97,7 +97,7 @@ All readings are `null` until the vehicle reported them. Percentages are fractio
 |---------|------------|
 | `BluelinkAccount` | `IConfigurable`, `IMonitoredService`, `IAuthenticatedSubject`, `ITitleProvider`, `IIconProvider` |
 | `BluelinkVehicle` | `IElectricVehicle` (with `IVehicle`), `IDeviceInfo`, `ILastUpdatedProvider`, `ITitleProvider`, `IIconProvider` |
-| `BluelinkChargeState` | `IVehicleChargingState` (with `IChargingState`, `IBatteryState`), `IVehicleChargingController`, `ITitleProvider`, `IIconProvider` |
+| `BluelinkChargeState` | `IVehicleChargingState` (with `IChargingState`, `IBatteryState`), `IVehicleChargingController`, `ILastUpdatedProvider`, `ITitleProvider`, `IIconProvider` |
 | `BluelinkClimateState` | `IVehicleClimateState`, `IVehicleClimateController`, `ITitleProvider`, `IIconProvider` |
 | `BluelinkVehicleBody` | `IDoorLockState`, `ITitleProvider`, `IIconProvider` |
 
@@ -136,16 +136,18 @@ The title is the nickname, else the model (or "Hyundai" without one), a colon an
 
 | Property | Unit | Description |
 |----------|------|-------------|
-| `BatteryLevel` | Percent | State of charge |
+| `BatteryLevel` | Percent | State of charge; a status without a time does not change it |
 | `IsBatteryLow` | | Derived from `BatteryLevel`: whether the state of charge is at most 10 %; `null` when the level is unknown |
 | `IsPluggedIn` | | Whether the cable is plugged in; `null` when the vehicle does not tell |
 | `IsCharging` | | Whether the vehicle charges: `false` when the charging state is 0 or the connector is not fastened, else from the remaining charging time; `null` when unknown |
+| `IsWaitingForPower` | | Always `null`; the API does not report whether power arrives at the plug |
 | `ChargingPower` | W | Charging power, which the API reports in kW |
 | `ChargeLimit` | Percent | Charge limit for AC charging |
 | `FastChargeLimit` | Percent | Charge limit for DC fast charging |
 | `RemainingChargingTime` | TimeSpan | Time until the charge limit, only while charging |
 | `Range` | km | Estimated range; a range that the vehicle reports in miles is converted, and an invalid reading or an unknown unit is `null` |
 | `MaximumChargingPower` | W | Always `null`; the API does not report it |
+| `LastUpdated` | | Measurement time of the latest status with a time that carried `BatteryLevel`, also when it has not changed; `BatteryLevel` and `IsPluggedIn` of that status are written before it, so read it first. A status without a time does not change it, but can change `IsPluggedIn` |
 
 ### Climate
 

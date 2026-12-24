@@ -5,7 +5,7 @@ namespace HomeBlaze.Authentication.Blazor.Permissions;
 
 /// <summary>
 /// Requires a signed-in person, or, for a visitor who is not signed in, that the built-in user
-/// <see cref="NameRules.AnonymousUserName"/> holds roles that compile into a policy. The fallback policy of every
+/// <see cref="BuiltInUsers.AnonymousName"/> holds roles that compile into a policy. The fallback policy of every
 /// endpoint that allows no anonymous access.
 /// </summary>
 internal sealed class HomeBlazeAccessRequirement : IAuthorizationRequirement

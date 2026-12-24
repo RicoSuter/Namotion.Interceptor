@@ -1,3 +1,4 @@
+using Namotion.Interceptor.Authorization.Internal.Paths;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 

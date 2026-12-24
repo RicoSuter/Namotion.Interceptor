@@ -102,7 +102,7 @@ All readings are `null` until the vehicle reported them. Percentages are fractio
 |---------|------------|
 | `TeslaAccount` | `IConfigurable`, `IMonitoredService`, `IAuthenticatedSubject`, `ITitleProvider`, `IIconProvider` |
 | `TeslaVehicle` | `IElectricVehicle` (with `IVehicle`), `IDeviceInfo`, `ISoftwareState`, `IConnectionState`, `ILastUpdatedProvider`, `ITitleProvider`, `IIconProvider` |
-| `TeslaChargeState` | `IVehicleChargingState` (with `IChargingState`, `IBatteryState`), `ITitleProvider`, `IIconProvider` |
+| `TeslaChargeState` | `IVehicleChargingState` (with `IChargingState`, `IBatteryState`), `ILastUpdatedProvider`, `ITitleProvider`, `IIconProvider` |
 | `TeslaClimateState` | `IVehicleClimateState`, `ITitleProvider`, `IIconProvider` |
 | `TeslaVehicleBody` | `IDoorLockState`, `ITitleProvider`, `IIconProvider` |
 | `TeslaMedia` | `IMediaTrackState`, `IVolumeState`, `ITitleProvider`, `IIconProvider` |
@@ -146,8 +146,8 @@ The title is the name set in the vehicle, else the display name of the account, 
 | Property | Unit | Description |
 |----------|------|-------------|
 | `ChargingState` | | `Disconnected`, `NoPower`, `Starting`, `Charging`, `Complete`, `Stopped`, `Calibrating` |
-| `IsPluggedIn`, `IsCharging` | | Derived from `ChargingState` |
-| `BatteryLevel`, `UsableBatteryLevel` | Percent | State of charge and the usable part of it |
+| `IsPluggedIn`, `IsCharging`, `IsWaitingForPower` | | Derived from `ChargingState`; `IsWaitingForPower` is true for `NoPower`, when no power arrives at the plug although the vehicle is ready to charge, whatever the cause, and `null` while the state is unknown |
+| `BatteryLevel`, `UsableBatteryLevel` | Percent | State of charge and the usable part of it; data without a time does not change `BatteryLevel` |
 | `IsBatteryLow` | | Derived from `BatteryLevel`: whether the state of charge is at most 10 %; `null` when the level is unknown |
 | `ChargeLimit`, `MinimumChargeLimit`, `MaximumChargeLimit`, `StandardChargeLimit` | Percent | Charge limit with its bounds and the standard limit |
 | `Range`, `IdealRange`, `EstimatedRange` | km | Rated, ideal and estimated range |
@@ -169,6 +169,7 @@ The title is the name set in the vehicle, else the display name of the account, 
 | `IsTripCharging`, `IsSuperchargerSessionFromTripPlanner` | | Trip charging |
 | `IsChargeEnabled`, `IsChargeEnabledByUser`, `MaximumRangeChargeCounter` | | Further flags of the charge state |
 | `EstimatedBatteryCapacity` | Wh | Derived estimate of the battery capacity from a charging session, `null` for short sessions |
+| `LastUpdated` | | Measurement time of the latest data with a time that carried `BatteryLevel` and wrote `ChargingState`, also when neither has changed; both are written before it, so read it first. Data without a time does not change it. The `LastUpdated` of the vehicle can be newer, because it covers all its data. |
 
 ### Climate
 

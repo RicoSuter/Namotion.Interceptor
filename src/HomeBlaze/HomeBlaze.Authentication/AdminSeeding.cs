@@ -178,8 +178,8 @@ public static class AdminSeeding
             }
         }
 
-        await EnsureBuiltInUserAsync(userManager, NameRules.AnonymousUserName, []);
-        await EnsureBuiltInUserAsync(userManager, NameRules.McpUserName, [BuiltInRoles.ReaderName]);
+        await EnsureBuiltInUserAsync(userManager, BuiltInUsers.AnonymousName, []);
+        await EnsureBuiltInUserAsync(userManager, BuiltInUsers.McpName, [BuiltInRoles.ReaderName]);
     }
 
     // Roles are given only on creation, so that the roles a person later gives the user are kept.

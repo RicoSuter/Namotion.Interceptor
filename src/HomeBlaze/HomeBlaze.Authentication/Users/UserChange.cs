@@ -5,12 +5,15 @@ namespace HomeBlaze.Authentication.Users;
 
 /// <summary>
 /// A change of an existing user; <see cref="Roles"/> are normalized, see <see cref="NormalizeRoles"/>, and
-/// <see cref="DisplayName"/> too, see <see cref="NameRules.NormalizeDisplayName"/>.
+/// <see cref="DisplayName"/> too, see <see cref="DisplayNameRules.Normalize"/>.
 /// </summary>
 internal readonly record struct UserChange(UserAction Action, ReadOnlyCollection<string>? Roles = null, string? DisplayName = null)
 {
+    /// <summary>Gets why <see cref="DisplayName"/> cannot be a display name, or null, see <see cref="DisplayNameRules.GetError"/>.</summary>
+    public string? DisplayNameError => DisplayNameRules.GetError(DisplayName);
+
     public static UserChange SetDisplayName(string? displayName) =>
-        new(UserAction.SetDisplayName, DisplayName: NameRules.NormalizeDisplayName(displayName));
+        new(UserAction.SetDisplayName, DisplayName: DisplayNameRules.Normalize(displayName));
 
     public static UserChange SetRoles(IReadOnlyCollection<string> roles) => new(UserAction.SetRoles, Roles: NormalizeRoles(roles));
 

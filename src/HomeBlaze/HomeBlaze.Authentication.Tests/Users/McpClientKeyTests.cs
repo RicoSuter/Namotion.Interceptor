@@ -24,7 +24,7 @@ public class McpClientKeyTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var mcp = (await graph.UserManager.FindByNameAsync(NameRules.McpUserName))!;
+        var mcp = (await graph.UserManager.FindByNameAsync(BuiltInUsers.McpName))!;
 
         // Act
         var first = (await McpClientKey.CreateAsync(graph.UserManager, mcp)).Key!;
@@ -55,7 +55,7 @@ public class McpClientKeyTests
         Assert.False(hasKey);
         Assert.False(verifies);
         Assert.Equal([BuiltInRoles.ReaderName], ((IMcpClientAccess)access).Roles);
-        Assert.False(graph.Authorization.Users[NameRules.McpUserName].HasKey);
+        Assert.False(graph.Authorization.Users[BuiltInUsers.McpName].HasKey);
     }
 
     [Fact]
@@ -76,9 +76,9 @@ public class McpClientKeyTests
         Assert.True(access.HasMcpKey);
         Assert.True(access.Verify(result.McpKey!));
         Assert.False(access.Verify(result.McpKey + "x"));
-        Assert.True(graph.Authorization.Users[NameRules.McpUserName].HasKey);
+        Assert.True(graph.Authorization.Users[BuiltInUsers.McpName].HasKey);
         Assert.False(graph.Authorization.Users[AdminSeeding.AdminUserName].HasKey);
-        Assert.Equal([graph.UserStore.GetUserId(NameRules.McpUserName)!], changed);
+        Assert.Equal([graph.UserStore.GetUserId(BuiltInUsers.McpName)!], changed);
         Assert.True(McpClientKey.Matches(await GetStoredHashAsync(graph), result.McpKey!));
     }
 
@@ -99,7 +99,7 @@ public class McpClientKeyTests
         Assert.Null(result.McpKey);
         Assert.False(access.HasMcpKey);
         Assert.False(access.Verify(created.McpKey!));
-        Assert.False(graph.Authorization.Users[NameRules.McpUserName].HasKey);
+        Assert.False(graph.Authorization.Users[BuiltInUsers.McpName].HasKey);
         Assert.Null(await GetStoredHashAsync(graph));
     }
 
@@ -108,7 +108,7 @@ public class McpClientKeyTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var mcp = (await graph.UserManager.FindByNameAsync(NameRules.McpUserName))!;
+        var mcp = (await graph.UserManager.FindByNameAsync(BuiltInUsers.McpName))!;
         var key = (await McpClientKey.CreateAsync(graph.UserManager, mcp)).Key!;
         var access = graph.UserStore;
         var hadKeyBeforeLoad = access.HasMcpKey;
@@ -120,7 +120,7 @@ public class McpClientKeyTests
         Assert.False(hadKeyBeforeLoad);
         Assert.True(access.HasMcpKey);
         Assert.True(access.Verify(key));
-        Assert.True(graph.Authorization.Users[NameRules.McpUserName].HasKey);
+        Assert.True(graph.Authorization.Users[BuiltInUsers.McpName].HasKey);
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public class McpClientKeyTests
         var access = graph.UserStore;
 
         // Act
-        await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync(NameRules.McpUserName, [BuiltInRoles.OperatorName], CancellationToken.None);
+        await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync(BuiltInUsers.McpName, [BuiltInRoles.OperatorName], CancellationToken.None);
 
         // Assert
         Assert.Equal([BuiltInRoles.OperatorName], ((IMcpClientAccess)access).Roles);
@@ -202,9 +202,9 @@ public class McpClientKeyTests
         var access = graph.UserStore;
 
         // Act
-        var key = await graph.Authorization.Users[NameRules.McpUserName].CreateKeyAsync(administration, CancellationToken.None);
+        var key = await graph.Authorization.Users[BuiltInUsers.McpName].CreateKeyAsync(administration, CancellationToken.None);
         var hadKeyAfterCreate = access.HasMcpKey;
-        await graph.Authorization.Users[NameRules.McpUserName].RevokeKeyAsync(administration, CancellationToken.None);
+        await graph.Authorization.Users[BuiltInUsers.McpName].RevokeKeyAsync(administration, CancellationToken.None);
 
         // Assert
         Assert.StartsWith("hb_", key.Secret);
@@ -215,7 +215,7 @@ public class McpClientKeyTests
 
     [Theory]
     [InlineData(AdminSeeding.AdminUserName)]
-    [InlineData(NameRules.AnonymousUserName)]
+    [InlineData(BuiltInUsers.AnonymousName)]
     public async Task WhenTheKeyOperationsAreCalledOnAnotherUser_ThenTheyAreRefused(string userName)
     {
         // Arrange
@@ -233,7 +233,7 @@ public class McpClientKeyTests
 
     private static async Task<string?> GetStoredHashAsync(AuthenticationTestGraph graph)
     {
-        var mcp = (await graph.UserManager.FindByNameAsync(NameRules.McpUserName))!;
+        var mcp = (await graph.UserManager.FindByNameAsync(BuiltInUsers.McpName))!;
         return await graph.UserManager.GetAuthenticationTokenAsync(mcp, McpClientKey.TokenLoginProvider, McpClientKey.TokenName);
     }
 }

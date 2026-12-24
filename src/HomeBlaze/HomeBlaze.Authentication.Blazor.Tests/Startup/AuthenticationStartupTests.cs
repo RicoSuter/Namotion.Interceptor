@@ -99,7 +99,7 @@ public class AuthenticationStartupTests
         Assert.True(isFileAdded);
         var authorization = Assert.Single(authorizations);
         Assert.Contains(AdminSeeding.AdminUserName, authorization.Users.Keys);
-        Assert.Contains(NameRules.AnonymousUserName, authorization.Users.Keys);
+        Assert.Contains(BuiltInUsers.AnonymousName, authorization.Users.Keys);
     }
 
     [Fact]

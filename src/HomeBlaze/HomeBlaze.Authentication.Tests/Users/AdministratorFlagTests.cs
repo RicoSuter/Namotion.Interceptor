@@ -35,8 +35,8 @@ public class AdministratorFlagTests
     }
 
     [Theory]
-    [InlineData(NameRules.AnonymousUserName)]
-    [InlineData(NameRules.McpUserName)]
+    [InlineData(BuiltInUsers.AnonymousName)]
+    [InlineData(BuiltInUsers.McpName)]
     public async Task WhenTheFlagIsSetOnMcpOrAnonymous_ThenItIsRefused(string userName)
     {
         // Arrange
@@ -60,12 +60,12 @@ public class AdministratorFlagTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         await graph.AddUserAsync("boss", [BuiltInRoles.ReaderName]);
-        await graph.SetAdministratorFlagAsync(NameRules.AnonymousUserName, true);
+        await graph.SetAdministratorFlagAsync(BuiltInUsers.AnonymousName, true);
         await graph.SetAdministratorFlagAsync("boss", true);
         await graph.SetLockoutEndAsync("boss", ApplicationUser.AdministratorLockoutEnd);
 
         // Act
-        var isAnonymousAdministrator = graph.UserStore.IsAdministrator(graph.UserStore.GetUserId(NameRules.AnonymousUserName)!);
+        var isAnonymousAdministrator = graph.UserStore.IsAdministrator(graph.UserStore.GetUserId(BuiltInUsers.AnonymousName)!);
         var isBossAdministrator = graph.UserStore.IsAdministrator(graph.UserStore.GetUserId("boss")!);
         var isUnknownAdministrator = graph.UserStore.IsAdministrator("unknown");
 
@@ -74,7 +74,7 @@ public class AdministratorFlagTests
         Assert.False(isBossAdministrator);
         Assert.False(isUnknownAdministrator);
         Assert.True(graph.Authorization.Users["boss"].IsAdministrator);
-        Assert.False(graph.Authorization.Users[NameRules.AnonymousUserName].IsAdministrator);
+        Assert.False(graph.Authorization.Users[BuiltInUsers.AnonymousName].IsAdministrator);
     }
 
     [Theory]
