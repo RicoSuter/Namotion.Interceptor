@@ -23,6 +23,33 @@ public class SunSpecDeviceTests
     }
 
     [Fact]
+    public void WhenTheDeviceIsCreated_ThenConnectRequestDelayIs100Milliseconds()
+    {
+        // Act
+        var device = new SunSpecDevice(NullLogger<SunSpecDevice>.Instance);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromMilliseconds(100), device.ConnectRequestDelay);
+    }
+
+    [Theory]
+    [InlineData(-5, 0)]
+    [InlineData(0, 0)]
+    [InlineData(50, 50)]
+    [InlineData(5000, 1000)]
+    public void WhenConnectRequestDelayIsOutOfRange_ThenItIsClamped(int configuredMilliseconds, int expectedMilliseconds)
+    {
+        // Arrange
+        var device = TestHost.CreateAttachedDevice();
+
+        // Act
+        device.ConnectRequestDelay = TimeSpan.FromMilliseconds(configuredMilliseconds);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromMilliseconds(expectedMilliseconds), device.GetEffectiveConnectRequestDelay());
+    }
+
+    [Fact]
     public void WhenNameIsSet_ThenNameIsTheTitle()
     {
         // Arrange
@@ -155,10 +182,104 @@ public class SunSpecDeviceTests
         var pollingInterval = TimeSpan.FromSeconds(10);
 
         // Act
-        var delay = SunSpecDevice.GetReconnectDelay(Enum.Parse<SunSpecDevice.SourceRestart>(restart), pollingInterval);
+        var delay = SunSpecDevice.GetReconnectDelay(Enum.Parse<SunSpecDevice.SourceRestart>(restart), pollingInterval, TimeSpan.FromSeconds(1));
 
         // Assert
         Assert.Equal(TimeSpan.FromMilliseconds(expectedMilliseconds), delay);
+    }
+
+    [Theory]
+    [InlineData(5_000, 500, 500)]
+    [InlineData(5_000, 1_000, 0)]
+    [InlineData(500, 5_000, 500)]
+    [InlineData(1_000, 5_000, 0)]
+    public void WhenASourceIsCheckedForData_ThenTheTimeCountsFromTheLaterOfItsStartAndTheLastData(
+        int sinceLastDataMilliseconds, int sinceSourceStartMilliseconds, int expectedMilliseconds)
+    {
+        // Arrange
+        var valueExpiry = TimeSpan.FromSeconds(1);
+
+        // Act
+        var untilNoData = SunSpecDevice.GetTimeUntilNoData(
+            TimeSpan.FromMilliseconds(sinceLastDataMilliseconds), TimeSpan.FromMilliseconds(sinceSourceStartMilliseconds), valueExpiry);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromMilliseconds(expectedMilliseconds), untilNoData);
+    }
+
+    [Fact]
+    public void WhenPolledDataIsObservedWhileNoUnitExists_ThenTheValuesStayCleared()
+    {
+        // Arrange: like a poll of a previous chain observed after a discovery found no unit.
+        var device = TestHost.CreateAttachedDevice();
+
+        // Act
+        device.ObservePolledData(DateTimeOffset.UtcNow);
+
+        // Assert
+        Assert.True(device.AreValuesCleared);
+    }
+
+    [Fact]
+    public void WhenPolledDataIsObservedWhileAUnitExists_ThenTheValuesAreNotCleared()
+    {
+        // Arrange
+        var device = TestHost.CreateAttachedDevice();
+        device.Units = new Dictionary<int, SunSpecUnit> { [1] = new SunSpecUnit(1) };
+
+        // Act
+        device.ObservePolledData(DateTimeOffset.UtcNow);
+
+        // Assert
+        Assert.False(device.AreValuesCleared);
+    }
+
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(10, 20)]
+    [InlineData(30, 60)]
+    [InlineData(320, 600)]
+    [InlineData(600, 600)]
+    public void WhenReconnectBackOffDelayIsComputed_ThenItStartsAtTheMinimumAndDoublesUpToTenMinutes(int previousSeconds, int expectedSeconds)
+    {
+        // Arrange
+        var minimumDelay = TimeSpan.FromSeconds(10);
+
+        // Act
+        var delay = SunSpecDevice.GetNextReconnectBackOffDelay(TimeSpan.FromSeconds(previousSeconds), minimumDelay);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), delay);
+    }
+
+    [Theory]
+    [InlineData(10, 60)]
+    [InlineData(30, 90)]
+    public void WhenValueExpiryIsComputed_ThenItIsThreePollingIntervalsAndAtLeastTheMinimum(int pollingSeconds, int expectedSeconds)
+    {
+        // Arrange
+        var minimum = TimeSpan.FromSeconds(60);
+
+        // Act
+        var expiry = SunSpecDevice.GetValueExpiry(TimeSpan.FromSeconds(pollingSeconds), minimum);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), expiry);
+    }
+
+    [Theory]
+    [InlineData(10_000, 60_000, 6)]
+    [InlineData(7_000, 60_000, 9)]
+    [InlineData(200, 1_000, 5)]
+    [InlineData(600, 1_000, 3)]
+    [InlineData(3_600_000, 10_800_000, 3)]
+    public void WhenTheValueExpiryIsSet_ThenTheMaximumUnreadCyclesCoverItAndAreAtLeastThree(int pollingMilliseconds, int expiryMilliseconds, int expectedCycles)
+    {
+        // Act
+        var cycles = SunSpecDevice.GetMaximumUnreadCycles(TimeSpan.FromMilliseconds(pollingMilliseconds), TimeSpan.FromMilliseconds(expiryMilliseconds));
+
+        // Assert
+        Assert.Equal(expectedCycles, cycles);
     }
 
     [Theory]

@@ -153,27 +153,27 @@ sequenceDiagram
 
     RM->>RM: Load Root.json
     RM->>ST: Start storage
-    ST->>ST: Scan files<br/>(unresolvable $type becomes UnknownSubject)
+    ST->>ST: First pass<br/>(unresolvable $type becomes UnknownSubject)
     Note over PP: Providers found in the tree start<br/>like any hosted subject
     PP->>PP: Resolve, classify, validate, download, load
     PP->>TP: AddAssemblies(plugin assemblies)
     TP-->>ST: TypesChanged
     Note over TP: Type registries, components and<br/>the serializer refresh on next use
-    ST->>ST: Recreate UnknownSubjects whose type now resolves<br/>at the same path
+    ST->>ST: Pass for added types: replace UnknownSubjects<br/>whose type now resolves at the same path
     Note over ST: Upgraded subjects attach and start
-    Note over SG: Completes once the root is loaded and every<br/>start, scan, load and upgrade above released its deferral
+    Note over SG: Completes once the root is loaded and every<br/>start, pass, load and upgrade above released its deferral
     SG-->>OS: Completed
     OS->>OS: Build the address space and start
 ```
 
 The key steps:
-1. **Load the tree**: `RootManager` loads `Root.json` and the storages scan their files. A JSON file whose `$type` cannot be created yet becomes an [`UnknownSubject`](storage.md#unknown-types).
+1. **Load the tree**: `RootManager` loads `Root.json` and each storage loads its files in its first pass. A JSON file whose `$type` cannot be created yet becomes an [`UnknownSubject`](storage.md#unknown-types).
 2. **Load plugins**: every `NuGetPluginProvider` in the tree starts, loads its packages and adds their assemblies to `TypeProvider` with `AddAssemblies`.
-3. **Refresh**: `TypeProvider` raises `TypesChanged`. `SubjectTypeRegistry`, `SubjectComponentRegistry` and `ConfigurableSubjectSerializer` rebuild their caches when they next see a new type list, and every storage recreates its `UnknownSubject`s whose type now resolves. It also parses a markdown page again when one of its `subject(...)` blocks had a type that now resolves, which adds the embedded subject.
+3. **Refresh**: `TypeProvider` raises `TypesChanged`. `SubjectTypeRegistry`, `SubjectComponentRegistry` and `ConfigurableSubjectSerializer` rebuild their caches when they next see a new type list, and every storage runs a pass that replaces its `UnknownSubject`s whose type now resolves. The pass also parses a markdown page again when one of its blocks had a type that now resolves, which replaces the error box of the block with its widget.
 4. **Settle**: whatever is still unknown after all providers have finished stays an `UnknownSubject` with its reason.
-5. **Startup completes**: the `StartupGate` on the subject context completes once the root is loaded, the queued hosted subject starts ran, the storages finished their first scan, every provider finished its initial load and the placeholder upgrades this triggered are done. Each of these defers the gate through `IStartupCompletion` until its work ran. Subjects that build a one-time view of the tree wait for it: the OPC UA server starts only then, so subjects of plugin types are in its address space. The server waits at most five minutes, then starts anyway and logs a warning (see [Known Limitations](#known-limitations)).
+5. **Startup completes**: the `StartupGate` on the subject context completes once the root is loaded, the queued hosted subject starts ran, the storages finished their first pass, every provider finished its initial load and the placeholder upgrades this triggered are done. Each of these defers the gate through `IStartupCompletion` until its work ran. Subjects that build a one-time view of the tree wait for it: the OPC UA server starts only then, so subjects of plugin types are in its address space. The server waits at most five minutes, then starts anyway and logs a warning (see [Known Limitations](#known-limitations)).
 
-`HomeBlaze.Plugins` itself is registered with `TypeProvider` at startup so that `NuGetPluginProvider` files resolve during the first scan.
+`HomeBlaze.Plugins` itself is registered with `TypeProvider` at startup so that `NuGetPluginProvider` files resolve during the first pass.
 
 ### Unknown Types
 
@@ -266,9 +266,9 @@ The container image reports the released versions of the Namotion libraries in i
 ## Known Limitations
 
 - **Removing a provider keeps its types.** Deleting a provider file leaves the types it added registered until the next restart.
-- **Subjects attached at runtime are missing from OPC UA until the server restarts.** The OPC UA server builds its address space once when it starts. It removes the nodes of a detached subject and adds none for an attached one. Subjects whose type comes from a plugin added while running, subjects upgraded from placeholders because of it, and subjects recreated at runtime (for example when a storage moves to another directory) are missing from OPC UA until the server is restarted with its Stop and Start operations or the application restarts.
+- **Subjects attached at runtime are missing from OPC UA until the server restarts.** The OPC UA server builds its address space once when it starts. It removes the nodes of a detached subject and adds none for an attached one. Subjects whose type comes from a plugin added while running, subjects upgraded from placeholders because of it, and subjects recreated at runtime (for example when a storage connects again) are missing from OPC UA until the server is restarted with its Stop and Start operations or the application restarts.
 - **A slow startup leaves plugin subjects out of OPC UA.** The OPC UA server waits at most five minutes for startup to complete, for example for a plugin download from a slow feed. After that it starts with the subjects present at that point and logs a warning; stopping and starting the server rebuilds its address space.
-- **Moving a storage to another directory loads packages again.** A [rescan](storage.md#rescans) keeps the unchanged subjects of a storage, including any `NuGetPluginProvider` in it. Changing the storage type or directory creates all its subjects again instead, and a provider created again loads its packages again into new load contexts. The types registered by the earlier copy are kept and the new copies are skipped as duplicates, and the memory of the earlier copies is only released on restart.
+- **Connecting a storage again loads packages again.** The passes of a storage keep its unchanged subjects, including any `NuGetPluginProvider` in it (see [Following Changes in the Storage](storage.md#following-changes-in-the-storage)). Applying the configuration of the storage with a changed connection setting, such as its storage type or connection string, or while its status is not `Connected`, connects again and creates all its subjects again instead, and a provider created again loads its packages again into new load contexts. The types registered by the earlier copy are kept and the new copies are skipped as duplicates, and the memory of the earlier copies is only released on restart.
 
 ## Planned
 
@@ -280,3 +280,4 @@ Currently removing or updating a plugin requires an application restart. Runtime
 2. **Subject instance lifecycle**: When a plugin is unloaded, subject instances created from plugin types are still live in the object graph. These must either be removed from the graph entirely, or converted to placeholders that preserve their state without requiring the original type, as [`UnknownSubject`](storage.md#unknown-types) already does for files whose type is not loaded.
 3. **Reload sequence**: After unloading, the updated plugin version must be downloaded, loaded into a fresh `AssemblyLoadContext`, and subject instances re-created from the preserved state.
 4. **UI invalidation**: Blazor components from the old plugin must be replaced or removed when the plugin is unloaded.
+5. **Navigation menu**: The shared navigation menu (`NavigationTreeService`) reads whether a type is browsable or has a page component only when it walks the graph after a structure change. Loading a plugin upgrades its placeholders, which is such a change, but unloading a plugin changes the types without one. Unloading must therefore mark the menu stale and drop the kept navigation structure, not only schedule a build, or pages of the plugin's types linger in the sidebar and the top bar. See [Navigation](navigation.md#kept-structure).

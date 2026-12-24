@@ -1,21 +1,24 @@
 @using HomeBlaze.Components.Abstractions.Pages
 
-<MudNavGroup Title="@Item.Title" Icon="@SubjectIconExtensions.ResolveMudBlazorIcon(Item.Icon)" Expanded="_expanded" ExpandedChanged="OnExpandedChanged">
-    @if (_expanded && _children != null)
+<MudNavGroup Title="@Node.Item.Title" Icon="@SubjectIconExtensions.ResolveMudBlazorIcon(Node.Item.Icon)" Expanded="_expanded" ExpandedChanged="OnExpandedChanged">
+    @if (_expanded)
     {
-        @foreach (var child in _children.Where(c => c.Location == NavigationLocation.NavBar))
+        @foreach (var node in Node.Children.Where(node => node.Item.Location == NavigationLocation.NavBar))
         {
-            @if (child is { IsPage: true, IsFolder: false })
+            var item = node.Item;
+
+            // A folder that is reached again below itself has no children, so it is at most a link.
+            @if (item.HasNavigationBarPages && !node.Children.IsEmpty)
             {
-                <MudNavLink Href="@child.PageUrl"
-                            Match="NavLinkMatch.All"
-                            Icon="@SubjectIconExtensions.ResolveMudBlazorIcon(child.Icon)">
-                    @child.Title
-                </MudNavLink>
+                <NavFolder @key="item.Path" Node="node" CurrentPath="@CurrentPath" />
             }
-            else if (child.IsFolder)
+            else if (item.IsPage)
             {
-                <NavFolder Item="child" NavigationResolver="NavigationResolver" CurrentPath="@CurrentPath" />
+                <MudNavLink Href="@item.PageUrl"
+                            Match="NavLinkMatch.All"
+                            Icon="@SubjectIconExtensions.ResolveMudBlazorIcon(item.Icon)">
+                    @item.Title
+                </MudNavLink>
             }
         }
     }
@@ -23,17 +26,17 @@
 
 @code {
     [Parameter, EditorRequired]
-    public required NavigationItem Item { get; set; }
-
-    [Parameter, EditorRequired]
-    public required NavigationItemResolver NavigationResolver { get; set; }
+    public required NavigationNode Node { get; set; }
 
     [Parameter]
     public string CurrentPath { get; set; } = string.Empty;
 
     private bool _expanded;
-    private List<NavigationItem>? _children;
     private string? _lastCurrentPath;
+
+    private NavigationNode? _renderedNode;
+    private string? _renderedCurrentPath;
+    private bool _renderedExpanded;
 
     protected override void OnParametersSet()
     {
@@ -44,17 +47,44 @@
             if (!string.IsNullOrEmpty(CurrentPath) && IsCurrentPageInFolder())
             {
                 _expanded = true;
-                _children ??= NavigationResolver.GetChildItems(Item.Subject).ToList();
             }
         }
+
+        // The first render follows the first call of this without asking ShouldRender.
+        if (_renderedNode is null)
+        {
+            RecordRendered();
+        }
+    }
+
+    // Blazor sets an object parameter again on every render of the parent. Nodes are immutable, so the same node,
+    // path and expansion show the same.
+    protected override bool ShouldRender()
+    {
+        if (ReferenceEquals(Node, _renderedNode) &&
+            ReferenceEquals(CurrentPath, _renderedCurrentPath) &&
+            _expanded == _renderedExpanded)
+        {
+            return false;
+        }
+
+        RecordRendered();
+        return true;
+    }
+
+    private void RecordRendered()
+    {
+        _renderedNode = Node;
+        _renderedCurrentPath = CurrentPath;
+        _renderedExpanded = _expanded;
     }
 
     private bool IsCurrentPageInFolder()
     {
         // Check if current path starts with this folder's path
-        // Item.PageUrl is like "pages/Children/demo" for a folder
+        // PageUrl is like "pages/Children/demo" for a folder
         // CurrentPath would be like "pages/Children/demo/Children/Setup.md"
-        var folderPath = Item.PageUrl.TrimEnd('/');
+        var folderPath = Node.Item.PageUrl.TrimEnd('/');
         return CurrentPath.StartsWith(folderPath + "/", StringComparison.OrdinalIgnoreCase) ||
                CurrentPath.Equals(folderPath, StringComparison.OrdinalIgnoreCase);
     }
@@ -62,9 +92,5 @@
     private void OnExpandedChanged(bool expanded)
     {
         _expanded = expanded;
-        if (_expanded && _children == null)
-        {
-            _children = NavigationResolver.GetChildItems(Item.Subject).ToList();
-        }
     }
 }

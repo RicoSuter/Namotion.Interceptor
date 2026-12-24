@@ -1,0 +1,34 @@
+/* A fixed height, so the dialog does not resize between tabs or when a warning appears. The subtracted part is the
+   dialog's margin, title, actions and padding, so the dialog fits a short viewport without scrolling the page. */
+.agent-edit ::deep .agent-edit-tabs {
+    height: min(520px, calc(100dvh - 232px));
+    min-height: 280px;
+    display: flex;
+    flex-direction: column;
+}
+
+/* The side padding holds the end adornment button of a text field, which reaches 12px past the field, so the clipping
+   of the scrolling panel does not cut it. */
+.agent-edit ::deep .agent-edit-panels {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 16px 12px 8px;
+}
+
+/* On a phone the tabs share the width and wrap their text, so all of them stay visible without scroll buttons. */
+@media (max-width: 599.98px) {
+    .agent-edit ::deep .agent-edit-tabs .mud-tabs-tabbar-wrapper {
+        width: 100%;
+    }
+
+    .agent-edit ::deep .agent-edit-tabs .mud-tab {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 4px;
+        font-size: 0.8125rem;
+        letter-spacing: normal;
+        line-height: 1.25;
+    }
+}

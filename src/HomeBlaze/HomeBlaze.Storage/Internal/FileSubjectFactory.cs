@@ -1,19 +1,17 @@
 using System.Reflection;
 using System.Text.Json;
-using FluentStorage.Blobs;
-using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Abstractions;
 using HomeBlaze.Storage.Files;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Storage.Internal;
 
 /// <summary>
-/// Factory for creating IInterceptorSubject instances from storage blobs
-/// and updating existing subjects from JSON.
+/// Creates the subjects of the files of a storage.
 /// </summary>
 internal sealed class FileSubjectFactory
 {
@@ -35,119 +33,71 @@ internal sealed class FileSubjectFactory
     }
 
     /// <summary>
-    /// Creates a subject from a storage blob based on file type.
+    /// Creates the subject of a file from the type that is registered for its extension, or a
+    /// <see cref="GenericFile"/> when none is. The subject is not loaded. A JSON file is created from its text
+    /// with <see cref="CreateFromJson"/> instead.
     /// </summary>
-    public async Task<IInterceptorSubject?> CreateFromBlobAsync(
-        IBlobStorage client,
-        IStorageContainer storage,
-        Blob blob,
-        CancellationToken cancellationToken)
+    /// <remarks>
+    /// The constructor of a registered type takes the storage and the path, and after them services.
+    /// </remarks>
+    public IInterceptorSubject CreateFile(IStorageContainer storage, string path)
     {
-        var extension = Path.GetExtension(blob.FullPath).ToLowerInvariant();
-        if (extension == FileExtensions.Json)
-        {
-            return await CreateFromJsonBlobAsync(client, storage, blob, cancellationToken);
-        }
+        // Without the flow of the caller, as for a subject from JSON: the constructor is code of the file type.
+        using var suppressedFlow = ExecutionContext.SuppressFlow();
 
-        // Check for registered extension mapping
-        var mappedType = _typeRegistry.ResolveTypeForExtension(extension);
-        if (mappedType != null)
-        {
-            var subject = CreateFileSubject(mappedType, storage, blob.FullPath);
-            UpdateFileMetadata(subject, blob);
-
-            // Eager load content for storage files
-            if (subject is IStorageFile storageFile)
-            {
-                await storageFile.OnFileChangedAsync(cancellationToken);
-            }
-
-            return subject;
-        }
-
-        // Default to GenericFile
-        var genericFile = new GenericFile(storage, blob.FullPath);
-        UpdateFileMetadata(genericFile, blob);
-        await genericFile.OnFileChangedAsync(cancellationToken);
-        return genericFile;
+        var mappedType = _typeRegistry.ResolveTypeForExtension(Path.GetExtension(path));
+        return mappedType != null
+            ? (IInterceptorSubject)ActivatorUtilities.CreateInstance(_serviceProvider, mappedType, storage, path)
+            : new GenericFile(storage, path);
     }
 
     /// <summary>
-    /// Returns whether creating a subject for the file at <paramref name="path"/> would give one of the type of
-    /// <paramref name="subject"/>, so the subject can take the file's current content in place. <paramref name="json"/>
-    /// is the content of a JSON file and is ignored for other files. Content that is not valid JSON counts as the
-    /// same type, so a subject is kept while its file is being written.
+    /// Creates the subject of a JSON file from its text: the configurable subject it describes, a <see cref="JsonFile"/>
+    /// when the text is plain JSON or invalid JSON without a <c>$type</c>, or an <see cref="UnknownSubject"/> when its
+    /// <c>$type</c> cannot be created or the text is invalid JSON with a <c>$type</c>. Logs the values that cannot be
+    /// read, see <see cref="LogSkippedProperties"/>.
     /// </summary>
-    public bool CreatesSameType(IInterceptorSubject subject, string path, string? json)
+    public IInterceptorSubject CreateFromJson(IStorageContainer storage, string path, string json)
     {
-        var extension = Path.GetExtension(path).ToLowerInvariant();
-        if (extension != FileExtensions.Json)
-        {
-            return subject.GetType() == (_typeRegistry.ResolveTypeForExtension(extension) ?? typeof(GenericFile));
-        }
+        // A configurable subject enters the context when it is created, which runs lifecycle handlers as an
+        // assignment to the tree does. With the flow of the caller, work that a handler starts would count as
+        // part of the work item that creates the subject, and its calls into the storage would be refused.
+        using var suppressedFlow = ExecutionContext.SuppressFlow();
 
         string? typeName;
         try
         {
-            typeName = json is null ? null : TryReadTypeName(json);
-        }
-        catch (JsonException)
-        {
-            return true;
-        }
-
-        return typeName is null
-            ? subject is JsonFile
-            : subject is IConfigurable && _serializer.FindType(typeName) == subject.GetType();
-    }
-
-    /// <summary>
-    /// Serializes a subject to JSON.
-    /// </summary>
-    public string Serialize(IInterceptorSubject subject)
-        => _serializer.Serialize(subject);
-
-    private async Task<IInterceptorSubject?> CreateFromJsonBlobAsync(
-        IBlobStorage client,
-        IStorageContainer storage,
-        Blob blob,
-        CancellationToken cancellationToken)
-    {
-        var json = await client.ReadTextAsync(blob.FullPath, cancellationToken: cancellationToken);
-
-        string? typeName;
-        try
-        {
-            typeName = TryReadTypeName(json);
+            typeName = ReadTypeName(json);
         }
         catch (JsonException exception)
         {
-            // A file with a $type marker is a device file whose content is corrupt, not plain data:
-            // it stays visible as a placeholder so the scan does not silently misclassify it as a JsonFile.
+            // A file with a $type marker is a subject file whose content is corrupt, not plain data, so it stays
+            // visible as a placeholder instead of becoming a plain file. Expected for a file that is still being written.
             if (!json.Contains("\"$type\"", StringComparison.Ordinal))
             {
-                return new JsonFile(storage, blob.FullPath);
+                _logger?.LogDebug(exception, "Not valid JSON, read as a plain file: {Path}", path);
+                return new JsonFile(storage, path);
             }
 
-            _logger?.LogWarning(exception, "Invalid JSON with a $type marker in: {Path}", blob.FullPath);
-            var invalidJsonSubject = new UnknownSubject(storage, blob.FullPath, string.Empty, $"Invalid JSON: {exception.Message}");
-            UpdateFileMetadata(invalidJsonSubject, blob);
-            return invalidJsonSubject;
+            _logger?.LogWarning(exception, "Invalid JSON with a $type marker in: {Path}", path);
+            return new UnknownSubject(storage, path, string.Empty, $"Invalid JSON: {exception.Message}");
         }
 
         if (typeName is null)
         {
-            return new JsonFile(storage, blob.FullPath);
+            return new JsonFile(storage, path);
         }
 
         string reason;
         try
         {
-            var subject = _serializer.Deserialize(json);
-            if (subject != null)
+            var skipped = new List<SkippedConfigurationProperty>();
+
+            // Every configurable type is a subject as well.
+            if (_serializer.Deserialize(json, created: null, skipped.Add) is IInterceptorSubject subject)
             {
-                // All IConfigurable implementations are also IInterceptorSubject (via [InterceptorSubject] attribute)
-                return (IInterceptorSubject)subject;
+                LogSkippedProperties(path, skipped);
+                return subject;
             }
 
             reason = _serializer.FindType(typeName) is null
@@ -156,22 +106,22 @@ internal sealed class FileSubjectFactory
         }
         catch (Exception exception)
         {
-            _logger?.LogError(exception, "Failed to create subject of type {Type} from: {Path}", typeName, blob.FullPath);
+            _logger?.LogError(exception, "Failed to create subject of type {Type} from: {Path}", typeName, path);
 
-            // Prefer the constructor's own message over an inner cause; unwrap only reflection's wrapper.
+            // The message of the constructor rather than an inner cause: only the wrapper of reflection is unwrapped.
             reason = exception is TargetInvocationException { InnerException: { } inner } ? inner.Message : exception.Message;
         }
 
-        var unknownSubject = new UnknownSubject(storage, blob.FullPath, typeName, reason);
-        UpdateFileMetadata(unknownSubject, blob);
-        return unknownSubject;
+        return new UnknownSubject(storage, path, typeName, reason);
     }
 
-    private static string? TryReadTypeName(string json)
+    /// <summary>Reads the <c>$type</c> of a JSON object, or null when the text is no object or has no such string.</summary>
+    /// <exception cref="JsonException">The text is not valid JSON.</exception>
+    private static string? ReadTypeName(string json)
     {
         using var document = JsonDocument.Parse(json);
         if (document.RootElement.ValueKind != JsonValueKind.Object ||
-            !document.RootElement.TryGetProperty("$type", out var typeElement) ||
+            !document.RootElement.TryGetProperty(ConfigurableSubjectSerializer.TypeDiscriminatorPropertyName, out var typeElement) ||
             typeElement.ValueKind != JsonValueKind.String)
         {
             return null;
@@ -182,37 +132,73 @@ internal sealed class FileSubjectFactory
     }
 
     /// <summary>
-    /// Creates a file subject using ActivatorUtilities for DI-aware construction.
-    /// Convention: File constructors should be (IStorageContainer storage, string fullPath, /* DI services... */)
+    /// Logs as a warning the properties that were skipped when the configuration of the file at the path was read.
     /// </summary>
-    private IInterceptorSubject? CreateFileSubject(Type type, IStorageContainer storage, string blobPath)
+    public void LogSkippedProperties(string path, IReadOnlyCollection<SkippedConfigurationProperty> skipped)
     {
-        try
+        if (skipped.Count > 0)
         {
-            // ActivatorUtilities resolves DI services + passes explicit args
-            return (IInterceptorSubject)ActivatorUtilities.CreateInstance(
-                _serviceProvider,
-                type,
-                storage,   // explicit arg
-                blobPath); // explicit arg
+            _logger?.LogWarning(
+                "The configuration of {Path} has issues that saving it would lose; correct them in the file: {Issues}",
+                path, ConfigurableSubjectSerializer.DescribeSkippedProperties(skipped));
         }
-        catch (Exception ex)
-        {
-            _logger?.LogWarning(ex, "Failed to create file subject for: {Path}", blobPath);
-        }
-
-        return null;
     }
 
-    private static void UpdateFileMetadata(IInterceptorSubject? subject, Blob blob)
+    /// <summary>
+    /// Takes a subject that entered the context when it was created and that no property holds out of that
+    /// context, which detaches it as leaving the tree would have: a hosted service is stopped. The same for
+    /// the subjects that are embedded in a page which is not in the tree. Does nothing for any other subject.
+    /// </summary>
+    public void Release(IInterceptorSubject? subject)
     {
-        if (subject is IStorageFile file)
+        if (subject is null)
         {
-            file.FileSize = blob.Size ?? 0L;
-            if (blob.LastModificationTime.HasValue)
+            return;
+        }
+
+        // Without the flow of the caller, as for a subject from JSON: detaching runs lifecycle handlers too.
+        using var suppressedFlow = ExecutionContext.SuppressFlow();
+
+        // A page enters the context only with the tree, but the subjects embedded in it when they are created.
+        // A page in the tree holds them in a property, so they are left alone here.
+        if (subject is MarkdownFile page)
+        {
+            foreach (var embedded in page.Children.Values)
             {
-                file.LastModified = blob.LastModificationTime.Value.UtcDateTime;
+                ReleaseUnreferenced(embedded);
             }
         }
+
+        ReleaseUnreferenced(subject);
+    }
+
+    private void ReleaseUnreferenced(IInterceptorSubject subject)
+    {
+        // A subject that a property holds leaves the context with the assignment that removes it from there.
+        // Both answers are acted on after the lock of the lifecycle is released, which TryRunWhileAttached
+        // warns against. Its callback cannot do it either, because that must not change the graph. It is
+        // safe only because nothing but the worker of the storage has a subject that is not placed.
+        if (subject.GetReferenceCount() == 0 &&
+            _serviceProvider.GetService<IInterceptorSubjectContext>() is { } context &&
+            context.TryGetLifecycleInterceptor() is { } lifecycle &&
+            lifecycle.TryRunWhileAttached(subject, static () => { }))
+        {
+            _serializer.ReleaseSecrets(subject);
+            subject.Context.RemoveFallbackContext(context);
+        }
+    }
+
+    /// <summary>
+    /// Checks whether the JSON text describes a subject of the type of the given one, which can then take the
+    /// text as its configuration instead of being replaced.
+    /// </summary>
+    /// <exception cref="JsonException">The text is not valid JSON.</exception>
+    public static bool DescribesTypeOf(IInterceptorSubject subject, string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.ValueKind == JsonValueKind.Object &&
+               document.RootElement.TryGetProperty(ConfigurableSubjectSerializer.TypeDiscriminatorPropertyName, out var typeName) &&
+               typeName.ValueKind == JsonValueKind.String &&
+               typeName.ValueEquals(subject.GetType().FullName);
     }
 }

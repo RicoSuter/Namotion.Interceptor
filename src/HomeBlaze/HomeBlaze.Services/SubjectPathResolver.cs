@@ -1,12 +1,18 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
 using HomeBlaze.Abstractions;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Interceptors;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Attributes;
+using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Derived;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Services;
@@ -14,31 +20,58 @@ namespace HomeBlaze.Services;
 /// <summary>
 /// Thread-safe service that resolves subjects from paths and builds paths from subjects.
 /// Supports canonical notation (/Items[0]/Name) and route notation (/Items/0/Name).
-/// Implements lifecycle handling to invalidate the path cache when subjects are attached/detached.
+/// Implements lifecycle handling to invalidate caches when subjects are attached or detached, when a kept subject moves
+/// to another position or key, and when a property is added at run time.
 /// </summary>
-public class SubjectPathResolver : ILifecycleHandler, ISubjectPathResolver
+// After the registry, so that a change has reached the parents and children it reads when the caches are invalidated.
+[RunsAfter(typeof(SubjectRegistry))]
+public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler, IChildIndexHandler, ISubjectPathResolver
 {
+    /// <summary>The character between the segments of a path, in both <see cref="PathStyle"/> values.</summary>
+    public const char Separator = '/';
+
+    private readonly IInterceptorSubjectContext _context;
     private readonly Func<IInterceptorSubject?> _getRoot;
+    private ISubjectRegistry? _registry;
 
-    // Subject → canonical paths cache (with leading /)
-    private readonly ConcurrentDictionary<IInterceptorSubject, IReadOnlyList<string>> _canonicalPathsCache = new();
+    // Subject → canonical paths cache (with leading /) and the route of the first caller with a recorder, see
+    // GetStructureVersion for the version.
+    private readonly ConcurrentDictionary<IInterceptorSubject, (long Version, IReadOnlyList<string> Paths, RecordedRoute? Route)> _canonicalPathsCache = new(ReferenceEqualityComparer.Instance);
 
-    // Path → subject resolution is deliberately not cached: derived properties and render tracking
-    // record the property reads of the walk, and a cache hit would record none, so a subject replaced
-    // at the same path would never be picked up.
+    // (path, style) → Subject resolve cache (absolute paths only) and the route of the first caller with a recorder, see
+    // GetStructureVersion for the version.
+    private readonly ConcurrentDictionary<(string Path, PathStyle Style), (long Version, IInterceptorSubject? Subject, RecordedRoute? Route)> _resolveCache = new();
 
+    // In a context of its own, so that a change of the version tells only the components that read it and not the
+    // observers of the graph's changes, such as connectors and the history. A derived getter depends on the route of
+    // its resolutions instead, see GetResolutionRecorder.
+    private readonly SubjectPathsVersion _pathsVersion = new(InterceptorSubjectContext.Create()
+        .WithEqualityCheck()
+        .WithPropertyChangeSubscriptions()
+        .WithReadPropertyRecorder());
+    private long _pathsVersionValue;
+
+    private readonly DerivedRouteRecorder _derivedRouteRecorder;
+
+    /// <param name="context">
+    /// The context of the graph, whose registry gives the parents of subjects and the version of the caches.
+    /// </param>
     /// <param name="getRoot">
     /// Resolves the current graph root. A delegate rather than the RootManager itself, because
     /// RootManager needs this resolver registered in the context before it loads the graph, and taking
     /// RootManager here would make that a constructor cycle. Nothing is read from it until a path is
-    /// actually resolved. It must return the root before any subject that resolves a path in a
-    /// <c>[Derived]</c> getter is attached; otherwise that derived value is computed against a null root
-    /// and never recalculated.
+    /// actually resolved. It returns null until the root is set and the same subject from then on: a change of the root
+    /// alone changes no cached path, which follows only the next structure change.
     /// </param>
-    public SubjectPathResolver(Func<IInterceptorSubject?> getRoot)
+    public SubjectPathResolver(IInterceptorSubjectContext context, Func<IInterceptorSubject?> getRoot)
     {
+        _context = context;
         _getRoot = getRoot;
+        _derivedRouteRecorder = new DerivedRouteRecorder(_pathsVersion);
     }
+
+    // Looked up on first use, so that the registry may be added to the context after this resolver.
+    private ISubjectRegistry? Registry => _registry ??= _context.TryGetService<ISubjectRegistry>();
 
     /// <summary>
     /// Resolves a subject from a path.
@@ -52,44 +85,188 @@ public class SubjectPathResolver : ILifecycleHandler, ISubjectPathResolver
     public IInterceptorSubject? ResolveSubject(
         string path,
         PathStyle style,
-        IInterceptorSubject? relativeTo = null)
-    {
-        var baseSubject = GetBaseSubject(path, relativeTo, out var remainingPath);
-        return baseSubject is null
-            ? null
-            : Walk(baseSubject, remainingPath, style, steps: null, out _, out _);
-    }
+        IInterceptorSubject? relativeTo = null) => ResolveSubjectCore(path, style, relativeTo, recorder: null);
 
     /// <summary>
-    /// Resolves a path as far as it exists, for a caller that waits for the subject at the path to appear.
-    /// Paths are interpreted as in <see cref="ResolveSubject"/>.
+    /// Resolves a subject from a path as <see cref="ResolveSubject(string, PathStyle, IInterceptorSubject?)"/> does and
+    /// reports the graph route of the resolution to <paramref name="recorder"/> unless it is null, also for a result served
+    /// from the cache.
     /// </summary>
-    /// <param name="path">The path to resolve.</param>
-    /// <param name="style">Path style (Canonical or Route).</param>
-    /// <param name="relativeTo">Base subject for relative paths.</param>
-    /// <returns>The resolved subject, the deepest subject on the path, and the property to watch for the next segment.</returns>
-    public SubjectPathResolution ResolvePartially(
+    public IInterceptorSubject? ResolveSubject(
         string path,
         PathStyle style,
-        IInterceptorSubject? relativeTo = null)
-    {
-        var baseSubject = GetBaseSubject(path, relativeTo, out var remainingPath);
-        if (baseSubject is null)
-            return default;
+        IInterceptorSubject? relativeTo,
+        ISubjectPathRecorder? recorder) => ResolveSubjectCore(path, style, relativeTo, recorder);
 
-        var steps = ImmutableArray.CreateBuilder<SubjectPathStep>();
-        var subject = Walk(baseSubject, remainingPath, style, steps, out var deepestSubject, out var nextProperty);
-        return new SubjectPathResolution(subject, deepestSubject, nextProperty, steps.DrainToImmutable());
+    private IInterceptorSubject? ResolveSubjectCore(
+        string path,
+        PathStyle style,
+        IInterceptorSubject? relativeTo,
+        ISubjectPathRecorder? recorder)
+    {
+        var root = _getRoot();
+        recorder = GetResolutionRecorder(recorder);
+
+        if (string.IsNullOrEmpty(path))
+        {
+            var baseSubject = relativeTo ?? root;
+            if (baseSubject == null)
+                recorder?.MarkUnbounded();
+
+            return baseSubject;
+        }
+
+        // "/" alone = root
+        if (path == "/")
+        {
+            if (root == null)
+                recorder?.MarkUnbounded();
+
+            return root;
+        }
+
+        // Absolute path: /...
+        if (path.StartsWith("/"))
+        {
+            if (root == null)
+            {
+                recorder?.MarkUnbounded();
+                return null;
+            }
+
+            // Looked up first, so that a hit allocates nothing: every render asks for the same paths again. An entry computed
+            // without a recorder has no route to replay.
+            var key = (path, style);
+            var registry = Registry;
+            var isCached = _resolveCache.TryGetValue(key, out var cached) && (recorder is null || cached.Route is not null);
+
+            // For a derived getter, replayed before the version is compared: a change that the comparison misses then
+            // changes what the getter recorded, which computes it again. On a miss the walk tells the getter its route as
+            // it goes, which only adds dependencies; another recorder is told the route of the result only.
+            var isDerived = ReferenceEquals(recorder, _derivedRouteRecorder);
+            if (isCached && isDerived)
+                cached.Route!.Replay(_derivedRouteRecorder);
+
+            var version = GetStructureVersion(registry);
+            if (!isCached || cached.Version != version)
+            {
+                var buffer = recorder is null ? null : RouteBuffer.Take(isDerived ? _derivedRouteRecorder : null);
+                var resolved = ResolveInternal(registry, root, path[1..], style, buffer);
+                cached = (version, resolved, buffer?.Release(cached.Route));
+                _resolveCache[key] = cached;
+            }
+
+            if (recorder is not null && !isDerived)
+                cached.Route!.Replay(recorder);
+
+            return cached.Subject;
+        }
+
+        // Explicit relative: ./...
+        if (path.StartsWith("./"))
+        {
+            var baseSubject = relativeTo ?? root;
+            if (baseSubject == null)
+            {
+                recorder?.MarkUnbounded();
+                return null;
+            }
+
+            return ResolveInternal(Registry, baseSubject, path[2..], style, recorder);
+        }
+
+        // Parent navigation: ../... or ".." alone
+        if (path.StartsWith("../") || path == "..")
+        {
+            // Without a subject to start at, the result is null whatever the graph is, so the route is empty.
+            var current = relativeTo;
+            if (current == null)
+                return null;
+
+            var registry = Registry;
+            var remaining = path;
+            while (remaining.StartsWith("../") || remaining == "..")
+            {
+                var consumed = remaining.StartsWith("../") ? 3 : 2;
+                remaining = remaining[consumed..];
+                var registered = registry?.TryGetRegisteredSubject(current);
+                if (registered == null)
+                {
+                    recorder?.MarkUnbounded();
+                    return null;
+                }
+
+                // Ambiguous with several parents.
+                var parents = registered.Parents;
+                recorder?.AddParentStep(current, parents);
+                if (parents.Length != 1)
+                    return null;
+
+                current = parents[0].Property.Subject;
+            }
+
+            if (string.IsNullOrEmpty(remaining))
+                return current;
+
+            return ResolveInternal(registry, current, remaining, style, recorder);
+        }
+
+        // No prefix = relative implicit
+        {
+            var baseSubject = relativeTo ?? root;
+            if (baseSubject == null)
+            {
+                recorder?.MarkUnbounded();
+                return null;
+            }
+
+            return ResolveInternal(Registry, baseSubject, path, style, recorder);
+        }
     }
 
+    /// <inheritdoc />
+    public IReadOnlyList<string> GetPaths(
+        IInterceptorSubject subject,
+        PathStyle style) => GetPathsCore(subject, style, recorder: null);
+
     /// <summary>
-    /// Gets all paths to the subject (subject can have multiple parents).
+    /// Gets all paths to the subject as <see cref="GetPaths(IInterceptorSubject, PathStyle)"/> does and reports the graph
+    /// route of the paths to <paramref name="recorder"/> unless it is null, also for paths served from the cache: a parent
+    /// step of the subject, then the properties that hold the subject and its ancestors.
     /// </summary>
     public IReadOnlyList<string> GetPaths(
         IInterceptorSubject subject,
-        PathStyle style)
+        PathStyle style,
+        ISubjectPathRecorder? recorder) => GetPathsCore(subject, style, recorder);
+
+    private IReadOnlyList<string> GetPathsCore(
+        IInterceptorSubject subject,
+        PathStyle style,
+        ISubjectPathRecorder? recorder)
     {
-        var canonicalPaths = _canonicalPathsCache.GetOrAdd(subject, ComputeCanonicalPaths);
+        recorder = GetResolutionRecorder(recorder);
+        var root = _getRoot();
+        var registry = Registry;
+        var isCached = _canonicalPathsCache.TryGetValue(subject, out var cached) && (recorder is null || cached.Route is not null);
+
+        // For a derived getter, replayed before the version is compared, see ResolveSubjectCore.
+        var isDerived = ReferenceEquals(recorder, _derivedRouteRecorder);
+        if (isCached && isDerived)
+            cached.Route!.Replay(_derivedRouteRecorder);
+
+        var version = GetStructureVersion(registry);
+        if (!isCached || cached.Version != version)
+        {
+            var buffer = recorder is null ? null : RouteBuffer.Take(isDerived ? _derivedRouteRecorder : null);
+            var paths = ComputeCanonicalPaths(subject, root, registry, buffer);
+            cached = (version, paths, buffer?.Release(cached.Route));
+            _canonicalPathsCache[subject] = cached;
+        }
+
+        if (recorder is not null && !isDerived)
+            cached.Route!.Replay(recorder);
+
+        var canonicalPaths = cached.Paths;
 
         if (style == PathStyle.Canonical)
             return canonicalPaths;
@@ -106,24 +283,84 @@ public class SubjectPathResolver : ILifecycleHandler, ISubjectPathResolver
         return routePaths;
     }
 
+    /// <inheritdoc />
+    public string? GetPath(
+        IInterceptorSubject subject,
+        PathStyle style) => GetPath(GetPathsCore(subject, style, recorder: null));
+
     /// <summary>
-    /// Gets the first path to the subject.
+    /// Gets the first path to the subject and reports the graph route of its paths to <paramref name="recorder"/> unless it
+    /// is null, see <see cref="GetPaths(IInterceptorSubject, PathStyle, ISubjectPathRecorder?)"/>.
     /// </summary>
     public string? GetPath(
         IInterceptorSubject subject,
-        PathStyle style)
-    {
-        var paths = GetPaths(subject, style);
-        return paths.Count > 0 ? paths[0] : null;
-    }
+        PathStyle style,
+        ISubjectPathRecorder? recorder) => GetPath(GetPathsCore(subject, style, recorder));
+
+    private static string? GetPath(IReadOnlyList<string> paths) => paths.Count > 0 ? paths[0] : null;
 
     /// <summary>
-    /// Invalidates the path cache when the subject graph changes.
+    /// Invalidates caches when subject graph changes and changes <see cref="PathsVersion"/>.
     /// </summary>
-    public void HandleLifecycleChange(SubjectLifecycleChange change)
+    public void HandleLifecycleChange(SubjectLifecycleChange change) => InvalidatePaths();
+
+    // A property added to a subject at run time changes what a path resolves to, also a path that resolved through
+    // [InlinePaths] before. Every other property is attached with its subject, which invalidates the paths already.
+    void IPropertyLifecycleHandler.AttachProperty(SubjectPropertyLifecycleChange change)
     {
-        _canonicalPathsCache.Clear();
+        if (change.Property.Metadata.IsDynamic)
+        {
+            InvalidatePaths();
+        }
     }
+
+    // A detached property is followed by the change of its subject, which invalidates the paths after it.
+    void IPropertyLifecycleHandler.DetachProperty(SubjectPropertyLifecycleChange change)
+    {
+    }
+
+    // A move attaches and detaches nothing, so this is the only change it makes.
+    void IChildIndexHandler.HandleChildIndexChanges(PropertyReference property, ReadOnlySpan<SubjectChild> children)
+    {
+        InvalidatePaths();
+    }
+
+    // Returns the recorder to resolve with. A caller without a recorder while a read observer is set, which only derived
+    // property recording sets (PropertyAccessObservation is no extension point), records the route instead of the
+    // version, see DerivedRouteRecorder, so that the getter does not compute again on every structure change in the
+    // graph. Every other caller reads the version: an absolute path is cached, the root is not a property and a parent
+    // is found in the registry, so a resolution may read no property of the graph, and this read is what a caller that
+    // tracks its reads, such as a component, depends on.
+    private ISubjectPathRecorder? GetResolutionRecorder(ISubjectPathRecorder? recorder)
+    {
+        if (recorder is null && PropertyAccessObservation.ReadObserver is not null)
+            return _derivedRouteRecorder;
+
+        _ = _pathsVersion.Value;
+        return recorder;
+    }
+
+    // The clear only lets detached subjects be collected; the registry's version keeps the entries current, see
+    // GetStructureVersion. Published last, so that a component that renders again on the new version computes its paths
+    // again. The navigation tree follows the structure only through this bump, see Docs/architecture/design/navigation.md.
+    private void InvalidatePaths()
+    {
+        var version = Interlocked.Increment(ref _pathsVersionValue);
+        _canonicalPathsCache.Clear();
+        _resolveCache.Clear();
+        _pathsVersion.Value = version;
+    }
+
+    // A cache entry carries the registry's version read before it was computed and is served only while that version is
+    // current, so an entry computed before or during a change carries a version from before the change ended and is
+    // never served after it, whenever it was added, also when this resolver is not registered as a lifecycle handler.
+    private static long GetStructureVersion(ISubjectRegistry? registry) => registry?.StructureVersion ?? 0;
+
+    /// <summary>
+    /// Gets a number that changes whenever the paths of subjects may have changed. Reading it in a render makes the
+    /// component render again when the paths change, also when it keeps what it resolved instead of resolving again.
+    /// </summary>
+    public long PathsVersion => _pathsVersion.Value;
 
     /// <summary>
     /// Converts canonical path to route path by replacing brackets with slashes.
@@ -138,96 +375,26 @@ public class SubjectPathResolver : ILifecycleHandler, ISubjectPathResolver
         foreach (var ch in canonicalPath)
         {
             if (ch == '[')
-                sb.Append('/');
+                sb.Append(Separator);
             else if (ch != ']')
                 sb.Append(ch);
         }
         return sb.ToString();
     }
 
-    /// <summary>
-    /// Gets the subject a path starts from and the part of the path below it.
-    /// </summary>
-    private IInterceptorSubject? GetBaseSubject(string path, IInterceptorSubject? relativeTo, out string remainingPath)
+    private static IInterceptorSubject? ResolveInternal(
+        ISubjectRegistry? registry, IInterceptorSubject baseSubject, string path, PathStyle style, ISubjectPathRecorder? recorder)
     {
-        var root = _getRoot();
-        remainingPath = string.Empty;
-
-        if (string.IsNullOrEmpty(path))
-            return relativeTo ?? root;
-
-        // Absolute path: /... ("/" alone = root)
-        if (path.StartsWith('/'))
-        {
-            remainingPath = path[1..];
-            return root;
-        }
-
-        // Explicit relative: ./...
-        if (path.StartsWith("./"))
-        {
-            remainingPath = path[2..];
-            return relativeTo ?? root;
-        }
-
-        // Parent navigation: ../... or ".." alone
-        if (path.StartsWith("../") || path == "..")
-        {
-            var current = relativeTo;
-            if (current == null)
-                return null;
-
-            var remaining = path;
-            while (remaining.StartsWith("../") || remaining == "..")
-            {
-                var consumed = remaining.StartsWith("../") ? 3 : 2;
-                remaining = remaining[consumed..];
-                var registered = current.TryGetRegisteredSubject();
-                if (registered == null)
-                    return null;
-
-                var parents = registered.Parents;
-                if (parents.Length == 0)
-                    return null;
-                if (parents.Length > 1)
-                    return null; // Ambiguous - multiple parents
-
-                current = parents[0].Property.Subject;
-            }
-
-            remainingPath = remaining;
-            return current;
-        }
-
-        // No prefix = relative implicit
-        remainingPath = path;
-        return relativeTo ?? root;
-    }
-
-    /// <summary>
-    /// Walks the segments of a path from the base subject. Returns the subject at the end of the path, or null
-    /// when a segment does not resolve, in which case <paramref name="nextProperty"/> is the property of
-    /// <paramref name="deepestSubject"/> whose write could resolve that segment.
-    /// </summary>
-    private static IInterceptorSubject? Walk(
-        IInterceptorSubject baseSubject,
-        string path,
-        PathStyle style,
-        ImmutableArray<SubjectPathStep>.Builder? steps,
-        out IInterceptorSubject deepestSubject,
-        out PropertyReference? nextProperty)
-    {
-        deepestSubject = baseSubject;
-        nextProperty = null;
-
         if (string.IsNullOrEmpty(path))
             return baseSubject;
 
-        var registry = baseSubject.Context.TryGetService<ISubjectRegistry>();
         if (registry == null)
+        {
+            recorder?.MarkUnbounded();
             return null;
+        }
 
-        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var segments = path.Split(Separator, StringSplitOptions.RemoveEmptyEntries);
         var current = baseSubject;
 
         for (var i = 0; i < segments.Length; i++)
@@ -257,54 +424,59 @@ public class SubjectPathResolver : ILifecycleHandler, ISubjectPathResolver
             }
 
             var registered = registry.TryGetRegisteredSubject(current);
-            var property = registered?.TryGetProperty(propertyName);
+            if (registered == null)
+            {
+                recorder?.MarkUnbounded();
+                return null;
+            }
+
+            var property = registered.TryGetProperty(propertyName);
+            if (property == null)
+            {
+                // Added later as a dynamic property, it takes precedence over a child of [InlinePaths].
+                recorder?.AddProperty(new PropertyReference(current, propertyName));
+            }
 
             if (property is not { CanContainSubjects: true })
             {
                 // No direct property match - try [InlinePaths] fallback
                 var inlinePathsPropertyName = InlinePathsAttribute.GetInlinePathsPropertyName(current.GetType());
-                var childrenProperty = inlinePathsPropertyName != null
-                    ? registered?.TryGetProperty(inlinePathsPropertyName)
-                    : null;
-
-                if (childrenProperty is not null)
+                if (inlinePathsPropertyName != null)
                 {
-                    var childrenValue = childrenProperty.GetValue();
-                    var childSubject = childrenValue is not null
-                        ? SubjectLookup.FindSubjectInDictionary(childrenValue, segment)
-                        : null;
-
-                    if (childSubject is not null)
+                    var childrenProperty = registered.TryGetProperty(inlinePathsPropertyName);
+                    recorder?.AddProperty(childrenProperty?.Reference ?? new PropertyReference(current, inlinePathsPropertyName));
+                    if (childrenProperty is { Reference.Metadata.IsIntercepted: false })
+                        recorder?.MarkUnbounded();
+                    if (childrenProperty?.GetValue() is { } childrenValue)
                     {
-                        steps?.Add(new SubjectPathStep(childrenProperty, segment, childSubject));
-                        current = deepestSubject = childSubject;
-                        continue;
+                        var childSubject = SubjectPathResolverExtensions.FindChildByIndex(childrenProperty, childrenValue, segment);
+                        if (childSubject is not null)
+                        {
+                            current = childSubject;
+                            continue;
+                        }
                     }
-
-                    nextProperty = childrenProperty.Reference;
                 }
-
                 return null;
             }
+
+            recorder?.AddProperty(property.Reference);
+
+            // A property that is not intercepted is no parent of the subject it returns, so the route tells neither the
+            // attachment of that subject nor, for a plain property, a change of its value.
+            if (!property.Reference.Metadata.IsIntercepted)
+                recorder?.MarkUnbounded();
 
             var value = property.GetValue();
             if (value == null)
-            {
-                nextProperty = property.Reference;
                 return null;
-            }
 
             // Direct subject reference
             if (property.IsSubjectReference)
             {
                 if (value is not IInterceptorSubject subject)
-                {
-                    nextProperty = property.Reference;
                     return null;
-                }
-
-                steps?.Add(new SubjectPathStep(property, null, subject));
-                current = deepestSubject = subject;
+                current = subject;
                 continue;
             }
 
@@ -320,133 +492,292 @@ public class SubjectPathResolver : ILifecycleHandler, ISubjectPathResolver
             if (index == null)
                 return null;
 
-            IInterceptorSubject? found = null;
-
-            if (property.IsSubjectDictionary)
-            {
-                found = SubjectLookup.FindSubjectInDictionary(value, index);
-            }
-            else if (property.IsSubjectCollection && int.TryParse(index, out var idx))
-            {
-                found = SubjectLookup.FindSubjectInCollection(value, idx);
-            }
-
+            var found = SubjectPathResolverExtensions.FindChildByIndex(property, value, index);
             if (found == null)
-            {
-                nextProperty = property.Reference;
                 return null;
-            }
 
-            steps?.Add(new SubjectPathStep(property, index, found));
-            current = deepestSubject = found;
+            current = found;
         }
 
         return current;
     }
 
-    private IReadOnlyList<string> ComputeCanonicalPaths(IInterceptorSubject subject)
+    private static IReadOnlyList<string> ComputeCanonicalPaths(
+        IInterceptorSubject subject, IInterceptorSubject? root, ISubjectRegistry? registry, ISubjectPathRecorder? recorder)
     {
-        var root = _getRoot();
-
         // Root subject's canonical path is "/"
         if (subject == root)
             return ["/"];
 
-        var registry = subject.Context.TryGetService<ISubjectRegistry>();
         if (registry == null)
+        {
+            recorder?.MarkUnbounded();
             return Array.Empty<string>();
+        }
 
         var registered = registry.TryGetRegisteredSubject(subject);
         if (registered == null)
-            return Array.Empty<string>();
-
-        var parents = registered.Parents;
-        if (parents.Length == 0)
-            return Array.Empty<string>();
-
-        var paths = new List<string>();
-        var visited = new HashSet<IInterceptorSubject>();
-
-        foreach (var parent in parents)
         {
-            var pathSegments = new List<string>();
-            if (BuildPathRecursive(subject, parent, pathSegments, visited, registry, root))
-            {
-                pathSegments.Reverse();
-                paths.Add("/" + string.Join("/", pathSegments));
-            }
+            recorder?.MarkUnbounded();
+            return Array.Empty<string>();
         }
 
-        if (paths.Count > 1)
+        // Every parent may give a path, so a gained parent may give the shortest one.
+        var parents = registered.Parents;
+        recorder?.AddParentStep(subject, parents);
+        if (parents.Length == 0)
         {
-            // Order by path depth (number of '/' separators) so the shallowest path is first.
-            // OrderBy is a documented stable sort: keys are computed once per element, and equal
-            // keys preserve insertion order so paths at the same depth stay deterministic.
-            paths = paths
-                .OrderBy(static path =>
-                {
-                    var depth = 0;
-                    foreach (var ch in path)
-                    {
-                        if (ch == '/') depth++;
-                    }
-                    return depth;
-                })
-                .ToList();
+            // Without a root, the subject may become the root, which changes nothing in the graph.
+            if (root is null)
+                recorder?.MarkUnbounded();
+
+            return Array.Empty<string>();
+        }
+
+        var paths = new List<string>();
+
+        // The subjects the search entered since it last found a path: those on the chain being built, so that a cycle ends
+        // it, and those from which it found no chain, which a later chain skips. The subject itself is on every chain.
+        var searched = new HashSet<IInterceptorSubject>(ReferenceEqualityComparer.Instance) { subject };
+        foreach (var parent in parents)
+        {
+            if (TryGetChainSegments(parent, depth: 0, searched, registry, root, recorder) is { } segments)
+            {
+                // The shallowest first, and a path after those as deep, so that they keep the order of the parents.
+                var path = string.Join(Separator, segments);
+                var depth = GetDepth(path);
+                var index = paths.Count;
+                while (index > 0 && GetDepth(paths[index - 1]) > depth)
+                    index--;
+
+                paths.Insert(index, path);
+
+                // A subject from which no chain was found may reach the root through a subject on this chain, which the
+                // chain of another parent does not pass.
+                searched.Clear();
+                searched.Add(subject);
+            }
         }
 
         return paths.Count > 0 ? paths : Array.Empty<string>();
     }
 
-    private bool BuildPathRecursive(
-        IInterceptorSubject currentSubject,
+    // Counts the separators, so that a key that contains the separator counts as deeper.
+    private static int GetDepth(string path) => path.AsSpan().Count(Separator);
+
+    // Gets the segments of a path through the parent of a subject that is depth parents above the subject of the path, and a
+    // chain of its ancestors to the root, or null when there is no such chain.
+    private static string[]? TryGetChainSegments(
         SubjectPropertyParent parent,
-        List<string> pathSegments,
-        HashSet<IInterceptorSubject> visited,
+        int depth,
+        HashSet<IInterceptorSubject> searched,
         ISubjectRegistry registry,
-        IInterceptorSubject? root)
+        IInterceptorSubject? root,
+        ISubjectPathRecorder? recorder)
     {
-        if (!visited.Add(currentSubject))
-            return false;
+        recorder?.AddProperty(parent.Property.Reference);
 
-        try
+        var segments = TryGetAncestorChainSegments(parent.Property.Subject, depth + 1, searched, registry, root, recorder);
+        if (segments is not null)
         {
-            var parentSubject = parent.Property.Subject;
-
-            var isInlinePathsProperty = InlinePathsAttribute.IsInlinePathsProperty(
-                parentSubject.GetType(), parent.Property.Name);
-
-            string segment;
-            if (parent.Index != null)
-            {
-                // InlinePaths: just the key (dots are fine with / separator)
-                segment = isInlinePathsProperty ? parent.Index.ToString()! :
-                    // Regular collection/dict: PropertyName[index]
-                    $"{parent.Property.Name}[{parent.Index}]";
-            }
-            else
-            {
-                segment = parent.Property.Name;
-            }
-
-            pathSegments.Add(segment);
-
-            if (root != null && parentSubject == root)
-                return true;
-
-            var parentRegistered = registry.TryGetRegisteredSubject(parentSubject);
-            if (parentRegistered == null)
-                return false;
-
-            if (parentRegistered.Parents.Length == 0)
-                return true;
-
-            var grandparent = parentRegistered.Parents[0];
-            return BuildPathRecursive(parentSubject, grandparent, pathSegments, visited, registry, root);
+            // The parent nearest to the subject of the path is the last segment.
+            segments[^(depth + 1)] = FormatSegment(parent);
         }
-        finally
+
+        return segments;
+    }
+
+    private static string FormatSegment(SubjectPropertyParent parent)
+    {
+        if (parent.Index == null)
+            return parent.Property.Name;
+
+        // InlinePaths: just the key
+        var index = PathExtensions.FormatPathIndex(parent.Index);
+        return parent.Property.IsInlinePathsProperty
+            ? index
+            // Regular collection/dict: PropertyName[index]
+            : $"{parent.Property.Name}[{index}]";
+    }
+
+    // Gets the segments of a path whose chain goes from the subject, which is depth parents above the subject of the path,
+    // up as ISubjectPathResolver.GetPaths states, with the segments below the subject left to fill in, or null when there is
+    // no such chain.
+    private static string[]? TryGetAncestorChainSegments(
+        IInterceptorSubject subject,
+        int depth,
+        HashSet<IInterceptorSubject> searched,
+        ISubjectRegistry registry,
+        IInterceptorSubject? root,
+        ISubjectPathRecorder? recorder)
+    {
+        if (subject == root)
+            return CreateSegments(depth);
+
+        if (!searched.Add(subject))
         {
-            visited.Remove(currentSubject);
+            // A subject on the chain, or one from which no chain was found, may gain a parent that leads to the root,
+            // through a property that is not on the route, and without a root, a subject above it may become the root.
+            recorder?.MarkUnbounded();
+            return null;
+        }
+
+        var registered = registry.TryGetRegisteredSubject(subject);
+        if (registered == null)
+        {
+            recorder?.MarkUnbounded();
+            return null;
+        }
+
+        // Read once: a detach between two reads gives a parent and then none.
+        var parents = registered.Parents;
+
+        // A subject without parents gains a first one through a property that is not on the route.
+        if (parents.Length == 0)
+        {
+            recorder?.MarkUnbounded();
+            return root == null ? CreateSegments(depth) : null;
+        }
+
+        // A gained parent is the last one, so it changes no chain through an earlier parent, and a chain that does not reach
+        // the root has marked the route unbounded.
+        var parentCount = root == null ? 1 : parents.Length;
+        for (var i = 0; i < parentCount; i++)
+        {
+            if (TryGetChainSegments(parents[i], depth, searched, registry, root, recorder) is { } segments)
+                return segments;
+        }
+
+        // Stays among the searched subjects: a chain from here to the root passes a subject on the chain below, which either
+        // reaches the root, ending the search, or finds no chain either. Without a root, a later chain through here follows
+        // the same first parents.
+        return null;
+    }
+
+    // The empty first segment gives the leading separator.
+    private static string[] CreateSegments(int depth)
+    {
+        var segments = new string[depth + 1];
+        segments[0] = string.Empty;
+        return segments;
+    }
+
+    // The route of a cached result, replayed in the order it was recorded: the parent step of the subject of GetPaths,
+    // the only one a cached resolution records, then the properties. Immutable, so that an entry computed again with the
+    // same route keeps the instance.
+    private sealed class RecordedRoute(
+        PropertyReference[] properties, IInterceptorSubject? parentStepSubject, ImmutableArray<SubjectPropertyParent> parentStepParents, bool isUnbounded)
+    {
+        public PropertyReference[] Properties { get; } = properties;
+
+        public IInterceptorSubject? ParentStepSubject { get; } = parentStepSubject;
+
+        public ImmutableArray<SubjectPropertyParent> ParentStepParents { get; } = parentStepParents;
+
+        public bool IsUnbounded { get; } = isUnbounded;
+
+        public void Replay(ISubjectPathRecorder recorder)
+        {
+            if (ParentStepSubject is not null)
+                recorder.AddParentStep(ParentStepSubject, ParentStepParents);
+
+            foreach (var property in Properties)
+                recorder.AddProperty(property);
+
+            if (IsUnbounded)
+                recorder.MarkUnbounded();
+        }
+    }
+
+    // Records a route as reads of the running derived getter: the graph state of each subject on it, its properties, and
+    // the version where it is unbounded.
+    private sealed class DerivedRouteRecorder(SubjectPathsVersion pathsVersion) : ISubjectPathRecorder
+    {
+        public void AddProperty(PropertyReference property)
+        {
+            DerivedGraphDependencies.RecordRead(property.Subject);
+
+            // A name that the path did not find is no property: its tracking data would stay with the subject for good.
+            if (property.Subject.Properties.ContainsKey(property.Name))
+                PropertyAccessObservation.ReadObserver?.OnPropertyRead(new PropertyReadObservation(property));
+        }
+
+        public void AddParentStep(IInterceptorSubject subject, ImmutableArray<SubjectPropertyParent> parents) =>
+            DerivedGraphDependencies.RecordRead(subject);
+
+        public void MarkUnbounded() => _ = pathsVersion.Value;
+    }
+
+    // Records the route of a cache miss, reused by the thread that takes it until it releases it, so that a route equal to
+    // the one of the entry before allocates nothing.
+    private sealed class RouteBuffer : ISubjectPathRecorder
+    {
+        [ThreadStatic]
+        private static RouteBuffer? _free;
+
+        private readonly List<PropertyReference> _properties = [];
+        private ISubjectPathRecorder? _forward;
+        private IInterceptorSubject? _parentStepSubject;
+        private ImmutableArray<SubjectPropertyParent> _parentStepParents;
+        private bool _isUnbounded;
+
+        // Each step is also told to forward while the walk takes it, before the walk reads the value of a property or
+        // relies on the paths version: a derived getter records a dependency before it is read, which a replay after the
+        // walk would not. The registry records the graph state the walk reads itself.
+        public static RouteBuffer Take(ISubjectPathRecorder? forward)
+        {
+            var buffer = _free ?? new RouteBuffer();
+            _free = null;
+            buffer._forward = forward;
+            return buffer;
+        }
+
+        // Returns the route and frees the buffer for the next miss of this thread.
+        public RecordedRoute Release(RecordedRoute? previous)
+        {
+            var route = ToRoute(previous);
+            _properties.Clear();
+            _forward = null;
+            _parentStepSubject = null;
+            _parentStepParents = default;
+            _isUnbounded = false;
+            _free = this;
+            return route;
+        }
+
+        public void AddProperty(PropertyReference property)
+        {
+            _forward?.AddProperty(property);
+            _properties.Add(property);
+        }
+
+        public void AddParentStep(IInterceptorSubject subject, ImmutableArray<SubjectPropertyParent> parents)
+        {
+            // Only GetPaths records into a cached route, and it records one step; a second one would be lost here.
+            Debug.Assert(_parentStepSubject is null, "A cached route keeps one parent step.");
+            _forward?.AddParentStep(subject, parents);
+            _parentStepSubject = subject;
+            _parentStepParents = parents;
+        }
+
+        public void MarkUnbounded()
+        {
+            _forward?.MarkUnbounded();
+            _isUnbounded = true;
+        }
+
+        private RecordedRoute ToRoute(RecordedRoute? previous)
+        {
+            if (previous is not null &&
+                previous.IsUnbounded == _isUnbounded &&
+                ReferenceEquals(previous.ParentStepSubject, _parentStepSubject) &&
+                previous.ParentStepParents.AsSpan().SequenceEqual(_parentStepParents.AsSpan()) &&
+                previous.Properties.AsSpan().SequenceEqual(CollectionsMarshal.AsSpan(_properties)))
+            {
+                return previous;
+            }
+
+            return new RecordedRoute([.. _properties], _parentStepSubject, _parentStepParents, _isUnbounded);
         }
     }
 }

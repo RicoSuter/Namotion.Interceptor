@@ -18,13 +18,27 @@ namespace HomeBlaze.OpcUa;
 /// <summary>
 /// OPC UA client subject that connects to an OPC UA server and discovers its address space dynamically.
 /// </summary>
-[Category("Clients")]
+[Category("Integrations")]
 [Description("Connects to an OPC UA server and discovers properties dynamically")]
+[DisplayName("OPC UA client")]
+[SubjectIcon("Cable")]
 [InterceptorSubject]
 public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvider, IIconProvider
 {
     private readonly ILogger<OpcUaClient> _logger;
+
+    // Taken by UpdateDiagnostics and by the reset in StopClientAsync, so a stopped client is never given diagnostics again.
+    private readonly Lock _diagnosticsLock = new();
+
+    // Wakes the loop of ExecuteAsync. Never disposed, because a connector may still signal it during the disposal.
+    private readonly SemaphoreSlim _diagnosticsUpdateRequested = new(0, 1);
+
     private IOpcUaSubjectClientSource? _clientSource;
+
+    /// <summary>
+    /// Gets how often the diagnostics without a change signal are read, such as the throughput rates. Only tests replace it.
+    /// </summary>
+    internal TimeSpan DiagnosticsSampleInterval { get; init; } = TimeSpan.FromSeconds(10);
 
     // Configuration properties
 
@@ -59,6 +73,14 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
     public partial string? Password { get; set; }
 
     /// <summary>
+    /// Whether server certificates that are not in this client's trusted certificate store are accepted. Leave it
+    /// off and trust the server's certificate instead, unless the network is trusted. A rejected certificate is
+    /// written to the client's rejected store and shown in the status message.
+    /// </summary>
+    [Configuration]
+    public partial bool AcceptUntrustedServerCertificates { get; set; }
+
+    /// <summary>
     /// Default sampling interval in milliseconds for monitored items.
     /// Null uses the server default. 0 enables exception-based monitoring (immediate reporting).
     /// </summary>
@@ -81,7 +103,7 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
     public partial ServiceStatus Status { get; set; }
 
     /// <summary>
-    /// Error message when Status is Error.
+    /// Error message when Status is Error, or the last connection error while the client is running but not connected.
     /// </summary>
     [State]
     public partial string? StatusMessage { get; set; }
@@ -97,36 +119,42 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
     /// Average incoming changes per second (server to client). Null when not running.
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial double? IncomingChangesPerSecond { get; set; }
 
     /// <summary>
     /// Average outgoing changes per second (client to server). Null when not running.
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial double? OutgoingChangesPerSecond { get; set; }
 
     /// <summary>
     /// Number of monitored items in the client. Null when not running.
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial double? MonitoredItemCount { get; set; }
 
     /// <summary>
     /// Number of items using polling fallback. Null when not running.
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial int? PollingItemCount { get; set; }
 
     /// <summary>
     /// Number of writes queued for retry during disconnection. Null when not running.
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial int? PendingWriteCount { get; set; }
 
     /// <summary>
     /// Total number of reconnections since start. Null when not running.
     /// </summary>
     [State(IsCumulative = true)]
+    [Category("Statistics")]
     public partial long? TotalReconnections { get; set; }
 
     /// <summary>
@@ -173,7 +201,7 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
     public string? IconName => "Cable";
 
     [Derived]
-    public string? IconColor => Status == ServiceStatus.Running ? "Success" : null;
+    public string? IconColor => Status == ServiceStatus.Running && IsConnected == true ? "Success" : null;
 
     public OpcUaClient(ILogger<OpcUaClient> logger)
     {
@@ -197,7 +225,8 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken);
+                // The connector signals its liveness and errors; the rates and counts have no signal and are sampled.
+                await _diagnosticsUpdateRequested.WaitAsync(DiagnosticsSampleInterval, stoppingToken);
                 UpdateDiagnostics();
             }
         }
@@ -214,18 +243,46 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
         await StartClientAsync(cancellationToken);
     }
 
+    private void RequestDiagnosticsUpdate()
+    {
+        try
+        {
+            _diagnosticsUpdateRequested.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // Already requested and not yet consumed, which covers this one.
+        }
+    }
+
     private void UpdateDiagnostics()
     {
         if (_clientSource is { } source)
         {
             var diagnostics = source.Diagnostics;
-            IsConnected = diagnostics.IsOperational;
-            IncomingChangesPerSecond = diagnostics.Throughput.IncomingPerSecond;
-            OutgoingChangesPerSecond = diagnostics.Throughput.OutgoingPerSecond;
-            MonitoredItemCount = diagnostics.MonitoredItemCount;
-            PollingItemCount = diagnostics.Polling?.ItemCount ?? 0;
-            PendingWriteCount = diagnostics.OutboundRetries.Depth;
-            TotalReconnections = diagnostics.Reconnects.TotalAttempts;
+            lock (_diagnosticsLock)
+            {
+                // A stop or restart that ran meanwhile has reset these properties and must not be overwritten.
+                if (!ReferenceEquals(_clientSource, source))
+                {
+                    return;
+                }
+
+                IsConnected = diagnostics.IsOperational;
+
+                // Without this, a rejected server certificate leaves the client looking healthy while it never connects.
+                if (Status == ServiceStatus.Running && diagnostics.IsOperational is { } isOperational)
+                {
+                    StatusMessage = isOperational ? null : diagnostics.LastError?.Message;
+                }
+
+                IncomingChangesPerSecond = diagnostics.Throughput.IncomingPerSecond;
+                OutgoingChangesPerSecond = diagnostics.Throughput.OutgoingPerSecond;
+                MonitoredItemCount = diagnostics.MonitoredItemCount;
+                PollingItemCount = diagnostics.Polling?.ItemCount ?? 0;
+                PendingWriteCount = diagnostics.OutboundRetries.Depth;
+                TotalReconnections = diagnostics.Reconnects.TotalAttempts;
+            }
         }
     }
 
@@ -258,6 +315,7 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
                 CreateUserIdentity = !string.IsNullOrEmpty(Username) && !string.IsNullOrEmpty(Password)
                     ? _ => Task.FromResult(new UserIdentity(Username, Encoding.UTF8.GetBytes(Password)))
                     : null,
+                AutoAcceptUntrustedCertificates = AcceptUntrustedServerCertificates,
             };
 
             if (OpcUaCertificateStoreLocation.Resolve(this, "Client") is { } certificateStorePath)
@@ -266,9 +324,13 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
             }
 
             _clientSource = root.CreateOpcUaClientSource(configuration, _logger);
+            _clientSource.Diagnostics.Changed += RequestDiagnosticsUpdate;
             await this.AttachHostedServiceAsync(_clientSource, cancellationToken);
 
             Status = ServiceStatus.Running;
+
+            // The status message follows the diagnostics only while the status is Running, so a signal raised before was ignored.
+            RequestDiagnosticsUpdate();
             _logger.LogInformation("OPC UA client started for server: {ServerUrl}", ServerUrl);
         }
         catch (Exception ex)
@@ -296,6 +358,8 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
             }
             finally
             {
+                clientSource.Diagnostics.Changed -= RequestDiagnosticsUpdate;
+
                 // Detaching only stops the hosted service; the source also owns a lifecycle
                 // subscription and a SemaphoreSlim that are released only on dispose. Without
                 // this, every start/stop cycle leaks one of each (a new source is created on
@@ -312,16 +376,20 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
                     }
                 }
 
-                _clientSource = null;
                 Root = null;
-                Status = ServiceStatus.Stopped;
-                IsConnected = null;
-                MonitoredItemCount = null;
-                PollingItemCount = null;
-                PendingWriteCount = null;
-                TotalReconnections = null;
-                IncomingChangesPerSecond = null;
-                OutgoingChangesPerSecond = null;
+                lock (_diagnosticsLock)
+                {
+                    _clientSource = null;
+                    Status = ServiceStatus.Stopped;
+                    StatusMessage = null;
+                    IsConnected = null;
+                    MonitoredItemCount = null;
+                    PollingItemCount = null;
+                    PendingWriteCount = null;
+                    TotalReconnections = null;
+                    IncomingChangesPerSecond = null;
+                    OutgoingChangesPerSecond = null;
+                }
             }
         }
     }

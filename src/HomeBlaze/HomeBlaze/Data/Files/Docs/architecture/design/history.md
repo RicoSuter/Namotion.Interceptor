@@ -44,7 +44,7 @@ The package responsibilities are:
 
 `HomeBlaze.History.Abstractions` has no project references at all. That is enforced by its own csproj and, indirectly, by its test project, which references nothing else either. Everything that needs the object graph, meaning `HasHistory` and the recording glue, lives one layer up in `HomeBlaze.History`.
 
-The MCP tool ships with the history packages rather than with `HomeBlaze.AI`, so installing history brings its tool along and the AI package does not reference the history stack. The host composes the two by passing the provider into `WithHomeBlazeMcpTools`.
+The MCP tool ships with the history packages rather than with `HomeBlaze.AI`, so installing history brings its tool along and the AI package does not reference the history stack. The host composes the two by registering the provider with `AddHomeBlazeMcpToolProvider`, which adds it to every HomeBlaze tool configuration.
 
 ## Store contract
 
@@ -55,6 +55,8 @@ public interface IHistoryStore
     ImmutableArray<HistoryCoverage> CoverageRanges { get; }
     IReadOnlySet<string> SupportedAggregations { get; }
 
+    bool IsRecording => true;
+
     Task<HistorySeries> QueryAsync(
         HistoryQuery query,
         CancellationToken cancellationToken);
@@ -63,17 +65,35 @@ public interface IHistoryStore
         string propertyPath,
         DateTimeOffset asOf,
         CancellationToken cancellationToken);
+
+    ValueTask<HistoryPoint?> GetLastNumericSampleBeforeAsync(
+        string propertyPath,
+        DateTimeOffset before,
+        CancellationToken cancellationToken);
 }
 
 public readonly record struct HistoryCoverage(
     DateTimeOffset From,
     DateTimeOffset To);
 
+public enum HistoryCalendarUnit { Day, Week, Month, Year }
+
+public readonly record struct HistoryBucket
+{
+    public TimeSpan? FixedSize { get; }
+    public HistoryCalendarUnit? CalendarUnit { get; }
+    public TimeZoneInfo? TimeZone { get; }
+
+    public static HistoryBucket Fixed(TimeSpan size);
+    public static HistoryBucket Calendar(HistoryCalendarUnit unit, TimeZoneInfo timeZone);
+    public static implicit operator HistoryBucket(TimeSpan size);
+}
+
 public record HistoryQuery(
     string PropertyPath,
     DateTimeOffset From,
     DateTimeOffset To,
-    TimeSpan? Bucket = null,
+    HistoryBucket? Bucket = null,
     string Aggregation = HistoryAggregations.Last,
     int MaxPoints = 10_000,
     HistoryPoint? CarrySeed = null);
@@ -85,9 +105,13 @@ public record HistorySeries(
     ImmutableArray<HistoryCoverage> CoverageRanges);
 ```
 
-Queries require a non-empty path and aggregation, `From < To`, a positive optional bucket, and a positive `MaxPoints`. Every entry point validates these invariants and honors cancellation.
+Queries require a non-empty path and aggregation, `From < To`, an optional bucket that is either a positive fixed size or a defined calendar unit, and a positive `MaxPoints`. Every entry point validates these invariants and honors cancellation.
 
-Stores return the newest `MaxPoints` results in ascending timestamp order. `IsTruncated` is true when older results were omitted. `HistorySeries.CoverageRanges` describes effective coverage within the requested range.
+`IsRecording` says whether the coverage of a store can still grow, which is the default. It is false for a finished import and for a store that was started disabled, has failed or has stopped. Whoever needs a complete history up to a time waits only for the stores that record.
+
+`GetSampleAtOrBeforeAsync` is coverage-scoped: it returns null when `asOf` is not covered and never a sample older than the start of the coverage range containing it. `GetLastNumericSampleBeforeAsync` returns the newest finite numeric reading strictly before an instant regardless of coverage, for `Delta`, whose counter reading bridges coverage gaps.
+
+Stores return the newest `MaxPoints` results in ascending timestamp order. `IsTruncated` is true when older results were omitted. `HistorySeries.CoverageRanges` describes effective coverage within the requested range. A bucketed merger result reports it from the start of its first bucket instead, see [Query semantics](#query-semantics).
 
 ## Coverage
 
@@ -162,9 +186,9 @@ Retention removes complete partition files whose interval is older than `now - M
 
 `HistoryEligibility.HasHistory()` is the single predicate used by recording and UI discovery. A property is eligible when it:
 
-- has `[State]`;
+- has `[State]` and does not set `IsHistorized = false`;
 - does not contain subjects;
-- uses a supported scalar type.
+- uses a supported scalar type, or a type marked `[Historizable]`.
 
 Supported values route through one shared column decision:
 
@@ -173,10 +197,13 @@ Supported values route through one shared column decision:
 | `double`, `float`, `decimal` | `value_double` |
 | signed and unsigned integers, `bool` | `value_long` |
 | `string`, enum | `value_json` |
+| a `[Historizable]` type, such as `GeoCoordinate` | `value_json`, as a JSON object |
+
+The recorder serializes a `[Historizable]` value by its declared property type, for example `{"latitude":47.3769,"longitude":8.5417}`, and hands the engine a `JsonElement`, so the engines never see the type. Which members are stored, and the rules a historizable type must follow (no secret members, immutable, add members instead of renaming), are stated on `HistorizableAttribute`. History never deserializes a stored value into its type, so every stored row stays readable. NaN and infinities are stored as the strings "NaN", "Infinity" and "-Infinity"; a value that cannot be serialized is recorded as null, with a warning logged once per path and store, since each store has its own recorder. Raw queries return the stored objects, and bucketed queries support `Last`, `First` and `Count`.
 
 `ulong` values above `long.MaxValue` spill into `value_json` and are folded back into numeric reads. SQLite also archives exact decimal JSON text while exposing decimals as `double` for charting and aggregation.
 
-Only strings are unbounded. A string larger than `MaxJsonSize` records an oversize placeholder with its original serialized size, preserving the timeline without retaining an arbitrary payload.
+Only strings and `[Historizable]` values are unbounded. A JSON value larger than `MaxJsonSize` records an oversize placeholder with its original serialized size, preserving the timeline without retaining an arbitrary payload.
 
 The subject adapter resolves each canonical subject path and caches the last path per `(subject, property)`. Structural lifecycle changes invalidate the resolver cache. The storage engines only see complete property path strings.
 
@@ -190,28 +217,30 @@ MoveRecord(change timestamp, old property path, new property path)
 
 The per-property cache is required so that the first changed sibling does not consume move detection for every other history property.
 
-SQLite stores moves in the `moves` table in its metadata database, currently named `moves.db` for compatibility. In-memory stores keep them in memory. Queries walk move records backwards from the current path, guard against cycles, and time-scope every path leg to its valid interval. `QueryAsync` and `GetSampleAtOrBeforeAsync` both follow the chain, so the merger does not need move-specific logic.
+SQLite stores moves in the `moves` table in its metadata database, currently named `moves.db` for compatibility. In-memory stores keep them in memory. Queries walk move records backwards from the current path, guard against cycles, and time-scope every path leg to its valid interval. `QueryAsync`, `GetSampleAtOrBeforeAsync` and `GetLastNumericSampleBeforeAsync` all follow the chain, so the merger does not need move-specific logic.
 
 Move detection uses runtime object identity. Moves performed while HomeBlaze is stopped cannot be inferred after restart.
 
 ## Query semantics
 
-A null bucket requests raw samples. A non-null bucket requests one point per epoch-aligned bucket. Alignment uses floor division anchored at the Unix epoch and is correct for timestamps before and after the epoch.
+A null bucket requests raw samples. A non-null bucket requests one point per bucket. A fixed bucket is epoch-aligned: alignment uses floor division anchored at the Unix epoch and is correct for timestamps before and after the epoch. A calendar bucket (`Day`, `Week`, `Month` or `Year`) starts at the local period starts in a time zone, with weeks starting Monday, so its length varies with the calendar and daylight saving time. A period starts at the earliest instant whose local date is on or after the period's first date: local midnight, the transition when the clocks skip midnight, or the earlier instant when midnight occurs twice. A period the clocks skip entirely, such as a day lost to a date line change, has no bucket. Buckets partition time by these start instants, so every instant falls into exactly one bucket, including the hour a fall-back across midnight repeats. The boundaries are computed only with UTC to local conversions, because .NET answers the local to UTC questions inconsistently around some transitions. SQLite has no constant width to group a calendar bucket by, so it queries calendar buckets one bucket at a time within each partition the bucket overlaps.
 
 Empty bucket behavior is:
 
 | Aggregation | Empty bucket |
 |---|---|
-| `Count` | `0`, or null when the bucket is only partly covered |
+| `Count` | `0` |
 | `Last` | carried value, or null when unknown |
 | `TimeWeightedAverage` | carried value integrated over known duration, or null when unknown |
+| `Integral` | carried value times the known duration, or null when unknown |
+| `Delta` | `0` when a counter reading is held, else null |
 | Other aggregations | null |
 
-Bucketed merger results include the complete newest bucket grid, subject to `MaxPoints`. Planning and store aggregation start at the first bucket that can appear in that output, so a multi-year request with a small point budget does not enumerate every older bucket. Buckets that no store covers at all are explicit null points. This lets the chart render gaps without guessing whether an omitted point means no data or truncation.
+Bucketed merger results include the complete newest bucket grid, subject to `MaxPoints`. Planning and store aggregation start at the first bucket that can appear in that output, so a multi-year request with a small point budget does not enumerate every older bucket. Buckets that no store covers at all are explicit null points. This lets the chart render gaps without guessing whether an omitted point means no data or truncation. The coverage of a bucketed merger result spans the same grid: it starts at the first bucket start rather than at `From`, because the oldest bucket aggregates from its own start, and within each bucket it is what that bucket's owner covers. A raw result's coverage stays within `[From, To)`.
 
-Direct store queries apply the same coverage rule. A bucket is measured over `[bucket start, min(bucket end, To))` intersected with that store's coverage. A bucket with no covered part is null and clears carried state. A partly covered bucket is aggregated over its covered part: `Count` and `Sum` are null because they would underreport, and every other aggregation uses only the covered samples and covered time. Ending at `To` is not a coverage gap, so the newest bucket keeps `Count` and `Sum`.
+Direct store queries apply the same coverage rule. A bucket is measured over `[bucket start, min(bucket end, To))` intersected with that store's coverage. A bucket with no covered part is null and clears carried state, except for `Delta`, whose counter reading survives it. A partly covered bucket is aggregated over its covered part: every aggregation uses only the covered samples and covered time, so `Count`, `Sum` and `Integral` cover only that part and are lower bounds for the whole bucket. Ending at `To` is not a coverage gap, but starting before `From` is measured like any other bucket, so an oldest bucket whose coverage starts between its start and `From` is partly covered. The MCP tool lists the partly covered buckets in `coverage.partial`, and the history dialog and the `HistoryChart` widget show a `Count`, `Sum` or `Integral` bucket recorded for less than 99 % of it as a gap (see [UI and MCP](#ui-and-mcp)).
 
-A held value never crosses a coverage gap, inside a bucket or between buckets. It is unknown at every coverage start until the first sample after it, and it is cleared at every coverage end, so `Last` and `TimeWeightedAverage` never synthesize values through a restart or drop gap. When `MaxPoints` clips older buckets, the store's coverage-scoped look-back at the clipped boundary replaces any `CarrySeed`, and a null look-back clears it.
+A held value never crosses a coverage gap, inside a bucket or between buckets. It is unknown at every coverage start until the first sample after it, and it is cleared at every coverage end, so `Last`, `TimeWeightedAverage` and `Integral` never synthesize values through a restart or drop gap. When `MaxPoints` clips older buckets, the store's coverage-scoped look-back at the clipped boundary replaces any `CarrySeed`, and a null look-back clears it. `Delta` is the exception: its seed is replaced by the last numeric reading before the first kept bucket, wherever it lies.
 
 Numeric aggregations on JSON properties throw `HistoryAggregationNotSupportedException`. Aggregation identifiers are PascalCase strings so stores can add capabilities without changing a closed enum:
 
@@ -219,11 +248,13 @@ Numeric aggregations on JSON properties throw `HistoryAggregationNotSupportedExc
 |---|---|
 | `Last` | newest sample in the bucket, else the carried value (the UI default for non-numeric properties) |
 | `First` | oldest sample in the bucket |
-| `TimeWeightedAverage` | each value weighted by how long it held (the UI default for numeric properties, labelled "Average") |
-| `SampleAverage` | count-weighted mean (labelled "Sample Average") |
+| `TimeWeightedAverage` | each value weighted by how long it held (the UI default for numeric properties, labeled "Average") |
+| `SampleAverage` | count-weighted mean (labeled "Sample Average") |
 | `Minimum`, `Maximum`, `Sum` | numeric reductions over the bucket's samples |
 | `Count` | number of samples in the bucket |
 | `StandardDeviation` | sample standard deviation, null for fewer than two values |
+| `Integral` | each value times how long it held, in the value's unit times hours, so a series in W yields Wh per bucket; see [Integral](#integral) |
+| `Delta` | Increase of a cumulative counter per bucket: every step between consecutive numeric samples, starting from the newest reading before the bucket. A drop below half of the previous reading counts as a restart from zero, so the whole new reading is added; a smaller drop counts as a step back, adds nothing, and the following steps count from the lower reading. Null, NaN and infinite readings are skipped, so the step goes from the last reading before them to the first one after them. The reading survives coverage gaps, in a store and across stores, because a counter keeps counting while nothing records it; a partly covered bucket is therefore not nulled. A bucket with no samples is 0 when a reading is held and null otherwise; a fully uncovered bucket is null, and the increase during it is attributed to the next bucket with samples. The MCP tool only accepts it for properties whose State attribute has `IsCumulative`, and the history dialog and the `HistoryChart` widget offer it only for them. The dialog draws it as bars, and so does the widget with `Kind=Auto` (the default) when every line shows a total, or with `Kind=Bar` or `Kind=StackedBar`. |
 
 `HistoryAggregations.AlwaysAvailable` is `{ Last, Count }`; the capability check skips those.
 
@@ -232,13 +263,17 @@ Numeric aggregations on JSON properties throw `HistoryAggregationNotSupportedExc
 The merger orders stores by descending priority and snapshots coverage once. It uses two planners:
 
 - Raw queries use coverage subtraction. Higher-priority ranges claim their overlap first and lower-priority stores fill uncovered pieces.
-- Bucketed queries assign each bucket to one store that supports the aggregation: the highest-priority store covering the whole bucket, otherwise the store covering most of it, with ties going to priority. For `Last` and `TimeWeightedAverage`, a partial store covering the bucket start wins over any that does not, because only it can carry the held value into the bucket; the largest overlap then decides among the stores covering the start. A bucket is never split across stores, avoiding invalid combinations such as an average of averages. The newest bucket is clipped to the end of the requested range for both purposes, so it is still served when the range ends mid-bucket and its point never aggregates samples from after that end.
+- Bucketed queries assign each bucket to one store that supports the aggregation: the highest-priority store covering the whole bucket, otherwise the store covering most of it, with ties going to priority. For `Last`, `TimeWeightedAverage` and `Integral`, a partial store covering the bucket start wins over any that does not, because only it can carry the held value into the bucket; the largest overlap then decides among the stores covering the start. A bucket is never split across stores, avoiding invalid combinations such as an average of averages. The newest bucket is clipped to the end of the requested range for both purposes, so it is still served when the range ends mid-bucket and its point never aggregates samples from after that end.
 
 Consecutive buckets with the same owner become one store query. A bucket that no store covers at all breaks the segment; a gap inside an owned bucket does not, because the store applies the partial-bucket rule itself.
 
-Point budgets favor the newest data. Non-carry queries execute newest-first with the remaining budget. Bucketed planning already starts at the newest buckets that fit the budget, so carry-dependent queries serve every planned segment, oldest to newest, to thread state correctly.
+Point budgets favor the newest data. Non-carry queries execute newest-first with the remaining budget. Bucketed planning already starts at the newest buckets that fit the budget, so carry-dependent queries and `Delta` serve every planned segment, oldest to newest, to thread state correctly.
 
-For `Last` and `TimeWeightedAverage`, the merger resolves a value held at the start of each contiguous served region. It threads that value across adjacent segments. It does not carry across an uncovered interval. After each segment it asks for the last raw event rather than using an aggregate point as the next carry. The carry is threaded into the next segment only while the previous owner's coverage reaches the boundary; otherwise it is resolved again at the next segment's start. When the owner's coverage restarts inside a segment and no event follows the restart, the carry is cleared.
+For `Last`, `TimeWeightedAverage` and `Integral` (`HistoryAggregations.IsCarryDependent`), the merger resolves a value held at the start of each contiguous served region. It threads that value across adjacent segments. It does not carry across an uncovered interval. After each segment it asks for the last raw event rather than using an aggregate point as the next carry. The carry is threaded into the next segment only while the previous owner's coverage reaches the boundary; otherwise it is resolved again at the next segment's start. When the owner's coverage restarts inside a segment and no event follows the restart, the carry is cleared.
+
+A held value is resolved across stores. The lookup takes the newest sample at or before the instant, the first hit in priority order. A store whose coverage holds the instant without a sample vouches that the value did not change since that coverage range started, so the lookup continues just before the earliest such start, in the stores that cover that instant, until one has a sample or none covers it. A store is asked only when its coverage holds the instant before its lookup, and vouches only when it still does after the lookup, from the range start read then, so coverage that a flush publishes during the lookup never vouches for an instant the lookup did not search. The value is therefore found across coverage that adjoins or overlaps, such as the in-memory store at the live edge and the persistent store up to its last flush, but never across a gap. The state timeline's value at its window start, the `Last`, `TimeWeightedAverage` and `Integral` carries, the outcome and message of a run on the page of an automation, and the run count before that page's window all use this lookup; the run count is found across stores so that the first count sample in the window can be listed as a run.
+
+For `Delta`, the merger passes each segment the counter reading it starts from as `CarrySeed`. The first segment gets the newest numeric reading any store holds before it, which is not necessarily the first hit in priority order, because the stores cover different times. Each later segment gets the last reading the previous segment consumed: the previous owner's newest reading inside the previous segment, or the previous segment's own seed when the owner recorded none there. A reading another store holds inside the previous segment was never consumed, since a segment aggregates only its owner's covered samples, so seeding from it would lose the increase up to it. When there is no such reading, the seed falls back to the newest one across stores. The seed survives uncovered intervals between segments, like the reading inside a store.
 
 Query errors propagate. A failed store must not look like an empty store.
 
@@ -252,11 +287,25 @@ For each bucket:
 sum(value * known duration) / sum(known duration)
 ```
 
-An explicit null event clears the held value. Unknown intervals contribute to neither the numerator nor the denominator. A later numeric event establishes a known value again. A bucket's integral spans its measured part (see [Query semantics](#query-semantics)), so it ends at `To` when the range ends inside it.
+An explicit null event clears the held value, and so does NaN, which SQLite stores as JSON. Unknown intervals contribute to neither the numerator nor the denominator. A later numeric event establishes a known value again. A bucket's integral spans its measured part (see [Query semantics](#query-semantics)), so it ends at `To` when the range ends inside it.
 
 In-memory integrates directly over its ordered buffer. SQLite streams one ascending event sequence across move legs and partition files, reading only covered windows, and the ordered event scan integrates the held value itself, one coverage window at a time. It keeps only the pending prior event plus bucket partials, so sample memory is constant and it does not use SQLite `ATTACH`. This also avoids SQLite's attached-database limit for long queries.
 
 The parity test suite feeds identical cases to both engines. Any future TimescaleDB fast path must preserve the same explicit-null and carry semantics.
+
+## Integral
+
+`Integral` is the numerator of the time-weighted average on its own: each value times how long it held, with the same step interpolation, carry, explicit-null and coverage rules, so both stores compute it in the same integration pass.
+
+```text
+sum(value * known duration in hours)
+```
+
+It turns a power into energy per bucket where no energy counter exists, such as a computed grid import power: a series in W yields Wh. The result is in the value's unit times hours, so the MCP tool and the charts accept it only for a unit with an hour-based counterpart (`HistoryIntegralUnits`): W to Wh, kW to kWh, VA to VAh, var to varh, A to Ah, mm/h to mm and km/h to km. A unit without one, including no unit, is refused rather than labeled with a unit that does not exist. A text or JSON property throws `HistoryAggregationNotSupportedException`, like every numeric aggregation.
+
+Unknown time adds nothing: time no store recorded, time before the first sample of a coverage session, and time after an explicit null or NaN. A bucket with such time is a lower bound, and a bucket whose value was never known is null. Each `Integral` point is a `HistoryIntegralPoint` that carries this known duration, so a caller can tell a complete bucket from a lower bound, also when recording ran but the value was null, which coverage cannot show. A bucket with no covered part is a plain null `HistoryPoint`.
+
+The result is only as accurate as the series was sampled. Step interpolation is exact for what history recorded, since a change-driven series holds each value until the next sample; what a source does between its readings is not recorded. A power read every few seconds integrates within a fraction of a percent; one read every few minutes misses short loads, and an energy counter with `Delta` is then the better source. Linear interpolation would be wrong for a change-driven series, as it would ramp a value that held for an hour over that hour.
 
 ## Store implementation notes
 
@@ -280,6 +329,10 @@ The parity test suite feeds identical cases to both engines. Any future Timescal
 - WAL mode with pooling disabled.
 - `moves.db` metadata sidecar for moves and coverage ranges.
 - Serialized connection access because `SqliteConnection` and commands are not thread-safe.
+- A partition's connection is cached while it is used. The sweep closes one that has not been used for five minutes, which frees all of its memory in SQLite. The partition being written stays open as long as flushes come more often than that. glibc keeps freed heap in its arenas, so after closing any connection, including one retention deletes, the sweep calls `malloc_trim` on Linux with glibc (a no-op elsewhere), which handed about 130 MB back to the operating system in a Linux reproduction. Every connection would otherwise stay open until retention deletes its file, so one query spanning the year kept the page cache of every partition for the life of the process.
+- A stopped or disabled store answers queries with no samples and claims no coverage, so other stores answer instead. Stopping waits for a query in progress, then closes every connection, and the engine never opens one again. The sweep that closes idle connections only runs while the store does, so a stopped store that kept reading held every connection a query opened until the process exited.
+- A connection opened to a partition whose range has already ended runs with a 256 KiB page cache instead of SQLite's default of 2000 KiB. It bounds the peak a query spanning every partition reaches before the sweep closes them, about 2 MB per partition with the default, and the peak is what the process holds for those five minutes and wherever trimming does not apply. A query reads a past partition mostly once, which the operating system's file cache already serves; repeated year-long chart queries ran at most 3% slower with the smaller cache.
+- A held-value look-back stops at the start of the coverage holding its instant; the Delta look-back has no such bound. Resolving the column kind walks every partition for a path none of them holds, which a bucketed query or a Delta look-back does. Such a path is then remembered, up to 4096 paths, until a flush writes it, and later reads of it open no partition. A raw query or held-value look-back does not resolve the column kind before finding rows, so it neither walks for it nor remembers the path.
 - Pending and in-flight sample accounting under one lock.
 - Flush serialization under a separate gate.
 - No lock path acquires the pending lock while already holding the connection lock.
@@ -308,44 +361,55 @@ The parity test suite feeds identical cases to both engines. Any future Timescal
 
 The history subjects implement `ITitleProvider` and render as "In-Memory History" and "SQLite History".
 
-The property history dialog is available for eligible `[State]` properties when at least one store exists. It supports preset and custom ranges, raw or bucketed queries, and type-aware aggregation choices. Numeric properties render as a line chart, split at explicit null gaps. A run with a single point is drawn as a flat segment so it stays visible: one bucket wide for a bucketed query, held until the next point for raw samples, and never past the window end.
+The property history dialog is available for eligible `[State]` properties when at least one store exists. It supports preset and custom ranges, raw, fixed or calendar (day, week, month in the viewer's time zone) buckets, and type-aware aggregation choices. Numeric properties render as a line chart, split at explicit null gaps, and the `Delta` of a cumulative counter as bars, one per bucket. The `Integral` of a power or another rate with an integral unit is drawn as bars too, also next to the `Delta` of an energy counter. The dialog and the `HistoryChart` widget draw a total (`Count`, `Sum` or `Integral`) bucket that was recorded for less than 99 % of it as a gap rather than as a too-low value (partial buckets: [Query semantics](#query-semantics)). The recorded time is what the series coverage covers, and for `Integral` how long the value was known (`HistoryIntegralPoint.KnownDuration`), so a meter that reported no value for part of a day counts like a gap in recording. A bucket recorded for at least 99 % of it is drawn, never more than 1 % too low, and the tooltip of an `Integral` bar names the recorded share. Hiding any partly recorded bucket would hide nearly every day and month, because a restart leaves a gap of a few seconds. A run with a single point is drawn as a flat segment so it stays visible: one bucket wide for a bucketed query, held until the next point for raw samples, and never past the window end.
 
 ### State timeline
 
-A discrete property renders as a state timeline instead: a proportional band of constant-value runs, a legend, and a newest-first table of transitions with durations. Discrete means `bool`, `enum` or `string` by type, or anything marked `[State(IsDiscrete = true)]`.
+A discrete property renders as a state timeline instead: a proportional band of constant-value runs, a legend, and a newest-first table of transitions with durations. Discrete means `bool`, `enum` or `string` by type, or anything marked `[State(IsDiscrete = true)]`, except a `[Historizable]` type, which is never discrete.
 
 The reason is that a line chart misrepresents a discrete value three ways at once: the value axis auto-scales far past a 0/1 range, an averaging default reports fractions for a state that was never fractional, and joining the points implies the value passed through everything in between.
 
-Discrete properties default to the raw period, so transitions keep their exact times rather than being rounded to a bucket edge, and only `Last`, `First` and `Count` are offered.
+Discrete properties default to the raw period, so transitions keep their exact times rather than being rounded to a bucket edge, and only `Last`, `First` and `Count` are offered. A state band is always queried as raw samples, also in a bucketed chart, because a bucket without a sample cannot tell an unknown value from one recorded as empty; the period applies to lines only. Over a long range a band holds only the newest raw samples up to the point cap, and the span before the oldest of them shows as "No data".
 
 The band distinguishes three states, which is the distinction a line chart cannot draw at all:
 
 | Rendering | Meaning |
 |---|---|
 | Coloured run | a value was held over this span |
-| Neutral run, "(no value)" | the span is covered, and the value there is genuinely absent (an explicit null, or a bucket with no sample under an aggregation that does not carry forward) |
-| Hatched run, "No data" | no store covers this span, so nothing can be said about it |
+| Neutral run, "(no value)" | the value was recorded as empty (an explicit null) |
+| Hatched run, "No data" | the value is unknown: no store covers this span, or no sample was recorded in its coverage session before it |
 
-Filling the start of a window needs the value held entering it, which a raw query does not return, so the merger exposes `GetValueAtAsync`. Without it a property whose last change predates the window renders as empty rather than as its actual state.
+Filling the start of a window needs the value held entering it, which a raw query does not return, so the merger exposes `GetValueAtAsync`. Without it a property whose last change predates the window renders as unknown rather than as its actual state.
+
+A held value never crosses a coverage gap. The look-back follows coverage that adjoins or overlaps across stores (see [Cross-store merge](#cross-store-merge)), and a value recorded before a gap ends at the gap, so the band shows "No data" from the gap until the next sample. A value that holds since startup or since a restart therefore shows as "No data" until it next changes, because nothing records it when recording starts (see the known limitations below). Recording a starting sample is planned separately.
+
+A `[Historizable]` value that is neither a number nor a state, such as a `GeoCoordinate`, opens on raw samples and renders as a newest-first table. For raw samples the oldest row is the value held at the start of the range, so a value that did not change in it still shows, unless the range holds more samples than the point cap and the result is truncated. An object shows its members as `name value` pairs, a recorded null shows as "no value", and an oversize value as "(value too large)". The `HistoryChart` widget shows such a property as "not chartable".
 
 `get_property_history` takes:
 
 | Parameter | Required | Default | Notes |
 |---|---|---|---|
 | `paths` | yes | | one or more canonical property paths |
-| `from` | yes | | ISO 8601; bare timestamps treated as UTC |
-| `to` | no | now | ISO 8601 |
-| `bucket` | no | null (raw) | for example `5m`, `30s`, `1h`, `7d` |
-| `aggregation` | no | `Last` | case-insensitive match against `HistoryAggregations` |
+| `from` | yes | | ISO 8601; without an offset it is local time in `time_zone`, an explicit `Z` or offset is honored |
+| `to` | no | now | ISO 8601, read like `from` |
+| `bucket` | no | null (raw) | a fixed size such as `5m`, `30s`, `1h`, `7d` (epoch-aligned), or `day`, `week`, `month`, `year` (local periods in `time_zone`; weeks start Monday) |
+| `time_zone` | no | server local zone | IANA id such as `Europe/Zurich`, for every query; blank counts as absent |
+| `aggregation` | no | `Last` | case-insensitive match against `HistoryAggregations`; `Delta` needs a bucket (else the call returns "Delta needs a bucket.") and only serves properties whose State attribute has `IsCumulative`, otherwise that path carries an error, and a path that does not resolve carries its own "Property not found" error |
+| `max_points` | no | 10000 raw, 1000 bucketed | maximum points per path; can only lower the default |
+| `coverage` | no | `summary` | `summary` or `ranges`; `ranges` also lists the covered ranges |
 
-The response is a per-path map, each entry carrying:
+The response carries the resolved `from` and `to`, the `time_zone`, one coverage summary and a per-path `series` map:
 
-- a value type hint (number / string / boolean / enum);
-- points, including explicit null gaps;
-- truncation state;
-- effective coverage ranges.
+- `coverage`: the covered fraction of the range (`ratio`, rounded toward zero so a range with a gap never reads as 1), the number of `gaps` and the `largest_gap` as a compact duration such as `2h14m`. With `coverage: "ranges"` it also lists the covered `ranges` as `[from, to]` pairs. The summary and the ranges describe `[from, to)`. For a bucketed query, `partial` lists the buckets of the returned grid that the series coverage covers only partly (partial buckets: [Query semantics](#query-semantics)), including an oldest bucket that lacks coverage before `from`, in the form of the points' first element (a calendar label or a full timestamp); their `Count`, `Sum` and `Integral` are lower bounds over the covered part. `partial` is omitted when empty and for raw queries. The whole `coverage` object is that of the first served series; a series whose coverage differs, for example because the point limit truncated it, carries its own `ranges` when ranges are requested.
+- per path: a value type hint (number / string / boolean / enum, or object for a `[Historizable]` type whose points are JSON values, and null when history does not record the property), the `unit` when the property's State attribute has one other than `Default` (the `StateUnit` name, for example `WattHour`), points as `[timestamp, value]` pairs, where a null value means no coverage or no known value. The point limit keeps the newest points and drops the oldest: a cut series carries `truncated: true` and `complete_from`, the full timestamp of its first returned point, from which the series is complete (for calendar buckets too, not a label). A caller narrows `from` and `to` or uses a coarser bucket to see older data. `Delta` returns the counter's own unit, so a `WattHour` counter yields Wh per bucket. `Integral` returns the hour-based unit, so a `Watt` property yields `WattHour`, and its series lists in its own `partial` the buckets whose value was known for only part of them, unrecorded or recorded as null, as `[bucket, known share]` pairs with the share floored to four decimals. Values an aggregation computes (`SampleAverage`, `TimeWeightedAverage`, `Sum`, `StandardDeviation`, `Delta` and `Integral`) are rounded to 12 significant digits (`500.18000000000757` becomes `500.18`); raw samples and the aggregations that return a recorded sample (`Last`, `First`, `Minimum`, `Maximum`) and `Count` are returned as recorded.
 
-Unknown or non-servable aggregations return a structured error with the `available` set; empty results and unknown paths are not errors. Aggregation input is normalized case-insensitively at the MCP boundary. Internal identifiers use ordinal comparison.
+When no path could be served, `coverage` is omitted.
+
+One zone governs the whole call: it reads `from` and `to` when they carry no offset, aligns calendar buckets and formats every timestamp in the response. A local time the clocks skip resolves to the instant after the gap, and one that occurs twice to the earlier instant. The response always names the zone in `time_zone`; the default is the server's local zone, reported by its IANA id. Every timestamp (`from`, `to`, raw and fixed-bucket points, coverage ranges) is local time in the zone with its offset, for example `2026-01-01T00:00:00+01:00`, or `Z` when the offset is zero, with fractional seconds only when they are not zero. Offsets change with daylight saving, so a client compares instants, not strings. Raw samples show no gaps, so an agent reading a raw state timeline with a `ratio` below 1 should request the ranges.
+
+Calendar bucket points carry their period in the zone instead of a timestamp: `2026-03-29` for a day, the ISO 8601 week `2026-W13` (numbered in its ISO week-numbering year), `2026-03` for a month and `2026` for a year. Days are 23 or 25 hours long across daylight saving changes; a skipped local midnight starts the day at the transition.
+
+Unknown or non-servable aggregations return a structured error with the `available` set; empty results and unknown paths are not errors, except that `Delta` and `Integral` on a path that does not resolve return a per-path error, because they need the property to check that it is cumulative or to read its unit. `Delta` and `Integral` without a bucket are refused, because raw samples would read as increases or energy. Aggregation input is normalized case-insensitively at the MCP boundary. Internal identifiers use ordinal comparison.
 
 ## Planned TimescaleDB tier
 
@@ -364,15 +428,17 @@ Queries should send the relevant range predicate to PostgreSQL rather than loadi
 
 ## Known limitations and roadmap
 
+- `[Historizable]` values are serialized with reflection-based System.Text.Json, which Native AOT does not support yet (#516).
 - Changing a property's declared type changes its storage column. Older samples under another type may not be visible.
+- Turning off `IsHistorized`, or removing `[State]`, for a property that has history keeps its stored samples, and a query of that path carries the last recorded value forward through later covered ranges as if it were still current.
 - Service cancellation or a hard crash can lose changes still in the coalescing queue. A hard crash can also lose samples accepted by the engine since the last durable flush. These losses cannot retroactively mark their exact tail as a coverage gap.
 - The in-memory store loses all data on restart.
 - Move detection cannot discover moves that occurred while HomeBlaze was stopped.
 - Per-property time resolution is bounded by the change queue's coalescing interval.
-- When the requested bucket size exceeds `InMemory.MaxAge`, no store covers the whole newest bucket, so it is served partially, usually by the persistent store, whose coverage covers the bucket start but ends at its last flush. It omits the samples outside that store's coverage and its `Count` and `Sum` are null. Raise `MaxAgeSeconds` for a complete live edge.
-- For a value that has not changed within `InMemory.MaxAge`, `Last` and `TimeWeightedAverage` can be briefly null at the live edge: right after a bucket boundary, until the persistent store flushes past it. The held value is not looked up across stores.
-- No sample is recorded when recording resumes, so after a restart a property shows no value until it next changes.
-- Subject-bearing state, full graph snapshots, `Rate`, `Delta`, `StateDuration`, interpolation, compression, and continuous aggregates are future work.
+- When the requested bucket size exceeds `InMemory.MaxAge`, no store covers the whole newest bucket, so it is served partially, usually by the persistent store, whose coverage covers the bucket start but ends at its last flush. It omits the samples outside that store's coverage, so its `Count` and `Sum` are lower bounds. Raise `MaxAgeSeconds` for a complete live edge.
+- A held value is unknown at the live edge when the coverage of the stores does not meet there, such as when the persistent store's flush interval exceeds `InMemory.MaxAge`: a value that has not changed since then is null until the persistent store flushes past it.
+- No sample is recorded when recording starts or resumes, so a value set at startup or held across a restart is unknown until it next changes, and the state timeline shows it as "No data". Recording a starting sample is planned separately.
+- Subject-bearing state, full graph snapshots, `Rate`, `StateDuration`, interpolation, compression, and continuous aggregates are future work.
 
 The planned snapshot layer stores periodic compressed whole-graph snapshots and reconstructs a requested time by finding the nearest prior snapshot and replaying scalar, structural, and move events. Planned MCP tools are `get_snapshot` and capped `get_snapshots`.
 

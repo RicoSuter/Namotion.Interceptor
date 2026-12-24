@@ -1,0 +1,5 @@
+{
+  "$type": "HomeBlaze.AI.Agents.LlmAgent",
+  "name": "Timeline Agent",
+  "providerPath": "/Services/TimelineAgentCli"
+}

@@ -54,6 +54,7 @@ The controller shows the SHI as "Standby" after 10 minutes without requests and 
 | `HostAddress` | string | - | Controller (or proxy) IP address or host name |
 | `Port` | int | 502 | Modbus TCP port |
 | `PollingInterval` | TimeSpan | 30 seconds | Time between reads; values below 10 seconds are raised to 10 seconds, values above 1 hour lowered to 1 hour |
+| `ConnectRequestDelay` | TimeSpan | 100 ms | 0 to 1000 ms; pause between requests while connecting (discovery and initial load), 0 turns it off |
 
 A configuration change restarts the connection.
 
@@ -66,7 +67,7 @@ A configuration change restarts the connection.
 | Running | Connected and polling | "Heat pump error N" when the controller reports error N, otherwise empty |
 | Error | The connection failed (stays set while reconnecting), or the configuration is invalid | The last error, or the configuration error |
 
-A controller error does not change `Status`: the connection is healthy, so it stays Running and the error number is shown in `StatusMessage`, which the widget displays. The status is refreshed every second, independent of the polling interval.
+A controller error does not change `Status`: the connection is healthy, so it stays Running and the error number is shown in `StatusMessage`, which the widget displays. The status follows a new or lost connection at once, and the error number follows every poll.
 
 ## State Properties
 
@@ -97,6 +98,10 @@ On every connect the device also reads the firmware version and skips values the
 
 The `SmartHomeControl` blocks show the setpoint configuration a smart home system sends over the SHI (the controller lists it under "Empfangene Daten"): `Mode` (no influence, setpoint, offset, level), `Setpoint`, `Offset` and `Level`. The cooling blocks have no `Level`, and `OverallSmartHomeControl` has `Mode` (individual, offset, level), `Offset` and `Level`. With no writing client they read "no influence" ("individual" for the overall block), and locks and requests read off.
 
+Power and energy values are marked as estimated. The controller calculates them from its own data rather than measuring them (its energy monitor "ist keine geeichte Messeinrichtung"), and the SHI reports them in steps of 100 W and 100 Wh. An auxiliary heater counts with its configured power while the controller switches it on, even after the heater's own thermostat has cut it off, so `ElectricalPower` and the energy totals can be several kilowatts too high during a thermal disinfection. Use an external meter for exact consumption.
+
+`SmartGrid.IsEvu1Active` and `IsEvu2Active` are the raw states of the EVU inputs, as the controller lists them under its inputs ("EVU: Ein" reads `true`). With Smart Grid switched off, EVU1 is the utility lock contact: it is on while the heat pump is released and off during a lock time ("Aus = Sperrzeit"). `SmartGrid.State` follows the SHI manual's Smart Grid table and is only meaningful while Smart Grid is switched on in the controller; the SHI does not report that setting.
+
 ## Interfaces
 
 - `IPowerSensor`: electrical power and consumed energy
@@ -104,6 +109,7 @@ The `SmartHomeControl` blocks show the setpoint configuration a smart home syste
 - `ITemperatureSensor`: each measured temperature is its own child sensor
 - `ISwitchState`: each pump output is its own child switch (read only)
 - `IConnectionState`: SHI connection state
+- `INetworkHost`: configured host address
 - `ISoftwareState`: controller firmware version (`AvailableSoftwareUpdate` is always empty)
 - `IMonitoredService`: service status and heat pump error number
 
@@ -113,9 +119,10 @@ The `SmartHomeControl` blocks show the setpoint configuration a smart home syste
 {
   "$type": "Namotion.Devices.Luxtronik.LuxtronikHeatPump",
   "name": "Heat Pump",
-  "hostAddress": "192.168.1.50",
+  "hostAddress": "192.0.2.50",
   "port": 502,
-  "pollingInterval": "00:00:30"
+  "pollingInterval": "00:00:30",
+  "connectRequestDelay": "00:00:00.100"
 }
 ```
 

@@ -19,6 +19,13 @@ public interface IStorageContainer
     StorageStatus Status { get; }
 
     /// <summary>
+    /// Gets a snapshot of the names under which the direct children of this container are stored: a subject
+    /// stored as a JSON file without the file extension, any other file with its extension, and a folder
+    /// with its folder name.
+    /// </summary>
+    IReadOnlyCollection<string> ChildNames { get; }
+
+    /// <summary>
     /// Gets metadata about a blob at the specified path.
     /// </summary>
     /// <param name="path">The relative path to the blob.</param>
@@ -39,11 +46,30 @@ public interface IStorageContainer
     /// Implementations must ensure atomic writes: either the full content is written successfully,
     /// or the previous content remains intact (e.g., write to a temporary location, then rename).
     /// A crash or failure during write must not leave the blob in a corrupted partial state.
+    /// The plaintext secrets of a JSON file or a page are stored in the secret store and written as references,
+    /// so the written content can differ from the given one.
     /// </summary>
     /// <param name="path">The relative path to the blob.</param>
     /// <param name="content">The content to write.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
+    /// <exception cref="IOException">The secret store cannot be written. Nothing is written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The secret store cannot be written. Nothing is written.</exception>
+    /// <exception cref="InvalidOperationException">A type in the content has a secret configuration property that is
+    /// not a string property of a subject. Nothing is written.</exception>
     Task WriteBlobAsync(string path, Stream content, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes content to a blob at the specified path, atomically and with the plaintext secrets of a JSON file or a
+    /// page written as references, as <see cref="WriteBlobAsync(string, Stream, CancellationToken)"/> does.
+    /// </summary>
+    /// <param name="path">The relative path to the blob.</param>
+    /// <param name="content">The content to write. The caller may change it once the returned task has completed.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <exception cref="IOException">The secret store cannot be written. Nothing is written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The secret store cannot be written. Nothing is written.</exception>
+    /// <exception cref="InvalidOperationException">A type in the content has a secret configuration property that is
+    /// not a string property of a subject. Nothing is written.</exception>
+    Task WriteBlobAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
 
     /// <summary>
     /// Deletes a blob from storage.
@@ -63,9 +89,9 @@ public interface IStorageContainer
     /// <summary>
     /// Deletes a subject from storage. Removes the file and unregisters it from the hierarchy.
     /// The path is resolved from the internal registry - subjects must be registered before deletion.
+    /// A folder is deleted as well, but only an empty one.
     /// </summary>
     /// <param name="subject">The subject to delete.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task DeleteSubjectAsync(IInterceptorSubject subject, CancellationToken cancellationToken);
-    // TODO: Do we need to add path in DeleteSubjectAsync as well for symmetry with AddSubjectAsync? will this help delete? or not necessary?
 }

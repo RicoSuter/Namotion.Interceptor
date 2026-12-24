@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Interceptors;
+using Namotion.Interceptor.Tracking.Derived;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace Namotion.Interceptor.Registry.Abstractions;
@@ -36,6 +37,7 @@ public class RegisteredSubject
 
     /// <summary>
     /// Gets the properties which reference this subject.
+    /// One entry per property that holds the subject, with its first key or position (<c>null</c> for a subject reference).
     /// Thread-safe; reads are lock-free once the snapshot is cached.
     /// </summary>
     public ImmutableArray<SubjectPropertyParent> Parents
@@ -43,6 +45,7 @@ public class RegisteredSubject
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get
         {
+            DerivedGraphDependencies.RecordRead(Subject);
             var snapshot = Volatile.Read(ref _parentsSnapshot);
             return snapshot is not null
                 ? ImmutableCollectionsMarshal.AsImmutableArray(snapshot)
@@ -83,17 +86,35 @@ public class RegisteredSubject
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void InvalidateParentsSnapshot() => Volatile.Write(ref _parentsSnapshot, null);
 
+    /// <summary>The registered properties, replaced as a whole when a property is added. Not recorded.</summary>
+    internal FrozenDictionary<string, RegisteredSubjectProperty> RegisteredProperties => _properties;
+
     /// <summary>
     /// Gets all registered properties.
     /// </summary>
-    public ImmutableArray<RegisteredSubjectProperty> Properties => _properties.Values;
+    public ImmutableArray<RegisteredSubjectProperty> Properties
+    {
+        get
+        {
+            DerivedGraphDependencies.RecordRead(Subject);
+            return _properties.Values;
+        }
+    }
 
     /// <summary>
     /// Gets all attributes that are attached to this property.
     /// </summary>
     public IEnumerable<RegisteredSubjectProperty> GetPropertyAttributes(string propertyName)
     {
-        foreach (var property in _properties.Values)
+        // Recorded when called, not when enumerated: a getter may enumerate the result after it returned.
+        DerivedGraphDependencies.RecordRead(Subject);
+        return GetPropertyAttributes(_properties, propertyName);
+    }
+
+    internal static IEnumerable<RegisteredSubjectProperty> GetPropertyAttributes(
+        FrozenDictionary<string, RegisteredSubjectProperty> properties, string propertyName)
+    {
+        foreach (var property in properties.Values)
         {
             if (property.IsAttribute && property.AttributeMetadata.PropertyName == propertyName)
             {
@@ -110,6 +131,7 @@ public class RegisteredSubject
     /// <returns>The attribute property.</returns>
     public RegisteredSubjectProperty? TryGetPropertyAttribute(string propertyName, string attributeName)
     {
+        DerivedGraphDependencies.RecordRead(Subject);
         foreach (var property in _properties.Values)
         {
             if (property.IsAttribute &&
@@ -130,6 +152,7 @@ public class RegisteredSubject
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public RegisteredSubjectProperty? TryGetProperty(string propertyName)
     {
+        DerivedGraphDependencies.RecordRead(Subject);
         return _properties.GetValueOrDefault(propertyName);
     }
 
@@ -162,82 +185,60 @@ public class RegisteredSubject
         }
     }
 
-    internal void RemoveParent(RegisteredSubjectProperty parent, object? index)
+    // Matched by property alone: a subject has one parent entry per property that holds it.
+    internal void RemoveParent(RegisteredSubjectProperty property)
     {
         lock (_lock)
         {
-            var entry = new SubjectPropertyParent { Property = parent, Index = index };
-            if (_firstParent.Property is not null && _firstParent.Equals(entry))
+            if (_firstParent.Property == property)
             {
                 PromoteFirstParentFromAdditional();
                 return;
             }
 
-            if (_additionalParents is not null)
+            var position = IndexOfAdditionalParent(property);
+            if (position >= 0)
             {
-                var indexInList = _additionalParents.IndexOf(entry);
-                if (indexInList >= 0)
-                {
-                    _additionalParents.RemoveAt(indexInList);
-                    InvalidateParentsSnapshot();
-                }
-            }
-        }
-    }
-
-    internal void RemoveParentsByProperty(RegisteredSubjectProperty parent)
-    {
-        lock (_lock)
-        {
-            var changed = false;
-
-            if (_additionalParents is not null && _additionalParents.Count > 0)
-            {
-                for (var i = _additionalParents.Count - 1; i >= 0; i--)
-                {
-                    if (_additionalParents[i].Property == parent)
-                    {
-                        _additionalParents.RemoveAt(i);
-                        changed = true;
-                    }
-                }
-            }
-
-            if (_firstParent.Property == parent)
-            {
-                PromoteFirstParentFromAdditional();
-                changed = true;
-            }
-
-            if (changed)
-            {
+                _additionalParents!.RemoveAt(position);
                 InvalidateParentsSnapshot();
             }
         }
     }
 
-    internal void UpdateParentIndex(RegisteredSubjectProperty property, object? oldIndex, object? newIndex)
+    internal void UpdateParentIndex(RegisteredSubjectProperty property, object? newIndex)
     {
         lock (_lock)
         {
-            var oldEntry = new SubjectPropertyParent { Property = property, Index = oldIndex };
-            if (_firstParent.Property is not null && _firstParent.Equals(oldEntry))
+            var entry = new SubjectPropertyParent { Property = property, Index = newIndex };
+            if (_firstParent.Property == property)
             {
-                _firstParent = new SubjectPropertyParent { Property = property, Index = newIndex };
+                _firstParent = entry;
                 InvalidateParentsSnapshot();
                 return;
             }
 
-            if (_additionalParents is not null)
+            var position = IndexOfAdditionalParent(property);
+            if (position >= 0)
             {
-                var indexInList = _additionalParents.IndexOf(oldEntry);
-                if (indexInList >= 0)
-                {
-                    _additionalParents[indexInList] = new SubjectPropertyParent { Property = property, Index = newIndex };
-                    InvalidateParentsSnapshot();
-                }
+                _additionalParents![position] = entry;
+                InvalidateParentsSnapshot();
             }
         }
+    }
+
+    // Caller must hold _lock.
+    private int IndexOfAdditionalParent(RegisteredSubjectProperty property)
+    {
+        if (_additionalParents is not null)
+        {
+            for (var i = 0; i < _additionalParents.Count; i++)
+            {
+                if (_additionalParents[i].Property == property)
+                    return i;
+            }
+        }
+
+        return -1;
     }
 
     // Promotes the head (not the tail) of the overflow list so the surviving parents
@@ -264,6 +265,8 @@ public class RegisteredSubject
     /// <param name="setValue">The set method.</param>
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
+    /// <remarks>The getter and setter run without the subject's lock unless the caller already holds it, and a read during the getter's own evaluation gets <c>default</c>. See docs/registry.md, Locking and Cycles.</remarks>
     public RegisteredSubjectProperty AddDerivedProperty<TProperty>(string name, 
         Func<IInterceptorSubject, TProperty?>? getValue,
         Action<IInterceptorSubject, TProperty?>? setValue = null,
@@ -276,13 +279,15 @@ public class RegisteredSubject
     }
 
     /// <summary>
-    /// Adds a dynamic derived property to the subject with tracking of dependencies.
+    /// Adds a dynamic property to the subject.
     /// </summary>
     /// <param name="name">The name of the property.</param>
     /// <param name="getValue">The get method.</param>
     /// <param name="setValue">The set method.</param>
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
+    /// <remarks>Without a <see cref="DerivedAttribute"/>, the delegates run under the subject's lock and must access only the backing data. See docs/registry.md, Locking.</remarks>
     public RegisteredSubjectProperty AddProperty<TProperty>(string name, 
         Func<IInterceptorSubject, TProperty?>? getValue,
         Action<IInterceptorSubject, TProperty?>? setValue = null,
@@ -303,6 +308,8 @@ public class RegisteredSubject
     /// <param name="setValue">The set method.</param>
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
+    /// <remarks>The getter and setter run without the subject's lock unless the caller already holds it, and a read during the getter's own evaluation gets <c>default</c>. See docs/registry.md, Locking and Cycles.</remarks>
     public RegisteredSubjectProperty AddDerivedProperty(string name, 
         Type type,
         Func<IInterceptorSubject, object?>? getValue,
@@ -322,6 +329,8 @@ public class RegisteredSubject
     /// <param name="setValue">The set method.</param>
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
+    /// <remarks>Without a <see cref="DerivedAttribute"/>, the delegates run under the subject's lock and must access only the backing data; with one, they run without it unless the caller already holds it. See docs/registry.md, Locking and Cycles.</remarks>
     public RegisteredSubjectProperty AddProperty(
         string name,
         Type type,
@@ -329,26 +338,71 @@ public class RegisteredSubject
         Action<IInterceptorSubject, object?>? setValue,
         params Attribute[] attributes)
     {
-        Subject.AddProperties(new SubjectPropertyMetadata(
-            name,
-            type,
-            attributes,
-            getValue is not null ? s => ((IInterceptorExecutor)s.Context).GetPropertyValue(name, getValue) : null,
-            setValue is not null ? (s, v) => ((IInterceptorExecutor)s.Context).SetPropertyValue(name, v, getValue?.Invoke(s), setValue) : null,
-            isIntercepted: true,
-            isDynamic: true));
+        // The delegates the read and write terminals call under the subject's lock.
+        var readValue = getValue;
+        var writeValue = setValue;
+        if (attributes.Any(attribute => attribute is DerivedAttribute))
+        {
+            if (getValue is not null)
+            {
+                // A dynamic getter can read itself through other properties, which would otherwise recurse until the stack overflows.
+                var getter = new DerivedGetterReentrancyGuard(name, type, getValue);
+                getValue = getter.GetValue;
+                readValue = subject => DerivedAccessorLockRelease.GetValue(subject, getter);
+            }
 
-        var property = AddPropertyInternal(name, type, attributes);
+            if (setValue is not null)
+            {
+                writeValue = (subject, value) => DerivedAccessorLockRelease.SetValue(subject, value, setValue);
+            }
+        }
 
-        // Fires a null→value transition for lifecycle tracking of subject-valued initial values.
-        // TODO(perf): For derived-with-setter this re-enters RecalculateDerivedProperty (total
-        // 3 getter invocations: AttachProperty + invoke below + recalc), but AttachProperty has
-        // already seeded LastKnownValue. Consider a dedicated lifecycle notification for derived,
-        // or passing currentValue so PropertyValueEqualityCheckHandler short-circuits the write.
-        property.Reference.SetPropertyValueWithInterception(getValue?.Invoke(Subject) ?? null,
-            null, delegate { });
+        // Under the subject's lock, which AddProperties re-enters, so two adds of one name cannot both pass the check.
+        lock (Subject.SyncRoot)
+        {
+            if (Subject.Properties.ContainsKey(name))
+            {
+                throw new ArgumentException($"The subject already has a property named '{name}'.", nameof(name));
+            }
 
-        return property;
+            Subject.AddProperties(new SubjectPropertyMetadata(
+                name,
+                type,
+                attributes,
+                readValue is not null ? s => ((IInterceptorExecutor)s.Context).GetPropertyValue(name, readValue) : null,
+                writeValue is not null ? (s, v) => ((IInterceptorExecutor)s.Context).SetPropertyValue(name, v, getValue?.Invoke(s), writeValue) : null,
+                isIntercepted: true,
+                isDynamic: true));
+        }
+
+        var hasFailed = true;
+        try
+        {
+            var property = AddPropertyInternal(name, type, attributes);
+
+            // Fires a null→value transition for lifecycle tracking of subject-valued initial values.
+            if (property.Reference.Metadata.IsDerived)
+            {
+                // TODO(perf): AttachProperty has already evaluated the getter and seeded LastKnownValue, yet
+                // publishing reads it again, and once more for the change notification when one is consumed.
+                // For derived-with-setter the write also re-enters RecalculateDerivedProperty, another
+                // evaluation. Consider a dedicated lifecycle notification for derived properties.
+                property.Reference.PublishInitialDerivedPropertyValue();
+            }
+            else
+            {
+                property.Reference.SetPropertyValueWithInterception(getValue?.Invoke(Subject), null, delegate { });
+            }
+
+            hasFailed = false;
+            return property;
+        }
+        finally
+        {
+            // Reported once the property is attached: outside the lifecycle lock, this recalculates and publishes
+            // the derived properties that read the registered properties, which can throw.
+            DerivedGraphDependencies.Changed(Subject, hasFailed);
+        }
     }
 
     private RegisteredSubjectProperty AddPropertyInternal(string name, Type type, Attribute[] attributes)
@@ -362,11 +416,6 @@ public class RegisteredSubject
                 .ToFrozenDictionary(p => p.Key, p => p.Value);
 
             _properties = newProperties;
-
-            foreach (var property in newProperties.Values)
-            {
-                property.AttributesCache = null;
-            }
         }
 
         Subject.AttachSubjectProperty(subjectProperty.Reference);

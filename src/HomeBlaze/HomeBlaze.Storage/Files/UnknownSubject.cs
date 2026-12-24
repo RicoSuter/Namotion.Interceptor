@@ -48,7 +48,7 @@ public partial class UnknownSubject : IStorageFile, ITitleProvider, IIconProvide
     [State(Position = 2)]
     public partial string Reason { get; internal set; }
 
-    [State("Size", Position = 3)]
+    [State("Size", Unit = StateUnit.Byte, Position = 3)]
     public partial long FileSize { get; set; }
 
     [State("Modified", Position = 4)]
@@ -69,20 +69,9 @@ public partial class UnknownSubject : IStorageFile, ITitleProvider, IIconProvide
     public Task WriteAsync(Stream content, CancellationToken cancellationToken)
         => Storage.WriteBlobAsync(FullPath, content, cancellationToken);
 
-    public Task OnFileChangedAsync(CancellationToken cancellationToken)
-    {
-        // Refresh metadata
-        try
-        {
-            if (Storage is FluentStorageContainer container)
-            {
-                var fileInfo = new FileInfo(container.GetFileSystemPath(FullPath));
-                FileSize = fileInfo.Length;
-                LastModified = fileInfo.LastWriteTimeUtc;
-            }
-        }
-        catch { /* Ignore metadata errors */ }
-
-        return Task.CompletedTask;
-    }
+    /// <summary>
+    /// Does nothing: the storage sets the size and the modification time, and replaces this subject once its type
+    /// can be created.
+    /// </summary>
+    public Task OnFileChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

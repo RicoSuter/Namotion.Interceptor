@@ -4,11 +4,16 @@ using HomeBlaze.Components.Abstractions.Attributes;
 namespace HomeBlaze.Services.Components;
 
 /// <summary>
-/// Registry for resolving Blazor component types for subjects.
+/// Registry for resolving Blazor component types for subjects. The components are scanned from
+/// <see cref="TypeProvider.Types"/> on first use, and types added later are picked up on the next call.
 /// </summary>
 public class SubjectComponentRegistry
 {
     private readonly TypeProvider _typeProvider;
+    private readonly Lock _rebuildLock = new();
+
+    // Replaced as a whole when the type list changes, so the components and the resolved lookups, negative ones
+    // included, always belong to the same type list.
     private Snapshot? _snapshot;
 
     public SubjectComponentRegistry(TypeProvider typeProvider)
@@ -22,42 +27,7 @@ public class SubjectComponentRegistry
     /// </summary>
     public SubjectComponentRegistration? GetComponent(Type subjectType, SubjectComponentType type, string? name = null)
     {
-        var snapshot = GetSnapshot();
-        return snapshot.ResolvedCache.GetOrAdd((subjectType, type, name),
-            static (key, components) => ResolveComponent(components, key.Item1, key.Item2, key.Item3),
-            snapshot.Components);
-    }
-
-    private static SubjectComponentRegistration? ResolveComponent(
-        Dictionary<(Type SubjectType, SubjectComponentType Type, string? Name), SubjectComponentRegistration> components,
-        Type subjectType,
-        SubjectComponentType type,
-        string? name)
-    {
-        // Try exact match first
-        var exact = components.GetValueOrDefault((subjectType, type, name));
-        if (exact != null)
-            return exact;
-
-        // Try base classes
-        var baseType = subjectType.BaseType;
-        while (baseType != null && baseType != typeof(object))
-        {
-            var baseMatch = components.GetValueOrDefault((baseType, type, name));
-            if (baseMatch != null)
-                return baseMatch;
-            baseType = baseType.BaseType;
-        }
-
-        // Try interfaces (for IConfigurable fallback)
-        foreach (var iface in subjectType.GetInterfaces())
-        {
-            var ifaceMatch = components.GetValueOrDefault((iface, type, name));
-            if (ifaceMatch != null)
-                return ifaceMatch;
-        }
-
-        return null;
+        return GetSnapshot().GetComponent(subjectType, type, name);
     }
 
     /// <summary>
@@ -69,12 +39,24 @@ public class SubjectComponentRegistry
     }
 
     /// <summary>
-    /// Checks if a component is registered for the given subject type and component type.
+    /// Checks whether <see cref="GetComponent"/> resolves a component for the given subject type and component type,
+    /// including the inheritance and interface fallback.
     /// </summary>
-    // TODO: Align HasComponent with GetComponent - currently only checks exact match while GetComponent supports inheritance/interface fallback
     public bool HasComponent(Type subjectType, SubjectComponentType type, string? name = null)
     {
-        return GetSnapshot().Components.ContainsKey((subjectType, type, name));
+        return GetComponent(subjectType, type, name) is not null;
+    }
+
+    /// <summary>
+    /// Gets the component the create or edit dialog shows for a subject type: the Setup component when
+    /// <paramref name="isCreating"/> is true and one is registered, otherwise the Edit component. Returns null when
+    /// there is neither, in which case the dialog shows the generated properties editor.
+    /// </summary>
+    public SubjectComponentRegistration? GetEditorComponent(Type subjectType, bool isCreating)
+    {
+        var snapshot = GetSnapshot();
+        return (isCreating ? snapshot.GetComponent(subjectType, SubjectComponentType.Setup, null) : null) ??
+               snapshot.GetComponent(subjectType, SubjectComponentType.Edit, null);
     }
 
     /// <summary>
@@ -87,15 +69,27 @@ public class SubjectComponentRegistry
 
     private Snapshot GetSnapshot()
     {
-        var types = _typeProvider.Types;
         var snapshot = Volatile.Read(ref _snapshot);
-        if (snapshot is null || !ReferenceEquals(snapshot.Source, types))
-        {
-            snapshot = new Snapshot(types, LoadComponents(types), new());
-            Volatile.Write(ref _snapshot, snapshot);
-        }
+        return snapshot is not null && ReferenceEquals(snapshot.Types, _typeProvider.Types)
+            ? snapshot
+            : Rebuild();
+    }
 
-        return snapshot;
+    private Snapshot Rebuild()
+    {
+        lock (_rebuildLock)
+        {
+            var types = _typeProvider.Types;
+            var snapshot = _snapshot;
+            if (snapshot is not null && ReferenceEquals(snapshot.Types, types))
+            {
+                return snapshot;
+            }
+
+            snapshot = new Snapshot(types, LoadComponents(types));
+            Volatile.Write(ref _snapshot, snapshot);
+            return snapshot;
+        }
     }
 
     private static Dictionary<(Type SubjectType, SubjectComponentType Type, string? Name), SubjectComponentRegistration> LoadComponents(
@@ -116,14 +110,50 @@ public class SubjectComponentRegistry
     }
 
     private sealed class Snapshot(
-        IReadOnlyCollection<Type> source,
-        Dictionary<(Type SubjectType, SubjectComponentType Type, string? Name), SubjectComponentRegistration> components,
-        ConcurrentDictionary<(Type, SubjectComponentType, string?), SubjectComponentRegistration?> resolvedCache)
+        IReadOnlyCollection<Type> types,
+        Dictionary<(Type SubjectType, SubjectComponentType Type, string? Name), SubjectComponentRegistration> components)
     {
-        public IReadOnlyCollection<Type> Source => source;
+        private readonly ConcurrentDictionary<(Type, SubjectComponentType, string?), SubjectComponentRegistration?> _resolvedCache = new();
 
-        public Dictionary<(Type SubjectType, SubjectComponentType Type, string? Name), SubjectComponentRegistration> Components => components;
+        public IReadOnlyCollection<Type> Types { get; } = types;
 
-        public ConcurrentDictionary<(Type, SubjectComponentType, string?), SubjectComponentRegistration?> ResolvedCache => resolvedCache;
+        // Never written after construction, so concurrent readers need no lock.
+        public Dictionary<(Type SubjectType, SubjectComponentType Type, string? Name), SubjectComponentRegistration> Components { get; } = components;
+
+        public SubjectComponentRegistration? GetComponent(Type subjectType, SubjectComponentType type, string? name)
+        {
+            return _resolvedCache.GetOrAdd(
+                (subjectType, type, name),
+                static (key, snapshot) => snapshot.ResolveComponent(key.Item1, key.Item2, key.Item3),
+                this);
+        }
+
+        private SubjectComponentRegistration? ResolveComponent(Type subjectType, SubjectComponentType type, string? name)
+        {
+            // Try exact match first
+            var exact = Components.GetValueOrDefault((subjectType, type, name));
+            if (exact != null)
+                return exact;
+
+            // Try base classes
+            var baseType = subjectType.BaseType;
+            while (baseType != null && baseType != typeof(object))
+            {
+                var baseMatch = Components.GetValueOrDefault((baseType, type, name));
+                if (baseMatch != null)
+                    return baseMatch;
+                baseType = baseType.BaseType;
+            }
+
+            // Try interfaces (for IConfigurable fallback)
+            foreach (var iface in subjectType.GetInterfaces())
+            {
+                var ifaceMatch = Components.GetValueOrDefault((iface, type, name));
+                if (ifaceMatch != null)
+                    return ifaceMatch;
+            }
+
+            return null;
+        }
     }
 }

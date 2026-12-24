@@ -1,94 +1,221 @@
-using System.Collections.Concurrent;
-using System.Reactive.Concurrency;
-using HomeBlaze.Components.Tests.Models;
 using HomeBlaze.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Change;
-using Namotion.Interceptor.Tracking.Lifecycle;
-using Namotion.Interceptor.Tracking.Recorder;
+using Namotion.Interceptor.Tracking.Parent;
 using Xunit;
 
 namespace HomeBlaze.Components.Tests;
 
 public class WidgetTests
 {
+    private readonly IInterceptorSubjectContext _context = InterceptorSubjectContext
+        .Create()
+        .WithFullPropertyTracking()
+        .WithRegistry()
+        .WithParents()
+        .WithLifecycle();
+
+    private static Widget CreateWidget() => new(new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null));
+
     [Fact]
-    public void WhenWidgetIsReadForRendering_ThenOnlyItsResolvedSubjectIsRecorded()
+    public void WhenSubjectIsTheWidgetItself_ThenItIsSelfOrAncestor()
     {
         // Arrange
-        var (_, widget, motor, _) = CreateGraph();
+        var widget = CreateWidget();
+        _ = new Card(_context) { Content = widget };
 
         // Act
-        var recordedProperties = new ConcurrentDictionary<PropertyReference, bool>();
-        IInterceptorSubject? resolvedSubject;
-        using (ReadPropertyRecorder.Start(recordedProperties))
+        var result = widget.IsSelfOrAncestor(widget);
+
+        // Assert
+        Assert.True(result);
+    }
+
+    [Fact]
+    public void WhenSubjectContainsTheWidgetAtAnyDepth_ThenItIsSelfOrAncestor()
+    {
+        // Arrange
+        var widget = CreateWidget();
+        var inner = new Card(_context) { Footer = widget };
+        var outer = new Card(_context) { Content = inner };
+
+        // Act
+        var innerResult = widget.IsSelfOrAncestor(inner);
+        var outerResult = widget.IsSelfOrAncestor(outer);
+
+        // Assert
+        Assert.True(innerResult);
+        Assert.True(outerResult);
+    }
+
+    [Fact]
+    public void WhenSubjectDoesNotContainTheWidget_ThenItIsNotSelfOrAncestor()
+    {
+        // Arrange
+        var widget = CreateWidget();
+        var sibling = new Card(_context);
+        var outer = new Card(_context)
         {
-            resolvedSubject = widget.GetLastResolvedSubject();
-        }
-
-        // Assert
-        Assert.Same(motor, resolvedSubject);
-        Assert.Equal([new PropertyReference(widget, nameof(Widget.ResolvedSubject))], recordedProperties.Keys);
-    }
-
-    [Fact]
-    public void WhenSubjectAtPathIsReplaced_ThenRenderingReadsTheNewSubject()
-    {
-        // Arrange
-        var (devices, widget, _, _) = CreateGraph();
-        var changes = new ConcurrentQueue<SubjectPropertyChange>();
-        using var subscription = ((IInterceptorSubject)widget).Context
-            .GetPropertyChangeObservable(ImmediateScheduler.Instance)
-            .Subscribe(changes.Enqueue);
-
-        // Act
-        var replacement = new TestDevice { Name = "Replacement" };
-        devices.Children = new Dictionary<string, IInterceptorSubject> { ["Motor1"] = replacement };
-
-        // Assert
-        Assert.Same(replacement, widget.GetLastResolvedSubject());
-        Assert.Contains(changes, change =>
-            change.Property == new PropertyReference(widget, nameof(Widget.ResolvedSubject)) &&
-            ReferenceEquals(change.GetNewValue<IInterceptorSubject?>(), replacement));
-    }
-
-    [Fact]
-    public void WhenWidgetIsNotAttached_ThenRenderingResolvesThePath()
-    {
-        // Arrange
-        var (_, _, motor, resolver) = CreateGraph();
-        var widget = new Widget(resolver) { Path = "/Devices/Motor1" };
-
-        // Act
-        var resolvedSubject = widget.GetLastResolvedSubject();
-
-        // Assert
-        Assert.Same(motor, resolvedSubject);
-    }
-
-    private static (TestFolder Devices, Widget Widget, TestDevice Motor, SubjectPathResolver Resolver) CreateGraph()
-    {
-        TestFolder? root = null;
-        var resolver = new SubjectPathResolver(() => root);
-        var context = InterceptorSubjectContext
-            .Create()
-            .WithFullPropertyTracking()
-            .WithReadPropertyRecorder()
-            .WithRegistry()
-            .WithService<ILifecycleHandler>(() => resolver, handler => handler == resolver);
-
-        root = new TestFolder(context);
-        var motor = new TestDevice { Name = "Motor" };
-        var devices = new TestFolder { Children = new Dictionary<string, IInterceptorSubject> { ["Motor1"] = motor } };
-        var widget = new Widget(resolver) { Path = "/Devices/Motor1" };
-        root.Children = new Dictionary<string, IInterceptorSubject>
-        {
-            ["Devices"] = devices,
-            ["Dashboard"] = widget
+            Content = new Card(_context) { Content = widget },
+            Footer = sibling
         };
 
-        return (devices, widget, motor, resolver);
+        // Act
+        var result = widget.IsSelfOrAncestor(sibling);
+
+        // Assert
+        Assert.False(result);
+        Assert.True(widget.IsSelfOrAncestor(outer));
+    }
+
+    [Fact]
+    public void WhenAnAncestorHasSeveralParents_ThenEveryBranchIsSearched()
+    {
+        // Arrange
+        var widget = CreateWidget();
+        var shared = new Card(_context) { Content = widget };
+        var first = new Card(_context) { Content = shared };
+        var second = new Card(_context) { Footer = shared };
+        var root = new Card(_context) { Content = second };
+        var unrelated = new Card(_context);
+
+        // Act
+        var firstResult = widget.IsSelfOrAncestor(first);
+        var secondResult = widget.IsSelfOrAncestor(second);
+        var rootResult = widget.IsSelfOrAncestor(root);
+        var unrelatedResult = widget.IsSelfOrAncestor(unrelated);
+
+        // Assert
+        Assert.True(firstResult);
+        Assert.True(secondResult);
+        Assert.True(rootResult);
+        Assert.False(unrelatedResult);
+    }
+
+    [Fact]
+    public void WhenParentsFormACycle_ThenTheSearchEnds()
+    {
+        // Arrange
+        var widget = CreateWidget();
+        var first = new Card(_context) { Content = widget };
+        var second = new Card(_context) { Content = first };
+        first.Footer = second;
+        var unrelated = new Card(_context);
+
+        // Act
+        var result = widget.IsSelfOrAncestor(unrelated);
+
+        // Assert
+        Assert.False(result);
+        Assert.True(widget.IsSelfOrAncestor(second));
+    }
+
+    [Fact]
+    public void WhenTwoWidgetsShowTheCardOfEachOther_ThenNeitherCardContainsTheOtherWidget()
+    {
+        // Arrange
+        var first = new Card(_context);
+        var second = new Card(_context);
+        var root = new Card(_context) { Content = first, Footer = second };
+        var resolver = new SubjectPathResolver(_context, () => root);
+        var firstWidget = new Widget(resolver);
+        var secondWidget = new Widget(resolver);
+        first.Content = firstWidget;
+        second.Content = secondWidget;
+
+        // Set inside the graph, so that both references are calculated again and published as changes.
+        firstWidget.Path = "/Footer";
+        secondWidget.Path = "/Content";
+
+        // Act
+        var otherCardResult = firstWidget.IsSelfOrAncestor(second);
+        var otherWidgetResult = firstWidget.IsSelfOrAncestor(secondWidget);
+        var ownCardResult = firstWidget.IsSelfOrAncestor(first);
+        var rootResult = firstWidget.IsSelfOrAncestor(root);
+
+        // Assert: showing a subject does not make a widget its parent, so the cycle of the two references
+        // is not in the parents and is left to the component that renders them.
+        Assert.Same(second, firstWidget.ResolvedSubject);
+        Assert.Same(first, secondWidget.ResolvedSubject);
+        Assert.DoesNotContain(first.GetParents(), parent => parent.Property.Subject is Widget);
+        Assert.DoesNotContain(second.GetParents(), parent => parent.Property.Subject is Widget);
+        Assert.False(otherCardResult);
+        Assert.False(otherWidgetResult);
+        Assert.True(ownCardResult);
+        Assert.True(rootResult);
+    }
+
+    [Fact]
+    public void WhenWidgetHasNoParent_ThenOnlyTheWidgetItselfIsSelfOrAncestor()
+    {
+        // Arrange
+        var widget = CreateWidget();
+        var card = new Card(_context);
+
+        // Act
+        var cardResult = widget.IsSelfOrAncestor(card);
+        var selfResult = widget.IsSelfOrAncestor(widget);
+
+        // Assert
+        Assert.False(cardResult);
+        Assert.True(selfResult);
+    }
+
+    [Fact]
+    public void WhenAnotherPathThanTheSavedOneIsResolved_ThenTheSavedPathIsKept()
+    {
+        // Arrange
+        var first = new Card(_context);
+        var second = new Card(_context);
+        var root = new Card(_context) { Content = first, Footer = second };
+        var widget = new Widget(new SubjectPathResolver(_context, () => root));
+        first.Content = widget;
+        widget.Path = "/Footer";
+
+        // Act
+        var resolved = widget.ResolveSubject("/Content");
+
+        // Assert
+        Assert.Same(first, resolved);
+        Assert.Equal("/Footer", widget.Path);
+        Assert.Same(second, widget.ResolvedSubject);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("/Missing")]
+    [InlineData("/Missing/Content")]
+    public void WhenPathIsEmptyOrLeadsToNothing_ThenNoSubjectIsResolved(string path)
+    {
+        // Arrange
+        var root = new Card(_context) { Content = new Card(_context) };
+        var widget = new Widget(new SubjectPathResolver(_context, () => root));
+        root.Footer = widget;
+
+        // Act
+        var resolved = widget.ResolveSubject(path);
+
+        // Assert
+        Assert.Null(resolved);
+    }
+
+    [Fact]
+    public void WhenWidgetIsNotInTheGraph_ThenOnlyAnAbsolutePathIsResolved()
+    {
+        // Arrange
+        var content = new Card(_context);
+        var root = new Card(_context) { Content = content };
+        var widget = new Widget(new SubjectPathResolver(_context, () => root));
+
+        // Act
+        var absolute = widget.ResolveSubject("/Content");
+        var parent = widget.ResolveSubject("..");
+        var relative = widget.ResolveSubject("Content");
+
+        // Assert
+        Assert.Same(content, absolute);
+        Assert.Null(parent);
+        Assert.Null(relative);
     }
 }

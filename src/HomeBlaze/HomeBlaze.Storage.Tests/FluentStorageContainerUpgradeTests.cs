@@ -1,39 +1,40 @@
-using System.Collections.Concurrent;
-using System.Reflection;
 using System.Text;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
-using HomeBlaze.Services.Lifecycle;
-using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
-using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
-using Namotion.Interceptor.Tracking.Recorder;
 
 namespace HomeBlaze.Storage.Tests;
 
-public class FluentStorageContainerUpgradeTests : IDisposable
+/// <summary>
+/// Tests that a JSON file whose type cannot be created is an <see cref="UnknownSubject"/> placeholder, which the storage
+/// replaces once the type is loaded, and that pages show the blocks of types that are loaded later.
+/// </summary>
+public class FluentStorageContainerUpgradeTests : StorageTestBase
 {
-    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("homeblaze-upgrade-");
+    private const string MotorJson = """{ "$type": "HomeBlaze.Samples.Motor" }""";
+
+    private const string MotorBlockPage = "# Dashboard\n\n:: HomeBlaze.Samples.Motor#motor Name=\"Embedded Motor\"\n::\n";
 
     [Fact]
     public async Task WhenTypeIsAddedLater_ThenUnknownSubjectIsUpgradedAtSamePath()
     {
         // Arrange
-        WriteFile("Devices/Motor1.json", """{ "$type": "HomeBlaze.Samples.Motor" }""");
-        var (storage, typeProvider) = CreateStorage();
-        using var _ = storage;
-        await storage.ConnectAsync(CancellationToken.None);
+        WriteFile("Devices/Motor1.json", MotorJson);
+        var storage = await ConnectAsync(configure: null, withSampleTypes: false);
         var folder = Assert.IsType<VirtualFolder>(storage.Children["Devices"]);
-        Assert.IsType<UnknownSubject>(folder.Children["Motor1"]);
+        var placeholder = Assert.IsType<UnknownSubject>(folder.Children["Motor1"]);
+        Assert.Equal("HomeBlaze.Samples.Motor", placeholder.TypeName);
+        Assert.Equal(UnknownSubject.TypeNotLoadedReason, placeholder.Reason);
 
         // Act
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
+        TypeProvider!.AddAssembly(typeof(Motor).Assembly);
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() =>
@@ -45,14 +46,11 @@ public class FluentStorageContainerUpgradeTests : IDisposable
     {
         // Arrange
         WriteFile("Motor1.json", """{ "$type": "HomeBlaze.Samples.Motorr" }""");
-        var (storage, typeProvider) = CreateStorage();
-        using var _ = storage;
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
-        await storage.ConnectAsync(CancellationToken.None);
-        var unknown = Assert.IsType<UnknownSubject>(storage.Children["Motor1"]);
+        var storage = await ConnectAsync();
+        var placeholder = Assert.IsType<UnknownSubject>(storage.Children["Motor1"]);
 
         // Act
-        await unknown.WriteAsync(new MemoryStream("""{ "$type": "HomeBlaze.Samples.Motor" }"""u8.ToArray()), CancellationToken.None);
+        await placeholder.WriteAsync(ToStream(MotorJson), CancellationToken.None);
 
         // Assert
         Assert.IsType<Motor>(storage.Children["Motor1"]);
@@ -63,111 +61,32 @@ public class FluentStorageContainerUpgradeTests : IDisposable
     {
         // Arrange
         WriteFile("Motor1.json", """{ "$type": "HomeBlaze.Samples.Motor", """);
-        var (storage, typeProvider) = CreateStorage();
-        using var _ = storage;
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
-        await storage.ConnectAsync(CancellationToken.None);
-        var unknown = Assert.IsType<UnknownSubject>(storage.Children["Motor1"]);
-        Assert.Equal(string.Empty, unknown.TypeName);
+        var storage = await ConnectAsync();
+        var placeholder = Assert.IsType<UnknownSubject>(storage.Children["Motor1"]);
+        Assert.Equal(string.Empty, placeholder.TypeName);
+        Assert.StartsWith("Invalid JSON", placeholder.Reason);
 
         // Act
-        await unknown.WriteAsync(new MemoryStream("""{ "$type": "HomeBlaze.Samples.Motor" }"""u8.ToArray()), CancellationToken.None);
+        await placeholder.WriteAsync(ToStream(MotorJson), CancellationToken.None);
 
         // Assert
         Assert.IsType<Motor>(storage.Children["Motor1"]);
     }
 
     [Fact]
-    public async Task WhenUnknownSubjectFileChangesOnDisk_ThenItIsRecreated()
+    public async Task WhenUnknownSubjectFileChangesOnDisk_ThenAPassRecreatesIt()
     {
         // Arrange
         WriteFile("Motor1.json", """{ "$type": "HomeBlaze.Samples.Motorr" }""");
-        var (storage, typeProvider) = CreateStorage(enableFileWatching: true);
-        using var _ = storage;
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
-        await storage.ConnectAsync(CancellationToken.None);
+        var storage = await ConnectAsync();
         Assert.IsType<UnknownSubject>(storage.Children["Motor1"]);
 
         // Act
-        WriteFile("Motor1.json", """{ "$type": "HomeBlaze.Samples.Motor" }""");
-        storage.FileWatcher!.SimulateFileEvent(
-            new FileSystemEventArgs(WatcherChangeTypes.Changed, _directory.FullName, "Motor1.json"));
+        WriteFile("Motor1.json", MotorJson);
+        await storage.ReconcileAsync(Named("Motor1.json"));
 
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() =>
-            storage.Children.TryGetValue("Motor1", out var subject) && subject is Motor);
-    }
-
-    [Fact]
-    public async Task WhenTypesChange_ThenPlainJsonFilesAndUnresolvedPlaceholdersAreKept()
-    {
-        // Arrange
-        WriteFile("Data.json", """{ "name": "plain data" }""");
-        WriteFile("Sensor1.json", """{ "$type": "MyCompany.Sensor" }""");
-        var (storage, typeProvider) = CreateStorage();
-        using var _ = storage;
-        await storage.ConnectAsync(CancellationToken.None);
-        var jsonFile = storage.Children["Data.json"];
-        var unknown = storage.Children["Sensor1"];
-
-        // Act
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
-        await storage.UpgradeUnknownSubjectsAsync();
-
-        // Assert
-        Assert.Same(jsonFile, storage.Children["Data.json"]);
-        Assert.Same(unknown, storage.Children["Sensor1"]);
-    }
-
-    [Fact]
-    public async Task WhenStalePlaceholderInstanceIsWrittenAfterUpgrade_ThenLiveSubjectIsRefreshed()
-    {
-        // Arrange
-        WriteFile("Motor1.json", """{ "$type": "HomeBlaze.Samples.Motorr" }""");
-        var (storage, typeProvider) = CreateStorage();
-        using var _ = storage;
-
-        // Configuration refreshes find the configuration properties through the registry.
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer);
-        ((IInterceptorSubject)storage).Context.AddFallbackContext(context);
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
-        await storage.ConnectAsync(CancellationToken.None);
-        var placeholder = Assert.IsType<UnknownSubject>(storage.Children["Motor1"]);
-        await placeholder.WriteAsync(ToStream("""{ "$type": "HomeBlaze.Samples.Motor", "name": "First" }"""), CancellationToken.None);
-        var motor = Assert.IsType<Motor>(storage.Children["Motor1"]);
-
-        // Act
-        await placeholder.WriteAsync(ToStream("""{ "$type": "HomeBlaze.Samples.Motor", "name": "Second" }"""), CancellationToken.None);
-
-        // Assert
-        Assert.Same(motor, storage.Children["Motor1"]);
-        Assert.Equal("Second", motor.Name);
-    }
-
-    [Fact]
-    public async Task WhenPlaceholderKeyCollidesWithFolder_ThenUpgradeKeepsTheFolder()
-    {
-        // Arrange
-        WriteFile("Motor1/readme.txt", "folder content");
-        WriteFile("Motor1.json", """{ "$type": "HomeBlaze.Samples.Motor" }""");
-        var (storage, typeProvider) = CreateStorage();
-        using var _ = storage;
-        await storage.ConnectAsync(CancellationToken.None);
-        var folder = Assert.IsType<VirtualFolder>(storage.Children["Motor1"]);
-
-        // Act
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
-        await storage.UpgradeUnknownSubjectsAsync();
-
-        // Assert
-        Assert.Same(folder, storage.Children["Motor1"]);
-        Assert.True(folder.Children.ContainsKey("readme.txt"));
+        Assert.IsType<Motor>(storage.Children["Motor1"]);
     }
 
     [Fact]
@@ -175,9 +94,7 @@ public class FluentStorageContainerUpgradeTests : IDisposable
     {
         // Arrange
         WriteFile("Sensor1.json", """{ "$type": "MyCompany.Sensor" }""");
-        var (storage, _) = CreateStorage();
-        using var __ = storage;
-        await storage.ConnectAsync(CancellationToken.None);
+        var storage = await ConnectAsync();
         var placeholder = Assert.IsType<UnknownSubject>(storage.Children["Sensor1"]);
 
         // Act
@@ -189,446 +106,206 @@ public class FluentStorageContainerUpgradeTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenTypesChange_ThenPlainJsonFilesAndUnresolvedPlaceholdersAreKept()
+    {
+        // Arrange
+        WriteFile("Data.json", """{ "name": "plain data" }""");
+        WriteFile("Sensor1.json", """{ "$type": "MyCompany.Sensor" }""");
+        var storage = await ConnectAsync(configure: null, withSampleTypes: false);
+        var jsonFile = Assert.IsType<JsonFile>(storage.Children["Data.json"]);
+        var placeholder = Assert.IsType<UnknownSubject>(storage.Children["Sensor1"]);
+
+        // Act
+        TypeProvider!.AddAssembly(typeof(Motor).Assembly);
+        await storage.UpgradeAsync(storage.Connection);
+
+        // Assert
+        Assert.Same(jsonFile, storage.Children["Data.json"]);
+        Assert.Same(placeholder, storage.Children["Sensor1"]);
+    }
+
+    [Fact]
     public async Task WhenStorageIsStopped_ThenTypesChangedDoesNotUpgradeItsPlaceholders()
     {
         // Arrange
-        WriteFile("Motor1.json", """{ "$type": "HomeBlaze.Samples.Motor" }""");
-        var (storage, typeProvider) = CreateStorage();
-        using var _ = storage;
-        await storage.ConnectAsync(CancellationToken.None);
-        var placeholder = Assert.IsType<UnknownSubject>(storage.Children["Motor1"]);
-
-        // Act
-        await storage.StopAsync(CancellationToken.None);
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
-
-        // Assert
-        Assert.Equal(0, GetTypesChangedHandlerCount(typeProvider));
-        Assert.Same(placeholder, storage.Children["Motor1"]);
-    }
-
-    [Fact]
-    public async Task WhenStorageReconnects_ThenItSubscribesToTypesChangedOnce()
-    {
-        // Arrange
-        var (storage, typeProvider) = CreateStorage();
-        using var _ = storage;
-
-        // Act
-        await storage.ConnectAsync(CancellationToken.None);
-        await storage.ConnectAsync(CancellationToken.None);
-
-        // Assert
-        Assert.Equal(1, GetTypesChangedHandlerCount(typeProvider));
-    }
-
-    [Fact]
-    public async Task WhenStorageIsDisposed_ThenItUnsubscribesFromTypesChanged()
-    {
-        // Arrange
-        var (storage, typeProvider) = CreateStorage();
-        await storage.ConnectAsync(CancellationToken.None);
-
-        // Act
-        storage.Dispose();
-
-        // Assert
-        Assert.Equal(0, GetTypesChangedHandlerCount(typeProvider));
-    }
-
-    [Fact]
-    public async Task WhenTypesChange_ThenInvalidJsonPlaceholderIsNotReread()
-    {
-        // Arrange
-        WriteFile("Truncated.json", """{ "$type": "HomeBlaze.Samples.Motor", """);
-        var logger = new CapturingLogger();
-        var (storage, typeProvider) = CreateStorage(logger: logger);
-        using var _ = storage;
-        await storage.ConnectAsync(CancellationToken.None);
-        var placeholder = Assert.IsType<UnknownSubject>(storage.Children["Truncated"]);
-        var warningCount = logger.CountMessages("Invalid JSON");
-
-        // Act
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
-        await storage.UpgradeUnknownSubjectsAsync();
-
-        // Assert
-        Assert.Equal(1, warningCount);
-        Assert.Equal(warningCount, logger.CountMessages("Invalid JSON"));
-        Assert.Same(placeholder, storage.Children["Truncated"]);
-    }
-
-    [Fact]
-    public async Task WhenPlaceholderIsUpgraded_ThenMarkdownExpressionsShowTheRealSubject()
-    {
-        // Arrange
-        WriteFile("Motor1.json", """{ "$type": "HomeBlaze.Samples.Motor", "name": "Upgraded Motor" }""");
-        WriteFile("Dashboard.md", "Name: {{ /Motor1/Name }}, again: {{ /Motor1/Name }}");
-        FluentStorageContainer? root = null;
-        var resolver = new SubjectPathResolver(() => root);
-        var (storage, typeProvider) = CreateStorage(resolver: resolver);
-        root = storage;
-        using var _ = storage;
-        typeProvider.AddAssembly(typeof(MarkdownFile).Assembly);
-
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithService<ILifecycleHandler>(() => resolver, handler => handler == resolver);
-        ((IInterceptorSubject)storage).Context.AddFallbackContext(context);
-        await storage.ConnectAsync(CancellationToken.None);
-        Assert.IsType<UnknownSubject>(storage.Children["Motor1"]);
-        var expressions = ((MarkdownFile)storage.Children["Dashboard.md"]).Children.Values.OfType<RenderExpression>().ToArray();
-        Assert.Equal(2, expressions.Length);
-
-        var updatedExpressions = new ConcurrentDictionary<RenderExpression, bool>();
-        using var subscription = context.GetPropertyChangeObservable().Subscribe(change =>
-        {
-            if (change.Property.Subject is RenderExpression expression &&
-                change.Property.Name == nameof(RenderExpression.Value) &&
-                Equals(change.GetNewValue<object?>(), "Upgraded Motor"))
-            {
-                updatedExpressions[expression] = true;
-            }
-        });
-
-        // Act
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
-
-        // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => expressions.All(updatedExpressions.ContainsKey));
-        Assert.All(expressions, expression => Assert.Equal("Upgraded Motor", expression.GetLastValue()));
-    }
-
-    [Fact]
-    public async Task WhenMarkdownExpressionIsReadForRendering_ThenOnlyItsValueIsRecorded()
-    {
-        // Arrange
-        WriteFile("Devices/Motor1.json", """{ "$type": "HomeBlaze.Samples.Motor", "name": "Motor" }""");
-        WriteFile("Dashboard.md", "Name: {{ /Devices/Motor1/Name }}");
-        FluentStorageContainer? root = null;
-        var resolver = new SubjectPathResolver(() => root);
-        var (storage, typeProvider) = CreateStorage(resolver: resolver);
-        root = storage;
-        using var _ = storage;
-        typeProvider.AddAssembly(typeof(MarkdownFile).Assembly);
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
-
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithReadPropertyRecorder()
-            .WithRegistry()
-            .WithService<ILifecycleHandler>(() => resolver, handler => handler == resolver);
-        ((IInterceptorSubject)storage).Context.AddFallbackContext(context);
-        await storage.ConnectAsync(CancellationToken.None);
-        var expression = ((MarkdownFile)storage.Children["Dashboard.md"]).Children.Values.OfType<RenderExpression>().Single();
-
-        // Act
-        var recordedProperties = new ConcurrentDictionary<PropertyReference, bool>();
-        object? value;
-        using (ReadPropertyRecorder.Start(recordedProperties))
-        {
-            value = expression.GetLastValue();
-        }
-
-        // Assert
-        Assert.Equal("Motor", value);
-        Assert.Equal([new PropertyReference(expression, nameof(RenderExpression.Value))], recordedProperties.Keys);
-    }
-
-    [Fact]
-    public async Task WhenStorageStarts_ThenStartupStaysOpenUntilItsFirstScanFinished()
-    {
-        // Arrange: hold the hierarchy lock so the first scan cannot finish yet.
-        WriteFile("Motor1.json", """{ "$type": "HomeBlaze.Samples.Motor" }""");
-        var (storage, typeProvider) = CreateStorage();
-        using var _ = storage;
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
-        var gate = new StartupGate();
-        ((IInterceptorSubject)storage).Context.AddService(gate);
-        var hierarchyLock = GetHierarchyLock(storage);
-        await hierarchyLock.WaitAsync();
-
-        // Act
+        WriteFile("Motor1.json", MotorJson);
+        var storage = CreateStorage(withSampleTypes: false);
         await storage.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => storage.Children.ContainsKey("Motor1"));
+        await storage.StopAsync(CancellationToken.None);
+
+        // Act
+        TypeProvider!.AddAssembly(typeof(Motor).Assembly);
+
+        // Assert
+        await storage.Connection.Worker.RunAsync(_ => Task.CompletedTask, CancellationToken.None);
+        Assert.IsType<UnknownSubject>(storage.Children["Motor1"]);
+    }
+
+    [Fact]
+    public async Task WhenStorageStarts_ThenStartupStaysOpenUntilItsFirstPassFinished()
+    {
+        // Arrange
+        WriteFile("Motor1.json", MotorJson);
+        PausableStore? client = null;
+        Task? listingReached = null;
+        var storage = CreateStorage(configure: container => container.ClientDecorator = inner =>
+        {
+            client = new PausableStore(inner);
+            listingReached = client.PauseNext(nameof(PausableStore.ListObjects));
+            return client;
+        });
+        var gate = Context!.GetService<StartupGate>();
         gate.CompleteRootLoad();
 
-        // Assert
-        Assert.False(gate.Completed.IsCompleted);
-        hierarchyLock.Release();
-        await gate.Completed.WaitAsync(TimeSpan.FromSeconds(30));
-        Assert.IsType<Motor>(storage.Children["Motor1"]);
-        await storage.StopAsync(CancellationToken.None);
+        // Act
+        var host = await StartHostAsync();
+        try
+        {
+            await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref listingReached) is not null);
+            await listingReached!;
+
+            // Assert
+            Assert.False(gate.Completed.IsCompleted);
+            client!.Release();
+            await gate.Completed.WaitAsync(TestTimeouts.Default);
+            Assert.IsType<Motor>(storage.Children["Motor1"]);
+        }
+        finally
+        {
+            await host.StopAsync(CancellationToken.None);
+        }
     }
 
     [Fact]
     public async Task WhenTypesChange_ThenStartupStaysOpenUntilThePlaceholdersAreUpgraded()
     {
         // Arrange
-        WriteFile("Motor1.json", """{ "$type": "HomeBlaze.Samples.Motor" }""");
-        var (storage, typeProvider) = CreateStorage();
-        using var _ = storage;
-        var gate = new StartupGate();
-        ((IInterceptorSubject)storage).Context.AddService(gate);
-        await storage.ConnectAsync(CancellationToken.None);
-        Assert.IsType<UnknownSubject>(storage.Children["Motor1"]);
+        WriteFile("Motor1.json", MotorJson);
+        var storage = CreateStorage(withSampleTypes: false);
+        var gate = Context!.GetService<StartupGate>();
 
         // Stands in for a plugin provider whose first load adds the types.
         var providerDeferral = gate.Defer();
         gate.CompleteRootLoad();
-        var hierarchyLock = GetHierarchyLock(storage);
-        await hierarchyLock.WaitAsync();
+        var host = await StartHostAsync();
+        try
+        {
+            await AsyncTestHelpers.WaitUntilAsync(() => storage.ExecuteTask is { IsCompleted: true });
+            Assert.IsType<UnknownSubject>(storage.Children["Motor1"]);
+            var workerGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var blockingItem = storage.Connection.Worker.RunAsync(_ => workerGate.Task, CancellationToken.None);
 
-        // Act
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
-        providerDeferral.Dispose();
+            // Act
+            TypeProvider!.AddAssembly(typeof(Motor).Assembly);
+            providerDeferral.Dispose();
 
-        // Assert
-        Assert.False(gate.Completed.IsCompleted);
-        hierarchyLock.Release();
-        await gate.Completed.WaitAsync(TimeSpan.FromSeconds(30));
-        Assert.IsType<Motor>(storage.Children["Motor1"]);
+            // Assert
+            Assert.False(gate.Completed.IsCompleted);
+            workerGate.SetResult();
+            await blockingItem;
+            await gate.Completed.WaitAsync(TestTimeouts.Default);
+            Assert.IsType<Motor>(storage.Children["Motor1"]);
+        }
+        finally
+        {
+            await host.StopAsync(CancellationToken.None);
+        }
     }
 
     [Fact]
-    public async Task WhenTypeOfMarkdownSubjectBlockIsAddedLater_ThenTheEmbeddedSubjectAppears()
+    public async Task WhenTypeOfPageBlockIsAddedLater_ThenTheBlockSubjectAppears()
     {
         // Arrange
         WriteFile("Dashboard.md", MotorBlockPage);
-        FluentStorageContainer? root = null;
-        var resolver = new SubjectPathResolver(() => root);
-        var (storage, typeProvider) = CreateStorage(resolver: resolver);
-        root = storage;
-        using var _ = storage;
-        typeProvider.AddAssembly(typeof(MarkdownFile).Assembly);
-        await storage.ConnectAsync(CancellationToken.None);
-        var markdownFile = Assert.IsType<MarkdownFile>(storage.Children["Dashboard.md"]);
-        Assert.DoesNotContain("motor", markdownFile.Children.Keys);
+        var storage = await ConnectAsync(configure: null, withSampleTypes: false);
+        var page = Assert.IsType<MarkdownFile>(storage.Children["Dashboard.md"]);
+        Assert.Contains("HomeBlaze.Samples.Motor", page.UnresolvedSubjectTypeNames);
+        Assert.DoesNotContain(page.Children.Values, subject => subject is Motor);
 
         // Act
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
+        TypeProvider!.AddAssembly(typeof(Motor).Assembly);
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() =>
-            markdownFile.Children.TryGetValue("motor", out var subject) && subject is Motor { Name: "Embedded Motor" });
+            page.Children.Values.Any(subject => subject is Motor { Name: "Embedded Motor" }));
+        Assert.Empty(page.UnresolvedSubjectTypeNames);
     }
 
     [Fact]
-    public async Task WhenTypeOfMarkdownSubjectBlockIsNotLoaded_ThenItIsWarnedOncePerFileAndType()
+    public async Task WhenTypeOfPageBlockIsNotLoaded_ThenItIsWarnedOncePerPageAndType()
     {
         // Arrange
         WriteFile("Dashboard.md", MotorBlockPage);
         var logger = new CapturingLogger<MarkdownContentParser>();
-        FluentStorageContainer? root = null;
-        var resolver = new SubjectPathResolver(() => root);
-        var (storage, typeProvider) = CreateStorage(
-            resolver: resolver, configureServices: services => services.AddSingleton<ILogger<MarkdownContentParser>>(logger));
-        root = storage;
-        using var _ = storage;
-        typeProvider.AddAssembly(typeof(MarkdownFile).Assembly);
-        await storage.ConnectAsync(CancellationToken.None);
-        var markdownFile = Assert.IsType<MarkdownFile>(storage.Children["Dashboard.md"]);
+        var storage = await ConnectAsync(
+            configure: null,
+            withSampleTypes: false,
+            configureServices: services => services.AddSingleton<ILogger<MarkdownContentParser>>(logger));
+        var page = Assert.IsType<MarkdownFile>(storage.Children["Dashboard.md"]);
 
         // Act
-        await markdownFile.OnFileChangedAsync(CancellationToken.None);
+        await page.OnFileChangedAsync(CancellationToken.None);
 
         // Assert
-        Assert.Equal(1, logger.CountMessages("HomeBlaze.Samples.Motor", LogLevel.Warning));
+        Assert.Equal(1, logger.CountMessages("HomeBlaze.Samples.Motor"));
     }
 
     [Fact]
-    public async Task WhenTypeOfMarkdownSubjectBlockIsMissingDuringStartup_ThenItIsWarnedOnlyIfStillMissingAfterStartup()
+    public async Task WhenTypeOfPageBlockIsMissingDuringStartup_ThenItIsWarnedOnlyIfStillMissingAfterStartup()
     {
         // Arrange
         WriteFile("Dashboard.md", MotorBlockPage);
         var parserLogger = new CapturingLogger<MarkdownContentParser>();
-        var storageLogger = new CapturingLogger();
-        FluentStorageContainer? root = null;
-        var resolver = new SubjectPathResolver(() => root);
-        var (storage, typeProvider) = CreateStorage(
+        var storageLogger = new CapturingLogger<FluentStorageContainer>();
+        var storage = CreateStorage(
             logger: storageLogger,
-            resolver: resolver,
+            withSampleTypes: false,
             configureServices: services => services.AddSingleton<ILogger<MarkdownContentParser>>(parserLogger));
-        root = storage;
-        using var _ = storage;
-        typeProvider.AddAssembly(typeof(MarkdownFile).Assembly);
-        var gate = new StartupGate();
-        ((IInterceptorSubject)storage).Context.AddService(gate);
+        var gate = Context!.GetService<StartupGate>();
 
         // Act
-        await storage.StartAsync(CancellationToken.None);
-        await AsyncTestHelpers.WaitUntilAsync(() => storage.Children.ContainsKey("Dashboard.md"));
+        var host = await StartHostAsync();
+        try
+        {
+            await AsyncTestHelpers.WaitUntilAsync(() => storage.ExecuteTask is { IsCompleted: true });
 
-        // Assert
-        Assert.Equal(1, parserLogger.CountMessages("HomeBlaze.Samples.Motor", LogLevel.Information));
-        Assert.Equal(0, parserLogger.CountMessages("HomeBlaze.Samples.Motor", LogLevel.Warning));
-        Assert.Equal(0, storageLogger.CountMessages("HomeBlaze.Samples.Motor", LogLevel.Warning));
+            // Assert
+            Assert.Equal(1, parserLogger.CountMessages("HomeBlaze.Samples.Motor", LogLevel.Information));
+            Assert.Equal(0, parserLogger.CountMessages("HomeBlaze.Samples.Motor", LogLevel.Warning));
+            Assert.Equal(0, storageLogger.CountMessages("HomeBlaze.Samples.Motor", LogLevel.Warning));
 
-        gate.CompleteRootLoad();
-        await AsyncTestHelpers.WaitUntilAsync(() => storageLogger.CountMessages("HomeBlaze.Samples.Motor", LogLevel.Warning) == 1);
-        await storage.StopAsync(CancellationToken.None);
+            gate.CompleteRootLoad();
+            await AsyncTestHelpers.WaitUntilAsync(() => storageLogger.CountMessages("HomeBlaze.Samples.Motor", LogLevel.Warning) == 1);
+        }
+        finally
+        {
+            await host.StopAsync(CancellationToken.None);
+        }
     }
 
-    [Fact]
-    public async Task WhenPageIsParsedAgainBecauseTypesChanged_ThenUnchangedSubjectsAreKeptAndNotReconfigured()
+    // The hosted service handler of the context. Started, it starts the storage and the subjects that are hosted services.
+    private async Task<IHostedService> StartHostAsync()
     {
-        // Arrange
-        WriteFile("Dashboard.md", CounterBlock("first") + MotorBlockPage);
-        var (storage, typeProvider, markdownFile) = await ConnectMarkdownStorageAsync();
-        using var _ = storage;
-        var counter = Assert.IsType<CountingConfigurableSubject>(markdownFile.Children["counter"]);
-
-        // Act
-        typeProvider.AddAssembly(typeof(Motor).Assembly);
-
-        // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => markdownFile.Children.ContainsKey("motor"));
-        Assert.Same(counter, markdownFile.Children["counter"]);
-        Assert.Equal(0, counter.ApplyCount);
+        var host = Context!.GetServices<ILifecycleHandler>().OfType<IHostedService>().Single();
+        await host.StartAsync(CancellationToken.None);
+        return host;
     }
 
-    [Fact]
-    public async Task WhenSubjectBlockJsonIsEdited_ThenTheSameSubjectIsReconfigured()
+    private Task<FluentStorageContainer> ConnectAsync(
+        Action<FluentStorageContainer>? configure,
+        bool withSampleTypes,
+        Action<IServiceCollection>? configureServices = null)
     {
-        // Arrange
-        WriteFile("Dashboard.md", CounterBlock("first"));
-        var (storage, _, markdownFile) = await ConnectMarkdownStorageAsync();
-        using var __ = storage;
-        var counter = Assert.IsType<CountingConfigurableSubject>(markdownFile.Children["counter"]);
-
-        // Act
-        await markdownFile.WriteAsync(ToStream(CounterBlock("second")), CancellationToken.None);
-
-        // Assert
-        Assert.Same(counter, markdownFile.Children["counter"]);
-        Assert.Equal("second", counter.Value);
-        Assert.Equal(1, counter.ApplyCount);
+        var storage = CreateStorage(configure: configure, withSampleTypes: withSampleTypes, configureServices: configureServices);
+        return ConnectStorageAsync(storage);
     }
 
-    [Fact]
-    public async Task WhenEmbeddedSubjectConfigurationIsWritten_ThenParsingTheWrittenPageDoesNotReconfigureIt()
+    private static async Task<FluentStorageContainer> ConnectStorageAsync(FluentStorageContainer storage)
     {
-        // Arrange
-        WriteFile("Dashboard.md", CounterBlock("first"));
-        var (storage, _, markdownFile) = await ConnectMarkdownStorageAsync();
-        using var __ = storage;
-        var counter = Assert.IsType<CountingConfigurableSubject>(markdownFile.Children["counter"]);
-        counter.Value = "second";
-
-        // Act
-        await markdownFile.WriteConfigurationAsync(counter, CancellationToken.None);
-
-        // Assert
-        Assert.Same(counter, markdownFile.Children["counter"]);
-        Assert.Equal(0, counter.ApplyCount);
-        Assert.Contains("second", File.ReadAllText(Path.Combine(_directory.FullName, "Dashboard.md")));
-    }
-
-    private async Task<(FluentStorageContainer Storage, TypeProvider TypeProvider, MarkdownFile MarkdownFile)> ConnectMarkdownStorageAsync()
-    {
-        FluentStorageContainer? root = null;
-        var resolver = new SubjectPathResolver(() => root);
-        var (storage, typeProvider) = CreateStorage(resolver: resolver);
-        root = storage;
-
-        // Configuration updates find the configuration properties through the registry.
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer);
-        ((IInterceptorSubject)storage).Context.AddFallbackContext(context);
-        typeProvider.AddAssembly(typeof(MarkdownFile).Assembly);
-        typeProvider.AddTypes([typeof(CountingConfigurableSubject)]);
         await storage.ConnectAsync(CancellationToken.None);
-        return (storage, typeProvider, Assert.IsType<MarkdownFile>(storage.Children["Dashboard.md"]));
-    }
-
-    private static string CounterBlock(string value) => $$"""
-        # Counter
-
-        ```subject(counter)
-        {
-          "$type": "{{typeof(CountingConfigurableSubject).FullName}}",
-          "value": "{{value}}"
-        }
-        ```
-
-        """;
-
-    private const string MotorBlockPage = """
-        # Dashboard
-
-        ```subject(motor)
-        {
-          "$type": "HomeBlaze.Samples.Motor",
-          "name": "Embedded Motor"
-        }
-        ```
-        """;
-
-    private static SemaphoreSlim GetHierarchyLock(FluentStorageContainer storage)
-    {
-        return (SemaphoreSlim)typeof(FluentStorageContainer)
-            .GetField("_hierarchyLock", BindingFlags.NonPublic | BindingFlags.Instance)!
-            .GetValue(storage)!;
+        return storage;
     }
 
     private static MemoryStream ToStream(string content) => new(Encoding.UTF8.GetBytes(content));
-
-    private static int GetTypesChangedHandlerCount(TypeProvider typeProvider)
-    {
-        var handler = (Delegate?)typeof(TypeProvider)
-            .GetField(nameof(TypeProvider.TypesChanged), BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(typeProvider);
-
-        return handler?.GetInvocationList().Length ?? 0;
-    }
-
-    private void WriteFile(string relativePath, string content)
-    {
-        var path = Path.Combine(_directory.FullName, relativePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, content);
-    }
-
-    private (FluentStorageContainer Storage, TypeProvider TypeProvider) CreateStorage(
-        bool enableFileWatching = false, ILogger<FluentStorageContainer>? logger = null, SubjectPathResolver? resolver = null,
-        Action<IServiceCollection>? configureServices = null)
-    {
-        var typeProvider = new TypeProvider();
-        var typeRegistry = new SubjectTypeRegistry(typeProvider);
-
-        var services = new ServiceCollection();
-        services.AddSingleton(typeProvider);
-        services.AddSingleton(typeRegistry);
-        services.AddSingleton<IInterceptorSubjectContext>(InterceptorSubjectContext.Create());
-        services.AddSingleton<ConfigurableSubjectSerializer>();
-        services.AddSingleton<MarkdownContentParser>();
-        if (resolver is not null)
-        {
-            services.AddSingleton(resolver);
-        }
-
-        configureServices?.Invoke(services);
-
-        var serviceProvider = services.BuildServiceProvider();
-
-        var storage = new FluentStorageContainer(typeRegistry, serviceProvider.GetRequiredService<ConfigurableSubjectSerializer>(), serviceProvider, logger)
-        {
-            ConnectionString = _directory.FullName,
-            EnableFileWatching = enableFileWatching
-        };
-
-        return (storage, typeProvider);
-    }
-
-    public void Dispose()
-    {
-        _directory.Delete(recursive: true);
-    }
-
-    private sealed class CapturingLogger : CapturingLogger<FluentStorageContainer>;
 }

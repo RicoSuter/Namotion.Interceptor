@@ -8,8 +8,11 @@
   <ItemGroup>
     <PackageReference Include="FluentModbus" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
+    <PackageReference Include="PublicApiGenerator" />
+    <PackageReference Include="Verify.Xunit" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -27,6 +30,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Namotion.Devices.SunSpec\Namotion.Devices.SunSpec.csproj" />
+    <ProjectReference Include="..\HomeBlaze.Services\HomeBlaze.Services.csproj" />
     <!-- Aliased because the generator compiles the library's internal Definitions types too. -->
     <ProjectReference Include="..\Namotion.Devices.SunSpec.Generator\Namotion.Devices.SunSpec.Generator.csproj" Aliases="SunSpecGenerator" />
     <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />

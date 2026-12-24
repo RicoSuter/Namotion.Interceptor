@@ -1,7 +1,9 @@
+using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices;
+using HomeBlaze.Abstractions.Devices.Energy;
 using HomeBlaze.Abstractions.Networking;
 using HueApi.Models;
 using Namotion.Interceptor.Attributes;
@@ -57,18 +59,22 @@ public partial class HueDevice :
 
     [Derived]
     [State]
+    [Category("Device")]
     public bool? IsCertified => Device?.ProductData?.Certified;
 
     [Derived]
     [State]
+    [Category("Device")]
     public string? ProductName => Device?.ProductData?.ProductName;
 
     [Derived]
     [State]
+    [Category("Device")]
     public string? HardwarePlatformType => Device?.ProductData?.HardwarePlatformType;
 
     [Derived]
     [State]
+    [Category("Device")]
     public string? SoftwareVersion => Device?.ProductData?.SoftwareVersion;
 
     // IDeviceInfo
@@ -108,4 +114,15 @@ public partial class HueDevice :
         LastUpdated = DateTimeOffset.Now;
         return this;
     }
+
+    /// <summary>
+    /// Gets whether the battery is low from the battery state of the bridge, else whether the level is at most
+    /// <see cref="IBatteryState.LowBatteryLevel"/>.
+    /// </summary>
+    internal static bool? GetIsBatteryLow(PowerState? powerState) => powerState?.BatteryState switch
+    {
+        BatteryState.low or BatteryState.critical => true,
+        BatteryState.normal => false,
+        _ => powerState?.BatteryLevel is { } level ? level <= IBatteryState.LowBatteryLevel * 100 : null
+    };
 }

@@ -1,4 +1,5 @@
 using System.Reactive.Subjects;
+using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
@@ -15,7 +16,7 @@ namespace Namotion.Devices.Philips.Hue;
 /// </summary>
 [InterceptorSubject]
 public partial class HueButton :
-    IButtonDevice,
+    IMultiPressButtonDevice,
     IObservable<HomeBlaze.Abstractions.Inputs.ButtonEvent>,
     ITitleProvider,
     IIconProvider,
@@ -25,10 +26,21 @@ public partial class HueButton :
     private readonly string _name;
     private readonly Subject<HomeBlaze.Abstractions.Inputs.ButtonEvent> _buttonEventSubject = new();
 
-    private ButtonState? _currentButtonState;
-    private DateTimeOffset? _currentButtonChangeDate;
+    // The event stream delivers each report as it happens, so one older than the last accepted by more
+    // than this means the bridge clock moved back, such as after a reboot before its time sync. A poll
+    // never counts as a clock jump: its snapshot carries the last report the bridge had, of any age.
+    private static readonly TimeSpan ClockJumpThreshold = TimeSpan.FromMinutes(5);
 
-    internal ButtonResource ButtonResource { get; set; }
+    // The event stream and the poll apply reports concurrently. Guards ButtonResource, the last accepted
+    // change date, the state writes and the emission.
+    private readonly Lock _lock = new();
+
+    private DateTimeOffset? _lastAcceptedChangeDate;
+
+    // Set under _lock. A removed button is disposed while the event stream may still deliver to it.
+    private bool _isDisposed;
+
+    internal ButtonResource ButtonResource { get; private set; }
 
     public HueButtonDevice ParentDevice { get; }
 
@@ -42,6 +54,9 @@ public partial class HueButton :
 
     [State]
     public partial ButtonState? ButtonState { get; internal set; }
+
+    [State]
+    public partial int? PressCount { get; internal set; }
 
     [State]
     public partial DateTimeOffset? LastUpdated { get; internal set; }
@@ -88,55 +103,110 @@ public partial class HueButton :
         {
             return HomeBlaze.Abstractions.Inputs.ButtonState.LongRelease;
         }
+        else if (eventType == HueButtonEventType.double_short_release)
+        {
+            return HomeBlaze.Abstractions.Inputs.ButtonState.Release;
+        }
 
         return HomeBlaze.Abstractions.Inputs.ButtonState.None;
     }
 
-    public HueButton(string name, ButtonResource buttonResource, HueButtonDevice buttonDevice, bool initialization)
+    /// <summary>
+    /// Gets the number of presses of the gesture that ends with the event, or null for an event that ends no gesture.
+    /// </summary>
+    internal static int? GetPressCount(HueButtonEventType eventType) => eventType switch
+    {
+        HueButtonEventType.short_release => 1,
+        HueButtonEventType.long_release => 1,
+        HueButtonEventType.double_short_release => 2,
+        _ => null
+    };
+
+    public HueButton(string name, ButtonResource buttonResource, HueButtonDevice buttonDevice)
     {
         _name = name;
         ButtonResource = buttonResource;
         ParentDevice = buttonDevice;
         ButtonState = HomeBlaze.Abstractions.Inputs.ButtonState.None;
+        PressCount = null;
 
-        _currentButtonChangeDate = ButtonChangeDate;
-        _currentButtonState = InternalButtonState;
-
-        if (!initialization)
-        {
-            RefreshButtonState();
-        }
+        _lastAcceptedChangeDate = ButtonChangeDate;
     }
 
-    internal HueButton Update(ButtonResource buttonResource, bool initialization)
+    internal HueButton Update(ButtonResource buttonResource)
     {
-        ButtonResource = buttonResource;
-        LastUpdated = DateTimeOffset.Now;
-
-        if (!initialization)
+        lock (_lock)
         {
-            RefreshButtonState();
+            if (_isDisposed)
+            {
+                return this;
+            }
+
+            // A poll never moves the report back: its snapshot may predate the last event stream report,
+            // and an event stream update without a report would then emit the older one as a clock jump.
+            // The polled resource is shared with later polls, so the current report goes into a copy.
+            if (buttonResource.Button is { ButtonReport: { } polledReport } &&
+                polledReport.Updated < _lastAcceptedChangeDate)
+            {
+                buttonResource = CopyWithReport(buttonResource, ButtonResource?.Button?.ButtonReport);
+            }
+
+            ButtonResource = buttonResource;
+            LastUpdated = DateTimeOffset.Now;
+            RefreshButtonState(acceptClockJump: false);
         }
 
         return this;
     }
 
-    public void RefreshButtonState()
+    private static ButtonResource CopyWithReport(ButtonResource buttonResource, ButtonReport? buttonReport)
+    {
+        var copy = JsonSerializer.Deserialize<ButtonResource>(JsonSerializer.SerializeToUtf8Bytes(buttonResource))!;
+        copy.Button!.ButtonReport = buttonReport;
+        return copy;
+    }
+
+    internal void ApplyEventStreamUpdate(Func<ButtonResource, ButtonResource> merge)
+    {
+        lock (_lock)
+        {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            var previousChangeDate = ButtonChangeDate;
+            ButtonResource = merge(ButtonResource);
+            LastUpdated = DateTimeOffset.Now;
+
+            // Only an update that carries a new report is one the bridge just sent
+            RefreshButtonState(acceptClockJump: ButtonChangeDate != previousChangeDate);
+        }
+    }
+
+    // Called under _lock while not disposed. The event is emitted under it as well: emitted after the lock is released,
+    // the event of a later report could overtake the one of an earlier report.
+    private void RefreshButtonState(bool acceptClockJump)
     {
         var newButtonChangeDate = ButtonChangeDate;
         var newButtonState = InternalButtonState;
+        var pressCount = ButtonResource?.Button?.ButtonReport?.Event is { } eventType ? GetPressCount(eventType) : null;
 
         if (newButtonChangeDate != null &&
-            newButtonChangeDate != _currentButtonChangeDate &&
-            newButtonState != HomeBlaze.Abstractions.Inputs.ButtonState.None &&
-            newButtonState != _currentButtonState)
+            (_lastAcceptedChangeDate is null ||
+             newButtonChangeDate > _lastAcceptedChangeDate ||
+             (acceptClockJump && _lastAcceptedChangeDate - newButtonChangeDate > ClockJumpThreshold)) &&
+            newButtonState != HomeBlaze.Abstractions.Inputs.ButtonState.None)
         {
-            _currentButtonChangeDate = newButtonChangeDate;
-            _currentButtonState = newButtonState;
+            _lastAcceptedChangeDate = newButtonChangeDate;
 
+            // A release that follows a release is a press whose initial_press the bridge dropped, while
+            // a held button keeps reporting repeat
             if (newButtonState != HomeBlaze.Abstractions.Inputs.ButtonState.Repeat ||
                 ButtonState != HomeBlaze.Abstractions.Inputs.ButtonState.Repeat)
             {
+                // The count is set before the state, so that a reader of the Release or LongRelease state sees its count
+                PressCount = pressCount;
                 ButtonState = newButtonState;
 
                 if (newButtonState.HasValue)
@@ -146,7 +216,8 @@ public partial class HueButton :
                         Button = this,
                         ButtonState = newButtonState.Value,
                         Timestamp = DateTimeOffset.UtcNow,
-                        DeviceId = Id
+                        DeviceId = Id,
+                        PressCount = pressCount ?? 1
                     });
                 }
 
@@ -155,6 +226,7 @@ public partial class HueButton :
                     newButtonState != HomeBlaze.Abstractions.Inputs.ButtonState.Repeat)
                 {
                     // Reset back to None after release events
+                    PressCount = null;
                     ButtonState = HomeBlaze.Abstractions.Inputs.ButtonState.None;
                 }
             }
@@ -168,7 +240,11 @@ public partial class HueButton :
 
     public void Dispose()
     {
-        _buttonEventSubject.OnCompleted();
-        _buttonEventSubject.Dispose();
+        lock (_lock)
+        {
+            _isDisposed = true;
+            _buttonEventSubject.OnCompleted();
+            _buttonEventSubject.Dispose();
+        }
     }
 }

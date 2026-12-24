@@ -4,7 +4,7 @@ namespace HomeBlaze.Abstractions.Metadata;
 
 /// <summary>
 /// Registry attribute value for [State] properties.
-/// Mirrors all fields from <see cref="StateAttribute"/>.
+/// Mirrors all fields from <see cref="StateAttribute"/>, plus the category of the property.
 /// </summary>
 public class StateMetadata
 {
@@ -24,6 +24,11 @@ public class StateMetadata
     public int Position { get; init; }
 
     /// <summary>
+    /// The category the UI groups the property under, or null when it has none.
+    /// </summary>
+    public string? Category { get; init; }
+
+    /// <summary>
     /// Whether the value is cumulative (e.g., total energy consumption).
     /// </summary>
     public bool IsCumulative { get; init; }
@@ -37,4 +42,9 @@ public class StateMetadata
     /// Whether the value is an estimate rather than a measured value.
     /// </summary>
     public bool IsEstimated { get; init; }
+
+    /// <summary>
+    /// Whether history records the value, when its type can be recorded.
+    /// </summary>
+    public bool IsHistorized { get; init; } = true;
 }

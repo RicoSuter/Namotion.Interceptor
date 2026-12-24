@@ -1,5 +1,8 @@
+using System.Net;
+using System.Text;
 using HomeBlaze.Abstractions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace Namotion.Devices.MyStrom.Tests;
@@ -8,8 +11,7 @@ public class MyStromSwitchTests
 {
     private static MyStromSwitch CreateSwitch()
     {
-        var httpClientFactory = new TestHttpClientFactory();
-        return new MyStromSwitch(httpClientFactory, NullLogger<MyStromSwitch>.Instance);
+        return new MyStromSwitch(NullLogger<MyStromSwitch>.Instance);
     }
 
     [Fact]
@@ -21,6 +23,7 @@ public class MyStromSwitchTests
         // Assert
         Assert.Equal(string.Empty, subject.Name);
         Assert.Null(subject.HostAddress);
+        Assert.Null(subject.ApiToken);
         Assert.True(subject.AllowTurnOff);
         Assert.Equal(TimeSpan.FromSeconds(15), subject.PollingInterval);
         Assert.Equal(TimeSpan.FromSeconds(30), subject.RetryInterval);
@@ -194,8 +197,191 @@ public class MyStromSwitchTests
         Assert.True(subject.IsWireless);
     }
 
-    private class TestHttpClientFactory : IHttpClientFactory
+    [Fact]
+    public async Task WhenTheUptimeFalls_ThenTheInformationIsReadAgain()
     {
-        public HttpClient CreateClient(string name) => new();
+        // Arrange
+        var device = new FakeDevice(uptimes: [100, 101, 5, 6], versions: ["4.0.7", "4.0.14"]);
+        var subject = new MyStromSwitch(() => new HttpClient(device, disposeHandler: false), NullLogger<MyStromSwitch>.Instance)
+        {
+            HostAddress = "switch.test",
+            PollingInterval = TimeSpan.FromMilliseconds(1)
+        };
+
+        // Act
+        await subject.StartAsync(CancellationToken.None);
+        try
+        {
+            // Assert
+            await AsyncTestHelpers.WaitUntilAsync(() => subject.FirmwareVersion == "4.0.14");
+            Assert.Equal(2, device.InformationRequestCount);
+        }
+        finally
+        {
+            await subject.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheUptimeRises_ThenTheInformationIsNotReadAgain()
+    {
+        // Arrange
+        var device = new FakeDevice(uptimes: [100, 101, 102, 103], versions: ["4.0.7", "4.0.14"]);
+        var subject = new MyStromSwitch(() => new HttpClient(device, disposeHandler: false), NullLogger<MyStromSwitch>.Instance)
+        {
+            HostAddress = "switch.test",
+            PollingInterval = TimeSpan.FromMilliseconds(1)
+        };
+
+        // Act
+        await subject.StartAsync(CancellationToken.None);
+        try
+        {
+            await AsyncTestHelpers.WaitUntilAsync(() => device.ReportRequestCount >= 6);
+
+            // Assert
+            Assert.Equal(1, device.InformationRequestCount);
+            Assert.Equal("4.0.7", subject.FirmwareVersion);
+        }
+        finally
+        {
+            await subject.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task WhenOperating_ThenNeitherThePollTimeoutNorARequestTimeoutApplies()
+    {
+        // Arrange
+        var device = new FakeDevice(uptimes: [100], versions: ["4.0.7"]);
+        var clients = new List<HttpClient>();
+        var subject = new MyStromSwitch(
+            () =>
+            {
+                var client = new HttpClient(device, disposeHandler: false);
+                clients.Add(client);
+                return client;
+            },
+            NullLogger<MyStromSwitch>.Instance)
+        {
+            HostAddress = "switch.test",
+            PollRequestTimeout = TimeSpan.Zero
+        };
+
+        // Act
+        await subject.TurnOnAsync(CancellationToken.None);
+        await subject.TurnOffAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(2, clients.Count);
+        Assert.All(clients, client => Assert.Equal(TimeSpan.FromSeconds(100), client.Timeout));
+        Assert.Equal(true, subject.IsOn);
+    }
+
+    [Fact]
+    public async Task WhenAPollIsNotAnswered_ThenTheSwitchIsInErrorAndReconnects()
+    {
+        // Arrange
+        var device = new FakeDevice(uptimes: [100], versions: ["4.0.7"]) { HangReportRequestNumber = 2 };
+        var subject = new MyStromSwitch(() => new HttpClient(device, disposeHandler: false), NullLogger<MyStromSwitch>.Instance)
+        {
+            HostAddress = "switch.test",
+            PollingInterval = TimeSpan.FromMilliseconds(1),
+            RetryInterval = TimeSpan.FromMilliseconds(1),
+            PollRequestTimeout = TimeSpan.FromMilliseconds(500)
+        };
+
+        // Act
+        await subject.StartAsync(CancellationToken.None);
+        try
+        {
+            // Assert
+            await AsyncTestHelpers.WaitUntilAsync(() =>
+                device.InformationRequestCount >= 2 && subject.IsConnected && subject.Status == ServiceStatus.Running);
+            Assert.Null(subject.StatusMessage);
+        }
+        finally
+        {
+            await subject.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheDeviceDoesNotAnswer_ThenTheStatusMessageSaysSo()
+    {
+        // Arrange
+        var device = new FakeDevice(uptimes: [100], versions: ["4.0.7"]) { HangReportRequestNumber = 2, HangInformationRequestNumber = 2 };
+        var subject = new MyStromSwitch(() => new HttpClient(device, disposeHandler: false), NullLogger<MyStromSwitch>.Instance)
+        {
+            HostAddress = "switch.test",
+            PollingInterval = TimeSpan.FromMilliseconds(1),
+            RetryInterval = TimeSpan.FromHours(1),
+            PollRequestTimeout = TimeSpan.FromMilliseconds(500)
+        };
+
+        // Act
+        await subject.StartAsync(CancellationToken.None);
+        try
+        {
+            // Assert
+            await AsyncTestHelpers.WaitUntilAsync(() =>
+                subject.Status == ServiceStatus.Error && subject.StatusMessage == "The device did not answer within 0.5 seconds.");
+            Assert.False(subject.IsConnected);
+        }
+        finally
+        {
+            await subject.StopAsync(CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Answers /info with the next of its versions and /report with the next of its uptimes, repeating the last one.
+    /// </summary>
+    private sealed class FakeDevice(long[] uptimes, string[] versions) : HttpMessageHandler
+    {
+        private int _informationRequestCount;
+        private int _reportRequestCount;
+
+        public int HangReportRequestNumber { get; init; }
+
+        public int HangInformationRequestNumber { get; init; }
+
+        public int InformationRequestCount => Volatile.Read(ref _informationRequestCount);
+
+        public int ReportRequestCount => Volatile.Read(ref _reportRequestCount);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.AbsolutePath == "/report" && HangReportRequestNumber > 0 &&
+                Volatile.Read(ref _reportRequestCount) == HangReportRequestNumber - 1)
+            {
+                Interlocked.Increment(ref _reportRequestCount);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            if (request.RequestUri!.AbsolutePath == "/info" && HangInformationRequestNumber > 0 &&
+                Volatile.Read(ref _informationRequestCount) == HangInformationRequestNumber - 1)
+            {
+                Interlocked.Increment(ref _informationRequestCount);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            var json = request.RequestUri!.AbsolutePath switch
+            {
+                "/info" => $$"""{"version":"{{Next(versions, ref _informationRequestCount)}}"}""",
+                "/report" => $$"""{"power":0,"relay":true,"energy_since_boot":0,"time_since_boot":{{Next(uptimes, ref _reportRequestCount)}}}""",
+                _ => """{"measured":20,"compensation":0,"compensated":20}"""
+            };
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json")
+            };
+        }
+
+        private static T Next<T>(T[] values, ref int count)
+        {
+            var index = Interlocked.Increment(ref count) - 1;
+            return values[Math.Min(index, values.Length - 1)];
+        }
     }
 }

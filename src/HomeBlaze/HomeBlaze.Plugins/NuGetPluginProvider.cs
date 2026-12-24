@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
@@ -23,6 +24,10 @@ namespace HomeBlaze.Plugins;
 /// Removing a loaded plugin, changing its version or changing the feeds, host packages, host identifier or
 /// cache directory after a plugin has loaded takes effect after a restart.
 /// </summary>
+[Category("System")]
+[Description("Loads plugins from NuGet feeds")]
+[DisplayName("NuGet plugin provider")]
+[SubjectIcon("Extension")]
 [InterceptorSubject]
 public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITitleProvider, IIconProvider
 {
@@ -155,7 +160,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
         return Task.CompletedTask;
     }
 
-    [Operation(Title = "Add Plugin")]
+    [Operation(Title = "Add Plugin", RequiresConfirmation = true)]
     public async Task AddPluginAsync(string packageName, string version, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageName);

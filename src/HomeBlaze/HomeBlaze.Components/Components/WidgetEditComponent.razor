@@ -16,7 +16,12 @@
                       Variant="Variant.Outlined"
                       CanSelectProperty="@_canSelectSubjectOnly" />
 
-    @if (WidgetSubject?.GetLastResolvedSubject() is { } resolvedSubject)
+    @{
+        // The path in the field and not Widget.ResolvedSubject, which stays at the saved path until the form is saved.
+        var resolvedSubject = CanResolvePath ? WidgetSubject?.ResolveSubject(_path) : null;
+    }
+
+    @if (resolvedSubject != null)
     {
         <MudAlert Severity="Severity.Success" Class="mt-4">
             <MudText Typo="Typo.body2">
@@ -24,7 +29,7 @@
             </MudText>
         </MudAlert>
     }
-    else if (!string.IsNullOrEmpty(_path))
+    else if (CanResolvePath && !string.IsNullOrEmpty(_path))
     {
         <MudAlert Severity="Severity.Warning" Class="mt-4">
             Subject not found at this path
@@ -48,7 +53,10 @@
 
     public bool IsValid => !string.IsNullOrWhiteSpace(_path);
     public bool IsDirty => _path != _originalPath;
-    
+
+    // A widget that is being created is not in the graph yet, where only an absolute path resolves.
+    private bool CanResolvePath => !IsCreating || _path.StartsWith('/');
+
     public event Action<bool>? IsValidChanged;
     public event Action<bool>? IsDirtyChanged;
 

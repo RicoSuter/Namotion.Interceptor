@@ -117,7 +117,7 @@ public class EcowittClient
         // The device info endpoint varies by firmware. Try known field names.
         var model = json.TryGetProperty("model", out var modelProp) ? modelProp.GetString() : null;
 
-        // Fallback: extract model from apName (e.g. "GW2000A-WIFIE157" → "GW2000A")
+        // Fallback: extract model from apName (e.g. "GW2000A-WIFI0001" → "GW2000A")
         if (model == null && json.TryGetProperty("apName", out var apNameProp))
         {
             var apName = apNameProp.GetString();
@@ -256,9 +256,6 @@ public class EcowittClient
                 case "0x0A":
                     outdoor.WindDirection = EcowittValueParser.ParseDecimal(val);
                     break;
-                case "0x16":
-                    outdoor.SolarRadiation = EcowittValueParser.ParseDecimal(val);
-                    break;
                 case "5":
                     // Vapor Pressure Deficit — always reported in kPa by the gateway
                     outdoor.VaporPressureDeficit = EcowittValueParser.ParseDecimal(val);
@@ -308,31 +305,27 @@ public class EcowittClient
                 case "0x0E":
                     rain.RainRate = EcowittValueParser.ParseRainRate(val);
                     break;
-                case "0x10":
+                case "0x7D":
                     rain.HourlyRain = EcowittValueParser.ParseRain(val);
                     break;
-                case "0x11":
+                case "0x7C":
+                    rain.Last24HoursRain = EcowittValueParser.ParseRain(val);
+                    break;
+                case "0x10":
                     rain.DailyRain = EcowittValueParser.ParseRain(val);
                     break;
-                case "0x12":
+                case "0x11":
                     rain.WeeklyRain = EcowittValueParser.ParseRain(val);
                     break;
-                case "0x13":
+                case "0x12":
                     rain.MonthlyRain = EcowittValueParser.ParseRain(val);
                     break;
-                case "0x14":
+                case "0x13":
                     rain.YearlyRain = EcowittValueParser.ParseRain(val);
                     break;
-            }
-        }
-
-        // Battery is sometimes a separate item in the rain array
-        foreach (var item in rainArray.EnumerateArray())
-        {
-            if (item.TryGetProperty("battery", out var battProp))
-            {
-                if (int.TryParse(battProp.GetString(), out var batt))
-                    rain.Battery = batt;
+                case "0x14":
+                    rain.TotalRain = EcowittValueParser.ParseRain(val);
+                    break;
             }
         }
 
@@ -352,15 +345,13 @@ public class EcowittClient
             var temp = item.TryGetProperty("temp", out var tempProp) ? tempProp.GetString() : null;
             var humidity = item.TryGetProperty("humidity", out var humiProp) ? humiProp.GetString() : null;
             var name = item.TryGetProperty("name", out var nameProp) ? nameProp.GetString() : null;
-            var battery = item.TryGetProperty("battery", out var battProp) ? battProp.GetString() : null;
 
             channels.Add(new EcowittChannelData
             {
                 Channel = channel,
                 Name = name,
                 Temperature = EcowittValueParser.ParseTemperature(temp, unit),
-                Humidity = EcowittValueParser.ParseHumidity(humidity),
-                Battery = int.TryParse(battery, out var batteryValue) ? batteryValue : null
+                Humidity = EcowittValueParser.ParseHumidity(humidity)
             });
         }
         return channels.ToArray();
@@ -376,13 +367,11 @@ public class EcowittClient
                 continue;
 
             var humidity = item.TryGetProperty("humidity", out var humiProp) ? humiProp.GetString() : null;
-            var battery = item.TryGetProperty("battery", out var battProp) ? battProp.GetString() : null;
 
             items.Add(new EcowittSoilData
             {
                 Channel = channel,
-                Moisture = EcowittValueParser.ParseHumidity(humidity),
-                Battery = int.TryParse(battery, out var batteryValue) ? batteryValue : null
+                Moisture = EcowittValueParser.ParseHumidity(humidity)
             });
         }
         return items.ToArray();
@@ -398,13 +387,11 @@ public class EcowittClient
                 continue;
 
             var wetness = item.TryGetProperty("leaf_wetness", out var wetProp) ? wetProp.GetString() : null;
-            var battery = item.TryGetProperty("battery", out var battProp) ? battProp.GetString() : null;
 
             items.Add(new EcowittLeafData
             {
                 Channel = channel,
-                Wetness = EcowittValueParser.ParseHumidity(wetness),
-                Battery = int.TryParse(battery, out var batteryValue) ? batteryValue : null
+                Wetness = EcowittValueParser.ParseHumidity(wetness)
             });
         }
         return items.ToArray();
@@ -421,13 +408,11 @@ public class EcowittClient
 
             var unit = item.TryGetProperty("unit", out var unitProp) ? unitProp.GetString() : null;
             var temp = item.TryGetProperty("temp", out var tempProp) ? tempProp.GetString() : null;
-            var battery = item.TryGetProperty("battery", out var battProp) ? battProp.GetString() : null;
 
             items.Add(new EcowittTemperatureData
             {
                 Channel = channel,
-                Temperature = EcowittValueParser.ParseTemperature(temp, unit),
-                Battery = int.TryParse(battery, out var batteryValue) ? batteryValue : null
+                Temperature = EcowittValueParser.ParseTemperature(temp, unit)
             });
         }
         return items.ToArray();
@@ -444,14 +429,12 @@ public class EcowittClient
 
             var pm25 = item.TryGetProperty("pm25", out var pmProp) ? pmProp.GetString() : null;
             var pm25_24h = item.TryGetProperty("pm25_24h", out var pm24Prop) ? pm24Prop.GetString() : null;
-            var battery = item.TryGetProperty("battery", out var battProp) ? battProp.GetString() : null;
 
             items.Add(new EcowittPm25Data
             {
                 Channel = channel,
                 Pm25 = EcowittValueParser.ParseDecimal(pm25),
-                Pm25Avg24h = EcowittValueParser.ParseDecimal(pm25_24h),
-                Battery = int.TryParse(battery, out var batteryValue) ? batteryValue : null
+                Pm25Avg24h = EcowittValueParser.ParseDecimal(pm25_24h)
             });
         }
         return items.ToArray();
@@ -471,7 +454,6 @@ public class EcowittClient
             var unit = item.TryGetProperty("unit", out var unitProp) ? unitProp.GetString() : null;
             var temp = item.TryGetProperty("temp", out var tempProp) ? tempProp.GetString() : null;
             var humidity = item.TryGetProperty("humidity", out var humiProp) ? humiProp.GetString() : null;
-            var battery = item.TryGetProperty("battery", out var battProp) ? battProp.GetString() : null;
 
             items.Add(new EcowittCo2Data
             {
@@ -479,8 +461,7 @@ public class EcowittClient
                 Co2 = EcowittValueParser.ParseDecimal(co2),
                 Co2Avg24h = EcowittValueParser.ParseDecimal(co2_24h),
                 Temperature = EcowittValueParser.ParseTemperature(temp, unit),
-                Humidity = EcowittValueParser.ParseHumidity(humidity),
-                Battery = int.TryParse(battery, out var batteryValue) ? batteryValue : null
+                Humidity = EcowittValueParser.ParseHumidity(humidity)
             });
         }
         return items.ToArray();
@@ -495,14 +476,25 @@ public class EcowittClient
             if (!int.TryParse(channelStr, out var channel))
                 continue;
 
-            var leak = item.TryGetProperty("leak", out var leakProp) ? leakProp.GetString() : null;
-            var battery = item.TryGetProperty("battery", out var battProp) ? battProp.GetString() : null;
+            bool? isLeaking;
+            if (item.TryGetProperty("status", out var statusProp))
+            {
+                var status = statusProp.GetString();
+                isLeaking =
+                    string.Equals(status, "Normal", StringComparison.OrdinalIgnoreCase) ? false :
+                    status?.StartsWith("Leak", StringComparison.OrdinalIgnoreCase) == true ? true :
+                    null;
+            }
+            else
+            {
+                var leak = item.TryGetProperty("leak", out var leakProp) ? leakProp.GetString() : null;
+                isLeaking = leak switch { "1" => true, "0" => false, _ => null };
+            }
 
             items.Add(new EcowittLeakData
             {
                 Channel = channel,
-                IsLeaking = leak == "1",
-                Battery = int.TryParse(battery, out var batteryValue) ? batteryValue : null
+                IsLeaking = isLeaking
             });
         }
         return items.ToArray();
@@ -513,7 +505,6 @@ public class EcowittClient
         var distance = element.TryGetProperty("distance", out var distProp) ? distProp.GetString() : null;
         var count = element.TryGetProperty("count", out var countProp) ? countProp.GetString() : null;
         var timestamp = element.TryGetProperty("timestamp", out var tsProp) ? tsProp.GetString() : null;
-        var battery = element.TryGetProperty("battery", out var battProp) ? battProp.GetString() : null;
 
         DateTimeOffset? lastStrikeTime = null;
         if (timestamp != null && timestamp != "--" && long.TryParse(timestamp, out var unixSeconds) && unixSeconds > 0)
@@ -523,8 +514,7 @@ public class EcowittClient
         {
             Distance = EcowittValueParser.ParseDecimal(distance),
             StrikeCount = int.TryParse(count, out var c) ? c : null,
-            LastStrikeTime = lastStrikeTime,
-            Battery = int.TryParse(battery, out var batteryValue) ? batteryValue : null
+            LastStrikeTime = lastStrikeTime
         };
     }
 }

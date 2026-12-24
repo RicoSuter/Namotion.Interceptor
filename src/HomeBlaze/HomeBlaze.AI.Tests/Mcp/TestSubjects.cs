@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
@@ -17,6 +18,10 @@ public partial class TestThing : ITitleProvider, IIconProvider
 
     [State]
     public partial decimal Temperature { get; set; }
+
+    [State]
+    [Configuration]
+    public partial decimal TargetTemperature { get; set; }
 
     public partial TestChildThing? Child { get; set; }
 }
@@ -54,3 +59,17 @@ public interface ITestSensorInterface
 {
     decimal Temperature { get; }
 }
+
+[InterceptorSubject]
+[Browsable(false)]
+public partial class NonBrowsableThing;
+
+[InterceptorSubject]
+[Browsable(false)]
+public partial class NonBrowsableDevice : IConfigurable
+{
+    public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}
+
+[InterceptorSubject]
+public partial class BrowsableThing;

@@ -1,0 +1,64 @@
+@using System.Collections.Immutable
+@using HomeBlaze.Components.Abstractions.Pages
+
+@inject NavigationTreeService NavigationTreeService
+@inject NavigationManager NavigationManager
+
+@implements IDisposable
+
+@{
+    var items = GetItems();
+}
+
+@foreach (var item in items.Where(item => item.Alignment == AppBarAlignment.Left))
+{
+    @RenderButton(item)
+}
+<MudSpacer/>
+@foreach (var item in items.Where(item => item.Alignment == AppBarAlignment.Right))
+{
+    @RenderButton(item)
+}
+<AppBarMenu Pages="@items.Where(item => item.Alignment == AppBarAlignment.Menu).ToList()"
+            IsDarkMode="@IsDarkMode" OnToggleDarkMode="@OnToggleDarkMode"/>
+
+@code {
+    // A parameter for the same reason as the one of NavMenu: the root can appear after the first render.
+    [Parameter]
+    public IInterceptorSubject? Root { get; set; }
+
+    /// <summary>Whether the dark mode is on.</summary>
+    [Parameter]
+    public bool IsDarkMode { get; set; }
+
+    /// <summary>Raised when the dark mode entry of the menu is clicked.</summary>
+    [Parameter]
+    public EventCallback OnToggleDarkMode { get; set; }
+
+    protected override void OnInitialized()
+    {
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private ImmutableArray<NavigationItem> GetItems() =>
+        Root is null ? ImmutableArray<NavigationItem>.Empty : NavigationTreeService.GetTree(Root).AppBarItems;
+
+    private bool IsActive(NavigationItem item) =>
+        item.IsPageUrlOf(NavigationManager.ToBaseRelativePath(NavigationManager.Uri));
+
+    private RenderFragment RenderButton(NavigationItem item) =>
+        @<MudIconButton Icon="@SubjectIconExtensions.ResolveMudBlazorIcon(item.Icon)"
+                        Href="@item.PageUrl"
+                        Color="@(IsActive(item) ? Color.Primary : Color.Inherit)"
+                        title="@item.Title"/>;
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+}

@@ -33,12 +33,14 @@ public class OpcUaServerStartupTests : IAsyncLifetime
         var configuration = new Mock<IConfiguration>();
         configuration.Setup(instance => instance["HomeBlaze:RootConfigFile"]).Returns(_configurationPath);
 
-        _pathResolver = new SubjectPathResolver(() => _rootManager!.Root);
+        var context = InterceptorSubjectContext.Create();
+        _pathResolver = new SubjectPathResolver(context, () => _rootManager!.Root);
         _rootManager = new RootManager(
             new SubjectTypeRegistry(typeProvider),
             new ConfigurableSubjectSerializer(typeProvider, _serviceProvider),
-            InterceptorSubjectContext.Create(),
+            context,
             _pathResolver,
+            new HomeBlaze.Services.Messaging.EventBus(),
             configuration.Object);
 
         await _rootManager.StartAsync(CancellationToken.None);

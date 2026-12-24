@@ -8,14 +8,6 @@ namespace HomeBlaze.History.InMemory;
 /// </summary>
 internal static class InMemoryHistoryAggregation
 {
-    public static bool IsCarryDependent(string aggregation) =>
-        aggregation is HistoryAggregations.Last or HistoryAggregations.TimeWeightedAverage;
-
-    public static bool IsNumeric(string aggregation) =>
-        aggregation is HistoryAggregations.SampleAverage or HistoryAggregations.TimeWeightedAverage
-            or HistoryAggregations.Minimum or HistoryAggregations.Maximum
-            or HistoryAggregations.Sum or HistoryAggregations.StandardDeviation;
-
     public static HistoryPoint AggregateBucket(
         string aggregation,
         DateTimeOffset bucketStart,
@@ -45,9 +37,21 @@ internal static class InMemoryHistoryAggregation
                     ? ToPoint(samples[0], isUlong) with { Timestamp = bucketStart }
                     : new HistoryPoint(bucketStart, null, null);
 
+            case HistoryAggregations.Delta:
+                return Delta(bucketStart, samples, isUlong, ref carriedNumber);
+
             case HistoryAggregations.TimeWeightedAverage:
-                return TimeWeightedAverage(
-                    bucketStart, measured, samples, isUlong, ref carriedNumber);
+            {
+                var (weightedSum, knownTicks) = Integrate(measured, samples, isUlong, ref carriedNumber);
+                return new HistoryPoint(bucketStart, knownTicks > 0 ? weightedSum / knownTicks : null, null);
+            }
+
+            case HistoryAggregations.Integral:
+            {
+                var (weightedSum, knownTicks) = Integrate(measured, samples, isUlong, ref carriedNumber);
+                return new HistoryIntegralPoint(
+                    bucketStart, knownTicks > 0 ? weightedSum / TimeSpan.TicksPerHour : null, TimeSpan.FromTicks(knownTicks));
+            }
 
             default:
                 return AggregateNumeric(aggregation, bucketStart, samples, isUlong);
@@ -77,44 +81,69 @@ internal static class InMemoryHistoryAggregation
         return new HistoryPoint(sample.Timestamp, null, null);
     }
 
-    private static HistoryPoint TimeWeightedAverage(
-        DateTimeOffset bucketStart,
+    // The held value times how long it held over the measured part in value ticks, and the known ticks. Whole ticks, as in
+    // SQLite: summed seconds would round a fully known bucket a tick short of its length. NaN is unknown, as SQLite stores
+    // it as JSON, which its numeric scan reads as no value.
+    private static (double WeightedSum, long KnownTicks) Integrate(
         HistoryCoverage measured,
         ReadOnlySpan<Sample> samples,
         bool isUlong,
         ref double? carriedNumber)
     {
         double weightedSum = 0;
-        double totalDuration = 0;
+        long knownTicks = 0;
         var previousTimestamp = measured.From;
-        var previousValue = carriedNumber;
+        var previousValue = carriedNumber is { } carried && double.IsNaN(carried) ? null : carriedNumber;
 
         foreach (var sample in samples)
         {
-            var duration = (sample.Timestamp - previousTimestamp).TotalSeconds;
-            if (previousValue is { } held && duration > 0)
+            var ticks = (sample.Timestamp - previousTimestamp).Ticks;
+            if (previousValue is { } held && ticks > 0)
             {
-                weightedSum += held * duration;
-                totalDuration += duration;
+                weightedSum += held * ticks;
+                knownTicks += ticks;
             }
 
             // An explicit null terminates LOCF until a later numeric event establishes a value.
-            previousValue = Numeric(sample, isUlong);
+            previousValue = Numeric(sample, isUlong) is { } value && !double.IsNaN(value) ? value : null;
             previousTimestamp = sample.Timestamp;
         }
 
-        var tailDuration = (measured.To - previousTimestamp).TotalSeconds;
-        if (previousValue is { } tailHeld && tailDuration > 0)
+        var tailTicks = (measured.To - previousTimestamp).Ticks;
+        if (previousValue is { } tailHeld && tailTicks > 0)
         {
-            weightedSum += tailHeld * tailDuration;
-            totalDuration += tailDuration;
+            weightedSum += tailHeld * tailTicks;
+            knownTicks += tailTicks;
         }
 
         carriedNumber = previousValue;
-        return new HistoryPoint(
-            bucketStart,
-            totalDuration > 0 ? weightedSum / totalDuration : null,
-            null);
+        return (weightedSum, knownTicks);
+    }
+
+    private static HistoryPoint Delta(
+        DateTimeOffset bucketStart, ReadOnlySpan<Sample> samples, bool isUlong, ref double? carriedNumber)
+    {
+        // Without a held value the first sample is the baseline and adds nothing. A NaN or infinite reading is no
+        // counter reading, as in the SQLite store, which cannot hold NaN as a number.
+        var hasValue = carriedNumber is not null;
+        var increase = 0d;
+        foreach (var sample in samples)
+        {
+            if (Numeric(sample, isUlong) is not { } value || !double.IsFinite(value))
+            {
+                continue;
+            }
+
+            if (carriedNumber is { } previous)
+            {
+                increase += HistoryDelta.Step(previous, value);
+            }
+
+            carriedNumber = value;
+            hasValue = true;
+        }
+
+        return new HistoryPoint(bucketStart, hasValue ? increase : null, null);
     }
 
     // One pass over the bucket's samples, accumulating everything the numeric aggregations need. The
@@ -180,7 +209,7 @@ internal static class InMemoryHistoryAggregation
         return new HistoryPoint(bucketStart, result, null);
     }
 
-    private static double? Numeric(Sample sample, bool isUlong)
+    internal static double? Numeric(Sample sample, bool isUlong)
     {
         if (sample.Double is { } doubleValue)
         {

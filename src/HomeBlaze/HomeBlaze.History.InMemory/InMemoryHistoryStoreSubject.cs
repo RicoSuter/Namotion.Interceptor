@@ -23,6 +23,8 @@ namespace HomeBlaze.History.InMemory;
 /// </summary>
 [Category("History")]
 [Description("Records recent [State] history in memory (priority 100).")]
+[DisplayName("In-memory history")]
+[SubjectIcon("History")]
 [InterceptorSubject]
 public partial class InMemoryHistoryStoreSubject :
     BackgroundService, IConfigurable, ITitleProvider, IHistoryStore, ILifecycleHandler
@@ -76,7 +78,7 @@ public partial class InMemoryHistoryStoreSubject :
     public partial int BufferTimeMilliseconds { get; set; }
 
     /// <summary>
-    /// Maximum JSON value size in characters; larger string values are recorded as an oversize placeholder.
+    /// Maximum JSON value size in characters; larger JSON values (a string, enum or historizable value) are recorded as an oversize placeholder.
     /// </summary>
     [Configuration]
     public partial int MaxJsonSize { get; set; }
@@ -99,18 +101,21 @@ public partial class InMemoryHistoryStoreSubject :
     /// Total number of samples recorded since start.
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial long RecordedCount { get; set; }
 
     /// <summary>
-    /// Number of oversize string values replaced with a placeholder.
+    /// Number of oversize JSON values (a string, enum or historizable value) replaced with a placeholder.
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial long OversizeCount { get; set; }
 
     /// <summary>
     /// Cumulative number of samples evicted by age or capacity.
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial long EvictedCount { get; set; }
 
     /// <summary>
@@ -135,12 +140,14 @@ public partial class InMemoryHistoryStoreSubject :
     /// Average incoming changes per second (eligible [State] changes observed).
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial double IncomingChangesPerSecond { get; set; }
 
     /// <summary>
     /// Average recorded changes per second (samples written to the engine).
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial double RecordedChangesPerSecond { get; set; }
 
     // IHistoryStore
@@ -148,6 +155,9 @@ public partial class InMemoryHistoryStoreSubject :
     /// <inheritdoc />
     public ImmutableArray<HistoryCoverage> CoverageRanges =>
         _engine?.CoverageRanges ?? ImmutableArray<HistoryCoverage>.Empty;
+
+    /// <inheritdoc />
+    public bool IsRecording => ExecuteTask is { } run ? !run.IsCompleted : IsEnabled;
 
     /// <inheritdoc />
     public IReadOnlySet<string> SupportedAggregations => InMemoryHistoryStore.AllAggregations;
@@ -176,6 +186,14 @@ public partial class InMemoryHistoryStoreSubject :
     {
         cancellationToken.ThrowIfCancellationRequested();
         return new ValueTask<HistoryPoint?>(_engine?.GetSampleAtOrBefore(propertyPath, asOf));
+    }
+
+    /// <inheritdoc />
+    public ValueTask<HistoryPoint?> GetLastNumericSampleBeforeAsync(
+        string propertyPath, DateTimeOffset before, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return new ValueTask<HistoryPoint?>(_engine?.GetLastNumericSampleBefore(propertyPath, before));
     }
 
     // BackgroundService
@@ -209,7 +227,7 @@ public partial class InMemoryHistoryStoreSubject :
         // The change-queue subscription is live from construction, before the first await. The
         // coverage session starts only afterwards, so no change can fall inside claimed coverage
         // without reaching the engine.
-        var recorder = new HistoryChangeRecorder(engine, resolver);
+        var recorder = new HistoryChangeRecorder(engine, resolver, _logger);
         _recorder = recorder;
 
         // A recorder is not a sink that can fall behind the model, so the settled condition never holds

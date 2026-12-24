@@ -1,73 +1,73 @@
+using System.ComponentModel;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services;
+using Namotion.Interceptor.Expressions;
 using HomeBlaze.Storage.Files;
+using HomeBlaze.Storage.Pages;
 using Namotion.Interceptor.Attributes;
 
 namespace HomeBlaze.Storage.Internal;
 
 /// <summary>
-/// Resolves and displays a property value from a path expression.
-/// Supports local paths (relative to parent) and global paths (/ prefix).
+/// Shows the value of an expression in the text of a page. A path with a / prefix resolves from the root. Every other path
+/// resolves from the page, and its first segment can be the name of a block on that page.
 /// </summary>
 [InterceptorSubject]
-[ExcludeFromBrowsing]
+[Browsable(false)]
 public partial class RenderExpression : ITitleProvider
 {
     private readonly SubjectPathResolver _pathResolver;
-    private readonly LatestDerivedValue<object?> _value = new();
+    private readonly ParsedExpression? _expression;
 
-    public string Path { get; }
+    /// <summary>The text between the braces, as the page has it.</summary>
+    public string Text { get; }
+
+    /// <summary>What is wrong with the expression as written, or null. It is shown in place of the value.</summary>
+    public string? Error { get; }
+
     public MarkdownFile Parent { get; }
 
     public string? Title => null;
 
-    /// <summary>
-    /// The value at <see cref="Path"/>. Resolves the path on every call; render code uses <see cref="GetLastValue"/>.
-    /// </summary>
+    // No production code reads this: a render reads the text through GetText, which also reads the version of the paths,
+    // so it renders again when the target of an absolute path appears. It is the value before the pipes format it.
     [Derived]
     public object? Value
     {
         get
         {
-            var evaluation = _value.BeginEvaluation();
-            return _value.Store(evaluation, ResolveValue());
+            if (_expression is null)
+            {
+                return null;
+            }
+
+            var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone: null);
+            return _expression.EvaluateWithoutPipes(ref context).Value;
         }
+    }
+
+    public RenderExpression(string text, MarkdownFile parent, SubjectPathResolver pathResolver)
+    {
+        Text = text;
+        Parent = parent;
+        _pathResolver = pathResolver;
+        _expression = MarkdownExpressions.Parse(text, out var error);
+        Error = error;
     }
 
     /// <summary>
-    /// Gets the value <see cref="Value"/> was last evaluated to, read as that property, without resolving
-    /// the path again, so that a render tracking scope records the property instead of every folder on
-    /// the path. Resolves the path when the property has not been evaluated yet.
+    /// Gets the value as the page shows it. A missing value gives an empty text.
     /// </summary>
-    public object? GetLastValue()
+    /// <param name="timeZone">The time zone of the viewer for dates, or null for the time zone of the server.</param>
+    public string GetText(ITimeZoneDisplay? timeZone)
     {
-        return GetPropertyValue(nameof(Value), static subject =>
+        if (_expression is null)
         {
-            var expression = (RenderExpression)subject;
-            return expression._value.TryGetValue(out var value) ? value : expression.Value;
-        });
-    }
-
-    public RenderExpression(
-        string path,
-        MarkdownFile parent,
-        SubjectPathResolver pathResolver)
-    {
-        Path = path;
-        Parent = parent;
-        _pathResolver = pathResolver;
-    }
-
-    private object? ResolveValue()
-    {
-        try
-        {
-            return _pathResolver.ResolveValue(Path, PathStyle.Canonical, relativeTo: Parent);
+            return string.Empty;
         }
-        catch
-        {
-            return null;
-        }
+
+        var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone);
+        return context.ToText(_expression.Evaluate(ref context));
     }
 }

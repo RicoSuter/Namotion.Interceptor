@@ -66,13 +66,13 @@ internal static class HistoryDispatchPlanner
 
     public static IReadOnlyList<PlannedSegment> PlanBucketed(
         IReadOnlyList<StoreCoverageSnapshot> stores,
-        HistoryQuery query)
+        HistoryQuery query,
+        CancellationToken cancellationToken)
     {
         var bucket = query.Bucket!.Value;
         var segments = new List<PlannedSegment>();
         var isAlwaysAvailable = HistoryAggregations.AlwaysAvailable.Contains(query.Aggregation);
-        var preferStartCovering =
-            query.Aggregation is HistoryAggregations.Last or HistoryAggregations.TimeWeightedAverage;
+        var preferStartCovering = HistoryAggregations.IsCarryDependent(query.Aggregation);
 
         StoreCoverageSnapshot? currentOwner = null;
         DateTimeOffset segmentStart = default;
@@ -82,7 +82,12 @@ internal static class HistoryDispatchPlanner
         var bucketStart = BucketAlignment.FirstBucketStart(query.From, query.To, bucket, query.MaxPoints);
         while (bucketStart < query.To)
         {
-            var bucketEnd = bucketStart + bucket;
+            cancellationToken.ThrowIfCancellationRequested();
+            var bucketEnd = BucketAlignment.Next(bucketStart, bucket);
+            if (bucketEnd <= bucketStart)
+            {
+                throw new InvalidOperationException($"The {bucket} bucket starting at {bucketStart:O} does not advance.");
+            }
 
             // Clipped at To for ownership and the segment end alike: unclipped, the live edge would look
             // partly uncovered and the sub-query could aggregate samples from after To.
