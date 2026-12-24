@@ -31,6 +31,14 @@ public interface IHistoryStore
     IReadOnlySet<string> SupportedAggregations { get; }
 
     /// <summary>
+    /// Whether the <see cref="CoverageRanges"/> of the store can still grow, also while it is still opening and has none. False for one whose
+    /// history is finished, such as an import, and for one that was started disabled, has failed or has stopped. Whoever waits until all stores
+    /// have recorded a time must not wait for it.
+    /// </summary>
+    /// <remarks>A store that wraps another one must pass on its value.</remarks>
+    bool IsRecording => true;
+
+    /// <summary>
     /// Queries the store for raw samples (when <see cref="HistoryQuery.Bucket"/> is null)
     /// or bucketed aggregates. Returns at most <see cref="HistoryQuery.MaxPoints"/> points,
     /// ascending by timestamp.
@@ -42,8 +50,8 @@ public interface IHistoryStore
     /// (following move chains), or null if none. The result is coverage-scoped: null when
     /// <paramref name="asOf"/> is not covered, and never a sample older than the start of the
     /// coverage range containing <paramref name="asOf"/>. Coverage ranges are half-open, so an
-    /// <paramref name="asOf"/> exactly at a range's end is not covered. Used by TimeWeightedAverage integration
-    /// and Last LOCF gap-fill.
+    /// <paramref name="asOf"/> exactly at a range's end is not covered. Used by TimeWeightedAverage and Integral
+    /// integration and Last LOCF gap-fill.
     /// </summary>
     ValueTask<HistoryPoint?> GetSampleAtOrBeforeAsync(
         string propertyPath, DateTimeOffset asOf, CancellationToken cancellationToken);

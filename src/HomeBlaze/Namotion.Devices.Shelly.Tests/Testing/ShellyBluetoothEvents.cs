@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Namotion.Devices.Shelly.Bluetooth;
 
 namespace Namotion.Devices.Shelly.Tests.Testing;
 
@@ -26,11 +27,11 @@ internal static class ShellyBluetoothEvents
     }
 
     /// <summary>Returns a <c>NotifyEvent</c> message with one event, as UTF-8 JSON.</summary>
-    public static byte[] Notification(JsonNode data, string component = "script:7", string eventName = ShellyDevice.BluetoothEventName) =>
+    public static byte[] Notification(JsonNode data, string component = "script:7", string eventName = ShellyBluetoothRelay.EventName) =>
         NotificationWithEvents(Event(data, component, eventName));
 
     /// <summary>Returns one entry of the <c>events</c> array of a <c>NotifyEvent</c> message.</summary>
-    public static JsonObject Event(JsonNode data, string component = "script:7", string eventName = ShellyDevice.BluetoothEventName) => new()
+    public static JsonObject Event(JsonNode data, string component = "script:7", string eventName = ShellyBluetoothRelay.EventName) => new()
     {
         ["component"] = component,
         ["id"] = 7,

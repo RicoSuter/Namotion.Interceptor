@@ -1,4 +1,5 @@
 using HomeBlaze.Host.Services.Navigation;
+using HomeBlaze.Host.Services.Tests.Navigation.Models;
 using Namotion.Interceptor;
 using Xunit;
 

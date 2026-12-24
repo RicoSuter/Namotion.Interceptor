@@ -4,11 +4,12 @@ using System.Diagnostics.CodeAnalysis;
 namespace Namotion.Interceptor.Expressions;
 
 /// <summary>
-/// An expression parsed once: paths and literals, computed with <c>+ - * /</c> and negated with <c>-</c>, compared with
-/// <c>== != &lt; &lt;= &gt; &gt;=</c> and combined with <c>and</c> (<c>&amp;&amp;</c>), <c>or</c> (<c>||</c>),
-/// <c>not</c> (<c>!</c>) and parentheses, followed by pipes such as <c>| raw</c>. A bare word after a comparison operator
-/// is text, such as the name of an enum value, unless it holds the path separator or an index, is a variable, or is an
-/// operand of arithmetic.
+/// An expression parsed once: paths and literals, computed with <c>+ - * /</c>, negated with <c>-</c>, chosen with
+/// <c>min</c> and <c>max</c> and replaced when missing with <c>??</c>, compared with <c>== != &lt; &lt;= &gt; &gt;=</c>
+/// and combined with <c>and</c> (<c>&amp;&amp;</c>), <c>or</c> (<c>||</c>), <c>not</c> (<c>!</c>) and parentheses,
+/// followed by pipes such as <c>| raw</c>. A bare word after a comparison operator is text, such as the name of an enum
+/// value, unless it holds the path separator or an index, is a variable, is an operand of arithmetic or stands before
+/// <c>??</c>.
 /// </summary>
 public sealed class ParsedExpression
 {
@@ -53,7 +54,7 @@ public sealed class ParsedExpression
     /// and <c>subject</c>. With <c>/</c> as separator a division needs spaces, as in <c>a / b</c>, since <c>5/2</c> is a
     /// path. On failure the error reads <c>&lt;message&gt; at position &lt;zero-based index&gt;</c>.
     /// </summary>
-    /// <exception cref="ArgumentException">The separator is white space, a letter, a digit, a quote, a bracket, or one of <c>| &amp; = ! &lt; &gt; + - *</c>.</exception>
+    /// <exception cref="ArgumentException">The separator is white space, a letter, a digit, a quote, a bracket, or one of <c>| &amp; = ! &lt; &gt; + - * ? ,</c>.</exception>
     public static bool TryParse(
         string text,
         char pathSeparator,
@@ -124,7 +125,7 @@ public sealed class ParsedExpression
 
     internal static void ValidatePathSeparator(char pathSeparator)
     {
-        if (char.IsLetterOrDigit(pathSeparator) || char.IsWhiteSpace(pathSeparator) || "'\"[](){}|&=!<>+-*".Contains(pathSeparator))
+        if (char.IsLetterOrDigit(pathSeparator) || char.IsWhiteSpace(pathSeparator) || "'\"[](){}|&=!<>+-*?,".Contains(pathSeparator))
         {
             throw new ArgumentException($"The path separator '{pathSeparator}' cannot be used in an expression.", nameof(pathSeparator));
         }

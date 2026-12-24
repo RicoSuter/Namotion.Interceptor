@@ -18,7 +18,7 @@ public static class AutomationEvents
 
     /// <summary>The names of the fields of a payload type, ordered by name.</summary>
     public static ImmutableArray<string> GetPayloadFields(Type eventType) =>
-        [.. EventPayloadReader.GetMembers(eventType).Values.Select(member => member.Name).Order(StringComparer.Ordinal)];
+        [.. SubjectEvents.GetPayloadMembers(eventType).Values.Select(member => member.Name).Order(StringComparer.Ordinal)];
 
     /// <summary>
     /// Resolves the subject that publishes the events of a trigger, from the saved rule with the key. For a rule that is

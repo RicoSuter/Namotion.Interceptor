@@ -26,21 +26,8 @@ public static class AutomationPreview
     /// when it is null. <see cref="ExpressionPreview.Value"/> may be a live subject for an expression that leads to one;
     /// display it, do not modify it. A value that throws when it is read or shown is missing, and the text says why.
     /// </summary>
-    public static ExpressionPreview Evaluate(Automation automation, string? ruleKey, ParsedExpression expression, ITimeZoneDisplay? timeZone = null)
-    {
-        try
-        {
-            var evaluation = CreateEvaluation(automation, ruleKey);
-            var value = evaluation.Evaluate(expression);
-            return value.IsMissing
-                ? new ExpressionPreview(null, null, null)
-                : new ExpressionPreview(value.Value as bool?, value.Value, ExpressionDisplay.ToText(value, timeZone));
-        }
-        catch (Exception exception)
-        {
-            return new ExpressionPreview(null, null, Unreadable(exception));
-        }
-    }
+    public static ExpressionPreview Evaluate(Automation automation, string? ruleKey, ParsedExpression expression, ITimeZoneDisplay? timeZone = null) =>
+        ExpressionDisplay.ToPreview(() => CreateEvaluation(automation, ruleKey).Evaluate(expression), timeZone);
 
     /// <summary>
     /// Renders a template from <see cref="AutomationValidator.TryParseTemplate"/> with the current values in the server
@@ -55,7 +42,7 @@ public static class AutomationPreview
         }
         catch (Exception exception)
         {
-            return Unreadable(exception);
+            return ExpressionDisplay.ToUnreadableText(exception);
         }
     }
 
@@ -69,9 +56,6 @@ public static class AutomationPreview
     /// <summary>The saved rule with the key, or a rule outside the graph, from which relative paths lead nowhere.</summary>
     internal static AutomationRule GetAnchor(Automation automation, string? ruleKey) =>
         ruleKey is not null && automation.Rules.TryGetValue(ruleKey, out var rule) ? rule : UnsavedRuleAnchor;
-
-    // A getter or a text of a device value that throws is a fault of that device, which the preview names in place of the value.
-    private static string Unreadable(Exception exception) => $"cannot be read: {exception.Message}";
 
     private static AutomationEvaluation CreateEvaluation(Automation automation, string? ruleKey)
     {

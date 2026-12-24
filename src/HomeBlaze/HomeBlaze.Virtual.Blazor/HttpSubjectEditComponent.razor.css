@@ -1,0 +1,84 @@
+.http-source-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.http-source-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.http-source-url {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.http-source-interval {
+    flex: none;
+    white-space: nowrap;
+}
+
+.http-answer {
+    margin: 0;
+    padding: 8px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.75rem;
+    white-space: pre;
+    overflow: auto;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    background-color: var(--mud-palette-surface);
+}
+
+/* On a desktop the answer fills the rest of the details column below the fields, which stay in view, so that only the answer scrolls; the column scrolls only when it is too short for the fields and the smallest answer box. VirtualEntriesEditor lets the answer view fill the column. */
+@media (min-width: 960px) {
+    .http-answer {
+        flex: 1 1 0;
+        min-height: 180px;
+    }
+}
+
+/* Below it the dialog scrolls as a whole, and a long answer scrolls in a box of its own instead of making the page endless. */
+@media (max-width: 959.98px) {
+    .http-answer {
+        max-height: 60vh;
+        max-height: 60dvh;
+    }
+}
+
+/* The name of a source next to its interval; below 600 px they stack. */
+.http-source-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 13rem);
+    gap: 16px;
+}
+
+@media (max-width: 599.98px) {
+    .http-source-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* The value of a JSON entry or a dictionary with its Fetch, Fetch again or progress after it; as high as the small buttons, so that the line keeps its height as they change. */
+.http-value-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+}
+
+.http-value-text {
+    min-width: 0;
+}
+
+/* Read by assistive technology only. */
+.http-fetch-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

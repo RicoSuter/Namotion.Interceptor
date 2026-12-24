@@ -20,7 +20,8 @@ internal static class SunSpecDefinitions
     /// </summary>
     /// <exception cref="JsonException">The JSON is invalid or the definition is malformed.</exception>
     /// <exception cref="InvalidDataException">
-    /// A point cannot be mapped, or a point or group property name is reserved or used twice in its group.
+    /// A point cannot be mapped, a point names a scale factor that is not a <c>sunssf</c> point of its group or the
+    /// nearest enclosing group defining that name, or a point or group property name is reserved or used twice in its group.
     /// </exception>
     public static SunSpecModelDefinition Parse(Stream stream)
     {
@@ -66,7 +67,7 @@ internal static class SunSpecDefinitions
             throw new JsonException($"Model {definition.Id} does not start with the ID and L points.");
         }
 
-        ValidateGroup(definition.Id, definition.Group, isTopLevel: true);
+        ValidateGroup(definition.Id, definition.Group, [definition.Group]);
     }
 
     // RespectNullableAnnotations does not cover collection elements, so null points, groups and symbols are rejected here.
@@ -91,14 +92,18 @@ internal static class SunSpecDefinitions
         }
     }
 
-    private static void ValidateGroup(int modelId, SunSpecGroupDefinition group, bool isTopLevel)
+    // The scope holds the group and its enclosing groups, outermost first.
+    private static void ValidateGroup(int modelId, SunSpecGroupDefinition group, List<SunSpecGroupDefinition> scope)
     {
+        var isTopLevel = scope.Count == 1;
         foreach (var point in group.Points)
         {
             if (point.Size < 1)
             {
                 throw new JsonException($"Point {point.Name} of model {modelId} has no size.");
             }
+
+            ValidateScaleFactor(modelId, group, point, scope);
         }
 
         ValidatePropertyNames(modelId, group, isTopLevel);
@@ -110,8 +115,36 @@ internal static class SunSpecDefinitions
                 throw new JsonException($"Group {child.Name} of model {modelId} fills the remaining length but is nested.");
             }
 
-            ValidateGroup(modelId, child, isTopLevel: false);
+            scope.Add(child);
+            ValidateGroup(modelId, child, scope);
+            scope.RemoveAt(scope.Count - 1);
         }
+    }
+
+    // A scale factor is read from the nearest group in scope that defines its name, so a point of another type there
+    // would fail every connect.
+    private static void ValidateScaleFactor(int modelId, SunSpecGroupDefinition group, SunSpecPointDefinition point, List<SunSpecGroupDefinition> scope)
+    {
+        if (point.ScaleFactor.PointName is not { } scaleFactorName)
+        {
+            return;
+        }
+
+        for (var index = scope.Count - 1; index >= 0; index--)
+        {
+            if (scope[index].Points.FirstOrDefault(candidate => candidate.Name == scaleFactorName) is { } scaleFactor)
+            {
+                if (scaleFactor.Type == "sunssf")
+                {
+                    return;
+                }
+
+                break;
+            }
+        }
+
+        throw new InvalidDataException(
+            $"The point {point.Name} in group {group.Name} of model {modelId} names the scale factor {scaleFactorName}, which is not a sunssf point of the group or an enclosing group.");
     }
 
     // The point and group properties of a subject must not replace each other or the subject's own members.
