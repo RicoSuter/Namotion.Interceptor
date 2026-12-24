@@ -1,6 +1,9 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using Namotion.Interceptor.Authorization.Internal;
+using Namotion.Interceptor.Authorization.Internal.Compilation;
+using Namotion.Interceptor.Authorization.Internal.Paths;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 
@@ -20,7 +23,6 @@ public sealed class AuthorizationPolicy
     private readonly FrozenDictionary<string, ulong> _actionBits;
     private readonly IMemberTagProvider _tagProvider;
     private readonly OptInTags? _optInTags;
-    private readonly AllowCoverage _allowCoverage;
     private readonly PathProviderBase _pathProvider;
     private readonly IInterceptorSubject? _root;
 
@@ -38,7 +40,6 @@ public sealed class AuthorizationPolicy
         _actionBits = actionBits;
         _tagProvider = tagProvider;
         _optInTags = optInTags;
-        _allowCoverage = AllowCoverage.Create(allow, optInTags);
         _pathProvider = pathProvider;
         _root = root;
     }
@@ -78,8 +79,7 @@ public sealed class AuthorizationPolicy
     /// Whether some allow rule lists the action and could cover a member with <paramref name="tag"/>, ignoring deny rules,
     /// selectors other than tags and the member itself; it answers "may allow somewhere", not "is allowed". With a null
     /// tag, any allow rule that lists the action counts. Otherwise a rule counts when it names the tag, or names no tag
-    /// and <paramref name="tag"/> is not an opt-in tag. Tags compare ignoring case. Computed when the policy compiles, so a
-    /// call allocates nothing.
+    /// and <paramref name="tag"/> is not an opt-in tag. Tags compare ignoring case. Allocates nothing.
     /// </summary>
     /// <remarks>
     /// An approximation for deciding what to offer, never a substitute for the per-member check. For an opt-in tag, false
@@ -88,9 +88,29 @@ public sealed class AuthorizationPolicy
     /// a filter.
     /// </remarks>
     /// <exception cref="ArgumentException">The action is not a known action of this policy; <see cref="DenyAll"/> answers no to any action instead.</exception>
-    public bool MayAllow(PermissionAction action, string? tag = null) => _allowCoverage.MayAllow(GetBit(action), tag);
+    public bool MayAllow(PermissionAction action, string? tag = null)
+    {
+        var bit = GetBit(action);
+        var isCoveredWithoutTags = tag is null || _optInTags?.Contains(tag) != true;
+        foreach (var rule in _allow)
+        {
+            if ((rule.Actions & bit) != 0 && (rule.Tags is null
+                ? isCoveredWithoutTags
+                : tag is null || ContainsTag(ImmutableCollectionsMarshal.AsImmutableArray(rule.Tags), tag)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Whether the member may be read.</summary>
+    /// <remarks>
+    /// Answers for the member alone, so it can be true while its subject is not readable, for example when only the
+    /// property that holds the subject is denied. A caller that reads, writes or invokes a member directly also asks
+    /// <see cref="IsReadable(RegisteredSubject)"/> of its subject.
+    /// </remarks>
     public bool CanRead(RegisteredSubjectProperty member)
     {
         ArgumentNullException.ThrowIfNull(member);

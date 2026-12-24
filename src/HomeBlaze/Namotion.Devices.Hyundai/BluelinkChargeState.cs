@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices.Vehicles;
 using Namotion.Devices.Hyundai.Mapping;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 
@@ -11,7 +13,7 @@ namespace Namotion.Devices.Hyundai;
 /// <summary>The battery, range and charging of a Bluelink vehicle.</summary>
 [ExcludeFromCreation]
 [InterceptorSubject]
-public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargingController, ITitleProvider, IIconProvider
+public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargingController, ILastUpdatedProvider, ITitleProvider, IIconProvider
 {
     private readonly BluelinkVehicle _vehicle;
 
@@ -26,6 +28,7 @@ public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargi
         FastChargeLimit = null;
         RemainingChargingTime = null;
         Range = null;
+        LastUpdated = null;
     }
 
     public string Title => "Charge";
@@ -37,26 +40,36 @@ public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargi
     [State(IsDiscrete = true, Position = 2)] public partial bool? IsPluggedIn { get; internal set; }
     [Category("")]
     [State(IsDiscrete = true, Position = 3)] public partial bool? IsCharging { get; internal set; }
-    [Category("")]
-    [State(Unit = StateUnit.Watt, Position = 4)] public partial decimal? ChargingPower { get; internal set; }
-
-    /// <summary>The charge limit for AC charging.</summary>
-    [Category("")]
-    [State(Unit = StateUnit.Percent, Position = 5)] public partial decimal? ChargeLimit { get; internal set; }
-
-    /// <summary>The charge limit for DC fast charging.</summary>
-    [State(Unit = StateUnit.Percent, Position = 6)] public partial decimal? FastChargeLimit { get; internal set; }
-
-    [Category("")]
-    [State(Position = 7)] public partial TimeSpan? RemainingChargingTime { get; internal set; }
-    [Category("")]
-    [State(Unit = StateUnit.Kilometer, Position = 8)] public partial decimal? Range { get; internal set; }
 
     /// <summary>Not reported by the Bluelink API; always null.</summary>
     [Derived]
     [Category("")]
-    [State(Unit = StateUnit.Watt, Position = 9)]
+    [State(IsDiscrete = true, Position = 4)]
+    public bool? IsWaitingForPower => null;
+
+    [Category("")]
+    [State(Unit = StateUnit.Watt, Position = 5)] public partial decimal? ChargingPower { get; internal set; }
+
+    /// <summary>The charge limit for AC charging.</summary>
+    [Category("")]
+    [State(Unit = StateUnit.Percent, Position = 6)] public partial decimal? ChargeLimit { get; internal set; }
+
+    /// <summary>The charge limit for DC fast charging.</summary>
+    [State(Unit = StateUnit.Percent, Position = 7)] public partial decimal? FastChargeLimit { get; internal set; }
+
+    [Category("")]
+    [State(Position = 8)] public partial TimeSpan? RemainingChargingTime { get; internal set; }
+    [Category("")]
+    [State(Unit = StateUnit.Kilometer, Position = 9)] public partial decimal? Range { get; internal set; }
+
+    /// <summary>Not reported by the Bluelink API; always null.</summary>
+    [Derived]
+    [Category("")]
+    [State(Unit = StateUnit.Watt, Position = 10)]
     public decimal? MaximumChargingPower => null;
+
+    /// <summary>The measurement time of the latest status that carried the battery level; see <see cref="IVehicleChargingState"/>.</summary>
+    [State(Position = 11)] public partial DateTimeOffset? LastUpdated { get; internal set; }
 
     [Derived]
     [PropertyAttribute("StartCharging", KnownAttributes.IsEnabled)]
@@ -125,7 +138,15 @@ public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargi
 
     internal void Apply(BluelinkVehicleStatus status)
     {
-        BatteryLevel = status.BatteryLevel;
+        // Without the time of the measurement, the level can be hours old and its write timestamp would claim it fresh.
+        if (status.Time is { } time)
+        {
+            using (SubjectChangeContext.WithChangedTimestamp(time))
+            {
+                BatteryLevel = status.BatteryLevel;
+            }
+        }
+
         IsPluggedIn = status.IsPluggedIn;
         IsCharging = status.IsCharging;
         ChargingPower = status.ChargingPower;
@@ -133,5 +154,12 @@ public partial class BluelinkChargeState : IVehicleChargingState, IVehicleChargi
         FastChargeLimit = status.FastChargeLimit;
         RemainingChargingTime = status.RemainingChargingTime;
         Range = status.Range;
+
+        // Last, so that a reader that reads this time first never gets an old level or plug with a new time.
+        // A status without a time can be of any age, so it confirms no level.
+        if (status is { BatteryLevel: not null, Time: { } measured })
+        {
+            LastUpdated = measured;
+        }
     }
 }

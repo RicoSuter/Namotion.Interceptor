@@ -276,7 +276,7 @@ namespace HomeBlaze.Authorization
         public override char PathSeparator { get; }
         public override bool TryGetPropertySegment(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? segment) { }
     }
-    public static class SystemRules
+    public static class SystemDenyRules
     {
         public static System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.PermissionRule> For(HomeBlaze.Authorization.PrincipalKind kind) { }
         public static System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.PermissionRule> ForAdministrator() { }

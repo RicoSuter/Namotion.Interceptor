@@ -31,7 +31,7 @@ public sealed class PrincipalPolicy
     /// <summary>
     /// The policy of the principal, or <see cref="AuthorizationPolicy.DenyAll"/> when <see cref="Error"/> is set. With
     /// <see cref="IsAdministrator"/>, every action on every member that neither the deny rules of the roles nor
-    /// <see cref="SystemRules.ForAdministrator"/> deny; otherwise what the roles allow and <see cref="SystemRules.For"/>
+    /// <see cref="SystemDenyRules.ForAdministrator"/> deny; otherwise what the roles allow and <see cref="SystemDenyRules.For"/>
     /// does not deny.
     /// </summary>
     public AuthorizationPolicy Policy { get; }

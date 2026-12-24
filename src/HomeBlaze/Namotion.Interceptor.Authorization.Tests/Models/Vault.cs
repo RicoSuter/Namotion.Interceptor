@@ -2,7 +2,7 @@ using Namotion.Interceptor.Attributes;
 
 namespace Namotion.Interceptor.Authorization.Tests.Models;
 
-/// <summary>A subject whose members carry opt-in tags, see <see cref="OptInTagTests"/>.</summary>
+/// <summary>A subject whose members carry opt-in tags, see <see cref="Rules.OptInTagTests"/>.</summary>
 [InterceptorSubject]
 public partial class Vault
 {
