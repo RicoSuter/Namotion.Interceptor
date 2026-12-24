@@ -16,7 +16,7 @@ public static class BuiltInRoles
     public const string OperatorName = "operator";
 
     /// <summary>
-    /// The built-in role <see cref="ReaderName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply, see <see cref="SystemRules"/>.
+    /// The built-in role <see cref="ReaderName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply, see <see cref="SystemDenyRules"/>.
     /// </summary>
     public static AuthorizationRole Reader { get; } = new()
     {
@@ -31,7 +31,7 @@ public static class BuiltInRoles
     };
 
     /// <summary>
-    /// The built-in role <see cref="OperatorName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply, see <see cref="SystemRules"/>.
+    /// The built-in role <see cref="OperatorName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply, see <see cref="SystemDenyRules"/>.
     /// </summary>
     public static AuthorizationRole Operator { get; } = new()
     {

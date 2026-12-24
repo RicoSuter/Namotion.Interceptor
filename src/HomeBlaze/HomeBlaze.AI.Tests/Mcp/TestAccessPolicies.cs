@@ -34,7 +34,7 @@ internal static class TestAccessPolicies
         using var service = new AuthorizationService(root.Context, () => root);
         return AuthorizationDefinition.Create(
             [.. BuiltInRoles.All, TestRoles.AllowAll(), .. customRoles],
-            SystemRules.Rules,
+            SystemDenyRules.Rules,
             AuthorizationActions.All,
             service.PathProvider,
             root,

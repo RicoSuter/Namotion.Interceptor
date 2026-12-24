@@ -1,6 +1,6 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
-using Namotion.Interceptor.Authorization.Internal;
+using Namotion.Interceptor.Authorization.Internal.Compilation;
 using Namotion.Interceptor.Registry.Paths;
 
 namespace Namotion.Interceptor.Authorization;

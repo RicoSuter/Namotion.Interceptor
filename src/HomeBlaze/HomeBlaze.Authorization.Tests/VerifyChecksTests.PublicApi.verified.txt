@@ -119,8 +119,10 @@ namespace HomeBlaze.Authorization
         public Role() { }
         public Role(Namotion.Interceptor.IInterceptorSubjectContext context) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
+        [System.Text.Json.Serialization.JsonConverter(typeof(HomeBlaze.Authorization.Internal.PermissionRulesJsonConverter))]
         public System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Authorization.PermissionRule> Allow { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
+        [System.Text.Json.Serialization.JsonConverter(typeof(HomeBlaze.Authorization.Internal.PermissionRulesJsonConverter))]
         public System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Authorization.PermissionRule> Deny { get; set; }
         public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -155,7 +157,7 @@ namespace HomeBlaze.Authorization
         public override char PathSeparator { get; }
         public override bool TryGetPropertySegment(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? segment) { }
     }
-    public static class SystemRules
+    public static class SystemDenyRules
     {
         public static System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.PermissionRule> Rules { get; }
     }

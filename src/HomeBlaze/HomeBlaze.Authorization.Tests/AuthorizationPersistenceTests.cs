@@ -75,7 +75,23 @@ public class AuthorizationPersistenceTests
         Assert.Equal(["read", "execute"], allow.GetProperty("actions").EnumerateArray().Select(element => element.GetString()));
 
         var deny = Assert.Single(role.GetProperty("deny").EnumerateArray().ToArray());
-        Assert.Equal("""{"paths":["Home/Bedroom"],"actions":["write"]}""", JsonSerializer.Serialize(deny));
+        Assert.Equal("""{"paths":["Home/Bedroom"],"types":[],"tags":[],"actions":["write"]}""", JsonSerializer.Serialize(deny));
+    }
+
+    [Theory]
+    [InlineData("""{ "path": ["Home/**"], "actions": ["read"] }""")]
+    [InlineData("""{ "paths": null, "actions": ["read"] }""")]
+    [InlineData("""{ "paths": ["Home/**"], "paths": [], "actions": ["read"] }""")]
+    public void WhenASelectorOfARuleIsMisspelledNullOrRepeated_ThenTheRoleIsNotLoadedWithoutTheRule(string rule)
+    {
+        // Arrange
+        var json = $$"""{ "$type": "{{typeof(Authorization).FullName}}", "roles": { "myrole": { "deny": [ {{rule}} ] } } }""";
+
+        // Act
+        var loaded = Assert.IsType<Authorization>(_serializer.Deserialize(json));
+
+        // Assert
+        Assert.Empty(loaded.Roles);
     }
 
     [Fact]

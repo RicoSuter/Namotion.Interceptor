@@ -1,0 +1,311 @@
+using System.Collections.Concurrent;
+using System.Reactive.Concurrency;
+using HomeBlaze.Abstractions;
+using Namotion.Devices.Wallbox.Model;
+using Namotion.Devices.Wallbox.Tests.Testing;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Testing;
+using Namotion.Interceptor.Tracking;
+using Xunit;
+
+namespace Namotion.Devices.Wallbox.Tests.State;
+
+/// <summary>
+/// The writes of the state of a charger: a change observer runs on the writing thread, and the writes are applied one after the other in the
+/// order of their requests.
+/// </summary>
+public class WallboxChargerStateWriteTests
+{
+    [Fact]
+    public async Task WhenAChangeObserverWaitsForACommand_ThenTheCommandCompletesAndItsStatusIsAppliedAfterwards()
+    {
+        // Arrange
+        var statusReads = 0;
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() =>
+            Task.FromResult(Interlocked.Increment(ref statusReads) == 1 ? """{"status_id":194}""" : """{"status_id":182}"""));
+        TestCharger.RunOnFirstChange(charger, nameof(WallboxCharger.LastUpdated),
+            () => charger.PauseChargingAsync(CancellationToken.None).GetAwaiter().GetResult());
+
+        // Act: the observer runs on the thread that applies the status of the poll.
+        await TestCharger.PollOnDedicatedThreadAsync(charger);
+
+        // Assert
+        Assert.Equal(2, statusReads);
+        Assert.Equal((WallboxChargerStatus.Paused, true), (charger.ChargerStatus, charger.IsPaused));
+    }
+
+    [Fact]
+    public async Task WhenApplyingAQueuedStatusFails_ThenItsValuesAreClearedAndTheNextQueuedStatusIsApplied()
+    {
+        // Arrange: the poll, the pause and the resume read the limits in this order.
+        int[] limits = [6, 10, 16];
+        var statusReads = 0;
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult(
+            "{\"status_id\":194,\"config_data\":{\"max_charging_current\":" + limits[Interlocked.Increment(ref statusReads) - 1] + "}}"));
+        var modelWrite = PropertyWriteHook.Attach(charger, nameof(WallboxCharger.Model));
+        var limitChanges = new List<decimal?>();
+        charger.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(WallboxCharger.ChargingCurrentLimit))
+            {
+                limitChanges.Add(charger.ChargingCurrentLimit);
+            }
+        };
+
+        // Both commands return once their statuses are queued behind the one that is applied now.
+        TestCharger.RunOnFirstChange(charger, nameof(WallboxCharger.LastUpdated), () =>
+        {
+            charger.PauseChargingAsync(CancellationToken.None).GetAwaiter().GetResult();
+            modelWrite.RunAfterNextWrite(() => throw new InvalidOperationException("Write failed."));
+            charger.ResumeChargingAsync(CancellationToken.None).GetAwaiter().GetResult();
+        });
+
+        // Act
+        await TestCharger.PollOnDedicatedThreadAsync(charger);
+
+        // Assert
+        Assert.Equal([6m, 10m, null, 16m], limitChanges);
+        Assert.Equal((true, 16m), (charger.IsConnected, charger.ChargingCurrentLimit));
+        Assert.NotNull(charger.LastUpdated);
+    }
+
+    [Fact]
+    public async Task WhenApplyingThePolledStatusAndClearingItsValuesFail_ThenTheFailureIsWritten()
+    {
+        // Arrange: the status and the clearing both write the model.
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":194}"""));
+        FailingPropertyWrite.Attach(charger, nameof(WallboxCharger.Model), failsAfterStore: true);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => charger.PollAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal("The write of Model failed.", Assert.IsType<InvalidOperationException>(exception).Message);
+        Assert.Equal((false, ServiceStatus.Error, "The write of Model failed."), (charger.IsConnected, charger.Status, charger.StatusMessage));
+    }
+
+    [Fact]
+    public async Task WhenAPollAndACommandQueueTheirStatusesWhileAnotherIsApplied_ThenTheyAreAppliedInTheOrderOfTheirRequests()
+    {
+        // Arrange: the second status read belongs to the poll that the observer starts and answers once the command waits for it.
+        var pollStatus = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var statusReads = 0;
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => Interlocked.Increment(ref statusReads) switch
+        {
+            1 => Task.FromResult("""{"status_id":194}"""),
+            2 => pollStatus.Task,
+            _ => Task.FromResult("""{"status_id":182}""")
+        });
+        var statuses = new List<WallboxChargerStatus>();
+        var lastUpdatedValues = new List<DateTimeOffset?>();
+        Task? poll = null;
+        charger.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(WallboxCharger.ChargerStatus))
+            {
+                statuses.Add(charger.ChargerStatus);
+            }
+
+            if (change.PropertyName == nameof(WallboxCharger.LastUpdated))
+            {
+                lastUpdatedValues.Add(charger.LastUpdated);
+            }
+        };
+        TestCharger.RunOnFirstChange(charger, nameof(WallboxCharger.LastUpdated), () =>
+        {
+            poll = charger.PollAsync(CancellationToken.None);
+            var command = charger.PauseChargingAsync(CancellationToken.None);
+            pollStatus.SetResult("""{"status_id":161}""");
+            command.GetAwaiter().GetResult();
+        });
+
+        // Act
+        await TestCharger.PollOnDedicatedThreadAsync(charger);
+        await (poll ?? Task.CompletedTask).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.NotNull(poll);
+        Assert.Equal([WallboxChargerStatus.Charging, WallboxChargerStatus.Ready, WallboxChargerStatus.Paused], statuses);
+        Assert.Equal(3, lastUpdatedValues.Count);
+        Assert.Equal(lastUpdatedValues.Order(), lastUpdatedValues);
+    }
+
+    [Fact]
+    public async Task WhenAnObserverOfAnotherSubjectWaitsForACommand_ThenTheCommandCompletesAndItsStatusIsAppliedAfterwards()
+    {
+        // Arrange: the changes of all subjects of a context go through one lock, which the observer holds while it runs. The cloud answers once
+        // the observer has the task of the command, so that the command cannot complete on the thread of the observer.
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking();
+        var other = new WallboxChargingSession(context);
+        var answer = new PendingAnswer();
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":182}"""), sendCommand: answer.RequestAsync);
+        ((IInterceptorSubject)charger).Context.AddFallbackContext(context);
+        var hasWaited = false;
+        using var subscription = context.GetPropertyChangeObservable(ImmediateScheduler.Instance).Subscribe(change =>
+        {
+            if (change.Property.Subject == other && change.Property.Name == nameof(WallboxChargingSession.AddedEnergy))
+            {
+                var sending = charger.PauseChargingAsync(CancellationToken.None);
+                answer.Set("{}");
+                sending.GetAwaiter().GetResult();
+                hasWaited = true;
+            }
+        });
+
+        // Act
+        await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => other.AddedEnergy = 1m, "write of the other subject")
+            .WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(hasWaited);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger is { ChargerStatus: WallboxChargerStatus.Paused, IsPaused: true });
+    }
+
+    [Fact]
+    public async Task WhenAnObserverHoldsTheLockOfTheChargerWhileItWaitsForACommand_ThenTheCommandCompletes()
+    {
+        // Arrange: with a context, a read of a property of the charger takes its lock.
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(() => Task.FromResult("""{"status_id":182}"""));
+        var subject = (IInterceptorSubject)charger;
+        _ = subject.Context;
+        bool? hasCompleted = null;
+        charger.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(WallboxCharger.Name))
+            {
+                // Bounded, so that the lock is released also when the command waits for it.
+                lock (subject.SyncRoot)
+                {
+                    hasCompleted = charger.PauseChargingAsync(CancellationToken.None).Wait(TestTimeouts.Default);
+                }
+            }
+        };
+
+        // Act
+        await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => charger.Name = "Garage", "holder of the lock");
+
+        // Assert
+        Assert.True(hasCompleted);
+        await AsyncTestHelpers.WaitUntilAsync(() => charger is { ChargerStatus: WallboxChargerStatus.Paused, IsPaused: true });
+    }
+
+    [Theory]
+    [InlineData("pause", 194)]
+    [InlineData("current", 194)]
+    [InlineData("toggle-port", 194)]
+    [InlineData("toggle-port", 182)]
+    [InlineData("lock-port", 182)]
+    [InlineData("unlock-port", 161)]
+    public async Task WhenAnObserverWaitsForACommandAndBlocksTheContextOfItsThread_ThenTheCommandCompletes(string command, int statusId)
+    {
+        // Arrange: the command waits for the poll until the observer has its task, so that it cannot complete on the thread of the observer.
+        var pollStatus = new PendingAnswer();
+        var statusReads = 0;
+        var (charger, handler) = await TestCharger.CreateAnsweredAsync(() =>
+            Interlocked.Increment(ref statusReads) == 1 ? pollStatus.RequestAsync() : Task.FromResult("""{"status_id":180}"""));
+        charger.PostStatus(new ChargerStatusResponse { StatusId = statusId });
+        var poll = charger.PollAsync(CancellationToken.None);
+        await pollStatus.Requested.WaitAsync(TestTimeouts.Default);
+        charger.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(WallboxCharger.Name))
+            {
+                var sending = TestCharger.SendAsync(charger, command, CancellationToken.None);
+                pollStatus.Set("""{"status_id":194}""");
+                sending.GetAwaiter().GetResult();
+            }
+        };
+
+        // Act
+        await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new BlockedSynchronizationContext());
+            charger.Name = "Garage";
+        }, "blocked context").WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await poll.WaitAsync(TestTimeouts.Default);
+        Assert.Single(handler.Requests, request => request.StartsWith("POST", StringComparison.Ordinal) || request.StartsWith("PUT", StringComparison.Ordinal));
+        await AsyncTestHelpers.WaitUntilAsync(() => charger.ChargerStatus == WallboxChargerStatus.WaitingForCarDemand);
+    }
+
+    [Theory]
+    [InlineData("poll", 194)]
+    [InlineData("pause", 194)]
+    [InlineData("resume", 194)]
+    [InlineData("current", 194)]
+    [InlineData("lock", 194)]
+    [InlineData("unlock", 194)]
+    [InlineData("price", 194)]
+    [InlineData("icp", 194)]
+    [InlineData("ecosmart", 194)]
+    [InlineData("reboot", 194)]
+    [InlineData("firmware", 194)]
+    [InlineData("toggle-port", 194)]
+    [InlineData("lock-port", 182)]
+    [InlineData("unlock-port", 194)]
+    public async Task WhenAnOperationOrAPollRuns_ThenNoPropertyIsWrittenWhileARequestRuns(string operation, int statusId)
+    {
+        // Arrange: a change observer of a write under the request lock could not wait for an operation.
+        var (charger, _) = await TestCharger.CreateAnsweredAsync(
+            () => Task.FromResult("""{"status_id":182,"added_energy":1,"config_data":{"group_id":1,"charger_id":2}}"""),
+            () => Task.FromResult("""{"data":[{"attributes":{"energy":1000}}]}"""));
+        charger.PostStatus(new ChargerStatusResponse { StatusId = statusId });
+        var writesWhileARequestRuns = new ConcurrentQueue<string>();
+        var lastUpdatedWrites = 0;
+        void CheckWrite(string propertyName)
+        {
+            if (charger.IsRequestRunning)
+            {
+                writesWhileARequestRuns.Enqueue(propertyName);
+            }
+
+            if (propertyName == nameof(WallboxCharger.LastUpdated))
+            {
+                Interlocked.Increment(ref lastUpdatedWrites);
+            }
+        }
+
+        PropertyWriteObserver.Attach(charger, CheckWrite);
+        PropertyWriteObserver.Attach(charger.Session, CheckWrite);
+
+        // Act: a poll returns once its status and the total energy are applied, and a command before its status is.
+        await (operation == "poll" ? charger.PollAsync(CancellationToken.None) : TestCharger.SendAsync(charger, operation, CancellationToken.None))
+            .WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref lastUpdatedWrites) > 0);
+
+        // Assert
+        Assert.Empty(writesWhileARequestRuns);
+        Assert.Equal(operation == "poll", charger.TotalConsumedEnergy is not null);
+    }
+
+    [Fact]
+    public async Task WhenAStatusIsAppliedAndCleared_ThenLastUpdatedIsWrittenLastAndClearedFirst()
+    {
+        // Arrange: the second status fails at the write of the model, so that its values are cleared.
+        var (charger, _) = TestCharger.Create(() => Task.FromResult("""{"status_id":194}"""));
+        var modelWrite = PropertyWriteHook.Attach(charger, nameof(WallboxCharger.Model));
+        var changes = new List<string?>();
+        var isClearing = false;
+        charger.PropertyChanged += (_, change) => changes.Add(change.PropertyName);
+
+        // Act
+        await charger.PollAsync(CancellationToken.None);
+        var changesOfTheStatus = changes.ToArray();
+        modelWrite.RunAfterNextWrite(() =>
+        {
+            changes.Clear();
+            isClearing = true;
+            throw new InvalidOperationException("Write failed.");
+        });
+        await Record.ExceptionAsync(() => charger.PollAsync(CancellationToken.None));
+        var changesOfTheClear = changes.ToArray();
+
+        // Assert
+        Assert.True(isClearing);
+        Assert.Contains(nameof(WallboxCharger.TotalConsumedEnergy), changesOfTheStatus);
+        Assert.Equal(nameof(WallboxCharger.LastUpdated), changesOfTheStatus.Last());
+        Assert.Contains(nameof(WallboxCharger.TotalConsumedEnergy), changesOfTheClear);
+        Assert.Equal(nameof(WallboxCharger.LastUpdated), changesOfTheClear.First());
+    }
+}
