@@ -189,7 +189,7 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     }
 
     [Theory]
-    [InlineData("", "A rule has an empty path.")]
+    [InlineData("", "A rule has the path '', which is empty")]
     [InlineData("/Devices", "Path pattern '/Devices' starts with the path separator '/'; patterns start at the root, so remove the leading separator.")]
     [InlineData("/", "Path pattern '/' starts with the path separator '/'; patterns start at the root, so remove the leading separator.")]
     [InlineData("Devices/ a", "Path pattern 'Devices/ a' has a segment with leading or trailing whitespace.")]
@@ -222,8 +222,8 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
 
     [Theory]
     [InlineData("ILight", "A rule has the type 'ILight', which is not a full type name; ")]
-    [InlineData("HomeBlaze.*", "A rule has the type 'HomeBlaze.*', which is a wildcard; ")]
-    [InlineData("System.Collections.Generic.List`1", "A rule has the type 'System.Collections.Generic.List`1', which names a generic type; ")]
+    [InlineData("HomeBlaze.*", "A rule has the type 'HomeBlaze.*', which is not a full type name; ")]
+    [InlineData("System.Collections.Generic.List`1", "A rule has the type 'System.Collections.Generic.List`1', which is not a full type name; ")]
     public void WhenATypeNameIsInvalid_ThenValidationReturnsTheCompileErrorWithoutNamingARole(string typeName, string expectedStart)
     {
         // Act

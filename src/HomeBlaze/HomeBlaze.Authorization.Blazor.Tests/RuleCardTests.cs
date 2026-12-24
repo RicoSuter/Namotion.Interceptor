@@ -578,9 +578,9 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Theory]
-    [InlineData("ILight", "which is not a full type name; name the type with its namespace, such as 'MyApp.Devices.ILight'.")]
-    [InlineData("HomeBlaze.*", "which is a wildcard; types take no wildcards, use paths or tags.")]
-    public async Task WhenATypeNameThatCannotCompileIsEntered_ThenItIsRejectedWithTheCompileErrorAndSavingIsBlocked(string text, string expectedReason)
+    [InlineData("ILight")]
+    [InlineData("HomeBlaze.*")]
+    public async Task WhenATypeNameThatCannotCompileIsEntered_ThenItIsRejectedWithTheCompileErrorAndSavingIsBlocked(string text)
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
@@ -591,7 +591,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-types", text);
 
         // Assert
-        Assert.Contains($"A rule has the type '{text}', {expectedReason}",
+        Assert.Contains($"A rule has the type '{text}', which is not a full type name;",
             component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types']").TextContent);
         Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-types"));
         Assert.False(component.Instance.IsValid);
@@ -620,9 +620,9 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Theory]
-    [InlineData("Types", "ILight", "A rule has the type 'ILight', which is not a full type name; name the type with its namespace, such as 'MyApp.Devices.ILight'.")]
-    [InlineData("Types", "HomeBlaze.*", "A rule has the type 'HomeBlaze.*', which is a wildcard; types take no wildcards, use paths or tags.")]
-    [InlineData("Types", "System.Collections.Generic.List`1", "A rule has the type 'System.Collections.Generic.List`1', which names a generic type; generic types cannot be selected by type, use paths or tags.")]
+    [InlineData("Types", "ILight", "A rule has the type 'ILight', which is not a full type name; use the namespace and name of a type that is not generic, such as 'MyApp.Devices.ILight', without assembly or wildcards, or select by path or tag.")]
+    [InlineData("Types", "HomeBlaze.*", "A rule has the type 'HomeBlaze.*', which is not a full type name; use the namespace and name of a type that is not generic, such as 'MyApp.Devices.ILight', without assembly or wildcards, or select by path or tag.")]
+    [InlineData("Types", "System.Collections.Generic.List`1", "A rule has the type 'System.Collections.Generic.List`1', which is not a full type name; use the namespace and name of a type that is not generic, such as 'MyApp.Devices.ILight', without assembly or wildcards, or select by path or tag.")]
     [InlineData("Types", "ILight,ISwitch", "A type name contains no whitespace or comma; add each type on its own.")]
     [InlineData("Types", "I Light", "A type name contains no whitespace or comma; add each type on its own.")]
     [InlineData("Paths", "Devices ", "Has leading or trailing whitespace.")]

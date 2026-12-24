@@ -55,7 +55,7 @@ What is left is allowed. `IsAllowed` computes `any allow matches && no deny matc
 - Naming several roles for a principal is the same as one role that includes them all.
 - No matching allow means denied.
 
-A **subject** is readable (`IsReadable(RegisteredSubject)`) when at least one of its members is readable and it is reachable: some chain of parents leads from it to the configured root supplied by the application (see [Subjects with several paths](#subjects-with-several-paths)) on which every subject-holding property is readable. A deny with `read` on a subject-holding property, such as `Home.Cameras`, therefore makes the subjects it holds and every branch beneath them unreachable through that property, so they are not readable as subjects and browsing leaves them out, while their members stay readable when asked for directly. A subject that another readable property also holds stays reachable through that property. `Home.Cameras.**` denies the members as well, which hides the branch wherever it is reached. The link is the property itself: a pattern naming one entry of a collection or dictionary, such as `Home.Rooms[Kitchen]`, names no member and fails compilation (see [Path patterns](#path-patterns)), so excluding one entry takes `Home.Rooms[Kitchen].**`, which denies the entry's members and makes the entry and every subject beneath it not readable.
+A **subject** is readable (`IsReadable(RegisteredSubject)`) when at least one of its members is readable and it is reachable: some chain of parents leads from it to the configured root supplied by the application (see [Subjects with several paths](#subjects-with-several-paths)) on which every subject-holding property is readable. A deny with `read` on a subject-holding property, such as `Home.Cameras`, therefore makes the subjects it holds and every branch beneath them unreachable through that property, so they are not readable as subjects and browsing leaves them out, while `CanRead(member)` still allows their members, as it answers for the member alone. A caller that reads, writes or invokes a member directly therefore also asks `IsReadable` of its subject. A subject that another readable property also holds stays reachable through that property. `Home.Cameras.**` denies the members as well, which hides the branch wherever it is reached. The link is the property itself: a pattern naming one entry of a collection or dictionary, such as `Home.Rooms[Kitchen]`, names no member and fails compilation (see [Path patterns](#path-patterns)), so excluding one entry takes `Home.Rooms[Kitchen].**`, which denies the entry's members and makes the entry and every subject beneath it not readable.
 
 ## Opt-in tags
 
@@ -74,7 +74,7 @@ Each rule is checked on its own, so a member with two opt-in tags is covered onl
 
 ### Asking whether a policy may allow an action
 
-`MayAllow(action, tag)` answers whether some allow rule of the policy lists the action and could cover a member with the tag, so an application can derive what to offer from a policy without a member at hand. It ignores deny rules and selectors other than tags, and it is not an authorization check: use `IsAllowed` for a member. With no tag, any allow rule that lists the action counts. With a tag that is not an opt-in tag, a rule counts when it names no tag or names that tag. With an opt-in tag, only a rule that names it counts. The answer is precomputed when the policy compiles, and a call allocates nothing.
+`MayAllow(action, tag)` answers whether some allow rule of the policy lists the action and could cover a member with the tag, so an application can derive what to offer from a policy without a member at hand. It ignores deny rules and selectors other than tags, and it is not an authorization check: use `IsAllowed` for a member. With no tag, any allow rule that lists the action counts. With a tag that is not an opt-in tag, a rule counts when it names no tag or names that tag. With an opt-in tag, only a rule that names it counts. A call allocates nothing.
 
 The answer approximates what to offer and is never a substitute for the per-member check. For an opt-in tag, false means no allow rule names it. For another tag, a rule that names a different tag of a member can still allow that member, so false does not mean that no member with the tag is allowed; never use a false answer to skip a check or a filter. A true answer can likewise come from a rule that a deny or another selector narrows to nothing.
 
@@ -216,12 +216,15 @@ A definition and a compiled policy are immutable and safe to share across thread
 
 ## JSON
 
-A rule has its own converter, `PermissionRuleJsonConverter`, so it is written the same under any serializer options, including a resolver that leaves out properties. It is an object with the string arrays `paths`, `types` and `tags`, each written only when not empty, and `actions`, always written, with each `PermissionAction` as its name:
+Rules and roles are plain records, written with the property names and options of the serializer, and each `PermissionAction` as its name. Read and write stored roles with `JsonSerializerOptions.Strict`:
 
-```json
-{ "paths": ["Home.Bedroom.**"], "types": ["MyApp.Devices.ILight"], "actions": ["write", "execute"] }
+```csharp
+var json = JsonSerializer.Serialize(role, JsonSerializerOptions.Strict);
+var stored = JsonSerializer.Deserialize<AuthorizationRole>(json, JsonSerializerOptions.Strict);
 ```
 
-Reading compares the property names ignoring case and reads a missing selector as empty. It throws `JsonException` for an unknown or repeated property, so a misspelled selector cannot widen an allow rule, for `null` in place of an array, and for an item that is not a string or an action name.
+```json
+{ "Name": "LightOperator", "Deny": [{ "Paths": ["Home.Bedroom.**"], "Types": ["MyApp.Devices.ILight"], "Actions": ["write", "execute"] }] }
+```
 
-`AuthorizationRole` has no converter of its own: its property names are the C# names, so camelCase JSON needs `JsonSerializerOptions.Web` or other options with a camelCase naming policy; the default options expect PascalCase and compare names exactly. A missing list deserializes as empty, with reflection and with a source-generated context alike. Deserializing throws `JsonException` for an unknown property, so a misspelled `deny` cannot drop a role's deny rules, for `null` in place of a list, and for a role without `name`.
+A missing list or selector reads as empty, with reflection and with a source-generated context alike. Under any options, reading throws `JsonException` for an unknown property, so a misspelled `Deny` cannot drop a role's deny rules and a misspelled selector cannot widen an allow rule, for `null` in place of a list, and for a role without a name. Only strict options also reject a repeated property. Otherwise its last value wins without an error, so a repeated `Paths` can make an allow rule apply everywhere or a repeated `Deny` drop deny rules. To reject it under other options, such as `JsonSerializerOptions.Web` for camelCase names, set `AllowDuplicateProperties = false`. A `null` inside a list is read and fails compilation.

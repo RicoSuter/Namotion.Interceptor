@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json.Serialization;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Security;
@@ -33,12 +34,14 @@ public partial class Role : IConfigurable, ITitleProvider, IIconProvider, IHidde
     /// The rules whose matches are allowed.
     /// </summary>
     [Configuration]
+    [JsonConverter(typeof(PermissionRulesJsonConverter))]
     public partial IReadOnlyList<PermissionRule> Allow { get; set; }
 
     /// <summary>
     /// The rules whose matches are denied, whichever role allowed them.
     /// </summary>
     [Configuration]
+    [JsonConverter(typeof(PermissionRulesJsonConverter))]
     public partial IReadOnlyList<PermissionRule> Deny { get; set; }
 
     /// <summary>
