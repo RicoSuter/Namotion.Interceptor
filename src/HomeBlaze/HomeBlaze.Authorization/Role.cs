@@ -1,7 +1,9 @@
 using System.ComponentModel;
+using System.Text.Json.Serialization;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Security;
+using HomeBlaze.Authorization.Internal;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Authorization;
 
@@ -28,12 +30,14 @@ public partial class Role : IConfigurable, IHiddenFromConnectors
     /// The rules whose matches are allowed.
     /// </summary>
     [Configuration]
+    [JsonConverter(typeof(PermissionRulesJsonConverter))]
     public partial IReadOnlyList<PermissionRule> Allow { get; set; }
 
     /// <summary>
     /// The rules whose matches are denied, whichever role allowed them.
     /// </summary>
     [Configuration]
+    [JsonConverter(typeof(PermissionRulesJsonConverter))]
     public partial IReadOnlyList<PermissionRule> Deny { get; set; }
 
     /// <summary>

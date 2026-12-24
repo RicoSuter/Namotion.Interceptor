@@ -6,7 +6,7 @@ namespace HomeBlaze.Authorization;
 /// <summary>
 /// The deny rules compiled into every policy, whatever the roles allow.
 /// </summary>
-public static class SystemRules
+public static class SystemDenyRules
 {
     /// <summary>
     /// Denies reading, writing and the history of secrets, writing configuration, executing operations that require
