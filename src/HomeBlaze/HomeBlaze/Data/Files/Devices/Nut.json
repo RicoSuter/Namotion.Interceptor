@@ -1,0 +1,8 @@
+{
+  "$type": "Namotion.Devices.Nut.NutServer",
+  "name": "NUT Server",
+  "hostAddress": "192.168.1.x",
+  "port": 3493,
+  "pollingInterval": "00:00:10",
+  "retryInterval": "00:00:30"
+}

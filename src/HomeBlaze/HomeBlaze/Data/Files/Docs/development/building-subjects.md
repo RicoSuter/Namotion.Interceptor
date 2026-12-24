@@ -132,7 +132,7 @@ public enum StateUnit
     MillimeterPerHour,      // 5 mm/h
     Kilobyte,               // 1024 KB
     KilobytePerSecond,      // 100 KB/s
-    MegabitPerSecond,       // 100 Mbps
+    MegabitPerSecond,       // 100 Mbit/s
     LiterPerHour,           // 50 L/h
     KilowattHour,           // 500 kWh
     Milliampere,            // 100 mA
@@ -156,7 +156,8 @@ public enum StateUnit
     KilometerPerHour,       // 87 km/h (vehicle speed)
     Bar,                    // 2.9 bar (tire pressure)
     PartsPerMillion,        // 612 ppm (carbon dioxide)
-    MicrogramPerCubicMeter  // 12.5 µg/m³ (particulate matter)
+    MicrogramPerCubicMeter, // 12.5 µg/m³ (particulate matter)
+    Megahertz               // 80 MHz (Wi-Fi channel width)
 }
 ```
 
@@ -287,7 +288,7 @@ Good key sources: API resource IDs (GUIDs), hardware serial numbers, MAC address
 
 A subject may be held by several collections, for example a light in a bridge's `Lights` and in a room's `Lights`, or a network client in a router's `Clients` and in an access point's `Clients`. Rules:
 
-- **The owning collection adds the subject first and sits at the shallowest level, because the canonical path is the shallowest, then earliest attached.** It creates the subject and adds it to its own collection before any other collection refers to it. A subject with several parents has one path per parent; paths are ordered by depth, with attach order deciding between equally deep ones, and history records values under the first. The other collections only refer to it and are replaced when their members change.
+- **The owning collection adds the subject first and sits at the shallowest level, because the canonical path is the shallowest, then earliest attached.** It creates the subject and adds it to its own collection before any other collection refers to it. A subject with several parents has one path per parent; paths are ordered by depth, with attach order deciding between equally deep ones, and history records values under the first. Above its parent, a path goes through the first parent of each subject, and through a later one only where the first does not lead to the root without passing a subject already on the path, as for a cycle or a parent outside the root. The other collections only refer to it and are replaced when their members change.
 - **The subject stays attached until the last collection drops it,** not the first: a subject with several parents detaches only once every collection holding it has dropped it. When the owner drops it, drop it from every other collection in the same update, or it stays attached, referenced by them but orphaned from its owner.
 - **Relative paths from a shared subject do not resolve.** A `../` path starting at a subject with several parents resolves to nothing, because its parent is ambiguous.
 - **Do not reference a parent through an intercepted property.** An intercepted (partial) property holding a subject reference attaches the referenced subject under the referencing one; only such a property attaches anything. The parent would become a child of its own child, and the two keep each other attached. Keep a back-reference to an owner in a field.
@@ -943,9 +944,9 @@ Core platform interfaces and attributes:
 | Attributes | `[Configuration]`, `[State]`, `[Operation]`, `[Query]`, `[Slot]`, `[SubjectPath]`, `[SubjectIcon]`, `[ExcludeFromCreation]`, `[SingleInstance]`, `StateUnit` |
 | Display | `ITitleProvider`, `IIconProvider` |
 | Lifecycle | `IConfigurable`, `IMonitoredService`, `IServerSubject` |
-| Messaging | `IEvent`, `ICommand`, `IMessageBus`, `INotificationPublisher` |
+| Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
 | Security | `IAuthenticatedSubject` |
-| Networking | `IConnectionState` |
+| Networking | `IConnectionState`, `INetworkAdapter`, `INetworkHost`, `INetworkClient`, `MacAddresses`, `MacAddressComparison` |
 | Devices | Switches, lighting, covers, locks, energy, media, input devices, vehicles, pairing |
 | Sensors | Temperature, humidity, presence, light, door, rain, soil, power, camera, air quality, water leak, smoke, carbon monoxide, tamper |
 
@@ -1008,6 +1009,7 @@ public partial class Widget : IConfigurable
 | `IHttpClientFactory` | HTTP client management |
 | `ILogger<T>` | Logging |
 | `IInterceptorSubjectContext` | Interceptor context for property tracking |
+| `IEventBus` | Subscribe to the events of all subjects, see [Publishing Events](#publishing-events) |
 
 ### Referencing Other Subjects
 
@@ -1039,6 +1041,8 @@ private IInterceptorSubject? ResolveSubject()
 ```
 
 `ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Services`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` and `ResolveValue` with the subject as the third argument.
+
+In a `[Derived]` getter, a resolution depends on what its path passes through: the property is computed again when a subject or property on the path changes, or when a target appears where the path stopped resolving, such as a property added at run time, but not when subjects are attached, moved or detached elsewhere in the graph, unless the search for a path meets a cycle, a subject outside the root or a property that is not intercepted, or an absolute path or a subject's path is resolved while no root is set, where it is computed again on every such change. A resolution in a component's render depends on `PathsVersion` instead, which changes on every such change.
 
 ### Path Properties
 
@@ -1159,6 +1163,29 @@ Every other configuration value of any subject is shown by design, also to an AI
 [ExcludeFromExpressions]
 public partial string? Content { get; private set; }
 ```
+
+### Publishing Events
+
+A subject publishes events by implementing `IObservable<TEvent>` for each event type `TEvent` that implements `IEvent`. Events are discrete occurrences, such as a doorbell press, as opposed to state, which is a property. `IEventBus` relays the events of all subjects in the object graph, each with its source subject, and the Host system keeps the recent ones (see [Recent events](../administration/monitoring.md#recent-events)).
+
+```csharp
+public record DoorbellEvent : IEvent
+{
+    public required DateTimeOffset Timestamp { get; init; }
+}
+
+[InterceptorSubject]
+public partial class Doorbell : IObservable<DoorbellEvent>
+{
+    private readonly Subject<DoorbellEvent> _events = new();
+
+    public IDisposable Subscribe(IObserver<DoorbellEvent> observer) => _events.Subscribe(observer);
+
+    private void OnPressed() => _events.OnNext(new DoorbellEvent { Timestamp = DateTimeOffset.UtcNow });
+}
+```
+
+Event source rule: the bus calls `Subscribe` while the object graph is being changed, so `Subscribe` must not block, must not take a lock that the subject also holds while it changes the graph, and must not publish synchronously. An Rx `Subject<T>` meets this. See [Messages](../architecture/design/messages.md) for the bus and its contract.
 
 ---
 

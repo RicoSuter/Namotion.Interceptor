@@ -11,8 +11,10 @@ namespace HomeBlaze.Components.Dialogs;
 /// <param name="ExistingNames">The names that are already used, with or without the suffix. The dialog rejects them.</param>
 public sealed record SubjectNameOptions(string Label, string Suffix, IReadOnlyCollection<string> ExistingNames)
 {
+    // The Windows set on every platform, because a folder on Linux is often shared with Windows;
+    // Path.GetInvalidFileNameChars() has only '/' and NUL there.
     private static readonly SearchValues<char> InvalidFileNameCharacters =
-        SearchValues.Create(Path.GetInvalidFileNameChars());
+        SearchValues.Create([.. Enumerable.Range(0, 32).Select(code => (char)code), '"', '<', '>', '|', ':', '*', '?', '\\', '/']);
 
     /// <summary>
     /// A rule that a name must fit in addition, or null when there is none. It gets the name without surrounding
@@ -22,7 +24,8 @@ public sealed record SubjectNameOptions(string Label, string Suffix, IReadOnlyCo
 
     /// <summary>
     /// Validates a name, ignoring surrounding whitespace: it must not be empty, must fit the <see cref="Rule"/>,
-    /// must be usable as a file name and must not equal an existing name, with or without the suffix, ignoring case.
+    /// must be usable as a file name on every platform and must not equal an existing name, with or without the suffix,
+    /// ignoring case.
     /// </summary>
     /// <returns>The error message, or null when the name is valid.</returns>
     public string? Validate(string? name)

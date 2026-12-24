@@ -1,0 +1,48 @@
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(VirtualSubject))]
+@implements ISubjectEditComponent
+@inject SubjectPathResolver PathResolver
+
+@if (_state is { } state)
+{
+    <CascadingValue Value="state">
+        <VirtualEntriesEditor />
+    </CascadingValue>
+}
+
+@code {
+    private VirtualEditorState? _state;
+
+    [Parameter] public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter] public bool IsCreating { get; set; }
+
+    public event Action<bool>? IsValidChanged;
+
+    public event Action<bool>? IsDirtyChanged;
+
+    public string PreferredDialogSize => "Large";
+
+    public bool IsDirty => _state?.IsDirty == true;
+
+    public bool IsValid => _state?.IsValid == true;
+
+    protected override void OnInitialized()
+    {
+        if (Subject is VirtualSubject subject)
+        {
+            _state = new VirtualEditorState(subject, "Virtual subject", VirtualSubjectDraft.From(subject.Title, subject.Properties), PathResolver);
+            _state.IsValidChanged += isValid => IsValidChanged?.Invoke(isValid);
+            _state.IsDirtyChanged += isDirty => IsDirtyChanged?.Invoke(isDirty);
+        }
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Subject is VirtualSubject subject && _state is { } state)
+        {
+            state.Save(() => state.Draft.ApplyTo(subject), StateHasChanged);
+        }
+
+        return Task.CompletedTask;
+    }
+}

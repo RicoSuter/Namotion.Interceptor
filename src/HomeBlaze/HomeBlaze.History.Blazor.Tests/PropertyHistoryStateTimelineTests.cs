@@ -274,7 +274,7 @@ public class PropertyHistoryStateTimelineTests
 
         // Act
         var result = PropertyHistoryChartModel.GateAggregations(
-            ValueColumn.Long, isCumulative: false, union, isDiscrete: true);
+            ValueColumn.Long, isCumulative: false, HomeBlaze.Abstractions.Attributes.StateUnit.Default, union, isDiscrete: true);
 
         // Assert
         Assert.Equal(

@@ -1,0 +1,271 @@
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(UniFiConsole))]
+@implements ISubjectEditComponent
+
+<MudForm>
+    <MudTextField @bind-Value="_name"
+                  @bind-Value:after="OnFieldChanged"
+                  Label="Name"
+                  Immediate="true" />
+
+    <MudTextField @bind-Value="_hostAddress"
+                  @bind-Value:after="OnFieldChanged"
+                  Label="Host Address (IP or hostname)"
+                  Required="true"
+                  RequiredError="Host address is required"
+                  HelperText="An IP address or host name, without https:// and with a port only when it is not 443"
+                  Error="@IsHostAddressRejected"
+                  ErrorText="@UniFiConnectionCheck.InvalidHostAddressMessage"
+                  Immediate="true"
+                  Class="mt-4" />
+
+    <MudTextField @bind-Value="_apiKey"
+                  @bind-Value:after="OnFieldChanged"
+                  Label="API Key (leave empty to keep the current one)"
+                  InputType="InputType.Password"
+                  UserAttributes="_apiKeyAttributes"
+                  Immediate="true"
+                  Class="mt-4" />
+
+    <MudTextField @bind-Value="_site"
+                  @bind-Value:after="OnFieldChanged"
+                  Label="Site"
+                  HelperText="The name or reference of the site to read. Leave empty for a console with one site."
+                  Immediate="true"
+                  Class="mt-4" />
+
+    <MudNumericField @bind-Value="_pollingIntervalSeconds" @bind-Value:after="OnFieldChanged"
+                     Label="Polling Interval (seconds)"
+                     Min="UniFiConsole.MinimumIntervalSeconds"
+                     Max="UniFiConsole.MaximumIntervalSeconds"
+                     Class="mt-4" />
+
+    <MudNumericField @bind-Value="_retryIntervalSeconds" @bind-Value:after="OnFieldChanged"
+                     Label="Retry Interval (seconds)"
+                     Min="UniFiConsole.MinimumIntervalSeconds"
+                     Max="UniFiConsole.MaximumIntervalSeconds"
+                     Class="mt-4" />
+
+    <MudText Typo="Typo.subtitle2" Class="mt-4">Trusted certificate key</MudText>
+    <MudText Typo="Typo.caption" Style="font-family: monospace; word-break: break-all;">
+        @(TrustedPublicKeyPin ?? "None yet: the next connection trusts the key the console presents.")
+    </MudText>
+
+    @if (ConsoleSubject?.PresentedPublicKeyPin is { } presentedPin && presentedPin != TrustedPublicKeyPin)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mt-2">
+            The console presents a different certificate key: @presentedPin. Accept it only if you know why the console's certificate changed.
+        </MudAlert>
+        @if (ConsoleSubject?.PresentedCertificateFingerprint is { } presentedFingerprint)
+        {
+            <MudText Typo="Typo.caption" Style="font-family: monospace; word-break: break-all;" Class="mt-1">
+                Fingerprint (compare it with the one your browser shows for this console's web UI): @presentedFingerprint
+            </MudText>
+        }
+        <MudButton Variant="Variant.Outlined" Color="Color.Warning" OnClick="() => AcceptPresentedCertificate(presentedPin)" Class="mt-2">
+            Accept New Certificate
+        </MudButton>
+    }
+
+    @if (!IsCreating)
+    {
+        <MudDivider Class="my-4" />
+
+        <MudText Typo="Typo.subtitle2" Class="mb-2">Current State</MudText>
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+            <MudText>Connection:</MudText>
+            <MudChip T="string"
+                     Size="Size.Small"
+                     Color="@(ConsoleSubject?.IsConnected == true ? Color.Success : Color.Error)"
+                     Variant="Variant.Filled">
+                @(ConsoleSubject?.IsConnected == true ? "Connected" : "Disconnected")
+            </MudChip>
+        </MudStack>
+        @if (ConsoleSubject?.StatusMessage != null)
+        {
+            <MudText Class="mt-1">@ConsoleSubject.StatusMessage</MudText>
+        }
+        @if (ConsoleSubject?.ApplicationVersion != null)
+        {
+            <MudText Class="mt-1">Network application: @ConsoleSubject.ApplicationVersion</MudText>
+        }
+        @if (ConsoleSubject != null)
+        {
+            <MudText>Devices: @ConsoleSubject.ConnectedDeviceCount connected of @ConsoleSubject.DeviceCount</MudText>
+            <MudText>Clients: @ConsoleSubject.PresentClientCount present of @ConsoleSubject.ClientCount</MudText>
+        }
+    }
+</MudForm>
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    private UniFiConsole? ConsoleSubject => Subject as UniFiConsole;
+
+    private string _name = string.Empty;
+    private string? _hostAddress;
+    private string? _apiKey;
+    private string? _site;
+    private string? _publicKeyPin;
+    private int _pollingIntervalSeconds = UniFiConsole.DefaultPollingIntervalSeconds;
+    private int _retryIntervalSeconds = UniFiConsole.DefaultRetryIntervalSeconds;
+
+    private string _originalName = string.Empty;
+    private string? _originalHostAddress;
+    private string? _originalSite;
+    private string? _originalPublicKeyPin;
+    private int _originalPollingIntervalSeconds = UniFiConsole.DefaultPollingIntervalSeconds;
+    private int _originalRetryIntervalSeconds = UniFiConsole.DefaultRetryIntervalSeconds;
+
+    // Keeps the browser from autofilling a stored password into the API key.
+    private readonly Dictionary<string, object?> _apiKeyAttributes = new() { ["autocomplete"] = "new-password" };
+
+    public bool IsValid => UniFiConnectionCheck.TryNormalizeHostAddress(_hostAddress, out _) &&
+                           _pollingIntervalSeconds is >= UniFiConsole.MinimumIntervalSeconds and <= UniFiConsole.MaximumIntervalSeconds &&
+                           _retryIntervalSeconds is >= UniFiConsole.MinimumIntervalSeconds and <= UniFiConsole.MaximumIntervalSeconds;
+
+    public bool IsDirty => IsNameChanged ||
+                           IsHostAddressChanged ||
+                           IsApiKeyChanged ||
+                           IsSiteChanged ||
+                           IsPublicKeyPinChanged ||
+                           IsPollingIntervalChanged ||
+                           IsRetryIntervalChanged;
+
+    private bool IsNameChanged => _name != _originalName;
+
+    private bool IsHostAddressChanged => NormalizeHostAddress(_hostAddress) != NormalizeHostAddress(_originalHostAddress);
+
+    // The stored key is never loaded here, so any typed text is a new key.
+    private bool IsApiKeyChanged => !string.IsNullOrEmpty(_apiKey);
+
+    private bool IsSiteChanged => Normalize(_site) != Normalize(_originalSite);
+
+    private bool IsPublicKeyPinChanged => _publicKeyPin != _originalPublicKeyPin;
+
+    private bool IsPollingIntervalChanged => _pollingIntervalSeconds != _originalPollingIntervalSeconds;
+
+    private bool IsRetryIntervalChanged => _retryIntervalSeconds != _originalRetryIntervalSeconds;
+
+    /// <summary>
+    /// The pin entered here, or while it is unchanged the live one, which the console trusts on its own while the
+    /// dialog is open.
+    /// </summary>
+    private string? TrustedPublicKeyPin =>
+        ConsoleSubject is null || IsPublicKeyPinChanged ? _publicKeyPin : ConsoleSubject.PublicKeyPin;
+
+    public event Action<bool>? IsValidChanged;
+    public event Action<bool>? IsDirtyChanged;
+
+    protected override void OnInitialized()
+    {
+        if (ConsoleSubject != null)
+        {
+            _name = ConsoleSubject.Name;
+            _hostAddress = ConsoleSubject.HostAddress;
+            _site = ConsoleSubject.Site;
+            _publicKeyPin = ConsoleSubject.PublicKeyPin;
+
+            _pollingIntervalSeconds = LoadInterval(ConsoleSubject.PollingInterval, UniFiConsole.DefaultPollingIntervalSeconds);
+            _retryIntervalSeconds = LoadInterval(ConsoleSubject.RetryInterval, UniFiConsole.DefaultRetryIntervalSeconds);
+        }
+
+        RememberOriginals();
+    }
+
+    private static int LoadInterval(TimeSpan stored, int defaultSeconds) =>
+        stored <= TimeSpan.Zero
+            ? defaultSeconds
+            : Math.Clamp((int)stored.TotalSeconds, UniFiConsole.MinimumIntervalSeconds, UniFiConsole.MaximumIntervalSeconds);
+
+    /// <summary>
+    /// Trims and collapses blank to null, so clearing a field that loaded as null is no change and is not saved as "".
+    /// </summary>
+    private static string? Normalize(string? value)
+    {
+        var trimmed = value?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed;
+    }
+
+    private static string? NormalizeHostAddress(string? value) =>
+        UniFiConnectionCheck.TryNormalizeHostAddress(value, out var normalized) ? normalized : Normalize(value);
+
+    /// <summary>
+    /// Leaves an empty field to the required check, so only one error shows.
+    /// </summary>
+    private bool IsHostAddressRejected =>
+        !string.IsNullOrWhiteSpace(_hostAddress) && !UniFiConnectionCheck.TryNormalizeHostAddress(_hostAddress, out _);
+
+    private void RememberOriginals()
+    {
+        _originalName = _name;
+        _originalHostAddress = _hostAddress;
+        _originalSite = _site;
+        _originalPublicKeyPin = _publicKeyPin;
+        _originalPollingIntervalSeconds = _pollingIntervalSeconds;
+        _originalRetryIntervalSeconds = _retryIntervalSeconds;
+    }
+
+    private void AcceptPresentedCertificate(string presentedPin)
+    {
+        _publicKeyPin = presentedPin;
+        OnFieldChanged();
+    }
+
+    private void OnFieldChanged()
+    {
+        IsValidChanged?.Invoke(IsValid);
+        IsDirtyChanged?.Invoke(IsDirty);
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (ConsoleSubject != null && IsValid)
+        {
+            // Writes only what changed here: the console can update PublicKeyPin while the dialog is open.
+            if (IsNameChanged)
+            {
+                ConsoleSubject.Name = _name;
+            }
+
+            if (IsHostAddressChanged)
+            {
+                ConsoleSubject.HostAddress = NormalizeHostAddress(_hostAddress);
+            }
+
+            if (IsApiKeyChanged)
+            {
+                ConsoleSubject.ApiKey = _apiKey;
+            }
+
+            if (IsSiteChanged)
+            {
+                ConsoleSubject.Site = Normalize(_site);
+            }
+
+            if (IsPublicKeyPinChanged)
+            {
+                ConsoleSubject.PublicKeyPin = _publicKeyPin;
+            }
+
+            if (IsPollingIntervalChanged)
+            {
+                ConsoleSubject.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
+            }
+
+            if (IsRetryIntervalChanged)
+            {
+                ConsoleSubject.RetryInterval = TimeSpan.FromSeconds(_retryIntervalSeconds);
+            }
+
+            _apiKey = null;
+            RememberOriginals();
+            IsDirtyChanged?.Invoke(false);
+        }
+
+        return Task.CompletedTask;
+    }
+}

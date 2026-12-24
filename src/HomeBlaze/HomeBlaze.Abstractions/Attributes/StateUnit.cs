@@ -71,5 +71,10 @@ public enum StateUnit
     /// <summary>
     /// A mass concentration in micrograms per cubic meter, such as the particulate matter in the air.
     /// </summary>
-    MicrogramPerCubicMeter
+    MicrogramPerCubicMeter,
+
+    /// <summary>
+    /// A frequency or bandwidth in megahertz, such as the channel width of a Wi-Fi radio.
+    /// </summary>
+    Megahertz
 }

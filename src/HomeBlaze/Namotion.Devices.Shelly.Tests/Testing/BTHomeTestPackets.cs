@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using Namotion.Devices.Shelly.Bluetooth.BTHome;
 
 namespace Namotion.Devices.Shelly.Tests.Testing;
 

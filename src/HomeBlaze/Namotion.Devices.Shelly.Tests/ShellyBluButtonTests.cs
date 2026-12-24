@@ -3,6 +3,7 @@ using HomeBlaze.Abstractions.Inputs;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Namotion.Devices.Shelly.Bluetooth;
 using Namotion.Devices.Shelly.Tests.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;

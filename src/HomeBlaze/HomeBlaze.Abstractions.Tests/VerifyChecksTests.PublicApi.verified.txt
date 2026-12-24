@@ -7,6 +7,7 @@ namespace HomeBlaze.Abstractions.Attributes
     {
         public ConfigurationAttribute() { }
         public bool IsSecret { get; set; }
+        public bool RecreateOnChange { get; set; }
     }
     [System.AttributeUsage(System.AttributeTargets.Class, Inherited=false)]
     public sealed class ExcludeFromCreationAttribute : System.Attribute
@@ -143,6 +144,7 @@ namespace HomeBlaze.Abstractions.Attributes
         Bar = 39,
         PartsPerMillion = 40,
         MicrogramPerCubicMeter = 41,
+        Megahertz = 42,
     }
     [System.AttributeUsage(System.AttributeTargets.Interface)]
     public class SubjectAbstractionAttribute : System.Attribute
@@ -378,8 +380,8 @@ namespace HomeBlaze.Abstractions.Devices.Energy
         bool? IsBatteryLow { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Reports whether a charging cable is plugged in, whether it charges and with which" +
-        " power.")]
+    [System.ComponentModel.Description("Reports whether a charging cable is plugged in, whether it charges or waits for p" +
+        "ower, and with which power.")]
     public interface IChargingState
     {
         [HomeBlaze.Abstractions.Attributes.State(Position=330, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
@@ -391,6 +393,9 @@ namespace HomeBlaze.Abstractions.Devices.Energy
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=101)]
         [System.ComponentModel.Category("Charging")]
         bool? IsPluggedIn { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=106)]
+        [System.ComponentModel.Category("Charging")]
+        bool? IsWaitingForPower { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=331, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
         [System.ComponentModel.Category("Charging")]
         decimal? MaximumChargingPower { get; }
@@ -399,19 +404,78 @@ namespace HomeBlaze.Abstractions.Devices.Energy
     [System.ComponentModel.Description("Energy charger device with plug-in and charging state.")]
     public interface IEnergyCharger : HomeBlaze.Abstractions.Devices.Energy.IChargingState { }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Uninterruptible power supply (UPS) that powers its outlets from a battery when th" +
+        "e mains fail.")]
+    public interface IUninterruptiblePowerSupply : HomeBlaze.Abstractions.Devices.Energy.IBatteryState
+    {
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=347)]
+        bool? IsBatteryReplacementNeeded { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=345)]
+        bool? IsRunningOnBattery { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=346)]
+        System.TimeSpan? RemainingBatteryRuntime { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Electric vehicle charger with state and control.")]
-    public interface IVehicleCharger : HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerController, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerState { }
+    public interface IVehicleCharger : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerController, HomeBlaze.Abstractions.Devices.Energy.IVehicleChargerState { }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Pauses and resumes the charging of a vehicle charger.")]
     public interface IVehicleChargerController
     {
+        [HomeBlaze.Abstractions.Attributes.Operation(Icon="Pause", Title="Pause Charging")]
+        [System.ComponentModel.Category("Charging")]
         System.Threading.Tasks.Task PauseChargingAsync(System.Threading.CancellationToken cancellationToken);
+        [HomeBlaze.Abstractions.Attributes.Operation(Icon="PlayArrow", Title="Resume Charging")]
+        [System.ComponentModel.Category("Charging")]
         System.Threading.Tasks.Task ResumeChargingAsync(System.Threading.CancellationToken cancellationToken);
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Electric vehicle charger state with charge level and power.")]
-    public interface IVehicleChargerState : HomeBlaze.Abstractions.Devices.Energy.IChargingState
+    [System.ComponentModel.Description("Sets the limit of the charging current of a vehicle charger.")]
+    public interface IVehicleChargerCurrentLimitController
+    {
+        [HomeBlaze.Abstractions.Attributes.Operation(Title="Set Charging Current Limit")]
+        [System.ComponentModel.Category("Charging")]
+        System.Threading.Tasks.Task SetChargingCurrentLimitAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)] decimal amperes, System.Threading.CancellationToken cancellationToken);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Reports the limit of the charging current that is set, and the lowest and highest" +
+        " limit that can be set.")]
+    public interface IVehicleChargerCurrentLimitState
+    {
+        [HomeBlaze.Abstractions.Attributes.State(Position=333, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
+        [System.ComponentModel.Category("Charging")]
+        decimal? ChargingCurrentLimit { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=334, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
+        [System.ComponentModel.Category("Charging")]
+        decimal? MaximumChargingCurrentLimit { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=335, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
+        [System.ComponentModel.Category("Charging")]
+        decimal? MinimumChargingCurrentLimit { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Electric vehicle charger state with charge level, power and phases, and whether c" +
+        "harging is paused and the charger can follow commands.")]
+    public interface IVehicleChargerState : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.Energy.IChargingState
     {
         [HomeBlaze.Abstractions.Attributes.State(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         decimal? ChargeLevel { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=332)]
+        [System.ComponentModel.Category("Charging")]
+        int? ChargingPhases { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=105)]
+        [System.ComponentModel.Category("Charging")]
+        HomeBlaze.Abstractions.Devices.Energy.VehicleChargerControlStatus? ControlStatus { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Paused", IsDiscrete=true, Position=103)]
+        [System.ComponentModel.Category("Charging")]
+        bool? IsPaused { get; }
+    }
+    public enum VehicleChargerControlStatus
+    {
+        Available = 0,
+        SelfControlled = 100,
+        Locked = 200,
+        Updating = 300,
+        Error = 400,
     }
 }
 namespace HomeBlaze.Abstractions.Devices.Light
@@ -544,6 +608,14 @@ namespace HomeBlaze.Abstractions.Devices.Vehicles
         [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=224, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Kilometer)]
         [System.ComponentModel.Category("Vehicle")]
         decimal? TotalDrivenDistance { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Estimates the usable capacity of the battery of a vehicle.")]
+    public interface IVehicleBatteryCapacityState
+    {
+        [HomeBlaze.Abstractions.Attributes.State(IsEstimated=true, Position=345, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.WattHour)]
+        [System.ComponentModel.Category("Charging")]
+        decimal? EstimatedBatteryCapacity { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Starts and stops the charging of a vehicle and sets its charge limit.")]
@@ -932,16 +1004,8 @@ namespace HomeBlaze.Abstractions.Messaging
     {
         System.DateTimeOffset Timestamp { get; }
     }
+    public interface IEventBus : System.IObservable<HomeBlaze.Abstractions.Messaging.SubjectEvent> { }
     public interface IMessage { }
-    public interface IMessageBus : System.IObservable<HomeBlaze.Abstractions.Messaging.IMessage>
-    {
-        void Publish(HomeBlaze.Abstractions.Messaging.IMessage message);
-    }
-    public interface IMessagePublisher<in TMessage>
-        where in TMessage : HomeBlaze.Abstractions.Messaging.IMessage
-    {
-        void Publish(TMessage message);
-    }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Sends notification messages.")]
     public interface INotificationPublisher
@@ -976,6 +1040,12 @@ namespace HomeBlaze.Abstractions.Messaging
     {
         public NotificationResult() { }
         public string? Id { get; init; }
+    }
+    public readonly struct SubjectEvent : System.IEquatable<HomeBlaze.Abstractions.Messaging.SubjectEvent>
+    {
+        public SubjectEvent(Namotion.Interceptor.IInterceptorSubject Source, HomeBlaze.Abstractions.Messaging.IEvent Event) { }
+        public HomeBlaze.Abstractions.Messaging.IEvent Event { get; init; }
+        public Namotion.Interceptor.IInterceptorSubject Source { get; init; }
     }
 }
 namespace HomeBlaze.Abstractions.Metadata
@@ -1070,6 +1140,21 @@ namespace HomeBlaze.Abstractions.Networking
         string? SubnetMask { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Entry a router or controller lists for a device it sees on the network, with its " +
+        "IP and MAC address.")]
+    public interface INetworkClient
+    {
+        [HomeBlaze.Abstractions.Attributes.State(Position=860)]
+        [System.ComponentModel.Category("Network")]
+        string? IpAddress { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=864)]
+        [System.ComponentModel.Category("Network")]
+        bool? IsWireless { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=861)]
+        [System.ComponentModel.Category("Network")]
+        string? MacAddress { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Device reached at a configured host name or IP address.")]
     public interface INetworkHost
     {
@@ -1078,6 +1163,11 @@ namespace HomeBlaze.Abstractions.Networking
     public static class MacAddressComparison
     {
         public static bool AreEqual(string? macAddress, string? otherMacAddress) { }
+    }
+    public static class MacAddresses
+    {
+        public static bool IsLocallyAdministered(string? macAddress) { }
+        public static string? Normalize(string? macAddress) { }
     }
 }
 namespace HomeBlaze.Abstractions.Security

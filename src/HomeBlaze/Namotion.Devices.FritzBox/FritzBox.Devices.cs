@@ -1,7 +1,6 @@
-using HomeBlaze.Abstractions;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.Networking;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Registry.Abstractions;
 
 namespace Namotion.Devices.FritzBox;
 
@@ -11,29 +10,18 @@ public partial class FritzBox
     private bool _isDeviceLinkFailureLogged;
 
     /// <summary>
-    /// Sets <see cref="FritzBoxClient.DevicePath"/> of every client to the subject that
-    /// <see cref="FritzBoxDeviceMatcher"/> finds for it. Does nothing without a registry and a path resolver.
-    /// Called by the polling loop only.
+    /// Matches the clients to the subjects of their devices.
     /// </summary>
-    internal void ApplyDevicePaths()
-    {
-        var context = ((IInterceptorSubject)this).Context;
-        var registry = context.TryGetService<ISubjectRegistry>();
-        var pathResolver = context.TryGetService<ISubjectPathResolver>();
-        if (registry is null || pathResolver is null)
-        {
-            return;
-        }
+    internal static readonly NetworkDeviceMatcher<FritzBoxClient> DeviceMatcher = new(
+        static client => client.HostName,
+        static subject => subject is FritzBox or FritzBoxAccessPoint,
+        static (client, devicePath) => client.DevicePath = devicePath);
 
-        var clients = Clients.Values;
-        var devices = FritzBoxDeviceMatcher.Match(registry.KnownSubjects.Keys, clients);
-        foreach (var client in clients)
-        {
-            client.DevicePath = devices.TryGetValue(client, out var device)
-                ? pathResolver.GetPath(device, PathStyle.Canonical)
-                : null;
-        }
-    }
+    /// <summary>
+    /// Sets <see cref="FritzBoxClient.DevicePath"/> of every client, see
+    /// <see cref="NetworkDeviceMatcher{TClient}.ApplyDevicePaths"/>. Called by the polling loop only.
+    /// </summary>
+    internal void ApplyDevicePaths() => DeviceMatcher.ApplyDevicePaths(((IInterceptorSubject)this).Context, Clients.Values);
 
     private void TryApplyDevicePaths()
     {

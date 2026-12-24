@@ -112,7 +112,7 @@ HomeBlaze owns the knowledge graph and its synchronization, including:
 - Metadata and annotations (property attributes, user-defined dynamic attributes)
 - Documents (storage subjects)
 - Operations (methods on subjects, proxied across instances)
-- Events and messaging (domain events published by subjects, system-wide message bus — see [Messages](design/messages.md))
+- Events and messaging (domain events published by subjects, system-wide event bus, see [Messages](design/messages.md))
 - AI agents (built-in subjects and external via MCP)
 
 It does not currently own:
@@ -156,7 +156,7 @@ It does not currently own:
 
 Every HomeBlaze instance contains the same building blocks. What makes a satellite different from a central instance is which plugins are loaded and which connectors are active. All building blocks above the core — connectors, agents, device subjects, domain logic, UI components — are delivered as plugins (NuGet packages).
 
-Detailed designs: [AI](design/ai.md), [History](design/history.md), [Messages](design/messages.md), [Methods](design/methods.md), [Plugins](design/plugins.md), [Security](design/security.md), [Observability](design/observability.md), [Storage](design/storage.md), [Metadata](design/metadata.md), [Deployment](design/deployment.md), [Scalability](design/scalability.md), [Resilience](design/resilience.md), [Upgrade and Migration](design/upgrade-and-migration.md), [System Testing](design/testing.md), [Audit](design/audit.md), [Alarms](design/alarms.md), [Versioning](design/versioning.md).
+Detailed designs: [AI](design/ai.md), [History](design/history.md), [Messages](design/messages.md), [Methods](design/methods.md), [Plugins](design/plugins.md), [Security](design/security.md), [Observability](design/observability.md), [Storage](design/storage.md), [Metadata](design/metadata.md), [Navigation](design/navigation.md), [Deployment](design/deployment.md), [Scalability](design/scalability.md), [Resilience](design/resilience.md), [Upgrade and Migration](design/upgrade-and-migration.md), [System Testing](design/testing.md), [Audit](design/audit.md), [Alarms](design/alarms.md), [Versioning](design/versioning.md).
 
 ### Level 2 — Knowledge Graph
 
