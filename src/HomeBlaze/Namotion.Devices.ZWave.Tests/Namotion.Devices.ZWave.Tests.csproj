@@ -38,6 +38,7 @@
     <Compile Include="..\Namotion.ZWave.Tests\Testing\FakeZWaveStick.cs" Link="Simulation\FakeZWaveStick.cs" />
     <Compile Include="..\Namotion.ZWave.Tests\Testing\TimerRecordingTimeProvider.cs" Link="Simulation\TimerRecordingTimeProvider.cs" />
     <Compile Include="..\Namotion.ZWave.Tests\Testing\Simulation\DroppedAnswer.cs" Link="Simulation\DroppedAnswer.cs" />
+    <Compile Include="..\Namotion.ZWave.Tests\Testing\Simulation\SimulatedAnswer.cs" Link="Simulation\SimulatedAnswer.cs" />
     <Compile Include="..\Namotion.ZWave.Tests\Testing\Simulation\SimulatedController.cs" Link="Simulation\SimulatedController.cs" />
     <Compile Include="..\Namotion.ZWave.Tests\Testing\Simulation\SimulatedLifeline.cs" Link="Simulation\SimulatedLifeline.cs" />
     <Compile Include="..\Namotion.ZWave.Tests\Testing\Simulation\SimulatedNetworkManagement.cs" Link="Simulation\SimulatedNetworkManagement.cs" />

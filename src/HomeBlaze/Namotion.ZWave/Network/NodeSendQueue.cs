@@ -25,6 +25,7 @@ internal sealed class NodeSendQueue
     private readonly ZWaveNode _node;
     private readonly ILogger _logger;
     private readonly CancellationToken _stopping;
+    private readonly bool _readsRouteAfterFailure;
     private readonly Channel<PendingRequest> _requests = Channel.CreateUnbounded<PendingRequest>(new UnboundedChannelOptions { SingleReader = true });
     private volatile Task _pump = Task.CompletedTask;
 
@@ -40,12 +41,17 @@ internal sealed class NodeSendQueue
     // alone, never from the status, so it cannot spin between a status change and the update of this task.
     private volatile TaskCompletionSource _wakeUp = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    // 1 once an attempt failed since the last route read was requested. Requested once the queue is empty, so that the
+    // commands queued together get one read after the last of them, before its task completes.
+    private int _isRouteReadWanted;
+
     public NodeSendQueue(ZWaveNetwork network, ZWaveNode node)
     {
         _network = network;
         _node = node;
         _logger = network.Logger;
         _stopping = network.Stopping;
+        _readsRouteAfterFailure = network.Controller.LinkDiagnostics is not null && !network.Info.HasTransmitReports;
         if (node.Status != ZWaveNodeStatus.Asleep)
         {
             _wakeUp.SetResult();
@@ -73,7 +79,7 @@ internal sealed class NodeSendQueue
     public async Task<bool> PingAsync(byte transmitOptions, CancellationToken cancellationToken)
     {
         var ping = new PendingRequest(Ping, transmitOptions, 1, cancellationToken) { WaitsForWakeUp = false };
-        await SendAndCompleteAsync(ping).ConfigureAwait(false);
+        await SendAndCompleteAsync(ping, isPumped: false).ConfigureAwait(false);
         try
         {
             await ping.Task.ConfigureAwait(false);
@@ -193,6 +199,7 @@ internal sealed class NodeSendQueue
                     continue;
                 }
 
+                RequestRouteReadIfWanted();
                 if (!await WaitForRequestAsync().ConfigureAwait(false))
                 {
                     return;
@@ -303,6 +310,7 @@ internal sealed class NodeSendQueue
 
         if (request.Sequence <= Volatile.Read(ref _rejectThrough))
         {
+            RequestRouteReadIfIdle();
             request.Fail(new ZWaveTransmitException(
                 ZWaveTransmitStatus.NoAck,
                 $"Node {_node.Id} is presumed dead: it acknowledged no attempt of an earlier command or ping, so this command was not sent."));
@@ -311,7 +319,7 @@ internal sealed class NodeSendQueue
 
         try
         {
-            await SendAndCompleteAsync(request).ConfigureAwait(false);
+            await SendAndCompleteAsync(request, isPumped: true).ConfigureAwait(false);
         }
         finally
         {
@@ -324,7 +332,7 @@ internal sealed class NodeSendQueue
 
     // Sends the request with its retries, waits for the report of a Get and completes the request in every case; never throws.
     // Also runs outside the pump for a ping, which has no waiter and does not wait for the wake-up.
-    private async Task SendAndCompleteAsync(PendingRequest request)
+    private async Task SendAndCompleteAsync(PendingRequest request, bool isPumped)
     {
         try
         {
@@ -332,6 +340,7 @@ internal sealed class NodeSendQueue
             var report = request.Waiter is { } waiter && !request.IsCompleted
                 ? await WaitForReportAsync(request, waiter).ConfigureAwait(false)
                 : null;
+            RequestRouteReadIfIdle(isPumped);
             request.Complete(report);
         }
         catch (OperationCanceledException) when (request.CancellationToken.IsCancellationRequested)
@@ -340,7 +349,34 @@ internal sealed class NodeSendQueue
         }
         catch (Exception exception)
         {
+            RequestRouteReadIfIdle(isPumped);
             await FailAsync(request, exception).ConfigureAwait(false);
+        }
+    }
+
+    // Before the request completes, so that a caller who awaited it finds the read requested; a ping outside the pump
+    // requests it at once, as the pump may be idle already.
+    private void RequestRouteReadIfIdle(bool isPumped = true)
+    {
+        if (!isPumped || !_requests.Reader.TryPeek(out _))
+        {
+            RequestRouteReadIfWanted();
+        }
+    }
+
+    private void MarkRouteReadWanted()
+    {
+        if (_readsRouteAfterFailure)
+        {
+            Volatile.Write(ref _isRouteReadWanted, 1);
+        }
+    }
+
+    private void RequestRouteReadIfWanted()
+    {
+        if (Volatile.Read(ref _isRouteReadWanted) != 0 && Interlocked.Exchange(ref _isRouteReadWanted, 0) != 0)
+        {
+            _network.Controller.LinkDiagnostics!.RequestRoute(_node);
         }
     }
 
@@ -488,6 +524,7 @@ internal sealed class NodeSendQueue
             if (!wasAsleep)
             {
                 ZWaveNetwork.OnTransmitFailed(_node, result, isCommandFailure: isLastAttempt);
+                MarkRouteReadWanted();
             }
         }).ConfigureAwait(false);
         return !wasAsleep;

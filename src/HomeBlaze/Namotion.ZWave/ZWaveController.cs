@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Namotion.ZWave.Diagnostics;
 using Namotion.ZWave.Network;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Transport;
@@ -30,10 +31,17 @@ public sealed class ZWaveController : IAsyncDisposable
         Capabilities = info.Capabilities;
         HasTransmitReports = info.HasTransmitReports;
         _network = new ZWaveNetwork(this, driver, options, logger, info);
+        if (options.ReadLinkDiagnostics)
+        {
+            LinkDiagnostics = new LinkDiagnosticsReader(_network);
+        }
     }
 
     /// <summary>Whether the controller enabled the transmit report of SendData at the connect.</summary>
     internal bool HasTransmitReports { get; }
+
+    /// <summary>Reads routes and neighbors; null unless <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is set.</summary>
+    internal LinkDiagnosticsReader? LinkDiagnostics { get; }
 
     /// <summary>The version of the Z-Wave protocol library, such as "Z-Wave 4.05".</summary>
     public string LibraryVersion { get; }
@@ -367,5 +375,11 @@ public sealed class ZWaveController : IAsyncDisposable
 
         await management.ConfigureAwait(false);
         await _network.DisposeAsync().ConfigureAwait(false);
+
+        // Ends with the network: its request in flight failed with the driver and its work items with the dispatch loop.
+        if (LinkDiagnostics is { } linkDiagnostics)
+        {
+            await linkDiagnostics.Completion.ConfigureAwait(false);
+        }
     }
 }

@@ -1,0 +1,258 @@
+using System.Runtime.InteropServices;
+using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
+using Namotion.ZWave.Network;
+using Namotion.ZWave.SerialApi;
+
+namespace Namotion.ZWave.Diagnostics;
+
+/// <summary>
+/// Reads the routes (GetPriorityRoute) and neighbors (GetRoutingInfo) of the nodes from the controller's memory, one
+/// request at a time in the driver's diagnostic lane, so nothing is sent to the nodes. The requests of a node that waits
+/// for its read are merged, and the nodes are read in the order of their first request. A function the controller does
+/// not list is skipped; one that times out, is refused or answers something invalid is not sent again in this connection.
+/// </summary>
+internal sealed class LinkDiagnosticsReader
+{
+    private readonly ZWaveNetwork _network;
+    private readonly Lock _lock = new();
+    private readonly Channel<ZWaveNode> _order = Channel.CreateUnbounded<ZWaveNode>(new UnboundedChannelOptions { SingleReader = true });
+
+    // The reads that wait per node ID, under the lock; a node is in the order channel exactly while it is in here.
+    private readonly Dictionary<byte, PendingReads> _pending = [];
+
+    // Read and written only by the worker, after the constructor.
+    private bool _readsRoutes;
+    private bool _readsNeighbors;
+
+    // Set under the lock once the worker ended; a request from then on releases its waiter at once.
+    private bool _isStopped;
+    private volatile Task _worker = Task.CompletedTask;
+
+    public LinkDiagnosticsReader(ZWaveNetwork network)
+    {
+        _network = network;
+        var capabilities = network.Info.SerialApiCapabilities;
+        _readsRoutes = capabilities.Supports(FunctionId.GetPriorityRoute);
+        _readsNeighbors = capabilities.Supports(FunctionId.GetRoutingInfo);
+    }
+
+    /// <summary>Completes once the worker ended, which it does when the network stopped; never faults.</summary>
+    public Task Completion => _worker;
+
+    /// <summary>
+    /// Requests the route and the neighbors of every node but the controller's own, in node ID order, and starts the worker;
+    /// call once, after the nodes were initialized.
+    /// </summary>
+    public void Start()
+    {
+        foreach (var nodeId in _network.Nodes.Keys.Order())
+        {
+            if (nodeId != _network.OwnNodeId)
+            {
+                RequestAll(_network.Nodes[nodeId]);
+            }
+        }
+
+        _worker = Task.Run(RunAsync, CancellationToken.None);
+    }
+
+    /// <summary>Requests a read of the node's route; merged into a read of the node that waits already.</summary>
+    public void RequestRoute(ZWaveNode node) => Request(node, LinkReads.Route, waiter: null);
+
+    /// <summary>Requests a read of the node's route and neighbors; merged into a read of the node that waits already.</summary>
+    public void RequestAll(ZWaveNode node) => Request(node, LinkReads.All, waiter: null);
+
+    /// <summary>
+    /// Reads the node's route and neighbors; completes when both were read or skipped. Canceling stops waiting, the reads
+    /// still run.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    public async Task ReadAsync(ZWaveNode node, CancellationToken cancellationToken)
+    {
+        var waiter = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Request(node, LinkReads.All, waiter);
+        if (!await waiter.Task.WaitAsync(cancellationToken).ConfigureAwait(false))
+        {
+            throw _network.CreateStoppedException();
+        }
+    }
+
+    // A waiter completes with true once the reads are done, and with false once the network stopped.
+    private void Request(ZWaveNode node, LinkReads reads, TaskCompletionSource<bool>? waiter)
+    {
+        lock (_lock)
+        {
+            if (_isStopped)
+            {
+                waiter?.TrySetResult(false);
+                return;
+            }
+
+            ref var pending = ref CollectionsMarshal.GetValueRefOrAddDefault(_pending, node.Id, out var exists);
+            pending.Reads |= reads;
+            if (waiter is not null)
+            {
+                (pending.Waiters ??= []).Add(waiter);
+            }
+
+            if (!exists)
+            {
+                _order.Writer.TryWrite(node);
+            }
+        }
+    }
+
+    private async Task RunAsync()
+    {
+        var stopping = _network.Stopping;
+        try
+        {
+            while (await _order.Reader.WaitToReadAsync(stopping).ConfigureAwait(false))
+            {
+                while (_order.Reader.TryRead(out var node))
+                {
+                    PendingReads pending;
+                    lock (_lock)
+                    {
+                        _pending.Remove(node.Id, out pending);
+                    }
+
+                    await ReadAsync(node, pending.Reads, stopping).ConfigureAwait(false);
+                    Complete(pending.Waiters, result: true);
+                }
+            }
+        }
+        catch (Exception exception) when (_network.IsStoppedException(exception))
+        {
+            // The network stopped; the waiters are released below.
+        }
+        catch (Exception exception)
+        {
+            _network.Logger.TryLog(LogLevel.Error, exception, "Reading the Z-Wave link diagnostics failed unexpectedly; they are not read in this connection.");
+        }
+        finally
+        {
+            List<PendingReads> left;
+            lock (_lock)
+            {
+                _isStopped = true;
+                left = [.. _pending.Values];
+                _pending.Clear();
+            }
+
+            foreach (var pending in left)
+            {
+                Complete(pending.Waiters, result: false);
+            }
+        }
+    }
+
+    // Throws only when the network stopped.
+    private async Task ReadAsync(ZWaveNode node, LinkReads reads, CancellationToken stopping)
+    {
+        if ((reads & LinkReads.Route) != 0 && _readsRoutes)
+        {
+            await ReadRouteAsync(node, stopping).ConfigureAwait(false);
+        }
+
+        if ((reads & LinkReads.Neighbors) != 0 && _readsNeighbors)
+        {
+            await ReadNeighborsAsync(node, stopping).ConfigureAwait(false);
+        }
+    }
+
+    private async Task ReadRouteAsync(ZWaveNode node, CancellationToken stopping)
+    {
+        var payload = await TrySendAsync(FunctionId.GetPriorityRoute, LinkDiagnosticsFrames.GetPriorityRouteRequest(node.Id), stopping).ConfigureAwait(false);
+        if (payload is null)
+        {
+            return;
+        }
+
+        if (!LinkDiagnosticsFrames.TryParsePriorityRoute(payload, node.Id, out var route))
+        {
+            Disable(FunctionId.GetPriorityRoute, null);
+            return;
+        }
+
+        var time = _network.Options.TimeProvider.GetUtcNow();
+        var link = node.Link!;
+        await _network.InvokeAsync(() => link.OnRouteRead(route, time)).ConfigureAwait(false);
+    }
+
+    private async Task ReadNeighborsAsync(ZWaveNode node, CancellationToken stopping)
+    {
+        var payload = await TrySendAsync(FunctionId.GetRoutingInfo, LinkDiagnosticsFrames.GetRoutingInfoRequest(node.Id), stopping).ConfigureAwait(false);
+        if (payload is null)
+        {
+            return;
+        }
+
+        if (!LinkDiagnosticsFrames.TryParseNeighbors(payload, out var neighbors))
+        {
+            Disable(FunctionId.GetRoutingInfo, null);
+            return;
+        }
+
+        var link = node.Link!;
+        await _network.InvokeAsync(() => link.OnNeighborsRead(neighbors)).ConfigureAwait(false);
+    }
+
+    // Returns null, and disables the function, when the controller did not answer in time or refused the request.
+    private async Task<byte[]?> TrySendAsync(byte function, byte[] request, CancellationToken stopping)
+    {
+        try
+        {
+            return (await _network.Driver.SendDiagnosticRequestAsync(function, request, stopping).ConfigureAwait(false)).Payload;
+        }
+        catch (Exception exception) when (exception is ZWaveTimeoutException or ZWaveControllerException)
+        {
+            Disable(function, exception);
+            return null;
+        }
+    }
+
+    private void Disable(byte function, Exception? exception)
+    {
+        if (function == FunctionId.GetPriorityRoute)
+        {
+            _readsRoutes = false;
+            _network.Logger.TryLog(LogLevel.Information, exception, "The Z-Wave controller did not answer GetPriorityRoute (0x92) in time, refused it or answered something invalid, so routes are not read in this connection.");
+        }
+        else
+        {
+            _readsNeighbors = false;
+            _network.Logger.TryLog(LogLevel.Information, exception, "The Z-Wave controller did not answer GetRoutingInfo (0x80) in time, refused it or answered something invalid, so neighbors are not read in this connection.");
+        }
+    }
+
+    private static void Complete(List<TaskCompletionSource<bool>>? waiters, bool result)
+    {
+        if (waiters is null)
+        {
+            return;
+        }
+
+        foreach (var waiter in waiters)
+        {
+            waiter.TrySetResult(result);
+        }
+    }
+
+    [Flags]
+    private enum LinkReads : byte
+    {
+        Route = 1,
+        Neighbors = 2,
+        All = Route | Neighbors
+    }
+
+    private struct PendingReads
+    {
+        public LinkReads Reads;
+        public List<TaskCompletionSource<bool>>? Waiters;
+    }
+}

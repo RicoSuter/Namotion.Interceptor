@@ -1,5 +1,6 @@
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave.Diagnostics;
+using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Tests.Testing.Simulation;
 
 namespace Namotion.ZWave.Tests.Diagnostics;
@@ -291,7 +292,13 @@ public class NodeLinkStateTests
         Assert.Same(events[0], events[1]);
     }
 
-    private static SimulatedController CreateSimulator() => new(SimulatedNodes.BinarySwitch(20));
+    // Without routes and neighbors, which the connect would read in the background.
+    private static SimulatedController CreateSimulator()
+    {
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        simulator.Unlist(FunctionId.GetPriorityRoute, FunctionId.GetRoutingInfo);
+        return simulator;
+    }
 
     private static Task<ZWaveController> ConnectWithLinkDiagnosticsAsync(SimulatedController simulator) =>
         simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);

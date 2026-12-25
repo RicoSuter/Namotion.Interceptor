@@ -58,6 +58,9 @@ internal static class ControllerStartup
             await DeviceDescriptionLookup.ApplyOwnIdentityAsync(controller.Network, info.SerialApiCapabilities.ManufacturerId, info.SerialApiCapabilities.ProductType, info.SerialApiCapabilities.ProductId).ConfigureAwait(false);
             await controller.Network.OpenNodeCacheAsync(info.HomeId, cancellationToken).ConfigureAwait(false);
 
+            // Not awaited: the reads run in the lowest lane of the serial line while the controller is in use.
+            controller.LinkDiagnostics?.Start();
+
             logger.TryLog(
                 LogLevel.Information,
                 null,
