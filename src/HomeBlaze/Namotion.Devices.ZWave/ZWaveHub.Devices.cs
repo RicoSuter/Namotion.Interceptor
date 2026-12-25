@@ -16,6 +16,34 @@ public partial class ZWaveHub
     // must not wait for a handler; until the next bind, the old controller's statistics are still the device's last ones.
     private ZWaveController? _boundController;
 
+    /// <summary>
+    /// Gets the name of a node for a text, such as "Hallway Plug (3)": "Controller" for the own node, the device's title
+    /// with the node ID, "Node 7 (hidden)", "Node 7 (not in network)" or "Node 7". Reads only tracked properties, so that a
+    /// derived property that calls it changes with the names.
+    /// </summary>
+    internal string GetNodeName(int nodeId)
+    {
+        if (nodeId == OwnNodeId)
+        {
+            return "Controller";
+        }
+
+        if (Devices.TryGetValue(nodeId, out var device))
+        {
+            // The default title "Node 7" and the title "Model (7)" name the node ID already.
+            var title = device.Title ?? $"Node {nodeId}";
+            var suffix = $" ({nodeId})";
+            return title.EndsWith(suffix, StringComparison.Ordinal) || title == $"Node {nodeId}" ? title : title + suffix;
+        }
+
+        if (!NetworkNodeIds.Contains(nodeId))
+        {
+            return $"Node {nodeId} (not in network)";
+        }
+
+        return GetDeviceConfiguration(nodeId)?.IsHidden == true ? $"Node {nodeId} (hidden)" : $"Node {nodeId}";
+    }
+
     // Runs under _dispatchLock. Keeps the device of each node that is still in the network, and disposes the devices of
     // nodes that left it or are hidden now.
     private void BindDevices(ZWaveController controller, ImmutableArray<byte> hiddenNodeIds)

@@ -14,6 +14,8 @@ namespace Namotion.Devices.ZWave;
 [InterceptorSubject]
 public partial class ZWaveLinkDiagnostics : ITitleProvider
 {
+    private readonly ZWaveHub _hub;
+
     // Written and read only under the hub's dispatch lock. The bases are the totals of the previous connections; the last
     // statistics are those of the current connection.
     private long _transmitBase;
@@ -24,8 +26,9 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
     private long _receiveErrorBase;
     private ZWaveLinkStatistics _last;
 
-    internal ZWaveLinkDiagnostics()
+    internal ZWaveLinkDiagnostics(ZWaveHub hub)
     {
+        _hub = hub;
         TransmitCount = null;
         TransmitFailureCount = null;
         CommandFailureCount = null;
@@ -99,6 +102,29 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
     [State(Position = 113, IsHistorized = false)]
     public partial DateTimeOffset? RouteReadTime { get; internal set; }
 
+    /// <summary>
+    /// Gets the repeaters of the last known route by name, such as "via Hallway Plug (3), Node 7 (hidden)", or "Direct";
+    /// null when unknown.
+    /// </summary>
+    [Derived]
+    [State(Position = 114)]
+    public string? Route => RepeaterNodeIds switch
+    {
+        null => null,
+        [] => "Direct",
+        var repeaters => "via " + JoinNodeNames(repeaters)
+    };
+
+    /// <summary>Gets the neighbors of the node by name, such as "Controller, Hallway Plug (3)", or "None"; null when unknown.</summary>
+    [Derived]
+    [State(Position = 115, IsHistorized = false)]
+    public string? Neighbors => NeighborNodeIds switch
+    {
+        null => null,
+        [] => "None",
+        var neighbors => JoinNodeNames(neighbors)
+    };
+
     /// <inheritdoc />
     [Derived]
     public string? Title => "Link";
@@ -154,6 +180,17 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
 
         RouteSpeed = FormatSpeed(route?.Speed);
         FailedHop = route?.FailedHop is var (lastWorking, firstFailed) ? $"between node {lastWorking} and node {firstFailed}" : null;
+    }
+
+    private string JoinNodeNames(int[] nodeIds)
+    {
+        var names = new string[nodeIds.Length];
+        for (var index = 0; index < nodeIds.Length; index++)
+        {
+            names[index] = _hub.GetNodeName(nodeIds[index]);
+        }
+
+        return string.Join(", ", names);
     }
 
     private static string? FormatSpeed(ZWaveRouteSpeed? speed) => speed switch

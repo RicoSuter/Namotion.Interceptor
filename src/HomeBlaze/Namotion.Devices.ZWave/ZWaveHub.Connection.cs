@@ -124,6 +124,7 @@ public partial class ZWaveHub
         }
 
         ConnectedHomeId = controller.HomeId;
+        OwnNodeId = controller.OwnNodeId;
         if (matches != appliesConfigurations && !settings.HiddenNodeIds.IsEmpty)
         {
             // The connect read only the controller's memory, and the interview has not started, so no node got a frame.

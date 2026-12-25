@@ -280,6 +280,10 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     [PropertyAttribute("RemoveFailedDevice", KnownAttributes.IsEnabled)]
     public bool RemoveFailedDevice_IsEnabled => IsInHub && _hub.CanRemoveFailedDevice && Status is ZWaveNodeStatus.Dead or ZWaveNodeStatus.Asleep;
 
+    [Derived]
+    [PropertyAttribute("ReadLinkDiagnostics", KnownAttributes.IsEnabled)]
+    public bool ReadLinkDiagnostics_IsEnabled => IsHubConnected && Link is not null;
+
     internal ZWaveHub Hub => _hub;
 
     /// <summary>
@@ -392,6 +396,26 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     }
 
     /// <summary>
+    /// Reads the node's route and neighbors from the stick's memory into <see cref="Link"/>, without sending anything to
+    /// the node, so a sleeping node is read as well. Returns when the reads are done; <see cref="Link"/> shows them right
+    /// after.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The device is no longer part of the hub, the stick is not connected, or the hub does not read link diagnostics.</exception>
+    /// <exception cref="ObjectDisposedException">The hub closed the connection while the reads ran, as it reconnected or stopped.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed while the reads ran.</exception>
+    [Operation(Title = "Read Link Diagnostics", Icon = "Route", Position = 6, Description = "Reads the route and the neighbors of the device from the stick's memory, without sending anything to the device.")]
+    public async Task ReadLinkDiagnosticsAsync(CancellationToken cancellationToken)
+    {
+        var node = GetNode();
+        if (Link is null)
+        {
+            throw new InvalidOperationException("The hub does not read link diagnostics.");
+        }
+
+        await node.ReadLinkDiagnosticsAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Sets the name and whether the device is hidden, writes the hub's configuration and applies it: a name applies at
     /// once, hiding or showing the device reconnects the hub.
     /// </summary>
@@ -473,7 +497,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     {
         if (statistics is { } current)
         {
-            var link = _link ??= new ZWaveLinkDiagnostics();
+            var link = _link ??= new ZWaveLinkDiagnostics(_hub);
             _hub.TryRun(() => link.Bind(current));
             _hub.TryRun(() => Link = link);
         }

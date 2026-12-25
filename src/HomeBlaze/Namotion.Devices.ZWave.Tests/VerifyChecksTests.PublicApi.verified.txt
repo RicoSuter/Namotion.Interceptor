@@ -156,6 +156,9 @@ namespace Namotion.Devices.ZWave
         [HomeBlaze.Abstractions.Attributes.State]
         public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveRainSensor> RainSensors { get; }
         [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("ReadLinkDiagnostics", "IsEnabled")]
+        public bool ReadLinkDiagnostics_IsEnabled { get; }
+        [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Refresh", "IsEnabled")]
         public bool Refresh_IsEnabled { get; }
         [Namotion.Interceptor.Attributes.Derived]
@@ -203,6 +206,9 @@ namespace Namotion.Devices.ZWave
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Sends a No Operation frame to the device and returns whether it acknowledged it.", Icon="NetworkPing", Position=1, Title="Ping")]
         public System.Threading.Tasks.Task<bool> PingAsync(System.Threading.CancellationToken cancellationToken) { }
         protected void RaisePropertyChanged(string propertyName) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Reads the route and the neighbors of the device from the stick\'s memory, without " +
+            "sending anything to the device.", Icon="Route", Position=6, Title="Read Link Diagnostics")]
+        public System.Threading.Tasks.Task ReadLinkDiagnosticsAsync(System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Reads the current values of the device again. A sleeping device answers at its ne" +
             "xt wake-up.", Icon="Refresh", Position=2, Title="Refresh")]
         public System.Threading.Tasks.Task RefreshAsync(System.Threading.CancellationToken cancellationToken) { }
@@ -369,6 +375,9 @@ namespace Namotion.Devices.ZWave
         public string? PortName { get; set; }
         [HomeBlaze.Abstractions.Attributes.State]
         public string? ProductCode { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("ReadAllLinkDiagnostics", "IsEnabled")]
+        public bool ReadAllLinkDiagnostics_IsEnabled { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public bool ReadLinkDiagnostics { get; set; }
         public string? SerialNumber { get; }
@@ -409,6 +418,10 @@ namespace Namotion.Devices.ZWave
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<int>> MergeDeviceConfigurationsAsync(System.Collections.Generic.IReadOnlyDictionary<int, Namotion.Devices.ZWave.ZWaveDeviceConfigurationChange> changes, System.Threading.CancellationToken cancellationToken) { }
         protected void RaisePropertyChanged(string propertyName) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Reads the routes and the neighbors of all devices from the stick\'s memory, withou" +
+            "t sending anything to the devices.", Icon="Route", Position=6, Title="Read Link Diagnostics")]
+        [System.ComponentModel.Category("Diagnostics")]
+        public System.Threading.Tasks.Task ReadAllLinkDiagnosticsAsync(System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Closes the connection to the stick and connects again at once, which reads the no" +
             "de list again, for example after a device was added with another tool.", Icon="Sync", Position=1, Title="Reconnect")]
         public System.Threading.Tasks.Task ReconnectAsync(System.Threading.CancellationToken cancellationToken) { }
@@ -461,7 +474,6 @@ namespace Namotion.Devices.ZWave
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class ZWaveLinkDiagnostics : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
-        public ZWaveLinkDiagnostics(Namotion.Interceptor.IInterceptorSubjectContext context) { }
         [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=102)]
         public long? CommandFailureCount { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=112)]
@@ -470,6 +482,9 @@ namespace Namotion.Devices.ZWave
         public Namotion.ZWave.ZWaveTransmitStatus? LastTransmitStatus { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=110)]
         public int[]? NeighborNodeIds { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=115)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Neighbors { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=105)]
         public long? ReceiveErrorCount { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, IsHistorized=false, Position=104)]
@@ -478,6 +493,9 @@ namespace Namotion.Devices.ZWave
         public int[]? RepeaterNodeIds { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=103)]
         public long? ResponseTimeoutCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=114)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Route { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=113)]
         public System.DateTimeOffset? RouteReadTime { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=111)]

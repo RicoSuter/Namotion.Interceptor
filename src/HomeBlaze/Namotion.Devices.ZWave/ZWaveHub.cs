@@ -48,6 +48,7 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
         Status = ServiceStatus.Stopped;
         StatusMessage = null;
         ConnectedHomeId = null;
+        OwnNodeId = null;
         Manufacturer = null;
         Model = null;
         ProductCode = null;
@@ -158,6 +159,10 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
     // The home ID of the stick at the last connect, written only by the background service; tracked so that the derived
     // properties that read it change.
     internal partial uint? ConnectedHomeId { get; set; }
+
+    // The controller's own node ID at the last connect, written only by the background service; tracked so that the
+    // derived texts that name nodes change.
+    internal partial int? OwnNodeId { get; set; }
 
     /// <summary>Gets the home ID of the stick with all but its last byte masked, or null before the first connect.</summary>
     [Derived]
