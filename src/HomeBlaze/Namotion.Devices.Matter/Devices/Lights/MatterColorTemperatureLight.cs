@@ -18,12 +18,20 @@ public partial class MatterColorTemperatureLight : MatterDimmableLight, IColorTe
     {
     }
 
+    /// <summary>
+    /// The options of a color command: applied also while the light is off, so the light shows the color at the next
+    /// turn-on, as brightness is the level it turns on at.
+    /// </summary>
+    private protected const ColorControl.OptionsBitmap ColorOptions = ColorControl.OptionsBitmap.ExecuteIfOff;
+
     [Derived]
     public decimal? ColorTemperature => ColorControlCluster is { } color ? GetColorTemperature(color) : null;
 
     private protected ColorControlCluster? ColorControlCluster => GetCluster<ColorControlCluster>(ColorControl.Id);
 
-    /// <summary>Sets the color temperature from 0 (warm) to 1 (cool) over the light's physical range.</summary>
+    /// <summary>
+    /// Sets the color temperature from 0 (warm) to 1 (cool) over the light's physical range, also while the light is off.
+    /// </summary>
     /// <exception cref="InvalidOperationException">The device is not connected, or the controller is not connected or its connection ended.</exception>
     /// <exception cref="NotSupportedException">The light has no color temperature.</exception>
     [Operation(Title = "Set color temperature")]
@@ -37,7 +45,7 @@ public partial class MatterColorTemperatureLight : MatterDimmableLight, IColorTe
         }
 
         var mireds = MatterConversions.ToMireds(colorTemperature, minimum, maximum);
-        return color.MoveToColorTemperatureAsync(mireds, 0, default, default, cancellationToken);
+        return color.MoveToColorTemperatureAsync(mireds, 0, ColorOptions, ColorOptions, cancellationToken);
     }
 
     private static decimal? GetColorTemperature(ColorControlCluster color)

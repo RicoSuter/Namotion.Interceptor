@@ -4,9 +4,9 @@ This document explains how `Namotion.Devices.Matter.Generator` produces the clus
 
 ## How the generator works
 
-The generator is a console tool. Its output is checked in, so building `Namotion.Devices.Matter` does not run it. It reads the same data model as [Namotion.Matter.Generator](../Namotion.Matter.Generator/README.md), through `DataModelLoader.LoadBuiltIn()`, and the operation lists in `operations.json`. The subjects carry HomeBlaze attributes (`[State]`, `[Operation]`), so they come from this generator instead of the protocol generator, which uses no HomeBlaze types.
+The generator is a console tool. Its output is checked in, so building `Namotion.Devices.Matter` does not run it. It reads the same data model as [Namotion.Matter.Generator](../Namotion.Matter.Generator/README.md), through `DataModelLoader.LoadBuiltIn()`, and the operation lists in `operations.json`. The subjects carry HomeBlaze's `[Operation]` attribute, so they come from this generator instead of the protocol generator, which uses no HomeBlaze types.
 
-`SubjectCodeWriter` writes one `[InterceptorSubject]` class per cluster, `<Cluster>Cluster.g.cs`, deriving from `MatterCluster`, which holds the global attributes. The manufacturer clusters and the clusters the protocol generator leaves out get no subject.
+`SubjectCodeWriter` writes one `[InterceptorSubject]` class per cluster, `<Cluster>Cluster.g.cs`, deriving from `MatterCluster`, which holds the global attributes. Only classes with a cluster ID get a subject: the ID-less base classes, `Globals` and `DeviceTypes` get none, and neither do manufacturer-specific clusters, which the data model does not contain.
 
 ```csharp
 [InterceptorSubject]

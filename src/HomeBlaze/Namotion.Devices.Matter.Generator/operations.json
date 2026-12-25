@@ -55,7 +55,8 @@
   // Every timed command requires confirmation without an entry here, such as unlocking a door or moving a closure (a
   // door, gate, garage door or window). Window coverings stay unconfirmed, like the roller shutters of HomeBlaze. The
   // actions of the Actions cluster are defined by a bridge, opaque, and can open things. Resetting an alarm clears it
-  // before a person saw it, and saving or removing a camera preset changes what a security camera watches.
+  // before a person saw it. Saving or removing a camera preset and removing a zone or trigger change stored
+  // configuration a person set up, while pan, tilt and zoom moves are momentary like window coverings.
   "confirmedCommands": [
     "Actions.DisableAction",
     "Actions.DisableActionWithDuration",

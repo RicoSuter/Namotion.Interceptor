@@ -75,7 +75,7 @@ Each Hue light is exposed as a `HueLightbulb` subject implementing `ILightbulb`,
 | On/Off | All lights support on/off control |
 | Dimming | Most lights support brightness 0-100% (On/Off lights excluded) |
 | Color | Color-capable models expose RGB hex color |
-| Color Temperature | White ambiance and color models expose warm-to-cool range (normalized 0-1) |
+| Color Temperature | White ambiance and color models expose warm-to-cool range (normalized 0-1): 0 is the warmest (largest) mirek of the light, 1 the coolest (smallest) |
 
 **Operations:**
 
@@ -85,7 +85,7 @@ Each Hue light is exposed as a `HueLightbulb` subject implementing `ILightbulb`,
 | `TurnOffAsync` | Turn the light off |
 | `SetBrightnessAsync` | Set brightness (0 = turn off, otherwise turns on and sets level) |
 | `SetColorAsync` | Set RGB color by hex string |
-| `SetColorTemperatureAsync` | Set color temperature (normalized 0-1 range) |
+| `SetColorTemperatureAsync` | Set color temperature (normalized 0-1 range, 0 warm to 1 cool) |
 
 **Power consumption** is estimated per model when the light is on. Standby power is 0.5W when connected but off:
 

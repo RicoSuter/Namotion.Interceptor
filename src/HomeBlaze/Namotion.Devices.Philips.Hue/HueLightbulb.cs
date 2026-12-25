@@ -43,9 +43,8 @@ public partial class HueLightbulb : HueDevice,
     [Derived]
     [State]
     public decimal? ColorTemperature =>
-        LightResource?.ColorTemperature != null
-            ? (LightResource?.ColorTemperature?.Mirek - LightResource?.ColorTemperature?.MirekSchema.MirekMinimum) /
-              (decimal?)(LightResource?.ColorTemperature?.MirekSchema.MirekMaximum - LightResource?.ColorTemperature?.MirekSchema.MirekMinimum)
+        LightResource?.ColorTemperature is { } colorTemperature
+            ? HueColorTemperature.FromMirek(colorTemperature.Mirek, colorTemperature.MirekSchema)
             : null;
 
     [Derived]
@@ -272,10 +271,9 @@ public partial class HueLightbulb : HueDevice,
     [Operation]
     public async Task SetColorTemperatureAsync(decimal colorTemperature, CancellationToken cancellationToken)
     {
-        var newColorTemperature = (int?)(
-            LightResource.ColorTemperature?.MirekSchema.MirekMinimum +
-            colorTemperature * (LightResource.ColorTemperature?.MirekSchema.MirekMaximum -
-                                LightResource.ColorTemperature?.MirekSchema.MirekMinimum));
+        var newColorTemperature = LightResource.ColorTemperature is { } current
+            ? HueColorTemperature.ToMirek(colorTemperature, current.MirekSchema)
+            : (int?)null;
 
         if (newColorTemperature != null)
         {
