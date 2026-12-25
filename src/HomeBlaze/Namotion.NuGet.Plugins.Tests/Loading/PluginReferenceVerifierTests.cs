@@ -16,10 +16,10 @@ public class PluginReferenceVerifierTests : IClassFixture<ReferenceVerificationF
     public void WhenTheHostHasEveryReferencedMember_ThenNothingIsReported()
     {
         // Arrange
-        const int hostVersion = 1;
+        var hostPath = _fixture.HostVersion1Path;
 
         // Act
-        var messages = _fixture.RunWithPlugin(hostVersion, PluginReferenceVerifier.Verify);
+        var messages = _fixture.RunWithPlugin(hostPath, PluginReferenceVerifier.Verify);
 
         // Assert
         Assert.Empty(messages);
@@ -29,10 +29,10 @@ public class PluginReferenceVerifierTests : IClassFixture<ReferenceVerificationF
     public void WhenAReferencedMethodIsMissing_ThenItIsReported()
     {
         // Arrange
-        const int hostVersion = 2;
+        var hostPath = _fixture.HostVersion2Path;
 
         // Act
-        var messages = _fixture.RunWithPlugin(hostVersion, PluginReferenceVerifier.Verify);
+        var messages = _fixture.RunWithPlugin(hostPath, PluginReferenceVerifier.Verify);
 
         // Assert
         Assert.Contains(messages, message => message.Contains("Removed"));
@@ -42,10 +42,10 @@ public class PluginReferenceVerifierTests : IClassFixture<ReferenceVerificationF
     public void WhenAReferencedTypeIsMissing_ThenItIsReported()
     {
         // Arrange
-        const int hostVersion = 2;
+        var hostPath = _fixture.HostVersion2Path;
 
         // Act
-        var messages = _fixture.RunWithPlugin(hostVersion, PluginReferenceVerifier.Verify);
+        var messages = _fixture.RunWithPlugin(hostPath, PluginReferenceVerifier.Verify);
 
         // Assert
         Assert.Contains(messages, message => message.Contains("Gone"));
@@ -55,13 +55,13 @@ public class PluginReferenceVerifierTests : IClassFixture<ReferenceVerificationF
     public void WhenAHostInterfaceGainedAMember_ThenTheImplementingTypeIsReported()
     {
         // Arrange
-        const int hostVersion = 2;
+        var hostPath = _fixture.HostVersion2Path;
 
         // Act
-        var messages = _fixture.RunWithPlugin(hostVersion, PluginReferenceVerifier.Verify);
+        var messages = _fixture.RunWithPlugin(hostPath, PluginReferenceVerifier.Verify);
 
         // Assert
-        Assert.Contains(messages, message => message.Contains("Second") || message.Contains("ContractImplementation"));
+        Assert.Contains(messages, message => message.Contains("Second") && message.Contains("ContractImplementation"));
     }
 
     [Fact]

@@ -32,7 +32,15 @@ internal static class PluginReferenceVerifier
         }
 
         var messages = new List<string>();
-        var seenMessages = new HashSet<string>(StringComparer.Ordinal);
+        void Add(string? message)
+        {
+            // Some loader messages end with a line break, which would split the joined failure reason.
+            message = message?.Trim();
+            if (message is not null && !messages.Contains(message))
+            {
+                messages.Add(message);
+            }
+        }
 
         try
         {
@@ -42,11 +50,12 @@ internal static class PluginReferenceVerifier
         {
             foreach (var loaderException in exception.LoaderExceptions)
             {
-                if (loaderException is not null)
-                {
-                    Add(loaderException.Message, messages, seenMessages);
-                }
+                Add(loaderException?.Message);
             }
+        }
+        catch (Exception exception) when (IsUnresolvedReference(exception))
+        {
+            Add(exception.Message);
         }
 
         var module = assembly.ManifestModule;
@@ -56,34 +65,12 @@ internal static class PluginReferenceVerifier
 
         foreach (var handle in metadataReader.TypeReferences)
         {
-            try
-            {
-                module.ResolveType(MetadataTokens.GetToken(handle));
-            }
-            catch (Exception exception) when (IsUnresolvedReference(exception))
-            {
-                Add(exception.Message, messages, seenMessages);
-            }
-            catch (ArgumentException)
-            {
-                // The reference needs a generic context to resolve, which the verifier does not have.
-            }
+            Add(Resolve(module, MetadataTokens.GetToken(handle)));
         }
 
         foreach (var handle in metadataReader.MemberReferences)
         {
-            try
-            {
-                module.ResolveMember(MetadataTokens.GetToken(handle));
-            }
-            catch (Exception exception) when (IsUnresolvedReference(exception))
-            {
-                Add(exception.Message, messages, seenMessages);
-            }
-            catch (ArgumentException)
-            {
-                // The reference needs a generic context to resolve, which the verifier does not have.
-            }
+            Add(Resolve(module, MetadataTokens.GetToken(handle)));
         }
 
         return messages;
@@ -100,20 +87,31 @@ internal static class PluginReferenceVerifier
             : reason;
     }
 
+    /// <summary>
+    /// Resolves a type or member reference and returns the message of why it does not resolve, or null.
+    /// </summary>
+    private static string? Resolve(Module module, int token)
+    {
+        try
+        {
+            module.ResolveMember(token);
+            return null;
+        }
+        catch (Exception exception) when (IsUnresolvedReference(exception))
+        {
+            return exception.Message;
+        }
+        catch (ArgumentException)
+        {
+            // The reference needs a generic context to resolve, which the verifier does not have.
+            return null;
+        }
+    }
+
     private static bool IsUnresolvedReference(Exception exception) =>
         exception is TypeLoadException
             or MissingMemberException
             or FileNotFoundException
             or FileLoadException
             or BadImageFormatException;
-
-    private static void Add(string message, List<string> messages, HashSet<string> seenMessages)
-    {
-        // Some loader messages end with a line break, which would split the joined failure reason.
-        message = message.Trim();
-        if (seenMessages.Add(message))
-        {
-            messages.Add(message);
-        }
-    }
 }
