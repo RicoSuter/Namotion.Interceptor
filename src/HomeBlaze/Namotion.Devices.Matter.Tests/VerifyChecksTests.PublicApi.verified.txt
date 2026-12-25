@@ -44,11 +44,17 @@ namespace Namotion.Devices.Matter
     }
     public sealed class MatterCommissioningPlan : System.IEquatable<Namotion.Devices.Matter.MatterCommissioningPlan>
     {
-        public MatterCommissioningPlan(bool NetworkOnly, Namotion.Matter.MatterDiscoveryCapabilities? Capabilities, string? Problem, System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterOnboardingPayload> Payloads) { }
+        public MatterCommissioningPlan(bool NetworkOnly, Namotion.Matter.MatterDiscoveryCapabilities? Capabilities, Namotion.Devices.Matter.MatterCommissioningProblem? ProblemKind, string? Problem, System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterOnboardingPayload> Payloads) { }
         public Namotion.Matter.MatterDiscoveryCapabilities? Capabilities { get; init; }
         public bool NetworkOnly { get; init; }
         public System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterOnboardingPayload> Payloads { get; init; }
         public string? Problem { get; init; }
+        public Namotion.Devices.Matter.MatterCommissioningProblem? ProblemKind { get; init; }
+    }
+    public enum MatterCommissioningProblem
+    {
+        BluetoothNotAvailable = 0,
+        CredentialsMissing = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class MatterContactSensor : Namotion.Devices.Matter.MatterDevice, HomeBlaze.Abstractions.Sensors.IDoorSensor, Namotion.Interceptor.IInterceptorSubject

@@ -22,23 +22,26 @@ public class MatterCommissioningTests
         var plan = MatterCommissioning.Plan([CreatePayload(capabilities)], CreateServerInfo(bluetooth));
 
         // Assert
+        Assert.Null(plan.ProblemKind);
         Assert.Null(plan.Problem);
         Assert.Equal(capabilities, plan.Capabilities);
         Assert.Equal(expectedNetworkOnly, plan.NetworkOnly);
     }
 
     [Theory]
-    [InlineData(false, false, false, true)]
-    [InlineData(true, false, false, true)]
-    [InlineData(true, true, false, false)]
-    [InlineData(true, false, true, false)]
-    public void WhenCodeNamesOnlyBluetooth_ThenBluetoothAndCredentialsAreRequired(bool bluetooth, bool wifi, bool thread, bool hasProblem)
+    [InlineData(false, false, false, MatterCommissioningProblem.BluetoothNotAvailable)]
+    [InlineData(false, true, true, MatterCommissioningProblem.BluetoothNotAvailable)]
+    [InlineData(true, false, false, MatterCommissioningProblem.CredentialsMissing)]
+    [InlineData(true, true, false, null)]
+    [InlineData(true, false, true, null)]
+    public void WhenCodeNamesOnlyBluetooth_ThenBluetoothAndCredentialsAreRequired(bool bluetooth, bool wifi, bool thread, MatterCommissioningProblem? expectedProblem)
     {
         // Act
         var plan = MatterCommissioning.Plan([CreatePayload(MatterDiscoveryCapabilities.Bluetooth)], CreateServerInfo(bluetooth, wifi, thread));
 
         // Assert
-        Assert.Equal(hasProblem, plan.Problem is not null);
+        Assert.Equal(expectedProblem, plan.ProblemKind);
+        Assert.Equal(expectedProblem is not null, plan.Problem is not null);
         Assert.False(plan.NetworkOnly);
     }
 
@@ -51,6 +54,7 @@ public class MatterCommissioningTests
         var plan = MatterCommissioning.Plan([CreatePayload(capabilities)], CreateServerInfo(bluetooth: true));
 
         // Assert
+        Assert.Null(plan.ProblemKind);
         Assert.Null(plan.Problem);
         Assert.True(plan.NetworkOnly);
         Assert.Equal(capabilities, plan.Capabilities);
@@ -63,6 +67,7 @@ public class MatterCommissioningTests
         var plan = MatterCommissioning.Plan([CreatePayload(null)], CreateServerInfo(bluetooth: false));
 
         // Assert
+        Assert.Null(plan.ProblemKind);
         Assert.Null(plan.Problem);
         Assert.Null(plan.Capabilities);
         Assert.True(plan.NetworkOnly);
