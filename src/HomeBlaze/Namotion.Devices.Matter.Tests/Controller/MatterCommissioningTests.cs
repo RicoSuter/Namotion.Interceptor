@@ -125,8 +125,11 @@ public class MatterCommissioningTests
     [Theory]
     [InlineData("not-discovered", "The previous commissioning is still running.")]
     [InlineData(null, "The previous commissioning is still running.")]
+    [InlineData("timeout", "The previous commissioning is still running.")]
     [InlineData("invalid-payload", "The pairing code is not valid.")]
-    public async Task WhenCommissioningFailsWhileACanceledOneStillRuns_ThenItSaysThePreviousIsStillRunningUnlessTheCodeIsInvalid(string? reason, string expectedMessage)
+    [InlineData("passcode-mismatch", "The device rejected the pairing code.")]
+    [InlineData("attestation-rejected", "The device's certificates were not accepted.")]
+    public async Task WhenCommissioningFailsWhileACanceledOneStillRuns_ThenItSaysThePreviousIsStillRunningUnlessTheAnswerIsDefinitive(string? reason, string expectedMessage)
     {
         // Arrange
         await using var session = await MatterTestSession.StartAsync();
@@ -166,6 +169,103 @@ public class MatterCommissioningTests
 
         // Assert
         Assert.Equal("No device found. Is it in pairing mode and on the same network?", exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenAnotherCallerStillWaits_ThenAFailureSaysItsOwnReason()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        StartCommissioningThatFailsForTheSecondCode(session, "not-discovered");
+        var waiting = session.Controller.CommissionAsync(FirstCode, networkOnly: true, CancellationToken.None);
+        await session.Server.ReadRequestAsync("commission_with_code");
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => session.Controller.CommissionAsync(SecondCode, networkOnly: true, CancellationToken.None));
+
+        // Assert
+        Assert.Equal("No device found. Is it in pairing mode and on the same network?", exception.Message);
+        Assert.False(waiting.IsCompleted);
+    }
+
+    [Fact]
+    public async Task WhenTheConnectionEndsWhileACanceledCommissioningRuns_ThenItIsNoLongerTracked()
+    {
+        // Arrange
+        var logger = new RecordingLogger<MatterController>();
+        await using var session = await MatterTestSession.StartAsync(logger);
+        await using var otherServer = await FakeMatterServer.StartAsync();
+        StartCommissioningThatFailsForTheSecondCode(session, "not-discovered");
+        otherServer.Handler = request => request["command"]!.GetValue<string>() switch
+        {
+            "start_listening" => new JsonArray(),
+            "commission_with_code" => throw new FakeMatterServerErrorException(new JsonObject { ["error_code"] = 1, ["details"] = "Commissioning failed", ["reason"] = "not-discovered" }),
+            _ => null
+        };
+        using var cancellation = new CancellationTokenSource();
+        var previous = session.Controller.CommissionAsync(FirstCode, networkOnly: true, cancellation.Token);
+        await session.Server.ReadRequestAsync("commission_with_code");
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => previous);
+
+        // Act: a new server URL closes the connection and connects to the other server
+        session.Controller.ServerUrl = otherServer.Url.ToString();
+        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message.Contains("stopped waiting for ended", StringComparison.Ordinal)));
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.IsConnected, () => session.Controller.StatusMessage);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => session.Controller.CommissionAsync(SecondCode, networkOnly: true, CancellationToken.None));
+
+        // Assert
+        Assert.Equal("No device found. Is it in pairing mode and on the same network?", exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenWaitingIsCanceled_ThenTheExceptionCarriesTheCallersToken()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        using var cancellation = new CancellationTokenSource();
+        var commissioning = session.Controller.CommissionAsync(FirstCode, networkOnly: true, cancellation.Token);
+        await session.Server.ReadRequestAsync("commission_with_code");
+
+        // Act
+        await cancellation.CancelAsync();
+
+        // Assert
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => commissioning);
+        Assert.Equal(cancellation.Token, exception.CancellationToken);
+    }
+
+    [Fact]
+    public async Task WhenTheTokenIsCanceledBeforehand_ThenNothingIsSentAndTheExceptionCarriesTheToken()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        // Act
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => session.Controller.CommissionAsync(FirstCode, networkOnly: true, cancellation.Token));
+
+        // Assert
+        Assert.Equal(cancellation.Token, exception.CancellationToken);
+        await session.WaitForMarkerAsync();
+        Assert.DoesNotContain(DrainRequests(session.Server), request => request["command"]!.GetValue<string>() == "commission_with_code");
+    }
+
+    private static List<JsonObject> DrainRequests(FakeMatterServer server)
+    {
+        var requests = new List<JsonObject>();
+        while (server.Requests.Reader.TryRead(out var request))
+        {
+            requests.Add(request);
+        }
+
+        return requests;
     }
 
     /// <summary>Leaves the commissioning of <see cref="FirstCode"/> open and fails the one of <see cref="SecondCode"/> with the reason.</summary>

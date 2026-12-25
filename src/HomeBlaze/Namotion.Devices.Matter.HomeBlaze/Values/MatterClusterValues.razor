@@ -1,4 +1,6 @@
-@* The raw attribute values of a cluster in specification units: the intercepted properties of its generated metadata. *@
+@* The raw attribute values of a cluster: the intercepted properties of its generated metadata. *@
+@inject ITimeZoneDisplay TimeZone
+
 <div class="mt-2" data-testid="matter-cluster-values" data-cluster="@Cluster.Title">
     <MudText Typo="Typo.body2">
         <b>@Cluster.Title</b>
@@ -13,7 +15,7 @@
                     continue;
                 }
 
-                var text = MatterValueText.Format(getValue(Cluster), property.Name);
+                var text = MatterValueText.Format(getValue(Cluster), property.Name, TimeZone);
                 <tr data-testid="matter-raw-value" data-name="@property.Name">
                     @* The name keeps its width, as a name without spaces has no place to wrap, and the value wraps. *@
                     <td style="width: 1%; white-space: nowrap;">@property.Name</td>

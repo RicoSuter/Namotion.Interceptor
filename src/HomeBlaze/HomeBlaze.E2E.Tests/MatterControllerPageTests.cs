@@ -166,6 +166,32 @@ public class MatterControllerPageTests
     }
 
     [Fact]
+    public async Task WhenAThreadDatasetIsPastedAsOtCtlPrintsIt_ThenTheServerGetsTheHexAndTheFieldClears()
+    {
+        // Arrange
+        await using var server = await StartServerAsync([]);
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+
+            // Act: the field is single line, so the browser drops the line breaks and keeps the spaces
+            await page.GetByTestId("matter-thread-dataset").FillAsync("0e08 0000 0000\n0001 0000\nDone\n");
+            await page.GetByTestId("matter-thread-save").ClickAsync();
+            var request = await server.ReadRequestAsync("set_thread_dataset");
+
+            // Assert
+            Assert.Equal("0e080000000000010000", request["args"]!["dataset"]!.GetValue<string>());
+            await Assertions.Expect(page.GetByTestId("matter-thread-result")).ToHaveTextAsync("The Matter server stored the Thread dataset.");
+            await Assertions.Expect(page.GetByTestId("matter-thread-dataset")).ToHaveValueAsync("");
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
     public async Task WhenACodeNeedsCredentialsThatAreMissing_ThenThePanelSaysSoAndDoesNotStart()
     {
         // Arrange

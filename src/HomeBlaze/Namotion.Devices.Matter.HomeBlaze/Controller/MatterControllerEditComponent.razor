@@ -4,7 +4,7 @@
 <MudForm>
     <MudTextField @bind-Value="_serverUrl" @bind-Value:after="OnFieldChanged"
                   Label="Server URL"
-                  HelperText="The server's socket (unix:///path) or WebSocket URL (ws://host:5580/ws)"
+                  HelperText="The server's socket (unix:///path, not on Windows) or WebSocket URL (ws://host:5580/ws, or wss:// with TLS)"
                   Validation="@(new Func<string?, string?>(MatterController.GetServerUrlError))"
                   Immediate="true"
                   data-testid="matter-edit-server-url" />

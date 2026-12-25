@@ -145,14 +145,19 @@ public partial class MatterController : BackgroundService,
 
     /// <summary>
     /// Commissions a device; the node then appears in <see cref="Nodes"/>. Canceling only stops waiting: the server keeps
-    /// commissioning, and a commissioning that fails meanwhile says that the previous commissioning is still running.
+    /// commissioning, and while it does, a commissioning that fails says that the previous commissioning is still running.
     /// </summary>
     /// <returns>The node ID of the commissioned device.</returns>
+    /// <exception cref="OperationCanceledException">The wait was canceled, also before the request was sent.</exception>
+    /// <exception cref="ArgumentException">The code is empty.</exception>
     /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, or commissioning failed; the message says why in plain words.</exception>
-    public Task<ulong> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
-        => _commissioning.RunAsync(SendCommissioningAsync(code, networkOnly), cancellationToken);
+    public async Task<ulong> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return await _commissioning.RunAsync(SendCommissioningAsync(code, networkOnly), cancellationToken);
+    }
 
-    // Without the caller's cancellation, so that the tracker sees when the server ends the commissioning.
+    // Without the caller's cancellation, so that a canceled request is tracked until the server ends the commissioning.
     private async Task<ulong> SendCommissioningAsync(string code, bool networkOnly)
         => (await RequestAsync(connection => connection.CommissionAsync(code, networkOnly, CancellationToken.None), " The device can still appear in the list.")).NodeId;
 
