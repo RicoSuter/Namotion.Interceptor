@@ -219,6 +219,26 @@ public class DependencyGraphResolverTests
             () => resolver.ResolveAsync("A", "1.0.0", CancellationToken.None));
     }
 
+    [Fact]
+    public async Task WhenDependencyIsAnAssemblyOfTheHostApplication_ThenItIsLookedUp()
+    {
+        // Arrange -- B is an assembly in the host application's directory, not in the shared framework
+        var provider = new FakeDependencyInfoProvider(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
+        {
+            ["A/1.0.0"] = new("A", "1.0.0", [("B", $"[{FrameworkAssemblyVersion.Major}.{FrameworkAssemblyVersion.Minor + 1}.0, )")]),
+            [$"B/{FrameworkAssemblyVersion.Major}.{FrameworkAssemblyVersion.Minor + 1}.0"] = new("B", $"{FrameworkAssemblyVersion.Major}.{FrameworkAssemblyVersion.Minor + 1}.0", [])
+        });
+        var applicationDirectory = Path.GetDirectoryName(typeof(object).Assembly.Location) + Path.DirectorySeparatorChar;
+        var resolver = new DependencyGraphResolver(provider, trustedPlatformAssemblies: CreateFrameworkAssemblies("B", applicationDirectory));
+
+        // Act
+        var graph = await resolver.ResolveAsync("A", "1.0.0", CancellationToken.None);
+        var flat = resolver.FlattenDependencies(graph);
+
+        // Assert
+        Assert.True(flat.ContainsKey("B"));
+    }
+
     [Theory]
     [InlineData(-1, 0, 0)]
     [InlineData(0, 0, 99)]
@@ -296,11 +316,17 @@ public class DependencyGraphResolverTests
     /// </summary>
     private static Version FrameworkAssemblyVersion => typeof(object).Assembly.GetName().Version!;
 
-    private static TrustedPlatformAssemblies CreateFrameworkAssemblies(string assemblyName)
+    /// <summary>
+    /// Maps the assembly name to the core library's file. It counts as a shared framework assembly unless
+    /// the application directory contains that file.
+    /// </summary>
+    private static TrustedPlatformAssemblies CreateFrameworkAssemblies(string assemblyName, string? applicationDirectory = null)
     {
-        return new TrustedPlatformAssemblies(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            [assemblyName] = typeof(object).Assembly.Location
-        });
+        return new TrustedPlatformAssemblies(
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                [assemblyName] = typeof(object).Assembly.Location
+            },
+            applicationDirectory ?? Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")) + Path.DirectorySeparatorChar);
     }
 }
