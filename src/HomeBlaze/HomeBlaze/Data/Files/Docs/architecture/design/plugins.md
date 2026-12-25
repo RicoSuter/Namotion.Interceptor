@@ -209,10 +209,10 @@ The cache folder holds only the plugin cache, because `Clear cache` deletes all 
 
 To pack a plugin, run `dotnet pack -p:IsPackable=true` and let it build. Do not add `--no-build` after a normal `dotnet build`, because the package then loses the static files (see [Static Files](#static-files)). Copy the resulting `.nupkg` into the feed folder `data/Plugins`.
 
-To update a plugin to a new version:
+To update a plugin:
 
-1. Copy the new package into `data/Plugins` and set its version in `Plugins.json`.
-2. Run `Clear cache` on the plugin manager, which deletes the unpacked packages at the next start, so a cached copy of the old package does not shadow the new one.
+1. Copy the new package into `data/Plugins`. When its version changed, set the new version in `Plugins.json`.
+2. When the package was rebuilt with the same version, run `Clear cache` on the plugin manager, which deletes the unpacked packages at the next start. The cache keeps one folder per package version, so a rebuilt package with an unchanged version is ignored until the cache is cleared. A new version gets its own folder, so it needs no `Clear cache`; clearing the cache then only frees the space the old versions take.
 3. Run `Shut down` on the Installation subject, or restart the application another way.
 
 `Shut down` is only available in a container; see [Restart policy and plugins](../../administration/installation.md#restart-policy-and-plugins) for the restart policy it needs.
