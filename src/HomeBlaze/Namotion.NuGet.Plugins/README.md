@@ -69,6 +69,26 @@ foreach (var type in loader.GetTypes<ISensorDevice>())
 }
 ```
 
+### Package files
+
+`NuGetPlugin.PackageDirectory` is the folder the plugin package was unpacked to (null when it is not available), and `NuGetPluginDependency.PackageDirectory` that of a private dependency (null for a host dependency). Use it to read files the package ships beside its assemblies, such as the static web assets of a Razor class library:
+
+```csharp
+foreach (var plugin in result.LoadedPlugins)
+{
+    if (plugin.PackageDirectory is { } packageDirectory)
+    {
+        var staticWebAssets = Path.Combine(packageDirectory, "staticwebassets");
+        if (Directory.Exists(staticWebAssets))
+        {
+            // Serve or register the files of the plugin.
+        }
+    }
+}
+```
+
+The folder belongs to the loader, so do not change its files. Without a `CacheDirectory`, the loader deletes it when the loader is disposed.
+
 ## Configuration
 
 ### NuGetPluginLoaderOptions
