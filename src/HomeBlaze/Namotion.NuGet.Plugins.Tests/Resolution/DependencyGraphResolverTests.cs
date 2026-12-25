@@ -188,12 +188,11 @@ public class DependencyGraphResolverTests
     public async Task WhenDependencyIsAFrameworkAssembly_ThenItIsNotLookedUp()
     {
         // Arrange -- B is provided by the framework and is in no feed, C is in a feed
-        var provider = new FakeDependencyInfoProvider(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
+        var resolver = CreateResolver(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
         {
             ["A/1.0.0"] = new("A", "1.0.0", [("B", $"[{FrameworkAssemblyVersion.Major}.0.0, )"), ("C", "[1.0.0, )")]),
             ["C/1.0.0"] = new("C", "1.0.0", [])
-        });
-        var resolver = new DependencyGraphResolver(provider, trustedPlatformAssemblies: CreateFrameworkAssemblies("B"));
+        }, CreateFrameworkAssemblies("B"));
 
         // Act
         var graph = await resolver.ResolveAsync("A", "1.0.0", CancellationToken.None);
@@ -208,11 +207,10 @@ public class DependencyGraphResolverTests
     public async Task WhenDependencyIsNotAFrameworkAssembly_ThenItIsLookedUp()
     {
         // Arrange -- B is neither provided by the framework nor in a feed
-        var provider = new FakeDependencyInfoProvider(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
+        var resolver = CreateResolver(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
         {
             ["A/1.0.0"] = new("A", "1.0.0", [("B", "[1.0.0, )")])
-        });
-        var resolver = new DependencyGraphResolver(provider, trustedPlatformAssemblies: CreateFrameworkAssemblies("Other"));
+        }, CreateFrameworkAssemblies("Other"));
 
         // Act & Assert
         await Assert.ThrowsAsync<PackageNotFoundException>(
@@ -223,13 +221,13 @@ public class DependencyGraphResolverTests
     public async Task WhenDependencyIsAnAssemblyOfTheHostApplication_ThenItIsLookedUp()
     {
         // Arrange -- B is an assembly in the host application's directory, not in the shared framework
-        var provider = new FakeDependencyInfoProvider(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
-        {
-            ["A/1.0.0"] = new("A", "1.0.0", [("B", $"[{FrameworkAssemblyVersion.Major}.{FrameworkAssemblyVersion.Minor + 1}.0, )")]),
-            [$"B/{FrameworkAssemblyVersion.Major}.{FrameworkAssemblyVersion.Minor + 1}.0"] = new("B", $"{FrameworkAssemblyVersion.Major}.{FrameworkAssemblyVersion.Minor + 1}.0", [])
-        });
+        var requiredVersion = $"{FrameworkAssemblyVersion.Major}.{FrameworkAssemblyVersion.Minor + 1}.0";
         var applicationDirectory = Path.GetDirectoryName(typeof(object).Assembly.Location) + Path.DirectorySeparatorChar;
-        var resolver = new DependencyGraphResolver(provider, trustedPlatformAssemblies: CreateFrameworkAssemblies("B", applicationDirectory));
+        var resolver = CreateResolver(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
+        {
+            ["A/1.0.0"] = new("A", "1.0.0", [("B", $"[{requiredVersion}, )")]),
+            [$"B/{requiredVersion}"] = new("B", requiredVersion, [])
+        }, CreateFrameworkAssemblies("B", applicationDirectory));
 
         // Act
         var graph = await resolver.ResolveAsync("A", "1.0.0", CancellationToken.None);
