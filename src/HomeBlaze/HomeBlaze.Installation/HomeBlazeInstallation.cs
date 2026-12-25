@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Clients;
+using HomeBlaze.Services.Diagnostics;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
@@ -19,6 +20,7 @@ namespace HomeBlaze.Installation;
 [DisplayName("Installation")]
 [SubjectIcon("Info")]
 [SingleInstance]
+[System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "The installation aggregates the build, environment, client, update and shutdown concerns of one running application; splitting it would only spread the same dependencies across files.")]
 [InterceptorSubject]
 public partial class HomeBlazeInstallation : BackgroundService,
     IConfigurable,
@@ -37,6 +39,8 @@ public partial class HomeBlazeInstallation : BackgroundService,
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
     private readonly Lock _developerModeLock = new();
+    private readonly Action? _stopApplication;
+    private readonly bool _isRunningInContainer;
 
     [Configuration]
     public partial string Name { get; set; }
@@ -236,7 +240,8 @@ public partial class HomeBlazeInstallation : BackgroundService,
         IHttpClientFactory httpClientFactory,
         DeveloperModeService developerModeService,
         ClientCircuitService clientCircuitService,
-        ILogger<HomeBlazeInstallation> logger)
+        ILogger<HomeBlazeInstallation> logger,
+        IHostApplicationLifetime applicationLifetime)
         : this(
             // Never packed on its own: it is built with the application and carries the same version and metadata.
             BuildInformation.FromAssembly(typeof(HomeBlazeInstallation).Assembly),
@@ -245,7 +250,10 @@ public partial class HomeBlazeInstallation : BackgroundService,
             developerModeService,
             clientCircuitService,
             TimeProvider.System,
-            logger)
+            logger,
+            requestTimeout: null,
+            applicationLifetime.StopApplication,
+            ContainerDetection.IsContainer())
     {
     }
 
@@ -258,8 +266,12 @@ public partial class HomeBlazeInstallation : BackgroundService,
         ClientCircuitService clientCircuitService,
         TimeProvider timeProvider,
         ILogger logger,
-        TimeSpan? requestTimeout = null)
+        TimeSpan? requestTimeout = null,
+        Action? stopApplication = null,
+        bool isRunningInContainer = false)
     {
+        _stopApplication = stopApplication;
+        _isRunningInContainer = isRunningInContainer;
         _developerModeService = developerModeService;
         _clientCircuitService = clientCircuitService;
         _timeProvider = timeProvider;
