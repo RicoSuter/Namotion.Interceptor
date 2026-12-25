@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Namotion.Interceptor.Testing;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests;
 
@@ -211,7 +212,7 @@ public class ThreadBorderRouterLifetimeTests
         await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.ThreadState == ThreadBorderRouterState.Leader);
 
         // Assert
-        Assert.Contains(session.Logger.Entries, entry => entry.Text.StartsWith("Created the Thread network OpenThread-1234 on the border router.", StringComparison.Ordinal));
+        Assert.Contains(session.LogEntries, entry => entry.Text.StartsWith("Created the Thread network OpenThread-1234 on the border router.", StringComparison.Ordinal));
         Assert.Equal("OpenThread-1234", session.Controller.ThreadNetworkName);
     }
 

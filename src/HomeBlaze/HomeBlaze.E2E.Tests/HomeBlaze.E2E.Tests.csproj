@@ -19,8 +19,6 @@
 
   <ItemGroup>
     <Compile Include="..\HomeBlaze.AI.ClaudeCli.Tests\ExecutableScripts.cs" Link="ExecutableScripts.cs" />
-    <!-- The fake border router of the device tests, for the Matter page. -->
-    <Compile Include="..\Namotion.Devices.Matter.Tests\FakeThreadBorderRouter.cs" LinkBase="Matter" />
   </ItemGroup>
 
   <ItemGroup>

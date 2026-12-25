@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Testing;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests;
 
@@ -107,7 +108,7 @@ public class ThreadBorderRouterRaceTests
 
             // Assert
             Assert.Null(session.Controller.ThreadProblem);
-            Assert.DoesNotContain(session.Logger.Entries, entry => entry.Text.Contains("Thread dataset", StringComparison.Ordinal));
+            Assert.DoesNotContain(session.LogEntries, entry => entry.Text.Contains("Thread dataset", StringComparison.Ordinal));
         }
         finally
         {
@@ -173,7 +174,7 @@ public class ThreadBorderRouterRaceTests
 
         // Assert
         Assert.False(hasShownProblem);
-        Assert.DoesNotContain(session.Logger.Entries, entry => entry.Text.Contains("status 500", StringComparison.Ordinal));
+        Assert.DoesNotContain(session.LogEntries, entry => entry.Text.Contains("status 500", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -268,7 +269,7 @@ public class ThreadBorderRouterRaceTests
 
         // Assert
         Assert.False(session.Controller.ExecuteTask!.IsFaulted);
-        Assert.Single(session.Logger.Entries, entry => entry.Text.Contains("could not be checked (NotSupportedException)", StringComparison.Ordinal));
+        Assert.Single(session.LogEntries, entry => entry.Text.Contains("could not be checked (NotSupportedException)", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -303,11 +304,11 @@ public class ThreadBorderRouterRaceTests
         // Assert
         Assert.True(session.Controller.IsConnected);
         Assert.Equal(ThreadBorderRouterState.Leader, session.Controller.ThreadState);
-        Assert.Single(session.Logger.Entries, entry => entry.Text.Contains("could not be checked (NotSupportedException)", StringComparison.Ordinal));
+        Assert.Single(session.LogEntries, entry => entry.Text.Contains("could not be checked (NotSupportedException)", StringComparison.Ordinal));
     }
 
     private static int CountStatus500(ThreadBorderRouterTestSession session)
-        => session.Logger.Entries.Count(entry => entry.Text.Contains("status 500", StringComparison.Ordinal));
+        => session.LogEntries.Count(entry => entry.Text.Contains("status 500", StringComparison.Ordinal));
 
     private static Task<bool> RespondWithErrorAsync(HttpContext context)
     {

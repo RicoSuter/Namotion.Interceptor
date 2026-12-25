@@ -27,7 +27,11 @@ public class ThreadBorderRouterTests
 
         // Assert
         Assert.Equal(router.Dataset, Assert.Single(session.SentDatasets));
-        Assert.Matches("^HomeBlaze-[0-9A-F]{4}$", session.Controller.ThreadNetworkName);
+        var network = Assert.NotNull(router.RequestedNetwork);
+        Assert.Equal($"HomeBlaze-{network.PanId:X4}", network.NetworkName);
+        Assert.NotEqual(0xFFFF, network.PanId);
+        Assert.Equal(15, network.Channel);
+        Assert.Equal(network.NetworkName, session.Controller.ThreadNetworkName);
         Assert.Equal(router.Firmware, session.Controller.ThreadFirmware);
         Assert.Null(session.Controller.ThreadProblem);
     }
@@ -364,7 +368,7 @@ public class ThreadBorderRouterTests
         // Assert
         Assert.Contains("no answer within 10 seconds", problem, StringComparison.Ordinal);
         Assert.Null(session.Controller.ThreadProblem);
-        Assert.Single(session.Logger.Entries, entry => entry.Text.Contains("no answer within", StringComparison.Ordinal));
+        Assert.Single(session.LogEntries, entry => entry.Text.Contains("no answer within", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -451,14 +455,14 @@ public class ThreadBorderRouterTests
         // Assert: the values of the key and the PSKc, as hex in either case
         var key = dataset[^32..];
         var pskc = dataset[^68..^36];
-        var texts = session.Logger.Entries.Select(entry => entry.Text)
+        var texts = session.LogEntries.Select(entry => entry.Text)
             .Concat(problems.OfType<string>())
             .Concat(session.Controller.TryGetRegisteredSubject()!.Properties.Select(property => property.GetValue()?.ToString() ?? ""))
             .Append(configuration)
             .ToArray();
         Assert.Contains(router.Url, configuration, StringComparison.Ordinal);
         Assert.Contains("could not be passed to the Matter server (MatterException)", problems[0], StringComparison.Ordinal);
-        Assert.Contains(session.Logger.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.Contains(session.LogEntries, entry => entry.Level == LogLevel.Warning);
         Assert.All(texts, text =>
         {
             Assert.DoesNotContain(key, text, StringComparison.OrdinalIgnoreCase);

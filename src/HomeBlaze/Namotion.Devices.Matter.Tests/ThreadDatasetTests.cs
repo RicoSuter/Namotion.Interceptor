@@ -1,3 +1,5 @@
+using Namotion.Matter.Testing;
+
 namespace Namotion.Devices.Matter.Tests;
 
 public class ThreadDatasetTests

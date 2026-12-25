@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using HomeBlaze.Services.Lifecycle;
+using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
@@ -20,13 +21,14 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
     private readonly List<string> _writtenEntryIds = [];
     private readonly Dictionary<string, string?> _namedEntries = [];
     private readonly List<string> _credentialCommands = [];
+    private readonly RecordingLogger<MatterController> _logger;
     private int _connectionCount;
 
-    private ThreadBorderRouterTestSession(FakeMatterServer server, MatterController controller, CollectingLogger<MatterController> logger)
+    private ThreadBorderRouterTestSession(FakeMatterServer server, MatterController controller, RecordingLogger<MatterController> logger)
     {
         Server = server;
         Controller = controller;
-        Logger = logger;
+        _logger = logger;
         Time = new ThreadBorderRouterTimeProvider();
         controller.ThreadBorderRouter.TimeProvider = Time;
         server.ServerInfo!["thread_credentials_set"] = false;
@@ -37,7 +39,9 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
 
     public MatterController Controller { get; }
 
-    public CollectingLogger<MatterController> Logger { get; }
+    /// <summary>Gets the log entries, each with the text of its exception.</summary>
+    public IReadOnlyList<(LogLevel Level, string Text)> LogEntries
+        => _logger.Entries.Select(entry => (entry.Level, $"{entry.Message} {entry.Exception}")).ToArray();
 
     public ThreadBorderRouterTimeProvider Time { get; }
 
@@ -101,7 +105,7 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
     public static async Task<ThreadBorderRouterTestSession> CreateAsync(string? borderRouterUrl)
     {
         var server = await FakeMatterServer.StartAsync();
-        var logger = new CollectingLogger<MatterController>();
+        var logger = new RecordingLogger<MatterController>();
         var controller = new MatterController(logger) { ServerUrl = server.Url.ToString(), ThreadBorderRouterUrl = borderRouterUrl };
 
         // The initializer adds the attributes by which HomeBlaze finds the configuration properties to save.

@@ -1,4 +1,5 @@
 using Namotion.Interceptor.Testing;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests;
 

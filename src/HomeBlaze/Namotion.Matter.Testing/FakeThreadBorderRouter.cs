@@ -1,6 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Builder;
@@ -11,14 +13,18 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Namotion.Matter.Testing;
 
-namespace Namotion.Devices.Matter.Tests;
+namespace Namotion.Matter.Testing;
 
 /// <summary>
 /// The REST API of an OpenThread Border Router (v2026.12.0): a dataset is written only while Thread is off, else 409,
 /// and with <c>If-None-Match: *</c> only when there is none, else 412. The keys of its networks are random.
 /// </summary>
+/// <remarks>
+/// A request to create a network must hold exactly <c>networkName</c>, <c>panId</c> and <c>channel</c>, else 400: the
+/// real border router reads these case-sensitive keys and silently ignores any other, which would create a network
+/// with values the client did not ask for.
+/// </remarks>
 public sealed class FakeThreadBorderRouter : IAsyncDisposable
 {
     private readonly Lock _lock = new();
@@ -26,12 +32,13 @@ public sealed class FakeThreadBorderRouter : IAsyncDisposable
     private string? _socketPath;
     private string? _dataset;
     private string _state = "disabled";
+    private (string NetworkName, ushort PanId, int Channel)? _requestedNetwork;
 
     private FakeThreadBorderRouter()
     {
     }
 
-    /// <summary>Gets the URL for <see cref="MatterController.ThreadBorderRouterUrl"/>.</summary>
+    /// <summary>Gets the URL of its REST API, as a Matter controller takes it.</summary>
     public string Url { get; private set; } = null!;
 
     public string Firmware { get; set; } = "SL-OPENTHREAD/2.7.2.0";
@@ -78,18 +85,35 @@ public sealed class FakeThreadBorderRouter : IAsyncDisposable
     /// <summary>Gets or sets the name the border router gives a network it creates, or null for the requested one.</summary>
     public string? CreatedNetworkName { get; set; }
 
+    /// <summary>Gets the values of the last request that created a network, or null before one.</summary>
+    public (string NetworkName, ushort PanId, int Channel)? RequestedNetwork
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _requestedNetwork;
+            }
+        }
+    }
+
     /// <summary>Answers a request instead of the fake border router when it returns true, for example with an error.</summary>
     public Func<HttpContext, Task<bool>>? Override { get; set; }
 
     /// <summary>Gets the requests as "METHOD path".</summary>
     public Channel<string> Requests { get; } = Channel.CreateUnbounded<string>();
 
-    /// <summary>Creates a dataset with random keys.</summary>
-    public static string CreateDataset(string networkName, string? extendedPanId = null)
+    /// <summary>Creates a dataset with random keys, and a PAN ID only when one is given.</summary>
+    public static string CreateDataset(string networkName, string? extendedPanId = null, ushort? panId = null, byte channel = 15)
     {
         var dataset = new List<byte>();
         Add(14, [0, 0, 0, 0, 0, 1, 0, 0]);
-        Add(0, [0, 0, 15]);
+        Add(0, [0, 0, channel]);
+        if (panId is { } value)
+        {
+            Add(1, [(byte)(value >> 8), (byte)value]);
+        }
+
         Add(2, extendedPanId is null ? RandomNumberGenerator.GetBytes(8) : Convert.FromHexString(extendedPanId));
         Add(3, Encoding.UTF8.GetBytes(networkName));
         Add(4, RandomNumberGenerator.GetBytes(16));
@@ -162,8 +186,8 @@ public sealed class FakeThreadBorderRouter : IAsyncDisposable
             ("PUT", "/node/state") when body == "\"enable\"" => Enable(),
             ("GET", "/node/coprocessor/version") => (200, "application/json", $"\"{Firmware}\""),
             ("GET", "/node/dataset/active") when request.Headers.Accept == "text/plain" => GetDataset(),
-            ("PUT", "/node/dataset/active") when request.ContentType == "application/json" =>
-                SetDataset(JsonNode.Parse(body)!.AsObject(), IsOnlyIfAbsent(request)),
+            ("PUT", "/node/dataset/active") when request.ContentType == "application/json" && ReadNetwork(body) is { } network =>
+                SetDataset(network, IsOnlyIfAbsent(request)),
             _ => (400, "", "")
         };
 
@@ -184,7 +208,26 @@ public sealed class FakeThreadBorderRouter : IAsyncDisposable
     private (int Status, string ContentType, string Answer) GetDataset()
         => Dataset is { } dataset ? (200, "text/plain", dataset) : (204, "", "");
 
-    private (int Status, string ContentType, string Answer) SetDataset(JsonObject values, bool onlyIfAbsent)
+    private static (string NetworkName, ushort PanId, int Channel)? ReadNetwork(string body)
+    {
+        if (JsonNode.Parse(body) is not JsonObject { Count: 3 } values
+            || !TryRead(values, "networkName", JsonValueKind.String, out string? networkName)
+            || !TryRead(values, "panId", JsonValueKind.Number, out ushort panId)
+            || !TryRead(values, "channel", JsonValueKind.Number, out byte channel))
+        {
+            return null;
+        }
+
+        return (networkName, panId, channel);
+    }
+
+    private static bool TryRead<T>(JsonObject values, string key, JsonValueKind kind, [NotNullWhen(true)] out T? value)
+    {
+        value = default;
+        return values[key] is JsonValue node && node.GetValueKind() == kind && node.TryGetValue(out value);
+    }
+
+    private (int Status, string ContentType, string Answer) SetDataset((string NetworkName, ushort PanId, int Channel) network, bool onlyIfAbsent)
     {
         lock (_lock)
         {
@@ -198,7 +241,8 @@ public sealed class FakeThreadBorderRouter : IAsyncDisposable
                 return (412, "", "");
             }
 
-            _dataset = CreateDataset(CreatedNetworkName ?? values["networkName"]!.GetValue<string>());
+            _requestedNetwork = network;
+            _dataset = CreateDataset(CreatedNetworkName ?? network.NetworkName, panId: network.PanId, channel: (byte)network.Channel);
             return (201, "", "");
         }
     }

@@ -3,7 +3,6 @@ using System.Text.RegularExpressions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using Microsoft.Playwright;
 using Namotion.Devices.Matter;
-using Namotion.Devices.Matter.Tests;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Server;
 using Namotion.Matter.Testing;
