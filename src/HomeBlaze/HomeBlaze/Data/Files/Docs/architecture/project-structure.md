@@ -90,6 +90,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 - `KnownAttributes` - Well-known attribute names (e.g., `IsEnabled`)
 - `[Operation]` - Mark methods as executable operations
 - `[Query]` - Mark methods as read-only queries
+- `BrowserUrls` - The URLs of the subject browser, also for device UI libraries (`HomeBlaze.Abstractions.Navigation`)
 
 **Dependencies**: `Namotion.Interceptor`
 
@@ -154,7 +155,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 - **Method Invocation**: Execute operations with parameter conversion
 - **Method Properties**: `MethodPropertyInitializer` creates virtual properties for methods, enabling `[PropertyAttribute]` on operations (e.g., `IsEnabled`)
 - **Metadata**: Read and search the metadata of subjects and properties, order children and resolve metadata links to what the browser opens, in the namespace `HomeBlaze.Services.Metadata`
-- **Display Helpers**: Subject titles and whether the browser shows a property as a value (`HomeBlaze.Services.Display`), and the URLs of the subject browser (`HomeBlaze.Services.Navigation`)
+- **Display Helpers**: Subject titles and whether the browser shows a property as a value (`HomeBlaze.Services.Display`)
 - **Developer Mode**: Toggle developer features (`DeveloperModeService`)
 
 **Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.Components.Abstractions`

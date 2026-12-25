@@ -1108,6 +1108,15 @@ namespace HomeBlaze.Abstractions.Metadata
         public HomeBlaze.Abstractions.Attributes.StateUnit Unit { get; init; }
     }
 }
+namespace HomeBlaze.Abstractions.Navigation
+{
+    public static class BrowserUrls
+    {
+        public const string Root = "/browser";
+        public static string Create(System.Collections.Generic.IEnumerable<string> segments) { }
+        public static string FromRoutePath(string routePath) { }
+    }
+}
 namespace HomeBlaze.Abstractions.Networking
 {
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
