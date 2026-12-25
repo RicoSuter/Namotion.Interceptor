@@ -276,6 +276,38 @@ public class HostedServiceLifecycleTests
         Assert.Empty(recorder.EntriesOf("b"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenAServiceAttachesOrDetachesDuringStopping_ThenTheRefusedCallCompletesCanceledWithItsStoppingToken(bool detach)
+    {
+        // Arrange
+        var (host, context, recorder, root, logger) = await StartHostAsync();
+        using var _ = host;
+        var stoppingGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        root.Child = new PersonWithLifecycleService("a", recorder) { StoppingGate = stoppingGate };
+        var caller = new CallingBackgroundService(new RecordingLifecycleService("c", recorder), detach, recorder);
+        ((IInterceptorSubject)caller).Context.AddFallbackContext(context);
+        await recorder.WaitForAsync("a:Started", "caller:Ready");
+
+        // Act
+        var stopping = host.StopAsync();
+        await recorder.WaitForAsync("a:Stopping");
+        caller.CallGate.SetResult();
+        await recorder.WaitForAsync("caller:Called");
+        recorder.Record("test", "GateReleased");
+        stoppingGate.SetResult();
+        await stopping.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var entries = recorder.Entries;
+        string[] expectedEntriesOfC = detach ? [.. AllPhasesOf("c")] : [];
+        Assert.Equal(["caller:Ready", "caller:Called", "caller:Canceled"], recorder.EntriesOf("caller"));
+        Assert.True(entries.IndexOf("caller:Canceled") > entries.IndexOf("test:GateReleased"), string.Join(", ", entries));
+        Assert.Equal(expectedEntriesOfC, recorder.EntriesOf("c"));
+        Assert.Empty(logger.Errors);
+    }
+
     [Fact]
     public async Task WhenHostStopsWhileAStartIsDeferred_ThenTheServiceNeverStarts()
     {
