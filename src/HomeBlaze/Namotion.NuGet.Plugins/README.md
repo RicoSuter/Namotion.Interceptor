@@ -363,8 +363,8 @@ All failures are isolated to the affected plugin while other plugins continue lo
 - **Incompatible version ranges for shared host packages** -- reported in `NuGetPluginLoadResult.Failures`
 - **Package not found or download error** -- reported in `NuGetPluginLoadResult.Failures`
 - **Dependency resolution failure** -- reported in `NuGetPluginLoadResult.Failures`
-- **Assembly load error within a plugin** -- reported in `NuGetPluginLoadResult.Failures`
-- **Unresolved references, when `VerifyReferences` is on** -- reported in `NuGetPluginLoadResult.Failures`, see [Reference Verification](#reference-verification)
+- **Load context or plugin creation error** -- reported in `NuGetPluginLoadResult.Failures`
+- **Assembly load error or unresolved references, when `VerifyReferences` is on** -- reported in `NuGetPluginLoadResult.Failures`, see [Reference Verification](#reference-verification); with the option off, an assembly that fails to load is logged and skipped
 
 ```csharp
 var result = await loader.LoadPluginsAsync(plugins, cancellationToken);
@@ -413,9 +413,9 @@ var options = new NuGetPluginLoaderOptions
 };
 ```
 
-After loading a plugin's assemblies, the loader checks every assembly in the plugin's load context, which is the plugin package and its private dependencies, because code often lives in a private package rather than in the plugin package itself. For each assembly, all its types must load and every type and member reference in its metadata must resolve against the assemblies its load context binds it to, whether host or private. Every reference counts, without filtering. With the check on, an assembly of the plugin that fails to load is also a problem; with the check off, it is only logged and skipped.
+After loading a plugin, the loader checks every assembly in its load context: the plugin package and its private dependencies, where code often lives. All types of each assembly must load, and every type and member reference in its metadata must resolve, against host and private assemblies alike. An assembly that fails to load also fails the check.
 
-A plugin that fails the check is unloaded, is not added to `LoadedPlugins`, and is reported in `NuGetPluginLoadResult.Failures` like any other plugin failure, with a reason that starts with `References of the plugin do not resolve:` and lists the first 20 problems. Other plugins keep loading.
+A plugin that fails the check is unloaded and reported in `NuGetPluginLoadResult.Failures` like any other plugin failure, with a reason that starts with `References of the plugin do not resolve:` and lists the first 20 problems. Other plugins keep loading.
 
 The check finds what is missing, not what changed:
 
