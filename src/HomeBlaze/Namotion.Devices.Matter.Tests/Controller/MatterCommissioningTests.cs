@@ -209,16 +209,19 @@ public class MatterCommissioningTests
         await cancellation.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => previous);
 
-        // Act: a new server URL closes the connection and connects to the other server
+        // Act: a new server URL closes the connection and connects to the other server. The controller reports the old
+        // connection ended before it opens the new one, so once the other server got start_listening, IsConnected is the
+        // new connection's.
         session.Controller.ServerUrl = otherServer.Url.ToString();
         await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
-        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message.Contains("stopped waiting for ended", StringComparison.Ordinal)));
+        await otherServer.ReadRequestAsync("start_listening");
         await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.IsConnected, () => session.Controller.StatusMessage);
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => session.Controller.CommissionAsync(SecondCode, networkOnly: true, CancellationToken.None));
 
         // Assert
         Assert.Equal("No device found. Is it in pairing mode and on the same network?", exception.Message);
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message.Contains("stopped waiting for ended", StringComparison.Ordinal)));
     }
 
     [Fact]

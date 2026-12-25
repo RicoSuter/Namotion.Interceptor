@@ -154,12 +154,13 @@ public partial class MatterController : BackgroundService,
     public async Task<ulong> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return await _commissioning.RunAsync(SendCommissioningAsync(code, networkOnly), cancellationToken);
+        var connection = GetConnection();
+        return await _commissioning.RunAsync(connection, SendCommissioningAsync(connection, code, networkOnly), cancellationToken);
     }
 
     // Without the caller's cancellation, so that a canceled request is tracked until the server ends the commissioning.
-    private async Task<ulong> SendCommissioningAsync(string code, bool networkOnly)
-        => (await RequestAsync(connection => connection.CommissionAsync(code, networkOnly, CancellationToken.None), " The device can still appear in the list.")).NodeId;
+    private static async Task<ulong> SendCommissioningAsync(IMatterController connection, string code, bool networkOnly)
+        => (await RequestAsync(connection, connection => connection.CommissionAsync(code, networkOnly, CancellationToken.None), " The device can still appear in the list.")).NodeId;
 
     /// <summary>Decodes a QR code payload or manual pairing code without contacting the device and plans its commissioning.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, or the code is not valid.</exception>
@@ -219,9 +220,13 @@ public partial class MatterController : BackgroundService,
     /// <param name="request">The request.</param>
     /// <param name="consequence">What the end of the connection means for the request, appended to its message.</param>
     /// <exception cref="InvalidOperationException">The controller is not connected, or its connection was closed or lost while the request waited.</exception>
-    internal async Task<T> RequestAsync<T>(Func<IMatterController, Task<T>> request, string? consequence = null)
+    internal Task<T> RequestAsync<T>(Func<IMatterController, Task<T>> request, string? consequence = null)
+        => RequestAsync(GetConnection(), request, consequence);
+
+    /// <summary>Sends a request on a connection.</summary>
+    /// <inheritdoc cref="RequestAsync{T}(Func{IMatterController, Task{T}}, string?)"/>
+    private static async Task<T> RequestAsync<T>(IMatterController connection, Func<IMatterController, Task<T>> request, string? consequence)
     {
-        var connection = GetConnection();
         try
         {
             return await request(connection);
@@ -232,7 +237,7 @@ public partial class MatterController : BackgroundService,
         }
     }
 
-    /// <inheritdoc cref="RequestAsync{T}"/>
+    /// <inheritdoc cref="RequestAsync{T}(Func{IMatterController, Task{T}}, string?)"/>
     internal async Task RequestAsync(Func<IMatterController, Task> request)
     {
         var connection = GetConnection();
