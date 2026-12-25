@@ -627,7 +627,6 @@ internal class HostedServiceHandler : IHostedLifecycleService, ILifecycleHandler
 
                 _logger?.LogInformation("Stopping detached hosted service {Service}.", hostedService.ToString());
 
-                // Inline rather than in a helper, so a service without lifecycle hooks costs no extra state machine.
                 Exception? firstException = null;
                 foreach (var phase in StopPhases)
                 {
