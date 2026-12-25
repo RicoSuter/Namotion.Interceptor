@@ -1,6 +1,6 @@
 using Namotion.Matter.Generator.Model.Types;
 
-namespace Namotion.Matter.Generator.Parsing.RawDataTypes;
+namespace Namotion.Matter.Generator.Parsing.Raw.DataTypes;
 
 internal sealed record RawBitmap(string Name, string? Base, IReadOnlyList<RawBitfield> Bitfields) : RawDataType(Name)
 {

@@ -1,6 +1,6 @@
 using Namotion.Matter.Generator.Model;
 using Namotion.Matter.Generator.Parsing.Raw;
-using Namotion.Matter.Generator.Parsing.RawDataTypes;
+using Namotion.Matter.Generator.Parsing.Raw.DataTypes;
 
 namespace Namotion.Matter.Generator.Parsing.Resolution;
 

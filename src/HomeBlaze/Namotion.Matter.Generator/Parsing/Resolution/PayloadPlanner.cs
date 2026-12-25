@@ -1,5 +1,4 @@
 using Namotion.Matter.Generator.Parsing.Raw;
-using Namotion.Matter.Generator.Parsing.RawDataTypes;
 
 namespace Namotion.Matter.Generator.Parsing.Resolution;
 

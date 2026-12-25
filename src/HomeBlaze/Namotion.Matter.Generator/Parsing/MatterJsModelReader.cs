@@ -1,8 +1,9 @@
 using System.Text.Json;
 using Namotion.Matter.Generator.Model;
-using Namotion.Matter.Generator.Parsing.RawDataTypes;
+using Namotion.Matter.Generator.Parsing.Raw;
+using Namotion.Matter.Generator.Parsing.Raw.DataTypes;
 
-namespace Namotion.Matter.Generator.Parsing.Raw;
+namespace Namotion.Matter.Generator.Parsing;
 
 /// <summary>
 /// Reads the JSON export of matter.js's model (<c>export-model.mjs</c>) into raw definitions. Names are matter.js's;
