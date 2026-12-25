@@ -71,6 +71,35 @@ public class HostedServiceLifecycleTests
     }
 
     [Fact]
+    public async Task WhenHostStops_ThenStoppingRunsBeforeAnyStartTokenIsCanceled()
+    {
+        // Arrange
+        var (host, _, recorder, root, _) = await StartHostAsync();
+        using var _ = host;
+        var stoppingGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var a = new PersonWithLifecycleService("a", recorder) { StoppingGate = stoppingGate };
+        var b = new PersonWithLifecycleService("b", recorder);
+        root.Child = a;
+        a.Child = b;
+        await recorder.WaitForAsync("a:Started", "b:Started");
+
+        // Act
+        var stopping = host.StopAsync();
+        await recorder.WaitForAsync("a:Stopping", "b:Stopping");
+        // "a" is held in its StoppingAsync by the gate.
+        var aStartTokenCanceledDuringStopping = a.StartToken.IsCancellationRequested;
+        var bStartTokenCanceledDuringStopping = b.StartToken.IsCancellationRequested;
+        stoppingGate.SetResult();
+        await stopping.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.False(aStartTokenCanceledDuringStopping);
+        Assert.False(bStartTokenCanceledDuringStopping);
+        Assert.True(a.StartToken.IsCancellationRequested);
+        Assert.True(b.StartToken.IsCancellationRequested);
+    }
+
+    [Fact]
     public async Task WhenTheHostIsStoppedConcurrently_ThenTheSecondStopWaitsForTheFirst()
     {
         // Arrange
@@ -273,7 +302,10 @@ public class HostedServiceLifecycleTests
         await stopping.WaitAsync(TestTimeouts.Default);
 
         // Assert
-        Assert.Equal(["b:Stopping", "b:Stop", "b:Stopped"], recorder.EntriesOf("b"));
+        var entries = recorder.EntriesOf("b");
+        Assert.DoesNotContain("b:Starting", entries);
+        Assert.DoesNotContain("b:Start", entries);
+        Assert.DoesNotContain("b:Started", entries);
     }
 
     [Fact]

@@ -31,12 +31,19 @@ public class RecordingLifecycleService : IHostedLifecycleService
     /// <summary>The phase that throws after it is recorded.</summary>
     public string? ThrowInPhase { get; init; }
 
+    /// <summary>The token passed to <see cref="StartAsync"/>, which a <c>BackgroundService</c> links into its <c>ExecuteAsync</c>.</summary>
+    public CancellationToken StartToken { get; private set; }
+
     /// <summary>Whether the token passed to <see cref="StopAsync"/> was already canceled; null before the call.</summary>
     public bool? StopTokenWasCanceled { get; private set; }
 
     public Task StartingAsync(CancellationToken cancellationToken) => RecordAsync("Starting", null, false, cancellationToken);
 
-    public Task StartAsync(CancellationToken cancellationToken) => RecordAsync("Start", StartGate, StartIgnoresToken, cancellationToken);
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        StartToken = cancellationToken;
+        return RecordAsync("Start", StartGate, StartIgnoresToken, cancellationToken);
+    }
 
     public Task StartedAsync(CancellationToken cancellationToken) => RecordAsync("Started", null, false, cancellationToken);
 
