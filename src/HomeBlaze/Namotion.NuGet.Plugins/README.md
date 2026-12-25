@@ -429,7 +429,7 @@ The check reads the metadata of every assembly of a plugin and loads all its typ
 
 ## Limitations
 
-- **No native library support** -- the `runtimes/` folder inside NuGet packages is ignored; plugins with native dependencies (e.g., `libgit2sharp`) will not work.
+- **No native library support** -- the unpacker reads only `lib/<tfm>/`, so the `runtimes/<rid>/` folder inside NuGet packages is ignored and its assets are not loaded; plugins with native dependencies (e.g., `libgit2sharp`) will not work.
 - **No hot-reload** -- changing a plugin requires unloading and reloading; there is no in-place update mechanism.
 - **No deps.json for AOT or single-file** -- AOT-compiled and single-file published applications do not generate `deps.json`. Use `HostDependencyResolver.FromAssemblies()` instead.
 - **No plugin-to-plugin direct dependencies** -- plugins cannot reference types from other plugins. Use `IsHostPackage` to share contracts via host-loaded packages, or use assembly attributes / plugin.json for automatic discovery.
@@ -671,6 +671,7 @@ Represents one loaded plugin and its private dependencies. Implements `IDisposab
 | `Nuspec` | The raw nuspec as an `XDocument?`, for fields not covered by `Metadata`. |
 | `PluginManifest` | The parsed `plugin.json` as a `JsonElement?`, or null if absent. |
 | `Dependencies` | Classified dependencies for this plugin (`IReadOnlyList<NuGetPluginDependency>`). |
+| `PackageDirectory` | The folder the plugin package was unpacked to (`string?`). |
 | `Assemblies` | All assemblies loaded in this plugin's context. |
 | `GetTypes<T>()` | Finds concrete types assignable to `T` within this plugin. |
 | `GetTypes(predicate)` | Finds types matching a predicate within this plugin. |
@@ -705,6 +706,7 @@ public record NuGetPluginDependency
     public required string PackageName { get; init; }
     public required string Version { get; init; }
     public required NuGetDependencyClassification Classification { get; init; }
+    public string? PackageDirectory { get; init; } // unpacked folder; null for Host dependencies
 }
 ```
 
