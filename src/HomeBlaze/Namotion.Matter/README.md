@@ -6,11 +6,13 @@ Dependencies: [Microsoft.Extensions.Logging.Abstractions](https://www.nuget.org/
 
 ## Running the Server
 
-matterjs-server needs host networking for IPv6 link-local addresses and mDNS. Its WebSocket API has no authentication, so it should listen on a Unix socket or on a trusted network only:
+matterjs-server needs host networking for IPv6 link-local addresses and mDNS. Its WebSocket API has no authentication, so it should listen on a Unix socket or on a trusted network only. The image runs as user 1000, so its storage folder, which also holds the socket, must belong to that user, and the client must be allowed to open the socket:
 
 ```bash
+sudo install -d -m 700 -o 1000 -g 1000 /srv/matter
 docker run -d --name matterjs-server --restart=unless-stopped --network=host \
-  -v ./matter:/data ghcr.io/matter-js/matterjs-server:stable \
+  -v /srv/matter:/data \
+  ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7 \
   --listen-address /data/matter.sock
 ```
 
@@ -19,6 +21,9 @@ The server must speak API schema version 14 or newer, which is matterjs-server 1
 ## Connecting
 
 ```csharp
+using Namotion.Matter.Events;
+using Namotion.Matter.Server;
+
 await using var controller = await MatterServerController.ConnectAsync(new Uri("unix:///srv/matter/matter.sock"));
 
 var nodes = await controller.StartListeningAsync();
@@ -31,19 +36,22 @@ await foreach (var controllerEvent in controller.Events.ReadAllAsync(cancellatio
 }
 ```
 
-`MatterServerController` and `MatterSocketUrl` live in `Namotion.Matter.Server`, everything else in `Namotion.Matter`. `ConnectAsync` takes `ws://host:5580/ws`, `wss://...` or `unix:///path/to/socket` (`unix:///C:/path/to/socket` for a Windows path; `MatterSocketUrl.FromPath` creates it from a path), optional `MatterServerOptions` and an optional logger; its XML documentation lists the exceptions it throws.
+`IMatterController`, `AttributePath`, `CommandPath`, `EventPath`, `MatterNode`, `MatterServerInfo`, `MatterException`, `MatterErrorCode`, `MatterCommissioningFailureReason`, `MatterOnboardingPayload` and `MatterDiscoveryCapabilities` live in `Namotion.Matter`; `MatterControllerEvent`, its six event records and `MatterEventTimestampType` in `Namotion.Matter.Events`; `MatterValue`, `MatterValueKind`, `IMatterPayload`, `IMatterValueWriter` and `MatterPayload` in `Namotion.Matter.Values`; and `MatterServerController`, `MatterServerOptions` and `MatterSocketUrl` in `Namotion.Matter.Server`. `ConnectAsync` takes `ws://host:5580/ws`, `wss://...` or `unix:///path/to/socket` with the socket's absolute path, optional `MatterServerOptions` and an optional logger; its XML documentation lists the exceptions it throws. A `unix` URL that is not `unix:///absolute/path` throws `ArgumentException`, and so does any `unix` URL on Windows, where matterjs-server does not run: connect with `ws://host:5580/ws` there. `MatterSocketUrl.TryGetPath` reads the socket path of a URL.
 
 | Option | Default | Meaning |
 |---|---|---|
 | `ConnectTimeout` | 30 seconds | How long connecting may take, from opening the WebSocket until the server has sent its information |
 | `RequestTimeout` | 60 seconds | How long a request other than commissioning waits for its answer, and how long sending any request may take. It is above the server's own response timeout for a device |
-| `MaxMessageSize` | 64 MB | The largest message accepted from the server, in bytes |
+| `MaxMessageSize` | 64 MB | The largest message accepted from the server, in bytes, at most `Array.MaxLength` |
 | `KeepAliveInterval` | 30 seconds | How often the connection sends a WebSocket ping |
 | `KeepAliveTimeout` | 30 seconds | How long the connection waits for the answer to a ping before it treats the connection as lost |
+| `TimeProvider` | `TimeProvider.System` | The clock of `ConnectTimeout` and `RequestTimeout`; the keep-alive always runs on the system clock |
+
+Every timeout must be positive and at most 4294967294 milliseconds (about 49.7 days) and `MaxMessageSize` positive; anything else throws `ArgumentOutOfRangeException`. A null `TimeProvider` throws `ArgumentNullException`.
 
 A connection is not reopened. When it is lost, also when the server announces its shutdown, `Events` completes with the error and every pending and later request fails with a `WebSocketException` whose `InnerException` is that error. Connect again and call `StartListeningAsync` for the current state. After `DisposeAsync`, `Events` completes without an error and requests throw `ObjectDisposedException`.
 
-`StartListeningAsync` returns every commissioned node with all attribute values, keyed by `AttributePath` (`endpoint/cluster/attribute`), and the parent of each endpoint in `EndpointParents`. The server subscribes to every node, so the snapshot plus the events always hold the current values; there is no explicit read. Events arrive in order on a single-reader channel. The channel is unbounded, so keep reading it:
+`StartListeningAsync` returns every commissioned node with all attribute values, keyed by `AttributePath` (`endpoint/cluster/attribute`), and the parent of each endpoint in `EndpointParents`. The server subscribes to every node, so the snapshot plus the events always hold the current values; there is no explicit read. It can be called once per connection: a second call throws `InvalidOperationException`. A call that fails, for example with a `TimeoutException`, an `OperationCanceledException` or a `MatterException`, closes the connection, because the server may still send the snapshot and then events that must not be applied without it: `Events` completes with the error that closed the connection, as described above, so connect again. Events arrive in order on a single-reader channel. The channel is unbounded, so keep reading it:
 
 | Event | Meaning |
 |---|---|
@@ -74,7 +82,7 @@ await controller.InvokeAsync(nodeId, new CommandPath(endpoint, 8, 4), "moveToLev
 }));
 ```
 
-Command and field names are lower camel case, as matter.js spells them; the generated cluster types below carry them. `InvokeAsync` returns the command response, or a null `MatterValue` for a command without response. Attributes are written with `WriteAttributeAsync(nodeId, path, payload)`.
+Command and field names are lower camel case, as matter.js spells them; the generated cluster types below carry them. `InvokeAsync` returns the command response, or a null `MatterValue` for a command without response. Attributes are written with `WriteAttributeAsync(nodeId, path, payload)`. matterjs-server keys the struct fields of a written attribute value by tag and those of a command payload by name, which is why `WriteFieldName` takes both. An entry of a fabric-scoped list, such as the access control list, leaves out its `FabricIndex` field (tag 254) or names the controller's own fabric; otherwise the server refuses the whole write.
 
 ## Cluster Types
 
@@ -106,11 +114,11 @@ var deviceTypes = node.Attributes[new AttributePath(1, Descriptor.Id, Descriptor
 dotnet run --project src/HomeBlaze/Namotion.Matter.Generator -- src/HomeBlaze/Namotion.Matter/Clusters
 ```
 
-The export comes from the matter.js version the integration tests run, which `src/HomeBlaze/Namotion.Matter.Tests/Integration/node/package.json` pins together with matterjs-server. To move to a new matterjs-server, update both packages there and refresh the export with Node:
+The export comes from the matter.js version the integration tests run, which `src/HomeBlaze/Namotion.Matter.Testing/Integration/node/package.json` pins together with matterjs-server. To move to a new matterjs-server, update both packages there and refresh the export with Node:
 
 ```bash
-npm install --save-exact --prefix src/HomeBlaze/Namotion.Matter.Tests/Integration/node matter-server@<version> @matter/main@<version it uses>
-node src/HomeBlaze/Namotion.Matter.Tests/Integration/node/export-model.mjs src/HomeBlaze/Namotion.Matter.Generator/DataModel/matterjs-model.json
+npm install --save-exact --prefix src/HomeBlaze/Namotion.Matter.Testing/Integration/node matter-server@<version> @matter/main@<version it uses>
+node src/HomeBlaze/Namotion.Matter.Testing/Integration/node/export-model.mjs src/HomeBlaze/Namotion.Matter.Generator/DataModel/matterjs-model.json
 dotnet run --project src/HomeBlaze/Namotion.Matter.Generator -- src/HomeBlaze/Namotion.Matter/Clusters
 ```
 
@@ -123,7 +131,7 @@ var payloads = await controller.ParseOnboardingPayloadAsync(code);
 var node = await controller.CommissionAsync(code, networkOnly: true);
 ```
 
-`code` is the 11-digit manual pairing code or the `MT:` QR payload. A device that is already on the IP network (for example one shared from another ecosystem through its pairing code) commissions with `networkOnly: true`. A new Wi-Fi or Thread device commissions over Bluetooth, which needs a Bluetooth adapter on the server and the network credentials, set beforehand with `SetWifiCredentialsAsync` or `SetThreadDatasetAsync` (the hex operational dataset). Credentials are stored by the server and never returned.
+`code` is the manual pairing code, 11 or 21 digits, or the `MT:` QR payload. A device that is already on the IP network (for example one shared from another ecosystem through its pairing code) commissions with `networkOnly: true`. A new Wi-Fi or Thread device commissions over Bluetooth, which needs a Bluetooth adapter on the server and the network credentials, set beforehand with `SetWifiCredentialsAsync` or `SetThreadDatasetAsync` (the hex operational dataset). Credentials are stored by the server and never returned.
 
 Commissioning has no timeout; canceling stops waiting, and a node that still gets commissioned arrives as `MatterNodeAddedEvent`. A failure throws `MatterException` with `CommissioningFailureReason`, such as `PasscodeMismatch` or `NotDiscovered`.
 
@@ -131,7 +139,7 @@ Commissioning has no timeout; canceling stops waiting, and a node that still get
 
 ## Errors and Timeouts
 
-A failed request throws `MatterException` with `ErrorCode` and, when a device answered, `Status` and `ClusterStatus`. A write the device rejects throws with the status it answered. A server answer the client cannot read also throws `MatterException`, with the read error as `InnerException`. Requests other than commissioning time out after `RequestTimeout` with `TimeoutException`. A timed invoke takes a `timedRequestTimeout` from 0 to 65535 milliseconds, which some commands such as door lock commands require; anything else throws `ArgumentOutOfRangeException`. Canceling a request's token throws `OperationCanceledException`. Requests can run concurrently.
+A failed request throws `MatterException` with `ErrorCode` and, when a device answered, `Status` and `ClusterStatus`. A write the device rejects throws with the status it answered. A server answer the client cannot read, also one that is not valid JSON or nests deeper than 64 levels, also throws `MatterException`, with the read error as `InnerException`, when its `message_id` can be read; a message without a readable `message_id` is skipped. Requests other than commissioning time out after `RequestTimeout` with `TimeoutException`. A timed invoke takes a `timedRequestTimeout` from 0 to 65535 milliseconds, which some commands such as door lock commands require; anything else throws `ArgumentOutOfRangeException`. Canceling the token of `ConnectAsync` or of a request throws `OperationCanceledException` that carries that token. Requests can run concurrently.
 
 ## Design Decisions
 
@@ -145,8 +153,8 @@ No usable .NET implementation of Matter exists: MatterDotNet is AGPL-3.0 and ina
 
 ### Ordered delivery of the snapshot and the events
 
-Events enter one channel in the order their frames arrive, and the consumer applies them one by one after the `StartListeningAsync` snapshot. The server sends the snapshot before any event, so the buffered events follow it. This is correct because attribute events carry absolute values: an event sent after the snapshot was taken is either already contained in it, so applying it again changes nothing, or newer.
+Events enter one channel in the order their frames arrive, and the consumer applies them one by one after the `StartListeningAsync` snapshot. The server sends the snapshot before any event, so the buffered events follow it. This is correct because attribute events carry absolute values: an event sent after the snapshot was taken is either already contained in it, so applying it again changes nothing, or newer. It only holds for the first snapshot of a connection, which is why `StartListeningAsync` runs once and a call that fails closes the connection: a second snapshot could be older than events already buffered.
 
 ### No reflection
 
-Frames are reassembled into pooled buffers and parsed with `JsonDocument` in place. Everything an event or snapshot keeps, including each `MatterValue`, is cloned out of the buffer, and node IDs, event numbers and timestamps are read as 64-bit integers, which keeps them exact. Messages are written with `Utf8JsonWriter`, without reflection-based serialization, so the library works with Native AOT.
+Text frames are reassembled into pooled buffers and parsed with `JsonDocument` in place; a binary frame fails the connection with `InvalidDataException`. Everything an event or snapshot keeps, including each `MatterValue`, is cloned out of the buffer, and node IDs, event numbers and timestamps are read as 64-bit integers, which keeps them exact. Messages are written with `Utf8JsonWriter`, without reflection-based serialization, so the library works with Native AOT.

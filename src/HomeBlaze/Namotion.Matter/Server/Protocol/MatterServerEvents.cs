@@ -1,6 +1,9 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 
-namespace Namotion.Matter.Server;
+namespace Namotion.Matter.Server.Protocol;
 
 /// <summary>Reads matterjs-server events; every element an event keeps is cloned.</summary>
 internal static class MatterServerEvents
@@ -11,7 +14,7 @@ internal static class MatterServerEvents
         // Attribute updates are by far the most frequent event, so they are checked first.
         if (name.ValueEquals("attribute_updated"u8))
         {
-            return new MatterAttributeUpdatedEvent(data[0].GetUInt64(), MatterServerJson.ReadAttributePath(data[1]), new MatterValue(data[2].Clone()));
+            return new MatterAttributeUpdatedEvent(data[0].GetUInt64(), ReadAttributePath(data[1]), new MatterValue(data[2].Clone()));
         }
 
         if (name.ValueEquals("node_event"u8))
@@ -31,12 +34,12 @@ internal static class MatterServerEvents
 
         if (name.ValueEquals("node_updated"u8))
         {
-            return new MatterNodeUpdatedEvent(MatterServerJson.ReadNode(data.Clone()));
+            return new MatterNodeUpdatedEvent(MatterServerMessages.ReadNode(data));
         }
 
         if (name.ValueEquals("node_added"u8))
         {
-            return new MatterNodeAddedEvent(MatterServerJson.ReadNode(data.Clone()));
+            return new MatterNodeAddedEvent(MatterServerMessages.ReadNode(data));
         }
 
         if (name.ValueEquals("node_removed"u8))
@@ -44,6 +47,19 @@ internal static class MatterServerEvents
             return new MatterNodeRemovedEvent(data.GetUInt64());
         }
 
-        return name.ValueEquals("server_info_updated"u8) ? new MatterServerInfoUpdatedEvent(MatterServerJson.ReadServerInfo(data)) : null;
+        return name.ValueEquals("server_info_updated"u8) ? new MatterServerInfoUpdatedEvent(MatterServerMessages.ReadServerInfo(data)) : null;
+    }
+
+    /// <summary>Reads an attribute path from its UTF-8 text without allocating; a path with escapes is malformed.</summary>
+    /// <exception cref="FormatException">The element is not a string with a valid attribute path.</exception>
+    private static AttributePath ReadAttributePath(JsonElement element)
+    {
+        // The raw value includes the quotes.
+        if (element.ValueKind == JsonValueKind.String && AttributePath.TryParse(JsonMarshal.GetRawUtf8Value(element)[1..^1], out var path))
+        {
+            return path;
+        }
+
+        throw new FormatException($"'{element}' is not an attribute path of the form endpoint/cluster/attribute.");
     }
 }

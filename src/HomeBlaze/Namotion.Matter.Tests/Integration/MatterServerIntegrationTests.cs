@@ -1,6 +1,10 @@
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Events;
 using Namotion.Matter.Server;
+using Namotion.Matter.Server.Protocol;
+using Namotion.Matter.Testing;
+using Namotion.Matter.Values;
 
 namespace Namotion.Matter.Tests.Integration;
 
@@ -10,6 +14,8 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
 {
     private static readonly AttributePath LightOnOff = new(1, 6, 0);
     private static readonly AttributePath LightOnTime = new(1, 6, 0x4001);
+    private static readonly AttributePath AccessControlList = new(0, 31, 0);
+    private const ulong AddedSubject = 0x1234;
 
     [Fact]
     public async Task WhenConnectingOverUnixSocket_ThenServerInfoIsReceived()
@@ -18,7 +24,7 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
         await using var controller = await MatterServerController.ConnectAsync(fixture.UnixUrl);
 
         // Assert
-        Assert.True(controller.ServerInfo.SchemaVersion >= MatterServerResults.MinimumServerSchemaVersion);
+        Assert.True(controller.ServerInfo.SchemaVersion >= MatterServerMessages.MinimumServerSchemaVersion);
     }
 
     [Theory]
@@ -93,11 +99,93 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
         // Assert
         Assert.Null(writeError);
 
+        // Act: write a struct attribute, whose fields are keyed by tag: the access control list with one more entry
+        var accessControlList = node.Attributes.TryGetValue(AccessControlList, out var currentList)
+            ? currentList
+            : await WaitForAttributeAsync(controller, node.NodeId, AccessControlList, _ => true);
+        await controller.WriteAttributeAsync(node.NodeId, AccessControlList, MatterPayload.Create(writer =>
+        {
+            writer.WriteStartList();
+            foreach (var entry in accessControlList.GetList(static entry => entry))
+            {
+                WriteAccessControlEntry(writer, entry);
+            }
+
+            WriteAccessControlEntry(writer, privilege: 1, authMode: 2, subject: AddedSubject);
+            writer.WriteEndList();
+        }));
+
+        // Assert
+        var updatedList = await WaitForAttributeAsync(controller, node.NodeId, AccessControlList,
+            value => value.GetList(static entry => entry).Count == accessControlList.GetList(static entry => entry).Count + 1);
+        Assert.True(HasViewEntryForAddedSubject(updatedList), $"Access control list: {updatedList}");
+
         // Act: remove
         await controller.RemoveNodeAsync(node.NodeId);
 
         // Assert
         await WaitForEventAsync(controller, controllerEvent => controllerEvent is MatterNodeRemovedEvent removed && removed.NodeId == node.NodeId);
+    }
+
+    private static bool HasViewEntryForAddedSubject(MatterValue accessControlList)
+    {
+        return accessControlList.GetList(static entry => entry).Any(entry =>
+            entry.TryGetField(1, "privilege", out var privilege) && privilege.GetUInt64() == 1 &&
+            entry.TryGetField(3, "subjects", out var subjects) && IsOnlyAddedSubject(subjects));
+    }
+
+    private static bool IsOnlyAddedSubject(MatterValue subjects)
+        => subjects.GetList(static subject => subject.GetUInt64()) is [AddedSubject];
+
+    /// <summary>Writes an access control entry the device reported, keyed by tag; the fabric index is left to the server.</summary>
+    private static void WriteAccessControlEntry(IMatterValueWriter writer, MatterValue entry)
+    {
+        Assert.True(entry.TryGetField(1, "privilege", out var privilege));
+        Assert.True(entry.TryGetField(2, "authMode", out var authMode));
+        Assert.True(entry.TryGetField(3, "subjects", out var subjects));
+        Assert.True(entry.TryGetField(4, "targets", out var targets));
+        Assert.True(targets.IsNull, $"Only entries without targets are copied: {entry}");
+
+        writer.WriteStartStruct();
+        writer.WriteFieldName(1, "privilege");
+        writer.WriteUInt64(privilege.GetUInt64());
+        writer.WriteFieldName(2, "authMode");
+        writer.WriteUInt64(authMode.GetUInt64());
+        writer.WriteFieldName(3, "subjects");
+        if (subjects.IsNull)
+        {
+            writer.WriteNull();
+        }
+        else
+        {
+            writer.WriteStartList();
+            foreach (var subject in subjects.GetList(static subject => subject.GetUInt64()))
+            {
+                writer.WriteUInt64(subject);
+            }
+
+            writer.WriteEndList();
+        }
+
+        writer.WriteFieldName(4, "targets");
+        writer.WriteNull();
+        writer.WriteEndStruct();
+    }
+
+    private static void WriteAccessControlEntry(IMatterValueWriter writer, ulong privilege, ulong authMode, ulong subject)
+    {
+        writer.WriteStartStruct();
+        writer.WriteFieldName(1, "privilege");
+        writer.WriteUInt64(privilege);
+        writer.WriteFieldName(2, "authMode");
+        writer.WriteUInt64(authMode);
+        writer.WriteFieldName(3, "subjects");
+        writer.WriteStartList();
+        writer.WriteUInt64(subject);
+        writer.WriteEndList();
+        writer.WriteFieldName(4, "targets");
+        writer.WriteNull();
+        writer.WriteEndStruct();
     }
 
     /// <summary>Waits for a value of the attribute, from an attribute change or from a node update that carries it.</summary>

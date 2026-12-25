@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace Namotion.Matter;
+namespace Namotion.Matter.Values;
 
 /// <summary>
 /// An attribute value, event payload or command response received from a node. The default value is null.

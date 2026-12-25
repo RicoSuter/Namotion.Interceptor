@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The RefrigeratorAndTemperatureControlledCabinetMode cluster (0x0052).</summary>

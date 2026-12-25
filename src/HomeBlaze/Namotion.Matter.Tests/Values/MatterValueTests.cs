@@ -1,7 +1,8 @@
 using System.Globalization;
+using Namotion.Matter.Values;
 using static Namotion.Matter.Tests.MatterJson;
 
-namespace Namotion.Matter.Tests;
+namespace Namotion.Matter.Tests.Values;
 
 public class MatterValueTests
 {

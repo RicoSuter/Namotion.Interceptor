@@ -1,4 +1,6 @@
-namespace Namotion.Matter.Tests;
+using Namotion.Matter.Values;
+
+namespace Namotion.Matter.Tests.Values;
 
 public class MatterTimeTests
 {

@@ -1,4 +1,4 @@
-namespace Namotion.Matter;
+namespace Namotion.Matter.Values;
 
 /// <summary>Creates payloads.</summary>
 public static class MatterPayload

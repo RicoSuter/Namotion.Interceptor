@@ -25,7 +25,7 @@ public static class ClusterCodeWriter
     /// <summary>Writes the file of one generated class.</summary>
     public static string WriteClass(string version, ClusterDefinition cluster)
     {
-        var writer = StartFile(version);
+        var writer = StartFile(version, usesValues: true);
         writer.Summary(GetClassSummary(cluster));
         writer.Line($"public static class {cluster.Name}");
         writer.Open();
@@ -69,7 +69,7 @@ public static class ClusterCodeWriter
 
     private static string WriteDeviceTypes(DataModelDefinition model)
     {
-        var writer = StartFile(model.Version);
+        var writer = StartFile(model.Version, usesValues: false);
         writer.Summary("The device type IDs.");
         writer.Line("public static class DeviceTypes");
         writer.Open();
@@ -85,10 +85,16 @@ public static class ClusterCodeWriter
         return writer.ToString();
     }
 
-    private static CodeWriter StartFile(string version)
+    private static CodeWriter StartFile(string version, bool usesValues)
     {
         var writer = new CodeWriter();
         writer.Header("Namotion.Matter.Generator", version);
+        if (usesValues)
+        {
+            writer.Line("using Namotion.Matter.Values;");
+            writer.Line();
+        }
+
         writer.Line($"namespace {Namespace};");
         writer.Line();
         return writer;

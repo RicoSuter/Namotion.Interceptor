@@ -1,4 +1,4 @@
-namespace Namotion.Matter;
+namespace Namotion.Matter.Values;
 
 /// <summary>
 /// Writes a value sent to a node, such as a command payload or an attribute value. Each struct field is written as

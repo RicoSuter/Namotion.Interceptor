@@ -1,4 +1,4 @@
-namespace Namotion.Matter;
+namespace Namotion.Matter.Values;
 
 /// <summary>
 /// Converts the Matter time types. matterjs-server sends and takes <c>epoch-s</c> and <c>epoch-us</c> as counted from

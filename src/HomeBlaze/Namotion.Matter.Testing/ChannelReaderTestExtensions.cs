@@ -1,7 +1,7 @@
 using System.Threading.Channels;
 using Namotion.Interceptor.Testing;
 
-namespace Namotion.Matter.Tests.Server;
+namespace Namotion.Matter.Testing;
 
 /// <summary>Waits on a channel bounded by <see cref="TestTimeouts.Default"/>, so a broken test fails instead of hanging.</summary>
 public static class ChannelReaderTestExtensions

@@ -1,4 +1,4 @@
-namespace Namotion.Matter;
+namespace Namotion.Matter.Values;
 
 /// <summary>Reads struct fields and writes lists for the generated types in <c>Namotion.Matter.Clusters</c>.</summary>
 internal static class MatterFields

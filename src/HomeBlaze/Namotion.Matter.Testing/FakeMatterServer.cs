@@ -15,14 +15,12 @@ using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Server;
 
-namespace Namotion.Matter.Tests.Server;
+namespace Namotion.Matter.Testing;
 
-/// <summary>Raised by a handler to answer a request with an error response.</summary>
-public sealed class FakeMatterServerErrorException(JsonObject response) : Exception
-{
-    public JsonObject Response { get; } = response;
-}
-
+/// <summary>
+/// A fake matterjs-server on a loopback port or a Unix socket, which sends the server information, records requests
+/// and answers them through <see cref="Handler"/>, for tests that drive the real WebSocket client.
+/// </summary>
 public sealed class FakeMatterServer : IAsyncDisposable
 {
     private readonly TaskCompletionSource<WebSocket> _client = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -41,6 +39,9 @@ public sealed class FakeMatterServer : IAsyncDisposable
 
     /// <summary>The first message sent to a connecting client, or null to send none.</summary>
     public JsonObject? ServerInfo { get; set; } = CreateServerInfo(schemaVersion: 15, minSupportedSchemaVersion: 11);
+
+    /// <summary>The frame type of <see cref="ServerInfo"/>, which the real server always sends as text.</summary>
+    public WebSocketMessageType ServerInfoMessageType { get; set; } = WebSocketMessageType.Text;
 
     /// <summary>Answers a request with its <c>result</c>, or throws <see cref="FakeMatterServerErrorException"/>; null sends no answer.</summary>
     public Func<JsonObject, JsonNode?>? Handler { get; set; } = _ => null;
@@ -106,7 +107,7 @@ public sealed class FakeMatterServer : IAsyncDisposable
         server.Url = unixSocketPath is null
             ? new Uri(application.Services.GetRequiredService<IServer>().Features.GetRequiredFeature<IServerAddressesFeature>().Addresses
                 .Single().Replace("http://", "ws://", StringComparison.Ordinal) + "/ws")
-            : MatterSocketUrl.FromPath(unixSocketPath);
+            : UnixSocketUrl.FromPath(unixSocketPath);
         return server;
     }
 
@@ -117,11 +118,14 @@ public sealed class FakeMatterServer : IAsyncDisposable
     }
 
     /// <summary>Sends a message as it is.</summary>
-    public async Task SendRawAsync(string message)
+    public async Task SendRawAsync(string message, WebSocketMessageType messageType = WebSocketMessageType.Text)
     {
         var client = await _client.Task;
-        await SendAsync(client, Encoding.UTF8.GetBytes(message));
+        await SendAsync(client, Encoding.UTF8.GetBytes(message), messageType);
     }
+
+    /// <summary>Waits until a client has connected and, unless <see cref="ServerInfo"/> is null, received the server information.</summary>
+    public Task WaitForClientAsync() => _client.Task.WaitAsync(TestTimeouts.Default);
 
     /// <summary>Waits for the next request with the command, skipping others.</summary>
     public async Task<JsonObject> ReadRequestAsync(string command)
@@ -165,7 +169,7 @@ public sealed class FakeMatterServer : IAsyncDisposable
         using var socket = await context.WebSockets.AcceptWebSocketAsync();
         if (ServerInfo is { } serverInfo)
         {
-            await SendAsync(socket, serverInfo.DeepClone());
+            await SendAsync(socket, Encoding.UTF8.GetBytes(serverInfo.ToJsonString(JsonSerializerOptions.Default)), ServerInfoMessageType);
         }
 
         _client.TrySetResult(socket);
@@ -255,12 +259,12 @@ public sealed class FakeMatterServer : IAsyncDisposable
     private Task SendAsync(WebSocket socket, JsonNode message) =>
         SendAsync(socket, Encoding.UTF8.GetBytes(message.ToJsonString(JsonSerializerOptions.Default)));
 
-    private async Task SendAsync(WebSocket socket, byte[] bytes)
+    private async Task SendAsync(WebSocket socket, byte[] bytes, WebSocketMessageType messageType = WebSocketMessageType.Text)
     {
         await _sendLock.WaitAsync();
         try
         {
-            await socket.SendAsync(bytes, WebSocketMessageType.Text, endOfMessage: true, CancellationToken.None);
+            await socket.SendAsync(bytes, messageType, endOfMessage: true, CancellationToken.None);
         }
         finally
         {

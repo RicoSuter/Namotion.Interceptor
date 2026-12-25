@@ -1,4 +1,6 @@
 using System.Threading.Channels;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 
 namespace Namotion.Matter;
 
@@ -24,7 +26,14 @@ public interface IMatterController : IAsyncDisposable
     /// </summary>
     ChannelReader<MatterControllerEvent> Events { get; }
 
-    /// <summary>Gets all commissioned nodes and starts delivering <see cref="Events"/>.</summary>
+    /// <summary>
+    /// Gets all commissioned nodes and starts delivering <see cref="Events"/>. It can be called once per connection; a
+    /// call that fails closes the connection, and <see cref="Events"/> completes with the error that closed it.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The method was already called on this connection.</exception>
+    /// <exception cref="TimeoutException">The nodes did not arrive in time; the connection is closed.</exception>
+    /// <exception cref="OperationCanceledException">The token was canceled; the connection is closed.</exception>
+    /// <exception cref="MatterException">The controller answered with an error, or the nodes could not be read; the connection is closed.</exception>
     Task<IReadOnlyList<MatterNode>> StartListeningAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Writes an attribute.</summary>
