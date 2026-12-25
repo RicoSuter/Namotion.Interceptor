@@ -23,6 +23,9 @@ public partial class MatterColorTemperatureLight : MatterDimmableLight, IColorTe
 
     private protected ColorControlCluster? ColorControlCluster => GetCluster<ColorControlCluster>(ColorControl.Id);
 
+    /// <summary>Sets the color temperature from 0 (warm) to 1 (cool) over the light's physical range.</summary>
+    /// <exception cref="InvalidOperationException">The device is not connected, or the controller is not connected or its connection ended.</exception>
+    /// <exception cref="NotSupportedException">The light has no color temperature.</exception>
     [Operation(Title = "Set color temperature")]
     public Task SetColorTemperatureAsync(decimal colorTemperature, CancellationToken cancellationToken)
     {

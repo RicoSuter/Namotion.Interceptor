@@ -172,14 +172,77 @@ public class MatterAvailabilityTests
         var first = await session.Server.ReadRequestAsync("get_node");
         await session.SendAndWaitAsync("attribute_updated", new JsonArray(9, "3/57/17", true));
         await session.SendAndWaitAsync("attribute_updated", new JsonArray(9, "3/6/0", false));
-        var isSecondSentBeforeTheFirstAnswer = session.Server.Requests.Reader.TryPeek(out var pending) && pending["command"]!.GetValue<string>() == "get_node";
         await session.Server.AnswerAsync(first, bridge.Build());
         var second = await session.Server.ReadRequestAsync("get_node");
         await session.Server.AnswerAsync(second, bridge.Build());
 
+        // Assert: two requests while a refresh ran add one refresh, and no third request follows
+        var refresher = session.Controller.Applier.Refresher!;
+        await AsyncTestHelpers.WaitUntilAsync(() => !refresher.IsRunning(9));
+        Assert.True(node.Devices[2].IsConnected);
+        Assert.True(node.Devices[3].IsConnected);
+        Assert.Equal(0, CountRequests(session.Server, "get_node"));
+    }
+
+    [Fact]
+    public async Task WhenNodeIsRemovedWhileARefreshWaitsToRetry_ThenTheRetriesStop()
+    {
+        // Arrange
+        var timeProvider = new FakeTimeProvider();
+        await using var session = await MatterTestSession.StartAsync(new RecordingLogger<MatterController>(), timeProvider, CreateBridge().Build());
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "get_node"
+            ? throw new FakeMatterServerErrorException(new JsonObject { ["error_code"] = 0, ["details"] = "busy" })
+            : null;
+        await session.SendAndWaitAsync("attribute_updated", new JsonArray(9, "2/57/17", false));
+        await session.Server.SendEventAsync("attribute_updated", new JsonArray(9, "2/57/17", true));
+        await session.Server.ReadRequestAsync("get_node");
+        var refresher = session.Controller.Applier.Refresher!;
+
+        // Act
+        await session.SendAndWaitAsync("node_removed", 9);
+
+        // Assert: the retry wait runs on the fake clock, which is advanced until the refresh ended
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+        {
+            timeProvider.Advance(TimeSpan.FromMinutes(1));
+            return !refresher.IsRunning(9);
+        });
+        Assert.Equal(0, CountRequests(session.Server, "get_node"));
+    }
+
+    [Fact]
+    public async Task WhenConnectionIsLostWhileARefreshWaitsToRetry_ThenTheRetriesStop()
+    {
+        // Arrange
+        var timeProvider = new FakeTimeProvider();
+        await using var session = await MatterTestSession.StartAsync(new RecordingLogger<MatterController>(), timeProvider, CreateBridge().Build());
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "get_node"
+            ? throw new FakeMatterServerErrorException(new JsonObject { ["error_code"] = 0, ["details"] = "busy" })
+            : null;
+        await session.SendAndWaitAsync("attribute_updated", new JsonArray(9, "2/57/17", false));
+        await session.Server.SendEventAsync("attribute_updated", new JsonArray(9, "2/57/17", true));
+        await session.Server.ReadRequestAsync("get_node");
+        var refresher = session.Controller.Applier.Refresher!;
+
+        // Act
+        session.Server.CloseClient();
+
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => node.Devices[2].IsConnected && node.Devices[3].IsConnected);
-        Assert.False(isSecondSentBeforeTheFirstAnswer);
+        await AsyncTestHelpers.WaitUntilAsync(() => !refresher.IsRunning(9));
+        timeProvider.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(0, CountRequests(session.Server, "get_node"));
+    }
+
+    /// <summary>Takes the requests the server received so far and counts those with the command.</summary>
+    private static int CountRequests(FakeMatterServer server, string command)
+    {
+        var count = 0;
+        while (server.Requests.Reader.TryRead(out var request))
+        {
+            count += request["command"]!.GetValue<string>() == command ? 1 : 0;
+        }
+
+        return count;
     }
 
     [Fact]
@@ -239,14 +302,13 @@ public class MatterAvailabilityTests
         Assert.Contains("was lost: The Matter server closed the connection.", warning.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [UnixFact]
     public async Task WhenSocketFileDoesNotExist_ThenStatusNamesTheSocketAndTheComposeProfile()
     {
         // Arrange
         var socketPath = Path.Combine(Path.GetTempPath(), $"matter-{Guid.NewGuid():N}.sock");
         var logger = new RecordingLogger<MatterController>();
-        var serverUrl = OperatingSystem.IsWindows() ? "unix:///tmp/matter.sock" : UnixSocketUrl.FromPath(socketPath).AbsoluteUri;
-        using var controller = new MatterController(logger) { ServerUrl = serverUrl };
+        using var controller = new MatterController(logger) { ServerUrl = UnixSocketUrl.FromPath(socketPath).AbsoluteUri };
         ((IInterceptorSubject)controller).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
 
         // Act
@@ -262,21 +324,14 @@ public class MatterAvailabilityTests
             await controller.StopAsync(CancellationToken.None);
         }
 
-        // Assert: on Windows, where matterjs-server does not run, a socket URL is a configuration error
+        // Assert
         var warning = Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning).Message;
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.EndsWith(MatterServerUrl.WindowsSocketError, statusMessage, StringComparison.Ordinal);
-            Assert.Equal(statusMessage, warning);
-            return;
-        }
-
         var expected = $"The socket {socketPath} does not exist. Start the Matter server (compose profile \"matter\").";
         Assert.Equal(expected, statusMessage);
         Assert.Equal($"The connection to the Matter server failed: {expected}", warning);
     }
 
-    [Fact]
+    [UnixFact]
     public async Task WhenSocketUrlHasAHost_ThenStatusSaysTheUrlIsNotValidInsteadOfConnecting()
     {
         // Arrange
@@ -297,9 +352,8 @@ public class MatterAvailabilityTests
             await controller.StopAsync(CancellationToken.None);
         }
 
-        // Assert: on Windows, where matterjs-server does not run, every socket URL gets the Windows error
-        var expected = "'unix://data/Matter/Server/matter.sock' is not a valid server URL. " +
-            (OperatingSystem.IsWindows() ? MatterServerUrl.WindowsSocketError : "Enter the socket as an absolute path: unix:///path/to/socket.");
+        // Assert
+        const string expected = "'unix://data/Matter/Server/matter.sock' is not a valid server URL. Enter the socket as an absolute path: unix:///path/to/socket.";
         Assert.Equal(expected, statusMessage);
         Assert.Equal(expected, Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning).Message);
     }

@@ -109,6 +109,46 @@ public class MatterReconciliationTests
     }
 
     [Fact]
+    public async Task WhenEndpointIsItsOwnParentOrItsParentsEndInACycle_ThenTheNodeIsLeftOut()
+    {
+        // Arrange: node 8's endpoint 1 is its own parent; node 9's endpoint 3 leads into the cycle of endpoints 1 and 2
+        var logger = new RecordingLogger<MatterController>();
+        var selfParent = new MatterNodeBuilder(8).Endpoint(1, 1, [DeviceTypes.OnOffLight], OnOff.Id).Build();
+        var chainIntoCycle = new MatterNodeBuilder(9)
+            .Endpoint(1, 2, [DeviceTypes.OnOffLight], OnOff.Id)
+            .Endpoint(2, 1, [DeviceTypes.OnOffLight], OnOff.Id)
+            .Endpoint(3, 1, [DeviceTypes.OnOffLight], OnOff.Id)
+            .Build();
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(logger, selfParent, chainIntoCycle, MatterNodeBuilder.CreateLight().Build());
+
+        // Assert
+        Assert.Equal([7UL], session.Controller.Nodes.Keys);
+        Assert.Equal(2, logger.Entries.Count(entry => entry.Level == LogLevel.Warning && entry.Exception is FormatException));
+    }
+
+    [Fact]
+    public async Task WhenAnUpdateOfANodeCannotBeRead_ThenTheNodeIsLeftOutUntilAnUpdateCanBeRead()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
+        var cyclic = new MatterNodeBuilder(7)
+            .Endpoint(1, 2, [DeviceTypes.OnOffLight], OnOff.Id)
+            .Endpoint(2, 1, [DeviceTypes.OnOffLight], OnOff.Id)
+            .Build();
+
+        // Act
+        await session.SendAndWaitAsync("node_updated", cyclic);
+        var isLeftOut = !session.Controller.Nodes.ContainsKey(7);
+        await session.SendAndWaitAsync("node_updated", MatterNodeBuilder.CreateLight().Build());
+
+        // Assert
+        Assert.True(isLeftOut);
+        Assert.True(session.Controller.Nodes[7].IsConnected);
+    }
+
+    [Fact]
     public async Task WhenEndpointListsItsClusters_ThenClustersAreOrderedByIdAndTitledWithTheirNames()
     {
         // Arrange

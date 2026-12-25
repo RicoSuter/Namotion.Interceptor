@@ -48,7 +48,9 @@ public partial class MatterController : BackgroundService,
     private readonly MatterEventApplier _applier;
     private readonly Lock _connectionLock = new();
 
-    // Released by ApplyConfigurationAsync, so a retry wait or a configuration error ends early.
+    // Released by ApplyConfigurationAsync, so a retry wait or a configuration error ends early. Not disposed: a
+    // SemaphoreSlim only needs disposal once its wait handle was used, and this one is only awaited, so a save that still
+    // runs after Dispose can release it.
     private readonly SemaphoreSlim _configurationChanged = new(0, 1);
 
     // Set under _connectionLock while a connection runs, with the URL it uses; canceled by a configuration change of the URL.
@@ -81,6 +83,7 @@ public partial class MatterController : BackgroundService,
     [State]
     public partial bool IsConnected { get; internal set; }
 
+    // Always set after StatusMessage, so that a reader that sees a status also sees its message.
     /// <inheritdoc />
     [State]
     public partial ServiceStatus Status { get; internal set; }
@@ -179,25 +182,21 @@ public partial class MatterController : BackgroundService,
 
     /// <summary>
     /// Applies the configuration: a changed <see cref="ServerUrl"/> drops the current connection and connects to the new
-    /// URL; any other change, or none, keeps a running connection and ends a retry wait.
+    /// URL; any other change, or none, keeps a running connection. Either way a retry wait ends, so a save after a lost
+    /// connection connects again at once; a save while connected makes the next retry after a loss start at once.
     /// </summary>
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
         lock (_connectionLock)
         {
-            if (_connectionCancellation is not null)
+            // The retry interval is read when the next wait begins, so only a new URL needs a new connection. The callbacks
+            // run on the thread pool, so the connection does not end on this thread and under this lock.
+            if (_connectionCancellation is not null && ServerUrl != _connectionServerUrl)
             {
-                // The retry interval is read when the next wait begins, so only a new URL needs a new connection.
-                if (ServerUrl == _connectionServerUrl)
-                {
-                    return Task.CompletedTask;
-                }
-
-                _connectionCancellation.Cancel();
+                _ = _connectionCancellation.CancelAsync();
             }
         }
 
-        // Ends the retry wait, also the one after the connection that was just canceled.
         try
         {
             _configurationChanged.Release();
@@ -283,8 +282,8 @@ public partial class MatterController : BackgroundService,
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
         {
             _logger.LogError(exception, "The Matter controller stopped connecting because of an unexpected error.");
-            Status = ServiceStatus.Error;
             StatusMessage = $"The Matter controller stopped connecting because of an unexpected error ({exception.GetType().Name}). Restart HomeBlaze.";
+            Status = ServiceStatus.Error;
         }
     }
 
@@ -297,8 +296,8 @@ public partial class MatterController : BackgroundService,
             {
                 // Logged once: the wait ends only with a configuration change or stopping.
                 _logger.LogWarning("'{ServerUrl}' is not a valid server URL. {Reason}", serverUrlText, serverUrlError);
-                Status = ServiceStatus.Error;
                 StatusMessage = $"'{serverUrlText}' is not a valid server URL. {serverUrlError}";
+                Status = ServiceStatus.Error;
                 await WaitAsync(delay: null, stoppingToken);
                 continue;
             }
@@ -323,8 +322,8 @@ public partial class MatterController : BackgroundService,
             await WaitAsync(GetEffectiveRetryInterval(), stoppingToken);
         }
 
-        Status = ServiceStatus.Stopped;
         StatusMessage = null;
+        Status = ServiceStatus.Stopped;
     }
 
     /// <summary>
@@ -354,8 +353,8 @@ public partial class MatterController : BackgroundService,
     {
         try
         {
-            Status = ServiceStatus.Starting;
             StatusMessage = null;
+            Status = ServiceStatus.Starting;
             await _applier.RunAsync(serverUrl, connectionCancellation.Token);
         }
         catch (OperationCanceledException) when (connectionCancellation.IsCancellationRequested && !stoppingToken.IsCancellationRequested)
@@ -413,9 +412,9 @@ public partial class MatterController : BackgroundService,
                 await _configurationChanged.WaitAsync(stoppingToken);
             }
         }
-        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+        catch (OperationCanceledException)
         {
-            // Stopping, or disposed after stopping: the loop checks the token.
+            // Stopping: the loop checks the token.
         }
     }
 
@@ -426,8 +425,8 @@ public partial class MatterController : BackgroundService,
         var cause = exception.GetBaseException();
         _logger.LogWarning(exception is WebSocketException ? null : exception, "The connection to the Matter server {Outcome}: {Message}{Cause}",
             IsConnected ? "was lost" : "failed", exception.Message, ReferenceEquals(cause, exception) ? "" : $" ({cause.Message})");
-        Status = ServiceStatus.Error;
         StatusMessage = exception.Message;
+        Status = ServiceStatus.Error;
     }
 
     /// <summary>
@@ -444,13 +443,6 @@ public partial class MatterController : BackgroundService,
     {
         _logger.LogWarning(exception, "Commissioning a Matter device failed.");
         return new InvalidOperationException(MatterCommissioning.GetFailureMessage(exception), exception);
-    }
-
-    /// <inheritdoc />
-    public override void Dispose()
-    {
-        base.Dispose();
-        _configurationChanged.Dispose();
     }
 
     private TimeSpan GetEffectiveRetryInterval()

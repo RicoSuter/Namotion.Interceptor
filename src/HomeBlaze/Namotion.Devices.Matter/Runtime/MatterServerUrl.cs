@@ -7,7 +7,7 @@ namespace Namotion.Devices.Matter.Runtime;
 internal static class MatterServerUrl
 {
     /// <summary>Why a socket URL cannot be used on Windows, where matterjs-server does not run.</summary>
-    public const string WindowsSocketError = "matterjs-server does not run on Windows, so it has no socket here. Enter the WebSocket URL of a server on another machine: ws://host:5580/ws.";
+    public const string WindowsSocketError = "unix:// URLs are not supported on Windows, where matterjs-server does not run; use ws://host:5580/ws.";
 
     /// <summary>
     /// Parses a server URL; returns false with the reason, in words for the person entering it, when it is not a

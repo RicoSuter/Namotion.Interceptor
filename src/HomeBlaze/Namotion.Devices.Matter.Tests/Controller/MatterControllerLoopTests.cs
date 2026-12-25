@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Matter.Devices.Lights;
 using Namotion.Interceptor.Testing;
+using Namotion.Matter.Clusters;
 using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests.Controller;
@@ -61,6 +62,51 @@ public class MatterControllerLoopTests
         }
 
         Assert.DoesNotContain("start_listening", commands);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenConfigurationIsSavedDuringARetryWait_ThenTheControllerConnectsAtOnce(bool changesRetryInterval)
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
+        await session.Server.ReadRequestAsync("start_listening");
+        session.Controller.RetryInterval = TimeSpan.FromDays(1);
+
+        // A shutdown, unlike closing the client, lets the fake server accept the next connection.
+        await session.Server.SendEventAsync("server_shutdown", new JsonObject());
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller is { IsConnected: false, Status: HomeBlaze.Abstractions.ServiceStatus.Error });
+
+        // Act
+        if (changesRetryInterval)
+        {
+            session.Controller.RetryInterval = TimeSpan.FromDays(2);
+        }
+
+        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await session.Server.ReadRequestAsync("start_listening");
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.IsConnected);
+    }
+
+    [Fact]
+    public async Task WhenControllerStartsAgainAfterAStop_ThenItAppliesAFreshSnapshot()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
+        var light = (MatterOnOffLight)session.Controller.Nodes[7].Devices[1];
+        await session.Controller.StopAsync(CancellationToken.None);
+        var switchedOff = MatterNodeBuilder.CreateLight().Attribute(1, OnOff.Id, OnOff.Attributes.OnOff, false).Build();
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "start_listening" ? new JsonArray(switchedOff.DeepClone()) : null;
+
+        // Act
+        await session.Controller.StartAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.IsConnected && light.IsConnected && light.IsOn == false);
+        Assert.Same(light, session.Controller.Nodes[7].Devices[1]);
     }
 
     [Fact]

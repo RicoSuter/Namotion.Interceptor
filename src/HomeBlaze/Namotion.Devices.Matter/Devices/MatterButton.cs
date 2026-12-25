@@ -65,6 +65,9 @@ public partial class MatterButton : MatterDevice, IButtonDevice, IObservable<But
 
     internal override void ClearReadings() => ButtonState = null;
 
+    // A press that is still held keeps its state when a node update applies.
+    internal override void RestoreReadings() => ButtonState ??= HomeBlaze.Abstractions.Inputs.ButtonState.None;
+
     internal override void CompleteEvents(ILogger logger)
     {
         base.CompleteEvents(logger);

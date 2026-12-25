@@ -31,23 +31,13 @@ public class MatterServerUrlTests
         Assert.Equal(expectedError, error);
     }
 
-    [Fact]
+    [WindowsFact]
     public void WhenSocketUrlIsCheckedOnWindows_ThenTheErrorNamesTheWebSocketUrl()
     {
-        // Arrange
-        const string serverUrl = "unix:///data/Matter/Server/matter.sock";
-
         // Act
-        var error = MatterController.GetServerUrlError(serverUrl);
+        var error = MatterController.GetServerUrlError("unix:///data/Matter/Server/matter.sock");
 
         // Assert
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Contains("ws://host:5580/ws", error, StringComparison.Ordinal);
-        }
-        else
-        {
-            Assert.Null(error);
-        }
+        Assert.Equal(MatterServerUrl.WindowsSocketError, error);
     }
 }

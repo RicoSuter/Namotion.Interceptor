@@ -96,6 +96,31 @@ public class MatterButtonTests
     }
 
     [Fact]
+    public async Task WhenNodeIsAvailableAgain_ThenButtonStateIsNone()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(2)
+            .Endpoint(1, 0, [DeviceTypes.GenericSwitch], Switch.Id)
+            .Attribute(1, Switch.Id, Globals.Attributes.FeatureMap, 0b1110);
+        await using var session = await MatterTestSession.StartAsync(node.Build());
+        var button = (MatterButton)session.Controller.Nodes[2].Devices[1];
+        var stateWhenConnected = button.ButtonState;
+        await session.SendAndWaitAsync("node_updated", node.Unavailable().Build());
+        var stateWhileUnavailable = button.ButtonState;
+
+        // Act
+        await session.SendAndWaitAsync("node_updated", new MatterNodeBuilder(2)
+            .Endpoint(1, 0, [DeviceTypes.GenericSwitch], Switch.Id)
+            .Attribute(1, Switch.Id, Globals.Attributes.FeatureMap, 0b1110)
+            .Build());
+
+        // Assert
+        Assert.Equal(ButtonState.None, stateWhenConnected);
+        Assert.Null(stateWhileUnavailable);
+        Assert.Equal(ButtonState.None, button.ButtonState);
+    }
+
+    [Fact]
     public async Task WhenButtonObserverThrows_ThenItIsLoggedAndEveryObserverStillGetsEveryEvent()
     {
         // Arrange

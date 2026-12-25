@@ -16,8 +16,11 @@ namespace Namotion.Devices.Matter.Runtime;
 /// </summary>
 internal sealed class MatterEventApplier(MatterController controller, ILogger logger)
 {
-    // Replaced for each connection, by the event consumer only.
+    // Replaced for each connection by the event consumer, which alone uses it.
     private MatterNodeRefresher? _refresher;
+
+    /// <summary>Gets the refresher of the current or last connection, for tests.</summary>
+    internal MatterNodeRefresher? Refresher => _refresher;
 
     /// <summary>Gets or sets the clock of event times and refresh retries; tests replace it before the controller starts.</summary>
     public TimeProvider TimeProvider { get; set; } = TimeProvider.System;
@@ -30,7 +33,8 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
     {
         await using var connection = await ConnectAsync(serverUrl, cancellationToken);
         var nodes = await connection.StartListeningAsync(cancellationToken);
-        _refresher = new MatterNodeRefresher(controller, TimeProvider, logger, cancellationToken);
+        using var refresher = new MatterNodeRefresher(controller, TimeProvider, logger);
+        _refresher = refresher;
         try
         {
             controller.SetConnected(connection);
@@ -130,8 +134,7 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
                     ApplyNode(updated.Node);
                     break;
                 case MatterNodeRemovedEvent removed when controller.Nodes.TryGetValue(removed.NodeId, out var removedNode):
-                    controller.Nodes = controller.Nodes.Where(entry => entry.Key != removed.NodeId).ToDictionary();
-                    removedNode.CompleteEvents(logger);
+                    RemoveNode(removedNode);
                     break;
                 case MatterServerInfoUpdatedEvent serverInfo:
                     controller.ApplyServerInfo(serverInfo.ServerInfo);
@@ -151,16 +154,38 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         => nodeEvent.TimestampType == MatterEventTimestampType.Epoch ? MatterTime.FromPosixMilliseconds(nodeEvent.Timestamp) : receivedAt;
 
     /// <summary>Reconciles a node; returns the subject it already had, or null when the node is new.</summary>
+    /// <remarks>A node that cannot be read is logged and left out, as in the snapshot, until an update of it can be read.</remarks>
     private MatterNode? ApplyNode(Namotion.Matter.MatterNode node)
     {
         var existing = controller.Nodes.GetValueOrDefault(node.NodeId);
-        var subject = Reconcile(existing, node);
+        MatterNode subject;
+        try
+        {
+            subject = Reconcile(existing, node);
+        }
+        catch (Exception exception) when (exception is FormatException or InvalidOperationException or OverflowException)
+        {
+            logger.LogWarning(exception, "Ignored Matter node {NodeId}, which could not be read.", node.NodeId);
+            if (existing is not null)
+            {
+                RemoveNode(existing);
+            }
+
+            return null;
+        }
+
         if (existing is null)
         {
             controller.Nodes = new Dictionary<ulong, MatterNode>(controller.Nodes) { [node.NodeId] = subject };
         }
 
         return existing;
+    }
+
+    private void RemoveNode(MatterNode node)
+    {
+        controller.Nodes = controller.Nodes.Where(entry => entry.Key != node.NodeId).ToDictionary();
+        node.CompleteEvents(logger);
     }
 
     private MatterNode Reconcile(MatterNode? subject, Namotion.Matter.MatterNode node)

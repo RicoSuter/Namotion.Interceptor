@@ -36,12 +36,21 @@ public partial class MatterOnOffLight : MatterDevice, ILightbulb
         _ => "Default"
     };
 
+    /// <summary>Turns the light on.</summary>
+    /// <exception cref="InvalidOperationException">The device is not connected, or the controller is not connected or its connection ended.</exception>
+    /// <exception cref="NotSupportedException">The endpoint has no On/Off cluster.</exception>
     [Operation(Title = "Turn on")]
     public Task TurnOnAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).OnAsync(cancellationToken);
 
+    /// <summary>Turns the light off.</summary>
+    /// <exception cref="InvalidOperationException">The device is not connected, or the controller is not connected or its connection ended.</exception>
+    /// <exception cref="NotSupportedException">The endpoint has no On/Off cluster.</exception>
     [Operation(Title = "Turn off")]
     public Task TurnOffAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).OffAsync(cancellationToken);
 
+    /// <summary>Turns the light on when it is off, else off.</summary>
+    /// <exception cref="InvalidOperationException">The device is not connected, or the controller is not connected or its connection ended.</exception>
+    /// <exception cref="NotSupportedException">The endpoint has no On/Off cluster.</exception>
     [Operation(Title = "Toggle")]
     public Task ToggleAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).ToggleAsync(cancellationToken);
 }

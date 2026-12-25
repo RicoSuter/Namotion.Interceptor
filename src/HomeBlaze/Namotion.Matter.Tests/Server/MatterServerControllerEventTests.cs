@@ -348,6 +348,26 @@ public class MatterServerControllerEventTests
     }
 
     [Fact]
+    public async Task WhenNodeHasNoEndpointParents_ThenItCannotBeReadButAnEmptyObjectCan()
+    {
+        // Arrange
+        await using var session = await StartListeningAsync();
+        var withoutParents = CreateNode(7);
+        withoutParents.Remove("endpoint_parents");
+        var withEmptyParents = CreateNode(8);
+        withEmptyParents["endpoint_parents"] = new JsonObject();
+
+        // Act
+        await session.Server.SendEventAsync("node_added", withoutParents);
+        await session.Server.SendEventAsync("node_added", withEmptyParents);
+
+        // Assert
+        var added = Assert.IsType<MatterNodeAddedEvent>(await session.Controller.Events.ReadWithTimeoutAsync());
+        Assert.Equal(8UL, added.Node.NodeId);
+        Assert.Empty(added.Node.EndpointParents);
+    }
+
+    [Fact]
     public async Task WhenEndpointParentEntryIsMalformed_ThenOnlyThatEntryIsSkipped()
     {
         // Arrange

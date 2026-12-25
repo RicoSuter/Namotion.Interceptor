@@ -22,6 +22,9 @@ public partial class MatterExtendedColorLight : MatterColorTemperatureLight, ICo
     public string? Color => ColorControlCluster is { } color ? GetColor(color) : null;
 
     /// <summary>Sets the color: as chromaticity when the light has the XY feature, else as hue and saturation.</summary>
+    /// <exception cref="InvalidOperationException">The device is not connected, or the controller is not connected or its connection ended.</exception>
+    /// <exception cref="NotSupportedException">The light has no color.</exception>
+    /// <exception cref="FormatException">The color is not <c>#RRGGBB</c>.</exception>
     [Operation(Title = "Set color")]
     public Task SetColorAsync(string color, CancellationToken cancellationToken)
     {

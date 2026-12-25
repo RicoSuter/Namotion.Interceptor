@@ -20,6 +20,8 @@ public partial class MatterDimmableLight : MatterOnOffLight, IBrightnessState, I
     public decimal? Brightness => GetCluster<LevelControlCluster>(LevelControl.Id)?.CurrentLevel is { } level ? MatterConversions.ToBrightness(level) : null;
 
     /// <summary>Sets the brightness; 0 turns the light off, any other value turns it on at the level clamped to its range.</summary>
+    /// <exception cref="InvalidOperationException">The device is not connected, or the controller is not connected or its connection ended.</exception>
+    /// <exception cref="NotSupportedException">The endpoint has no Level Control cluster, or for 0, no On/Off cluster.</exception>
     [Operation(Title = "Set brightness")]
     public Task SetBrightnessAsync(decimal brightness, CancellationToken cancellationToken)
     {

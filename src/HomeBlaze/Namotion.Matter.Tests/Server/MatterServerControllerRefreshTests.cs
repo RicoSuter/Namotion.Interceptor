@@ -22,7 +22,7 @@ public class MatterServerControllerRefreshTests
         await session.Server.SendEventAsync("attribute_updated", new JsonArray(5, "1/6/0", true));
         await session.Server.AnswerAsync(request, new JsonObject
         {
-            ["node_id"] = 5, ["available"] = true, ["attributes"] = new JsonObject { ["1/6/0"] = false }
+            ["node_id"] = 5, ["available"] = true, ["attributes"] = new JsonObject { ["1/6/0"] = false }, ["endpoint_parents"] = new JsonObject { ["1"] = 0 }
         });
         await session.Server.SendEventAsync("attribute_updated", new JsonArray(5, "1/6/0", true));
         await refresh;

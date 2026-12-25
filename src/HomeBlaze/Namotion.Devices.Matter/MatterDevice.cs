@@ -92,7 +92,7 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
     private BridgedDeviceBasicInformationCluster? BridgedInformation => OwnBridgedInformation ?? _parent?.BridgedInformation;
 
     /// <summary>Makes the device show itself, for example by blinking, for 15 seconds.</summary>
-    /// <exception cref="InvalidOperationException">The device is not connected.</exception>
+    /// <exception cref="InvalidOperationException">The device is not connected, or the controller is not connected or its connection ended.</exception>
     /// <exception cref="NotSupportedException">The endpoint has no Identify cluster.</exception>
     [Operation(Title = "Identify")]
     public Task IdentifyAsync(CancellationToken cancellationToken)
@@ -197,6 +197,11 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
 
     /// <summary>Sets the readings the device holds itself, beyond its clusters, to null while it is unavailable.</summary>
     internal virtual void ClearReadings()
+    {
+    }
+
+    /// <summary>Sets the readings the device holds itself, beyond its clusters, to their state once it is available.</summary>
+    internal virtual void RestoreReadings()
     {
     }
 }

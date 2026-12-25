@@ -135,7 +135,11 @@ internal static class MatterNodeReconciler
         bridgedInformation?.ApplySnapshot(node.Attributes, logger);
         var isConnected = isParentConnected && bridgedInformation?.Reachable != false;
         ApplyValues(device.Clusters.Values, isConnected, node, logger, appliedCluster: bridgedInformation);
-        if (!isConnected)
+        if (isConnected)
+        {
+            device.RestoreReadings();
+        }
+        else
         {
             device.ClearReadings();
         }
