@@ -166,7 +166,7 @@ internal sealed class FrameHandler
     // Posted, not awaited, so that a retry does not wait for the dispatch loop. A method of its own, so that the closure is
     // allocated only when the attempt is counted, not per attempt of the async loop.
     private void PostTransmitted(NodeLinkState link, SendDataResult result) =>
-        _network.TryPost(() => link.OnTransmitted(result.TransmitStatus, result.Report));
+        _network.TryPost(() => link.OnTransmitted(result));
 
     private void LogAnswerFailure(ZWaveNode node, ZWaveSupervisionAnswer answer, string reason, Exception? exception)
     {

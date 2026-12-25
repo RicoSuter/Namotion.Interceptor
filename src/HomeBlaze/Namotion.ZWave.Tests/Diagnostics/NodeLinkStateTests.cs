@@ -17,7 +17,7 @@ public class NodeLinkStateTests
         var link = new NodeLinkState(() => changes++);
 
         // Act
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, null);
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, null));
 
         // Assert
         var statistics = link.Snapshot;
@@ -39,7 +39,7 @@ public class NodeLinkStateTests
         var link = new NodeLinkState(() => changes++);
 
         // Act
-        link.OnTransmitted(status, null);
+        link.OnTransmitted(new SendDataResult(true, status, null));
 
         // Assert
         var statistics = link.Snapshot;
@@ -69,8 +69,8 @@ public class NodeLinkStateTests
         var link = new NodeLinkState(() => { });
 
         // Act
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, CreateReport(-70));
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, CreateReport(-80));
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70)));
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-80)));
 
         // Assert
         Assert.Equal(new ZWaveRssi(-72), link.Snapshot.SignalStrength);
@@ -81,12 +81,12 @@ public class NodeLinkStateTests
     {
         // Arrange
         var link = new NodeLinkState(() => { });
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, CreateReport(-70));
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70)));
 
         // Act
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, CreateReport(126));
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(126)));
         var saturated = link.Snapshot.SignalStrength;
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, CreateReport(-60));
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-60)));
 
         // Assert
         Assert.True(saturated?.IsReceiverSaturated);
@@ -98,10 +98,10 @@ public class NodeLinkStateTests
     {
         // Arrange
         var link = new NodeLinkState(() => { });
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, CreateReport(-70));
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70)));
 
         // Act
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, CreateReport(125));
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(125)));
 
         // Assert
         Assert.True(link.Snapshot.SignalStrength?.IsNoSignalDetected);
@@ -112,11 +112,11 @@ public class NodeLinkStateTests
     {
         // Arrange
         var link = new NodeLinkState(() => { });
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, CreateReport(-70));
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70)));
 
         // Act
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, CreateReport(null));
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, null);
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(null)));
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, null));
 
         // Assert
         Assert.Equal(new ZWaveRssi(-70), link.Snapshot.SignalStrength);
@@ -127,11 +127,11 @@ public class NodeLinkStateTests
     {
         // Arrange
         var link = new NodeLinkState(() => { });
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, CreateReport(-70, 5, 7));
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70, 5, 7)));
         var first = link.Snapshot.Route;
 
         // Act
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, CreateReport(-71, 5, 7));
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-71, 5, 7)));
 
         // Assert
         Assert.NotNull(first);
@@ -144,10 +144,10 @@ public class NodeLinkStateTests
     {
         // Arrange
         var link = new NodeLinkState(() => { });
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, CreateReport(-70, 5, 7));
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70, 5, 7)));
 
         // Act
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, CreateReport(-70, 5));
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70, 5)));
 
         // Assert
         Assert.Equal<byte>([5], link.Snapshot.Route!.Repeaters);
@@ -202,7 +202,7 @@ public class NodeLinkStateTests
     {
         // Arrange
         var link = new NodeLinkState(() => { });
-        link.OnTransmitted(ZWaveTransmitStatus.Ok, CreateReport(-70, 5));
+        link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70, 5)));
         var time = new DateTimeOffset(2026, 12, 25, 10, 0, 0, TimeSpan.FromHours(1));
 
         // Act

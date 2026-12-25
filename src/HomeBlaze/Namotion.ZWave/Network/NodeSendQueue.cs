@@ -545,7 +545,7 @@ internal sealed class NodeSendQueue
     {
         if (_node.Link is { } link)
         {
-            link.OnTransmitted(result.TransmitStatus, result.Report);
+            link.OnTransmitted(result);
             if (isCommandFailure)
             {
                 link.OnCommandFailed();

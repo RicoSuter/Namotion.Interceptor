@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
+using Namotion.ZWave.SerialApi;
 
 namespace Namotion.ZWave.Diagnostics;
 
@@ -53,11 +54,13 @@ internal sealed class NodeLinkState(Action onChanged)
     }
 
     /// <summary>
-    /// Counts a transmission attempt: <see cref="ZWaveTransmitStatus.Ok"/> as a transmit, every other status as a transmit
-    /// failure. A report updates the route and, when it has the acknowledgment's signal strength, the average.
+    /// Counts a transmission attempt the controller accepted: <see cref="ZWaveTransmitStatus.Ok"/> as a transmit, every
+    /// other status as a transmit failure. A report updates the route and, when it has the acknowledgment's signal
+    /// strength, the average.
     /// </summary>
-    public void OnTransmitted(ZWaveTransmitStatus status, TransmitReport? report)
+    public void OnTransmitted(SendDataResult result)
     {
+        var status = result.TransmitStatus;
         if (status == ZWaveTransmitStatus.Ok)
         {
             Increment(ref _transmitCount);
@@ -68,7 +71,7 @@ internal sealed class NodeLinkState(Action onChanged)
         }
 
         Volatile.Write(ref _lastTransmitStatus, (int)status);
-        if (report is { } value)
+        if (result.Report is { } value)
         {
             Volatile.Write(ref _route, value.ToRoute(_route));
 

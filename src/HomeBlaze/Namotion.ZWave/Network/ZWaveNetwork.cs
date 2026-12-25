@@ -119,7 +119,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     /// </summary>
     public void OnTransmitted(ZWaveNode node, SendDataResult result)
     {
-        node.Link?.OnTransmitted(result.TransmitStatus, result.Report);
+        node.Link?.OnTransmitted(result);
         OnTransmitted(node);
     }
 
@@ -162,7 +162,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     {
         if (result.IsAccepted)
         {
-            node.Link?.OnTransmitted(result.TransmitStatus, result.Report);
+            node.Link?.OnTransmitted(result);
         }
 
         if (node.State.WakeUpSequence == before.WakeUpSequence)
