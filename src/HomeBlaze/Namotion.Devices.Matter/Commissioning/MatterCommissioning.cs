@@ -128,9 +128,10 @@ internal sealed class MatterCommissioning
 
     /// <summary>
     /// Waits for a commissioning request. Canceling only stops waiting: the request keeps running and is tracked until the
-    /// server answers it or the connection ends, because the server keeps commissioning for up to about 3 minutes and the
+    /// server answers it or its connection ends, because the server keeps commissioning for up to about 3 minutes and the
     /// device stays busy meanwhile.
     /// </summary>
+    /// <param name="connection">The connection the request is sent on; only canceled requests on it count as still running.</param>
     /// <param name="request">The request, sent without the caller's cancellation, with the node ID as its result.</param>
     /// <param name="cancellationToken">Stops waiting.</param>
     /// <returns>The node ID of the commissioned device.</returns>
@@ -140,7 +141,7 @@ internal sealed class MatterCommissioning
     /// previous commissioning is still running, unless the code or the device gave a definitive answer.
     /// </exception>
     /// <remarks>Any other exception of the request, such as <see cref="ArgumentException"/>, passes through.</remarks>
-    public async Task<ulong> RunAsync(Task<ulong> request, CancellationToken cancellationToken)
+    public async Task<ulong> RunAsync(IMatterController connection, Task<ulong> request, CancellationToken cancellationToken)
     {
         try
         {
@@ -148,13 +149,13 @@ internal sealed class MatterCommissioning
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _canceled.Track(request);
+            _canceled.Track(connection, request);
             throw;
         }
         catch (MatterException exception)
         {
             var message = LogFailure(exception);
-            var isPreviousRunning = _canceled.IsAnyRunning && !IsDefinitiveAnswer(exception);
+            var isPreviousRunning = _canceled.IsAnyRunning(connection) && !IsDefinitiveAnswer(exception);
             throw new InvalidOperationException(isPreviousRunning ? PreviousCommissioningRunningMessage : message, exception);
         }
     }
