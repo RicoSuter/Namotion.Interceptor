@@ -12,9 +12,8 @@ namespace HomeBlaze.Plugins.StaticAssets;
 public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
 {
     private const string StaticWebAssetsFolder = "staticwebassets";
-    private const string StyleBundleSuffix = ".bundle.scp.css";
 
-    private readonly object _writeLock = new();
+    private readonly Lock _writeLock = new();
 
     // Replaced as a whole under _writeLock, so a reader never sees a directory without its style sheets.
     private volatile State _state = State.Empty;
@@ -57,7 +56,7 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
         }
 
         var styleSheets = Directory
-            .EnumerateFiles(directory, "*" + StyleBundleSuffix, SearchOption.TopDirectoryOnly)
+            .EnumerateFiles(directory, "*.bundle.scp.css", SearchOption.TopDirectoryOnly)
             .Select(file => $"_content/{packageName}/{Path.GetFileName(file)}")
             .Order(StringComparer.Ordinal)
             .ToImmutableArray();
@@ -97,15 +96,9 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
         }
     }
 
-    private sealed class State(ImmutableDictionary<string, string> directories, ImmutableArray<string> styleSheets)
+    private sealed record State(ImmutableDictionary<string, string> Directories, ImmutableArray<string> StyleSheets)
     {
-        public static readonly State Empty = new(
-            ImmutableDictionary.Create<string, string>(StringComparer.OrdinalIgnoreCase),
-            []);
-
-        public ImmutableDictionary<string, string> Directories { get; } = directories;
-
-        public ImmutableArray<string> StyleSheets { get; } = styleSheets;
+        public static readonly State Empty = new(ImmutableDictionary.Create<string, string>(StringComparer.OrdinalIgnoreCase), []);
     }
 
     private sealed class Registration(PluginStaticAssets owner, string packageName, ImmutableArray<string> styleSheets) : IDisposable

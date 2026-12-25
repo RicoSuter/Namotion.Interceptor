@@ -57,20 +57,19 @@ public class FolderFeedPluginLoadingTests : IDisposable
         // Assert
         Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
         var plugin = Assert.Single(result.LoadedPlugins);
-
-        Assert.NotNull(plugin.PackageDirectory);
-        Assert.Contains(
-            Directory.GetFiles(plugin.PackageDirectory),
-            file => string.Equals(Path.GetFileName(file), "MyCompany.SamplePlugin1.HomeBlaze.nuspec", StringComparison.OrdinalIgnoreCase));
+        Assert.True(HoldsNuspec(plugin.PackageDirectory, "MyCompany.SamplePlugin1.HomeBlaze"));
 
         var isolatedDependency = Assert.Single(plugin.Dependencies, dependency => dependency.PackageName == "MyCompany.SamplePlugin1");
         Assert.Equal(NuGetDependencyClassification.Isolated, isolatedDependency.Classification);
-        Assert.NotNull(isolatedDependency.PackageDirectory);
-        Assert.True(Directory.Exists(isolatedDependency.PackageDirectory));
+        Assert.True(HoldsNuspec(isolatedDependency.PackageDirectory, "MyCompany.SamplePlugin1"));
 
-        Assert.All(
-            plugin.Dependencies.Where(dependency => dependency.Classification == NuGetDependencyClassification.Host),
-            dependency => Assert.Null(dependency.PackageDirectory));
+        var hostDependencies = plugin.Dependencies.Where(dependency => dependency.Classification == NuGetDependencyClassification.Host).ToList();
+        Assert.NotEmpty(hostDependencies);
+        Assert.All(hostDependencies, dependency => Assert.Null(dependency.PackageDirectory));
+
+        static bool HoldsNuspec(string? directory, string packageName) =>
+            directory is not null && Directory.EnumerateFiles(directory, "*.nuspec").Any(file =>
+                string.Equals(Path.GetFileName(file), packageName + ".nuspec", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
