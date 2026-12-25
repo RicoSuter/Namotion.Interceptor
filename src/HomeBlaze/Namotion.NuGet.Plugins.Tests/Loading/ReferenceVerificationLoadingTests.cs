@@ -1,11 +1,12 @@
 using System.IO.Compression;
+using System.Runtime.Loader;
 using Namotion.NuGet.Plugins.Configuration;
 using Namotion.NuGet.Plugins.Loading;
 using Xunit;
 
 namespace Namotion.NuGet.Plugins.Tests.Loading;
 
-public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerificationFixture>, IDisposable
+public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerificationFixture>
 {
     private const string ThinPluginName = "VerifierThinPlugin";
 
@@ -20,18 +21,17 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
         """;
 
     private readonly ReferenceVerificationFixture _fixture;
-    private readonly string _directory;
     private readonly string _feedDirectory;
+    private readonly string _cacheDirectory;
 
     public ReferenceVerificationLoadingTests(ReferenceVerificationFixture fixture)
     {
         _fixture = fixture;
-        _directory = Path.Combine(Path.GetTempPath(), "ReferenceVerificationLoadingTests", Guid.NewGuid().ToString("N"));
-        _feedDirectory = Path.Combine(_directory, "feed");
-        Directory.CreateDirectory(_feedDirectory);
+        _feedDirectory = fixture.CreateDirectory();
+        _cacheDirectory = fixture.CreateDirectory();
 
         // Version 2 of the host is a package the plugin depends on, so it only ever loads into the plugin's context.
-        Pack(ReferenceVerificationFixture.HostAssemblyName, "2.0.0", _fixture.GetHostPath(2));
+        Pack(ReferenceVerificationFixture.HostAssemblyName, "2.0.0", _fixture.HostVersion2Path);
         Pack(ReferenceVerificationFixture.PluginAssemblyName, "1.0.0", _fixture.PluginPath,
             (ReferenceVerificationFixture.HostAssemblyName, "2.0.0"));
     }
@@ -54,7 +54,8 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
         Assert.Contains("Removed", failure.Reason);
         Assert.Empty(result.LoadedPlugins);
         Assert.Empty(loader.LoadedPlugins);
-        Assert.Empty(loader.GetTypes(type => type.Namespace == ReferenceVerificationFixture.PluginAssemblyName));
+        Assert.Empty(loader.GetTypes(type => type.Assembly.GetName().Name == ReferenceVerificationFixture.PluginAssemblyName));
+        Assert.DoesNotContain(AssemblyLoadContext.All, context => context.Name == ReferenceVerificationFixture.PluginAssemblyName);
     }
 
     [Fact]
@@ -95,24 +96,12 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
         Assert.Empty(result.LoadedPlugins);
     }
 
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(_directory, recursive: true);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // Best effort: Windows keeps loaded assemblies locked until their context is collected.
-        }
-    }
-
     private NuGetPluginLoaderOptions CreateOptions(bool verifyReferences)
     {
         return new NuGetPluginLoaderOptions
         {
             Feeds = [new NuGetFeed("local", _feedDirectory)],
-            CacheDirectory = Path.Combine(_directory, "cache"),
+            CacheDirectory = _cacheDirectory,
             VerifyReferences = verifyReferences,
         };
     }

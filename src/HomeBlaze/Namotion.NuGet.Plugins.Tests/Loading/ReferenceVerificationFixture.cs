@@ -94,12 +94,14 @@ public sealed class ReferenceVerificationFixture : IDisposable
     {
         _directory = Path.Combine(Path.GetTempPath(), "PluginReferenceVerifierTests", Guid.NewGuid().ToString("N"));
 
-        var coreLibrary = MetadataReference.CreateFromFile(typeof(object).Assembly.Location);
-        var hostVersion1Path = Compile(HostAssemblyName, GetHostDirectory(1), HostVersion1Source, coreLibrary);
-        Compile(HostAssemblyName, GetHostDirectory(2), HostVersion2Source, coreLibrary);
-        PluginPath = Compile(PluginAssemblyName, Path.Combine(_directory, "plugin"), PluginSource,
-            coreLibrary, MetadataReference.CreateFromFile(hostVersion1Path));
+        HostVersion1Path = CompileAssembly(HostAssemblyName, HostVersion1Source);
+        HostVersion2Path = CompileAssembly(HostAssemblyName, HostVersion2Source);
+        PluginPath = CompileAssembly(PluginAssemblyName, PluginSource, HostVersion1Path);
     }
+
+    public string HostVersion1Path { get; }
+
+    public string HostVersion2Path { get; }
 
     /// <summary>
     /// Gets the path of the plugin assembly, compiled against version 1 of the host.
@@ -107,9 +109,9 @@ public sealed class ReferenceVerificationFixture : IDisposable
     public string PluginPath { get; }
 
     /// <summary>
-    /// Gets the path of the given version (1 or 2) of the host assembly.
+    /// Creates a new directory in the fixture's temporary directory, which is deleted with the fixture.
     /// </summary>
-    public string GetHostPath(int version) => Path.Combine(GetHostDirectory(version), HostAssemblyName + ".dll");
+    public string CreateDirectory() => Directory.CreateDirectory(Path.Combine(_directory, Guid.NewGuid().ToString("N"))).FullName;
 
     /// <summary>
     /// Compiles the source into an assembly in a new directory of the fixture, against the core library
@@ -117,21 +119,30 @@ public sealed class ReferenceVerificationFixture : IDisposable
     /// </summary>
     public string CompileAssembly(string assemblyName, string source, params string[] referencePaths)
     {
-        var references = referencePaths
-            .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
-            .Prepend(MetadataReference.CreateFromFile(typeof(object).Assembly.Location))
-            .ToArray();
+        var compilation = CSharpCompilation.Create(
+            assemblyName,
+            [CSharpSyntaxTree.ParseText(source)],
+            referencePaths.Prepend(typeof(object).Assembly.Location).Select(path => MetadataReference.CreateFromFile(path)),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
-        return Compile(assemblyName, Path.Combine(_directory, Guid.NewGuid().ToString("N")), source, references);
+        var path = Path.Combine(CreateDirectory(), assemblyName + ".dll");
+        using var stream = File.Create(path);
+        var result = compilation.Emit(stream);
+        if (!result.Success)
+        {
+            throw new InvalidOperationException(
+                $"Compiling {assemblyName} failed: " + string.Join(Environment.NewLine, result.Diagnostics));
+        }
+
+        return path;
     }
 
     /// <summary>
-    /// Loads the plugin into a new collectible context whose host assembly is the given version,
+    /// Loads the plugin into a new collectible context that binds the host to the given assembly,
     /// runs the action and unloads the context.
     /// </summary>
-    public T RunWithPlugin<T>(int hostVersion, Func<Assembly, T> action)
+    public T RunWithPlugin<T>(string hostPath, Func<Assembly, T> action)
     {
-        var hostPath = GetHostPath(hostVersion);
         var context = new AssemblyLoadContext("ReferenceVerification", isCollectible: true);
 
         // Resolving fires only after the default context failed to find the host, so it never loads there.
@@ -158,30 +169,5 @@ public sealed class ReferenceVerificationFixture : IDisposable
         {
             // Best effort: Windows keeps loaded assemblies locked until their context is collected.
         }
-    }
-
-    private string GetHostDirectory(int version) => Path.Combine(_directory, "host" + version);
-
-    private static string Compile(string assemblyName, string directory, string source, params MetadataReference[] references)
-    {
-        var compilation = CSharpCompilation.Create(
-            assemblyName,
-            [CSharpSyntaxTree.ParseText(source)],
-            references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-
-        Directory.CreateDirectory(directory);
-        var path = Path.Combine(directory, assemblyName + ".dll");
-        using (var stream = File.Create(path))
-        {
-            var result = compilation.Emit(stream);
-            if (!result.Success)
-            {
-                throw new InvalidOperationException(
-                    $"Compiling {assemblyName} failed: " + string.Join(Environment.NewLine, result.Diagnostics));
-            }
-        }
-
-        return path;
     }
 }
