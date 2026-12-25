@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.Matter.Devices.Lights;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;

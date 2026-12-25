@@ -7,6 +7,8 @@ using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Networking;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.Matter.Commissioning;
+using Namotion.Devices.Matter.Runtime;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
 

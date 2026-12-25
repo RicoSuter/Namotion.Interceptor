@@ -3,6 +3,7 @@ using System.Reactive.Subjects;
 using HomeBlaze.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.Matter.Runtime;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
 using Namotion.Matter.Clusters;
