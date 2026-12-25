@@ -135,9 +135,12 @@ The integration is built on three libraries, each documented in its README: [Nam
 
 To move the Matter integration to another host together with its devices, move `data/Matter/Server` with the rest of the data folder. It holds the fabric's keys and the commissioned nodes, so the devices stay commissioned and HomeBlaze finds them again under the same paths.
 
-1. Stop HomeBlaze and the Matter server on the old host: `docker compose --profile matter stop`.
-2. Copy the data folder with `sudo cp -a` or `sudo rsync -a`, which keep the owners: `data/Matter/Server` must stay owned by user 1000.
-3. Start both on the new host, which must be on the same network as the devices, since Matter needs the LAN for mDNS and IPv6 link-local addresses.
+1. Stop HomeBlaze, the Matter server and, if it runs, the Thread border router on the old host: `docker compose --profile matter --profile thread stop`.
+2. Copy the data folder with `sudo cp -a` or `sudo rsync -a`, which keep the owners: `data/Matter/Server` must stay owned by user 1000, and `data/Matter/Thread` by root.
+3. With a Thread border router, move the Thread stick to the new host as well, and set `THREAD_RADIO` and `THREAD_INTERFACE` in its `.env` for that host (see [Start the border router](#start-the-border-router)).
+4. Start everything on the new host, which must be on the same network as the devices, since Matter needs the LAN for mDNS and IPv6 link-local addresses.
+
+`data/Matter/Thread` holds the Thread network's keys and `data/Matter/Server` the dataset HomeBlaze passed on, so with both folders the border router on the new host runs the same Thread network and the Thread devices rejoin it without being added again. Move both folders together: a new host with only `data/Matter/Server` has a border router without a network, and HomeBlaze then refuses to create one while the Matter server knows the old one (see [Troubleshooting](#troubleshooting)). Place the stick within reach of the Thread devices: they extend each other's range, but at least one of them has to reach the stick.
 
 Never run the old and the new host at the same time with the same `data/Matter/Server`: both would open sessions to the devices as the same controller, so each disturbs the subscriptions and commands of the other. Once the new host runs, delete the old copy, because it holds the fabric's keys. With only a few devices, setting up the new host from scratch and [adding the devices again](#adding-a-device-again) is simpler, and the new fabric leaves nothing of the old one behind.
 
