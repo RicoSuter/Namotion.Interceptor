@@ -379,7 +379,12 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
             plugins[loadedPlugin.PackageName] = plugin;
             if (plugin.Status == ServiceStatus.Running)
             {
-                AddStaticAssets(loadedPlugin);
+                var staticAssetsMessage = AddStaticAssets(loadedPlugin);
+                if (staticAssetsMessage is not null)
+                {
+                    plugin.StatusMessage = plugin.StatusMessage is null ? staticAssetsMessage : $"{plugin.StatusMessage} {staticAssetsMessage}";
+                }
+
                 _loadStatusMessages[loadedPlugin.PackageName] = plugin.StatusMessage;
             }
             else
@@ -447,16 +452,18 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
         return loaded;
     }
 
-    private void AddStaticAssets(NuGetPlugin loadedPlugin)
+    private string? AddStaticAssets(NuGetPlugin loadedPlugin)
     {
         try
         {
             _staticAssetHandles.Add(_staticAssets.Add(loadedPlugin));
+            return null;
         }
         catch (InvalidOperationException exception)
         {
             // Another provider serves a package of this name; the plugin still loads without its files.
-            _logger.LogError(exception, "Static files of plugin '{Plugin}' are not served.", loadedPlugin.PackageName);
+            _logger.LogWarning(exception, "Static files of plugin '{Plugin}' are not served by this provider.", loadedPlugin.PackageName);
+            return "Its static files are served by another copy of the package.";
         }
     }
 

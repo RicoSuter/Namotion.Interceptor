@@ -26,6 +26,25 @@ public sealed class PluginCacheMarkerTests : IDisposable
     }
 
     [Fact]
+    public void WhenAnotherProcessedCacheLiesInsideTheFolder_ThenClearIfRequestedKeepsTheMarkerAndTheContent()
+    {
+        // Arrange
+        var plugins = Path.Combine(_root, "Plugins");
+        var innerCache = Path.Combine(plugins, "Cache");
+        Directory.CreateDirectory(Path.Combine(innerCache, "Package.1.0.0"));
+        PluginCacheMarker.ClearIfRequested(innerCache, NullLogger.Instance);
+        PluginCacheMarker.Request(plugins);
+
+        // Act
+        var cleared = PluginCacheMarker.ClearIfRequested(plugins, NullLogger.Instance);
+
+        // Assert
+        Assert.False(cleared);
+        Assert.True(Directory.Exists(Path.Combine(innerCache, "Package.1.0.0")));
+        Assert.True(File.Exists(Path.Combine(plugins, PluginCacheMarker.FileName)));
+    }
+
+    [Fact]
     public void WhenNoMarkerExists_ThenClearIfRequestedKeepsTheCache()
     {
         // Arrange

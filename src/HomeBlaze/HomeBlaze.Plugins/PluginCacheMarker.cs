@@ -47,6 +47,16 @@ internal static class PluginCacheMarker
                 return false;
             }
 
+            var nestedDirectory = ProcessedCacheDirectories.FirstOrDefault(other => other != fullPath && IsNested(fullPath, other));
+            if (nestedDirectory is not null)
+            {
+                // The other folder's plugins may be in use, and a clear would delete their packages.
+                logger.LogWarning(
+                    "The plugin cache '{CacheDirectory}' was not cleared because it contains or lies inside the plugin cache '{OtherDirectory}' of another provider. The request stays.",
+                    fullPath, nestedDirectory);
+                return false;
+            }
+
             try
             {
                 // The move first, so a failure never leaves a half deleted package that the loader would use.
@@ -88,6 +98,14 @@ internal static class PluginCacheMarker
                     $"The plugin cache folder must not be a feed folder or contain one: '{cacheDirectory}' and '{feedDirectory}'.");
             }
         }
+    }
+
+    private static bool IsNested(string first, string second)
+    {
+        var firstWithSeparator = WithTrailingSeparator(first);
+        var secondWithSeparator = WithTrailingSeparator(second);
+        return firstWithSeparator.StartsWith(secondWithSeparator, PathComparison)
+            || secondWithSeparator.StartsWith(firstWithSeparator, PathComparison);
     }
 
     private static string WithTrailingSeparator(string path)
