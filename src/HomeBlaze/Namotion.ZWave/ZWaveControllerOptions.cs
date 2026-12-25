@@ -110,7 +110,7 @@ public sealed record ZWaveControllerOptions
     /// lists SerialApiSetup and <see cref="StopNetworkManagementOnConnect"/> is set, routes and neighbors are read from the
     /// controller's memory, and transmissions and received commands are counted per node. Nothing is sent to the nodes for
     /// it. Without <see cref="StopNetworkManagementOnConnect"/>, enabling the transmit reports would change what the
-    /// controller does, so there are no signal strength and no route of each transmission then.
+    /// controller does, so there is no signal strength and no route of each transmission then.
     /// </summary>
     public bool ReadLinkDiagnostics { get; init; }
 

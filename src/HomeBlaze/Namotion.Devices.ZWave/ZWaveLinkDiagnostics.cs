@@ -26,6 +26,9 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
     private long _receiveErrorBase;
     private ZWaveLinkStatistics _last;
 
+    // Whether the current connection had a route; until then the route of the previous connection is kept.
+    private bool _hasRoute;
+
     internal ZWaveLinkDiagnostics(ZWaveHub hub)
     {
         _hub = hub;
@@ -145,6 +148,7 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
         _receivedBase += _last.ReceivedCount;
         _receiveErrorBase += _last.ReceiveErrorCount;
         _last = default;
+        _hasRoute = false;
         Apply(statistics);
     }
 
@@ -162,13 +166,15 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
         LastTransmitStatus = statistics.LastTransmitStatus;
 
         // Until a new connection knows a value, the previous one is kept, so that a reconnect does not blank the route or
-        // write a null row to its history. Within a connection, only the route goes back to null, when a read finds none.
+        // write a null row to its history; a route read that times out or is not supported leaves it unknown. Within a
+        // connection, only the route goes back to null, when a read finds none after it had one.
         if (statistics.SignalStrength is { } signalStrength)
         {
             Rssi = signalStrength;
         }
 
-        if (statistics.Route is not null || statistics.LastReadTime is not null)
+        _hasRoute |= statistics.Route is not null;
+        if (_hasRoute)
         {
             ApplyRoute(statistics.Route);
         }

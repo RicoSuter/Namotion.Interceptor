@@ -124,7 +124,7 @@ public class ZWaveLinkDiagnosticsTests
     }
 
     [Fact]
-    public async Task WhenTheStickDoesNotAnswerTheRouteReadAfterAReconnectYet_ThenTheRouteKeepsItsPreviousText()
+    public async Task WhenTheStickDoesNotAnswerTheRouteReadAfterAReconnect_ThenTheRouteKeepsItsPreviousText()
     {
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(3), SimulatedNodes.BinarySwitch(20));
@@ -150,12 +150,21 @@ public class ZWaveLinkDiagnosticsTests
         simulator.PriorityRouteAnswer = SimulatedAnswer.Silent;
         var routeReadsBefore = CountRouteReads(simulator);
 
+        var readTimeBefore = link.LastReadTime;
+
         // Act
         await hub.ReconnectAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
-        await AsyncTestHelpers.WaitUntilAsync(() => simulator.CountConnects() == 2 && hub.IsConnected && CountRouteReads(simulator) > routeReadsBefore);
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            simulator.CountConnects() == 2 && hub.IsConnected && CountRouteReads(simulator) > routeReadsBefore &&
+            simulator.Time.CountActiveTimers(SerialApiDriver.DiagnosticResponseTimeout) > 0);
+        var routeWhileUnanswered = link.Route;
+        // The route read times out, so the new connection reads only the neighbors, which sets the read time.
+        simulator.Time.Advance(SerialApiDriver.DiagnosticResponseTimeout);
+        await AsyncTestHelpers.WaitUntilAsync(() => link.LastReadTime > readTimeBefore, () => $"{link.LastReadTime}");
 
         // Assert
         Assert.Same(link, device.Link);
+        Assert.Equal(route, routeWhileUnanswered);
         Assert.Equal(route, link.Route);
         Assert.Equal(neighbors, link.Neighbors);
         Assert.Equal([3], Assert.IsType<int[]>(link.RepeaterNodeIds));
@@ -200,7 +209,7 @@ public class ZWaveLinkDiagnosticsTests
     }
 
     [Fact]
-    public void WhenANewConnectionReadsThatTheStickKnowsNoRoute_ThenThePreviousRouteIsReplaced()
+    public void WhenANewConnectionReadsNoRouteBeforeItHadOne_ThenThePreviousRouteIsKept()
     {
         // Arrange
         var link = CreateLink();
@@ -208,7 +217,23 @@ public class ZWaveLinkDiagnosticsTests
         link.Bind(CreateStatistics(route: new ZWaveRoute(ZWaveRouteKind.LastWorking, [3], ZWaveRouteSpeed.Speed40K), lastReadTime: readTime));
 
         // Act
-        link.Bind(CreateStatistics(lastReadTime: readTime.AddHours(1)));
+        link.Bind(CreateStatistics(neighbors: [3], lastReadTime: readTime.AddHours(1)));
+
+        // Assert
+        Assert.Equal([3], Assert.IsType<int[]>(link.RepeaterNodeIds));
+        Assert.Equal("40 kbit/s", link.RouteSpeed);
+    }
+
+    [Fact]
+    public void WhenAConnectionThatHadARouteReadsNone_ThenTheRouteIsCleared()
+    {
+        // Arrange
+        var link = CreateLink();
+        var readTime = new DateTimeOffset(2026, 12, 25, 10, 0, 0, TimeSpan.Zero);
+        link.Bind(CreateStatistics(route: new ZWaveRoute(ZWaveRouteKind.LastWorking, [3], ZWaveRouteSpeed.Speed40K), lastReadTime: readTime));
+
+        // Act
+        link.Apply(CreateStatistics(lastReadTime: readTime.AddHours(1)));
 
         // Assert
         Assert.Null(link.RepeaterNodeIds);
