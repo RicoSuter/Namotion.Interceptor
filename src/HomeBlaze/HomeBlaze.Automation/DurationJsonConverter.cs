@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using HomeBlaze.Components.Abstractions.Expressions;
 using HomeBlaze.Services;
 
 namespace HomeBlaze.Automation;
@@ -34,7 +35,7 @@ internal sealed class DurationJsonConverter : JsonConverter<TimeSpan?>
     {
         if (value is { } duration)
         {
-            writer.WriteStringValue(AutomationDuration.Format(duration));
+            writer.WriteStringValue(DurationFormat.Format(duration));
         }
         else
         {

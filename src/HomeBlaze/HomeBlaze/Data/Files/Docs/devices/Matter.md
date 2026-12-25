@@ -72,7 +72,7 @@ The panel and the operation report a failure in plain words, such as "The pairin
 
 ### Wi-Fi and Thread credentials
 
-A Wi-Fi or Thread device added over Bluetooth gets the network to join from the Matter server: a Wi-Fi device the Wi-Fi network name (SSID) and password, a Thread device the Thread network's active operational dataset. Set them in the **Wi-Fi and Thread** section of the Matter page before you add such a device. The dataset is the hex text a Thread border router exports, for example `ot-ctl dataset active -x` on an OpenThread Border Router; spaces and line breaks are removed. The password and the dataset are hidden as you type them, and the eye button shows them. The values go to the server, which stores them; HomeBlaze stores neither, and the page header shows only whether each is set.
+A Wi-Fi or Thread device added over Bluetooth gets the network to join from the Matter server: a Wi-Fi device the Wi-Fi network name (SSID) and password, a Thread device the Thread network's active operational dataset. Set them in the **Wi-Fi and Thread** section of the Matter page before you add such a device. The dataset is the hex text a Thread border router exports, for example `ot-ctl dataset active -x` on an OpenThread Border Router; spaces and line breaks are removed. The password and the dataset are hidden as you type them. The values go to the server, which stores them; HomeBlaze stores neither, and the page header shows only whether each is set.
 
 ### Philips Hue Bridge
 

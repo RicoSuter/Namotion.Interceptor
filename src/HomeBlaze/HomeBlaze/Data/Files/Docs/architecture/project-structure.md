@@ -130,8 +130,9 @@ Storage.Abs.   Components.Abs.   Abstractions
 - `SubjectComponentType` - Component type enum (Page, Edit, Widget)
 - Navigation types (`NavigationLocation`, `AppBarAlignment`)
 - `BrowserUrls` - The URLs of the subject browser (`HomeBlaze.Components.Abstractions.Navigation`)
+- `DurationFormat` - Writes durations as automation expressions read them, such as `1h30m` (`HomeBlaze.Components.Abstractions.Expressions`)
 
-**Dependencies**: `Namotion.Interceptor`
+**Dependencies**: `Namotion.Interceptor`, `Namotion.Interceptor.Tracking`, `HomeBlaze.Abstractions`
 
 **Use when**: Building UI components for subjects.
 
