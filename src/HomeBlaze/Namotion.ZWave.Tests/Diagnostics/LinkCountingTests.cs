@@ -314,8 +314,9 @@ public class LinkCountingTests
     public async Task WhenASupervisionAnswerFailsAllAttempts_ThenEachAttemptIsATransmitFailureAndNoCommandFailureIsCounted()
     {
         // Arrange
+        var logger = new RecordingLogger();
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
-        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
         simulator.Nodes[20].MissedAcknowledgements = 3;
         var node = controller.Nodes[20];
 
@@ -323,9 +324,13 @@ public class LinkCountingTests
         simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On }, supervisionSessionId: 5);
 
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => node.LinkStatistics is { TransmitFailureCount: 3 }, () => $"{node.LinkStatistics}");
+        // The failure is logged after the last count was posted to the dispatch loop, so every count is applied once a work
+        // item queued afterwards ran.
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message.Contains("Supervision Report of session 5", StringComparison.Ordinal)));
+        await controller.Network.InvokeAsync(static () => { }).WaitAsync(TestTimeouts.Default);
         Assert.Equal(3, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.SendData));
         var statistics = node.LinkStatistics!.Value;
+        Assert.Equal(3, statistics.TransmitFailureCount);
         Assert.Equal(0, statistics.TransmitCount);
         Assert.Equal(0, statistics.CommandFailureCount);
         Assert.Equal(ZWaveTransmitStatus.NoAck, statistics.LastTransmitStatus);
