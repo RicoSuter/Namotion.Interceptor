@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The BasicInformation cluster (0x0028).</summary>
@@ -94,7 +96,7 @@ public static class BasicInformation
 
         public ushort? SubscribePathsSupported { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CapabilityMinimaStruct Read(MatterValue value) => new()
         {
             CaseSessionsPerFabric = MatterFields.Required(value, 0, "caseSessionsPerFabric").GetUInt16(),
@@ -167,7 +169,7 @@ public static class BasicInformation
 
         public required ColorEnum? PrimaryColor { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ProductAppearanceStruct Read(MatterValue value) => new()
         {
             Finish = (ProductFinishEnum)MatterFields.Required(value, 0, "finish").GetInt32(),
@@ -207,7 +209,7 @@ public static class BasicInformation
     {
         public required uint SoftwareVersion { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static StartUpEvent Read(MatterValue value) => new()
         {
             SoftwareVersion = MatterFields.Required(value, 0, "softwareVersion").GetUInt32(),
@@ -219,7 +221,7 @@ public static class BasicInformation
     {
         public required byte FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LeaveEvent Read(MatterValue value) => new()
         {
             FabricIndex = MatterFields.Required(value, 0, "fabricIndex").GetByte(),
@@ -231,7 +233,7 @@ public static class BasicInformation
     {
         public required bool ReachableNewValue { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ReachableChangedEvent Read(MatterValue value) => new()
         {
             ReachableNewValue = MatterFields.Required(value, 0, "reachableNewValue").GetBoolean(),

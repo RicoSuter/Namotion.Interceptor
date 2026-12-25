@@ -4,7 +4,9 @@ using Microsoft.Extensions.Logging;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Matter;
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Events;
 using Namotion.Matter.Server;
+using Namotion.Matter.Values;
 
 namespace Namotion.Devices.Matter;
 

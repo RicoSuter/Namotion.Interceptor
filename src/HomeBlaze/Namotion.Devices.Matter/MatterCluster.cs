@@ -6,6 +6,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 
 namespace Namotion.Devices.Matter;
 

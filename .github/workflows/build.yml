@@ -514,7 +514,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: src/HomeBlaze/Namotion.Matter.Tests/Integration/node/package-lock.json
+          cache-dependency-path: src/HomeBlaze/Namotion.Matter.Testing/Integration/node/package-lock.json
 
       - name: Build
         run: |

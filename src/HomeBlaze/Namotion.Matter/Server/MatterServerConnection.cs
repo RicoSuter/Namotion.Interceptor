@@ -1,6 +1,8 @@
 using System.Net.WebSockets;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Namotion.Matter.Events;
+using Namotion.Matter.Server.Protocol;
 
 namespace Namotion.Matter.Server;
 
@@ -11,6 +13,7 @@ namespace Namotion.Matter.Server;
 internal sealed class MatterServerConnection : IAsyncDisposable
 {
     private readonly TimeSpan _requestTimeout;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger? _logger;
     private readonly MatterServerPendingRequests _pendingRequests = new();
     private readonly Lock _disposeLock = new();
@@ -23,7 +26,7 @@ internal sealed class MatterServerConnection : IAsyncDisposable
 
     // Received from only by the receive loop; disposed in DisposeAsync after the loop ended.
     private readonly MatterServerSocket _socket;
-    private Action<MatterControllerEvent> _handleEvent = static _ => { };
+    private MatterServerMessageHandler? _messageHandler;
     private Action<Exception> _handleConnectionLost = static _ => { };
     private Task _receiveLoop = Task.CompletedTask;
 
@@ -36,11 +39,15 @@ internal sealed class MatterServerConnection : IAsyncDisposable
     // 1 while a send runs, so a send timer that fires once the send completed does nothing.
     private int _sendInProgress;
 
-    private MatterServerConnection(MatterServerSocket socket, MatterServerInfo serverInfo, TimeSpan requestTimeout, ILogger? logger)
+    // 1 once start_listening was sent.
+    private int _listening;
+
+    private MatterServerConnection(MatterServerSocket socket, MatterServerInfo serverInfo, MatterServerOptions options, ILogger? logger)
     {
         _socket = socket;
         ServerInfo = serverInfo;
-        _requestTimeout = requestTimeout;
+        _requestTimeout = options.RequestTimeout;
+        _timeProvider = options.TimeProvider;
         _logger = logger;
     }
 
@@ -48,23 +55,23 @@ internal sealed class MatterServerConnection : IAsyncDisposable
     /// Opens the WebSocket and receives the information the server sends first, both within
     /// <see cref="MatterServerOptions.ConnectTimeout"/>; the options are validated by the caller.
     /// </summary>
-    /// <exception cref="ArgumentException">The URL scheme is not supported.</exception>
+    /// <exception cref="ArgumentException">The URL is not supported, see <see cref="MatterServerController.ConnectAsync"/>.</exception>
     /// <exception cref="WebSocketException">The server refused the connection or closed it before sending its information.</exception>
-    /// <exception cref="MatterException">The information could not be read.</exception>
+    /// <exception cref="MatterException">The information could not be read, is not a text message or exceeds the maximum message size.</exception>
     /// <exception cref="TimeoutException">Connecting took longer than the connect timeout.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled connecting.</exception>
     public static async Task<MatterServerConnection> ConnectAsync(
         Uri serverUrl, MatterServerOptions options, ILogger? logger, CancellationToken cancellationToken)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(options.ConnectTimeout);
+        using var timeout = new CancellationTokenSource(options.ConnectTimeout, options.TimeProvider);
+        using var connectCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
         try
         {
-            var socket = await MatterServerSocket.ConnectAsync(serverUrl, options, timeout.Token).ConfigureAwait(false);
+            var socket = await MatterServerSocket.ConnectAsync(serverUrl, options, connectCancellation.Token).ConfigureAwait(false);
             try
             {
-                var message = await socket.ReceiveAsync(timeout.Token).ConfigureAwait(false)
-                    ?? throw new WebSocketException("The Matter server closed the connection before sending its information.");
-                return new MatterServerConnection(socket, MatterServerResults.ReadServerInfo(message), options.RequestTimeout, logger);
+                var serverInfo = await MatterServerMessages.ReceiveServerInfoAsync(socket, connectCancellation.Token).ConfigureAwait(false);
+                return new MatterServerConnection(socket, serverInfo, options, logger);
             }
             catch
             {
@@ -73,9 +80,14 @@ internal sealed class MatterServerConnection : IAsyncDisposable
                 throw;
             }
         }
-        catch (Exception exception) when (exception is OperationCanceledException or WebSocketException &&
-                                          timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (exception is OperationCanceledException or WebSocketException && connectCancellation.IsCancellationRequested)
         {
+            // Canceling ends the connect or receive as a cancellation or an aborted socket; the caller sees its own token.
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw new OperationCanceledException("Connecting to the Matter server was canceled.", exception, cancellationToken);
+            }
+
             throw new TimeoutException($"The Matter server did not accept the connection and send its information within {options.ConnectTimeout}.", exception);
         }
     }
@@ -88,33 +100,39 @@ internal sealed class MatterServerConnection : IAsyncDisposable
     /// <param name="handleConnectionLost">Called once with the error when the connection is lost, not when it is disposed.</param>
     public void StartReceiving(Action<MatterControllerEvent> handleEvent, Action<Exception> handleConnectionLost)
     {
-        _handleEvent = handleEvent;
+        _messageHandler = new MatterServerMessageHandler(_pendingRequests, handleEvent, _logger);
         _handleConnectionLost = handleConnectionLost;
         _receiveLoop = Task.Run(RunReceiveLoopAsync, CancellationToken.None);
     }
 
-    /// <summary>Sends a request and returns its cloned <c>result</c>, or the default element when it has none or <paramref name="handleResult"/> takes it.</summary>
+    /// <summary>Sends a request and returns its result.</summary>
     /// <param name="command">The command.</param>
     /// <param name="writeArguments">Writes the properties of <c>args</c>, or null for a request without arguments.</param>
+    /// <param name="readResult">
+    /// Reads the <c>result</c> on the receive loop, or the default element when the answer has none. The element is
+    /// only valid during the call, so the delegate clones what it keeps. A read failure fails the request with
+    /// <see cref="MatterException"/>.
+    /// </param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <param name="withoutTimeout">Whether to wait for the answer without the request timeout, which only commissioning does.</param>
-    /// <param name="handleResult">Called on the receive loop with the result before the request completes, see <see cref="MatterServerPendingRequests.Add"/>.</param>
-    public async Task<JsonElement> SendRequestAsync(
-        string command, Action<Utf8JsonWriter>? writeArguments, CancellationToken cancellationToken, bool withoutTimeout = false,
-        Action<JsonElement>? handleResult = null)
+    public async Task<T> SendRequestAsync<T>(
+        string command,
+        Action<Utf8JsonWriter>? writeArguments,
+        Func<JsonElement, T> readResult,
+        CancellationToken cancellationToken,
+        bool withoutTimeout = false)
     {
-        var answer = _pendingRequests.Add(out var messageId, handleResult);
+        var answer = _pendingRequests.Add(command, readResult, out var messageId);
         try
         {
             // Closing sets its state before it fails the pending requests, so a request registered after that fails here.
             ThrowIfClosed();
-            var message = MatterServerJson.WriteRequest(messageId, command, writeArguments);
-            using var waitCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _disposeCancellation.Token);
-            if (!withoutTimeout)
-            {
-                waitCancellation.CancelAfter(_requestTimeout);
-            }
+            var message = MatterServerMessages.WriteRequest(messageId, command, writeArguments);
+            using var waitCancellation = withoutTimeout ? new CancellationTokenSource() : new CancellationTokenSource(_requestTimeout, _timeProvider);
 
+            // Disposed before the source, which waits for a running callback.
+            using var callerRegistration = cancellationToken.UnsafeRegister(CancelSource, waitCancellation);
+            using var disposeRegistration = _disposeCancellation.Token.UnsafeRegister(CancelSource, waitCancellation);
             try
             {
                 await SendAsync(command, message, waitCancellation.Token).ConfigureAwait(false);
@@ -131,13 +149,37 @@ internal sealed class MatterServerConnection : IAsyncDisposable
             }
             catch (OperationCanceledException exception) when (exception.CancellationToken != cancellationToken)
             {
-                // The wait observed the linked token; the caller sees its own.
+                // The wait observed the request's own token; the caller sees its own.
                 throw new OperationCanceledException(exception.Message, exception, cancellationToken);
             }
         }
         finally
         {
             _pendingRequests.Remove(messageId, answer);
+        }
+    }
+
+    /// <summary>
+    /// Sends <c>start_listening</c>, once per connection. A request that fails closes the connection: the server may
+    /// still send the snapshot and then events, which must not be applied without it.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The request was already sent on this connection.</exception>
+    public async Task<T> StartListeningAsync<T>(Func<JsonElement, T> readNodes, CancellationToken cancellationToken)
+    {
+        if (Interlocked.Exchange(ref _listening, 1) != 0)
+        {
+            throw new InvalidOperationException("StartListeningAsync was already called on this connection. Connect again for a new snapshot.");
+        }
+
+        try
+        {
+            return await SendRequestAsync("start_listening", null, readNodes, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not ObjectDisposedException)
+        {
+            // Without effect when the connection already failed, for example with a send timeout.
+            FailConnection(new WebSocketException("StartListeningAsync failed, so the connection was closed.", exception));
+            throw;
         }
     }
 
@@ -170,7 +212,7 @@ internal sealed class MatterServerConnection : IAsyncDisposable
 
             // Canceling a WebSocket send aborts the connection, so the caller's token never reaches the send. A send
             // that times out fails the connection first, so the timeout and not the aborted socket is its error.
-            using var sendTimeout = new CancellationTokenSource(_requestTimeout);
+            using var sendTimeout = new CancellationTokenSource(_requestTimeout, _timeProvider);
             Interlocked.Exchange(ref _sendInProgress, 1);
 
             // Disposing the registration before the lock is released waits for a running timeout callback.
@@ -217,7 +259,7 @@ internal sealed class MatterServerConnection : IAsyncDisposable
                     break;
                 }
 
-                if (!HandleMessage(received))
+                if (!_messageHandler!.Handle(received))
                 {
                     error = new WebSocketException("The Matter server shut down.");
                     break;
@@ -245,58 +287,6 @@ internal sealed class MatterServerConnection : IAsyncDisposable
         _handleConnectionLost(connectionError);
     }
 
-    /// <summary>Handles one message; returns false when the server announced its shutdown.</summary>
-    private bool HandleMessage(ReadOnlyMemory<byte> message)
-    {
-        try
-        {
-            // The document references the socket's buffer, which the next receive overwrites: everything kept is cloned.
-            using var document = JsonDocument.Parse(message);
-            var root = document.RootElement;
-            if (root.TryGetProperty("message_id", out var messageId))
-            {
-                if (!_pendingRequests.TryComplete(messageId, root))
-                {
-                    _logger?.LogDebug("Ignored a Matter server response that nothing waits for.");
-                }
-            }
-            else if (root.TryGetProperty("event", out var eventName))
-            {
-                return HandleEvent(eventName, root);
-            }
-            else
-            {
-                _logger?.LogDebug("Ignored a Matter server message that is neither a response nor an event.");
-            }
-        }
-        catch (Exception exception) when (MatterServerResults.IsReadFailure(exception))
-        {
-            _logger?.LogWarning(exception, "Ignored a Matter server message that could not be read.");
-        }
-
-        return true;
-    }
-
-    /// <summary>Handles an event message; returns false when the server announced its shutdown.</summary>
-    private bool HandleEvent(JsonElement eventName, JsonElement root)
-    {
-        if (eventName.ValueEquals("server_shutdown"u8))
-        {
-            return false;
-        }
-
-        if (MatterServerEvents.ReadEvent(eventName, root.GetProperty("data")) is { } controllerEvent)
-        {
-            _handleEvent(controllerEvent);
-        }
-        else if (_logger?.IsEnabled(LogLevel.Debug) == true)
-        {
-            _logger.LogDebug("Ignored the Matter server event {EventName}.", eventName.GetString());
-        }
-
-        return true;
-    }
-
     /// <summary>Fails the connection unless the send completed meanwhile or the connection is being disposed.</summary>
     private void FailSendTimedOut()
     {
@@ -316,6 +306,8 @@ internal sealed class MatterServerConnection : IAsyncDisposable
             _pendingRequests.FailAll(exception);
         }
     }
+
+    private static void CancelSource(object? source) => ((CancellationTokenSource)source!).Cancel();
 
     private void ThrowIfClosed()
     {

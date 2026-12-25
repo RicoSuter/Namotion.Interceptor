@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The PowerSourceConfiguration cluster (0x002E).</summary>

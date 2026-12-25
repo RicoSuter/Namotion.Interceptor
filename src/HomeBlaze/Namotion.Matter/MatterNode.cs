@@ -1,3 +1,5 @@
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter;
 
 /// <summary>A commissioned node with all attribute values the controller holds for it.</summary>

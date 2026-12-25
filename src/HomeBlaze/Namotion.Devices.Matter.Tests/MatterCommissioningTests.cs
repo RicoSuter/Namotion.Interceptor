@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using Namotion.Matter;
-using Namotion.Matter.Tests.Server;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests;
 

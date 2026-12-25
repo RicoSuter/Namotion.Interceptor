@@ -1,6 +1,10 @@
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Events;
 using Namotion.Matter.Server;
+using Namotion.Matter.Server.Protocol;
+using Namotion.Matter.Testing;
+using Namotion.Matter.Values;
 
 namespace Namotion.Matter.Tests.Integration;
 
@@ -10,6 +14,8 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
 {
     private static readonly AttributePath LightOnOff = new(1, 6, 0);
     private static readonly AttributePath LightOnTime = new(1, 6, 0x4001);
+    private static readonly AttributePath AccessControlList = new(0, 31, 0);
+    private const ulong AddedSubject = 0x1234;
 
     [Fact]
     public async Task WhenConnectingOverUnixSocket_ThenServerInfoIsReceived()
@@ -18,7 +24,7 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
         await using var controller = await MatterServerController.ConnectAsync(fixture.UnixUrl);
 
         // Assert
-        Assert.True(controller.ServerInfo.SchemaVersion >= MatterServerResults.MinimumServerSchemaVersion);
+        Assert.True(controller.ServerInfo.SchemaVersion >= MatterServerMessages.MinimumServerSchemaVersion);
     }
 
     [Theory]
@@ -96,6 +102,36 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
 
         // Assert
         Assert.Null(writeError);
+
+        // Act: write a struct attribute, whose fields are keyed by tag: the access control list with one more entry. The
+        // entries read back carry the controller's own fabric index; the added one leaves it to the server.
+        var accessControlList = node.Attributes.TryGetValue(AccessControlList, out var currentList)
+            ? currentList
+            : await WaitForAttributeAsync(controller, node.NodeId, AccessControlList, _ => true);
+        var entries = accessControlList.GetList(AccessControl.AccessControlEntryStruct.Read);
+        var addedEntry = new AccessControl.AccessControlEntryStruct
+        {
+            Privilege = AccessControl.AccessControlEntryPrivilegeEnum.View,
+            AuthMode = AccessControl.AccessControlEntryAuthModeEnum.Case,
+            Subjects = [AddedSubject],
+            Targets = null
+        };
+        await controller.WriteAttributeAsync(node.NodeId, AccessControlList, MatterPayload.Create(writer =>
+        {
+            writer.WriteStartList();
+            foreach (var entry in entries.Append(addedEntry))
+            {
+                entry.Write(writer);
+            }
+
+            writer.WriteEndList();
+        }));
+
+        // Assert
+        var updatedList = await WaitForAttributeAsync(controller, node.NodeId, AccessControlList,
+            value => value.GetList(AccessControl.AccessControlEntryStruct.Read).Count == entries.Count + 1);
+        Assert.Contains(updatedList.GetList(AccessControl.AccessControlEntryStruct.Read), entry =>
+            entry is { Privilege: AccessControl.AccessControlEntryPrivilegeEnum.View, Subjects: [AddedSubject], FabricIndex: not null });
 
         // Act: remove
         await controller.RemoveNodeAsync(node.NodeId);

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using HomeBlaze.Abstractions.Inputs;
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests;
 

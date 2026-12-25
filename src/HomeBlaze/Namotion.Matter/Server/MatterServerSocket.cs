@@ -32,7 +32,10 @@ internal sealed class MatterServerSocket : IDisposable
         _maxMessageSize = maxMessageSize;
     }
 
-    /// <exception cref="ArgumentException">The URL scheme is not supported, or a <c>unix</c> URL does not name an absolute socket path.</exception>
+    /// <exception cref="ArgumentException">
+    /// The URL scheme is not supported, a <c>unix</c> URL does not name an absolute socket path, or a <c>unix</c> URL is
+    /// used on Windows.
+    /// </exception>
     public static async Task<MatterServerSocket> ConnectAsync(Uri serverUrl, MatterServerOptions options, CancellationToken cancellationToken)
     {
         var socket = new ClientWebSocket();
@@ -48,6 +51,11 @@ internal sealed class MatterServerSocket : IDisposable
                     break;
 
                 case "unix":
+                    if (OperatingSystem.IsWindows())
+                    {
+                        throw new ArgumentException($"The Matter server URL '{serverUrl}' names a Unix socket, which is not supported on Windows, where matterjs-server does not run. Connect with ws://host:5580/ws instead.", nameof(serverUrl));
+                    }
+
                     if (!MatterSocketUrl.TryGetPath(serverUrl, out var socketPath))
                     {
                         throw new ArgumentException($"The Matter server URL '{serverUrl}' must name the socket by its absolute path, unix:///path/to/socket.", nameof(serverUrl));
@@ -75,7 +83,7 @@ internal sealed class MatterServerSocket : IDisposable
     /// Receives the next message, valid until the next receive or <see cref="Dispose"/>; returns null when the server
     /// closed the connection. Canceling a receive aborts the connection.
     /// </summary>
-    /// <exception cref="InvalidDataException">The message exceeds the maximum size.</exception>
+    /// <exception cref="InvalidDataException">The message is not a text message, or exceeds the maximum size.</exception>
     public async ValueTask<ReadOnlyMemory<byte>?> ReceiveAsync(CancellationToken cancellationToken)
     {
         if (_buffer.Length > RetainedBufferSize)
@@ -97,6 +105,11 @@ internal sealed class MatterServerSocket : IDisposable
             if (result.MessageType == WebSocketMessageType.Close)
             {
                 return null;
+            }
+
+            if (result.MessageType != WebSocketMessageType.Text)
+            {
+                throw new InvalidDataException("The Matter server sent a binary message; its API only sends text messages.");
             }
 
             length += result.Count;

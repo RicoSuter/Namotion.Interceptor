@@ -31,8 +31,8 @@ internal static class MatterServerUrl
     }
 
     /// <summary>
-    /// Gets whether a URL names a Unix domain socket by its absolute path, <c>unix:///path/to/socket</c> or
-    /// <c>unix:///C:/path/to/socket</c>, by the rule of <see cref="MatterSocketUrl.TryGetPath"/>.
+    /// Gets whether a URL names a Unix domain socket by its absolute Unix path, <c>unix:///path/to/socket</c>, by the
+    /// rule of <see cref="MatterSocketUrl.TryGetPath"/>.
     /// </summary>
     public static bool IsSocket(Uri url) => MatterSocketUrl.TryGetPath(url, out _);
 }

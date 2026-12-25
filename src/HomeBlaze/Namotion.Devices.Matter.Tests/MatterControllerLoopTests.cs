@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Testing;
-using Namotion.Matter.Tests.Server;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests;
 

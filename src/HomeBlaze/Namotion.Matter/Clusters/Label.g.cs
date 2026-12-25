@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The types of the Label that several clusters share.</summary>
@@ -14,7 +16,7 @@ public static class Label
 
         public required string Value { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LabelStruct Read(MatterValue value) => new()
         {
             Label = MatterFields.Required(value, 0, "label").GetString(),

@@ -1,6 +1,7 @@
 using System.Reflection;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests;
 

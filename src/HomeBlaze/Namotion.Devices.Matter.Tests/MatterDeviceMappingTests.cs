@@ -5,6 +5,7 @@ using Namotion.Devices.Matter.Clusters;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Tracking;
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests;
 

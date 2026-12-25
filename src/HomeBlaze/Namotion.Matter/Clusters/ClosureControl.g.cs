@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The ClosureControl cluster (0x0104).</summary>
@@ -41,7 +43,7 @@ public static class ClosureControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>elapsed-s, nullable.</summary>
+        /// <summary>uint32 seconds, nullable.</summary>
         public const uint CountdownTime = 0x0000;
         /// <summary>MainStateEnum.</summary>
         public const uint MainState = 0x0001;
@@ -127,21 +129,21 @@ public static class ClosureControl
 
     public sealed class OverallCurrentStateStruct : IMatterPayload
     {
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public CurrentPositionEnum? Position { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
+        public Optional<CurrentPositionEnum?> Position { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public bool? Latch { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
+        public Optional<bool?> Latch { get; init; }
 
         public Globals.ThreeLevelAutoEnum? Speed { get; init; }
 
         public required bool? SecureState { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OverallCurrentStateStruct Read(MatterValue value) => new()
         {
-            Position = MatterFields.Optional(value, 0, "position") is { IsNull: false } field0 ? (CurrentPositionEnum)field0.GetInt32() : null,
-            Latch = MatterFields.Optional(value, 1, "latch") is { IsNull: false } field1 ? field1.GetBoolean() : null,
+            Position = value.TryGetField(0, "position", out var field0) ? new Optional<CurrentPositionEnum?>(field0.IsNull ? null : (CurrentPositionEnum)field0.GetInt32()) : default,
+            Latch = value.TryGetField(1, "latch", out var field1) ? new Optional<bool?>(field1.IsNull ? null : field1.GetBoolean()) : default,
             Speed = MatterFields.Optional(value, 2, "speed") is { IsNull: false } field2 ? (Globals.ThreeLevelAutoEnum)field2.GetInt32() : null,
             SecureState = MatterFields.Optional(value, 3, "secureState") is { IsNull: false } field3 ? field3.GetBoolean() : null,
         };
@@ -149,15 +151,29 @@ public static class ClosureControl
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
-            if (Position is { } field0)
+            if (Position.IsPresent)
             {
                 writer.WriteFieldName(0, "position");
-                writer.WriteUInt64((ulong)field0);
+                if (Position.Value is { } field0)
+                {
+                    writer.WriteUInt64((ulong)field0);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (Latch is { } field1)
+            if (Latch.IsPresent)
             {
                 writer.WriteFieldName(1, "latch");
-                writer.WriteBoolean(field1);
+                if (Latch.Value is { } field1)
+                {
+                    writer.WriteBoolean(field1);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (Speed is { } field2)
             {
@@ -179,34 +195,48 @@ public static class ClosureControl
 
     public sealed class OverallTargetStateStruct : IMatterPayload
     {
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public TargetPositionEnum? Position { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
+        public Optional<TargetPositionEnum?> Position { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public bool? Latch { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
+        public Optional<bool?> Latch { get; init; }
 
         public Globals.ThreeLevelAutoEnum? Speed { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OverallTargetStateStruct Read(MatterValue value) => new()
         {
-            Position = MatterFields.Optional(value, 0, "position") is { IsNull: false } field0 ? (TargetPositionEnum)field0.GetInt32() : null,
-            Latch = MatterFields.Optional(value, 1, "latch") is { IsNull: false } field1 ? field1.GetBoolean() : null,
+            Position = value.TryGetField(0, "position", out var field0) ? new Optional<TargetPositionEnum?>(field0.IsNull ? null : (TargetPositionEnum)field0.GetInt32()) : default,
+            Latch = value.TryGetField(1, "latch", out var field1) ? new Optional<bool?>(field1.IsNull ? null : field1.GetBoolean()) : default,
             Speed = MatterFields.Optional(value, 2, "speed") is { IsNull: false } field2 ? (Globals.ThreeLevelAutoEnum)field2.GetInt32() : null,
         };
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
-            if (Position is { } field0)
+            if (Position.IsPresent)
             {
                 writer.WriteFieldName(0, "position");
-                writer.WriteUInt64((ulong)field0);
+                if (Position.Value is { } field0)
+                {
+                    writer.WriteUInt64((ulong)field0);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (Latch is { } field1)
+            if (Latch.IsPresent)
             {
                 writer.WriteFieldName(1, "latch");
-                writer.WriteBoolean(field1);
+                if (Latch.Value is { } field1)
+                {
+                    writer.WriteBoolean(field1);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (Speed is { } field2)
             {
@@ -262,7 +292,7 @@ public static class ClosureControl
     {
         public required IReadOnlyList<ClosureErrorEnum> ErrorState { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationalErrorEvent Read(MatterValue value) => new()
         {
             ErrorState = MatterFields.Required(value, 0, "errorState").GetList(static item => (ClosureErrorEnum)item.GetInt32()),
@@ -274,7 +304,7 @@ public static class ClosureControl
     {
         public required bool EngageValue { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static EngageStateChangedEvent Read(MatterValue value) => new()
         {
             EngageValue = MatterFields.Required(value, 0, "engageValue").GetBoolean(),
@@ -286,7 +316,7 @@ public static class ClosureControl
     {
         public required bool SecureValue { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SecureStateChangedEvent Read(MatterValue value) => new()
         {
             SecureValue = MatterFields.Required(value, 0, "secureValue").GetBoolean(),

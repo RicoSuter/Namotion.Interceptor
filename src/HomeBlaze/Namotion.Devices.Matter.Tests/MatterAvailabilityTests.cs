@@ -1,13 +1,13 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.Matter.Clusters;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Tracking;
-using Namotion.Devices.Matter.Clusters;
 using Namotion.Interceptor.Testing;
+using Namotion.Interceptor.Tracking;
 using Namotion.Matter.Clusters;
 using Namotion.Matter.Server;
-using Namotion.Matter.Tests.Server;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests;
 
@@ -172,7 +172,7 @@ public class MatterAvailabilityTests
         // Arrange
         var socketPath = Path.Combine(Path.GetTempPath(), $"matter-{Guid.NewGuid():N}.sock");
         var logger = new RecordingLogger<MatterController>();
-        using var controller = new MatterController(logger) { ServerUrl = MatterSocketUrl.FromPath(socketPath).AbsoluteUri };
+        using var controller = new MatterController(logger) { ServerUrl = UnixSocketUrl.FromPath(socketPath).AbsoluteUri };
         ((IInterceptorSubject)controller).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
 
         // Act

@@ -1,4 +1,5 @@
 using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Parsing.Resolution;
 
 namespace Namotion.Matter.Generator.Parsing;
 
@@ -9,11 +10,13 @@ internal static class DataModelBuilder
     {
         var raw = MatterJsModelReader.Read(source.Model);
         var names = new NameResolver(overrides, raw.PropertyNames);
-        var planner = new ClassPlanner(raw.Clusters, raw.GlobalTypes, overrides, names);
+        raw = TypeOverrideApplier.Apply(raw, overrides, names);
+        var planner = new ClassPlanner(raw.Clusters, raw.GlobalTypes, names);
         var types = new TypeResolver(planner, names);
-        var factory = new DefinitionFactory(types, names, new PayloadPlanner(types, names, raw.SharedCommandPayloads));
+        var localTimes = new LocalTimeResolver(overrides);
+        var factory = new DefinitionFactory(types, names, new PayloadPlanner(types, names, raw.SharedCommandPayloads), localTimes);
 
-        var classes = planner.Plans.Where(plan => !plan.IsExcluded).Select(factory.CreateClass).ToList();
+        var classes = planner.Plans.Select(factory.CreateClass).ToList();
         var globals = factory.CreateClass(planner.Globals) with
         {
             Attributes = raw.GlobalAttributes.Select(attribute => factory.CreateAttribute(planner.Globals, attribute)).ToArray()
@@ -34,6 +37,8 @@ internal static class DataModelBuilder
                 .Select(deviceType => new DeviceTypeDefinition(deviceType.Id, names.GetIdentifier($"DeviceTypes.{deviceType.Name}", deviceType.Name), deviceType.Name, deviceType.Revision))
                 .ToArray());
 
+        names.EnsureEveryOverrideMatched();
+        localTimes.EnsureEveryEntryMatched();
         ModelValidator.Validate(model);
         return model;
     }

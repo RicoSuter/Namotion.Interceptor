@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The Switch cluster (0x003B).</summary>
@@ -67,7 +69,7 @@ public static class Switch
     {
         public required byte NewPosition { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SwitchLatchedEvent Read(MatterValue value) => new()
         {
             NewPosition = MatterFields.Required(value, 0, "newPosition").GetByte(),
@@ -79,7 +81,7 @@ public static class Switch
     {
         public required byte NewPosition { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static InitialPressEvent Read(MatterValue value) => new()
         {
             NewPosition = MatterFields.Required(value, 0, "newPosition").GetByte(),
@@ -91,7 +93,7 @@ public static class Switch
     {
         public required byte NewPosition { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LongPressEvent Read(MatterValue value) => new()
         {
             NewPosition = MatterFields.Required(value, 0, "newPosition").GetByte(),
@@ -103,7 +105,7 @@ public static class Switch
     {
         public required byte PreviousPosition { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ShortReleaseEvent Read(MatterValue value) => new()
         {
             PreviousPosition = MatterFields.Required(value, 0, "previousPosition").GetByte(),
@@ -115,7 +117,7 @@ public static class Switch
     {
         public required byte PreviousPosition { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LongReleaseEvent Read(MatterValue value) => new()
         {
             PreviousPosition = MatterFields.Required(value, 0, "previousPosition").GetByte(),
@@ -129,7 +131,7 @@ public static class Switch
 
         public required byte CurrentNumberOfPressesCounted { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MultiPressOngoingEvent Read(MatterValue value) => new()
         {
             NewPosition = MatterFields.Required(value, 0, "newPosition").GetByte(),
@@ -144,7 +146,7 @@ public static class Switch
 
         public required byte TotalNumberOfPressesCounted { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MultiPressCompleteEvent Read(MatterValue value) => new()
         {
             PreviousPosition = MatterFields.Required(value, 0, "previousPosition").GetByte(),

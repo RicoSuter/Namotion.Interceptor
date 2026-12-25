@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The RvcOperationalState cluster (0x0061).</summary>
@@ -21,7 +23,7 @@ public static class RvcOperationalState
         public const uint PhaseList = 0x0000;
         /// <summary>uint8, nullable.</summary>
         public const uint CurrentPhase = 0x0001;
-        /// <summary>elapsed-s, nullable.</summary>
+        /// <summary>uint32 seconds, nullable.</summary>
         public const uint CountdownTime = 0x0002;
         /// <summary>List of OperationalStateStruct.</summary>
         public const uint OperationalStateList = 0x0003;
@@ -58,7 +60,7 @@ public static class RvcOperationalState
     {
         /// <summary>Critical priority, payload OperationalErrorEvent.</summary>
         public const uint OperationalError = 0x0000;
-        /// <summary>Info priority, payload OperationalState.OperationCompletionEvent.</summary>
+        /// <summary>Info priority, payload OperationCompletionEvent.</summary>
         public const uint OperationCompletion = 0x0001;
     }
 
@@ -108,7 +110,7 @@ public static class RvcOperationalState
 
         public string? ErrorStateDetails { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ErrorStateStruct Read(MatterValue value) => new()
         {
             ErrorStateId = (ErrorStateEnum)MatterFields.Required(value, 0, "errorStateId").GetInt32(),
@@ -141,7 +143,7 @@ public static class RvcOperationalState
 
         public string? OperationalStateLabel { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationalStateStruct Read(MatterValue value) => new()
         {
             OperationalStateId = (OperationalStateEnum)MatterFields.Required(value, 0, "operationalStateId").GetInt32(),
@@ -167,7 +169,7 @@ public static class RvcOperationalState
     {
         public required ErrorStateStruct CommandResponseState { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationalCommandResponse Read(MatterValue value) => new()
         {
             CommandResponseState = ErrorStateStruct.Read(MatterFields.Required(value, 0, "commandResponseState")),
@@ -179,10 +181,30 @@ public static class RvcOperationalState
     {
         public required ErrorStateStruct ErrorState { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationalErrorEvent Read(MatterValue value) => new()
         {
             ErrorState = ErrorStateStruct.Read(MatterFields.Required(value, 0, "errorState")),
+        };
+    }
+
+    /// <summary>The payload of the OperationCompletion event.</summary>
+    public sealed class OperationCompletionEvent
+    {
+        public required ErrorStateEnum CompletionErrorCode { get; init; }
+
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<TimeSpan?> TotalOperationalTime { get; init; }
+
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<TimeSpan?> PausedTime { get; init; }
+
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
+        public static OperationCompletionEvent Read(MatterValue value) => new()
+        {
+            CompletionErrorCode = (ErrorStateEnum)MatterFields.Required(value, 0, "completionErrorCode").GetInt32(),
+            TotalOperationalTime = value.TryGetField(1, "totalOperationalTime", out var field1) ? new Optional<TimeSpan?>(field1.IsNull ? null : field1.GetElapsedSeconds()) : default,
+            PausedTime = value.TryGetField(2, "pausedTime", out var field2) ? new Optional<TimeSpan?>(field2.IsNull ? null : field2.GetElapsedSeconds()) : default,
         };
     }
 }

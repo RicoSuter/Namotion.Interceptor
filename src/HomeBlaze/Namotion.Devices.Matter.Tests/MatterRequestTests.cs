@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests;
 

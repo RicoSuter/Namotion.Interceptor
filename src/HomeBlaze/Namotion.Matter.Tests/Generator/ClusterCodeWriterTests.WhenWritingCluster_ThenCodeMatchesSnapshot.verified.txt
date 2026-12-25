@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The Test cluster (0x1234).</summary>
@@ -75,16 +77,16 @@ public static class Test
     {
         public required ulong NodeId { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public string? Label { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
+        public Optional<string?> Label { get; init; }
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TargetStruct Read(MatterValue value) => new()
         {
             NodeId = MatterFields.Required(value, 0, "nodeId").GetUInt64(),
-            Label = MatterFields.Optional(value, 1, "label") is { IsNull: false } field1 ? field1.GetString() : null,
+            Label = value.TryGetField(1, "label", out var field1) ? new Optional<string?>(field1.IsNull ? null : field1.GetString()) : default,
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
@@ -93,10 +95,17 @@ public static class Test
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
-            if (Label is { } field1)
+            if (Label.IsPresent)
             {
                 writer.WriteFieldName(1, "label");
-                writer.WriteString(field1);
+                if (Label.Value is { } field1)
+                {
+                    writer.WriteString(field1);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (FabricIndex is { } field254)
             {
@@ -149,7 +158,7 @@ public static class Test
     {
         public required ushort Count { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static QueryResponse Read(MatterValue value) => new()
         {
             Count = MatterFields.Required(value, 0, "count").GetUInt16(),
@@ -163,7 +172,7 @@ public static class Test
 
         public required ModeEnum Mode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ChangedEvent Read(MatterValue value) => new()
         {
             Time = MatterFields.Required(value, 0, "time").GetEpochSeconds(),

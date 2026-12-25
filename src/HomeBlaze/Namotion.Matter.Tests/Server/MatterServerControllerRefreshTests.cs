@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using Namotion.Interceptor.Testing;
+using Namotion.Matter.Events;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Matter.Tests.Server;
 
@@ -50,6 +52,7 @@ public class MatterServerControllerRefreshTests
         await Assert.ThrowsAsync<MatterException>(() => session.Controller.RefreshNodeAsync(5));
 
         // Assert
-        Assert.Empty(await session.Controller.StartListeningAsync());
+        await session.Controller.SetThreadDatasetAsync("0e080000000000010000");
+        Assert.False(session.Controller.Events.Completion.IsCompleted);
     }
 }

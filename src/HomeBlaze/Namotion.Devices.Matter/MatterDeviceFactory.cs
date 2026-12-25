@@ -1,5 +1,6 @@
 using Namotion.Matter;
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Values;
 
 namespace Namotion.Devices.Matter;
 

@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The Binding cluster (0x001E).</summary>
@@ -33,7 +35,7 @@ public static class Binding
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TargetStruct Read(MatterValue value) => new()
         {
             Node = MatterFields.Optional(value, 1, "node") is { IsNull: false } field1 ? field1.GetUInt64() : null,

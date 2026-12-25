@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The IcdManagement cluster (0x0046).</summary>
@@ -31,7 +33,7 @@ public static class IcdManagement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>uint32.</summary>
+        /// <summary>uint32 seconds.</summary>
         public const uint IdleModeDuration = 0x0000;
         /// <summary>uint32.</summary>
         public const uint ActiveModeDuration = 0x0001;
@@ -49,7 +51,7 @@ public static class IcdManagement
         public const uint UserActiveModeTriggerInstruction = 0x0007;
         /// <summary>OperatingModeEnum.</summary>
         public const uint OperatingMode = 0x0008;
-        /// <summary>uint32.</summary>
+        /// <summary>uint32 seconds.</summary>
         public const uint MaximumCheckInBackoff = 0x0009;
     }
 
@@ -96,7 +98,7 @@ public static class IcdManagement
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MonitoringRegistrationStruct Read(MatterValue value) => new()
         {
             CheckInNodeId = MatterFields.Required(value, 1, "checkInNodeId").GetUInt64(),
@@ -195,7 +197,7 @@ public static class IcdManagement
     {
         public required uint IcdCounter { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RegisterClientResponse Read(MatterValue value) => new()
         {
             IcdCounter = MatterFields.Required(value, 0, "icdCounter").GetUInt32(),
@@ -242,7 +244,7 @@ public static class IcdManagement
     {
         public required uint PromisedActiveDuration { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static StayActiveResponse Read(MatterValue value) => new()
         {
             PromisedActiveDuration = MatterFields.Required(value, 0, "promisedActiveDuration").GetUInt32(),

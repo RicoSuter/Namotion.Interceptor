@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The WiFiNetworkManagement cluster (0x0451).</summary>
@@ -44,7 +46,7 @@ public static class WiFiNetworkManagement
     {
         public required byte[] Passphrase { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static NetworkPassphraseResponse Read(MatterValue value) => new()
         {
             Passphrase = MatterFields.Required(value, 0, "passphrase").GetBytes(),

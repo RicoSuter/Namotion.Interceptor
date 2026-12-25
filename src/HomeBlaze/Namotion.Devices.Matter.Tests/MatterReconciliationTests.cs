@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests;
 

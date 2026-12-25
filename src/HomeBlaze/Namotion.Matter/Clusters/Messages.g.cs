@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The Messages cluster (0x0097).</summary>
@@ -97,7 +99,7 @@ public static class Messages
 
         public required string Label { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MessageResponseOptionStruct Read(MatterValue value) => new()
         {
             MessageResponseId = MatterFields.Required(value, 0, "messageResponseId").GetUInt32(),
@@ -133,12 +135,12 @@ public static class Messages
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MessageStruct Read(MatterValue value) => new()
         {
             MessageId = MatterFields.Required(value, 0, "messageId").GetBytes(),
             Priority = (MessagePriorityEnum)MatterFields.Required(value, 1, "priority").GetInt32(),
-            MessageControl = (MessageControlBitmap)MatterFields.Required(value, 2, "messageControl").GetUInt64(),
+            MessageControl = (MessageControlBitmap)MatterFields.Required(value, 2, "messageControl").GetUInt32(),
             StartTime = MatterFields.Optional(value, 3, "startTime") is { IsNull: false } field3 ? field3.GetEpochSeconds() : null,
             Duration = MatterFields.Optional(value, 4, "duration") is { IsNull: false } field4 ? field4.GetUInt64() : null,
             MessageText = MatterFields.Required(value, 5, "messageText").GetString(),
@@ -270,7 +272,7 @@ public static class Messages
 
         public required byte FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MessageQueuedEvent Read(MatterValue value) => new()
         {
             MessageId = MatterFields.Required(value, 0, "messageId").GetBytes(),
@@ -285,7 +287,7 @@ public static class Messages
 
         public required byte FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MessagePresentedEvent Read(MatterValue value) => new()
         {
             MessageId = MatterFields.Required(value, 0, "messageId").GetBytes(),
@@ -298,20 +300,22 @@ public static class Messages
     {
         public required byte[] MessageId { get; init; }
 
-        public uint? ResponseId { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<uint?> ResponseId { get; init; }
 
-        public string? Reply { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<string?> Reply { get; init; }
 
         public required FutureMessagePreferenceEnum? FutureMessagesPreference { get; init; }
 
         public required byte FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MessageCompleteEvent Read(MatterValue value) => new()
         {
             MessageId = MatterFields.Required(value, 0, "messageId").GetBytes(),
-            ResponseId = MatterFields.Optional(value, 1, "responseId") is { IsNull: false } field1 ? field1.GetUInt32() : null,
-            Reply = MatterFields.Optional(value, 2, "reply") is { IsNull: false } field2 ? field2.GetString() : null,
+            ResponseId = value.TryGetField(1, "responseId", out var field1) ? new Optional<uint?>(field1.IsNull ? null : field1.GetUInt32()) : default,
+            Reply = value.TryGetField(2, "reply", out var field2) ? new Optional<string?>(field2.IsNull ? null : field2.GetString()) : default,
             FutureMessagesPreference = MatterFields.Optional(value, 3, "futureMessagesPreference") is { IsNull: false } field3 ? (FutureMessagePreferenceEnum)field3.GetInt32() : null,
             FabricIndex = MatterFields.Required(value, 254, "fabricIndex").GetByte(),
         };

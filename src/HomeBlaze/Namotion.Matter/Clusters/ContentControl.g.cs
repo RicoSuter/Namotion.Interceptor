@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The ContentControl cluster (0x050F).</summary>
@@ -49,9 +51,9 @@ public static class ContentControl
         public const uint ScheduledContentRatings = 0x0003;
         /// <summary>string.</summary>
         public const uint ScheduledContentRatingThreshold = 0x0004;
-        /// <summary>elapsed-s.</summary>
+        /// <summary>uint32 seconds.</summary>
         public const uint ScreenDailyTime = 0x0005;
-        /// <summary>elapsed-s.</summary>
+        /// <summary>uint32 seconds.</summary>
         public const uint RemainingScreenTime = 0x0006;
         /// <summary>bool.</summary>
         public const uint BlockUnrated = 0x0007;
@@ -139,7 +141,7 @@ public static class ContentControl
 
         public required string ApplicationId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AppInfoStruct Read(MatterValue value) => new()
         {
             CatalogVendorId = MatterFields.Required(value, 0, "catalogVendorId").GetUInt16(),
@@ -167,7 +169,7 @@ public static class ContentControl
 
         public string? Identifier { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static BlockChannelStruct Read(MatterValue value) => new()
         {
             BlockChannelIndex = MatterFields.Optional(value, 0, "blockChannelIndex") is { IsNull: false } field0 ? field0.GetUInt16() : null,
@@ -219,7 +221,7 @@ public static class ContentControl
 
         public string? RatingNameDesc { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RatingNameStruct Read(MatterValue value) => new()
         {
             RatingName = MatterFields.Required(value, 0, "ratingName").GetString(),
@@ -264,7 +266,7 @@ public static class ContentControl
 
         public required byte EndMinute { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TimePeriodStruct Read(MatterValue value) => new()
         {
             StartHour = MatterFields.Required(value, 0, "startHour").GetByte(),
@@ -296,11 +298,11 @@ public static class ContentControl
 
         public required IReadOnlyList<TimePeriodStruct> TimePeriod { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TimeWindowStruct Read(MatterValue value) => new()
         {
             TimeWindowIndex = MatterFields.Optional(value, 0, "timeWindowIndex") is { IsNull: false } field0 ? field0.GetUInt16() : null,
-            DayOfWeek = (DayOfWeekBitmap)MatterFields.Required(value, 1, "dayOfWeek").GetUInt64(),
+            DayOfWeek = (DayOfWeekBitmap)MatterFields.Required(value, 1, "dayOfWeek").GetUInt32(),
             TimePeriod = MatterFields.Required(value, 2, "timePeriod").GetList(TimePeriodStruct.Read),
         };
 
@@ -347,7 +349,7 @@ public static class ContentControl
     {
         public required string PinCode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ResetPinResponse Read(MatterValue value) => new()
         {
             PinCode = MatterFields.Required(value, 0, "pinCode").GetString(),
@@ -359,7 +361,7 @@ public static class ContentControl
     {
         public string? PinCode { get; init; }
 
-        public required uint BonusTime { get; init; }
+        public required TimeSpan BonusTime { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
@@ -370,7 +372,7 @@ public static class ContentControl
                 writer.WriteString(field0);
             }
             writer.WriteFieldName(1, "bonusTime");
-            writer.WriteUInt64(BonusTime);
+            writer.WriteInt64(MatterTime.ToSeconds(BonusTime, 0, uint.MaxValue));
             writer.WriteEndStruct();
         }
     }
@@ -378,13 +380,13 @@ public static class ContentControl
     /// <summary>The payload of the SetScreenDailyTime command.</summary>
     public sealed class SetScreenDailyTimeRequest : IMatterPayload
     {
-        public required uint ScreenTime { get; init; }
+        public required TimeSpan ScreenTime { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "screenTime");
-            writer.WriteUInt64(ScreenTime);
+            writer.WriteInt64(MatterTime.ToSeconds(ScreenTime, 0, uint.MaxValue));
             writer.WriteEndStruct();
         }
     }

@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The MicrowaveOvenControl cluster (0x005F).</summary>
@@ -29,9 +31,9 @@ public static class MicrowaveOvenControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>elapsed-s.</summary>
+        /// <summary>uint32 seconds.</summary>
         public const uint CookTime = 0x0000;
-        /// <summary>elapsed-s.</summary>
+        /// <summary>uint32 seconds.</summary>
         public const uint MaxCookTime = 0x0001;
         /// <summary>uint8.</summary>
         public const uint PowerSetting = 0x0002;
@@ -70,7 +72,7 @@ public static class MicrowaveOvenControl
     {
         public byte? CookMode { get; init; }
 
-        public uint? CookTime { get; init; }
+        public TimeSpan? CookTime { get; init; }
 
         public byte? PowerSetting { get; init; }
 
@@ -89,7 +91,7 @@ public static class MicrowaveOvenControl
             if (CookTime is { } field1)
             {
                 writer.WriteFieldName(1, "cookTime");
-                writer.WriteUInt64(field1);
+                writer.WriteInt64(MatterTime.ToSeconds(field1, 0, uint.MaxValue));
             }
             if (PowerSetting is { } field2)
             {
@@ -113,13 +115,13 @@ public static class MicrowaveOvenControl
     /// <summary>The payload of the AddMoreTime command.</summary>
     public sealed class AddMoreTimeRequest : IMatterPayload
     {
-        public required uint TimeToAdd { get; init; }
+        public required TimeSpan TimeToAdd { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "timeToAdd");
-            writer.WriteUInt64(TimeToAdd);
+            writer.WriteInt64(MatterTime.ToSeconds(TimeToAdd, 0, uint.MaxValue));
             writer.WriteEndStruct();
         }
     }
