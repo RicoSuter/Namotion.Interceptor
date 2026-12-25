@@ -68,27 +68,67 @@ public class LinkCountingTests
     }
 
     [Fact]
-    public async Task WhenTheNodeIsAsleepWhenTheCommandIsSent_ThenNoFailureIsCountedAndTheTransmitIsCountedAfterTheWakeUp()
+    public async Task WhenANodeThatCanSleepMissesTheAttemptBecauseItIsAsleep_ThenNothingIsCountedUntilTheTransmitAfterTheWakeUp()
     {
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
         await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        var network = controller.Network;
         var node = controller.Nodes[21];
+        // Awake by a wake-up signal rather than a transmission, which would be counted; the device itself still sleeps.
+        await network.InvokeAsync(() => network.OnFrameReceived(node, isWakeUpSignal: true)).WaitAsync(TestTimeouts.Default);
 
         // Act
         var battery = node.Endpoints[0].GetAsync<BatteryReport>(new BatteryGet());
         await AsyncTestHelpers.WaitUntilAsync(() => node.Status == ZWaveNodeStatus.Asleep);
+        var writtenWhileAsleep = CountBatteryFrames(simulator);
         var whileAsleep = node.LinkStatistics!.Value;
         simulator.WakeUp(21);
         await battery.WaitAsync(TestTimeouts.Default);
 
         // Assert
+        Assert.Equal(1, writtenWhileAsleep);
         Assert.Equal(0, whileAsleep.TransmitCount);
         Assert.Equal(0, whileAsleep.TransmitFailureCount);
+        Assert.Equal(0, whileAsleep.CommandFailureCount);
+        Assert.Null(whileAsleep.LastTransmitStatus);
         var statistics = node.LinkStatistics.Value;
         Assert.Equal(1, statistics.TransmitCount);
         Assert.Equal(0, statistics.TransmitFailureCount);
         Assert.Equal(0, statistics.CommandFailureCount);
+    }
+
+    [Fact]
+    public async Task WhenANodeThatCanSleepDoesNotAcknowledgeAfterItSentAFrame_ThenEachAttemptAndTheCommandFailureAreCounted()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        var network = controller.Network;
+        var node = controller.Nodes[21];
+        await network.InvokeAsync(() => network.OnFrameReceived(node, isWakeUpSignal: true)).WaitAsync(TestTimeouts.Default);
+        // Each SendData counts a frame from the node before its NoAck is handled: the dispatch loop runs work in order.
+        var handleRequest = simulator.Stick.RequestHandler!;
+        simulator.Stick.RequestHandler = request =>
+        {
+            if (request.Function == FunctionId.SendData)
+            {
+                _ = network.InvokeAsync(() => node.State = node.State with { ActivitySequence = node.State.ActivitySequence + 1 });
+            }
+
+            return handleRequest(request);
+        };
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => node.Endpoints[0].GetAsync<BatteryReport>(new BatteryGet()).WaitAsync(TestTimeouts.Default));
+
+        // Assert
+        Assert.Equal(ZWaveTransmitStatus.NoAck, Assert.IsType<ZWaveTransmitException>(exception).TransmitStatus);
+        Assert.Equal(3, CountBatteryFrames(simulator));
+        var statistics = node.LinkStatistics!.Value;
+        Assert.Equal(0, statistics.TransmitCount);
+        Assert.Equal(3, statistics.TransmitFailureCount);
+        Assert.Equal(1, statistics.CommandFailureCount);
     }
 
     [Fact]
@@ -267,4 +307,7 @@ public class LinkCountingTests
         Assert.DoesNotContain(simulator.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.SerialApiSetup);
         Assert.Equal(2, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.SendData));
     }
+
+    private static int CountBatteryFrames(SimulatedController simulator) =>
+        simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.SendData && frame.Payload[2] == (byte)ZWaveCommandClassId.Battery);
 }

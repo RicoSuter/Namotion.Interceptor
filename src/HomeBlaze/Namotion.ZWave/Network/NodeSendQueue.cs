@@ -427,10 +427,18 @@ internal sealed class NodeSendQueue
             }
             else if (result.TransmitStatus == ZWaveTransmitStatus.Ok)
             {
-                // Copied in this branch, so that only an acknowledged attempt allocates the closure; awaited, so that the
-                // next request of this node sees the new status.
-                var acknowledged = result;
-                await UpdateStatusAsync(() => _network.OnTransmitted(_node, acknowledged)).ConfigureAwait(false);
+                // Awaited, so that the next request of this node sees the new status. Without link diagnostics the closure
+                // captures only this; the copy scopes the capturing closure to the branch that counts.
+                if (!_network.Options.ReadLinkDiagnostics)
+                {
+                    await UpdateStatusAsync(() => _network.OnTransmitted(_node)).ConfigureAwait(false);
+                }
+                else
+                {
+                    var acknowledged = result;
+                    await UpdateStatusAsync(() => _network.OnTransmitted(_node, acknowledged)).ConfigureAwait(false);
+                }
+
                 return;
             }
             else if (await ApplyTransmitFailureAsync(result, attempt + 1, before, request).ConfigureAwait(false))

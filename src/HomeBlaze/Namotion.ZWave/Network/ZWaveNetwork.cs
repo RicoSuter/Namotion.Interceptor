@@ -109,11 +109,18 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     /// </summary>
     public bool IsActive(ZWaveNode node) => node.Id != OwnNodeId && (node.IsAdded || (Options.ActiveNodeIds?.Contains(node.Id) ?? true));
 
-    /// <summary>On the dispatch loop: the node acknowledged a command; counts the transmission of <paramref name="result"/>.</summary>
+    /// <summary>On the dispatch loop: the node acknowledged a command.</summary>
+    public void OnTransmitted(ZWaveNode node) =>
+        SetStatus(node, node.ProtocolInfo.CanSleep ? ZWaveNodeStatus.Awake : ZWaveNodeStatus.Alive);
+
+    /// <summary>
+    /// On the dispatch loop: the node acknowledged a command; counts the transmission of <paramref name="result"/>, then
+    /// applies <see cref="OnTransmitted(ZWaveNode)"/>.
+    /// </summary>
     public void OnTransmitted(ZWaveNode node, SendDataResult result)
     {
         node.Link?.OnTransmitted(result.TransmitStatus, result.Report);
-        SetStatus(node, node.ProtocolInfo.CanSleep ? ZWaveNodeStatus.Awake : ZWaveNodeStatus.Alive);
+        OnTransmitted(node);
     }
 
     /// <summary>

@@ -89,7 +89,7 @@ public class WakeUpQueueTests
         var node = SimulatedNodes.SleepingSensor(21);
         var simulator = new SimulatedController(node);
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
-        await controller.Network.InvokeAsync(() => controller.Network.OnTransmitted(controller.Nodes[21], new SendDataResult(true, ZWaveTransmitStatus.Ok))).WaitAsync(TestTimeouts.Default);
+        await controller.Network.InvokeAsync(() => controller.Network.OnTransmitted(controller.Nodes[21])).WaitAsync(TestTimeouts.Default);
 
         // Act
         var battery = controller.Nodes[21].Endpoints[0].GetAsync<BatteryReport>(new BatteryGet());
@@ -112,7 +112,7 @@ public class WakeUpQueueTests
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         var network = controller.Network;
         var node = controller.Nodes[21];
-        await network.InvokeAsync(() => network.OnTransmitted(node, new SendDataResult(true, ZWaveTransmitStatus.Ok))).WaitAsync(TestTimeouts.Default);
+        await network.InvokeAsync(() => network.OnTransmitted(node)).WaitAsync(TestTimeouts.Default);
         // Each SendData counts a frame from the node before its NoAck is handled: the dispatch loop runs work in order.
         var handleRequest = simulator.Stick.RequestHandler!;
         simulator.Stick.RequestHandler = request =>
@@ -147,7 +147,7 @@ public class WakeUpQueueTests
             : handler(request);
         await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { SendDataAttempts = 1 }).WaitAsync(TestTimeouts.Default);
         var node = controller.Nodes[21];
-        await controller.Network.InvokeAsync(() => controller.Network.OnTransmitted(node, new SendDataResult(true, ZWaveTransmitStatus.Ok))).WaitAsync(TestTimeouts.Default);
+        await controller.Network.InvokeAsync(() => controller.Network.OnTransmitted(node)).WaitAsync(TestTimeouts.Default);
         var battery = node.Endpoints[0].GetAsync<BatteryReport>(new BatteryGet());
         await AsyncTestHelpers.WaitUntilAsync(() => CountBatteryFrames(simulator) == 1);
         var callbackId = simulator.Stick.ReceivedDataFrames.Single(frame => frame.Function == FunctionId.SendData).Payload[^1];
