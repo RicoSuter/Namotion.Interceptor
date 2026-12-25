@@ -139,6 +139,10 @@ namespace HomeBlaze.Plugins
 }
 namespace HomeBlaze.Plugins.StaticAssets
 {
+    public static class PluginStaticAssetEndpointRouteBuilderExtensions
+    {
+        public static Microsoft.AspNetCore.Builder.IEndpointConventionBuilder MapPluginStaticAssets(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints) { }
+    }
     public sealed class PluginStaticAssets
     {
         public PluginStaticAssets(Microsoft.Extensions.Logging.ILogger<HomeBlaze.Plugins.StaticAssets.PluginStaticAssets> logger) { }
