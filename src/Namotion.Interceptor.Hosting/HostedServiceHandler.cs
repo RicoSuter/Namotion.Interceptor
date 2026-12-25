@@ -417,7 +417,7 @@ internal class HostedServiceHandler : IHostedLifecycleService, ILifecycleHandler
         }
     }
 
-    internal async Task AttachHostedServiceAsync(
+    internal Task AttachHostedServiceAsync(
         IHostedService hostedService, IInterceptorSubjectContext context, CancellationToken cancellationToken)
     {
         // Inline caller continuations could block the action loop.
@@ -442,10 +442,10 @@ internal class HostedServiceHandler : IHostedLifecycleService, ILifecycleHandler
             }
         }
 
-        await WaitForCompletionAsync(tcs.Task, cancellationToken);
+        return WaitForCompletionAsync(tcs.Task, cancellationToken);
     }
     
-    internal async Task DetachHostedServiceAsync(IHostedService hostedService, CancellationToken cancellationToken)
+    internal Task DetachHostedServiceAsync(IHostedService hostedService, CancellationToken cancellationToken)
     {
         // See AttachHostedServiceAsync for why the continuations must not run inline.
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -465,12 +465,13 @@ internal class HostedServiceHandler : IHostedLifecycleService, ILifecycleHandler
             }
         }
 
-        await WaitForCompletionAsync(tcs.Task, cancellationToken);
+        return WaitForCompletionAsync(tcs.Task, cancellationToken);
     }
 
     /// <summary>
-    /// Awaits <paramref name="completion"/>. When it ends canceled while the handler is stopping, completes canceled only
-    /// once the cancellation of the stopping token reached every token linked to it, so such a caller sees its token canceled.
+    /// Awaits <paramref name="completion"/>. When it ends canceled while the handler is stopping and
+    /// <paramref name="cancellationToken"/> can be canceled, completes canceled only once the cancellation of the stopping
+    /// token reached every token linked to it, so such a caller sees its token canceled.
     /// </summary>
     private async Task WaitForCompletionAsync(Task completion, CancellationToken cancellationToken)
     {
@@ -478,8 +479,9 @@ internal class HostedServiceHandler : IHostedLifecycleService, ILifecycleHandler
         {
             await completion.WaitAsync(cancellationToken);
         }
-        // Read without the lock: every refusal saw IsStopping under the lock before it canceled the call.
-        catch (OperationCanceledException) when (IsStopping)
+        // An uncancelable caller may be a service the host stops before this handler, so waiting for this handler's
+        // StopAsync would wait for itself. IsStopping is read without the lock: every refusal saw it under the lock.
+        catch (OperationCanceledException) when (cancellationToken.CanBeCanceled && IsStopping)
         {
             await _stoppingCtsCanceled.Task.WaitAsync(cancellationToken);
         }

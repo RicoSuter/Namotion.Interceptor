@@ -270,6 +270,30 @@ public class HostedServiceLifecycleTests
     }
 
     [Fact]
+    public async Task WhenAServiceTheHostStopsFirstDetachesWithAnUncancelableToken_ThenTheHostStopDoesNotWaitForTheStopToken()
+    {
+        // Arrange
+        Person? person = null;
+        RecordingLifecycleService? service = null;
+        var (host, _, recorder, _, _) = await StartHostAsync((services, context, serviceRecorder) =>
+        {
+            person = new Person(context);
+            service = new RecordingLifecycleService("a", serviceRecorder);
+            // Registered after the handler, so the host stops it before the handler.
+            services.AddHostedService(_ => new DetachingHostedService(person, service));
+        });
+        using var _ = host;
+        await person!.AttachHostedServiceAsync(service!, CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Act
+        await host.StopAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(AllPhasesOf("a"), recorder.EntriesOf("a"));
+        Assert.False(service!.StopTokenWasCanceled);
+    }
+
+    [Fact]
     public async Task WhenHostStopsWhileAStartIsDeferred_ThenTheServiceNeverStarts()
     {
         // Arrange
@@ -461,11 +485,13 @@ public class HostedServiceLifecycleTests
 
     /// <summary>
     /// Starts a host with a subject "root" in its context that holds the children, records as "root" and is
-    /// itself started and stopped.
+    /// itself started and stopped. <paramref name="configure"/> registers services after the handler.
     /// </summary>
     private static async Task<(IHost Host, IInterceptorSubjectContext Context, LifecycleRecorder Recorder,
-        PersonWithLifecycleService Root, RecordingLogger Logger)> StartHostAsync()
+        PersonWithLifecycleService Root, RecordingLogger Logger)> StartHostAsync(
+        Action<IServiceCollection, IInterceptorSubjectContext, LifecycleRecorder>? configure = null)
     {
+        var recorder = new LifecycleRecorder();
         var builder = Host.CreateApplicationBuilder();
         var logger = new RecordingLogger();
         builder.Logging.ClearProviders();
@@ -475,11 +501,11 @@ public class HostedServiceLifecycleTests
             .Create()
             .WithContextInheritance()
             .WithHostedServices(builder.Services);
+        configure?.Invoke(builder.Services, context, recorder);
 
         var host = builder.Build();
         await host.StartAsync().WaitAsync(TestTimeouts.Default);
 
-        var recorder = new LifecycleRecorder();
         var root = new PersonWithLifecycleService("root", recorder);
         ((IInterceptorSubject)root).Context.AddFallbackContext(context);
         return (host, context, recorder, root, logger);
