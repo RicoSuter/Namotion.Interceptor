@@ -2,6 +2,7 @@ using System.Net;
 using HomeBlaze.Authentication.Blazor.Accounts;
 using HomeBlaze.Authentication.Blazor.Tests.Components;
 using HomeBlaze.Authorization;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 using static HomeBlaze.Authentication.Blazor.Tests.AccountTestForms;
 
@@ -167,6 +168,54 @@ public class PasswordEndpointTests
         Assert.NotNull(host.GetUser(AdminSeeding.AdminUserName).SignInLockedOutUntil);
         Assert.True(browser.HasSessionCookie);
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(BannersTestPage.Path)).StatusCode);
+    }
+
+    [Fact]
+    public async Task WhenWrongPasswordsArriveAtTheSameTimeWithACookiePastTheStampInterval_ThenAllCountAndTheUserIsLockedOut()
+    {
+        // Arrange
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var host = await AuthenticationTestHost.StartAsync(time);
+        using var browser = host.CreateBrowser();
+        await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
+        // The stamp check of each request then loads the user before the password is verified.
+        time.Advance(TimeSpan.FromMinutes(6));
+
+        // Act
+        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ =>
+            Task.Run(() => SetPasswordAsync(browser, AnotherPassword, currentPassword: "wrong password"))));
+        var refused = await SetPasswordAsync(browser, AnotherPassword, currentPassword: Password);
+
+        // Assert
+        Assert.Equal(["Too many wrong passwords. Try again in a few minutes."], await TestBrowser.GetAccountErrorsAsync(refused));
+    }
+
+    [Fact]
+    public async Task WhenWrongPasswordsArriveAtTheSameTimeInSignInsAndPasswordChanges_ThenAllCountAndTheUserIsLockedOut()
+    {
+        // Arrange
+        await using var host = await AuthenticationTestHost.StartAsync();
+        using var first = host.CreateBrowser();
+        using var second = host.CreateBrowser();
+        await host.SignInWithPasswordAsync(first, AdminSeeding.AdminUserName, Password);
+        await SignInAsync(second, AdminSeeding.AdminUserName, Password);
+
+        // Act
+        await Task.WhenAll(
+            Task.Run(() => SetPasswordAsync(first, AnotherPassword, currentPassword: "wrong password")),
+            Task.Run(() => SetPasswordAsync(second, AnotherPassword, currentPassword: "wrong password")),
+            Task.Run(FailToSignInAsync),
+            Task.Run(FailToSignInAsync),
+            Task.Run(FailToSignInAsync));
+
+        // Assert
+        Assert.NotNull(host.GetUser(AdminSeeding.AdminUserName).SignInLockedOutUntil);
+
+        async Task FailToSignInAsync()
+        {
+            using var attacker = host.CreateBrowser();
+            await SignInAsync(attacker, AdminSeeding.AdminUserName, "wrong password");
+        }
     }
 
     [Theory]

@@ -154,6 +154,27 @@ public class SignInEndpointTests
     }
 
     [Fact]
+    public async Task WhenFiveWrongPasswordsArriveAtTheSameTime_ThenTheAccountIsLocked()
+    {
+        // Arrange
+        await using var host = await AuthenticationTestHost.StartAsync();
+        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
+        using var browser = host.CreateBrowser();
+
+        // Act
+        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Task.Run(async () =>
+        {
+            using var attacker = host.CreateBrowser();
+            await SignInAsync(attacker, AdminSeeding.AdminUserName, "wrong password");
+        })));
+        var lockedOut = await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
+
+        // Assert
+        Assert.Equal([InvalidSignIn], await TestBrowser.GetAccountErrorsAsync(lockedOut));
+        Assert.NotNull(host.GetUser(AdminSeeding.AdminUserName).SignInLockedOutUntil);
+    }
+
+    [Fact]
     public async Task WhenOthersFailToSignInAsASignedInAdministrator_ThenTheAdministratorKeepsManagingUsers()
     {
         // Arrange
