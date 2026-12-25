@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Globalization;
 using System.Text;
+using HomeBlaze.Components.Abstractions.Expressions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using Namotion.Matter;
 using Namotion.Matter.Values;
@@ -17,7 +18,7 @@ internal static class MatterValueText
 
     /// <summary>
     /// Gets the text of a value, or null for a value that is not reported: a time in the viewer's time zone, a local
-    /// time of the node as it is, and a duration as <c>00:05:00</c>. The attribute name selects the hex format of the IDs,
+    /// time of the node as it is, and a duration with its units, such as <c>5m</c> or <c>1h30m</c>. The attribute name selects the hex format of the IDs,
     /// such as <c>[0x0000, 0x4001]</c> or <c>0xFFF1</c>. A struct shows its fields as the server sends them, times and
     /// durations as wire numbers, and leaves out its absent fields.
     /// </summary>
@@ -54,8 +55,7 @@ internal static class MatterValueText
                 text.Append(item.ToString("yyyy-MM-dd HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture));
                 break;
             case TimeSpan item:
-                // The form the operation dialog accepts, such as 00:05:00 or 1.02:00:00.
-                text.Append(item.ToString("c", CultureInfo.InvariantCulture));
+                text.Append(DurationFormat.Format(item));
                 break;
             case Enum item:
                 // An enum value without a name, such as one a newer specification added, shows its number alone.

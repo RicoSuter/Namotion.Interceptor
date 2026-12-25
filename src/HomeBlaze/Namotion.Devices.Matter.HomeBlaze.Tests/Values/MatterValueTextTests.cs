@@ -55,10 +55,11 @@ public class MatterValueTextTests
     }
 
     [Theory]
-    [InlineData(300, "00:05:00")]
-    [InlineData(93600, "1.02:00:00")]
-    [InlineData(0.5, "00:00:00.5000000")]
-    public void WhenValueIsADuration_ThenTextIsTheTimeSpanTheOperationDialogAccepts(double seconds, string expected)
+    [InlineData(300, "5m")]
+    [InlineData(5400, "1h30m")]
+    [InlineData(93600, "1d2h")]
+    [InlineData(0.5, "500ms")]
+    public void WhenValueIsADuration_ThenTextHasTheUnitsTheOperationDialogAccepts(double seconds, string expected)
     {
         // Act
         var text = MatterValueText.Format(TimeSpan.FromSeconds(seconds), null, PlusTwo);
