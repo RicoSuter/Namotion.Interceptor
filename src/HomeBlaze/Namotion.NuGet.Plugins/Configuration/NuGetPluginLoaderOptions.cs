@@ -40,4 +40,9 @@ public class NuGetPluginLoaderOptions
     /// matches this identifier (case-insensitive) are treated as host-shared.
     /// </summary>
     public string? HostIdentifier { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the assemblies of each plugin and its private dependencies are checked after loading: all their types must load and every type and member they reference must resolve. A plugin that fails the check is unloaded and reported in the failures.
+    /// </summary>
+    public bool VerifyReferences { get; set; }
 }

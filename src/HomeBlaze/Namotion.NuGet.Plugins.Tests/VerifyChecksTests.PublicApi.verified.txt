@@ -33,6 +33,7 @@ namespace Namotion.NuGet.Plugins.Configuration
         public string? HostIdentifier { get; set; }
         public bool IncludePrerelease { get; set; }
         public System.Func<string, bool>? IsHostPackage { get; set; }
+        public bool VerifyReferences { get; set; }
     }
     public class NuGetPluginReference : System.IEquatable<Namotion.NuGet.Plugins.Configuration.NuGetPluginReference>
     {
