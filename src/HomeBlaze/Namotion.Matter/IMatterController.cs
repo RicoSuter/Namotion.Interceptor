@@ -9,7 +9,10 @@ namespace Namotion.Matter;
 /// <see cref="MatterException"/> and one without an answer in time <see cref="TimeoutException"/>. Once the connection
 /// is lost, pending and later requests throw an exception whose <see cref="Exception.InnerException"/> is the error that
 /// closed the connection; once the controller is disposed, they throw <see cref="ObjectDisposedException"/>. Canceling
-/// a request's token throws <see cref="OperationCanceledException"/>. A result the client cannot read throws
+/// a request's token stops waiting for the answer and throws <see cref="OperationCanceledException"/>. A send already
+/// in progress is not interrupted: a request whose send is blocked, for example because the controller stopped
+/// reading, throws <see cref="TimeoutException"/> and closes the connection once the send takes longer than the
+/// request timeout, also when its token was canceled. A result the client cannot read throws
 /// <see cref="MatterException"/> with the read error as <see cref="Exception.InnerException"/>. Group node IDs
 /// (0xFFFFFFFFFFFF0000 and above) are not supported: a method taking a node ID throws
 /// <see cref="ArgumentOutOfRangeException"/> for one.
@@ -46,11 +49,14 @@ public interface IMatterController : IAsyncDisposable
     /// <param name="path">The command path.</param>
     /// <param name="commandName">The command's name as the server spells it, in lower camel case.</param>
     /// <param name="payload">The command's fields, or null for a command without fields.</param>
-    /// <param name="timedRequestTimeout">The timeout of a timed invoke, which some commands such as door lock commands require, from 0 to 65535 milliseconds.</param>
+    /// <param name="timedRequestTimeout">
+    /// The timeout of a timed invoke, which some commands such as door lock commands require, from 1 to 65535
+    /// milliseconds; fractions of a millisecond are dropped. Null sends the command without a timed request.
+    /// </param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The command response, or null for a command without response.</returns>
     /// <exception cref="ArgumentException"><paramref name="payload"/> is malformed, see <see cref="IMatterPayload.Write"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timedRequestTimeout"/> is outside 0 to 65535 milliseconds.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timedRequestTimeout"/> is outside 1 to 65535 milliseconds.</exception>
     Task<MatterValue> InvokeAsync(
         ulong nodeId,
         CommandPath path,

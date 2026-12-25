@@ -102,6 +102,7 @@ jobs:
               - *build-files
               - 'src/HomeBlaze/Directory.Build.props'
               - 'src/HomeBlaze/Namotion.Matter*/**'
+              - 'src/.editorconfig'
 
   test:
     timeout-minutes: 20
