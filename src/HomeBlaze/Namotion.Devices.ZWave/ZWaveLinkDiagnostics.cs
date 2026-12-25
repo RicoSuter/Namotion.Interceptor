@@ -156,6 +156,7 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
     internal void Apply(ZWaveLinkStatistics statistics)
     {
         // Taken before the properties are written, so that an observer that throws leaves the totals consistent.
+        var previous = _last;
         _last = statistics;
         TransmitCount = _transmitBase + statistics.TransmitCount;
         TransmitFailureCount = _transmitFailureBase + statistics.TransmitFailureCount;
@@ -167,19 +168,21 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
 
         // Until a new connection knows a value, the previous one is kept, so that a reconnect does not blank the route or
         // write a null row to its history; a route read that times out or is not supported leaves it unknown. Within a
-        // connection, only the route goes back to null, when a read finds none after it had one.
+        // connection, only the route goes back to null, when a read finds none after it had one. The library replaces the
+        // route and the neighbors only when they change, so the same instance needs no comparison; after Bind, the content
+        // is compared.
         if (statistics.SignalStrength is { } signalStrength)
         {
             Rssi = signalStrength;
         }
 
         _hasRoute |= statistics.Route is not null;
-        if (_hasRoute)
+        if (_hasRoute && !ReferenceEquals(statistics.Route, previous.Route))
         {
             ApplyRoute(statistics.Route);
         }
 
-        if (statistics.Neighbors is { } neighbors && !ContentEquals(NeighborNodeIds, neighbors))
+        if (statistics.Neighbors is { } neighbors && neighbors != previous.Neighbors && !ContentEquals(NeighborNodeIds, neighbors))
         {
             NeighborNodeIds = ToNodeIds(neighbors);
         }
