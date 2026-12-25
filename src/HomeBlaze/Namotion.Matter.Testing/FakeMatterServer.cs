@@ -31,6 +31,11 @@ public sealed class FakeMatterServer : IAsyncDisposable
     private WebApplication _application = null!;
     private string? _unixSocketPath;
 
+    // Set by a test while connection handlers read them on other threads.
+    private volatile Func<JsonObject, JsonNode?>? _handler = _ => null;
+    private volatile bool _leaveUnansweredRequestsOpen;
+    private volatile bool _pauseReceiving;
+
     private FakeMatterServer()
     {
     }
@@ -44,13 +49,25 @@ public sealed class FakeMatterServer : IAsyncDisposable
     public WebSocketMessageType ServerInfoMessageType { get; set; } = WebSocketMessageType.Text;
 
     /// <summary>Answers a request with its <c>result</c>, or throws <see cref="FakeMatterServerErrorException"/>; null sends no answer.</summary>
-    public Func<JsonObject, JsonNode?>? Handler { get; set; } = _ => null;
+    public Func<JsonObject, JsonNode?>? Handler
+    {
+        get => _handler;
+        set => _handler = value;
+    }
 
     /// <summary>Whether a request without a handler result is left unanswered rather than answered with a null result.</summary>
-    public bool LeaveUnansweredRequestsOpen { get; set; }
+    public bool LeaveUnansweredRequestsOpen
+    {
+        get => _leaveUnansweredRequestsOpen;
+        set => _leaveUnansweredRequestsOpen = value;
+    }
 
     /// <summary>Whether the server stops reading requests, so the client's sends block once the buffers are full.</summary>
-    public bool PauseReceiving { get; set; }
+    public bool PauseReceiving
+    {
+        get => _pauseReceiving;
+        set => _pauseReceiving = value;
+    }
 
     public Channel<JsonObject> Requests { get; } = Channel.CreateUnbounded<JsonObject>();
 
@@ -124,7 +141,10 @@ public sealed class FakeMatterServer : IAsyncDisposable
         await SendAsync(client, Encoding.UTF8.GetBytes(message), messageType);
     }
 
-    /// <summary>Waits until a client has connected and, unless <see cref="ServerInfo"/> is null, received the server information.</summary>
+    /// <summary>
+    /// Waits until a client has connected and, unless <see cref="ServerInfo"/> is null, the server information was sent;
+    /// whether the client has read it is not known.
+    /// </summary>
     public Task WaitForClientAsync() => _client.Task.WaitAsync(TestTimeouts.Default);
 
     /// <summary>Waits for the next request with the command, skipping others.</summary>

@@ -94,7 +94,7 @@ public static class JointFabricDatastore
         public const uint RemoveAclFromNode = 0x0013;
     }
 
-    /// <summary>The command names matterjs-server takes.</summary>
+    /// <summary>The wire names of the commands: the requests matterjs-server takes and the responses nodes send.</summary>
     public static class CommandNames
     {
         public const string AddKeySet = "addKeySet";

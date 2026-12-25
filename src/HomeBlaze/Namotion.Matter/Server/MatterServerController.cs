@@ -15,6 +15,7 @@ namespace Namotion.Matter.Server;
 public sealed class MatterServerController : IMatterController
 {
     private const ulong FirstGroupNodeId = 0xFFFF_FFFF_FFFF_0000;
+    private static readonly TimeSpan MinTimedRequestTimeout = TimeSpan.FromMilliseconds(1);
     private static readonly TimeSpan MaxTimedRequestTimeout = TimeSpan.FromMilliseconds(ushort.MaxValue);
     private static readonly Func<JsonElement, bool> IgnoreResult = static _ => true;
 
@@ -44,7 +45,7 @@ public sealed class MatterServerController : IMatterController
     /// <param name="logger">The logger, or null for none.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="ArgumentException">
-    /// The URL scheme is not supported, a <c>unix</c> URL does not name an absolute socket path or has a host, query or
+    /// The URL is relative, its scheme is not supported, a <c>unix</c> URL does not name an absolute socket path or has a host, query or
     /// fragment, or a <c>unix</c> URL is used on Windows.
     /// </exception>
     /// <exception cref="ArgumentNullException"><see cref="MatterServerOptions.TimeProvider"/> is null.</exception>
@@ -61,6 +62,11 @@ public sealed class MatterServerController : IMatterController
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(serverUrl);
+        if (!serverUrl.IsAbsoluteUri)
+        {
+            throw new ArgumentException($"The Matter server URL '{serverUrl}' must be absolute, such as ws://host:5580/ws.", nameof(serverUrl));
+        }
+
         options ??= new MatterServerOptions();
         options.ThrowIfInvalid();
         var connection = await MatterServerConnection.ConnectAsync(serverUrl, options, logger, cancellationToken).ConfigureAwait(false);
@@ -131,9 +137,9 @@ public sealed class MatterServerController : IMatterController
     {
         ThrowIfGroupNodeId(nodeId);
         ArgumentException.ThrowIfNullOrEmpty(commandName);
-        if (timedRequestTimeout is { } timedTimeout && (timedTimeout < TimeSpan.Zero || timedTimeout > MaxTimedRequestTimeout))
+        if (timedRequestTimeout is { } timedTimeout && (timedTimeout < MinTimedRequestTimeout || timedTimeout > MaxTimedRequestTimeout))
         {
-            throw new ArgumentOutOfRangeException(nameof(timedRequestTimeout), timedTimeout, "A timed request timeout is from 0 to 65535 milliseconds.");
+            throw new ArgumentOutOfRangeException(nameof(timedRequestTimeout), timedTimeout, "A timed request timeout is from 1 to 65535 milliseconds; pass null for a command that is not timed.");
         }
 
         return await _connection.SendRequestAsync("device_command", writer =>

@@ -32,7 +32,7 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
     {
         var path = $"{plan.Name}.{attribute.Name}";
         return new AttributeDefinition(attribute.Id, names.GetIdentifier(path, attribute.Name), attribute.Name,
-            localTimes.Apply(path, types.Resolve(plan, attribute.Type, attribute.EntryType, path)), attribute.IsNullable, attribute.IsWritable, attribute.Conformance);
+            localTimes.Apply(plan, path, types.Resolve(plan, attribute.Type, attribute.EntryType, path)), attribute.IsNullable, attribute.IsWritable, attribute.Conformance);
     }
 
     // The records of the commands and events whose payload this class declares; derived clusters reuse them.
@@ -41,12 +41,12 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
         foreach (var command in commands.Where(command => !payloads.IsShared(plan, command) && HasPayload(command.Fields) && payloads.GetOwner(plan, command) == plan))
         {
             var kind = command.IsRequest ? StructKind.Request : StructKind.Response;
-            yield return new StructDefinition(payloads.GetRecordName(plan, command), command.Name, kind, CreateFields(plan, command.Fields, $"{plan.Name}.{command.Name}"));
+            yield return new StructDefinition(payloads.GetRecordName(plan, command), command.Name, kind, CreateFields(plan, plan, command.Fields, $"{plan.Name}.{command.Name}"));
         }
 
         foreach (var @event in events.Where(@event => HasPayload(@event.Fields) && payloads.GetOwner(plan, @event) == plan))
         {
-            yield return new StructDefinition(payloads.GetRecordName(plan, @event), @event.Name, StructKind.Event, CreateFields(plan, @event.Fields, $"{plan.Name}.{@event.Name}"));
+            yield return new StructDefinition(payloads.GetRecordName(plan, @event), @event.Name, StructKind.Event, CreateFields(plan, plan, @event.Fields, $"{plan.Name}.{@event.Name}"));
         }
     }
 
@@ -66,7 +66,7 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
             command.IsRequest,
             command.Response is null or "Y" or "N" ? null : names.GetIdentifier($"{plan.Name}.{command.Response}", command.Response),
             command.IsTimed,
-            CreateFields(plan, payloadCommand.Fields, $"{payloadOwner.Name}.{payloadCommand.Name}"),
+            CreateFields(plan, payloadOwner, payloadCommand.Fields, $"{payloadOwner.Name}.{payloadCommand.Name}"),
             !HasPayload(payloadCommand.Fields) ? null : CreateRecordReference(payloads.GetRecordName(payloadOwner, payloadCommand), payloadOwner),
             command.Conformance);
     }
@@ -81,20 +81,21 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
             @event.Name,
             names.GetWireName(@event.Name),
             @event.Priority ?? "info",
-            CreateFields(plan, @event.Fields, $"{owner.Name}.{@event.Name}"),
+            CreateFields(plan, owner, @event.Fields, $"{owner.Name}.{@event.Name}"),
             !HasPayload(@event.Fields) ? null : CreateRecordReference(payloads.GetRecordName(owner, @event), owner),
             @event.Conformance);
     }
 
     private static TypeReference CreateRecordReference(string name, ClassPlan owner) => TypeReference.ForDeclared(TypeKind.Struct, name, owner.Name);
 
-    public FieldDefinition[] CreateFields(ClassPlan scope, IReadOnlyList<RawField> fields, string path)
+    // The scope resolves the field types; the owner is the class whose name starts the path.
+    public FieldDefinition[] CreateFields(ClassPlan scope, ClassPlan owner, IReadOnlyList<RawField> fields, string path)
         => fields.Where(field => IsGenerated(field.Conformance, field.Type))
             .Select(field =>
             {
                 var fieldPath = $"{path}.{field.Name}";
                 return new FieldDefinition(field.Id, names.GetIdentifier(fieldPath, field.Name), field.Name, names.GetWireName(field.Name),
-                    localTimes.Apply(fieldPath, types.Resolve(scope, field.Type, field.EntryType, fieldPath)), field.IsNullable, !field.Conformance.IsAlwaysMandatory, field.Conformance);
+                    localTimes.Apply(owner, fieldPath, types.Resolve(scope, field.Type, field.EntryType, fieldPath)), field.IsNullable, !field.Conformance.IsAlwaysMandatory, field.Conformance);
             })
             .ToArray();
 
