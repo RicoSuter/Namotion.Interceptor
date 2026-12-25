@@ -257,7 +257,7 @@ public partial class HomeBlazeInstallation : BackgroundService,
     {
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S107", Justification = "The internal constructor takes the dependencies of the public one plus the clock and HTTP seams the tests replace.")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S107", Justification = "The internal constructor takes the dependencies of the public one plus the clock, HTTP and stop action seams the tests replace.")]
     internal HomeBlazeInstallation(
         BuildInformation build,
         string environmentName,
