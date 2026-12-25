@@ -185,6 +185,49 @@ public class DependencyGraphResolverTests
     }
 
     [Fact]
+    public async Task WhenSeveralPackagesDependOnAHostDependency_ThenTheHighestMinimumVersionIsRequired()
+    {
+        // Arrange -- A and C depend on B (host) with different minimum versions
+        var hostResolver = HostDependencyResolver.FromAssemblies(
+            ("B", new Version(1, 0, 0)));
+        var provider = new FakeDependencyInfoProvider(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
+        {
+            ["A/1.0.0"] = new("A", "1.0.0", [("B", "[1.0.0, )"), ("C", "[1.0.0, )")]),
+            ["C/1.0.0"] = new("C", "1.0.0", [("B", "[1.2.0, )")])
+        });
+        var resolver = new DependencyGraphResolver(provider, hostResolver);
+
+        // Act
+        var graph = await resolver.ResolveAsync("A", "1.0.0", CancellationToken.None);
+        var hostRequirements = resolver.FlattenHostRequirements(graph);
+
+        // Assert
+        var requirement = Assert.Single(hostRequirements);
+        Assert.Equal("B", requirement.Key);
+        Assert.Equal(NuGetVersion.Parse("1.2.0"), requirement.Value);
+    }
+
+    [Fact]
+    public async Task WhenAHostDependencyRangeHasNoLowerBound_ThenNoVersionIsRequired()
+    {
+        // Arrange
+        var hostResolver = HostDependencyResolver.FromAssemblies(
+            ("B", new Version(1, 0, 0)));
+        var provider = new FakeDependencyInfoProvider(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
+        {
+            ["A/1.0.0"] = new("A", "1.0.0", [("B", "(, 2.0.0]")])
+        });
+        var resolver = new DependencyGraphResolver(provider, hostResolver);
+
+        // Act
+        var graph = await resolver.ResolveAsync("A", "1.0.0", CancellationToken.None);
+        var hostRequirements = resolver.FlattenHostRequirements(graph);
+
+        // Assert
+        Assert.Empty(hostRequirements);
+    }
+
+    [Fact]
     public async Task WhenDependencyIsAFrameworkAssembly_ThenItIsNotLookedUp()
     {
         // Arrange -- B is provided by the framework and is in no feed, C is in a feed

@@ -140,7 +140,8 @@ public class NuGetPluginLoader : IDisposable
 
                 var flatDependencies = graphResolver.FlattenDependencies(graph);
                 var classifications = classifier.ClassifyAll(flatDependencies);
-                pluginGraphs.Add(new ResolvedPluginGraph(request, flatDependencies, classifications));
+                pluginGraphs.Add(new ResolvedPluginGraph(
+                    request, flatDependencies, graphResolver.FlattenHostRequirements(graph), classifications));
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -164,14 +165,10 @@ public class NuGetPluginLoader : IDisposable
     {
         var failures = new List<NuGetPluginFailure>();
 
-        // Check each plugin's host dependencies against the host's deps.json versions
+        // Check the minimum versions each plugin requires of the host dependencies that resolution skipped
         foreach (var entry in pluginGraphs)
         {
-            var hostDependencies = entry.FlatDependencies
-                .Where(kvp => entry.Classifications.TryGetValue(kvp.Key, out var classification) && classification == NuGetDependencyClassification.Host)
-                .ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
-
-            var conflicts = NuGetVersionCompatibility.FindConflicts(hostDependencies, hostResolver, entry.Request.PackageName);
+            var conflicts = NuGetVersionCompatibility.FindConflicts(entry.HostRequirements, hostResolver, entry.Request.PackageName);
             if (conflicts.Count > 0)
             {
                 failures.Add(new NuGetPluginFailure(
@@ -659,9 +656,11 @@ public class NuGetPluginLoader : IDisposable
 
     /// <summary>
     /// Holds the resolved dependency graph and classifications for a single plugin request.
+    /// <see cref="HostRequirements"/> maps each skipped host dependency to the highest minimum version the graph requires.
     /// </summary>
     private record ResolvedPluginGraph(
         NuGetPluginReference Request,
         Dictionary<string, NuGetVersion> FlatDependencies,
+        Dictionary<string, NuGetVersion> HostRequirements,
         Dictionary<string, NuGetDependencyClassification> Classifications);
 }

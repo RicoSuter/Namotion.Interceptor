@@ -87,16 +87,44 @@ public class DependencyGraphResolver
         return result;
     }
 
+    /// <summary>
+    /// Flattens the skipped host dependencies of the tree into a dictionary of package name -> highest required minimum version.
+    /// </summary>
+    internal Dictionary<string, NuGetVersion> FlattenHostRequirements(DependencyNode root)
+    {
+        var result = new Dictionary<string, NuGetVersion>(StringComparer.OrdinalIgnoreCase);
+        FlattenHostRequirementsRecursive(root, result);
+        return result;
+    }
+
     private static void FlattenRecursive(DependencyNode node, Dictionary<string, NuGetVersion> result)
     {
-        if (!result.TryGetValue(node.PackageName, out var existing) || node.Version > existing)
-        {
-            result[node.PackageName] = node.Version;
-        }
+        AddIfHigher(result, node.PackageName, node.Version);
 
         foreach (var dependency in node.Dependencies)
         {
             FlattenRecursive(dependency, result);
+        }
+    }
+
+    private static void FlattenHostRequirementsRecursive(DependencyNode node, Dictionary<string, NuGetVersion> result)
+    {
+        foreach (var (packageName, minimumVersion) in node.HostRequirements)
+        {
+            AddIfHigher(result, packageName, minimumVersion);
+        }
+
+        foreach (var dependency in node.Dependencies)
+        {
+            FlattenHostRequirementsRecursive(dependency, result);
+        }
+    }
+
+    private static void AddIfHigher(Dictionary<string, NuGetVersion> result, string packageName, NuGetVersion version)
+    {
+        if (!result.TryGetValue(packageName, out var existing) || version > existing)
+        {
+            result[packageName] = version;
         }
     }
 
@@ -139,6 +167,11 @@ public class DependencyGraphResolver
             // Skip dependencies already provided by the host
             if (_hostDependencies != null && _hostDependencies.Contains(dependencyId))
             {
+                if (versionRange.MinVersion != null)
+                {
+                    node.HostRequirements.Add((dependencyId, versionRange.MinVersion));
+                }
+
                 _logger.LogDebug("Skipping host dependency {PackageId} during resolution.", dependencyId);
                 continue;
             }
