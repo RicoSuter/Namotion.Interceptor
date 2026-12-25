@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Http;
-using Namotion.Devices.Matter.Thread;
+using Namotion.Devices.Matter.ThreadNetwork;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Testing;
 
-namespace Namotion.Devices.Matter.Tests.Thread;
+namespace Namotion.Devices.Matter.Tests.ThreadNetwork;
 
 /// <summary>The checks of the border router run as long as the Matter connection, and use the configuration it was made with.</summary>
 public class ThreadBorderRouterLifetimeTests

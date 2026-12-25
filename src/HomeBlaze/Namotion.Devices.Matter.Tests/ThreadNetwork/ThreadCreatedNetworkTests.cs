@@ -1,10 +1,10 @@
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
-using Namotion.Devices.Matter.Thread;
+using Namotion.Devices.Matter.ThreadNetwork;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Testing;
 
-namespace Namotion.Devices.Matter.Tests.Thread;
+namespace Namotion.Devices.Matter.Tests.ThreadNetwork;
 
 /// <summary>A network HomeBlaze created is turned on by a later check when turning it on did not happen in the check that created it.</summary>
 public class ThreadCreatedNetworkTests

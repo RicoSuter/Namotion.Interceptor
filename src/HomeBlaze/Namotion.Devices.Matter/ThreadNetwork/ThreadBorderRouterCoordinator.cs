@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 using Namotion.Devices.Matter.Commissioning;
 using Namotion.Matter;
 
-namespace Namotion.Devices.Matter.Thread;
+namespace Namotion.Devices.Matter.ThreadNetwork;
 
 /// <summary>
 /// Connects the Thread border router of a <see cref="MatterController"/> with its Matter connection: starts the checks

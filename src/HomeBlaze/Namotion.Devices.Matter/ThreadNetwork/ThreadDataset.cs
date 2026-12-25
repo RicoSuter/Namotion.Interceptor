@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Namotion.Devices.Matter.Thread;
+namespace Namotion.Devices.Matter.ThreadNetwork;
 
 /// <summary>
 /// The active operational dataset of a Thread network. It holds the network's keys, so it is not a record, whose text

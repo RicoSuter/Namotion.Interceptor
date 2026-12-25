@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 using Namotion.Devices.Matter.Runtime;
 using Namotion.Matter;
 
-namespace Namotion.Devices.Matter.Thread;
+namespace Namotion.Devices.Matter.ThreadNetwork;
 
 /// <summary>
 /// Checks the Thread border router while one Matter connection lasts: shows its state, creates its network when neither

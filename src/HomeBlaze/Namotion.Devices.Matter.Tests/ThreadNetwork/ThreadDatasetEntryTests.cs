@@ -1,7 +1,7 @@
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Testing;
 
-namespace Namotion.Devices.Matter.Tests.Thread;
+namespace Namotion.Devices.Matter.Tests.ThreadNetwork;
 
 /// <summary>
 /// HomeBlaze keeps the border router's dataset in its own named entry of the Matter server, one per network, and

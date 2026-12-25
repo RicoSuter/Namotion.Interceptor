@@ -1,4 +1,4 @@
-namespace Namotion.Devices.Matter.Thread;
+namespace Namotion.Devices.Matter.ThreadNetwork;
 
 /// <summary>
 /// The border router could not be reached or gave an unexpected answer. The message is shown to the user and never

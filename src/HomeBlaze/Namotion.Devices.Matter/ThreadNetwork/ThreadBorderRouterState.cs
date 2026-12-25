@@ -1,4 +1,4 @@
-namespace Namotion.Devices.Matter.Thread;
+namespace Namotion.Devices.Matter.ThreadNetwork;
 
 /// <summary>The state of a Thread border router in its network.</summary>
 public enum ThreadBorderRouterState

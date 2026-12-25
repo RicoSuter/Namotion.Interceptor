@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 
-namespace Namotion.Devices.Matter.Thread;
+namespace Namotion.Devices.Matter.ThreadNetwork;
 
 /// <summary>
 /// The REST API of an OpenThread Border Router. Every failure is a <see cref="ThreadBorderRouterException"/>.

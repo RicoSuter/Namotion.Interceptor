@@ -1,4 +1,4 @@
-using Namotion.Devices.Matter.Thread;
+using Namotion.Devices.Matter.ThreadNetwork;
 
 namespace Namotion.Devices.Matter.HomeBlaze.Controller;
 

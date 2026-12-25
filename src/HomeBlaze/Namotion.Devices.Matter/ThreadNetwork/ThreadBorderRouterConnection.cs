@@ -5,7 +5,7 @@ using System.Net.Sockets;
 using System.Text;
 using Namotion.Matter.Server;
 
-namespace Namotion.Devices.Matter.Thread;
+namespace Namotion.Devices.Matter.ThreadNetwork;
 
 /// <summary>Sends requests to an OpenThread Border Router over HTTP or a Unix socket.</summary>
 internal sealed class ThreadBorderRouterConnection : IDisposable
