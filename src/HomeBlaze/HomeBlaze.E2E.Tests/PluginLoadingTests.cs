@@ -165,8 +165,14 @@ public class PluginLoadingTests
 
             // Act
             var handle = staticAssets.Add(packageName, packageDirectory.FullName);
-            await Assertions.Expect(link).ToHaveCountAsync(1, new() { Timeout = ElementVisibilityTimeout });
-            handle.Dispose();
+            try
+            {
+                await Assertions.Expect(link).ToHaveCountAsync(1, new() { Timeout = ElementVisibilityTimeout });
+            }
+            finally
+            {
+                handle.Dispose();
+            }
 
             // Assert
             await Assertions.Expect(link).ToHaveCountAsync(0, new() { Timeout = ElementVisibilityTimeout });
