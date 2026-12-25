@@ -28,6 +28,9 @@ public class RecordingLifecycleService : IHostedLifecycleService
     /// <summary>Makes <see cref="StoppingAsync"/> wait for <see cref="StoppingGate"/> without honoring its token.</summary>
     public bool StoppingIgnoresToken { get; init; }
 
+    /// <summary>Runs at the end of <see cref="StoppingAsync"/> with its token.</summary>
+    public Func<CancellationToken, Task>? StoppingAction { get; init; }
+
     /// <summary>The phase that throws after it is recorded.</summary>
     public string? ThrowInPhase { get; init; }
 
@@ -47,7 +50,14 @@ public class RecordingLifecycleService : IHostedLifecycleService
 
     public Task StartedAsync(CancellationToken cancellationToken) => RecordAsync("Started", null, false, cancellationToken);
 
-    public Task StoppingAsync(CancellationToken cancellationToken) => RecordAsync("Stopping", StoppingGate, StoppingIgnoresToken, cancellationToken);
+    public async Task StoppingAsync(CancellationToken cancellationToken)
+    {
+        await RecordAsync("Stopping", StoppingGate, StoppingIgnoresToken, cancellationToken);
+        if (StoppingAction is not null)
+        {
+            await StoppingAction(cancellationToken);
+        }
+    }
 
     public Task StopAsync(CancellationToken cancellationToken)
     {

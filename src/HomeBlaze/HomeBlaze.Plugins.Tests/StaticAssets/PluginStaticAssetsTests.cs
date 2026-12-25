@@ -40,7 +40,7 @@ public class PluginStaticAssetsTests : IDisposable
 
         // Assert
         Assert.True(found);
-        Assert.Equal(Path.Combine(packageDirectory, "staticwebassets"), directory);
+        Assert.Equal(Path.Combine(packageDirectory, "staticwebassets") + Path.DirectorySeparatorChar, directory);
     }
 
     [Fact]

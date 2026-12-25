@@ -71,23 +71,9 @@ foreach (var type in loader.GetTypes<ISensorDevice>())
 
 ### Package files
 
-`NuGetPlugin.PackageDirectory` is the folder the plugin package was unpacked to (null when it is not available), and `NuGetPluginDependency.PackageDirectory` that of a private dependency (null for a host dependency). Use it to read files the package ships beside its assemblies, such as the static web assets of a Razor class library:
+`NuGetPlugin.PackageDirectory` is the folder the plugin package was unpacked to (null when it is not available), and `NuGetPluginDependency.PackageDirectory` that of a private dependency (null for a host dependency). Use it to read files the package ships beside its assemblies; for example, the static web assets of a Razor class library are in its `staticwebassets` subfolder.
 
-```csharp
-foreach (var plugin in result.LoadedPlugins)
-{
-    if (plugin.PackageDirectory is { } packageDirectory)
-    {
-        var staticWebAssets = Path.Combine(packageDirectory, "staticwebassets");
-        if (Directory.Exists(staticWebAssets))
-        {
-            // Serve or register the files of the plugin.
-        }
-    }
-}
-```
-
-The folder belongs to the loader, so do not change its files. Without a `CacheDirectory`, the loader deletes it when the loader is disposed.
+Do not change the files of this folder while a loader uses it. Without a `CacheDirectory`, the loader deletes the folder when the loader is disposed.
 
 ## Configuration
 
@@ -384,7 +370,7 @@ All failures are isolated to the affected plugin while other plugins continue lo
 - **Package not found or download error**: reported in `NuGetPluginLoadResult.Failures`
 - **Dependency resolution failure**: reported in `NuGetPluginLoadResult.Failures`
 - **Load context or plugin creation error**: reported in `NuGetPluginLoadResult.Failures`
-- **Assembly load error or unresolved references, when `VerifyReferences` is on**: reported in `NuGetPluginLoadResult.Failures`, see [Reference Verification](#reference-verification); with the option off, an assembly that fails to load is logged and skipped
+- **Assembly load error or unresolved references, when `VerifyReferences` is on**: reported in `NuGetPluginLoadResult.Failures`, see [Reference Verification](#reference-verification). With the option off, an assembly that fails to load is logged and skipped.
 
 ```csharp
 var result = await loader.LoadPluginsAsync(plugins, cancellationToken);
@@ -442,6 +428,8 @@ The check finds what is missing, not what changed:
 - **Behavior changes**: a member whose signature stays the same but whose behavior changed is not detected.
 - **Reflection**: types and members a plugin reaches only by name at runtime, such as through `Type.GetType` or `GetMethod`, are not in its metadata and are not checked.
 - **References that need a generic context**: a reference whose resolution depends on the type arguments of a generic type or method is skipped.
+
+The check can also reject a plugin that would have worked. A private dependency that references an assembly it never needs at run time, such as an optional or platform-specific one, fails the plugin with a `FileNotFoundException` message for that assembly.
 
 The check reads the metadata of every assembly of a plugin and loads all its types, so it adds load time that grows with the plugin's size.
 

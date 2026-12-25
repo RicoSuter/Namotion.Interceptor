@@ -517,17 +517,7 @@ public class NuGetPluginLoader : IDisposable
 
                 if (referenceProblems is not null)
                 {
-                    foreach (var assembly in assemblies)
-                    {
-                        try
-                        {
-                            referenceProblems.AddRange(PluginReferenceVerifier.Verify(assembly));
-                        }
-                        catch (Exception exception)
-                        {
-                            referenceProblems.Add($"Assembly '{assembly.GetName().Name}' could not be verified: {exception.Message}");
-                        }
-                    }
+                    VerifyAssemblies(assemblies, referenceProblems);
 
                     if (referenceProblems.Count > 0)
                     {
@@ -602,6 +592,21 @@ public class NuGetPluginLoader : IDisposable
         }
 
         return loadedPlugins;
+    }
+
+    private static void VerifyAssemblies(List<Assembly> assemblies, List<string> problems)
+    {
+        foreach (var assembly in assemblies)
+        {
+            try
+            {
+                problems.AddRange(PluginReferenceVerifier.Verify(assembly));
+            }
+            catch (Exception exception)
+            {
+                problems.Add($"Assembly '{assembly.GetName().Name}' could not be verified: {exception.Message}");
+            }
+        }
     }
 
     /// <summary>

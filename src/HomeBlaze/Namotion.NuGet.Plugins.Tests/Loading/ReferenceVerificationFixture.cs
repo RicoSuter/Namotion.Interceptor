@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Namotion.NuGet.Plugins.Loading;
 
 namespace Namotion.NuGet.Plugins.Tests.Loading;
 
@@ -89,6 +90,7 @@ public sealed class ReferenceVerificationFixture : IDisposable
         """;
 
     private readonly string _directory;
+    private readonly Lazy<IReadOnlyList<string>> _hostVersion2Messages;
 
     public ReferenceVerificationFixture()
     {
@@ -97,7 +99,14 @@ public sealed class ReferenceVerificationFixture : IDisposable
         HostVersion1Path = CompileAssembly(HostAssemblyName, HostVersion1Source);
         HostVersion2Path = CompileAssembly(HostAssemblyName, HostVersion2Source);
         PluginPath = CompileAssembly(PluginAssemblyName, PluginSource, HostVersion1Path);
+        _hostVersion2Messages = new Lazy<IReadOnlyList<string>>(
+            () => RunWithPlugin(HostVersion2Path, PluginReferenceVerifier.Verify));
     }
+
+    /// <summary>
+    /// Gets the messages of verifying the plugin against version 2 of the host, computed once.
+    /// </summary>
+    public IReadOnlyList<string> HostVersion2Messages => _hostVersion2Messages.Value;
 
     public string HostVersion1Path { get; }
 

@@ -20,8 +20,10 @@ public sealed class PluginCacheMarkerTests : IDisposable
     private string CreateCacheWithPackage()
     {
         var cache = Path.Combine(_root, "cache");
-        Directory.CreateDirectory(Path.Combine(cache, "Package.1.0.0"));
-        File.WriteAllText(Path.Combine(cache, "Package.1.0.0", "a.dll"), "x");
+        var package = Path.Combine(cache, "Package", "1.0.0");
+        Directory.CreateDirectory(package);
+        File.WriteAllText(Path.Combine(package, "Package.nuspec"), "x");
+        File.WriteAllText(Path.Combine(package, "a.dll"), "x");
         return cache;
     }
 
@@ -55,16 +57,21 @@ public sealed class PluginCacheMarkerTests : IDisposable
 
         // Assert
         Assert.False(cleared);
-        Assert.True(Directory.Exists(Path.Combine(cache, "Package.1.0.0")));
+        Assert.True(Directory.Exists(Path.Combine(cache, "Package", "1.0.0")));
     }
 
     [Fact]
-    public void WhenAClearWasRequested_ThenClearIfRequestedEmptiesTheCache()
+    public void WhenAClearWasRequested_ThenClearIfRequestedDeletesOnlyTheUnpackedPackages()
     {
         // Arrange
         var cache = CreateCacheWithPackage();
         var looseFile = Path.Combine(cache, "loose.txt");
         File.WriteAllText(looseFile, "x");
+        var otherFolder = Path.Combine(cache, "Files", "Docs");
+        Directory.CreateDirectory(otherFolder);
+        File.WriteAllText(Path.Combine(otherFolder, "page.md"), "x");
+        var otherFileInPackageFolder = Path.Combine(cache, "Package", "notes.txt");
+        File.WriteAllText(otherFileInPackageFolder, "x");
         PluginCacheMarker.Request(cache);
 
         // Act
@@ -72,7 +79,37 @@ public sealed class PluginCacheMarkerTests : IDisposable
 
         // Assert
         Assert.True(cleared);
-        Assert.Equal([looseFile], Directory.GetFileSystemEntries(cache));
+        Assert.False(Directory.Exists(Path.Combine(cache, "Package", "1.0.0")));
+        Assert.False(File.Exists(Path.Combine(cache, PluginCacheMarker.FileName)));
+        Assert.True(File.Exists(otherFileInPackageFolder));
+        Assert.True(File.Exists(looseFile));
+        Assert.True(File.Exists(Path.Combine(otherFolder, "page.md")));
+    }
+
+    [Fact]
+    public void WhenTheCacheFolderHoldsALinkToAPackageFolderOutside_ThenClearIfRequestedKeepsItsTarget()
+    {
+        // Creating a symbolic link needs a privilege on Windows.
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Arrange
+        var cache = CreateCacheWithPackage();
+        var outside = Path.Combine(_root, "outside");
+        Directory.CreateDirectory(Path.Combine(outside, "1.0.0"));
+        File.WriteAllText(Path.Combine(outside, "1.0.0", "Package.nuspec"), "x");
+        Directory.CreateSymbolicLink(Path.Combine(cache, "Link"), outside);
+        PluginCacheMarker.Request(cache);
+
+        // Act
+        var cleared = PluginCacheMarker.ClearIfRequested(cache, NullLogger.Instance);
+
+        // Assert
+        Assert.True(cleared);
+        Assert.False(Directory.Exists(Path.Combine(cache, "Package", "1.0.0")));
+        Assert.True(File.Exists(Path.Combine(outside, "1.0.0", "Package.nuspec")));
     }
 
     [Fact]
@@ -88,7 +125,7 @@ public sealed class PluginCacheMarkerTests : IDisposable
 
         // Assert
         Assert.False(cleared);
-        Assert.True(Directory.Exists(Path.Combine(cache, "Package.1.0.0")));
+        Assert.True(Directory.Exists(Path.Combine(cache, "Package", "1.0.0")));
     }
 
     [Fact]
@@ -108,7 +145,7 @@ public sealed class PluginCacheMarkerTests : IDisposable
         // Assert
         Assert.False(cleared);
         Assert.True(File.Exists(Path.Combine(cache, PluginCacheMarker.FileName)));
-        Assert.False(Directory.Exists(Path.Combine(cache, "Package.1.0.0")));
+        Assert.False(Directory.Exists(Path.Combine(cache, "Package", "1.0.0")));
     }
 
     [Theory]

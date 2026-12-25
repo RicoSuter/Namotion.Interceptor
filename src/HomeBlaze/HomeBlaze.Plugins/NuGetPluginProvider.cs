@@ -351,7 +351,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
                 var cacheDirectory = _loaderOptions!.CacheDirectory!;
                 PluginCacheMarker.ThrowIfFeedFolder(cacheDirectory, _loaderOptions.Feeds
                     .Select(feed => feed.Url)
-                    .Where(url => Path.IsPathRooted(url) && !Uri.IsWellFormedUriString(url, UriKind.Absolute)));
+                    .Where(url => Path.IsPathRooted(url)));
                 PluginCacheMarker.ClearIfRequested(cacheDirectory, _logger);
 
                 _loaderOptions.HostDependencies ??= HostDependencyResolver.FromDepsJson();

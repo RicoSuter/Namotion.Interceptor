@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 namespace HomeBlaze.Plugins;
 
 /// <summary>
-/// A marker file in the plugin cache folder that asks for the cache to be emptied at the next start.
+/// A marker file in the plugin cache folder that asks for the cache to be cleared of its unpacked packages at the next start.
 /// </summary>
 internal static class PluginCacheMarker
 {
@@ -12,6 +12,14 @@ internal static class PluginCacheMarker
     private static readonly Lock Lock = new();
     private static readonly HashSet<string> ProcessedCacheDirectories =
         new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+
+    // A link is never followed, so a clear never deletes package folders outside the cache folder. An inaccessible
+    // folder still fails the clear, which keeps the marker.
+    private static readonly EnumerationOptions SkipLinks = new()
+    {
+        AttributesToSkip = FileAttributes.ReparsePoint,
+        IgnoreInaccessible = false,
+    };
 
     private static StringComparison PathComparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
@@ -22,7 +30,8 @@ internal static class PluginCacheMarker
     }
 
     /// <summary>
-    /// Deletes the subfolders of the cache folder when a clear was requested, at most once per process for each folder.
+    /// Deletes the unpacked packages, the <c>{id}/{version}</c> folders that hold a <c>.nuspec</c>, when a clear was requested,
+    /// at most once per process for each cache folder. Anything else in the cache folder stays.
     /// </summary>
     /// <returns>True when the cache was cleared, false when there was no request or the clear failed (the marker then stays).</returns>
     public static bool ClearIfRequested(string cacheDirectory, ILogger logger)
@@ -59,9 +68,13 @@ internal static class PluginCacheMarker
 
             try
             {
-                // The move first, so a failure never leaves a half deleted package that the loader would use.
-                foreach (var directory in Directory.GetDirectories(fullPath))
+                // Only the {id}/{version} folders of unpacked packages, so a cache folder that also holds other data keeps it.
+                var packageDirectories = Directory.GetDirectories(fullPath, "*", SkipLinks)
+                    .SelectMany(directory => Directory.GetDirectories(directory, "*", SkipLinks))
+                    .Where(directory => Directory.EnumerateFiles(directory, "*.nuspec").Any());
+                foreach (var directory in packageDirectories)
                 {
+                    // The move first, so a failure never leaves a half deleted package that the loader would use.
                     var trashPath = $"{directory}.deleting-{Guid.NewGuid():N}";
                     move(directory, trashPath);
                     delete(trashPath);

@@ -434,12 +434,15 @@ public class NuGetPluginProviderTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenAClearWasRequested_ThenTheCacheIsClearedBeforeLoading()
+    public async Task WhenAClearWasRequested_ThenTheCacheIsClearedBeforeLoadingAndTheFeedIsKept()
     {
         // Arrange
         var provider = CreateProvider();
+        provider.Feeds = [new PluginFeedEntry { Name = "local", Url = "Plugins" }];
         var cacheDirectory = Path.Combine(_dataDirectory.FullName, "Plugins", "Cache");
-        var stalePackage = Directory.CreateDirectory(Path.Combine(cacheDirectory, "stale.package"));
+        var stalePackage = CreateUnpackedPackage(cacheDirectory, "Stale.Package");
+        var feedPackage = Path.Combine(_dataDirectory.FullName, "Plugins", "Stale.Package.1.0.0.nupkg");
+        File.WriteAllText(feedPackage, "x");
         provider.ClearCache();
         provider.Plugins = [new PluginEntry { PackageName = "Missing.Package", Version = "1.0.0" }];
 
@@ -447,8 +450,9 @@ public class NuGetPluginProviderTests : IDisposable
         await provider.ReconcileAsync(CancellationToken.None);
 
         // Assert
-        Assert.False(Directory.Exists(stalePackage.FullName));
+        Assert.False(Directory.Exists(stalePackage));
         Assert.False(File.Exists(Path.Combine(cacheDirectory, PluginCacheMarker.FileName)));
+        Assert.True(File.Exists(feedPackage));
     }
 
     [Fact]
@@ -459,7 +463,7 @@ public class NuGetPluginProviderTests : IDisposable
         provider.Plugins = [new PluginEntry { PackageName = "Missing.Package", Version = "1.0.0" }];
         await provider.ReconcileAsync(CancellationToken.None);
         var cacheDirectory = Path.Combine(_dataDirectory.FullName, "Plugins", "Cache");
-        var package = Directory.CreateDirectory(Path.Combine(cacheDirectory, "package.in.use"));
+        var package = CreateUnpackedPackage(cacheDirectory, "Package.In.Use");
         provider.ClearCache();
 
         // Act
@@ -467,17 +471,20 @@ public class NuGetPluginProviderTests : IDisposable
         await provider.ReconcileAsync(CancellationToken.None);
 
         // Assert
-        Assert.True(Directory.Exists(package.FullName));
+        Assert.True(Directory.Exists(package));
         Assert.True(File.Exists(Path.Combine(cacheDirectory, PluginCacheMarker.FileName)));
     }
 
     [Fact]
-    public async Task WhenTheCacheFolderIsAFeedFolder_ThenItsPluginsFailToLoad()
+    public async Task WhenTheCacheFolderIsAFeedFolder_ThenItsPluginsFailToLoadAndTheFeedIsKept()
     {
         // Arrange
         var provider = CreateProvider();
         provider.CacheDirectory = "Feed";
         provider.Plugins = [new PluginEntry { PackageName = "Missing.Package", Version = "1.0.0" }];
+        var feedDirectory = Path.Combine(_dataDirectory.FullName, "Feed");
+        var feedPackage = CreateUnpackedPackage(feedDirectory, "Package");
+        File.WriteAllText(Path.Combine(feedDirectory, PluginCacheMarker.FileName), string.Empty);
 
         // Act
         await provider.ReconcileAsync(CancellationToken.None);
@@ -486,6 +493,7 @@ public class NuGetPluginProviderTests : IDisposable
         var plugin = provider.LoadedPlugins["Missing.Package"];
         Assert.Equal(ServiceStatus.Error, plugin.Status);
         Assert.Contains("must not be a feed folder", plugin.StatusMessage);
+        Assert.True(Directory.Exists(feedPackage));
     }
 
     [Fact]
@@ -499,6 +507,13 @@ public class NuGetPluginProviderTests : IDisposable
 
         // Assert
         await Assert.ThrowsAsync<ObjectDisposedException>(() => provider.ReconcileAsync(CancellationToken.None));
+    }
+
+    private static string CreateUnpackedPackage(string cacheDirectory, string packageName)
+    {
+        var packageDirectory = Directory.CreateDirectory(Path.Combine(cacheDirectory, packageName, "1.0.0")).FullName;
+        File.WriteAllText(Path.Combine(packageDirectory, packageName + ".nuspec"), "x");
+        return packageDirectory;
     }
 
     private static SemaphoreSlim GetLoadLock(NuGetPluginProvider provider)

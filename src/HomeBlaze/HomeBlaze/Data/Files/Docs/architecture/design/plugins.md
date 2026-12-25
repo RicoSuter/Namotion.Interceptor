@@ -86,7 +86,7 @@ The plugin system uses two subjects in the `HomeBlaze.Plugins` namespace:
 
 - **Add Plugin** adds a package name and version to `Plugins` and loads the package right away.
 - **Retry Failed Plugins** tries again to load every plugin that failed, for example after a feed was unreachable.
-- **Clear cache** asks for the cache folder to be emptied at the next start, so a rebuilt package with an unchanged version is unpacked again (see [Installing and Updating a Plugin](#installing-and-updating-a-plugin)).
+- **Clear cache** asks for the unpacked packages in the cache folder to be deleted at the next start, so a rebuilt package with an unchanged version is unpacked again (see [Installing and Updating a Plugin](#installing-and-updating-a-plugin)).
 
 **Plugin** represents one configured package. It has `[State]` properties (`Name`, `Version`, `Description`, `Authors`, `IconUrl`, `Tags`, `Assemblies`, `HostDependencies`, `PrivateDependencies`, `Status`, `StatusMessage`), `[Derived]` properties (`Title`, `IconName`, `IconColor`), and a **Remove Plugin** operation that removes the package from the provider's configuration. A package that failed to load has the status Error and the reason in `StatusMessage`.
 
@@ -244,12 +244,10 @@ A plugin's styles and scripts are served from its loaded package at `_content/{p
 - **What is served**: only the files in the `staticwebassets` folder of the plugin package itself. `NuGetPluginProvider` adds every plugin it loaded to `PluginStaticAssets`, and removes it again when it unloads the plugin. Files of its isolated dependencies are not served, and a warning is logged when such a dependency has any. A path that is rooted, holds a backslash, has a segment starting with a dot or leaves the folder is answered with 404.
 - **One package, one folder**: when two providers load a package of the same name, only the first one's files are served, and the second one logs a warning and shows it in the plugin's status message. The static file handles of a removed or re-created provider stay until restart, so the files of the old copy keep being served.
 - **Host files win**: `MapStaticAssets` maps the files of the host with literal routes, which take precedence over the plugin route `_content/{package}/{**path}`, so a plugin cannot replace a file of the host.
-- **Scoped styles**: the page head links the scoped style bundle (`*.bundle.scp.css`) of every loaded plugin package. Plugins load after startup and can be added with **Add Plugin** at run time, so the links follow `PluginStaticAssets`: an open page gets the link of a plugin that loads later without a reload. Its scripts load on first use.
-- **Caching**: the files are not fingerprinted. They are served with `Cache-Control: no-cache`, a weak ETag and `Last-Modified`, so the browser revalidates them on every load and an updated plugin shows after a reload. Every response has `X-Content-Type-Options: nosniff`.
+- **Scoped styles**: the page head links the scoped style bundle (`*.bundle.scp.css`) of every loaded plugin package, after the style sheets of the host. `PluginStyleSheets` renders the links through `HeadContent` and follows `PluginStaticAssets`, so an open page gets the link of a plugin that loads later, for example through **Add Plugin**, without a reload. A page or component that renders its own `HeadContent` hides the links while it is shown, because the head shows only the most recently rendered one. Its scripts load on first use.
+- **Caching**: the files are not fingerprinted. They are served with `Cache-Control: no-cache`, a weak ETag and `Last-Modified`, so the browser revalidates them and gets the current files on the next page load. Every response has `X-Content-Type-Options: nosniff`.
 
 The Razor SDK packs the files of `wwwroot`, the scoped style bundle and the `.razor.js` modules into the `staticwebassets` folder of the package, taking them from the static web assets manifest that the build writes. `dotnet pack --no-build` reads the manifest of the configuration it packs, which is Release by default, while a plain `dotnet build` writes only the Debug one, so it fails or packs the files of an older Release build. Pass the same `-c` to both commands, or let `dotnet pack` build. A project with `GeneratePackageOnBuild`, such as the sample plugins, packs through `dotnet build` instead, because its `dotnet pack` does not build.
-
-The host and the E2E tests reference the sample plugins as projects only to build their packages. The static web assets SDK would still add the plugins' files to the host's own manifest, and the host would then serve them without the plugin endpoint, so `HomeBlaze.csproj` removes them in its `ExcludeSamplePluginStaticWebAssets` target. The E2E test project needs no such target, because it has no static web assets pipeline.
 
 ### Installing and Updating a Plugin
 
@@ -270,9 +268,9 @@ Relative feed folders and the cache folder resolve against the data folder, whic
 }
 ```
 
-It sets no `cacheDirectory`, so the packages are unpacked into the default cache folder `Plugins/Cache`, inside the feed folder. The cache folder holds only the plugin cache, because **Clear cache** deletes all of its subfolders. It must not be a filesystem root, a feed folder or a folder that contains one, and the provider's plugins fail to load otherwise; a folder inside or beside a feed, such as the default, is fine.
+It sets no `cacheDirectory`, so the packages are unpacked into the default cache folder `Plugins/Cache`, inside the feed folder. Use a cache folder that holds only the plugin cache. **Clear cache** deletes only the unpacked packages in it, the `{id}/{version}` folders that hold a `.nuspec`, and keeps anything else. The cache folder must not be a filesystem root, a feed folder or a folder that contains one, and the provider's plugins fail to load otherwise; a folder inside or beside a feed, such as the default, is fine.
 
-To pack a plugin, run `dotnet pack -p:IsPackable=true` and let it build. Do not add `--no-build` after a normal `dotnet build`, because the package then loses the static files (see [Static Files](#static-files)). Copy the resulting `.nupkg` into the feed folder `data/Plugins`.
+To pack a plugin, run `dotnet pack -p:IsPackable=true` and let it build; a project with `GeneratePackageOnBuild`, such as the sample plugins, packs through `dotnet build` instead. Do not add `--no-build` after a normal `dotnet build`, because the package then loses the static files (see [Static Files](#static-files)). Copy the resulting `.nupkg` into the feed folder, `data/Plugins` next to the compose file and `/data/Plugins` in the container, together with your own packages it depends on that no remote feed serves, such as `MyCompany.SamplePlugin1` and `MyCompany.Abstractions` for the sample.
 
 To install a new plugin, copy its package into `data/Plugins` and run **Add Plugin** on the provider. It loads right away, without a restart (see [Changing Plugins](#changing-plugins)).
 
