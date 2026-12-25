@@ -213,7 +213,7 @@ To update a plugin to a new version:
 2. Run `Clear cache` on the plugin manager, which deletes the cache folder at the next start, so the new package is not shadowed by a cached copy of the old one.
 3. Run `Shut down` on the Installation subject, or restart the application another way.
 
-`Shut down` is only available in a container. It stops HomeBlaze gracefully and exits with code 0, so the restart policy of the container must restart a clean exit: `restart: always` or `restart: unless-stopped`. `restart: on-failure` does not restart it, and HomeBlaze then stays stopped. A plugin with a long stopping step needs a longer `stop_grace_period` in the compose file, because Docker kills the container after 10 seconds by default while the host allows 30 seconds for the shutdown.
+`Shut down` is only available in a container and exits with code 0, so the restart policy and `stop_grace_period` of the container matter, see [Restart policy and plugins](../../administration/installation.md#restart-policy-and-plugins).
 
 ### Host-Shared Package Discovery
 
