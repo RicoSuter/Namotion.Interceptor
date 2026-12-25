@@ -63,7 +63,7 @@ builder.AddServiceDefaults();
 builder.Services.AddHomeBlazeHost();
 builder.Services.AddHomeBlazeStorage();
 
-// Plugin providers in the subject tree add the static files of their plugins, which App.razor and the plugin endpoint read.
+// Plugin providers in the subject tree add the static files of their plugins, which the page head and the plugin endpoint read.
 builder.Services.AddSingleton<PluginStaticAssets>();
 
 // Seeding runs before anything reads the data directory.

@@ -51,8 +51,8 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
     // Disposed only while none of its plugins is loaded: disposing it unloads plugin assemblies that live subjects use.
     private NuGetPluginLoader? _loader;
 
-    // Static file registration of each loaded plugin. Disposed before the loader unloads the plugin. Changed under _loadLock.
-    private readonly Dictionary<string, IDisposable> _staticAssetHandles = new(StringComparer.OrdinalIgnoreCase);
+    // Static file registration of each loaded plugin. Changed under _loadLock.
+    private readonly List<IDisposable> _staticAssetHandles = [];
 
     private bool _isDisposed;
 
@@ -451,7 +451,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
     {
         try
         {
-            _staticAssetHandles[loadedPlugin.PackageName] = _staticAssets.Add(loadedPlugin);
+            _staticAssetHandles.Add(_staticAssets.Add(loadedPlugin));
         }
         catch (InvalidOperationException exception)
         {
@@ -464,7 +464,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
     private void DisposeLoader()
     {
         // Before the loader, which unloads the plugins whose files the handles serve.
-        foreach (var handle in _staticAssetHandles.Values)
+        foreach (var handle in _staticAssetHandles)
         {
             handle.Dispose();
         }
@@ -480,9 +480,10 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
     /// </summary>
     public override void Dispose()
     {
+        // Cancels both stopping tokens (base.Dispose only cancels), so a running reconcile, also the one ExecuteAsync started, ends early.
         Volatile.Read(ref _stoppingCts).Cancel();
+        base.Dispose();
 
-        // Waits for a running reconcile, which the cancellation above ends early.
         _loadLock.Wait();
         try
         {
@@ -498,8 +499,6 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
         {
             _loadLock.Release();
         }
-
-        base.Dispose();
     }
 
     private async Task ReconcileAndLogAsync(CancellationToken cancellationToken)

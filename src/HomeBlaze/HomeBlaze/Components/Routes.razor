@@ -1,4 +1,4 @@
-@* Inside the interactive tree, so the plugin style links re-render when plugins load. *@
+@* Inside the interactive tree, so the links follow plugins that load or unload after the page loaded. *@
 <PluginStyleSheets />
 <Router AppAssembly="@typeof(Routes).Assembly" AdditionalAssemblies="new[] { typeof(HomeBlaze.Host.Components.HomeBlazorComponentBase).Assembly }">
     <Found Context="routeData">

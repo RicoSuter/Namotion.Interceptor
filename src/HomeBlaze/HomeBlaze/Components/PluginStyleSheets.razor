@@ -2,8 +2,6 @@
 @implements IDisposable
 @inject PluginStaticAssets PluginStaticAssets
 
-@* Plugins load after startup and can be added at run time, so the links follow the registered plugins instead of
-   being fixed when the page loads. *@
 <HeadContent>
     @foreach (var styleSheet in PluginStaticAssets.StyleSheets)
     {

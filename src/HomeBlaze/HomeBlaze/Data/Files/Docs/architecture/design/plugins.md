@@ -282,7 +282,7 @@ To update a loaded plugin:
 2. When the package was rebuilt with the same version, run **Clear cache** on the provider, which deletes the unpacked packages at the next start. The cache keeps one folder per package version, so a rebuilt package with an unchanged version is ignored until the cache is cleared. A new version gets its own folder, so it needs no **Clear cache**; clearing the cache then only frees the space the old versions take.
 3. Run **Shut down** on the Installation subject, or restart the application another way.
 
-Nothing is deleted while HomeBlaze runs, because the loaded assemblies and the served static files live in the cache folder. The clear runs before the provider loads its first plugin, at most once per process for each cache folder, so a provider that loads again at run time never deletes packages in use. When a provider shares its cache folder with another one, the first of them to load clears it for both.
+The clear runs before the provider loads its first plugin, normally at startup, and at most once per process for each cache folder, so it never deletes packages in use: the loaded assemblies and the served static files live in the cache folder. When a provider shares its cache folder with another one, the first of them to load clears it for both.
 
 **Shut down** is only available in a container; see [Restart policy and plugins](../../administration/installation.md#restart-policy-and-plugins) for the restart policy it needs.
 
