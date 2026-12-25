@@ -28,11 +28,11 @@ internal class HostedServiceHandler : IHostedLifecycleService, ILifecycleHandler
     private Task? _chainedStopping;
     private readonly AsyncLocal<HostedServiceStartDeferral?> _startDeferral = new();
 
-    private static readonly Func<IHostedLifecycleService, CancellationToken, Task>[] StopPhases =
+    private static readonly Func<IHostedService, CancellationToken, Task>[] StopPhases =
     [
-        static (service, token) => service.StoppingAsync(token),
+        static (service, token) => (service as IHostedLifecycleService)?.StoppingAsync(token) ?? Task.CompletedTask,
         static (service, token) => service.StopAsync(token),
-        static (service, token) => service.StoppedAsync(token)
+        static (service, token) => (service as IHostedLifecycleService)?.StoppedAsync(token) ?? Task.CompletedTask
     ];
 
     internal HostedServiceStartDeferral DeferStarts() => new(_startDeferral);
@@ -232,10 +232,8 @@ internal class HostedServiceHandler : IHostedLifecycleService, ILifecycleHandler
     }
 
     /// <summary>
-    /// Runs <see cref="IHostedLifecycleService.StoppingAsync"/>, or <see cref="IHostedLifecycleService.StoppedAsync"/>
-    /// when <paramref name="stopped"/> is set, of every lifecycle service in <paramref name="services"/> except
-    /// <paramref name="excludedService"/> concurrently, and returns once all completed or
-    /// <paramref name="cancellationToken"/> is canceled.
+    /// Runs StoppingAsync, or StoppedAsync when <paramref name="stopped"/> is set, of every lifecycle service in <paramref name="services"/>
+    /// but <paramref name="excludedService"/> concurrently, until all completed or <paramref name="cancellationToken"/> is canceled.
     /// </summary>
     private async Task RunLifecycleHooksAsync(
         IHostedService[] services, IHostedService? excludedService, bool stopped, CancellationToken cancellationToken)
@@ -522,13 +520,9 @@ internal class HostedServiceHandler : IHostedLifecycleService, ILifecycleHandler
             }
             catch (Exception ex)
             {
-                if (tcs is null)
+                if (tcs?.TrySetException(ex) != true)
                 {
                     _logger?.LogError(ex, "Failed to start attached hosted service {Service}.", hostedService.ToString());
-                }
-                else
-                {
-                    tcs.TrySetException(ex);
                 }
             }
             finally
@@ -608,13 +602,31 @@ internal class HostedServiceHandler : IHostedLifecycleService, ILifecycleHandler
                 await Task.Delay(50, token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
                 _logger?.LogInformation("Stopping detached hosted service {Service}.", hostedService.ToString());
-                if (hostedService is IHostedLifecycleService lifecycleService)
+
+                // Inline rather than in a helper, so a service without lifecycle hooks costs no extra state machine.
+                Exception? firstException = null;
+                foreach (var phase in StopPhases)
                 {
-                    await StopLifecycleServiceAsync(lifecycleService, token);
+                    try
+                    {
+                        await phase(hostedService, token);
+                    }
+                    catch (Exception exception)
+                    {
+                        if (firstException is null)
+                        {
+                            firstException = exception;
+                        }
+                        else if (!IsCanceledBy(exception, token))
+                        {
+                            _logger?.LogError(exception, "Failed to stop detached hosted service {Service}.", hostedService.ToString());
+                        }
+                    }
                 }
-                else
+
+                if (firstException is not null)
                 {
-                    await hostedService.StopAsync(token);
+                    ExceptionDispatchInfo.Throw(firstException);
                 }
 
                 tcs?.TrySetResult();
@@ -625,47 +637,12 @@ internal class HostedServiceHandler : IHostedLifecycleService, ILifecycleHandler
             }
             catch (Exception ex)
             {
-                if (tcs is null)
+                if (tcs?.TrySetException(ex) != true)
                 {
                     _logger?.LogError(ex, "Failed to stop detached hosted service {Service}.", hostedService.ToString());
                 }
-                else
-                {
-                    tcs.TrySetException(ex);
-                }
             }
         }));
-    }
-
-    /// <summary>
-    /// Runs all three stop phases; throws the first exception and logs the others.
-    /// </summary>
-    private async Task StopLifecycleServiceAsync(IHostedLifecycleService service, CancellationToken cancellationToken)
-    {
-        Exception? firstException = null;
-        foreach (var phase in StopPhases)
-        {
-            try
-            {
-                await phase(service, cancellationToken);
-            }
-            catch (Exception exception)
-            {
-                if (firstException is null)
-                {
-                    firstException = exception;
-                }
-                else if (!IsCanceledBy(exception, cancellationToken))
-                {
-                    _logger?.LogError(exception, "Failed to stop detached hosted service {Service}.", service.ToString());
-                }
-            }
-        }
-
-        if (firstException is not null)
-        {
-            ExceptionDispatchInfo.Throw(firstException);
-        }
     }
 
     public void Dispose()

@@ -118,13 +118,14 @@ Deviations from the Generic Host:
 - A hook that ignores the stop token is abandoned when the token is canceled and keeps running beside its service's `StopAsync`. A later exception of that hook is still logged.
 - Exceptions of the hooks are logged, not rethrown from `IHost.StopAsync`.
 - The order of the services within a phase is unspecified, while the host uses reverse registration order.
-- A repeated or concurrent host stop waits for the first one and calls no hook again.
+- A repeated or concurrent host stop calls no hook again, and waits for the first one only until its own stop token is canceled.
 
 Things to know:
 
 - On SIGTERM or `IHostApplicationLifetime.StopApplication()`, the `ApplicationStopping` token has already fired when `StoppingAsync` runs. The hooks come before any hosted service stops, not before every part of the host.
 - A service whose start is still running when the host stops does not hold up the `StoppingAsync` of the others, and gets its own `StoppingAsync` once that start ended. After the others' stopping phase, the stop cancels the token of that start, as before these hooks existed. A `StoppingAsync` that runs after this finds the `ExecuteAsync` of every `BackgroundService` the handler runs, this one included, already canceled. It still comes before the `StopAsync` of the services the handler runs, but hosted services registered with the host after the handler may already have stopped. It is skipped when the stop token is canceled before the start ended.
 - A start that ignores its token delays the `StopAsync` of every other service the handler runs until the start ends or the stop token is canceled. In the second case, those services get an already canceled token.
+- A hook, or the `StopAsync` of a service the handler runs, that awaits `IHost.StopAsync()` waits on its own stop, so it stalls until the stop token is canceled. Call `IHostApplicationLifetime.StopApplication()` instead.
 - Starts and stops of one context run one at a time, so a long `StoppingAsync` on a removal at run time holds every other start and stop of that context meanwhile.
 - A subject registered with `AddHostedSubject<T>()` is started by the host and by the handler today, so it gets every hook twice until that double registration is fixed.
 - Docker kills a container 10 seconds after asking it to stop, while the host allows 30 seconds by default. Raise `stop_grace_period` when the stopping hooks need longer.

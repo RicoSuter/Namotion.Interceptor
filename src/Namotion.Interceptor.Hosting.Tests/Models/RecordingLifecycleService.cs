@@ -57,14 +57,7 @@ public class RecordingLifecycleService : IHostedLifecycleService
         _recorder.Record(_name, phase);
         if (gate is not null)
         {
-            if (gateIgnoresToken)
-            {
-                await gate.Task;
-            }
-            else
-            {
-                await gate.Task.WaitAsync(cancellationToken);
-            }
+            await (gateIgnoresToken ? gate.Task : gate.Task.WaitAsync(cancellationToken));
         }
 
         if (phase == ThrowInPhase)
