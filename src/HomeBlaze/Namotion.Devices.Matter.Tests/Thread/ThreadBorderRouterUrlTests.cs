@@ -3,7 +3,6 @@ namespace Namotion.Devices.Matter.Tests.Thread;
 public class ThreadBorderRouterUrlTests
 {
     [Theory]
-    [InlineData("unix:///data/Matter/Thread/otbr.sock", true)]
     [InlineData("http://127.0.0.1:8081", true)]
     [InlineData("https://router.local/", true)]
     [InlineData(null, true)]
@@ -19,5 +18,22 @@ public class ThreadBorderRouterUrlTests
     {
         // Act & Assert
         Assert.Equal(isValid, MatterController.GetThreadBorderRouterUrlError(url) is null);
+    }
+
+    [Fact]
+    public void WhenASocketUrlIsChecked_ThenItIsValidExceptOnWindows()
+    {
+        // Act
+        var error = MatterController.GetThreadBorderRouterUrlError("unix:///data/Matter/Thread/otbr.sock");
+
+        // Assert
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal("unix:// URLs are not supported on Windows, where the border router does not run; use http://host:port.", error);
+        }
+        else
+        {
+            Assert.Null(error);
+        }
     }
 }

@@ -34,6 +34,7 @@ internal sealed class ThreadBorderRouterCoordinator(MatterController controller,
     /// <param name="connectionToken">The token that ends the connection.</param>
     public ThreadBorderRouterMonitor Start(IMatterController connection, string? threadBorderRouterUrl, CancellationToken connectionToken)
     {
+        CreatedNetwork.UseBorderRouter(threadBorderRouterUrl);
         var monitor = new ThreadBorderRouterMonitor(this, connection, threadBorderRouterUrl, connectionToken, TimeProvider, logger);
         _monitor = monitor;
         monitor.Start();
@@ -61,6 +62,12 @@ internal sealed class ThreadBorderRouterCoordinator(MatterController controller,
     /// <summary>Shows the result of a check of the current connection.</summary>
     public void Apply(ThreadBorderRouterMonitor monitor, ThreadBorderRouterState? state, string? networkName, string? firmware, string? problem)
     {
+        if (_monitor != monitor)
+        {
+            // The checks of an ended connection.
+            return;
+        }
+
         ShowThreadDatasetSet(monitor.Connection.ServerInfo);
         controller.ThreadNetworkName = networkName;
         controller.ThreadFirmware = firmware;
@@ -70,18 +77,33 @@ internal sealed class ThreadBorderRouterCoordinator(MatterController controller,
         controller.ThreadState = state;
     }
 
-    /// <summary>Withdraws the checks of a connection and clears their result; the monitor calls it once its checks have ended.</summary>
+    /// <summary>Withdraws the checks of a connection; the monitor calls it once its checks have ended. Their result stays.</summary>
     public void Stop(ThreadBorderRouterMonitor monitor)
     {
         if (_monitor == monitor)
         {
             _monitor = null;
         }
+    }
 
-        controller.ThreadNetworkName = null;
-        controller.ThreadFirmware = null;
-        controller.ThreadProblem = null;
-        controller.ThreadState = null;
+    /// <summary>
+    /// Clears the result of the checks after a lost connection. A failure, such as a subscriber that throws, is logged
+    /// and does not keep the controller from connecting again.
+    /// </summary>
+    public void Clear()
+    {
+        try
+        {
+            controller.ThreadNetworkName = null;
+            controller.ThreadFirmware = null;
+            controller.ThreadProblem = null;
+            controller.ThreadState = null;
+        }
+        catch (Exception exception)
+        {
+            // Clearing passes no value of the border router, so the exception cannot quote the dataset.
+            logger.LogWarning(exception, "The state of the Thread border router could not be cleared.");
+        }
     }
 
     /// <summary>Plans commissioning with the Thread dataset of the connection.</summary>
@@ -89,8 +111,14 @@ internal sealed class ThreadBorderRouterCoordinator(MatterController controller,
     public MatterCommissioningPlan Plan(IMatterController connection, IReadOnlyList<MatterOnboardingPayload> payloads)
     {
         var monitor = GetMonitor(connection);
-        return MatterCommissioning.Plan(payloads, connection.ServerInfo,
-            HasThreadDataset(monitor), monitor.HasBorderRouter ? GetThreadEntryProblem(monitor) : null);
+        if (!monitor.HasBorderRouter)
+        {
+            return MatterCommissioning.Plan(payloads, connection.ServerInfo, connection.ServerInfo.ThreadCredentialsSet, threadEntryProblem: null);
+        }
+
+        // Read once, so that the plan does not combine two states of the entry.
+        var datasetId = monitor.DatasetId;
+        return MatterCommissioning.Plan(payloads, connection.ServerInfo, datasetId is not null, datasetId is null ? GetThreadEntryProblem() : null);
     }
 
     /// <summary>Commissions a device; with a border router, a device that is not found on the network gets HomeBlaze's Thread entry.</summary>
@@ -126,8 +154,6 @@ internal sealed class ThreadBorderRouterCoordinator(MatterController controller,
     private ThreadBorderRouterMonitor GetMonitor(IMatterController connection)
         => _monitor is { } monitor && monitor.Connection == connection ? monitor : throw new ObjectDisposedException(nameof(IMatterController));
 
-    private static bool HasThreadDataset(ThreadBorderRouterMonitor monitor) => HasThreadDataset(monitor, monitor.Connection.ServerInfo);
-
     private static bool HasThreadDataset(ThreadBorderRouterMonitor? monitor, MatterServerInfo serverInfo)
         => monitor is { HasBorderRouter: true } ? monitor.DatasetId is not null : serverInfo.ThreadCredentialsSet;
 
@@ -149,17 +175,12 @@ internal sealed class ThreadBorderRouterCoordinator(MatterController controller,
         }
 
         // Without an entry the server sends its default one, which can belong to another network.
-        return monitor.Connection.ServerInfo.ThreadCredentialsSet ? throw new InvalidOperationException(GetThreadEntryProblem(monitor)) : null;
+        return monitor.Connection.ServerInfo.ThreadCredentialsSet ? throw new InvalidOperationException(GetThreadEntryProblem()) : null;
     }
 
-    /// <summary>Gets why HomeBlaze's Thread entry is not on the server of the connection, or null when it is.</summary>
-    private string? GetThreadEntryProblem(ThreadBorderRouterMonitor monitor)
+    /// <summary>Gets why HomeBlaze's Thread entry is not on the server of the connection, for a connection without it.</summary>
+    private string GetThreadEntryProblem()
     {
-        if (monitor.DatasetId is not null)
-        {
-            return null;
-        }
-
         const string Consequence = "so a device added over Bluetooth cannot join it";
         return controller.ThreadProblem is { } problem
             ? $"The Thread network of the border router is not on the Matter server, {Consequence}: {problem}"

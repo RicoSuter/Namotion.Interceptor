@@ -105,8 +105,9 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
     }
 
     /// <summary>
-    /// Reports the connection ended: after a lost connection, the server information and the readings are cleared; on
-    /// stopping, values keep their last state and only report disconnected, as the other integrations do.
+    /// Reports the connection ended: after a lost connection, the server information, the state of the Thread border
+    /// router and the readings are cleared; on stopping, values keep their last state and only report disconnected, as
+    /// the other integrations do.
     /// </summary>
     public void EndConnection(bool isStopping)
     {
@@ -120,6 +121,7 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         else
         {
             controller.ApplyServerInfo(null);
+            controller.ThreadBorderRouter.Clear();
             foreach (var node in controller.Nodes.Values)
             {
                 MatterNodeReconciler.Disconnect(node);

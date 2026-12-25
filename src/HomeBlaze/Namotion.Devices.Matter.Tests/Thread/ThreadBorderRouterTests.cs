@@ -14,10 +14,15 @@ public class ThreadBorderRouterTests
 {
     private const string Put = "PUT /node/dataset/active";
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WhenThereIsNoNetwork_ThenItIsCreatedStartedAndPassedToTheServer(bool useUnixSocket)
+    [Fact]
+    public Task WhenThereIsNoNetwork_ThenItIsCreatedStartedAndPassedToTheServer()
+        => AssertNetworkIsCreatedAsync(useUnixSocket: false);
+
+    [UnixFact]
+    public Task WhenThereIsNoNetworkBehindASocket_ThenItIsCreatedStartedAndPassedToTheServer()
+        => AssertNetworkIsCreatedAsync(useUnixSocket: true);
+
+    private static async Task AssertNetworkIsCreatedAsync(bool useUnixSocket)
     {
         // Arrange
         await using var router = await FakeThreadBorderRouter.StartAsync(useUnixSocket);
@@ -245,7 +250,7 @@ public class ThreadBorderRouterTests
 
     [Theory]
     [InlineData("/node/state", "leader")]
-    [InlineData("/node/state", "\"unknown\"")]
+    [InlineData("/node/state", "\"Leader 2\"")]
     [InlineData("/node/state", "1")]
     [InlineData("/node/dataset/active", "0e08")]
     public async Task WhenAnAnswerIsNotValid_ThenThePathIsShownWithoutTheAnswer(string path, string answer)
@@ -271,6 +276,39 @@ public class ThreadBorderRouterTests
 
         // Assert
         Assert.Equal($"The Thread border router's answer to {path} is not valid.", session.Controller.ThreadProblem);
+    }
+
+    [Theory]
+    [InlineData(200, "\"commissioner\"", "The Thread border router reports an unknown state 'commissioner'.")]
+    [InlineData(500, "", "The Thread border router answered GET /node/state with status 500.")]
+    public async Task WhenTheStateIsUnknownOrFails_ThenTheDatasetIsStillPassedToTheServer(int status, string answer, string expected)
+    {
+        // Arrange
+        await using var router = await FakeThreadBorderRouter.StartAsync();
+        router.Dataset = FakeThreadBorderRouter.CreateDataset("Existing");
+        router.State = "leader";
+        router.Override = async context =>
+        {
+            if (context.Request.Path != "/node/state")
+            {
+                return false;
+            }
+
+            context.Response.StatusCode = status;
+            await context.Response.WriteAsync(answer);
+            return true;
+        };
+
+        // Act
+        await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.ThreadProblem is not null);
+
+        // Assert
+        Assert.Equal(expected, session.Controller.ThreadProblem);
+        Assert.Equal(router.Dataset, Assert.Single(session.SentDatasets));
+        Assert.NotNull(session.Controller.GetThreadEntryId());
+        Assert.Equal("Existing", session.Controller.ThreadNetworkName);
+        Assert.Null(session.Controller.ThreadState);
     }
 
     [Fact]
@@ -319,10 +357,15 @@ public class ThreadBorderRouterTests
         Assert.Null(session.Controller.ThreadProblem);
     }
 
-    [Theory]
-    [InlineData(true, "does not exist")]
-    [InlineData(false, "refused")]
-    public async Task WhenTheBorderRouterIsUnreachable_ThenTheHintNamesTheFirmwareWithoutClaimingToKnow(bool useMissingSocket, string reason)
+    [Fact]
+    public Task WhenTheBorderRouterIsUnreachable_ThenTheHintNamesTheFirmwareWithoutClaimingToKnow()
+        => AssertUnreachableHintAsync(useMissingSocket: false, "refused");
+
+    [UnixFact]
+    public Task WhenTheSocketOfTheBorderRouterIsMissing_ThenTheHintNamesTheFirmwareWithoutClaimingToKnow()
+        => AssertUnreachableHintAsync(useMissingSocket: true, "does not exist");
+
+    private static async Task AssertUnreachableHintAsync(bool useMissingSocket, string reason)
     {
         // Arrange: a missing socket in the temporary folder, whose name stays short because macOS limits socket paths to
         // 104 bytes and its temporary folder is long; or a closed port

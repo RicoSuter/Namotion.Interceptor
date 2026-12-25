@@ -91,22 +91,17 @@ internal sealed class ThreadBorderRouterMonitor : IAsyncDisposable
     /// <summary>Asks for a check now; a check that runs is followed by one more.</summary>
     public void RequestCheck() => _checkRequests.Writer.TryWrite(true);
 
-    /// <summary>Ends the checks, waits until a running check has ended and clears the result.</summary>
+    /// <summary>Ends the checks, waits until a running check has ended and withdraws them; their result stays until the connection loop clears it.</summary>
     public async ValueTask DisposeAsync()
     {
-        await _cancellation.CancelAsync();
-        await _checks;
         try
         {
-            _coordinator.Stop(this);
-        }
-        catch (Exception exception)
-        {
-            // Such as a subscriber of a property that failed; ending the connection must not fail because of it.
-            LogProblem($"The Thread border router could not be checked ({exception.GetType().Name}).");
+            await _cancellation.CancelAsync();
+            await _checks;
         }
         finally
         {
+            _coordinator.Stop(this);
             _client?.Dispose();
             _cancellation.Dispose();
         }
@@ -121,9 +116,10 @@ internal sealed class ThreadBorderRouterMonitor : IAsyncDisposable
             {
                 await RunCheckAsync(cancellationToken);
             }
-            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+            catch (Exception exception)
             {
                 // Such as a subscriber of a property that failed. Only the type: the message could contain the dataset.
+                // Caught also once the connection ended, so that ending the checks never fails.
                 LogProblem($"The Thread border router could not be checked ({exception.GetType().Name}).");
             }
 
@@ -202,7 +198,7 @@ internal sealed class ThreadBorderRouterMonitor : IAsyncDisposable
             var createdNetwork = _coordinator.CreatedNetwork;
             if (state != ThreadBorderRouterState.Disabled)
             {
-                if (createdNetwork.IsCreated(dataset))
+                if (createdNetwork.TryMatch(dataset))
                 {
                     createdNetwork.Forget();
                 }
@@ -211,13 +207,27 @@ internal sealed class ThreadBorderRouterMonitor : IAsyncDisposable
             }
 
             // Any other network may have been turned off on purpose, and the border router starts its network when it starts.
-            if (!createdNetwork.IsCreated(dataset))
+            if (!createdNetwork.TryMatch(dataset))
             {
                 return (state, "Thread is turned off on the border router, although it has a network. Restart the border router to turn it on.");
             }
 
+            return await EnableAsync(client, createdNetwork, cancellationToken);
+        }
+        catch (ThreadBorderRouterException exception)
+        {
+            return (null, exception.Message);
+        }
+    }
+
+    /// <summary>Turns on the network HomeBlaze created; while that fails, the state stays the one read before, off.</summary>
+    private static async Task<(ThreadBorderRouterState? State, string? Problem)> EnableAsync(
+        ThreadBorderRouterClient client, ThreadCreatedNetwork createdNetwork, CancellationToken cancellationToken)
+    {
+        try
+        {
             await client.EnableAsync(cancellationToken);
-            state = await client.GetStateAsync(cancellationToken);
+            var state = await client.GetStateAsync(cancellationToken);
             if (state != ThreadBorderRouterState.Disabled)
             {
                 createdNetwork.Forget();
@@ -227,7 +237,7 @@ internal sealed class ThreadBorderRouterMonitor : IAsyncDisposable
         }
         catch (ThreadBorderRouterException exception)
         {
-            return (null, exception.Message);
+            return (ThreadBorderRouterState.Disabled, exception.Message);
         }
     }
 
@@ -249,20 +259,34 @@ internal sealed class ThreadBorderRouterMonitor : IAsyncDisposable
             return (null, problem);
         }
 
-        var isCreated = await client.TryCreateNetworkAsync(networkName, panId, DefaultChannel, cancellationToken);
-        if (isCreated)
+        // A save that changed a URL ends the connection at once, while the token follows only through a callback.
+        if (IsEnded(cancellationToken))
         {
-            _coordinator.CreatedNetwork.OnCreated();
+            throw new OperationCanceledException(cancellationToken);
+        }
+
+        // Before the write, so that a lost answer or a canceled check still remembers the network.
+        var createdNetwork = _coordinator.CreatedNetwork;
+        createdNetwork.OnCreating(panId);
+        var isCreated = await client.TryCreateNetworkAsync(networkName, panId, DefaultChannel, cancellationToken);
+        if (!isCreated)
+        {
+            createdNetwork.Forget();
         }
 
         var dataset = await client.GetActiveDatasetAsync(cancellationToken);
-        if (isCreated && dataset is not null)
+        if (dataset is not null)
         {
-            _logger.LogInformation("Created the Thread network {NetworkName} on the border router.", dataset.NetworkName);
+            if (isCreated)
+            {
+                _logger.LogInformation("Created the Thread network {NetworkName} on the border router.", dataset.NetworkName);
+            }
+
+            return (dataset, null);
         }
 
-        return (dataset, dataset is not null
-            ? null
+        return (null, isCreated
+            ? "The border router accepted a new Thread network but reports none. Restart the border router."
             : "The border router did not accept a new Thread network, because Thread is turned on without one. Restart the border router.");
     }
 

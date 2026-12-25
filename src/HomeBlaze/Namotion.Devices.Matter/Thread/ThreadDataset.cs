@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -18,11 +19,14 @@ internal sealed class ThreadDataset
     private const int NetworkKeyLength = 16;
     private const int MaxNetworkNameLength = 16;
 
-    private ThreadDataset(string hex, string networkName, string extendedPanId)
+    private const int PanIdLength = 2;
+
+    private ThreadDataset(string hex, string networkName, string extendedPanId, ushort? panId)
     {
         Hex = hex;
         NetworkName = networkName;
         ExtendedPanId = extendedPanId;
+        PanId = panId;
     }
 
     /// <summary>Gets the dataset as hex TLVs, which hold the network's keys.</summary>
@@ -33,6 +37,9 @@ internal sealed class ThreadDataset
 
     /// <summary>Gets the extended PAN ID as 16 upper-case hex digits, which is public.</summary>
     public string ExtendedPanId { get; }
+
+    /// <summary>Gets the PAN ID, which is public, or null when the dataset has none.</summary>
+    public ushort? PanId { get; }
 
     /// <summary>
     /// Gets the ID of the Matter server's Thread entry for this network: one per extended PAN ID, so an entry of
@@ -54,6 +61,7 @@ internal sealed class ThreadDataset
 
         string? networkName = null;
         string? extendedPanId = null;
+        ushort? panId = null;
         var hasNetworkKey = false;
         ReadOnlySpan<byte> rest = buffer[..length];
         while (rest.Length > 0)
@@ -66,6 +74,9 @@ internal sealed class ThreadDataset
             var value = rest.Slice(2, rest[1]);
             switch (rest[0])
             {
+                case 1 when value.Length == PanIdLength:
+                    panId = BinaryPrimitives.ReadUInt16BigEndian(value);
+                    break;
                 case 2 when value.Length == ExtendedPanIdLength:
                     extendedPanId = Convert.ToHexString(value);
                     break;
@@ -81,7 +92,7 @@ internal sealed class ThreadDataset
         }
 
         return networkName is not null && extendedPanId is not null && hasNetworkKey
-            ? new ThreadDataset(text, networkName, extendedPanId)
+            ? new ThreadDataset(text, networkName, extendedPanId, panId)
             : null;
     }
 

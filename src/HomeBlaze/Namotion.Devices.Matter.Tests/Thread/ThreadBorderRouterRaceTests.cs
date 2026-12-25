@@ -15,6 +15,72 @@ public class ThreadBorderRouterRaceTests
     private const string ActiveDataset = "/node/dataset/active";
 
     [Fact]
+    public async Task WhenBothUrlsAreAppliedWhileThePreviousConnectionCannotEndYet_ThenTheNewBorderRouterIsUsedOnlyWithTheNewServer()
+    {
+        // Arrange: only the new server has a network. The events are stopped, so the previous connection cannot end.
+        await using var router = await FakeThreadBorderRouter.StartAsync();
+        await using var other = await ThreadBorderRouterTestSession.CreateAsync(null);
+        other.Server.ServerInfo!["thread_credentials_set"] = true;
+        await using var session = await ThreadBorderRouterTestSession.StartAsync(null);
+        var resume = await session.StopEventsAsync();
+        try
+        {
+            // Act
+            session.Controller.ServerUrl = other.Server.Url.ToString();
+            session.Controller.ThreadBorderRouterUrl = router.Url;
+            await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+
+            // Assert: the previous connection is not over, so nothing checks the new border router yet
+            Assert.False(router.Requests.Reader.TryRead(out var request), $"The border router got {request} with the previous server.");
+        }
+        finally
+        {
+            resume.SetResult();
+        }
+
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.ThreadProblem is not null);
+
+        // Assert
+        Assert.True(router.Dataset is null, "A network was created.");
+        Assert.Empty(session.SentDatasets);
+        Assert.Empty(other.SentDatasets);
+        Assert.Contains("no new network was created", session.Controller.ThreadProblem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenTheServerReconnectsBeforeChangedUrlsAreApplied_ThenTheDatasetIsNotSentToTheNewServer()
+    {
+        // Arrange
+        await using var router = await FakeThreadBorderRouter.StartAsync();
+        router.Dataset = FakeThreadBorderRouter.CreateDataset("Existing");
+        router.State = "leader";
+        await using var other = await ThreadBorderRouterTestSession.CreateAsync(null);
+        await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
+        session.Controller.RetryInterval = TimeSpan.FromMilliseconds(1);
+        await AsyncTestHelpers.WaitUntilAsync(() => session.SentDatasets.Count == 1);
+
+        // Act: a save, or an agent without saving, has set only the server URL when the connection is lost; the previous
+        // server then refuses each new connection
+        session.Controller.ServerUrl = other.Server.Url.ToString();
+        session.Server.CloseClient();
+        await AsyncTestHelpers.WaitUntilAsync(() => other.SentDatasets.Count > 0 || session.LogEntries.Count(entry =>
+            entry.Level == LogLevel.Warning && entry.Text.Contains("The connection to the Matter server", StringComparison.Ordinal)) > 1);
+
+        // Assert: the controller connected again only with the applied URLs
+        Assert.Empty(other.SentDatasets);
+        Assert.False(other.Server.Requests.Reader.TryRead(out _));
+
+        // Act: the save goes on
+        session.Controller.ThreadBorderRouterUrl = null;
+        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+        await other.Server.ReadRequestAsync("start_listening").WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller is { IsConnected: true, HasThreadBorderRouter: false, ThreadState: null, ThreadNetworkName: null });
+
+        // Assert
+        Assert.Empty(other.SentDatasets);
+    }
+
+    [Fact]
     public async Task WhenTheIntervalPassesBeforeChangedUrlsAreApplied_ThenTheAppliedBorderRouterIsChecked()
     {
         // Arrange: the applied border router only answers with errors, so the server has no network
@@ -249,28 +315,60 @@ public class ThreadBorderRouterRaceTests
     }
 
     [Fact]
-    public async Task WhenClearingTheStatusAtStopMakesASubscriberThrow_ThenTheStopSucceedsAndTheErrorIsReported()
+    public async Task WhenClearingTheStatusAfterALostConnectionMakesASubscriberThrow_ThenTheControllerKeepsConnectingAndReportsIt()
     {
         // Arrange
         await using var router = await FakeThreadBorderRouter.StartAsync();
         router.Dataset = FakeThreadBorderRouter.CreateDataset("Existing");
         router.State = "leader";
         await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
+        session.Controller.RetryInterval = TimeSpan.FromMilliseconds(1);
         await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.ThreadState == ThreadBorderRouterState.Leader);
+        var throws = 1;
         session.Controller.PropertyChanged += (_, change) =>
         {
-            if (change.PropertyName == nameof(MatterController.ThreadState) && session.Controller.ThreadState is null)
+            if (change.PropertyName == nameof(MatterController.ThreadState) && session.Controller.ThreadState is null &&
+                Interlocked.Decrement(ref throws) >= 0)
             {
                 throw new NotSupportedException("subscriber");
             }
         };
 
+        // Act: the server refuses each new connection, so the controller keeps trying
+        session.Server.CloseClient();
+        await AsyncTestHelpers.WaitUntilAsync(() => session.LogEntries.Count(entry =>
+            entry.Level == LogLevel.Warning && entry.Text.Contains("The connection to the Matter server", StringComparison.Ordinal)) > 1);
+
+        // Assert
+        Assert.Null(session.Controller.ThreadState);
+        Assert.DoesNotContain("stopped connecting", session.Controller.StatusMessage ?? "", StringComparison.Ordinal);
+        Assert.Single(session.LogEntries, entry => entry.Text.Contains("could not be cleared", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhenTheControllerStops_ThenTheStateOfTheBorderRouterStays()
+    {
+        // Arrange
+        await using var router = await FakeThreadBorderRouter.StartAsync();
+        router.Dataset = FakeThreadBorderRouter.CreateDataset("Existing");
+        router.State = "leader";
+        router.Override = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            return Task.FromResult(context.Request.Path == "/node/coprocessor/version");
+        };
+        await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller is { ThreadState: ThreadBorderRouterState.Leader, ThreadProblem: not null, IsThreadDatasetSet: true });
+
         // Act
         await session.Controller.StopAsync(CancellationToken.None);
 
         // Assert
-        Assert.False(session.Controller.ExecuteTask!.IsFaulted);
-        Assert.Single(session.LogEntries, entry => entry.Text.Contains("could not be checked (NotSupportedException)", StringComparison.Ordinal));
+        Assert.False(session.Controller.IsConnected);
+        Assert.Equal(ThreadBorderRouterState.Leader, session.Controller.ThreadState);
+        Assert.Equal("Existing", session.Controller.ThreadNetworkName);
+        Assert.NotNull(session.Controller.ThreadProblem);
+        Assert.True(session.Controller.IsThreadDatasetSet);
     }
 
     [Fact]

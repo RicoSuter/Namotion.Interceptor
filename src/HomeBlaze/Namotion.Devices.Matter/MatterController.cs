@@ -53,6 +53,11 @@ public partial class MatterController : BackgroundService,
     // Released by ApplyConfigurationAsync, so a retry wait or a configuration error ends early.
     private readonly MatterConfigurationSignal _configurationChanged = new();
 
+    // The URLs of the configuration that was applied last, or read at the start; set and read under _connectionLock. A URL
+    // written without applying, for example by an agent, must not be used, also not on the next reconnect.
+    private string _appliedServerUrl = DefaultServerUrl;
+    private string? _appliedThreadBorderRouterUrl;
+
     // Set under _connectionLock while a connection runs, with the URLs it uses; canceled by a configuration change of a URL.
     private CancellationTokenSource? _connectionCancellation;
     private string? _connectionServerUrl;
@@ -136,9 +141,9 @@ public partial class MatterController : BackgroundService,
     public partial string? ThreadProblem { get; internal set; }
 
     /// <summary>
-    /// Gets whether the connection uses a Thread border router, so the dataset comes from it: whether
-    /// <see cref="ThreadBorderRouterUrl"/> was set when the controller last started to connect. A change counts once it
-    /// is applied.
+    /// Gets whether the connection uses a Thread border router, so the dataset comes from it: whether the applied
+    /// <see cref="ThreadBorderRouterUrl"/> was set when the controller last started to connect. A URL written without
+    /// applying the configuration does not count, also not after a reconnect.
     /// </summary>
     [State(Position = 408)]
     public partial bool HasThreadBorderRouter { get; internal set; }
@@ -243,8 +248,10 @@ public partial class MatterController : BackgroundService,
         {
             // The retry interval is read when the next wait begins, so only a new URL needs a new connection. The callbacks
             // run on the thread pool, so the connection does not end on this thread and under this lock.
+            _appliedServerUrl = ServerUrl;
+            _appliedThreadBorderRouterUrl = NormalizeThreadBorderRouterUrl(ThreadBorderRouterUrl);
             if (_connectionCancellation is not null &&
-                (ServerUrl != _connectionServerUrl || GetThreadBorderRouterUrl() != _connectionThreadBorderRouterUrl))
+                (_appliedServerUrl != _connectionServerUrl || _appliedThreadBorderRouterUrl != _connectionThreadBorderRouterUrl))
             {
                 _ = _connectionCancellation.CancelAsync();
             }
@@ -320,7 +327,17 @@ public partial class MatterController : BackgroundService,
     }
 
     /// <inheritdoc />
-    protected override Task ExecuteAsync(CancellationToken stoppingToken) => RunConnectionsAsync(stoppingToken);
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        // Starting applies the configuration as it is now.
+        lock (_connectionLock)
+        {
+            _appliedServerUrl = ServerUrl;
+            _appliedThreadBorderRouterUrl = NormalizeThreadBorderRouterUrl(ThreadBorderRouterUrl);
+        }
+
+        return RunConnectionsAsync(stoppingToken);
+    }
 
     /// <summary>Connects and reconnects until stopping. An unexpected error ends it, but is logged and shown.</summary>
     private async Task RunConnectionsAsync(CancellationToken stoppingToken)
@@ -377,7 +394,7 @@ public partial class MatterController : BackgroundService,
     }
 
     /// <summary>
-    /// Reads the URLs and, when the server URL is valid, registers the connection, both under the lock that
+    /// Reads the applied URLs and, when the server URL is valid, registers the connection, both under the lock that
     /// <see cref="ApplyConfigurationAsync"/> takes: a change before is read here, a change after sees the connection.
     /// </summary>
     private bool TryStartConnection(
@@ -392,8 +409,8 @@ public partial class MatterController : BackgroundService,
         {
             // A signal from before is covered by the URLs read now.
             _configurationChanged.Consume();
-            serverUrlText = ServerUrl;
-            threadBorderRouterUrl = GetThreadBorderRouterUrl();
+            serverUrlText = _appliedServerUrl;
+            threadBorderRouterUrl = _appliedThreadBorderRouterUrl;
             isValid = MatterServerUrl.TryParse(serverUrlText, out serverUrl, out serverUrlError);
             if (isValid)
             {
@@ -437,8 +454,8 @@ public partial class MatterController : BackgroundService,
         _applier.EndConnection(isStopping: stoppingToken.IsCancellationRequested);
     }
 
-    /// <summary>Gets <see cref="ThreadBorderRouterUrl"/>, or null when it is empty or white space.</summary>
-    private string? GetThreadBorderRouterUrl() => string.IsNullOrWhiteSpace(ThreadBorderRouterUrl) ? null : ThreadBorderRouterUrl;
+    /// <summary>Gets a <see cref="ThreadBorderRouterUrl"/> without surrounding white space, or null when it is empty or white space.</summary>
+    private static string? NormalizeThreadBorderRouterUrl(string? url) => string.IsNullOrWhiteSpace(url) ? null : url.Trim();
 
     /// <summary>Logs a failed or lost connection and reports it as the error status.</summary>
     private void ReportConnectionFailure(Exception exception)

@@ -5,7 +5,8 @@ namespace Namotion.Devices.Matter.Tests.Thread;
 
 /// <summary>
 /// A clock that tests advance. It counts the waits between two checks of the border router, so a test knows when the
-/// checks are idle, and runs an action when a request to the border router has its answer but nothing read it yet.
+/// checks are idle, and runs an action when a request to the border router has ended, before the check looks at its
+/// answer or its error.
 /// </summary>
 internal sealed class ThreadBorderRouterTimeProvider : FakeTimeProvider
 {
@@ -14,7 +15,10 @@ internal sealed class ThreadBorderRouterTimeProvider : FakeTimeProvider
     /// <summary>Gets how many times the checks began to wait for the next one.</summary>
     public int WaitCount => Volatile.Read(ref _waitCount);
 
-    /// <summary>Gets or sets what runs when the timer of a request ends, which is after its answer arrived.</summary>
+    /// <summary>
+    /// Gets or sets what runs when the timeout of a request is disposed: once its answer was read or the request failed,
+    /// and before the check looks at the result.
+    /// </summary>
     public Action? RequestAnswered { get; set; }
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)

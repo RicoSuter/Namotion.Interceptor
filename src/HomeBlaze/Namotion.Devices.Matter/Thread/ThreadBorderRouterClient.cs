@@ -21,14 +21,17 @@ internal sealed class ThreadBorderRouterClient(Uri url, TimeProvider timeProvide
     {
         var (status, body) = await GetAsync(StatePath, Json, cancellationToken).ConfigureAwait(false);
         ThrowUnless(status == HttpStatusCode.OK, HttpMethod.Get, StatePath, status);
-        return ReadText(StatePath, body) switch
+        var state = ReadText(StatePath, body);
+        return state switch
         {
             "disabled" => ThreadBorderRouterState.Disabled,
             "detached" => ThreadBorderRouterState.Detached,
             "child" => ThreadBorderRouterState.Child,
             "router" => ThreadBorderRouterState.Router,
             "leader" => ThreadBorderRouterState.Leader,
-            _ => throw CreateInvalidAnswerException(StatePath)
+            _ => throw new ThreadBorderRouterException(IsStateName(state)
+                ? $"The Thread border router reports an unknown state '{state}'."
+                : $"The Thread border router's answer to /{StatePath} is not valid.")
         };
     }
 
@@ -114,6 +117,9 @@ internal sealed class ThreadBorderRouterClient(Uri url, TimeProvider timeProvide
             throw CreateInvalidAnswerException(path);
         }
     }
+
+    /// <summary>Gets whether a state is a short lower-case word, which can be shown; anything else is not quoted.</summary>
+    private static bool IsStateName(string state) => state.Length is > 0 and <= 16 && state.All(char.IsAsciiLetterLower);
 
     private static ThreadBorderRouterException CreateInvalidAnswerException(string path)
         => new($"The Thread border router's answer to /{path} is not valid.");

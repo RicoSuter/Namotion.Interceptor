@@ -18,7 +18,7 @@
 
     <MudTextField T="string" @bind-Value="_threadBorderRouterUrl" @bind-Value:after="OnFieldChanged"
                   Label="Thread border router URL (optional)"
-                  HelperText="The REST API of an OpenThread Border Router, such as unix:///data/Matter/Thread/otbr.sock. HomeBlaze then creates its network when there is none and sets the Thread dataset."
+                  HelperText="The REST API of an OpenThread Border Router: its socket (unix:///path, not on Windows) or address (http://host:8081). HomeBlaze then creates its network when there is none and sets the Thread dataset."
                   Validation="@(new Func<string?, string?>(ValidateThreadBorderRouterUrl))"
                   Immediate="true"
                   Class="mt-4"

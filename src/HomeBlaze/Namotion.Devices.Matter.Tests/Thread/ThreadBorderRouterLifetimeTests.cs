@@ -83,6 +83,47 @@ public class ThreadBorderRouterLifetimeTests
         Assert.Null(session.Controller.GetThreadEntryId());
     }
 
+    [Theory]
+    [InlineData(null, " ")]
+    [InlineData(" ", null)]
+    [InlineData("", " ")]
+    public async Task WhenTheBorderRouterUrlIsEmptyOrWhiteSpace_ThenThereIsNoBorderRouterAndASaveKeepsTheConnection(string? url, string? savedUrl)
+    {
+        // Arrange
+        await using var session = await ThreadBorderRouterTestSession.StartAsync(url);
+        var dataset = FakeThreadBorderRouter.CreateDataset("Manual");
+
+        // Act
+        session.Controller.ThreadBorderRouterUrl = savedUrl;
+        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+        await session.Controller.SetThreadDatasetAsync(dataset, CancellationToken.None);
+
+        // Assert
+        Assert.False(session.Controller.HasThreadBorderRouter);
+        Assert.Equal(1, session.ConnectionCount);
+        Assert.Equal(dataset, Assert.Single(session.SentDatasets));
+    }
+
+    [Fact]
+    public async Task WhenOnlySpacesAroundTheBorderRouterUrlChange_ThenTheConnectionStays()
+    {
+        // Arrange
+        await using var router = await FakeThreadBorderRouter.StartAsync();
+        router.Dataset = FakeThreadBorderRouter.CreateDataset("Existing");
+        router.State = "leader";
+        await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
+        await session.WaitForIdleChecksAsync();
+
+        // Act
+        session.Controller.ThreadBorderRouterUrl = $"  {router.Url} ";
+        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Time.WaitCount == 2, () => $"Waits: {session.Time.WaitCount}");
+
+        // Assert
+        Assert.Equal(1, session.ConnectionCount);
+        Assert.Equal(ThreadBorderRouterState.Leader, session.Controller.ThreadState);
+    }
+
     [Fact]
     public async Task WhenTheBorderRouterUrlIsSetWithoutApplying_ThenTheConnectionKeepsItsConfiguration()
     {

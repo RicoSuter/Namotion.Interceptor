@@ -15,6 +15,9 @@ internal sealed class ThreadBorderRouterConnection : IDisposable
 
     private const int MaxAnswerSize = 16 * 1024;
 
+    // Shorter than the interval between two checks.
+    private static readonly TimeSpan PooledConnectionIdleTimeout = TimeSpan.FromSeconds(15);
+
     private readonly TimeProvider _timeProvider;
     private readonly string? _socketPath;
     private readonly HttpClient _httpClient;
@@ -27,7 +30,14 @@ internal sealed class ThreadBorderRouterConnection : IDisposable
         _socketPath = MatterSocketUrl.TryGetPath(url, out var path) ? path : null;
 
         // No proxy and no redirects: the answers contain the network's keys and must come from the configured address only.
-        var handler = new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false, UseCookies = false };
+        // Idle connections close before the next check, so a restarted border router never meets a stale connection.
+        var handler = new SocketsHttpHandler
+        {
+            UseProxy = false,
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            PooledConnectionIdleTimeout = PooledConnectionIdleTimeout
+        };
         if (_socketPath is { } socketPath)
         {
             handler.ConnectCallback = (_, cancellationToken) => ConnectAsync(socketPath, cancellationToken);
