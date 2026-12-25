@@ -83,7 +83,7 @@ The file is plaintext, created with permissions that let only the user HomeBlaze
 
 `OpcUa/` holds the certificate stores of the OPC UA client and server subjects, `OpcUa/Client/Pki` and `OpcUa/Server/Pki`, described in [OPC UA](opc-ua.md#certificates).
 
-`Plugins/Cache` only holds packages that HomeBlaze downloads again when they are missing, so it can be excluded from backups as long as the configured feeds still serve those package versions. Plugins are configured in plugin provider files such as `Files/Plugins.json`, which can live anywhere in the subject tree. Relative feed folders and a relative cache directory in these files resolve against the data folder. See [Plugin System Design](../architecture/design/plugins.md#configuration) for the fields.
+`Plugins/Cache` only holds packages that HomeBlaze downloads again when they are missing, so it can be excluded from backups as long as the configured feeds still serve those package versions. Plugins are configured in plugin provider files such as `Files/Plugins.json`, which can live anywhere in the subject tree. Relative feed folders and a relative cache directory in these files resolve against the data folder. See [Plugin System Design](../architecture/design/plugins.md#configuration) for the fields, and [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin) for a local feed folder below the data folder.
 
 ---
 

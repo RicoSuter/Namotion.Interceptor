@@ -497,6 +497,7 @@ public class NuGetPluginLoader : IDisposable
                     entry.Request.PackageName, hostAssemblyNames.Count, privateAssemblyPaths.Count);
 
                 var assemblies = new List<Assembly>();
+                List<string>? referenceProblems = _options.VerifyReferences ? [] : null;
                 foreach (var (assemblyName, path) in privateAssemblyPaths)
                 {
                     try
@@ -510,6 +511,35 @@ public class NuGetPluginLoader : IDisposable
                     {
                         _logger.LogWarning(exception, "Failed to load assembly '{Assembly}' for plugin '{Plugin}'.",
                             assemblyName, entry.Request.PackageName);
+                        referenceProblems?.Add($"Assembly '{assemblyName}' failed to load: {exception.Message}");
+                    }
+                }
+
+                if (referenceProblems is not null)
+                {
+                    foreach (var assembly in assemblies)
+                    {
+                        try
+                        {
+                            referenceProblems.AddRange(PluginReferenceVerifier.Verify(assembly));
+                        }
+                        catch (Exception exception)
+                        {
+                            referenceProblems.Add($"Assembly '{assembly.GetName().Name}' could not be verified: {exception.Message}");
+                        }
+                    }
+
+                    if (referenceProblems.Count > 0)
+                    {
+                        loadContext.Unload();
+                        loadContext = null;
+                        // Assemblies of one plugin often share a missing dependency, which each of them reports.
+                        var reason = PluginReferenceVerifier.CreateFailureReason(
+                            referenceProblems.Distinct(StringComparer.Ordinal).ToList());
+                        _logger.LogError("Plugin '{Plugin}' failed the reference verification. {Reason}",
+                            entry.Request.PackageName, reason);
+                        failures.Add(new NuGetPluginFailure(entry.Request.PackageName, reason));
+                        continue;
                     }
                 }
 
@@ -532,18 +562,26 @@ public class NuGetPluginLoader : IDisposable
                     pluginManifests.TryGetValue(entry.Request.PackageName, out manifest);
 
                     dependencyInfos = entry.FlatDependencies
-                        .Select(kvp => new NuGetPluginDependency
+                        .Select(kvp =>
                         {
-                            PackageName = kvp.Key,
-                            Version = kvp.Value.ToNormalizedString(),
-                            Classification = entry.Classifications[kvp.Key],
+                            var version = kvp.Value.ToNormalizedString();
+                            var classification = entry.Classifications[kvp.Key];
+                            return new NuGetPluginDependency
+                            {
+                                PackageName = kvp.Key,
+                                Version = version,
+                                Classification = classification,
+                                PackageDirectory = classification == NuGetDependencyClassification.Host
+                                    ? null
+                                    : _extractor.GetCachedPackagePath(kvp.Key, version),
+                            };
                         })
                         .ToList();
                 }
 
                 var loadedPlugin = new NuGetPlugin(
                     entry.Request.PackageName, pluginVersion, assemblies, loadContext,
-                    metadata, nuspec, manifest, dependencyInfos);
+                    metadata, nuspec, manifest, dependencyInfos, pluginCachedPath);
                 loadedPlugins.Add(loadedPlugin);
                 lock (_lock)
                 {

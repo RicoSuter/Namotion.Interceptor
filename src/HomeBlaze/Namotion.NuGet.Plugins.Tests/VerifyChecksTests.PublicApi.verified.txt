@@ -33,6 +33,7 @@ namespace Namotion.NuGet.Plugins.Configuration
         public string? HostIdentifier { get; set; }
         public bool IncludePrerelease { get; set; }
         public System.Func<string, bool>? IsHostPackage { get; set; }
+        public bool VerifyReferences { get; set; }
     }
     public class NuGetPluginReference : System.IEquatable<Namotion.NuGet.Plugins.Configuration.NuGetPluginReference>
     {
@@ -49,6 +50,7 @@ namespace Namotion.NuGet.Plugins.Loading
         public System.Collections.Generic.IReadOnlyList<Namotion.NuGet.Plugins.NuGetPluginDependency> Dependencies { get; }
         public Namotion.NuGet.Plugins.NuGetPackageMetadata Metadata { get; }
         public System.Xml.Linq.XDocument? Nuspec { get; }
+        public string? PackageDirectory { get; }
         public string PackageName { get; }
         public string PackageVersion { get; }
         public System.Text.Json.JsonElement? PluginManifest { get; }
@@ -100,6 +102,7 @@ namespace Namotion.NuGet.Plugins
     {
         public NuGetPluginDependency() { }
         public required Namotion.NuGet.Plugins.NuGetDependencyClassification Classification { get; init; }
+        public string? PackageDirectory { get; init; }
         public required string PackageName { get; init; }
         public required string Version { get; init; }
     }

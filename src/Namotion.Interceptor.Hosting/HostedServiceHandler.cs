@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks.Dataflow;
+﻿using System.Runtime.ExceptionServices;
+using System.Threading.Tasks.Dataflow;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
@@ -8,7 +9,7 @@ using Namotion.Interceptor.Tracking.Lifecycle;
 namespace Namotion.Interceptor.Hosting;
 
 [RunsAfter(typeof(ContextInheritanceHandler))]
-internal class HostedServiceHandler : IHostedService, ILifecycleHandler, IDisposable
+internal class HostedServiceHandler : IHostedLifecycleService, ILifecycleHandler, IDisposable
 {
     private ILogger? _logger;
 
@@ -21,7 +22,18 @@ internal class HostedServiceHandler : IHostedService, ILifecycleHandler, IDispos
     private bool _isStopping;
     private bool IsStopping => _isStopping || _stoppingCts?.IsCancellationRequested == true;
     private readonly HashSet<IHostedService> _hostedServices = [];
+    private IHostedService[]? _stopSnapshot;
+    private TaskCompletionSource? _stopCompleted;
+    private (IHostedLifecycleService Service, Task Ended)? _runningStart;
+    private Task? _chainedStopping;
     private readonly AsyncLocal<HostedServiceStartDeferral?> _startDeferral = new();
+
+    private static readonly Func<IHostedService, CancellationToken, Task>[] StopPhases =
+    [
+        static (service, token) => (service as IHostedLifecycleService)?.StoppingAsync(token) ?? Task.CompletedTask,
+        static (service, token) => service.StopAsync(token),
+        static (service, token) => (service as IHostedLifecycleService)?.StoppedAsync(token) ?? Task.CompletedTask
+    ];
 
     internal HostedServiceStartDeferral DeferStarts() => new(_startDeferral);
 
@@ -65,6 +77,10 @@ internal class HostedServiceHandler : IHostedService, ILifecycleHandler, IDispos
             }
         }
     }
+
+    public Task StartingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -158,6 +174,120 @@ internal class HostedServiceHandler : IHostedService, ILifecycleHandler, IDispos
         }
     }
 
+    public async Task StoppingAsync(CancellationToken cancellationToken)
+    {
+        if (_executeTask == null)
+        {
+            return;
+        }
+
+        TaskCompletionSource? firstStop;
+        IHostedService[] services = [];
+        IHostedLifecycleService? runningStartService = null;
+        lock (_hostedServices)
+        {
+            firstStop = _stopCompleted;
+            if (firstStop is null)
+            {
+                // Refuses attaches and detaches without canceling _stoppingCts: BackgroundService.StartAsync
+                // links the start token into ExecuteAsync, so canceling it here would stop every service
+                // before its StoppingAsync.
+                _isStopping = true;
+                _stopCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                services = _stopSnapshot = [.. _hostedServices];
+                if (_runningStart is { } runningStart && _hostedServices.Contains(runningStart.Service))
+                {
+                    // Not awaited in this phase: the start may wait for its token, which StopAsync cancels before it
+                    // awaits this chain. Safe under the lock: the start completes Ended only after it cleared
+                    // _runningStart under this lock, so the chain yields before it runs the hook.
+                    runningStartService = runningStart.Service;
+                    _chainedStopping = RunLifecycleHookAsync(runningStartService, runningStart.Ended, stopped: false, cancellationToken);
+                }
+            }
+        }
+
+        if (firstStop is not null)
+        {
+            // A repeated or concurrent host stop waits for the first one and runs no hook again.
+            await firstStop.Task
+                .WaitAsync(cancellationToken)
+                .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            return;
+        }
+
+        await RunLifecycleHooksAsync(services, runningStartService, stopped: false, cancellationToken);
+    }
+
+    public async Task StoppedAsync(CancellationToken cancellationToken)
+    {
+        IHostedService[]? services;
+        lock (_hostedServices)
+        {
+            services = _stopSnapshot;
+            _stopSnapshot = null;
+        }
+
+        await RunLifecycleHooksAsync(services ?? [], null, stopped: true, cancellationToken);
+        _stopCompleted?.TrySetResult();
+    }
+
+    /// <summary>
+    /// Runs StoppingAsync, or StoppedAsync when <paramref name="stopped"/> is set, of every lifecycle service in <paramref name="services"/>
+    /// but <paramref name="excludedService"/> concurrently, until all completed or <paramref name="cancellationToken"/> is canceled.
+    /// </summary>
+    private async Task RunLifecycleHooksAsync(
+        IHostedService[] services, IHostedService? excludedService, bool stopped, CancellationToken cancellationToken)
+    {
+        List<Task>? hooks = null;
+        foreach (var service in services)
+        {
+            if (service is IHostedLifecycleService lifecycleService && !ReferenceEquals(service, excludedService))
+            {
+                (hooks ??= []).Add(RunLifecycleHookAsync(lifecycleService, null, stopped, cancellationToken));
+            }
+        }
+
+        if (hooks is not null)
+        {
+            await Task.WhenAll(hooks)
+                .WaitAsync(cancellationToken)
+                .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    // Logs its own failure, so a hook abandoned at the token still logs a later fault.
+    private async Task RunLifecycleHookAsync(
+        IHostedLifecycleService service, Task? precedingStart, bool stopped, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (precedingStart is not null)
+            {
+                await precedingStart;
+
+                // Past the token StopAsync no longer waits for this hook and may already have stopped the service.
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+            }
+
+            await (stopped ? service.StoppedAsync(cancellationToken) : service.StoppingAsync(cancellationToken));
+        }
+        catch (Exception exception)
+        {
+            if (!IsCanceledBy(exception, cancellationToken))
+            {
+                var hook = stopped ? nameof(IHostedLifecycleService.StoppedAsync) : nameof(IHostedLifecycleService.StoppingAsync);
+                _logger?.LogError(exception, "Failed to run {Hook} of hosted service {Service}.", hook, service.ToString());
+            }
+        }
+    }
+
+    // A cancellation that the token did not cause, such as a client timeout, is a failure.
+    private static bool IsCanceledBy(Exception exception, CancellationToken cancellationToken)
+        => exception is OperationCanceledException && cancellationToken.IsCancellationRequested;
+
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         if (_executeTask == null)
@@ -178,13 +308,22 @@ internal class HostedServiceHandler : IHostedService, ILifecycleHandler, IDispos
             }
             
             IHostedService[] started;
+            Task? chainedStopping;
             lock (_hostedServices)
             {
                 // Include deferred services: shutdown owns their cleanup once detach is refused.
-                started = _hostedServices.ToArray();
+                // StoppingAsync's snapshot still holds, since attaches and detaches are refused from then on.
+                started = _hostedServices.Count > 0 ? (_stopSnapshot ??= [.. _hostedServices]) : [];
+                chainedStopping = _chainedStopping;
+                _chainedStopping = null;
 
                 _hostedServices.Clear();
             }
+
+            // Awaited after the cancellation above has ended the start it waits for, and before any service stops.
+            await (chainedStopping ?? Task.CompletedTask)
+                .WaitAsync(cancellationToken)
+                .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
             // Async methods run synchronously until their first await; invoke them outside the lock.
             await Task.WhenAll(started.Select(async hostedService =>
@@ -335,22 +474,44 @@ internal class HostedServiceHandler : IHostedService, ILifecycleHandler, IDispos
         var readiness = startDeferral?.WaitAsync(cancellation!.Token) ?? Task.CompletedTask;
         _actions.Post((startDeferral, readiness, async token =>
         {
+            var lifecycleService = hostedService as IHostedLifecycleService;
+            TaskCompletionSource? startEnded = null;
             try
             {
                 token.ThrowIfCancellationRequested();
                 if (cancellation is not null)
                 {
                     await readiness.ConfigureAwait(false);
-                    lock (_hostedServices)
+                }
+
+                lock (_hostedServices)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (cancellation is not null)
                     {
-                        token.ThrowIfCancellationRequested();
                         cancellation.Token.ThrowIfCancellationRequested();
                         RemoveDeferredStart(hostedService, cancellation);
+                    }
+
+                    // Checked and recorded in one critical section, so the stopping phase either refuses this
+                    // start or finds the running start of a lifecycle service and chains its StoppingAsync after it.
+                    if (IsStopping)
+                    {
+                        throw new OperationCanceledException();
+                    }
+
+                    if (lifecycleService is not null)
+                    {
+                        // Asynchronous continuations, so a chained StoppingAsync never runs on the action loop.
+                        startEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        _runningStart = (lifecycleService, startEnded.Task);
                     }
                 }
 
                 _logger?.LogInformation("Starting attached hosted service {Service}.", hostedService.ToString());
+                await (lifecycleService?.StartingAsync(token) ?? Task.CompletedTask);
                 await hostedService.StartAsync(token);
+                await (lifecycleService?.StartedAsync(token) ?? Task.CompletedTask);
                 tcs?.TrySetResult();
             }
             catch (OperationCanceledException exception)
@@ -359,10 +520,23 @@ internal class HostedServiceHandler : IHostedService, ILifecycleHandler, IDispos
             }
             catch (Exception ex)
             {
-                tcs?.TrySetException(ex);
+                if (tcs?.TrySetException(ex) != true)
+                {
+                    _logger?.LogError(ex, "Failed to start attached hosted service {Service}.", hostedService.ToString());
+                }
             }
             finally
             {
+                if (startEnded is not null)
+                {
+                    lock (_hostedServices)
+                    {
+                        _runningStart = null;
+                    }
+
+                    startEnded.SetResult();
+                }
+
                 if (cancellation is not null)
                 {
                     lock (_hostedServices)
@@ -428,7 +602,33 @@ internal class HostedServiceHandler : IHostedService, ILifecycleHandler, IDispos
                 await Task.Delay(50, token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
                 _logger?.LogInformation("Stopping detached hosted service {Service}.", hostedService.ToString());
-                await hostedService.StopAsync(token);
+
+                // Inline rather than in a helper, so a service without lifecycle hooks costs no extra state machine.
+                Exception? firstException = null;
+                foreach (var phase in StopPhases)
+                {
+                    try
+                    {
+                        await phase(hostedService, token);
+                    }
+                    catch (Exception exception)
+                    {
+                        if (firstException is null)
+                        {
+                            firstException = exception;
+                        }
+                        else if (!IsCanceledBy(exception, token))
+                        {
+                            _logger?.LogError(exception, "Failed to stop detached hosted service {Service}.", hostedService.ToString());
+                        }
+                    }
+                }
+
+                if (firstException is not null)
+                {
+                    ExceptionDispatchInfo.Throw(firstException);
+                }
+
                 tcs?.TrySetResult();
             }
             catch (OperationCanceledException exception)
@@ -437,7 +637,10 @@ internal class HostedServiceHandler : IHostedService, ILifecycleHandler, IDispos
             }
             catch (Exception ex)
             {
-                tcs?.TrySetException(ex);
+                if (tcs?.TrySetException(ex) != true)
+                {
+                    _logger?.LogError(ex, "Failed to stop detached hosted service {Service}.", hostedService.ToString());
+                }
             }
         }));
     }

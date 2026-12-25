@@ -77,3 +77,7 @@ If `Install update` stays disabled, check that:
 - `data/.updater-heartbeat` is recent.
 - `Check for updates` found an update.
 - No install is in progress.
+
+## Update plugins
+
+Updating a loaded plugin needs a restart, while adding a new one does not. The steps are in [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin).

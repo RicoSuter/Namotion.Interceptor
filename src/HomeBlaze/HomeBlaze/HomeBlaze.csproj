@@ -124,4 +124,14 @@
         </ItemGroup>
     </Target>
 
+    <!-- The sample plugins are referenced only to build their packages. Their static files are served from the loaded
+         package by the plugin endpoint, so they must not end up in the manifest of the host, which serves its own
+         static files first. -->
+    <Target Name="ExcludeSamplePluginStaticWebAssets" AfterTargets="ResolveReferencedProjectsStaticWebAssetsConfiguration">
+        <ItemGroup>
+            <StaticWebAssetProjectConfiguration Remove="@(StaticWebAssetProjectConfiguration)"
+                                                Condition="$([System.String]::Copy('%(StaticWebAssetProjectConfiguration.Source)').StartsWith('MyCompany.SamplePlugin'))" />
+        </ItemGroup>
+    </Target>
+
 </Project>

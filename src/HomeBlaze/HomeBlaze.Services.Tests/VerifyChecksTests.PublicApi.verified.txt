@@ -344,6 +344,10 @@ namespace HomeBlaze.Services.Components
 }
 namespace HomeBlaze.Services.Diagnostics
 {
+    public static class ContainerDetection
+    {
+        public static bool IsContainer() { }
+    }
     [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("Bolt")]
     [Namotion.Interceptor.Attributes.InterceptorSubject]
