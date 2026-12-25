@@ -9,6 +9,10 @@ namespace Namotion.Devices.Matter.Tests.Controller;
 
 public class MatterCommissioningTests
 {
+    private const string FirstCode = "MT:Y.K90AFN00A90648G00";
+
+    private const string SecondCode = "34970112332";
+
     private static MatterServerInfo CreateServerInfo(bool bluetooth, bool wifi = false, bool thread = false)
         => new(15, 11, "test", wifi, thread, bluetooth);
 
@@ -116,6 +120,62 @@ public class MatterCommissioningTests
         Assert.Equal(9UL, nodeId);
         var request = await session.Server.ReadRequestAsync("commission_with_code");
         Assert.True(request["args"]!["network_only"]!.GetValue<bool>());
+    }
+
+    [Theory]
+    [InlineData("not-discovered", "The previous commissioning is still running.")]
+    [InlineData(null, "The previous commissioning is still running.")]
+    [InlineData("invalid-payload", "The pairing code is not valid.")]
+    public async Task WhenCommissioningFailsWhileACanceledOneStillRuns_ThenItSaysThePreviousIsStillRunningUnlessTheCodeIsInvalid(string? reason, string expectedMessage)
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        StartCommissioningThatFailsForTheSecondCode(session, reason);
+        using var cancellation = new CancellationTokenSource();
+        var previous = session.Controller.CommissionAsync(FirstCode, networkOnly: true, cancellation.Token);
+        await session.Server.ReadRequestAsync("commission_with_code");
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => previous);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => session.Controller.CommissionAsync(SecondCode, networkOnly: true, CancellationToken.None));
+
+        // Assert
+        Assert.Equal(expectedMessage, exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenTheCanceledCommissioningEnded_ThenAFailureSaysItsOwnReason()
+    {
+        // Arrange
+        var logger = new RecordingLogger<MatterController>();
+        await using var session = await MatterTestSession.StartAsync(logger);
+        StartCommissioningThatFailsForTheSecondCode(session, "not-discovered");
+        using var cancellation = new CancellationTokenSource();
+        var previous = session.Controller.CommissionAsync(FirstCode, networkOnly: true, cancellation.Token);
+        var previousRequest = await session.Server.ReadRequestAsync("commission_with_code");
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => previous);
+        await session.Server.AnswerAsync(previousRequest, new MatterNodeBuilder(9).Build());
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message.Contains("node 9 succeeded", StringComparison.Ordinal)));
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => session.Controller.CommissionAsync(SecondCode, networkOnly: true, CancellationToken.None));
+
+        // Assert
+        Assert.Equal("No device found. Is it in pairing mode and on the same network?", exception.Message);
+    }
+
+    /// <summary>Leaves the commissioning of <see cref="FirstCode"/> open and fails the one of <see cref="SecondCode"/> with the reason.</summary>
+    private static void StartCommissioningThatFailsForTheSecondCode(MatterTestSession session, string? reason)
+    {
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        session.Server.Handler = request =>
+            request["command"]!.GetValue<string>() == "commission_with_code" && request["args"]!["code"]!.GetValue<string>() == SecondCode
+                ? throw new FakeMatterServerErrorException(new JsonObject { ["error_code"] = 1, ["details"] = "Commissioning failed", ["reason"] = reason })
+                : null;
     }
 
     [Fact]

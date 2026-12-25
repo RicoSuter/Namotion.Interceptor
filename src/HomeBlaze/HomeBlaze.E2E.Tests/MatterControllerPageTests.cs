@@ -333,6 +333,40 @@ public class MatterControllerPageTests
     }
 
     [Fact]
+    public async Task WhenANewAttemptFailsWhileTheCanceledOneStillRuns_ThenThePanelSaysThePreviousIsStillRunning()
+    {
+        // Arrange: the server leaves the first commissioning open and fails the next one
+        var attempts = 0;
+        await using var server = await StartServerAsync(new()
+        {
+            ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 4),
+            ["commission_with_code"] = () => Interlocked.Increment(ref attempts) == 1
+                ? null
+                : throw new FakeMatterServerErrorException(new JsonObject { ["error_code"] = 1, ["details"] = "Discovery timed out", ["reason"] = "not-discovered" })
+        });
+        server.LeaveUnansweredRequestsOpen = true;
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+            await StartAddingAsync(page, LightQrCode);
+            await server.ReadRequestAsync("commission_with_code");
+            await page.GetByTestId("matter-add-cancel").ClickAsync();
+            await Assertions.Expect(page.GetByTestId("matter-add-result")).ToContainTextAsync("the device can still appear in the list");
+
+            // Act
+            await StartAddingAsync(page, LightQrCode);
+
+            // Assert
+            await Assertions.Expect(page.GetByTestId("matter-add-result")).ToHaveTextAsync("The previous commissioning is still running.");
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
     public async Task WhenANodeIsRemovedAfterConfirmation_ThenTheServerRemovesItAndTheListUpdates()
     {
         // Arrange

@@ -46,6 +46,7 @@ public partial class MatterController : BackgroundService,
 
     private readonly ILogger<MatterController> _logger;
     private readonly MatterEventApplier _applier;
+    private readonly MatterCommissioning _commissioning;
     private readonly Lock _connectionLock = new();
 
     // Released by ApplyConfigurationAsync, so a retry wait or a configuration error ends early. Not disposed: a
@@ -62,6 +63,7 @@ public partial class MatterController : BackgroundService,
     {
         _logger = logger;
         _applier = new MatterEventApplier(this, logger);
+        _commissioning = new MatterCommissioning(logger);
         ServerUrl = DefaultServerUrl;
         RetryInterval = TimeSpan.FromSeconds(DefaultRetryIntervalSeconds);
         Nodes = [];
@@ -141,20 +143,18 @@ public partial class MatterController : BackgroundService,
         await CommissionAsync(code, plan.NetworkOnly, cancellationToken);
     }
 
-    /// <summary>Commissions a device; the node then appears in <see cref="Nodes"/>. Canceling only stops waiting.</summary>
+    /// <summary>
+    /// Commissions a device; the node then appears in <see cref="Nodes"/>. Canceling only stops waiting: the server keeps
+    /// commissioning, and a commissioning that fails meanwhile says that the previous commissioning is still running.
+    /// </summary>
     /// <returns>The node ID of the commissioned device.</returns>
     /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, or commissioning failed; the message says why in plain words.</exception>
-    public async Task<ulong> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return (await RequestAsync(connection => connection.CommissionAsync(code, networkOnly, cancellationToken), " The device can still appear in the list.")).NodeId;
-        }
-        catch (MatterException exception)
-        {
-            throw CreateCommissioningException(exception);
-        }
-    }
+    public Task<ulong> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
+        => _commissioning.RunAsync(SendCommissioningAsync(code, networkOnly), cancellationToken);
+
+    // Without the caller's cancellation, so that the tracker sees when the server ends the commissioning.
+    private async Task<ulong> SendCommissioningAsync(string code, bool networkOnly)
+        => (await RequestAsync(connection => connection.CommissionAsync(code, networkOnly, CancellationToken.None), " The device can still appear in the list.")).NodeId;
 
     /// <summary>Decodes a QR code payload or manual pairing code without contacting the device and plans its commissioning.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, or the code is not valid.</exception>
@@ -439,24 +439,9 @@ public partial class MatterController : BackgroundService,
             ? "The connection to the Matter server was closed."
             : "The connection to the Matter server was lost.") + consequence, exception);
 
-    /// <summary>
-    /// Logs the server's technical error, a user error without the stack trace, and returns the exception that explains
-    /// it in plain words.
-    /// </summary>
+    /// <summary>Logs the server's technical error and returns the exception that explains it in plain words.</summary>
     private InvalidOperationException CreateCommissioningException(MatterException exception)
-    {
-        var message = MatterCommissioning.GetFailureMessage(exception, out var isUserError);
-        if (isUserError)
-        {
-            _logger.LogInformation("Commissioning a Matter device failed: {Reason} The Matter server reported: {Details}", message, exception.Message);
-        }
-        else
-        {
-            _logger.LogWarning(exception, "Commissioning a Matter device failed.");
-        }
-
-        return new InvalidOperationException(message, exception);
-    }
+        => new(_commissioning.LogFailure(exception), exception);
 
     private TimeSpan GetEffectiveRetryInterval()
     {
