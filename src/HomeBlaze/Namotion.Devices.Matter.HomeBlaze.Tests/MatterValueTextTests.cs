@@ -1,4 +1,5 @@
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Values;
 
 namespace Namotion.Devices.Matter.HomeBlaze.Tests;
 
@@ -23,7 +24,54 @@ public class MatterValueTextTests
         Assert.Equal("-12.5", MatterValueText.Format(-12.5f));
         Assert.Equal("Living Room", MatterValueText.Format("Living Room"));
         Assert.Equal("0A0BFF", MatterValueText.Format(new byte[] { 0x0A, 0x0B, 0xFF }));
-        Assert.Equal("2026-11-29T10:00:00.0000000+00:00", MatterValueText.Format(new DateTimeOffset(2026, 11, 29, 10, 0, 0, TimeSpan.Zero)));
+    }
+
+    [Fact]
+    public void WhenValueIsATime_ThenTextIsTheDateAndTimeWithItsOffset()
+    {
+        // Act & Assert
+        Assert.Equal("2026-11-29 10:00:00 +00:00", MatterValueText.Format(new DateTimeOffset(2026, 11, 29, 10, 0, 0, TimeSpan.Zero)));
+        Assert.Equal("2026-11-29 10:00:00.25 +00:00", MatterValueText.Format(new DateTimeOffset(2026, 11, 29, 10, 0, 0, 250, TimeSpan.Zero)));
+    }
+
+    [Fact]
+    public void WhenValueIsALocalTime_ThenTextIsTheDateAndTimeWithoutOffset()
+    {
+        // Act
+        var text = MatterValueText.Format(new DateTime(2026, 11, 29, 7, 30, 0, DateTimeKind.Unspecified));
+
+        // Assert
+        Assert.Equal("2026-11-29 07:30:00", text);
+    }
+
+    [Theory]
+    [InlineData(300, "00:05:00")]
+    [InlineData(93600, "1.02:00:00")]
+    [InlineData(0.5, "00:00:00.5000000")]
+    public void WhenValueIsADuration_ThenTextIsTheTimeSpanTheOperationDialogAccepts(double seconds, string expected)
+    {
+        // Act
+        var text = MatterValueText.Format(TimeSpan.FromSeconds(seconds));
+
+        // Assert
+        Assert.Equal(expected, text);
+    }
+
+    [Fact]
+    public void WhenAStructHasAbsentAndNullFields_ThenTextShowsTheNullFieldsAndLeavesOutTheAbsentOnes()
+    {
+        // Arrange
+        var reset = new ElectricalEnergyMeasurement.CumulativeEnergyResetStruct
+        {
+            ImportedResetTimestamp = new DateTimeOffset(2000, 1, 1, 0, 5, 0, TimeSpan.Zero),
+            ExportedResetTimestamp = new Optional<DateTimeOffset?>(null)
+        };
+
+        // Act
+        var text = MatterValueText.Format(reset);
+
+        // Assert
+        Assert.Equal("{importedResetTimestamp: 300, exportedResetTimestamp: null}", text);
     }
 
     [Fact]

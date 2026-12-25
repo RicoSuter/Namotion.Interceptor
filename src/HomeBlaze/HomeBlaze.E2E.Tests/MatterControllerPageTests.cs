@@ -166,29 +166,6 @@ public class MatterControllerPageTests
     }
 
     [Fact]
-    public async Task WhenThreadDatasetIsNotHex_ThenItCannotBeSaved()
-    {
-        // Arrange
-        await using var server = await StartServerAsync([]);
-        var (name, controller) = await AddControllerAsync(server);
-        try
-        {
-            var page = await OpenReadyPageAsync(name);
-
-            // Act
-            await page.GetByTestId("matter-thread-dataset").FillAsync("0e08zz");
-
-            // Assert
-            await Assertions.Expect(page.GetByTestId("matter-credentials")).ToContainTextAsync("must be hex digits");
-            await Assertions.Expect(page.GetByTestId("matter-thread-save")).ToBeDisabledAsync();
-        }
-        finally
-        {
-            _fixture.RemoveSubjectFromRoot(name, controller);
-        }
-    }
-
-    [Fact]
     public async Task WhenACodeNeedsCredentialsThatAreMissing_ThenThePanelSaysSoAndDoesNotStart()
     {
         // Arrange

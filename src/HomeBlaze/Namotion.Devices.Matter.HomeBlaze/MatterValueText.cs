@@ -16,7 +16,8 @@ internal static class MatterValueText
 
     /// <summary>
     /// Gets the text of a value, or null for a value that is not reported. The attribute name selects the hex format
-    /// of the IDs, such as <c>[0x0000, 0x4001]</c> or <c>0xFFF1</c>.
+    /// of the IDs, such as <c>[0x0000, 0x4001]</c> or <c>0xFFF1</c>. A struct shows its fields as the server sends them,
+    /// times in their wire units and without its absent fields.
     /// </summary>
     public static string? Format(object? value, string? attributeName = null)
     {
@@ -44,7 +45,15 @@ internal static class MatterValueText
                 text.Append(Convert.ToHexString(item));
                 break;
             case DateTimeOffset item:
-                text.Append(item.ToString("O", CultureInfo.InvariantCulture));
+                text.Append(item.ToString("yyyy-MM-dd HH:mm:ss.FFFFFFF zzz", CultureInfo.InvariantCulture));
+                break;
+            case DateTime item:
+                // A local time of the node's wall clock, which has no offset.
+                text.Append(item.ToString("yyyy-MM-dd HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture));
+                break;
+            case TimeSpan item:
+                // The form the operation dialog accepts, such as 00:05:00 or 1.02:00:00.
+                text.Append(item.ToString("c", CultureInfo.InvariantCulture));
                 break;
             case Enum item:
                 // An enum value without a name, such as one a newer specification added, shows its number alone.
