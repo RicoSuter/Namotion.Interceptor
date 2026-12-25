@@ -32,7 +32,7 @@ public class DependencyGraphResolver
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DependencyGraphResolver"/> class using the specified NuGet feeds.
-    /// A dependency whose id equals the name of an assembly in the runtime's trusted platform assembly list is
+    /// A dependency whose id equals the name of an assembly of the running shared framework is
     /// provided by the host and skipped; resolution fails when it requires a newer major or minor version than that assembly.
     /// </summary>
     /// <param name="feeds">The NuGet feeds to query for package metadata.</param>
@@ -150,10 +150,10 @@ public class DependencyGraphResolver
                 continue;
             }
 
-            if (_trustedPlatformAssemblies?.TryGetVersion(dependencyId, out var availableVersion) == true)
+            if (_trustedPlatformAssemblies?.TryGetFrameworkVersion(dependencyId, out var availableVersion) == true)
             {
                 ThrowIfNewerThanAvailable(dependencyId, versionRange, availableVersion);
-                _logger.LogDebug("Skipping host package {PackageId} during resolution (trusted platform assembly).", dependencyId);
+                _logger.LogDebug("Skipping host package {PackageId} during resolution (shared framework assembly).", dependencyId);
                 continue;
             }
 
