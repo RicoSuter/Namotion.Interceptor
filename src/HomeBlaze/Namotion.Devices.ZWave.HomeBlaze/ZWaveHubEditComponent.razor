@@ -107,7 +107,6 @@ else
                           @bind-Value:after="OnChanged"
                           Immediate="true"
                           Label="Serial port"
-                          HelperText="On Linux, prefer a /dev/serial/by-id/ path: it survives replugging the stick."
                           Required="true"
                           Class="mt-2"
                           data-testid="zwave-connection-port-name" />
@@ -118,6 +117,7 @@ else
                            Value="@(_ports.Contains(_portName ?? string.Empty) ? _portName : null)"
                            ValueChanged="@(value => Update(() => _portName = value))"
                            Label="Ports found"
+                           HelperText="On Linux, a stick is listed by its /dev/serial/by-id/ path, which stays the same when it is replugged; its short name can change."
                            Class="mt-2">
                     @foreach (var port in _ports)
                     {
@@ -127,7 +127,10 @@ else
             }
             else
             {
-                <MudText Typo="Typo.caption" Class="mt-2 mud-text-secondary">No serial port was found on this machine.</MudText>
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">
+                    No serial port found. Plug in the stick and open this dialog again. If HomeBlaze runs in Docker, the container
+                    needs access to USB sticks first, see <MudLink Href="/pages/Docs/administration/installation.md#hardware-and-discovery" Target="_blank">Installation</MudLink>.
+                </MudAlert>
             }
         }
         else

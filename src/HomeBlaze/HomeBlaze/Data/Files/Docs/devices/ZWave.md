@@ -17,9 +17,9 @@ The hub adds and removes devices itself, see [Adding and Removing Devices](#addi
 
 ## Setup
 
-1. Plug in the stick, or start the network bridge.
+1. Plug in the stick, or start the network bridge. In Docker, the container needs access to USB sticks first, see [Installation](../administration/installation.md#hardware-and-discovery).
 2. In the subject browser, create a **Z-Wave hub**.
-3. Choose **USB stick on this machine** and pick the port from **Ports found**, or enter it. On Linux, prefer the `/dev/serial/by-id/...` path, which stays the same when the stick is plugged into another USB port, over `/dev/ttyACM0`, which can change.
+3. Choose **USB stick on this machine** and pick the port from **Ports found**, or enter it. On Linux, prefer the `/dev/serial/by-id/...` path, which stays the same when the stick is plugged into another USB port, over `/dev/ttyACM0`, which can change. **Ports found** leaves out the short name of a stick that has such a path.
 4. Or choose **Network bridge (ser2net)** and enter the host and TCP port of the bridge.
 5. Keep the two options on unless you have a reason, see [Wake-Up Destination and Lifeline](#wake-up-destination-and-lifeline).
 
@@ -176,10 +176,10 @@ Each node of the network except the controller and the hidden ones is a `ZWaveDe
 | `SoftwareVersion` | The firmware version |
 | `BasicDeviceClass`, `GenericDeviceClass`, `SpecificDeviceClass`, `IsListening` | The protocol information of the node |
 | `Status` | Alive, Awake, Asleep, Dead or Unknown |
-| `IsConnected` | True for Alive, Awake and Asleep while the stick is connected |
+| `IsConnected` | True for Alive, Awake and Asleep while the stick is connected, but false for a sleeping device that was never interviewed and has not sent anything since HomeBlaze started |
 | `InterviewStage`, `InterviewOutcome` | How far the interview is, and whether it is complete, waiting for the device or given up |
 | `IsLifelineMissing` | Whether the device's lifeline misses the controller, null when unknown |
-| `InterviewMessage` | How to continue the setup of a device that was just added and fell asleep |
+| `InterviewMessage` | What to do so that the device can be read, also shown in its widget: it was just added and fell asleep, or it was never completely read and is asleep, does not answer or was given up. A device that has its components shows nothing while it is interviewed again |
 | `LastUpdated` | The time of the last command the device sent |
 
 ### Operations
@@ -342,7 +342,7 @@ On Linux the user that runs HomeBlaze needs access to the port, usually through 
 
 ### The port changed after replugging
 
-`/dev/ttyACM0` can become `/dev/ttyACM1` when the stick is plugged in again. Use the `/dev/serial/by-id/...` path, which **Ports found** lists first.
+`/dev/ttyACM0` can become `/dev/ttyACM1` when the stick is plugged in again. Use the `/dev/serial/by-id/...` path, which **Ports found** lists instead.
 
 ### A device never updates on its own
 
