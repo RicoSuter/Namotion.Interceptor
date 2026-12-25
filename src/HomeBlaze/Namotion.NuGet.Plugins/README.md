@@ -14,6 +14,7 @@ A standalone .NET library for loading NuGet packages as plugins at runtime. It p
 - Support for multiple NuGet feeds with authentication
 - Local folder feeds (NuGet SDK resolves from directory paths natively)
 - Graceful partial failure (one plugin failing does not block others)
+- Optional reference verification that rejects a plugin built against a different host API
 - Type discovery across loaded plugins
 
 ## Installation
@@ -80,6 +81,7 @@ foreach (var type in loader.GetTypes<ISensorDevice>())
 | `HostIdentifier` | `string?` | `null` | Host identifier for matching assembly-level host package attributes. When null, attribute discovery is skipped. |
 | `CacheDirectory` | `string?` | `null` | Local directory for downloaded packages (auto-generated temp dir if null) |
 | `IncludePrerelease` | `bool` | `false` | Whether to include pre-release package versions when resolving |
+| `VerifyReferences` | `bool` | `false` | Whether each plugin's assemblies are checked after loading and a plugin whose references do not resolve is rejected, see [Reference Verification](#reference-verification) |
 
 The `CacheDirectory` option controls where extracted packages are stored. When omitted, a temporary directory with a unique name is created per loader instance -- packages are re-downloaded on every application restart. Set `CacheDirectory` to a stable path (e.g., `Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MyApp", "plugins")`) to cache packages across restarts. When using multiple `NuGetPluginLoader` instances in the same process, sharing a single `CacheDirectory` is recommended to avoid redundant downloads.
 
@@ -362,6 +364,7 @@ All failures are isolated to the affected plugin while other plugins continue lo
 - **Package not found or download error** -- reported in `NuGetPluginLoadResult.Failures`
 - **Dependency resolution failure** -- reported in `NuGetPluginLoadResult.Failures`
 - **Assembly load error within a plugin** -- reported in `NuGetPluginLoadResult.Failures`
+- **Unresolved references, when `VerifyReferences` is on** -- reported in `NuGetPluginLoadResult.Failures`, see [Reference Verification](#reference-verification)
 
 ```csharp
 var result = await loader.LoadPluginsAsync(plugins, cancellationToken);
@@ -398,6 +401,29 @@ foreach (var plugin in result.LoadedPlugins)
         plugin.PackageName, plugin.PackageVersion, plugin.Assemblies.Count);
 }
 ```
+
+## Reference Verification
+
+A plugin built against a different version of a host assembly can load without an error and fail only when it first calls a member the host no longer has, often with a `MissingMethodException` long after startup. This is likely when the host's assemblies keep the same assembly version across releases, because the runtime then binds any build of the plugin to them. Set `VerifyReferences = true` to find such a plugin while loading it:
+
+```csharp
+var options = new NuGetPluginLoaderOptions
+{
+    VerifyReferences = true,
+};
+```
+
+After loading a plugin's assemblies, the loader checks every assembly in the plugin's load context, which is the plugin package and its private dependencies, because code often lives in a private package rather than in the plugin package itself. For each assembly, all its types must load and every type and member reference in its metadata must resolve against the assemblies its load context binds it to, whether host or private. Every reference counts, without filtering. With the check on, an assembly of the plugin that fails to load is also a problem; with the check off, it is only logged and skipped.
+
+A plugin that fails the check is unloaded, is not added to `LoadedPlugins`, and is reported in `NuGetPluginLoadResult.Failures` like any other plugin failure, with a reason that starts with `References of the plugin do not resolve:` and lists the first 20 problems. Other plugins keep loading.
+
+The check finds what is missing, not what changed:
+
+- **Behavior changes** -- a member whose signature stays the same but whose behavior changed is not detected.
+- **Reflection** -- types and members a plugin reaches only by name at runtime, such as through `Type.GetType` or `GetMethod`, are not in its metadata and are not checked.
+- **References that need a generic context** -- a reference whose resolution depends on the type arguments of a generic type or method is skipped.
+
+The check reads the metadata of every assembly of a plugin and loads all its types, so it adds load time that grows with the plugin's size.
 
 ## Limitations
 
@@ -440,7 +466,7 @@ flowchart TD
     D -.- D1["Download packages not\nalready in local cache"]
     D2 -.- D2a["Scan assembly attributes,\nplugin.json, and IsHostPackage\npredicate for host-shared packages"]
     E -.- E1["Load external host packages\ninto the default AssemblyLoadContext"]
-    F -.- F1["Create isolated AssemblyLoadContext\nper plugin, load assemblies"]
+    F -.- F1["Create isolated AssemblyLoadContext\nper plugin, load assemblies,\noptionally verify references"]
 ```
 
 The library is fully standalone with no application-specific dependencies. It uses the NuGet SDK (`NuGet.Protocol`, `NuGet.Frameworks`) for package resolution and download, and .NET's `AssemblyLoadContext` (collectible) for isolation and unloading.
@@ -701,6 +727,7 @@ public enum NuGetDependencyClassification
 | `HostIdentifier` | `string?` | `null` | Host identifier for matching assembly-level host package attributes. When null, attribute discovery is skipped. |
 | `CacheDirectory` | `string?` | `null` | Local directory for downloaded packages (auto-generated temp dir if null) |
 | `IncludePrerelease` | `bool` | `false` | Whether to include pre-release package versions when resolving |
+| `VerifyReferences` | `bool` | `false` | Whether each plugin's assemblies are checked after loading and a plugin whose references do not resolve is rejected, see [Reference Verification](#reference-verification) |
 
 ### HostDependencyResolver (`Namotion.NuGet.Plugins.Configuration`)
 

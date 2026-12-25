@@ -9,9 +9,15 @@ namespace Namotion.NuGet.Plugins.Tests.Loading;
 /// Compiles two versions of a host assembly and a plugin built against the first one, and runs code
 /// against the plugin loaded into a collectible context that binds the host to a chosen version.
 /// </summary>
+/// <remarks>
+/// The assemblies are only compiled to disk, never loaded into the default context, so a test can also
+/// pack them into packages without affecting other tests.
+/// </remarks>
 public sealed class ReferenceVerificationFixture : IDisposable
 {
-    private const string HostAssemblyName = "VerifierHost";
+    public const string HostAssemblyName = "VerifierHost";
+
+    public const string PluginAssemblyName = "VerifierPlugin";
 
     private const string HostVersion1Source = """
         [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
@@ -83,7 +89,6 @@ public sealed class ReferenceVerificationFixture : IDisposable
         """;
 
     private readonly string _directory;
-    private readonly string _pluginPath;
 
     public ReferenceVerificationFixture()
     {
@@ -92,8 +97,32 @@ public sealed class ReferenceVerificationFixture : IDisposable
         var coreLibrary = MetadataReference.CreateFromFile(typeof(object).Assembly.Location);
         var hostVersion1Path = Compile(HostAssemblyName, GetHostDirectory(1), HostVersion1Source, coreLibrary);
         Compile(HostAssemblyName, GetHostDirectory(2), HostVersion2Source, coreLibrary);
-        _pluginPath = Compile("VerifierPlugin", Path.Combine(_directory, "plugin"), PluginSource,
+        PluginPath = Compile(PluginAssemblyName, Path.Combine(_directory, "plugin"), PluginSource,
             coreLibrary, MetadataReference.CreateFromFile(hostVersion1Path));
+    }
+
+    /// <summary>
+    /// Gets the path of the plugin assembly, compiled against version 1 of the host.
+    /// </summary>
+    public string PluginPath { get; }
+
+    /// <summary>
+    /// Gets the path of the given version (1 or 2) of the host assembly.
+    /// </summary>
+    public string GetHostPath(int version) => Path.Combine(GetHostDirectory(version), HostAssemblyName + ".dll");
+
+    /// <summary>
+    /// Compiles the source into an assembly in a new directory of the fixture, against the core library
+    /// and the given assemblies, and returns its path.
+    /// </summary>
+    public string CompileAssembly(string assemblyName, string source, params string[] referencePaths)
+    {
+        var references = referencePaths
+            .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
+            .Prepend(MetadataReference.CreateFromFile(typeof(object).Assembly.Location))
+            .ToArray();
+
+        return Compile(assemblyName, Path.Combine(_directory, Guid.NewGuid().ToString("N")), source, references);
     }
 
     /// <summary>
@@ -102,7 +131,7 @@ public sealed class ReferenceVerificationFixture : IDisposable
     /// </summary>
     public T RunWithPlugin<T>(int hostVersion, Func<Assembly, T> action)
     {
-        var hostPath = Path.Combine(GetHostDirectory(hostVersion), HostAssemblyName + ".dll");
+        var hostPath = GetHostPath(hostVersion);
         var context = new AssemblyLoadContext("ReferenceVerification", isCollectible: true);
 
         // Resolving fires only after the default context failed to find the host, so it never loads there.
@@ -111,7 +140,7 @@ public sealed class ReferenceVerificationFixture : IDisposable
 
         try
         {
-            return action(context.LoadFromAssemblyPath(_pluginPath));
+            return action(context.LoadFromAssemblyPath(PluginPath));
         }
         finally
         {

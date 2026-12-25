@@ -11,6 +11,8 @@ namespace Namotion.NuGet.Plugins.Loading;
 /// </summary>
 internal static class PluginReferenceVerifier
 {
+    private const int MaximumReportedMessages = 20;
+
     /// <summary>
     /// Loads every type of the assembly and resolves every type and member reference in its metadata.
     /// </summary>
@@ -87,6 +89,17 @@ internal static class PluginReferenceVerifier
         return messages;
     }
 
+    /// <summary>
+    /// Creates the failure reason of a plugin from the messages of its unresolved references, listing at most 20 of them.
+    /// </summary>
+    public static string CreateFailureReason(IReadOnlyList<string> messages)
+    {
+        var reason = "References of the plugin do not resolve: " + string.Join("; ", messages.Take(MaximumReportedMessages));
+        return messages.Count > MaximumReportedMessages
+            ? $"{reason} and {messages.Count - MaximumReportedMessages} more"
+            : reason;
+    }
+
     private static bool IsUnresolvedReference(Exception exception) =>
         exception is TypeLoadException
             or MissingMemberException
@@ -96,6 +109,8 @@ internal static class PluginReferenceVerifier
 
     private static void Add(string message, List<string> messages, HashSet<string> seenMessages)
     {
+        // Some loader messages end with a line break, which would split the joined failure reason.
+        message = message.Trim();
         if (seenMessages.Add(message))
         {
             messages.Add(message);
