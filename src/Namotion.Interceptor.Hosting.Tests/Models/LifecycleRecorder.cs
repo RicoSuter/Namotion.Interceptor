@@ -1,3 +1,5 @@
+using Namotion.Interceptor.Testing;
+
 namespace Namotion.Interceptor.Hosting.Tests.Models;
 
 /// <summary>
@@ -8,7 +10,7 @@ public sealed class LifecycleRecorder
     private readonly Lock _lock = new();
     private readonly List<string> _entries = [];
 
-    public IReadOnlyList<string> Entries
+    public List<string> Entries
     {
         get
         {
@@ -19,7 +21,7 @@ public sealed class LifecycleRecorder
         }
     }
 
-    public IReadOnlyList<string> EntriesOf(string name)
+    public string[] EntriesOf(string name)
     {
         return Entries.Where(entry => entry.StartsWith(name + ":", StringComparison.Ordinal)).ToArray();
     }
@@ -30,5 +32,14 @@ public sealed class LifecycleRecorder
         {
             _entries.Add($"{name}:{phase}");
         }
+    }
+
+    /// <summary>
+    /// Waits until every one of <paramref name="entries"/> is recorded.
+    /// </summary>
+    public Task WaitForAsync(params string[] entries)
+    {
+        return AsyncTestHelpers.WaitUntilAsync(
+            () => entries.All(Entries.Contains), () => string.Join(", ", Entries));
     }
 }
