@@ -99,6 +99,9 @@ public partial class PluginManager : IConfigurable, ITitleProvider, IIconProvide
     [Configuration]
     public partial string? HostIdentifier { get; set; }
 
+    [Configuration]
+    public partial string? CacheDirectory { get; set; }
+
     [State]
     public partial Dictionary<string, Plugin> LoadedPlugins { get; internal set; }
 

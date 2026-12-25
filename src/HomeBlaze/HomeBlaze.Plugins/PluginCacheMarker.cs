@@ -22,7 +22,8 @@ internal static class PluginCacheMarker
     }
 
     /// <summary>
-    /// Deletes the subfolders of the cache folder when a clear was requested, at most once per process for each folder.
+    /// Deletes the unpacked packages, the <c>{id}/{version}</c> folders that hold a <c>.nuspec</c>, when a clear was requested,
+    /// at most once per process for each cache folder. Anything else in the cache folder stays.
     /// </summary>
     /// <returns>True when the cache was cleared, false when there was no request or the clear failed (the marker then stays).</returns>
     public static bool ClearIfRequested(string cacheDirectory, ILogger logger)
@@ -49,9 +50,13 @@ internal static class PluginCacheMarker
 
             try
             {
-                // The move first, so a failure never leaves a half deleted package that the loader would use.
-                foreach (var directory in Directory.GetDirectories(fullPath))
+                // Only the {id}/{version} folders of unpacked packages, so a cache folder that also holds other data keeps it.
+                var packageDirectories = Directory.GetDirectories(fullPath)
+                    .SelectMany(Directory.GetDirectories)
+                    .Where(directory => Directory.EnumerateFiles(directory, "*.nuspec").Any());
+                foreach (var directory in packageDirectories)
                 {
+                    // The move first, so a failure never leaves a half deleted package that the loader would use.
                     var trashPath = $"{directory}.deleting-{Guid.NewGuid():N}";
                     move(directory, trashPath);
                     delete(trashPath);
