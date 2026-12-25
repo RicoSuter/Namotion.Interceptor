@@ -465,8 +465,8 @@ public class NuGetPluginLoader : IDisposable
                             var assemblyName = Path.GetFileNameWithoutExtension(path);
                             if (TrustedPlatformAssemblies.Current.Contains(assemblyName))
                             {
-                                // Resolution already skips a package named after such an assembly; this catches
-                                // one that a package of another name carries.
+                                // Resolution skips only packages named after a shared framework assembly; this
+                                // covers the whole list, including the host application's own assemblies.
                                 hostAssemblyNames.Add(assemblyName);
                                 entry.Classifications[packageName] = NuGetDependencyClassification.Host;
                                 _logger.LogDebug("Assembly '{Assembly}' from plugin '{Plugin}' already in default context, reclassifying as host.",
