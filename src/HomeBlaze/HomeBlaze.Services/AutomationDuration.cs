@@ -5,7 +5,7 @@ using Namotion.Interceptor.Expressions;
 namespace HomeBlaze.Services;
 
 /// <summary>
-/// Writes and reads durations as automation expressions do, such as <c>20s</c>, <c>10m</c> or <c>1h30m</c>: the units
+/// Reads durations as automation expressions do, such as <c>20s</c>, <c>10m</c> or <c>1h30m</c>: the units
 /// <c>d</c>, <c>h</c>, <c>m</c>, <c>s</c> and <c>ms</c> from the largest to the smallest. Automations and the operation
 /// dialog read durations with it; <see cref="DurationFormat"/> writes them.
 /// </summary>
@@ -16,9 +16,6 @@ public static class AutomationDuration
     /// current time stays within the range of <see cref="DateTimeOffset"/>.
     /// </summary>
     public static TimeSpan Maximum { get; } = TimeSpan.FromDays(36500);
-
-    /// <inheritdoc cref="DurationFormat.Format"/>
-    public static string Format(TimeSpan duration) => DurationFormat.Format(duration);
 
     /// <summary>
     /// Reads a duration literal such as <c>20s</c> or <c>1h30m</c>, also a sum of such literals; white space around it is

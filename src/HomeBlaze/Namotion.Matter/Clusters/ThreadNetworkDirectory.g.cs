@@ -40,7 +40,7 @@ public static class ThreadNetworkDirectory
         public const uint OperationalDatasetResponse = 0x0003;
     }
 
-    /// <summary>The command names matterjs-server takes.</summary>
+    /// <summary>The wire names of the commands: the requests matterjs-server takes and the responses nodes send.</summary>
     public static class CommandNames
     {
         public const string AddNetwork = "addNetwork";

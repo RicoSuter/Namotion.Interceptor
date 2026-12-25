@@ -153,7 +153,7 @@ public class MatterDeviceMappingTests
     }
 
     [Fact]
-    public async Task WhenColorTemperatureIsSet_ThenMiredsAreSent()
+    public async Task WhenColorTemperatureIsSet_ThenMiredsAreSentToApplyWhileOff()
     {
         // Arrange
         await using var session = await MatterTestSession.StartAsync(CreateColorLight(colorMode: 2).Build());
@@ -166,10 +166,11 @@ public class MatterDeviceMappingTests
         var arguments = (await session.Server.ReadRequestAsync("device_command"))["args"]!;
         Assert.Equal("moveToColorTemperature", arguments["command_name"]!.GetValue<string>());
         Assert.Equal(153, arguments["payload"]!["colorTemperatureMireds"]!.GetValue<int>());
+        AssertExecutesIfOff(arguments);
     }
 
     [Fact]
-    public async Task WhenColorIsSetOnAnXyLight_ThenMoveToColorIsSent()
+    public async Task WhenColorIsSetOnAnXyLight_ThenMoveToColorIsSentToApplyWhileOff()
     {
         // Arrange
         await using var session = await MatterTestSession.StartAsync(CreateColorLight(colorMode: 1).Build());
@@ -182,6 +183,34 @@ public class MatterDeviceMappingTests
         var arguments = (await session.Server.ReadRequestAsync("device_command"))["args"]!;
         Assert.Equal("moveToColor", arguments["command_name"]!.GetValue<string>());
         Assert.Equal(MatterConversions.ToChromaticity(MatterConversions.ToXy("#FF0000").X), arguments["payload"]!["colorX"]!.GetValue<ushort>());
+        AssertExecutesIfOff(arguments);
+    }
+
+    [Fact]
+    public async Task WhenColorIsSetOnAHueSaturationLight_ThenMoveToHueAndSaturationIsSentToApplyWhileOff()
+    {
+        // Arrange
+        var node = CreateColorLight(colorMode: 0)
+            .Attribute(1, ColorControl.Id, Globals.Attributes.FeatureMap, (uint)ColorControl.Feature.HueSaturation)
+            .Build();
+        await using var session = await MatterTestSession.StartAsync(node);
+        var light = (MatterExtendedColorLight)session.Controller.Nodes[3].Devices[1];
+
+        // Act
+        await light.SetColorAsync("#FF0000", CancellationToken.None);
+
+        // Assert
+        var arguments = (await session.Server.ReadRequestAsync("device_command"))["args"]!;
+        Assert.Equal("moveToHueAndSaturation", arguments["command_name"]!.GetValue<string>());
+        Assert.Equal(MatterConversions.ToSaturation(1), arguments["payload"]!["saturation"]!.GetValue<int>());
+        AssertExecutesIfOff(arguments);
+    }
+
+    // A color command applies also while the light is off, so the light shows the color at the next turn-on.
+    private static void AssertExecutesIfOff(JsonNode arguments)
+    {
+        Assert.Equal((int)ColorControl.OptionsBitmap.ExecuteIfOff, arguments["payload"]!["optionsMask"]!.GetValue<int>());
+        Assert.Equal((int)ColorControl.OptionsBitmap.ExecuteIfOff, arguments["payload"]!["optionsOverride"]!.GetValue<int>());
     }
 
     [Fact]

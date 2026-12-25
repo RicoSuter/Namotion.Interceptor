@@ -63,6 +63,9 @@ internal sealed class MatterNodeRefresher : IDisposable
         }
     }
 
+    /// <summary>Gets whether <see cref="Dispose"/> stopped the retries, for tests.</summary>
+    internal bool IsStopped => _stoppingToken.IsCancellationRequested;
+
     /// <summary>Stops the retries once the connection ended.</summary>
     public void Dispose()
     {

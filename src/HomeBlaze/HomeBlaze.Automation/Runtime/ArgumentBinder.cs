@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Automation.Expressions;
+using HomeBlaze.Components.Abstractions.Expressions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -126,7 +127,7 @@ internal sealed class ArgumentBinder(AutomationEvaluation evaluation, bool allow
         if (value is TimeSpan duration && !AutomationDuration.IsWithinMaximum(duration))
         {
             value = null;
-            error = $"The argument '{name}' is longer than {AutomationDuration.Format(AutomationDuration.Maximum)}";
+            error = $"The argument '{name}' is longer than {DurationFormat.Format(AutomationDuration.Maximum)}";
             return false;
         }
 
@@ -179,7 +180,7 @@ internal sealed class ArgumentBinder(AutomationEvaluation evaluation, bool allow
     }
 
     private static string Format(object? value) =>
-        value is TimeSpan duration ? AutomationDuration.Format(duration) : RawValueFormatter.Format(value);
+        value is TimeSpan duration ? DurationFormat.Format(duration) : RawValueFormatter.Format(value);
 
     private static bool TryValidateKeys(
         MethodParameter[] inputs, IReadOnlyDictionary<string, string> arguments, [NotNullWhen(false)] out string? error)

@@ -184,7 +184,7 @@ public static class ClusterCodeWriter
 
         writer.Close();
         writer.Line();
-        writer.Summary("The command names matterjs-server takes.");
+        writer.Summary("The wire names of the commands: the requests matterjs-server takes and the responses nodes send.");
         writer.Line("public static class CommandNames");
         writer.Open();
         foreach (var command in cluster.Commands)

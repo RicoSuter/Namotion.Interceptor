@@ -66,7 +66,7 @@ public static class ZoneManagement
         public const uint RemoveTrigger = 0x0005;
     }
 
-    /// <summary>The command names matterjs-server takes.</summary>
+    /// <summary>The wire names of the commands: the requests matterjs-server takes and the responses nodes send.</summary>
     public static class CommandNames
     {
         public const string CreateTwoDCartesianZone = "createTwoDCartesianZone";

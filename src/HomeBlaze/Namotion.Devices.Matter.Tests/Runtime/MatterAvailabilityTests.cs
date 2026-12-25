@@ -215,21 +215,27 @@ public class MatterAvailabilityTests
     {
         // Arrange
         var timeProvider = new FakeTimeProvider();
-        await using var session = await MatterTestSession.StartAsync(new RecordingLogger<MatterController>(), timeProvider, CreateBridge().Build());
+        var logger = new RecordingLogger<MatterController>();
+        await using var session = await MatterTestSession.StartAsync(logger, timeProvider, CreateBridge().Build());
         session.Server.Handler = request => request["command"]!.GetValue<string>() == "get_node"
             ? throw new FakeMatterServerErrorException(new JsonObject { ["error_code"] = 0, ["details"] = "busy" })
             : null;
         await session.SendAndWaitAsync("attribute_updated", new JsonArray(9, "2/57/17", false));
         await session.Server.SendEventAsync("attribute_updated", new JsonArray(9, "2/57/17", true));
         await session.Server.ReadRequestAsync("get_node");
+
+        // The failure is logged right before the refresh waits to retry.
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(IsRefreshFailure));
         var refresher = session.Controller.Applier.Refresher!;
 
         // Act
         session.Server.CloseClient();
-
-        // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => !refresher.IsRunning(9));
+        await AsyncTestHelpers.WaitUntilAsync(() => refresher.IsStopped);
         timeProvider.Advance(TimeSpan.FromMinutes(5));
+
+        // Assert: a retry while the connection is gone fails and logs a second failure before the node's run ends
+        await AsyncTestHelpers.WaitUntilAsync(() => !refresher.IsRunning(9));
+        Assert.Single(logger.Entries, IsRefreshFailure);
         Assert.Equal(0, CountRequests(session.Server, "get_node"));
     }
 

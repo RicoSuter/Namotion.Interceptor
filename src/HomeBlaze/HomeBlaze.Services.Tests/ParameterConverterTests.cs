@@ -177,10 +177,9 @@ public class ParameterConverterTests
     }
 
     [Theory]
-    [InlineData("60", "Add a unit, for example 60s")]
-    [InlineData("1.5", "Add a unit, for example 60s")]
-    [InlineData("soon", "Invalid duration. For example 60s, 5m, 1h30m or 00:05:00")]
-    public void WhenDurationHasNoUnit_ThenItIsRejectedWithAMessage(string input, string expectedMessage)
+    [InlineData("60")]
+    [InlineData("1.5")]
+    public void WhenDurationHasNoUnit_ThenItIsRejectedWithAMessageAskingForAUnit(string input)
     {
         // Act
         var success = ParameterConverter.TryConvert(input, typeof(TimeSpan), out _);
@@ -188,7 +187,19 @@ public class ParameterConverterTests
 
         // Assert
         Assert.False(success);
-        Assert.Equal(expectedMessage, message);
+        Assert.Equal("Add a unit, for example 60s", message);
+    }
+
+    [Fact]
+    public void WhenDurationIsNotADuration_ThenItIsRejectedWithAMessageShowingExamples()
+    {
+        // Act
+        var success = ParameterConverter.TryConvert("soon", typeof(TimeSpan), out _);
+        var message = ParameterConverter.GetInvalidInputMessage("soon", typeof(TimeSpan));
+
+        // Assert
+        Assert.False(success);
+        Assert.Equal("Invalid duration. For example 60s, 5m, 1h30m or 00:05:00", message);
     }
 
     [Theory]

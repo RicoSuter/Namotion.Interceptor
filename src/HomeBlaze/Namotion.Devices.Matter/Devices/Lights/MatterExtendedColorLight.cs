@@ -21,7 +21,10 @@ public partial class MatterExtendedColorLight : MatterColorTemperatureLight, ICo
     [Derived]
     public string? Color => ColorControlCluster is { } color ? GetColor(color) : null;
 
-    /// <summary>Sets the color: as chromaticity when the light has the XY feature, else as hue and saturation.</summary>
+    /// <summary>
+    /// Sets the color, also while the light is off: as chromaticity when the light has the XY feature, else as hue and
+    /// saturation.
+    /// </summary>
     /// <exception cref="InvalidOperationException">The device is not connected, or the controller is not connected or its connection ended.</exception>
     /// <exception cref="NotSupportedException">The light has no color.</exception>
     /// <exception cref="FormatException">The color is not <c>#RRGGBB</c>.</exception>
@@ -32,14 +35,14 @@ public partial class MatterExtendedColorLight : MatterColorTemperatureLight, ICo
         if (colorControl.HasFeature((uint)ColorControl.Feature.Xy))
         {
             var (x, y) = MatterConversions.ToXy(color);
-            return colorControl.MoveToColorAsync(MatterConversions.ToChromaticity(x), MatterConversions.ToChromaticity(y), 0, default, default, cancellationToken);
+            return colorControl.MoveToColorAsync(MatterConversions.ToChromaticity(x), MatterConversions.ToChromaticity(y), 0, ColorOptions, ColorOptions, cancellationToken);
         }
 
         if (colorControl.HasFeature((uint)ColorControl.Feature.HueSaturation))
         {
             var (hue, saturation) = MatterConversions.ToHueSaturation(color);
             return colorControl.MoveToHueAndSaturationAsync(
-                MatterConversions.ToHue(hue), MatterConversions.ToSaturation(saturation), 0, default, default, cancellationToken);
+                MatterConversions.ToHue(hue), MatterConversions.ToSaturation(saturation), 0, ColorOptions, ColorOptions, cancellationToken);
         }
 
         throw new NotSupportedException("The light has no color.");

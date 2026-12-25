@@ -46,7 +46,3 @@ public sealed class OperationLists
                ?? throw new InvalidDataException("The operation lists are empty.");
     }
 }
-
-[JsonSourceGenerationOptions(AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip)]
-[JsonSerializable(typeof(OperationLists))]
-internal sealed partial class OperationListsJsonContext : JsonSerializerContext;

@@ -199,8 +199,8 @@ Every device shows its identity (`IDeviceInfo`): a bridged device and each of it
 | Door state | Boolean State StateValue | `true` (in contact) is `Closed`, `false` is `Open` |
 | On | On/Off OnOff | as is; turning on and off sends On and Off |
 | Brightness (0 to 1) | Level Control CurrentLevel (1 to 254) | value / 254, also while the light is off, when it is the level the light turns on at (see [Brightness while a light is off](#brightness-while-a-light-is-off)); setting 0 sends Off, any other value MoveToLevelWithOnOff with the level clamped to MinLevel and MaxLevel (a MinLevel or MaxLevel of 0 counts as 1, and a MinLevel above MaxLevel gives MaxLevel) |
-| Color temperature (0 warm to 1 cool) | Color Control ColorTemperatureMireds | (max - value) / (max - min) over ColorTempPhysicalMinMireds and ColorTempPhysicalMaxMireds, clamped; empty unless the light is in color temperature mode. Setting it sends MoveToColorTemperature |
-| Color (`#RRGGBB`) | Color Control, by color mode | Hue and saturation mode: CurrentHue × 360 / 254 (EnhancedCurrentHue × 360 / 65536 in enhanced mode) and CurrentSaturation / 254, as HSV with full value. XY mode: CurrentX and CurrentY / 65536 as CIE xy with Y = 1, through sRGB (D65) scaled to the largest channel. Empty in color temperature mode. Setting it sends MoveToColor when the light has the XY feature, else MoveToHueAndSaturation when it has the hue and saturation feature. Brightness stays with Level Control |
+| Color temperature (0 warm to 1 cool) | Color Control ColorTemperatureMireds | (max - value) / (max - min) over ColorTempPhysicalMinMireds and ColorTempPhysicalMaxMireds, clamped; empty unless the light is in color temperature mode. Setting it sends MoveToColorTemperature with ExecuteIfOff in OptionsMask and OptionsOverride, so it also applies while the light is off |
+| Color (`#RRGGBB`) | Color Control, by color mode | Hue and saturation mode: CurrentHue × 360 / 254 (EnhancedCurrentHue × 360 / 65536 in enhanced mode) and CurrentSaturation / 254, as HSV with full value. XY mode: CurrentX and CurrentY / 65536 as CIE xy with Y = 1, through sRGB (D65) scaled to the largest channel. Empty in color temperature mode. Setting it sends MoveToColor when the light has the XY feature, else MoveToHueAndSaturation when it has the hue and saturation feature, both with ExecuteIfOff in OptionsMask and OptionsOverride, so it also applies while the light is off. Brightness stays with Level Control |
 
 A `MatterButton` turns the events of the Switch cluster into its `ButtonState`:
 
@@ -232,7 +232,7 @@ A `MatterButton` publishes a `ButtonEvent` for each press (`Down`), long press (
 ## Limitations
 
 - Device classes exist only for the device types listed under [Subjects](#subjects). Door locks, window coverings, energy measurement and thermostats are controlled through their raw clusters.
-- Clusters that a manufacturer defines (issue #1061), group commands, firmware updates, Intermittently Connected Devices management and the camera clusters are not supported, and there is no QR code scanning with the camera.
+- Clusters that a manufacturer defines (issue #1061), group commands, firmware updates, Intermittently Connected Devices management and camera streaming (stream management, push transport and WebRTC) are not supported, and there is no QR code scanning with the camera. Camera settings (pan, tilt, zoom and presets) and zone management are offered as operations; saving or removing a preset and removing a zone or trigger require confirmation.
 
 ## Security
 
@@ -285,6 +285,8 @@ A dimmable light's `Brightness` is its CurrentLevel also while it is off, which 
 
 - Why: Matter keeps CurrentLevel while a light is off with On/Off, so reporting 0 would need a second rule that hides a value the light holds, and turning the light on would show its brightness jump from 0.
 - Alternatives: 0 while off, which loses the level the light turns on at.
+
+Setting the color temperature or color of a light that is off applies it too (ExecuteIfOff), so the light shows it at the next turn-on, as brightness is the level it turns on at. Without ExecuteIfOff, a light ignores a color command while it is off unless its Options attribute says otherwise.
 
 ### Generated operations with deny and confirm lists
 

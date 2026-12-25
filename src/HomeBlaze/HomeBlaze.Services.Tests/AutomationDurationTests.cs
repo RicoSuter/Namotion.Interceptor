@@ -1,3 +1,4 @@
+using HomeBlaze.Components.Abstractions.Expressions;
 namespace HomeBlaze.Services.Tests;
 
 public class AutomationDurationTests
@@ -74,7 +75,7 @@ public class AutomationDurationTests
     public void WhenAFormattedDurationIsParsed_ThenItIsTheSameDuration(TimeSpan duration)
     {
         // Act
-        var isParsed = AutomationDuration.TryParse(AutomationDuration.Format(duration), out var parsed);
+        var isParsed = AutomationDuration.TryParse(DurationFormat.Format(duration), out var parsed);
 
         // Assert
         Assert.True(isParsed);

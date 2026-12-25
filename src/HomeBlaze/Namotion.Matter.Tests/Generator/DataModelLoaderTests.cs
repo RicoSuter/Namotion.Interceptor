@@ -427,6 +427,39 @@ public class DataModelLoaderTests
         Assert.Contains("Test.OptionsBitmap.Speed: the bits 1 to 8 do not fit the 8 bits of map8", exception.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(false)] // inherited
+    [InlineData(true)] // restated
+    public void WhenDerivedClusterInheritsOrRestatesALocalTimeWithoutItsOwnEntry_ThenLoadingThrows(bool restated)
+    {
+        // Arrange
+        const string time = "{\"id\": 5, \"name\": \"Started\", \"type\": \"epoch-s\", \"conformance\": \"mandatory\"}";
+        var baseCluster = OperationalStateCluster.Replace("\"attributes\": [", "\"attributes\": [" + time + ", ", StringComparison.Ordinal);
+        var derived = restated
+            ? RvcOperationalStateCluster.Replace("\"datatypes\": [", "\"attributes\": [" + time + "], \"datatypes\": [", StringComparison.Ordinal)
+            : RvcOperationalStateCluster;
+        var overrides = new GeneratorOverrides { LocalTimes = ["OperationalState.Started"] };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([baseCluster, derived], overrides));
+        Assert.Contains("RvcOperationalState.Started inherits or restates the element of the local time 'OperationalState.Started' in overrides.json", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenDerivedClusterListsItsOwnLocalTimeEntry_ThenBothClustersGetTheLocalTimePrimitive()
+    {
+        // Arrange
+        const string time = "{\"id\": 5, \"name\": \"Started\", \"type\": \"epoch-s\", \"conformance\": \"mandatory\"}";
+        var baseCluster = OperationalStateCluster.Replace("\"attributes\": [", "\"attributes\": [" + time + ", ", StringComparison.Ordinal);
+        var overrides = new GeneratorOverrides { LocalTimes = ["OperationalState.Started", "RvcOperationalState.Started"] };
+
+        // Act
+        var clusters = Load([baseCluster, RvcOperationalStateCluster], overrides).Clusters;
+
+        // Assert
+        Assert.All(clusters, cluster => Assert.Equal(PrimitiveType.LocalEpochSeconds, cluster.Attributes.Single(attribute => attribute.Name == "Started").Type.Primitive));
+    }
+
     [Fact]
     public void WhenLocalTimeIsListedTwice_ThenLoadingThrows()
     {
