@@ -108,6 +108,8 @@ namespace HomeBlaze.Plugins
     public class PluginManager : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public PluginManager(HomeBlaze.Plugins.PluginLoader pluginLoader) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? CacheDirectory { get; set; }
         [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("ClearCache", "IsEnabled")]
         public bool ClearCache_IsEnabled { get; }
