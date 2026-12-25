@@ -62,7 +62,7 @@ A connection is not reopened. When it is lost, also when the server announces it
 | `MatterNodeEventReceivedEvent` | A node reported a Matter event, such as a button press; `TimestampType` (`DeviceUptime`, `Epoch` or `ServerTime`) names the clock of `Timestamp` |
 | `MatterServerInfoUpdatedEvent` | Credentials or other server information changed |
 
-`RefreshNodeAsync(nodeId)` delivers a node's current attributes as a `MatterNodeUpdatedEvent` in `Events`, so a consumer applies it like any other event. It is for where the server does not resend unchanged attributes, such as a bridged device that becomes reachable again.
+`RefreshNodeAsync(nodeId)` delivers a node's current attributes as a `MatterNodeUpdatedEvent` in `Events`, so a consumer applies it like any other event. It is for where the server does not resend unchanged attributes, such as a bridged device that becomes reachable again. It throws `InvalidOperationException` until `StartListeningAsync` has completed, because a node delivered before the snapshot would be followed by the older snapshot.
 
 Node IDs of groups (0xFFFFFFFFFFFF0000 and above) are not supported: a method taking a node ID throws `ArgumentOutOfRangeException` for one.
 

@@ -55,4 +55,14 @@ public class MatterServerControllerRefreshTests
         await session.Controller.SetThreadDatasetAsync("0e080000000000010000");
         Assert.False(session.Controller.Events.Completion.IsCompleted);
     }
+
+    [Fact]
+    public async Task WhenNodeIsRefreshedBeforeListening_ThenInvalidOperationExceptionIsThrown()
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.RefreshNodeAsync(5));
+    }
 }

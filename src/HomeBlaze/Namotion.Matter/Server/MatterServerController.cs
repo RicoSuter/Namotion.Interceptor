@@ -86,6 +86,10 @@ public sealed class MatterServerController : IMatterController
     public Task RefreshNodeAsync(ulong nodeId, CancellationToken cancellationToken = default)
     {
         ThrowIfGroupNodeId(nodeId);
+
+        // A node delivered before the snapshot would be followed by the older snapshot.
+        _connection.ThrowIfNotListening(nameof(RefreshNodeAsync));
+
         // Read and handed on by the receive loop, so the node is ordered with the events.
         return _connection.SendRequestAsync(
             "get_node",

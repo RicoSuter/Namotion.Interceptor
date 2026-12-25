@@ -39,8 +39,14 @@ public interface IMatterController : IAsyncDisposable
     /// <summary>
     /// Requests a node's current attributes. The node arrives as <see cref="MatterNodeUpdatedEvent"/> in
     /// <see cref="Events"/> at the position the controller's answer arrived, ordered with the other events, before the
-    /// returned task completes. A request that is canceled or times out delivers no event.
+    /// returned task completes. A request that is canceled or times out may deliver no event, or still deliver it when
+    /// the answer arrived meanwhile.
     /// </summary>
+    /// <exception cref="InvalidOperationException"><see cref="StartListeningAsync"/> has not completed on this connection.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="nodeId"/> is the node ID of a group.</exception>
+    /// <exception cref="TimeoutException">The answer did not arrive in time.</exception>
+    /// <exception cref="OperationCanceledException">The token was canceled.</exception>
+    /// <exception cref="MatterException">The controller answered with an error, such as for an unknown node, or the node could not be read.</exception>
     Task RefreshNodeAsync(ulong nodeId, CancellationToken cancellationToken = default);
 
     /// <summary>Writes an attribute.</summary>

@@ -42,6 +42,9 @@ internal sealed class MatterServerConnection : IAsyncDisposable
     // 1 once start_listening was sent.
     private int _listening;
 
+    // True once start_listening answered with the snapshot.
+    private volatile bool _isListening;
+
     private MatterServerConnection(MatterServerSocket socket, MatterServerInfo serverInfo, MatterServerOptions options, ILogger? logger)
     {
         _socket = socket;
@@ -173,13 +176,26 @@ internal sealed class MatterServerConnection : IAsyncDisposable
 
         try
         {
-            return await SendRequestAsync("start_listening", null, readNodes, cancellationToken).ConfigureAwait(false);
+            var nodes = await SendRequestAsync("start_listening", null, readNodes, cancellationToken).ConfigureAwait(false);
+            _isListening = true;
+            return nodes;
         }
         catch (Exception exception) when (exception is not ObjectDisposedException)
         {
             // Without effect when the connection already failed, for example with a send timeout.
             FailConnection(new WebSocketException("StartListeningAsync failed, so the connection was closed.", exception));
             throw;
+        }
+    }
+
+    /// <summary>Throws when <see cref="StartListeningAsync{T}"/> has not completed on this connection.</summary>
+    /// <param name="methodName">The method that requires it, which the exception names.</param>
+    /// <exception cref="InvalidOperationException">The snapshot has not arrived.</exception>
+    public void ThrowIfNotListening(string methodName)
+    {
+        if (!_isListening)
+        {
+            throw new InvalidOperationException($"{methodName} requires StartListeningAsync to have completed on this connection.");
         }
     }
 
