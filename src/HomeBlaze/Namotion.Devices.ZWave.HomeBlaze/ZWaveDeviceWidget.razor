@@ -75,6 +75,11 @@
             {
                 <MudAlert Severity="Severity.Warning" Dense="true">The device's lifeline misses the controller, so it sends no updates on its own.</MudAlert>
             }
+
+            @if (Device.InterviewMessage is { } interviewMessage)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true">@interviewMessage</MudAlert>
+            }
         }
     </MudStack>
 </MudPaper>
@@ -87,8 +92,9 @@
 
     private (string Text, Color Color) Status => Device switch
     {
-        // The last known status of a device that answers says nothing while the stick is disconnected.
-        { IsConnected: false, Status: ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake or ZWaveNodeStatus.Asleep } => ("Disconnected", Color.Error),
+        // The last known status of a device that answers says nothing while the stick is disconnected. A ping needs only the
+        // stick, while IsConnected is also false for a sleeping device that was never heard from.
+        { Ping_IsEnabled: false, Status: ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake or ZWaveNodeStatus.Asleep } => ("Disconnected", Color.Error),
         { Status: ZWaveNodeStatus.Alive } => ("Alive", Color.Success),
         { Status: ZWaveNodeStatus.Awake } => ("Awake", Color.Success),
         { Status: ZWaveNodeStatus.Asleep } => ("Asleep", Color.Info),
