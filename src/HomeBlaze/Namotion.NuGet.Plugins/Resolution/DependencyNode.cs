@@ -30,4 +30,10 @@ internal class DependencyNode
     /// Gets the list of transitive dependencies of this package.
     /// </summary>
     public List<DependencyNode> Dependencies { get; } = [];
+
+    /// <summary>
+    /// Gets the dependencies of this package that the host's dependency map provides, which resolution skips,
+    /// with the minimum version this package requires.
+    /// </summary>
+    public List<(string PackageName, NuGetVersion MinimumVersion)> HostRequirements { get; } = [];
 }

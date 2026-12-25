@@ -228,7 +228,7 @@ Plugin dependencies that need to be shared across plugins (e.g., contract/abstra
 
 These three sources are additive -- a package is host-shared if any source declares it so. See the [Namotion.NuGet.Plugins README](../../../../../../Namotion.NuGet.Plugins/README.md) for full details on each mechanism.
 
-> **Note:** UI libraries like MudBlazor are automatically detected as host dependencies when the host application references them (they appear in the host's `deps.json`). Such packages are skipped during resolution and their versions are not checked; a plugin built against an incompatible version (e.g., MudBlazor v8 when the host uses v9) fails the [reference verification](#reference-verification) at load time when it uses an API the host's version lacks.
+> **Note:** UI libraries like MudBlazor are automatically detected as host dependencies when the host application references them (they appear in the host's `deps.json`). Such packages are skipped during resolution, and a plugin that requires an incompatible version (e.g., MudBlazor v8 when the host uses v9, or v9.2 when the host uses v9.0) fails at load time with a reason that names both versions.
 
 ## Key Decisions
 
