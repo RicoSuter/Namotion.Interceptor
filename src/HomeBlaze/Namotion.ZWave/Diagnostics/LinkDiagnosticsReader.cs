@@ -25,8 +25,9 @@ internal sealed class LinkDiagnosticsReader
     private bool _readsRoutes;
     private bool _readsNeighbors;
 
-    // Set under the lock once the worker ended; a request from then on releases its waiter at once.
+    // Set under the lock once the worker ended; a request from then on releases its waiter at once with the stop outcome.
     private bool _isStopped;
+    private ReadOutcome _stopOutcome;
     private volatile Task _worker = Task.CompletedTask;
 
     public LinkDiagnosticsReader(ZWaveNetwork network)
@@ -69,25 +70,33 @@ internal sealed class LinkDiagnosticsReader
     /// </summary>
     /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="InvalidOperationException">The reads of this connection stopped after an unexpected error.</exception>
     /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
     public async Task ReadAsync(ZWaveNode node, CancellationToken cancellationToken)
     {
-        var waiter = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var waiter = new TaskCompletionSource<ReadOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
         Request(node, LinkReads.All, waiter);
-        if (!await waiter.Task.WaitAsync(cancellationToken).ConfigureAwait(false))
+        var outcome = await waiter.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (outcome == ReadOutcome.Read)
         {
-            throw _network.CreateStoppedException();
+            return;
         }
+
+        if (outcome == ReadOutcome.Failed && !_network.Stopping.IsCancellationRequested)
+        {
+            throw new InvalidOperationException("The Z-Wave link diagnostics reads stopped after an unexpected error, which was logged; they are not read again in this connection.");
+        }
+
+        throw _network.CreateStoppedException();
     }
 
-    // A waiter completes with true once the reads are done, and with false once the network stopped.
-    private void Request(ZWaveNode node, LinkReads reads, TaskCompletionSource<bool>? waiter)
+    private void Request(ZWaveNode node, LinkReads reads, TaskCompletionSource<ReadOutcome>? waiter)
     {
         lock (_lock)
         {
             if (_isStopped)
             {
-                waiter?.TrySetResult(false);
+                waiter?.TrySetResult(_stopOutcome);
                 return;
             }
 
@@ -108,6 +117,7 @@ internal sealed class LinkDiagnosticsReader
     private async Task RunAsync()
     {
         var stopping = _network.Stopping;
+        var outcome = ReadOutcome.Stopped;
         try
         {
             while (await _order.Reader.WaitToReadAsync(stopping).ConfigureAwait(false))
@@ -125,6 +135,7 @@ internal sealed class LinkDiagnosticsReader
         catch (Exception exception)
         {
             _network.Logger.TryLog(LogLevel.Error, exception, "Reading the Z-Wave link diagnostics failed unexpectedly; they are not read in this connection.");
+            outcome = ReadOutcome.Failed;
         }
         finally
         {
@@ -132,13 +143,14 @@ internal sealed class LinkDiagnosticsReader
             lock (_lock)
             {
                 _isStopped = true;
+                _stopOutcome = outcome;
                 left = [.. _pending.Values];
                 _pending.Clear();
             }
 
             foreach (var pending in left)
             {
-                Complete(pending.Waiters, result: false);
+                Complete(pending.Waiters, outcome);
             }
         }
     }
@@ -153,19 +165,24 @@ internal sealed class LinkDiagnosticsReader
             _pending.Remove(node.Id, out pending);
         }
 
-        var isRead = false;
+        var outcome = ReadOutcome.Failed;
         try
         {
             await ReadPendingAsync(node, pending.Reads, stopping).ConfigureAwait(false);
-            isRead = true;
+            outcome = ReadOutcome.Read;
+        }
+        catch (Exception exception) when (_network.IsStoppedException(exception))
+        {
+            outcome = ReadOutcome.Stopped;
+            throw;
         }
         finally
         {
-            Complete(pending.Waiters, result: isRead);
+            Complete(pending.Waiters, outcome);
         }
     }
 
-    // Throws only when the network stopped.
+    // Throws when the network stopped, and otherwise only for an unexpected error.
     private async Task ReadPendingAsync(ZWaveNode node, LinkReads reads, CancellationToken stopping)
     {
         if ((reads & LinkReads.Route) != 0 && _readsRoutes)
@@ -245,7 +262,7 @@ internal sealed class LinkDiagnosticsReader
         }
     }
 
-    private static void Complete(List<TaskCompletionSource<bool>>? waiters, bool result)
+    private static void Complete(List<TaskCompletionSource<ReadOutcome>>? waiters, ReadOutcome outcome)
     {
         if (waiters is null)
         {
@@ -254,7 +271,7 @@ internal sealed class LinkDiagnosticsReader
 
         foreach (var waiter in waiters)
         {
-            waiter.TrySetResult(result);
+            waiter.TrySetResult(outcome);
         }
     }
 
@@ -266,9 +283,17 @@ internal sealed class LinkDiagnosticsReader
         All = Route | Neighbors
     }
 
+    // How a waiter completes: the reads were done, the network stopped, or the reads stopped after an unexpected error.
+    private enum ReadOutcome : byte
+    {
+        Read,
+        Stopped,
+        Failed
+    }
+
     private struct PendingReads
     {
         public LinkReads Reads;
-        public List<TaskCompletionSource<bool>>? Waiters;
+        public List<TaskCompletionSource<ReadOutcome>>? Waiters;
     }
 }

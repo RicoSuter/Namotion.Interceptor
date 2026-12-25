@@ -360,6 +360,27 @@ public class LinkDiagnosticsReaderTests
     }
 
     [Fact]
+    public async Task WhenTheReadsStopAfterAnUnexpectedError_ThenLaterReadsThrowInvalidOperationExceptionWhileTheConnectionIsUp()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        await WaitForConnectReadsAsync(controller);
+        // The read time of the route read throws, which ends the reads of this connection.
+        simulator.Time.FailNextUtcNow(new InvalidOperationException("The clock failed."));
+
+        // Act
+        var failedRead = await Record.ExceptionAsync(() => controller.Nodes[2].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default));
+        var laterRead = await Record.ExceptionAsync(() => controller.Nodes[2].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default));
+
+        // Assert
+        Assert.Contains("unexpected error", Assert.IsType<InvalidOperationException>(failedRead).Message, StringComparison.Ordinal);
+        Assert.Contains("unexpected error", Assert.IsType<InvalidOperationException>(laterRead).Message, StringComparison.Ordinal);
+        Assert.False(controller.Network.Stopping.IsCancellationRequested);
+        Assert.True(await controller.Nodes[2].PingAsync().WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
     public async Task WhenANodeIsAdded_ThenItsRouteAndNeighborsAreRead()
     {
         // Arrange

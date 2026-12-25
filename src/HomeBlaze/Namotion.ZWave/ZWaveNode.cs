@@ -216,7 +216,9 @@ public sealed class ZWaveNode
     /// </summary>
     /// <param name="cancellationToken">Stops waiting; the reads still run.</param>
     /// <exception cref="InvalidOperationException">
-    /// <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is not set, or the node is the controller's own node.
+    /// <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is not set, or the node is the controller's own node. The task
+    /// faults with it when the reads of this connection stopped after an unexpected error, which is logged, while the
+    /// connection is still up.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The task faults with it when the controller was disposed before the reads ended.</exception>
     /// <exception cref="ZWaveConnectionException">The task faults with it when the connection failed before the reads ended.</exception>
