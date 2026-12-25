@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
+using Namotion.Interceptor.Testing;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Matter.Clusters;
 using Namotion.Matter.Testing;
@@ -88,22 +90,22 @@ public class MatterReconciliationTests
     }
 
     [Fact]
-    public async Task WhenEndpointParentsFormACycle_ThenTheFirstEndpointIsTopLevelAndTheOtherNodesAreApplied()
+    public async Task WhenEndpointParentsFormACycle_ThenTheNodeIsLoggedAndSkippedAndTheOtherNodesAreApplied()
     {
         // Arrange: endpoint 1's parent is 2 and endpoint 2's parent is 1
+        var logger = new RecordingLogger<MatterController>();
         var cyclic = new MatterNodeBuilder(8)
             .Endpoint(1, 2, [DeviceTypes.OnOffLight], OnOff.Id)
             .Endpoint(2, 1, [DeviceTypes.OnOffLight], OnOff.Id)
             .Build();
 
         // Act
-        await using var session = await MatterTestSession.StartAsync(cyclic, MatterNodeBuilder.CreateLight().Build());
+        await using var session = await MatterTestSession.StartAsync(logger, cyclic, MatterNodeBuilder.CreateLight().Build());
 
         // Assert
-        Assert.Equal([7UL, 8UL], session.Controller.Nodes.Keys.Order());
-        var device = Assert.Single(session.Controller.Nodes[8].Devices);
-        Assert.Equal(1, device.Key);
-        Assert.Equal([(ushort)2], device.Value.Parts.Keys);
+        Assert.Equal([7UL], session.Controller.Nodes.Keys);
+        var warning = Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.IsType<FormatException>(warning.Exception);
     }
 
     [Fact]

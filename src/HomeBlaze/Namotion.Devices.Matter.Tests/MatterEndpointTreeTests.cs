@@ -6,7 +6,7 @@ namespace Namotion.Devices.Matter.Tests;
 public class MatterEndpointTreeTests
 {
     [Fact]
-    public async Task WhenBridgeDumpHasNoEndpointParents_ThenTreeFollowsTheSmallestPartsList()
+    public async Task WhenBridgedDevicesHaveChildEndpoints_ThenTheyArePartsOfTheirDevice()
     {
         // Act
         await using var session = await MatterTestSession.StartAsync(MatterTestSession.ReadFixtureNode("bridge_node.json"));
@@ -45,6 +45,26 @@ public class MatterEndpointTreeTests
         Assert.Equal(new ushort[] { 5, 6, 7 }, node.Devices[2].Parts.Keys.Order());
         Assert.Equal(new ushort[] { 8, 9 }, node.Devices[3].Parts.Keys.Order());
         Assert.Equal(new ushort[] { 10, 11 }, node.Devices[4].Parts.Keys.Order());
+    }
+
+    [Fact]
+    public async Task WhenEndpointHasNoKnownParent_ThenItIsATopLevelDevice()
+    {
+        // Arrange: the server does not know the parent of endpoint 3 yet, so it sends no entry for it
+        var node = new MatterNodeBuilder(5)
+            .Endpoint(1, 0, [DeviceTypes.OnOffPlugInUnit], OnOff.Id)
+            .Endpoint(2, 1, [DeviceTypes.OnOffPlugInUnit], OnOff.Id)
+            .Endpoint(3, 1, [DeviceTypes.OnOffPlugInUnit], OnOff.Id)
+            .Build();
+        node["endpoint_parents"]!.AsObject().Remove("3");
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(node);
+
+        // Assert
+        var subject = session.Controller.Nodes[5];
+        Assert.Equal(new ushort[] { 1, 3 }, subject.Devices.Keys.Order());
+        Assert.Equal(new ushort[] { 2 }, subject.Devices[1].Parts.Keys);
     }
 
     [Fact]

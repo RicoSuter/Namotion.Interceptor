@@ -13,6 +13,7 @@ internal static class MatterNodeReconciler
     /// kept, missing ones are created and removed ones are dropped. A device whose device types or parent device changed
     /// is replaced. While the node or a bridged device is unavailable, its readings are null.
     /// </summary>
+    /// <exception cref="FormatException">The endpoint parents form a cycle; the subject is left unchanged.</exception>
     public static void Reconcile(MatterNode subject, NodeData node, bool isControllerConnected, ILogger logger)
     {
         var clusters = MatterEndpointTree.GetClusters(node);
@@ -24,8 +25,7 @@ internal static class MatterNodeReconciler
         List<MatterCluster>? removedClusters = null;
         foreach (var endpointDevice in endpointDevices)
         {
-            // Parents come first, so the parent device is already reconciled; only parents that form a cycle are not,
-            // and the endpoint whose parent is missing becomes a top-level device.
+            // Parents come first, so the parent device is already reconciled.
             var parent = devices.GetValueOrDefault(endpointDevice.ParentDevice);
             var device = ReconcileDevice(subject, parent, endpointDevice, node);
             devices[endpointDevice.Endpoint] = device;

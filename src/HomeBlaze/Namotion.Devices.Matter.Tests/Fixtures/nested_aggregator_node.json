@@ -315,5 +315,12 @@
     "5/57/65532": 0,
     "5/57/65533": 3
   },
-  "attribute_subscriptions": []
+  "attribute_subscriptions": [],
+  "endpoint_parents": {
+    "1": 0,
+    "2": 1,
+    "3": 2,
+    "4": 1,
+    "5": 1
+  }
 }
