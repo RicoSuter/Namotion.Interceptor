@@ -269,8 +269,10 @@ public class HostedServiceLifecycleTests
         Assert.Empty(logger.Errors);
     }
 
-    [Fact]
-    public async Task WhenAServiceTheHostStopsFirstDetachesWithAnUncancelableToken_ThenTheHostStopDoesNotWaitForTheStopToken()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenAServiceTheHostStopsFirstDetachesWithAnUncancelableTokenOrTheStopToken_ThenTheHostStopDoesNotWaitForTheStopToken(bool passStopToken)
     {
         // Arrange
         Person? person = null;
@@ -280,7 +282,7 @@ public class HostedServiceLifecycleTests
             person = new Person(context);
             service = new RecordingLifecycleService("a", serviceRecorder);
             // Registered after the handler, so the host stops it before the handler.
-            services.AddHostedService(_ => new DetachingHostedService(person, service));
+            services.AddHostedService(_ => new DetachingHostedService(person, service, passStopToken));
         });
         using var _ = host;
         await person!.AttachHostedServiceAsync(service!, CancellationToken.None).WaitAsync(TestTimeouts.Default);
