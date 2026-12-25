@@ -3,6 +3,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Plugins.Models;
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Registry.Attributes;
 using Namotion.NuGet.Plugins;
 
 namespace HomeBlaze.Plugins;
@@ -23,8 +24,11 @@ public partial class PluginManager : IConfigurable, ITitleProvider, IIconProvide
     public string? IconColor =>
         LoadedPlugins.Values.Any(p => p.Status == ServiceStatus.Error) ? "Warning" : "Success";
 
+    private readonly string? _cacheDirectory;
+
     public PluginManager(PluginLoader pluginLoader)
     {
+        _cacheDirectory = pluginLoader.CacheDirectory;
         Plugins = [];
         Feeds = [];
         HostPackages = [];
@@ -114,6 +118,25 @@ public partial class PluginManager : IConfigurable, ITitleProvider, IIconProvide
         }
 
         Plugins = [.. Plugins, new PluginEntry { PackageName = packageName, Version = version }];
+    }
+
+    [Derived]
+    [PropertyAttribute(nameof(ClearCache), KnownAttributes.IsEnabled)]
+    public bool ClearCache_IsEnabled => _cacheDirectory != null;
+
+    [Operation(
+        Title = "Clear cache",
+        Icon = "DeleteSweep",
+        RequiresConfirmation = true,
+        Description = "Deletes the unpacked plugin packages at the next start, so a rebuilt package with the same version is loaded again.")]
+    public void ClearCache()
+    {
+        if (_cacheDirectory == null)
+        {
+            throw new InvalidOperationException("No plugin cache folder is configured.");
+        }
+
+        PluginCacheMarker.Request(_cacheDirectory);
     }
 
     // TODO: Implement runtime plugin unloading. This requires:
