@@ -233,7 +233,7 @@ public class MatterAvailabilityTests
         await AsyncTestHelpers.WaitUntilAsync(() => refresher.IsStopped);
         timeProvider.Advance(TimeSpan.FromMinutes(5));
 
-        // Assert: a retry while the connection is gone fails and logs a second failure before the node's run ends
+        // Assert: a retry while the connection is gone would fail and log a second failure before the run ends
         await AsyncTestHelpers.WaitUntilAsync(() => !refresher.IsRunning(9));
         Assert.Single(logger.Entries, IsRefreshFailure);
         Assert.Equal(0, CountRequests(session.Server, "get_node"));

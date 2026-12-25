@@ -1,4 +1,5 @@
 using HomeBlaze.Components.Abstractions.Expressions;
+
 namespace HomeBlaze.Services.Tests;
 
 public class AutomationDurationTests

@@ -10,7 +10,7 @@ namespace Namotion.Matter;
 /// is lost, pending and later requests throw an exception whose <see cref="Exception.InnerException"/> is the error that
 /// closed the connection; once the controller is disposed, they throw <see cref="ObjectDisposedException"/>. Canceling
 /// a request's token stops waiting for the answer and throws <see cref="OperationCanceledException"/>. A send already
-/// in progress is not interrupted: a request whose send is blocked, for example because the controller stopped
+/// in progress is not interrupted: a request whose send is blocked, for example because the server stopped
 /// reading, throws <see cref="TimeoutException"/> and closes the connection once the send takes longer than the
 /// request timeout, also when its token was canceled. A result the client cannot read throws
 /// <see cref="MatterException"/> with the read error as <see cref="Exception.InnerException"/>. Group node IDs
