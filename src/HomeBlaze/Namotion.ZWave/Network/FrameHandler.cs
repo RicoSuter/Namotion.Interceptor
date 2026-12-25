@@ -85,6 +85,7 @@ internal sealed class FrameHandler
                 LogUnknownCommand(node, item.Endpoint, unknown);
             }
 
+            node.Link?.OnReceived(item.Command is UnknownCommand { Reason: UnknownCommandReason.Malformed });
             node.SendQueue.CompleteWaiter(item);
             var args = new ZWaveCommandReceivedEventArgs(node, item);
             node.OnCommandReceived(args);
@@ -135,6 +136,12 @@ internal sealed class FrameHandler
             {
                 result = await _network.Driver.SendDataAsync(node.Id, bytes, CommandEncoding.DefaultTransmitOptions, immediate: true, _network.Stopping).ConfigureAwait(false);
                 attempt++;
+                if (result.IsAccepted && node.Link is { } link)
+                {
+                    // Posted, not awaited, so that a retry does not wait for the dispatch loop.
+                    var transmitted = result;
+                    _network.TryPost(() => link.OnTransmitted(transmitted.TransmitStatus, transmitted.Report));
+                }
             }
             while (result.IsAccepted && result.TransmitStatus != ZWaveTransmitStatus.Ok && attempt < attempts);
 

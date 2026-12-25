@@ -109,9 +109,32 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     /// </summary>
     public bool IsActive(ZWaveNode node) => node.Id != OwnNodeId && (node.IsAdded || (Options.ActiveNodeIds?.Contains(node.Id) ?? true));
 
-    /// <summary>On the dispatch loop: the node acknowledged a command.</summary>
-    public void OnTransmitted(ZWaveNode node) =>
+    /// <summary>On the dispatch loop: the node acknowledged a command; counts the transmission of <paramref name="result"/>.</summary>
+    public void OnTransmitted(ZWaveNode node, SendDataResult result)
+    {
+        node.Link?.OnTransmitted(result.TransmitStatus, result.Report);
         SetStatus(node, node.ProtocolInfo.CanSleep ? ZWaveNodeStatus.Awake : ZWaveNodeStatus.Alive);
+    }
+
+    /// <summary>
+    /// On the dispatch loop: the node did not receive an attempt of a command that the controller accepted; counts it as a
+    /// transmit failure, and as a command failure when <paramref name="isCommandFailure"/> says it was the last attempt.
+    /// The status change of a NoAck is <see cref="OnNotAcknowledged"/>.
+    /// </summary>
+    public static void OnTransmitFailed(ZWaveNode node, SendDataResult result, bool isCommandFailure)
+    {
+        if (node.Link is { } link)
+        {
+            link.OnTransmitted(result.TransmitStatus, result.Report);
+            if (isCommandFailure)
+            {
+                link.OnCommandFailed();
+            }
+        }
+    }
+
+    /// <summary>On the dispatch loop: the node acknowledged a Get but sent no report in time.</summary>
+    public static void OnResponseTimeout(ZWaveNode node) => node.Link?.OnResponseTimeout();
 
     /// <summary>
     /// On the dispatch loop: the node acknowledged no attempt of a command. <paramref name="before"/> is its state before
@@ -144,10 +167,17 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     /// <summary>
     /// On the dispatch loop: Wake Up No More Information was sent to the node, whatever the result. The node becomes
     /// <see cref="ZWaveNodeStatus.Asleep"/> unless it sent a wake-up signal since <paramref name="before"/>, its state
-    /// before the transmission; a plain report that crossed the transmission does not keep it awake.
+    /// before the transmission; a plain report that crossed the transmission does not keep it awake. The transmission is
+    /// counted when the controller accepted it; <paramref name="result"/> is the default, which is not accepted, when the
+    /// send threw.
     /// </summary>
-    public void OnSentToSleep(ZWaveNode node, NodeState before)
+    public void OnSentToSleep(ZWaveNode node, NodeState before, SendDataResult result)
     {
+        if (result.IsAccepted)
+        {
+            node.Link?.OnTransmitted(result.TransmitStatus, result.Report);
+        }
+
         if (node.State.WakeUpSequence == before.WakeUpSequence)
         {
             SetStatus(node, ZWaveNodeStatus.Asleep);
@@ -250,6 +280,12 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
     public Task InvokeAsync(Action work) => _dispatchLoop.InvokeAsync(work);
+
+    /// <summary>
+    /// Queues a work item on the dispatch loop like <see cref="InvokeAsync"/> without waiting for it. Returns false, and the
+    /// work item never runs, once the network stopped.
+    /// </summary>
+    public bool TryPost(Action work) => _dispatchLoop.TryPost(work);
 
     /// <summary>
     /// On the dispatch loop: the node's <see cref="ZWaveNode.LinkStatistics"/> changed. Queues one work item that raises

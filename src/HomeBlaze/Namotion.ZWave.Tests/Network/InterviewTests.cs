@@ -231,7 +231,7 @@ public class InterviewTests
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         var node = controller.Nodes[21];
         // The controller believes the node is awake, but the node sleeps, so the request fails.
-        await controller.Network.InvokeAsync(() => controller.Network.OnTransmitted(node)).WaitAsync(TestTimeouts.Default);
+        await controller.Network.InvokeAsync(() => controller.Network.OnTransmitted(node, new SendDataResult(true, ZWaveTransmitStatus.Ok))).WaitAsync(TestTimeouts.Default);
         controller.StartInterview();
         await AsyncTestHelpers.WaitUntilAsync(() => node.Status == ZWaveNodeStatus.Asleep);
         var requestsWhileAsleep = simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.RequestNodeInfo);
@@ -336,7 +336,7 @@ public class InterviewTests
         var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
         var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
         // Believed awake, so that RequestNodeInfo fails and the interview waits for the wake-up in WaitUntilNotAsleepAsync.
-        await controller.Network.InvokeAsync(() => controller.Network.OnTransmitted(controller.Nodes[21])).WaitAsync(TestTimeouts.Default);
+        await controller.Network.InvokeAsync(() => controller.Network.OnTransmitted(controller.Nodes[21], new SendDataResult(true, ZWaveTransmitStatus.Ok))).WaitAsync(TestTimeouts.Default);
         controller.StartInterview();
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Status == ZWaveNodeStatus.Asleep);
 

@@ -90,6 +90,14 @@ internal sealed class SimulatedController : IZWaveTransport
     public Task<ZWaveController> ConnectAsync(ZWaveControllerOptions? options = null, ILoggerFactory? loggerFactory = null) =>
         ZWaveController.ConnectAsync(this, (options ?? new ZWaveControllerOptions()) with { TimeProvider = Time }, loggerFactory);
 
+    /// <summary>Connects like <see cref="ConnectAsync"/> with <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> on.</summary>
+    public Task<ZWaveController> ConnectWithLinkDiagnosticsAsync(ZWaveControllerOptions? options = null)
+    {
+        // The simulator does not answer SerialApiSetup by itself; this answer lists no transmit report.
+        Stick.SetResponse(FunctionId.SerialApiSetup, 0x01, 0x01);
+        return ConnectAsync((options ?? new ZWaveControllerOptions()) with { ReadLinkDiagnostics = true });
+    }
+
     /// <summary>
     /// Replaces the node list the controller has in its memory by its own node and the given ones. Neither a device nor a
     /// connected host learns about it, so a connected host sees it only when it reads the list again.

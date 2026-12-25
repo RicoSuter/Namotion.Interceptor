@@ -1,6 +1,5 @@
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave.Diagnostics;
-using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Tests.Testing.Simulation;
 
 namespace Namotion.ZWave.Tests.Diagnostics;
@@ -292,17 +291,10 @@ public class NodeLinkStateTests
         Assert.Same(events[0], events[1]);
     }
 
-    private static SimulatedController CreateSimulator()
-    {
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
-
-        // The simulator does not answer SerialApiSetup by itself; this answer lists no transmit report.
-        simulator.Stick.SetResponse(FunctionId.SerialApiSetup, 0x01, 0x01);
-        return simulator;
-    }
+    private static SimulatedController CreateSimulator() => new(SimulatedNodes.BinarySwitch(20));
 
     private static Task<ZWaveController> ConnectWithLinkDiagnosticsAsync(SimulatedController simulator) =>
-        simulator.ConnectAsync(new ZWaveControllerOptions { ReadLinkDiagnostics = true }).WaitAsync(TestTimeouts.Default);
+        simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
 
     private static TransmitReport CreateReport(sbyte? ackRssi, params byte[] repeaters)
     {

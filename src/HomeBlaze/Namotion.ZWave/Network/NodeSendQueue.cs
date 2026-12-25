@@ -271,9 +271,10 @@ internal sealed class NodeSendQueue
     private async Task SendNoMoreInformationAsync()
     {
         var before = _node.State;
+        SendDataResult result = default;
         try
         {
-            var result = await _network.Driver.SendDataAsync(_node.Id, NoMoreInformation, CommandEncoding.DefaultTransmitOptions, _stopping).ConfigureAwait(false);
+            result = await _network.Driver.SendDataAsync(_node.Id, NoMoreInformation, CommandEncoding.DefaultTransmitOptions, _stopping).ConfigureAwait(false);
             if (!result.IsAccepted || result.TransmitStatus != ZWaveTransmitStatus.Ok)
             {
                 _logger.TryLog(LogLevel.Debug, null, "Node {NodeId} did not receive Wake Up No More Information: {Reason}.",
@@ -289,7 +290,7 @@ internal sealed class NodeSendQueue
             _logger.TryLog(_node.Warnings.TakeLevel(), exception, "Sending Wake Up No More Information to node {NodeId} failed.", _node.Id);
         }
 
-        await UpdateStatusAsync(() => _network.OnSentToSleep(_node, before)).ConfigureAwait(false);
+        await UpdateStatusAsync(() => _network.OnSentToSleep(_node, before, result)).ConfigureAwait(false);
     }
 
     // Completes a queued request in every case and skips a completed one, such as a canceled request or a nudge; never throws.
@@ -383,6 +384,11 @@ internal sealed class NodeSendQueue
                 return await waiter.Report.ConfigureAwait(false);
             }
 
+            if (options.ReadLinkDiagnostics)
+            {
+                await UpdateStatusAsync(() => ZWaveNetwork.OnResponseTimeout(_node)).ConfigureAwait(false);
+            }
+
             if (request.ReturnsNullOnTimeout)
             {
                 return null;
@@ -421,13 +427,15 @@ internal sealed class NodeSendQueue
             }
             else if (result.TransmitStatus == ZWaveTransmitStatus.Ok)
             {
-                // Awaited, so that the next request of this node sees the new status.
-                await UpdateStatusAsync(() => _network.OnTransmitted(_node)).ConfigureAwait(false);
+                // Copied in this branch, so that only an acknowledged attempt allocates the closure; awaited, so that the
+                // next request of this node sees the new status.
+                var acknowledged = result;
+                await UpdateStatusAsync(() => _network.OnTransmitted(_node, acknowledged)).ConfigureAwait(false);
                 return;
             }
-            else if (!await IsAsleepAfterNoAckAsync(result.TransmitStatus, before, request).ConfigureAwait(false))
+            else if (await ApplyTransmitFailureAsync(result, attempt + 1, before, request).ConfigureAwait(false))
             {
-                await HandleTransmitFailureAsync(result.TransmitStatus, ++attempt, before, request).ConfigureAwait(false);
+                await HandleTransmitFailureAsync(result.TransmitStatus, ++attempt, request).ConfigureAwait(false);
             }
         }
     }
@@ -448,20 +456,33 @@ internal sealed class NodeSendQueue
         await wakeUp.WaitAsync(linked.Token).ConfigureAwait(false);
     }
 
-    // Returns true when a node that can sleep did not acknowledge because it was asleep: it is asleep now, or it woke up
-    // since the attempt started. The request is written again once it is awake, without counting the attempt. A node that
+    // Applies a failed attempt in one work item: a NoAck changes the node's status when it may mean that the node was
+    // asleep, or on the last attempt, and the attempt is counted, on the last one also the command failure. Returns false
+    // when a node that can sleep did not acknowledge because it was asleep: it is asleep now, or it woke up since the
+    // attempt started. The request is then written again once it is awake, and the attempt counts nowhere. A node that
     // only sent plain frames since stays awake and the attempt counts, so that a node that keeps sending frames without
     // acknowledging still exhausts its attempts.
-    private async Task<bool> IsAsleepAfterNoAckAsync(ZWaveTransmitStatus status, NodeState before, PendingRequest request)
+    private async Task<bool> ApplyTransmitFailureAsync(SendDataResult result, int attempt, NodeState before, PendingRequest request)
     {
-        if (status != ZWaveTransmitStatus.NoAck || !MayMissWhileAsleep(request))
+        var isNoAck = result.TransmitStatus == ZWaveTransmitStatus.NoAck;
+        var mayMissWhileAsleep = isNoAck && MayMissWhileAsleep(request);
+        var isLastAttempt = attempt >= request.MaximumAttempts;
+        var appliesNoAck = mayMissWhileAsleep || (isNoAck && isLastAttempt);
+        if (!appliesNoAck && !_network.Options.ReadLinkDiagnostics)
         {
-            return false;
+            return true;
         }
 
         var wasAsleep = false;
-        await UpdateStatusAsync(() => wasAsleep = _network.OnNotAcknowledged(_node, before)).ConfigureAwait(false);
-        return wasAsleep;
+        await UpdateStatusAsync(() =>
+        {
+            wasAsleep = appliesNoAck && _network.OnNotAcknowledged(_node, before) && mayMissWhileAsleep;
+            if (!wasAsleep)
+            {
+                ZWaveNetwork.OnTransmitFailed(_node, result, isCommandFailure: isLastAttempt);
+            }
+        }).ConfigureAwait(false);
+        return !wasAsleep;
     }
 
     // Throws after the last attempt; otherwise waits before the next one.
@@ -482,17 +503,12 @@ internal sealed class NodeSendQueue
         await DelayAsync(NotAcceptedDelay, request).ConfigureAwait(false);
     }
 
-    // Throws after the last attempt, when a NoAck also changes the node's status unless IsAsleepAfterNoAckAsync already
-    // applied it; otherwise waits before a jammed retry.
-    private async Task HandleTransmitFailureAsync(ZWaveTransmitStatus status, int attempt, NodeState before, PendingRequest request)
+    // Throws after the last attempt, whose status change ApplyTransmitFailureAsync applied; otherwise waits before a
+    // jammed retry.
+    private async Task HandleTransmitFailureAsync(ZWaveTransmitStatus status, int attempt, PendingRequest request)
     {
         if (attempt >= request.MaximumAttempts)
         {
-            if (status == ZWaveTransmitStatus.NoAck && !MayMissWhileAsleep(request))
-            {
-                await UpdateStatusAsync(() => _network.OnNotAcknowledged(_node, before)).ConfigureAwait(false);
-            }
-
             throw new ZWaveTransmitException(
                 status,
                 $"Node {_node.Id} did not receive the command: the controller reported {status} for attempt {attempt} of {request.MaximumAttempts}.");
@@ -505,7 +521,7 @@ internal sealed class NodeSendQueue
         }
     }
 
-    // Whether a NoAck to the request may mean that the node was asleep; IsAsleepAfterNoAckAsync then applies its status.
+    // Whether a NoAck to the request may mean that the node was asleep; ApplyTransmitFailureAsync then applies its status.
     private bool MayMissWhileAsleep(PendingRequest request) => request.WaitsForWakeUp && _node.ProtocolInfo.CanSleep;
 
     private static PendingRequest CreateNudge()
