@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+
 namespace HomeBlaze.Plugins;
 
 /// <summary>
@@ -8,9 +10,8 @@ internal static class PluginCacheMarker
     public const string FileName = ".clear-on-start";
 
     private static readonly Lock Lock = new();
-    private static readonly HashSet<string> ProcessedCacheDirectories = new(PathComparer);
-
-    private static StringComparer PathComparer => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    private static readonly HashSet<string> ProcessedCacheDirectories =
+        new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
     private static StringComparison PathComparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
@@ -21,19 +22,20 @@ internal static class PluginCacheMarker
     }
 
     /// <summary>
-    /// Empties the cache folder when a clear was requested, at most once per process for each folder, so a loader created at run time never deletes files in use.
+    /// Deletes the subfolders of the cache folder when a clear was requested, at most once per process for each folder.
     /// </summary>
     /// <returns>True when the cache was cleared, false when there was no request or the clear failed (the marker then stays).</returns>
-    public static bool ClearIfRequested(string cacheDirectory)
+    public static bool ClearIfRequested(string cacheDirectory, ILogger logger)
     {
-        return ClearIfRequested(cacheDirectory, Directory.Move, path => Directory.Delete(path, recursive: true));
+        return ClearIfRequested(cacheDirectory, logger, Directory.Move, path => Directory.Delete(path, recursive: true));
     }
 
-    internal static bool ClearIfRequested(string cacheDirectory, Action<string, string> move, Action<string> delete)
+    internal static bool ClearIfRequested(string cacheDirectory, ILogger logger, Action<string, string> move, Action<string> delete)
     {
-        var fullPath = Path.GetFullPath(cacheDirectory);
+        var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(cacheDirectory));
         lock (Lock)
         {
+            // Also recorded without a marker, so a loader created at run time never deletes packages in use.
             if (!ProcessedCacheDirectories.Add(fullPath))
             {
                 return false;
@@ -56,22 +58,31 @@ internal static class PluginCacheMarker
                 }
 
                 File.Delete(markerPath);
+                logger.LogInformation("Cleared the plugin cache as requested.");
                 return true;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
+                logger.LogWarning(exception, "The plugin cache could not be cleared: {Reason} It is tried again at the next start.", exception.Message);
                 return false;
             }
         }
     }
 
+    /// <summary>
+    /// Throws when the cache folder is a filesystem root, or is or contains one of the local feed folders.
+    /// </summary>
     public static void ThrowIfFeedFolder(string cacheDirectory, IEnumerable<string> localFeedDirectories)
     {
         var cache = WithTrailingSeparator(cacheDirectory);
+        if (cache == Path.GetPathRoot(cache))
+        {
+            throw new InvalidOperationException($"The plugin cache folder must not be a filesystem root: '{cacheDirectory}'.");
+        }
+
         foreach (var feedDirectory in localFeedDirectories)
         {
-            var feed = WithTrailingSeparator(feedDirectory);
-            if (feed.StartsWith(cache, PathComparison))
+            if (WithTrailingSeparator(feedDirectory).StartsWith(cache, PathComparison))
             {
                 throw new InvalidOperationException(
                     $"The plugin cache folder must not be a feed folder or contain one: '{cacheDirectory}' and '{feedDirectory}'.");
@@ -81,6 +92,7 @@ internal static class PluginCacheMarker
 
     private static string WithTrailingSeparator(string path)
     {
-        return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)) + Path.DirectorySeparatorChar;
+        var fullPath = Path.GetFullPath(path);
+        return Path.EndsInDirectorySeparator(fullPath) ? fullPath : fullPath + Path.DirectorySeparatorChar;
     }
 }
