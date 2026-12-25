@@ -76,6 +76,19 @@ internal sealed class DispatchLoop : IDisposable
         return completion.Task;
     }
 
+    /// <summary>
+    /// Queues a work item on the loop like <see cref="InvokeAsync"/>, without a task to await. Returns false, and runs
+    /// nothing, when the loop stopped. An exception of the work item is logged at Warning.
+    /// </summary>
+    public bool TryPost(Action work)
+    {
+        lock (_forwarding)
+        {
+            ForwardReadableFrames();
+            return _items.Writer.TryWrite(new DispatchItem(default, work, null));
+        }
+    }
+
     private async Task ForwardFramesAsync()
     {
         while (await _frames.WaitToReadAsync(CancellationToken.None).ConfigureAwait(false))
@@ -105,7 +118,7 @@ internal sealed class DispatchLoop : IDisposable
         {
             if (item.Work is { } work)
             {
-                RunWork(work, item.Completion!);
+                RunWork(work, item.Completion);
             }
             else
             {
@@ -126,16 +139,20 @@ internal sealed class DispatchLoop : IDisposable
         }
     }
 
-    private static void RunWork(Action work, TaskCompletionSource completion)
+    private void RunWork(Action work, TaskCompletionSource? completion)
     {
         try
         {
             work();
-            completion.TrySetResult();
+            completion?.TrySetResult();
+        }
+        catch (Exception exception) when (completion is not null)
+        {
+            completion.TrySetException(exception);
         }
         catch (Exception exception)
         {
-            completion.TrySetException(exception);
+            _logger.TryLog(LogLevel.Warning, exception, "A work item of the dispatch loop failed.");
         }
     }
 

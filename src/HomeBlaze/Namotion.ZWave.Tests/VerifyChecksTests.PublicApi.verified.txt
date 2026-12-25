@@ -12806,6 +12806,7 @@ namespace Namotion.ZWave
         public event System.EventHandler<Namotion.ZWave.ZWaveCommandReceivedEventArgs>? CommandReceived;
         public event System.EventHandler<Namotion.ZWave.ZWaveInterviewOutcomeChangedEventArgs>? InterviewOutcomeChanged;
         public event System.EventHandler<Namotion.ZWave.ZWaveInterviewStageChangedEventArgs>? InterviewStageChanged;
+        public event System.EventHandler<Namotion.ZWave.ZWaveLinkStatisticsChangedEventArgs>? LinkStatisticsChanged;
         public event System.EventHandler<System.EventArgs>? NetworkManagementStateChanged;
         public event System.EventHandler<Namotion.ZWave.ZWaveNodeAddedEventArgs>? NodeAdded;
         public event System.EventHandler<Namotion.ZWave.ZWaveNodeStatusChangedEventArgs>? NodeStatusChanged;
@@ -12936,6 +12937,11 @@ namespace Namotion.ZWave
         AvRemote = 10,
         AvDevice = 11,
     }
+    public sealed class ZWaveLinkStatisticsChangedEventArgs : System.EventArgs
+    {
+        public ZWaveLinkStatisticsChangedEventArgs(Namotion.ZWave.ZWaveNode node) { }
+        public Namotion.ZWave.ZWaveNode Node { get; }
+    }
     public enum ZWaveNetworkManagementState
     {
         Unavailable = 0,
@@ -13005,6 +13011,7 @@ namespace Namotion.ZWave
         public Namotion.ZWave.ZWaveInterviewOutcome InterviewOutcome { get; }
         public Namotion.ZWave.ZWaveInterviewStage InterviewStage { get; }
         public bool? IsControllerInLifeline { get; }
+        public Namotion.ZWave.Diagnostics.ZWaveLinkStatistics? LinkStatistics { get; }
         public ushort? ManufacturerId { get; }
         public ushort? ProductId { get; }
         public ushort? ProductType { get; }

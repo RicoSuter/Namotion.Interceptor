@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.DeviceDatabase;
+using Namotion.ZWave.Diagnostics;
 using Namotion.ZWave.Network;
 
 namespace Namotion.ZWave;
@@ -13,6 +14,7 @@ namespace Namotion.ZWave;
 public sealed class ZWaveNode
 {
     private volatile NodeState _state;
+    private int _isLinkStatisticsChangePending;
 
     internal ZWaveNode(ZWaveNetwork network, byte id, ZWaveProtocolInfo protocolInfo, ZWaveNodeStatus status)
     {
@@ -24,6 +26,17 @@ public sealed class ZWaveNode
         _state = state with { InterviewOutcome = InterviewOutcomes.Compute(state) };
         Warnings = new WarningLimiter(network.Options.TimeProvider, WarningLimiter.OneMinute);
         SendQueue = new NodeSendQueue(network, this);
+        if (network.Options.ReadLinkDiagnostics)
+        {
+            Link = new NodeLinkState(() => network.OnLinkStatisticsChanged(this));
+            var args = new ZWaveLinkStatisticsChangedEventArgs(this);
+            RaiseLinkStatisticsChanged = () =>
+            {
+                // Cleared before the handlers run, so that a change they cause raises another event.
+                Volatile.Write(ref _isLinkStatisticsChangePending, 0);
+                network.Controller.OnLinkStatisticsChanged(args);
+            };
+        }
     }
 
     /// <summary>The node ID, 1 to 232.</summary>
@@ -92,6 +105,14 @@ public sealed class ZWaveNode
     /// requests, see <see cref="ZWaveEndpoint.SendAsync"/>.
     /// </summary>
     public ImmutableArray<ZWaveEndpoint> Endpoints => _state.Endpoints;
+
+    /// <summary>
+    /// The link statistics of the current connection: transmissions and received commands counted from the connect on,
+    /// the last known signal strength, route and neighbors; <see cref="ZWaveController.LinkStatisticsChanged"/> reports
+    /// changes. Null unless <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is set. Each read returns a new
+    /// snapshot; read while the dispatch loop changes the statistics, its values may come from consecutive changes.
+    /// </summary>
+    public ZWaveLinkStatistics? LinkStatistics => Link?.Snapshot;
 
     /// <summary>
     /// The node sent a command: a report, a notification, a Get or a command that was not decoded, once per command of a
@@ -202,6 +223,18 @@ public sealed class ZWaveNode
 
     /// <summary>Limits the Warnings about this node, such as retries and unknown commands, to one per minute.</summary>
     internal WarningLimiter Warnings { get; }
+
+    /// <summary>The link statistics, changed only on the dispatch loop; null unless <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is set.</summary>
+    internal NodeLinkState? Link { get; }
+
+    /// <summary>
+    /// The work item that clears the pending mark and raises <see cref="ZWaveController.LinkStatisticsChanged"/> for this
+    /// node, created once; null unless <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is set.
+    /// </summary>
+    internal Action? RaiseLinkStatisticsChanged { get; }
+
+    /// <summary>Marks a change of the link statistics; returns whether none was pending, so the caller queues the event.</summary>
+    internal bool TryMarkLinkStatisticsChangePending() => Interlocked.Exchange(ref _isLinkStatisticsChangePending, 1) == 0;
 
     /// <summary>The current snapshot; replaced only on the dispatch loop.</summary>
     internal NodeState State

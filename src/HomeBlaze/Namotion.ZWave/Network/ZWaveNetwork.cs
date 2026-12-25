@@ -252,6 +252,19 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     public Task InvokeAsync(Action work) => _dispatchLoop.InvokeAsync(work);
 
     /// <summary>
+    /// On the dispatch loop: the node's <see cref="ZWaveNode.LinkStatistics"/> changed. Queues one work item that raises
+    /// <see cref="ZWaveController.LinkStatisticsChanged"/> unless one is queued already, so the changes made before it runs
+    /// raise one event. Does nothing once the network stopped.
+    /// </summary>
+    public void OnLinkStatisticsChanged(ZWaveNode node)
+    {
+        if (node.RaiseLinkStatisticsChanged is { } raise && node.TryMarkLinkStatisticsChangePending())
+        {
+            _dispatchLoop.TryPost(raise);
+        }
+    }
+
+    /// <summary>
     /// Whether an exception of a send that nobody awaits only says that the network stopped, which is reported where the
     /// network stops.
     /// </summary>
