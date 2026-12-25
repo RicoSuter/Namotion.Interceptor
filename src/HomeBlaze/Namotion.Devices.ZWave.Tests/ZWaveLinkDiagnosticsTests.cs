@@ -252,21 +252,28 @@ public class ZWaveLinkDiagnosticsTests
         var device = hub.Devices[20];
         var link = device.Link!;
         await AsyncTestHelpers.WaitUntilAsync(() => link.TransmitCount > 0);
-        var transmitCountBefore = link.TransmitCount!.Value;
+        var firstNode = hub.Controller!.Nodes[20];
 
         // Act
         hub.ReadLinkDiagnostics = false;
         await hub.ApplyConfigurationAsync(CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => simulator.CountConnects() == 2 && hub.IsConnected);
         var linkWhileOff = device.Link;
+        var transmitCountWhileOff = link.TransmitCount;
         hub.ReadLinkDiagnostics = true;
         await hub.ApplyConfigurationAsync(CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => simulator.CountConnects() == 3 && hub.IsConnected);
+        var thirdNode = hub.Controller.Nodes[20];
 
         // Assert
+        // The first connection is disposed, so its counts are final.
+        var firstTransmitCount = firstNode.LinkStatistics!.Value.TransmitCount;
         Assert.Null(linkWhileOff);
+        Assert.Equal(firstTransmitCount, transmitCountWhileOff);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => link.TransmitCount == firstTransmitCount + thirdNode.LinkStatistics!.Value.TransmitCount,
+            () => $"{link.TransmitCount} {firstTransmitCount} {thirdNode.LinkStatistics!.Value.TransmitCount}");
         Assert.Same(link, device.Link);
-        Assert.True(link.TransmitCount >= transmitCountBefore);
     }
 
     [Fact]
