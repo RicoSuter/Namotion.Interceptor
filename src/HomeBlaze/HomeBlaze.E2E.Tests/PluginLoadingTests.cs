@@ -165,7 +165,7 @@ public class PluginLoadingTests
         await _fixture.WaitForUrlAsync(page, url => url.Contains("/browser"), PageLoadTimeout);
 
         // Click on the Plugins entry in the root subject tree
-        var pluginsEntry = page.GetByText("Plugins").First;
+        var pluginsEntry = page.GetByText("Plugins", new() { Exact = true }).First;
         await Assertions.Expect(pluginsEntry).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
         await pluginsEntry.ClickAsync();
 
