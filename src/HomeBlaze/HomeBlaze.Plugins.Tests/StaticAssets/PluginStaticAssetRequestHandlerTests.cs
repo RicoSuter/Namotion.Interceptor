@@ -122,24 +122,10 @@ public class PluginStaticAssetRequestHandlerTests : IDisposable
     [InlineData("/etc/passwd")]
     [InlineData(".x/b.js")]
     [InlineData(".secret")]
-    public async Task WhenAPathLeavesThePackageFolder_ThenTheHandlerAnswers404(string path)
-    {
-        // Arrange
-        var context = CreateContext();
-
-        // Act
-        await PluginStaticAssetRequestHandler.HandleAsync(context, _staticAssets, PackageName, path);
-
-        // Assert
-        Assert.Equal(StatusCodes.Status404NotFound, context.Response.StatusCode);
-        Assert.Equal(string.Empty, ReadBody(context));
-    }
-
-    [Theory]
     [InlineData("")]
     [InlineData(null)]
     [InlineData("missing.js")]
-    public async Task WhenThePathNamesNoFile_ThenTheHandlerAnswers404(string? path)
+    public async Task WhenThePathNamesNoServableFile_ThenTheHandlerAnswers404(string? path)
     {
         // Arrange
         var context = CreateContext();

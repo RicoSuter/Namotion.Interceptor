@@ -562,14 +562,19 @@ public class NuGetPluginLoader : IDisposable
                     pluginManifests.TryGetValue(entry.Request.PackageName, out manifest);
 
                     dependencyInfos = entry.FlatDependencies
-                        .Select(kvp => new NuGetPluginDependency
+                        .Select(kvp =>
                         {
-                            PackageName = kvp.Key,
-                            Version = kvp.Value.ToNormalizedString(),
-                            Classification = entry.Classifications[kvp.Key],
-                            PackageDirectory = entry.Classifications[kvp.Key] == NuGetDependencyClassification.Host
-                                ? null
-                                : _extractor.GetCachedPackagePath(kvp.Key, kvp.Value.ToNormalizedString()),
+                            var version = kvp.Value.ToNormalizedString();
+                            var classification = entry.Classifications[kvp.Key];
+                            return new NuGetPluginDependency
+                            {
+                                PackageName = kvp.Key,
+                                Version = version,
+                                Classification = classification,
+                                PackageDirectory = classification == NuGetDependencyClassification.Host
+                                    ? null
+                                    : _extractor.GetCachedPackagePath(kvp.Key, version),
+                            };
                         })
                         .ToList();
                 }
