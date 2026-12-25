@@ -1,9 +1,12 @@
 @page "/browser"
 @page "/browser/{*Path}"
+@using HomeBlaze.Services.Navigation
+@inject NavigationManager NavigationManager
 
 <PageTitle>Browser - HomeBlaze</PageTitle>
 
-<SubjectBrowser Path="@Path" />
+@* From the URL rather than the route parameter, which is already unescaped: the browser unescapes each segment. *@
+<SubjectBrowser Path="@UrlPaths.GetEscapedPathBelow(NavigationManager.ToBaseRelativePath(NavigationManager.Uri), "browser")" />
 
 @code {
     [Parameter]

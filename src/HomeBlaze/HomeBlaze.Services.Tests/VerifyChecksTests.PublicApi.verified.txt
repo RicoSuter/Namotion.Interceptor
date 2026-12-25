@@ -804,6 +804,10 @@ namespace HomeBlaze.Services.Navigation
         public static string Create(System.Collections.Generic.IEnumerable<string> segments) { }
         public static string FromRoutePath(string routePath) { }
     }
+    public static class UrlPaths
+    {
+        public static string? GetEscapedPathBelow(string baseRelativeUrl, string prefix) { }
+    }
 }
 namespace HomeBlaze.Services.Secrets
 {

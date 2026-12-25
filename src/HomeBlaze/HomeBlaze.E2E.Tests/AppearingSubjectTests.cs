@@ -28,8 +28,8 @@ public class AppearingSubjectTests
     public async Task WhenSubjectAtPagePathIsAdded_ThenPageShowsItWithoutNavigation()
     {
         // Arrange
-        // A space in the key, which the URL escapes.
-        var folderName = $"E2E Appearing Page {Guid.NewGuid():N}";
+        // A space and an escape sequence in the key, which must be unescaped exactly once.
+        var folderName = $"E2E Appearing %41 Page {Guid.NewGuid():N}";
         var root = await GetRootAsync();
         var motors = new List<Motor>();
         var page = await _fixture.CreatePageAsync();
@@ -58,8 +58,8 @@ public class AppearingSubjectTests
     public async Task WhenSubjectsOnBrowserDeepLinkAreAdded_ThenPanesExtendToTheRequestedSubject()
     {
         // Arrange
-        // A space in the key, which the URL escapes.
-        var folderName = $"E2E Appearing Browser {Guid.NewGuid():N}";
+        // A space and an escape sequence in the key, which must be unescaped exactly once.
+        var folderName = $"E2E Appearing %41 Browser {Guid.NewGuid():N}";
         var root = await GetRootAsync();
         var motors = new List<Motor>();
         var page = await _fixture.CreatePageAsync();

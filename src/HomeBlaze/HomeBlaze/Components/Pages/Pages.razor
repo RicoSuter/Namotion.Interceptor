@@ -6,6 +6,7 @@
 @using HomeBlaze.Components.Abstractions.TimeZones
 @using HomeBlaze.Components.Editors
 @using HomeBlaze.Services.Components
+@using HomeBlaze.Services.Navigation
 @using HomeBlaze.Storage.Abstractions
 @using Microsoft.AspNetCore.Components.Sections
 @using Microsoft.JSInterop
@@ -18,6 +19,7 @@
 
 @inject SubjectComponentRegistry ComponentRegistry
 @inject SubjectPathResolver PathResolver
+@inject NavigationManager NavigationManager
 @inject HotKeys HotKeys
 @inject IJSRuntime JsRuntime
 @inject PageEditModeChoice EditModeChoice
@@ -361,7 +363,8 @@ else
         _subject = null;
         _title = "";
 
-        var path = Path;
+        // From the URL rather than the route parameter, which is already unescaped: the resolver unescapes each segment.
+        var path = UrlPaths.GetEscapedPathBelow(NavigationManager.ToBaseRelativePath(NavigationManager.Uri), "pages");
         if (string.IsNullOrEmpty(path) || Root is null)
             return;
 

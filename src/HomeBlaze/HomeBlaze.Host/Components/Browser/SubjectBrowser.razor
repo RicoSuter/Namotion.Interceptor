@@ -108,6 +108,9 @@
         _ => "subject-pane-rows-automatic"
     };
 
+    /// <summary>
+    /// Gets or sets the route path to show, with its segments escaped as in the URL.
+    /// </summary>
     [Parameter]
     public string? Path { get; set; }
 
@@ -242,11 +245,10 @@
             return;
         }
 
-        var segments = uri.AbsolutePath.TrimStart('/').Split('/');
-        if (segments.Length > 0 && segments[0] == "browser")
+        var path = UrlPaths.GetEscapedPathBelow(NavigationManager.ToBaseRelativePath(e.Location), "browser");
+        if (path is not null)
         {
-            var decodedSegments = segments.Skip(1).Select(Uri.UnescapeDataString);
-            Path = string.Join("/", decodedSegments);
+            Path = path;
 
             // A link to the subject of the last pane, such as to one of its properties, still scrolls to it.
             RebuildFromPath();
