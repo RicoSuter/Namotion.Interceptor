@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The BooleanState cluster (0x0045).</summary>
@@ -41,7 +43,7 @@ public static class BooleanState
     {
         public required bool StateValue { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static StateChangeEvent Read(MatterValue value) => new()
         {
             StateValue = MatterFields.Required(value, 0, "stateValue").GetBoolean(),

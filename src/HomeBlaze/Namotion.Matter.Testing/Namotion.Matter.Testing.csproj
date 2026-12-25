@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <IsPackable>false</IsPackable>
+        <DefaultItemExcludes>$(DefaultItemExcludes);Integration/node/node_modules/**</DefaultItemExcludes>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
+        <PackageReference Include="xunit" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
+        <ProjectReference Include="..\Namotion.Matter\Namotion.Matter.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- matterjs-server and the virtual light of MatterServerFixture, installed with npm ci next to the test assembly. -->
+        <None Include="Integration\node\*.json;Integration\node\*.mjs" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+</Project>

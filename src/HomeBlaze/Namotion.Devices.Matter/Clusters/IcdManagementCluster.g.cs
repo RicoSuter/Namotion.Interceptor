@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.IcdManagement;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -26,7 +26,7 @@ public partial class IcdManagementCluster : MatterCluster
     public override string Title => "ICD management";
 
     /// <summary>IdleModeDuration (0x0000), or null when not reported.</summary>
-    public partial uint? IdleModeDuration { get; internal set; }
+    public partial TimeSpan? IdleModeDuration { get; internal set; }
 
     /// <summary>ActiveModeDuration (0x0001), or null when not reported.</summary>
     public partial uint? ActiveModeDuration { get; internal set; }
@@ -53,7 +53,7 @@ public partial class IcdManagementCluster : MatterCluster
     public partial Definition.OperatingModeEnum? OperatingMode { get; internal set; }
 
     /// <summary>MaximumCheckInBackoff (0x0009), or null when not reported.</summary>
-    public partial uint? MaximumCheckInBackoff { get; internal set; }
+    public partial TimeSpan? MaximumCheckInBackoff { get; internal set; }
 
     /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() =>
@@ -76,7 +76,7 @@ public partial class IcdManagementCluster : MatterCluster
         switch (attributeId)
         {
             case 0x0000:
-                IdleModeDuration = value.IsNull ? null : value.GetUInt32();
+                IdleModeDuration = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0001:
                 ActiveModeDuration = value.IsNull ? null : value.GetUInt32();
@@ -94,7 +94,7 @@ public partial class IcdManagementCluster : MatterCluster
                 ClientsSupportedPerFabric = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0006:
-                UserActiveModeTriggerHint = value.IsNull ? null : (Definition.UserActiveModeTriggerBitmap)value.GetUInt64();
+                UserActiveModeTriggerHint = value.IsNull ? null : (Definition.UserActiveModeTriggerBitmap)value.GetUInt32();
                 break;
             case 0x0007:
                 UserActiveModeTriggerInstruction = value.IsNull ? null : value.GetString();
@@ -103,7 +103,7 @@ public partial class IcdManagementCluster : MatterCluster
                 OperatingMode = value.IsNull ? null : (Definition.OperatingModeEnum)value.GetInt32();
                 break;
             case 0x0009:
-                MaximumCheckInBackoff = value.IsNull ? null : value.GetUInt32();
+                MaximumCheckInBackoff = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);

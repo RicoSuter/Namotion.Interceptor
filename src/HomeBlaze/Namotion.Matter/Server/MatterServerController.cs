@@ -2,6 +2,9 @@ using System.Net.WebSockets;
 using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
+using Namotion.Matter.Events;
+using Namotion.Matter.Server.Protocol;
+using Namotion.Matter.Values;
 
 namespace Namotion.Matter.Server;
 
@@ -13,6 +16,7 @@ public sealed class MatterServerController : IMatterController
 {
     private const ulong FirstGroupNodeId = 0xFFFF_FFFF_FFFF_0000;
     private static readonly TimeSpan MaxTimedRequestTimeout = TimeSpan.FromMilliseconds(ushort.MaxValue);
+    private static readonly Func<JsonElement, bool> IgnoreResult = static _ => true;
 
     private readonly MatterServerConnection _connection;
     private readonly Channel<MatterControllerEvent> _events = Channel.CreateUnbounded<MatterControllerEvent>(
@@ -32,16 +36,24 @@ public sealed class MatterServerController : IMatterController
     public ChannelReader<MatterControllerEvent> Events => _events.Reader;
 
     /// <summary>Connects to a server and checks that its schema version is supported.</summary>
-    /// <param name="serverUrl">The server URL: <c>ws://host:5580/ws</c>, <c>wss://...</c> or <c>unix:///path/to/socket</c>.</param>
+    /// <param name="serverUrl">
+    /// The server URL: <c>ws://host:5580/ws</c>, <c>wss://...</c> or, on Linux and macOS, <c>unix:///path/to/socket</c>
+    /// with the socket's absolute path.
+    /// </param>
     /// <param name="options">The options, or null for the defaults.</param>
     /// <param name="logger">The logger, or null for none.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <exception cref="ArgumentException">The URL scheme is not supported.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">An option is not positive, or a timeout exceeds about 49 days.</exception>
+    /// <exception cref="ArgumentException">
+    /// The URL scheme is not supported, a <c>unix</c> URL does not name an absolute socket path or has a host, query or
+    /// fragment, or a <c>unix</c> URL is used on Windows.
+    /// </exception>
+    /// <exception cref="ArgumentNullException"><see cref="MatterServerOptions.TimeProvider"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An option is out of its range, see <see cref="MatterServerOptions"/>.</exception>
     /// <exception cref="WebSocketException">The server refused the connection, or closed it before sending its information.</exception>
-    /// <exception cref="MatterException">The server's information could not be read.</exception>
+    /// <exception cref="MatterException">The server's information could not be read, is not a text message or exceeds <see cref="MatterServerOptions.MaxMessageSize"/>.</exception>
     /// <exception cref="NotSupportedException">The server's schema version is not supported.</exception>
     /// <exception cref="TimeoutException">The server did not accept the connection and send its information within <see cref="MatterServerOptions.ConnectTimeout"/>.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     public static async Task<MatterServerController> ConnectAsync(
         Uri serverUrl,
         MatterServerOptions? options = null,
@@ -54,7 +66,7 @@ public sealed class MatterServerController : IMatterController
         var connection = await MatterServerConnection.ConnectAsync(serverUrl, options, logger, cancellationToken).ConfigureAwait(false);
         try
         {
-            MatterServerResults.ThrowIfUnsupported(connection.ServerInfo);
+            MatterServerMessages.ThrowIfUnsupported(connection.ServerInfo);
             var controller = new MatterServerController(connection);
             connection.StartReceiving(controller.HandleEvent, controller.HandleConnectionLost);
             return controller;
@@ -67,21 +79,27 @@ public sealed class MatterServerController : IMatterController
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<MatterNode>> StartListeningAsync(CancellationToken cancellationToken = default)
-    {
-        var result = await _connection.SendRequestAsync("start_listening", null, cancellationToken).ConfigureAwait(false);
-        return MatterServerResults.ReadNodes(result);
-    }
+    public Task<IReadOnlyList<MatterNode>> StartListeningAsync(CancellationToken cancellationToken = default) =>
+        _connection.StartListeningAsync(MatterServerMessages.ReadNodes, cancellationToken);
 
     /// <inheritdoc />
     public Task RefreshNodeAsync(ulong nodeId, CancellationToken cancellationToken = default)
     {
         ThrowIfGroupNodeId(nodeId);
+
+        // A node delivered before the snapshot would be followed by the older snapshot.
+        _connection.ThrowIfNotListening(nameof(RefreshNodeAsync));
+
+        // Read and handed on by the receive loop, so the node is ordered with the events.
         return _connection.SendRequestAsync(
             "get_node",
             writer => writer.WriteNumber("node_id", nodeId),
-            cancellationToken,
-            handleResult: result => HandleEvent(MatterServerResults.ReadRefreshedNode(result)));
+            result =>
+            {
+                HandleEvent(MatterServerMessages.ReadRefreshedNode(result));
+                return true;
+            },
+            cancellationToken);
     }
 
     /// <inheritdoc />
@@ -89,14 +107,17 @@ public sealed class MatterServerController : IMatterController
     {
         ThrowIfGroupNodeId(nodeId);
         ArgumentNullException.ThrowIfNull(value);
-        var result = await _connection.SendRequestAsync("write_attribute", writer =>
+        var rejection = await _connection.SendRequestAsync("write_attribute", writer =>
         {
             writer.WriteNumber("node_id", nodeId);
             writer.WriteString("attribute_path", path.ToString());
-            JsonMatterValueWriter.WriteProperty(writer, "value", value);
-        }, cancellationToken).ConfigureAwait(false);
+            JsonMatterValueWriter.WriteProperty(writer, "value", value, keyFieldsByTag: true);
+        }, result => MatterServerMessages.ReadWriteRejection(result, nodeId, path), cancellationToken).ConfigureAwait(false);
 
-        MatterServerResults.ThrowIfWriteFailed(result, nodeId, path);
+        if (rejection is not null)
+        {
+            throw rejection;
+        }
     }
 
     /// <inheritdoc />
@@ -115,42 +136,38 @@ public sealed class MatterServerController : IMatterController
             throw new ArgumentOutOfRangeException(nameof(timedRequestTimeout), timedTimeout, "A timed request timeout is from 0 to 65535 milliseconds.");
         }
 
-        var result = await _connection.SendRequestAsync("device_command", writer =>
+        return await _connection.SendRequestAsync("device_command", writer =>
         {
             writer.WriteNumber("node_id", nodeId);
             writer.WriteNumber("endpoint_id", path.Endpoint);
             writer.WriteNumber("cluster_id", path.Cluster);
             writer.WriteString("command_name", commandName);
-            JsonMatterValueWriter.WriteProperty(writer, "payload", payload);
+            JsonMatterValueWriter.WriteProperty(writer, "payload", payload, keyFieldsByTag: false);
             if (timedRequestTimeout is { } timeout)
             {
                 writer.WriteNumber("timed_request_timeout_ms", (int)timeout.TotalMilliseconds);
             }
-        }, cancellationToken).ConfigureAwait(false);
-
-        return new MatterValue(result);
+        }, MatterServerMessages.ReadValue, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<MatterNode> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(code);
-        var result = await _connection.SendRequestAsync("commission_with_code", writer =>
+        return await _connection.SendRequestAsync("commission_with_code", writer =>
         {
             writer.WriteString("code", code);
             writer.WriteBoolean("network_only", networkOnly);
-        }, cancellationToken, withoutTimeout: true).ConfigureAwait(false);
-
-        return MatterServerResults.ReadCommissionedNode(result);
+        }, MatterServerMessages.ReadNode, cancellationToken, withoutTimeout: true).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<MatterOnboardingPayload>> ParseOnboardingPayloadAsync(string code, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(code);
-        var result = await _connection.SendRequestAsync("parse_onboarding_payload", writer => writer.WriteString("code", code), cancellationToken)
+        return await _connection.SendRequestAsync(
+            "parse_onboarding_payload", writer => writer.WriteString("code", code), MatterServerMessages.ReadOnboardingPayloads, cancellationToken)
             .ConfigureAwait(false);
-        return MatterServerResults.ReadOnboardingPayloads(result);
     }
 
     /// <inheritdoc />
@@ -162,21 +179,21 @@ public sealed class MatterServerController : IMatterController
         {
             writer.WriteString("ssid", ssid);
             writer.WriteString("credentials", password);
-        }, cancellationToken);
+        }, IgnoreResult, cancellationToken);
     }
 
     /// <inheritdoc />
     public Task SetThreadDatasetAsync(string dataset, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataset);
-        return _connection.SendRequestAsync("set_thread_dataset", writer => writer.WriteString("dataset", dataset), cancellationToken);
+        return _connection.SendRequestAsync("set_thread_dataset", writer => writer.WriteString("dataset", dataset), IgnoreResult, cancellationToken);
     }
 
     /// <inheritdoc />
     public Task RemoveNodeAsync(ulong nodeId, CancellationToken cancellationToken = default)
     {
         ThrowIfGroupNodeId(nodeId);
-        return _connection.SendRequestAsync("remove_node", writer => writer.WriteNumber("node_id", nodeId), cancellationToken);
+        return _connection.SendRequestAsync("remove_node", writer => writer.WriteNumber("node_id", nodeId), IgnoreResult, cancellationToken);
     }
 
     /// <inheritdoc />

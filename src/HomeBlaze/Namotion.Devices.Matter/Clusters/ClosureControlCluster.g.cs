@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.ClosureControl;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -27,7 +28,7 @@ public partial class ClosureControlCluster : MatterCluster, IObservable<ClosureC
     public override string Title => "Closure control";
 
     /// <summary>CountdownTime (0x0000), or null when not reported.</summary>
-    public partial uint? CountdownTime { get; internal set; }
+    public partial TimeSpan? CountdownTime { get; internal set; }
 
     /// <summary>MainState (0x0001), or null when not reported.</summary>
     public partial Definition.MainStateEnum? MainState { get; internal set; }
@@ -61,7 +62,7 @@ public partial class ClosureControlCluster : MatterCluster, IObservable<ClosureC
         switch (attributeId)
         {
             case 0x0000:
-                CountdownTime = value.IsNull ? null : value.GetUInt32();
+                CountdownTime = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0001:
                 MainState = value.IsNull ? null : (Definition.MainStateEnum)value.GetInt32();
@@ -76,7 +77,7 @@ public partial class ClosureControlCluster : MatterCluster, IObservable<ClosureC
                 OverallTargetState = value.IsNull ? null : Definition.OverallTargetStateStruct.Read(value);
                 break;
             case 0x0005:
-                LatchControlModes = value.IsNull ? null : (Definition.LatchControlModesBitmap)value.GetUInt64();
+                LatchControlModes = value.IsNull ? null : (Definition.LatchControlModesBitmap)value.GetUInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);

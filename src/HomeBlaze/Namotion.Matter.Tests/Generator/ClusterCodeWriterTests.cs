@@ -31,4 +31,23 @@ public class ClusterCodeWriterTests
         // Assert
         Assert.Contains("public const uint OnOffLight = 0x0100;", code, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void WhenBitRangeReachesBit63_ThenMaskCoversEveryBitOfTheRange()
+    {
+        // Arrange
+        var cluster = DataModelLoaderTests.TestCluster
+            .Replace("""{"from": 0, "to": 0, "name": "Fast",""", """{"from": 0, "to": 63, "name": "All",""", StringComparison.Ordinal)
+            .Replace("""{"from": 1, "to": 2, "name": "Speed",""", """{"from": 4, "to": 63, "name": "Upper",""", StringComparison.Ordinal)
+            .Replace("\"base\": \"map8\"", "\"base\": \"map64\"", StringComparison.Ordinal);
+        var model = DataModelLoader.Load(DataModelLoaderTests.Source([cluster]), new GeneratorOverrides());
+
+        // Act
+        var code = ClusterCodeWriter.Generate(model)["Test.g.cs"];
+
+        // Assert
+        Assert.Contains("public enum OptionsBitmap : ulong", code, StringComparison.Ordinal);
+        Assert.Contains("All = 0xFFFFFFFFFFFFFFFFul << 0,", code, StringComparison.Ordinal);
+        Assert.Contains("Upper = 0xFFFFFFFFFFFFFFFul << 4,", code, StringComparison.Ordinal);
+    }
 }

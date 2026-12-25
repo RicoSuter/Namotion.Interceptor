@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.PumpConfigurationAndControl;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -172,7 +173,7 @@ public partial class PumpConfigurationAndControlCluster : MatterCluster, IObserv
                 MaxConstTemp = value.IsNull ? null : value.GetInt16();
                 break;
             case 0x0010:
-                PumpStatus = value.IsNull ? null : (Definition.PumpStatusBitmap)value.GetUInt64();
+                PumpStatus = value.IsNull ? null : (Definition.PumpStatusBitmap)value.GetUInt32();
                 break;
             case 0x0011:
                 EffectiveOperationMode = value.IsNull ? null : (Definition.OperationModeEnum)value.GetInt32();

@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The GeneralCommissioning cluster (0x0030).</summary>
@@ -91,24 +93,24 @@ public static class GeneralCommissioning
 
     public sealed class BasicCommissioningInfo : IMatterPayload
     {
-        public required ushort FailSafeExpiryLengthSeconds { get; init; }
+        public required TimeSpan FailSafeExpiryLengthSeconds { get; init; }
 
-        public required ushort MaxCumulativeFailsafeSeconds { get; init; }
+        public required TimeSpan MaxCumulativeFailsafeSeconds { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static BasicCommissioningInfo Read(MatterValue value) => new()
         {
-            FailSafeExpiryLengthSeconds = MatterFields.Required(value, 0, "failSafeExpiryLengthSeconds").GetUInt16(),
-            MaxCumulativeFailsafeSeconds = MatterFields.Required(value, 1, "maxCumulativeFailsafeSeconds").GetUInt16(),
+            FailSafeExpiryLengthSeconds = TimeSpan.FromSeconds(MatterFields.Required(value, 0, "failSafeExpiryLengthSeconds").GetUInt16()),
+            MaxCumulativeFailsafeSeconds = TimeSpan.FromSeconds(MatterFields.Required(value, 1, "maxCumulativeFailsafeSeconds").GetUInt16()),
         };
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "failSafeExpiryLengthSeconds");
-            writer.WriteUInt64(FailSafeExpiryLengthSeconds);
+            writer.WriteInt64(MatterTime.ToSeconds(FailSafeExpiryLengthSeconds, 0, ushort.MaxValue));
             writer.WriteFieldName(1, "maxCumulativeFailsafeSeconds");
-            writer.WriteUInt64(MaxCumulativeFailsafeSeconds);
+            writer.WriteInt64(MatterTime.ToSeconds(MaxCumulativeFailsafeSeconds, 0, ushort.MaxValue));
             writer.WriteEndStruct();
         }
     }
@@ -142,7 +144,7 @@ public static class GeneralCommissioning
     /// <summary>The payload of the ArmFailSafe command.</summary>
     public sealed class ArmFailSafeRequest : IMatterPayload
     {
-        public required ushort ExpiryLengthSeconds { get; init; }
+        public required TimeSpan ExpiryLengthSeconds { get; init; }
 
         public required ulong Breadcrumb { get; init; }
 
@@ -150,7 +152,7 @@ public static class GeneralCommissioning
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "expiryLengthSeconds");
-            writer.WriteUInt64(ExpiryLengthSeconds);
+            writer.WriteInt64(MatterTime.ToSeconds(ExpiryLengthSeconds, 0, ushort.MaxValue));
             writer.WriteFieldName(1, "breadcrumb");
             writer.WriteUInt64(Breadcrumb);
             writer.WriteEndStruct();
@@ -164,7 +166,7 @@ public static class GeneralCommissioning
 
         public required string DebugText { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ArmFailSafeResponse Read(MatterValue value) => new()
         {
             ErrorCode = (CommissioningErrorEnum)MatterFields.Required(value, 0, "errorCode").GetInt32(),
@@ -201,7 +203,7 @@ public static class GeneralCommissioning
 
         public required string DebugText { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SetRegulatoryConfigResponse Read(MatterValue value) => new()
         {
             ErrorCode = (CommissioningErrorEnum)MatterFields.Required(value, 0, "errorCode").GetInt32(),
@@ -216,7 +218,7 @@ public static class GeneralCommissioning
 
         public required string DebugText { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CommissioningCompleteResponse Read(MatterValue value) => new()
         {
             ErrorCode = (CommissioningErrorEnum)MatterFields.Required(value, 0, "errorCode").GetInt32(),
@@ -247,7 +249,7 @@ public static class GeneralCommissioning
     {
         public required CommissioningErrorEnum ErrorCode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SetTcAcknowledgementsResponse Read(MatterValue value) => new()
         {
             ErrorCode = (CommissioningErrorEnum)MatterFields.Required(value, 0, "errorCode").GetInt32(),

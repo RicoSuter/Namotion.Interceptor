@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.TemperatureAlarm;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -77,16 +78,16 @@ public partial class TemperatureAlarmCluster : MatterCluster, IObservable<Temper
         switch (attributeId)
         {
             case 0x0000:
-                Mask = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
+                Mask = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt32();
                 break;
             case 0x0001:
-                Latch = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
+                Latch = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt32();
                 break;
             case 0x0002:
-                State = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
+                State = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt32();
                 break;
             case 0x0003:
-                Supported = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
+                Supported = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt32();
                 break;
             case 0x0080:
                 CriticalOverTemperatureThreshold = value.IsNull ? null : value.GetInt16();
@@ -126,17 +127,17 @@ public partial class TemperatureAlarmCluster : MatterCluster, IObservable<Temper
     };
 
     /// <summary>Invokes the Reset command (0x0000).</summary>
-    [Operation(Title = "Reset")]
+    [Operation(Title = "Reset", RequiresConfirmation = true)]
     public Task ResetAsync(Definition.AlarmBitmap alarms, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms }, cancellationToken);
 
     /// <summary>Invokes the ModifyEnabledAlarms command (0x0001).</summary>
-    [Operation(Title = "Modify enabled alarms")]
+    [Operation(Title = "Modify enabled alarms", RequiresConfirmation = true)]
     public Task ModifyEnabledAlarmsAsync(Definition.AlarmBitmap mask, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ModifyEnabledAlarms, Definition.CommandNames.ModifyEnabledAlarms, new Definition.ModifyEnabledAlarmsRequest { Mask = mask }, cancellationToken);
 
     /// <summary>Invokes the SetTemperatureAlarmThresholds command (0x0080).</summary>
-    [Operation(Title = "Set temperature alarm thresholds")]
+    [Operation(Title = "Set temperature alarm thresholds", RequiresConfirmation = true)]
     public Task SetTemperatureAlarmThresholdsAsync(int? criticalOverTemperatureThreshold, int? majorOverTemperatureThreshold, int? minorOverTemperatureThreshold, int? minorUnderTemperatureThreshold, int? majorUnderTemperatureThreshold, int? criticalUnderTemperatureThreshold, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SetTemperatureAlarmThresholds, Definition.CommandNames.SetTemperatureAlarmThresholds, new Definition.SetTemperatureAlarmThresholdsRequest { CriticalOverTemperatureThreshold = ToInt16(criticalOverTemperatureThreshold, nameof(criticalOverTemperatureThreshold)), MajorOverTemperatureThreshold = ToInt16(majorOverTemperatureThreshold, nameof(majorOverTemperatureThreshold)), MinorOverTemperatureThreshold = ToInt16(minorOverTemperatureThreshold, nameof(minorOverTemperatureThreshold)), MinorUnderTemperatureThreshold = ToInt16(minorUnderTemperatureThreshold, nameof(minorUnderTemperatureThreshold)), MajorUnderTemperatureThreshold = ToInt16(majorUnderTemperatureThreshold, nameof(majorUnderTemperatureThreshold)), CriticalUnderTemperatureThreshold = ToInt16(criticalUnderTemperatureThreshold, nameof(criticalUnderTemperatureThreshold)) }, cancellationToken);
 }

@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The EcosystemInformation cluster (0x0750).</summary>
@@ -29,7 +31,7 @@ public static class EcosystemInformation
 
         public required ushort Revision { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DeviceTypeStruct Read(MatterValue value) => new()
         {
             DeviceType = MatterFields.Required(value, 0, "deviceType").GetUInt32(),
@@ -65,7 +67,7 @@ public static class EcosystemInformation
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static EcosystemDeviceStruct Read(MatterValue value) => new()
         {
             DeviceName = MatterFields.Optional(value, 0, "deviceName") is { IsNull: false } field0 ? field0.GetString() : null,
@@ -131,7 +133,7 @@ public static class EcosystemInformation
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static EcosystemLocationStruct Read(MatterValue value) => new()
         {
             UniqueLocationId = MatterFields.Required(value, 0, "uniqueLocationId").GetString(),

@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.ClosureDimension;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -117,7 +117,7 @@ public partial class ClosureDimensionCluster : MatterCluster
                 ModulationType = value.IsNull ? null : (Definition.ModulationTypeEnum)value.GetInt32();
                 break;
             case 0x000B:
-                LatchControlModes = value.IsNull ? null : (Definition.LatchControlModesBitmap)value.GetUInt64();
+                LatchControlModes = value.IsNull ? null : (Definition.LatchControlModesBitmap)value.GetUInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);

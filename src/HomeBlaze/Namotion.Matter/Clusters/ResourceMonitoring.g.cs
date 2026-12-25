@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The types of the ResourceMonitoring that several clusters share.</summary>
@@ -36,7 +38,7 @@ public static class ResourceMonitoring
 
         public required string ProductIdentifierValue { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ReplacementProductStruct Read(MatterValue value) => new()
         {
             ProductIdentifierType = (ProductIdentifierTypeEnum)MatterFields.Required(value, 0, "productIdentifierType").GetInt32(),

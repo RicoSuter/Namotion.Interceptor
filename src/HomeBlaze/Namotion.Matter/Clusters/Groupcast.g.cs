@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The Groupcast cluster (0x0065).</summary>
@@ -107,7 +109,7 @@ public static class Groupcast
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MembershipStruct Read(MatterValue value) => new()
         {
             GroupId = MatterFields.Required(value, 0, "groupId").GetUInt16(),
@@ -245,7 +247,7 @@ public static class Groupcast
 
         public required IReadOnlyList<ushort> Endpoints { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LeaveGroupResponse Read(MatterValue value) => new()
         {
             GroupId = MatterFields.Required(value, 0, "groupId").GetUInt16(),
@@ -301,7 +303,7 @@ public static class Groupcast
     {
         public required GroupcastTestingEnum TestOperation { get; init; }
 
-        public ushort? DurationSeconds { get; init; }
+        public TimeSpan? DurationSeconds { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
@@ -311,7 +313,7 @@ public static class Groupcast
             if (DurationSeconds is { } field1)
             {
                 writer.WriteFieldName(1, "durationSeconds");
-                writer.WriteUInt64(field1);
+                writer.WriteInt64(MatterTime.ToSeconds(field1, 0, ushort.MaxValue));
             }
             writer.WriteEndStruct();
         }
@@ -338,7 +340,7 @@ public static class Groupcast
 
         public required byte FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GroupcastTestingEvent Read(MatterValue value) => new()
         {
             SourceIpAddress = MatterFields.Optional(value, 0, "sourceIpAddress") is { IsNull: false } field0 ? field0.GetBytes() : null,

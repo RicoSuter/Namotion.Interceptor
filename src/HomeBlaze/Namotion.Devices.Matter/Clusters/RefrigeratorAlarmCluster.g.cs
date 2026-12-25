@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.RefrigeratorAlarm;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -53,16 +54,16 @@ public partial class RefrigeratorAlarmCluster : MatterCluster, IObservable<Refri
         switch (attributeId)
         {
             case 0x0000:
-                Mask = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
+                Mask = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt32();
                 break;
             case 0x0001:
-                Latch = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
+                Latch = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt32();
                 break;
             case 0x0002:
-                State = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
+                State = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt32();
                 break;
             case 0x0003:
-                Supported = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
+                Supported = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -84,7 +85,7 @@ public partial class RefrigeratorAlarmCluster : MatterCluster, IObservable<Refri
     };
 
     /// <summary>Invokes the Reset command (0x0000).</summary>
-    [Operation(Title = "Reset")]
+    [Operation(Title = "Reset", RequiresConfirmation = true)]
     public Task ResetAsync(Definition.AlarmBitmap alarms, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms }, cancellationToken);
 }

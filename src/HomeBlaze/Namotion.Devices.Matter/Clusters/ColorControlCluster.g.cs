@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.ColorControl;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -158,7 +158,7 @@ public partial class ColorControlCluster : MatterCluster
     public partial Definition.ColorLoopDirectionEnum? ColorLoopDirection { get; internal set; }
 
     /// <summary>ColorLoopTime (0x4004), or null when not reported.</summary>
-    public partial ushort? ColorLoopTime { get; internal set; }
+    public partial TimeSpan? ColorLoopTime { get; internal set; }
 
     /// <summary>ColorLoopStartEnhancedHue (0x4005), or null when not reported.</summary>
     public partial ushort? ColorLoopStartEnhancedHue { get; internal set; }
@@ -271,7 +271,7 @@ public partial class ColorControlCluster : MatterCluster
                 ColorMode = value.IsNull ? null : (Definition.ColorModeEnum)value.GetInt32();
                 break;
             case 0x000F:
-                Options = value.IsNull ? null : (Definition.OptionsBitmap)value.GetUInt64();
+                Options = value.IsNull ? null : (Definition.OptionsBitmap)value.GetUInt32();
                 break;
             case 0x0010:
                 NumberOfPrimaries = value.IsNull ? null : value.GetByte();
@@ -376,7 +376,7 @@ public partial class ColorControlCluster : MatterCluster
                 ColorLoopDirection = value.IsNull ? null : (Definition.ColorLoopDirectionEnum)value.GetInt32();
                 break;
             case 0x4004:
-                ColorLoopTime = value.IsNull ? null : value.GetUInt16();
+                ColorLoopTime = value.IsNull ? null : TimeSpan.FromSeconds(value.GetUInt16());
                 break;
             case 0x4005:
                 ColorLoopStartEnhancedHue = value.IsNull ? null : value.GetUInt16();
@@ -385,7 +385,7 @@ public partial class ColorControlCluster : MatterCluster
                 ColorLoopStoredEnhancedHue = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x400A:
-                ColorCapabilities = value.IsNull ? null : (Definition.ColorCapabilitiesBitmap)value.GetUInt64();
+                ColorCapabilities = value.IsNull ? null : (Definition.ColorCapabilitiesBitmap)value.GetUInt32();
                 break;
             case 0x400B:
                 ColorTempPhysicalMinMireds = value.IsNull ? null : value.GetUInt16();
@@ -482,8 +482,11 @@ public partial class ColorControlCluster : MatterCluster
 
     /// <summary>Invokes the ColorLoopSet command (0x0044).</summary>
     [Operation(Title = "Color loop set")]
-    public Task ColorLoopSetAsync(Definition.UpdateFlagsBitmap updateFlags, Definition.ColorLoopActionEnum action, Definition.ColorLoopDirectionEnum direction, int time, int startHue, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ColorLoopSet, Definition.CommandNames.ColorLoopSet, new Definition.ColorLoopSetRequest { UpdateFlags = updateFlags, Action = action, Direction = direction, Time = ToUInt16(time, nameof(time)), StartHue = ToUInt16(startHue, nameof(startHue)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
+    public Task ColorLoopSetAsync(Definition.UpdateFlagsBitmap updateFlags, Definition.ColorLoopActionEnum action, Definition.ColorLoopDirectionEnum direction, TimeSpan time, int startHue, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
+    {
+        _ = MatterTime.ToSeconds(time, 0, ushort.MaxValue, nameof(time));
+        return InvokeAsync(Definition.Commands.ColorLoopSet, Definition.CommandNames.ColorLoopSet, new Definition.ColorLoopSetRequest { UpdateFlags = updateFlags, Action = action, Direction = direction, Time = time, StartHue = ToUInt16(startHue, nameof(startHue)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
+    }
 
     /// <summary>Invokes the StopMoveStep command (0x0047).</summary>
     [Operation(Title = "Stop move step")]

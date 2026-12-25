@@ -160,6 +160,60 @@ public class ParameterConverterTests
         Assert.Equal(TimeSpan.FromMinutes(90), value);
     }
 
+    [Theory]
+    [InlineData("60s", 60)]
+    [InlineData("5m", 300)]
+    [InlineData("1h30m", 5400)]
+    [InlineData("00:05:00", 300)]
+    [InlineData(" 1.02:00:00 ", 93600)]
+    public void WhenDurationHasUnitsOrColons_ThenItConverts(string input, int expectedSeconds)
+    {
+        // Act
+        var success = ParameterConverter.TryConvert(input, typeof(TimeSpan?), out var value);
+
+        // Assert
+        Assert.True(success);
+        Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), value);
+    }
+
+    [Theory]
+    [InlineData("60", "Add a unit, for example 60s")]
+    [InlineData("1.5", "Add a unit, for example 60s")]
+    [InlineData("soon", "Invalid duration. For example 60s, 5m, 1h30m or 00:05:00")]
+    public void WhenDurationHasNoUnit_ThenItIsRejectedWithAMessage(string input, string expectedMessage)
+    {
+        // Act
+        var success = ParameterConverter.TryConvert(input, typeof(TimeSpan), out _);
+        var message = ParameterConverter.GetInvalidInputMessage(input, typeof(TimeSpan));
+
+        // Assert
+        Assert.False(success);
+        Assert.Equal(expectedMessage, message);
+    }
+
+    [Theory]
+    [InlineData(typeof(TimeSpan), "For example 60s, 5m, 1h30m or 00:05:00")]
+    [InlineData(typeof(TimeSpan?), "For example 60s, 5m, 1h30m or 00:05:00")]
+    [InlineData(typeof(int), null)]
+    public void WhenInputHintIsRequested_ThenOnlyADurationHasOne(Type type, string? expected)
+    {
+        // Act
+        var hint = ParameterConverter.GetInputHint(type);
+
+        // Assert
+        Assert.Equal(expected, hint);
+    }
+
+    [Fact]
+    public void WhenInputIsInvalidForAnotherType_ThenTheMessageNamesTheType()
+    {
+        // Act
+        var message = ParameterConverter.GetInvalidInputMessage("abc", typeof(int?));
+
+        // Assert
+        Assert.Equal("Invalid value for Int32", message);
+    }
+
     [Fact]
     public void TryConvert_Enum_ParsesCorrectly()
     {

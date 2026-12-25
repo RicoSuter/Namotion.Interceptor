@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The TlsClientManagement cluster (0x0802).</summary>
@@ -73,7 +75,7 @@ public static class TlsClientManagement
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TlsEndpointStruct Read(MatterValue value) => new()
         {
             EndpointId = MatterFields.Required(value, 0, "endpointId").GetUInt16(),
@@ -165,7 +167,7 @@ public static class TlsClientManagement
     {
         public required ushort EndpointId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ProvisionEndpointResponse Read(MatterValue value) => new()
         {
             EndpointId = MatterFields.Required(value, 0, "endpointId").GetUInt16(),
@@ -191,7 +193,7 @@ public static class TlsClientManagement
     {
         public required TlsEndpointStruct Endpoint { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static FindEndpointResponse Read(MatterValue value) => new()
         {
             Endpoint = TlsEndpointStruct.Read(MatterFields.Required(value, 0, "endpoint")),

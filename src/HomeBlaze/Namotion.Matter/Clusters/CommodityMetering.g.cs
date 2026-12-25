@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The CommodityMetering cluster (0x0B07).</summary>
@@ -33,7 +35,7 @@ public static class CommodityMetering
 
         public required long Quantity { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MeteredQuantityStruct Read(MatterValue value) => new()
         {
             TariffComponentIds = MatterFields.Required(value, 0, "tariffComponentIds").GetList(static item => item.GetUInt32()),

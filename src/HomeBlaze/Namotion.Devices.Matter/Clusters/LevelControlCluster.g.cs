@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.LevelControl;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -113,7 +113,7 @@ public partial class LevelControlCluster : MatterCluster
                 MaxFrequency = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x000F:
-                Options = value.IsNull ? null : (Definition.OptionsBitmap)value.GetUInt64();
+                Options = value.IsNull ? null : (Definition.OptionsBitmap)value.GetUInt32();
                 break;
             case 0x0010:
                 OnOffTransitionTime = value.IsNull ? null : value.GetUInt16();

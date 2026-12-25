@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.BooleanStateConfiguration;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -78,19 +79,19 @@ public partial class BooleanStateConfigurationCluster : MatterCluster, IObservab
                 DefaultSensitivityLevel = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0003:
-                AlarmsActive = value.IsNull ? null : (Definition.AlarmModeBitmap)value.GetUInt64();
+                AlarmsActive = value.IsNull ? null : (Definition.AlarmModeBitmap)value.GetUInt32();
                 break;
             case 0x0004:
-                AlarmsSuppressed = value.IsNull ? null : (Definition.AlarmModeBitmap)value.GetUInt64();
+                AlarmsSuppressed = value.IsNull ? null : (Definition.AlarmModeBitmap)value.GetUInt32();
                 break;
             case 0x0005:
-                AlarmsEnabled = value.IsNull ? null : (Definition.AlarmModeBitmap)value.GetUInt64();
+                AlarmsEnabled = value.IsNull ? null : (Definition.AlarmModeBitmap)value.GetUInt32();
                 break;
             case 0x0006:
-                AlarmsSupported = value.IsNull ? null : (Definition.AlarmModeBitmap)value.GetUInt64();
+                AlarmsSupported = value.IsNull ? null : (Definition.AlarmModeBitmap)value.GetUInt32();
                 break;
             case 0x0007:
-                SensorFault = value.IsNull ? null : (Definition.SensorFaultBitmap)value.GetUInt64();
+                SensorFault = value.IsNull ? null : (Definition.SensorFaultBitmap)value.GetUInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -119,12 +120,12 @@ public partial class BooleanStateConfigurationCluster : MatterCluster, IObservab
     };
 
     /// <summary>Invokes the SuppressAlarm command (0x0000).</summary>
-    [Operation(Title = "Suppress alarm")]
+    [Operation(Title = "Suppress alarm", RequiresConfirmation = true)]
     public Task SuppressAlarmAsync(Definition.AlarmModeBitmap alarmsToSuppress, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SuppressAlarm, Definition.CommandNames.SuppressAlarm, new Definition.SuppressAlarmRequest { AlarmsToSuppress = alarmsToSuppress }, cancellationToken);
 
     /// <summary>Invokes the EnableDisableAlarm command (0x0001).</summary>
-    [Operation(Title = "Enable disable alarm")]
+    [Operation(Title = "Enable disable alarm", RequiresConfirmation = true)]
     public Task EnableDisableAlarmAsync(Definition.AlarmModeBitmap alarmsToEnableDisable, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.EnableDisableAlarm, Definition.CommandNames.EnableDisableAlarm, new Definition.EnableDisableAlarmRequest { AlarmsToEnableDisable = alarmsToEnableDisable }, cancellationToken);
 

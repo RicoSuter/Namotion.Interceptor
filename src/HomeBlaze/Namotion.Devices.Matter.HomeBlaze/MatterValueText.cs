@@ -2,6 +2,7 @@ using System.Collections;
 using System.Globalization;
 using System.Text;
 using Namotion.Matter;
+using Namotion.Matter.Values;
 
 namespace Namotion.Devices.Matter.HomeBlaze;
 

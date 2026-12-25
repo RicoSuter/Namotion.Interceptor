@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.CommissionerControl;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -41,7 +42,7 @@ public partial class CommissionerControlCluster : MatterCluster, IObservable<Com
         switch (attributeId)
         {
             case 0x0000:
-                SupportedDeviceCategories = value.IsNull ? null : (Definition.SupportedDeviceCategoryBitmap)value.GetUInt64();
+                SupportedDeviceCategories = value.IsNull ? null : (Definition.SupportedDeviceCategoryBitmap)value.GetUInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);

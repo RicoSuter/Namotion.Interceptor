@@ -1,3 +1,4 @@
+
 namespace Namotion.Matter;
 
 /// <summary>A controller request failed, or a device rejected it.</summary>

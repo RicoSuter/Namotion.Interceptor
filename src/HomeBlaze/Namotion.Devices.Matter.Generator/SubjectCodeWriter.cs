@@ -1,6 +1,7 @@
 using System.Text;
 using Namotion.Matter.Generator;
 using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Model.Types;
 
 namespace Namotion.Devices.Matter.Generator;
 
@@ -257,43 +258,155 @@ public static class SubjectCodeWriter
         if (HasFieldByFieldForm(command))
         {
             var fields = command.Fields.Where(IsSimple).ToArray();
+            var names = GetParameterNames(fields);
             var optionalBitmaps = fields.Where(field => operations.OptionalBitmaps.Any(entry => Matches(entry, cluster, command, field))).ToHashSet();
+            var absentWhenNull = fields
+                .Where(field => IsAbsentWhenNull(field) && !operations.NullSentAsNull.Any(entry => Matches(entry, cluster, command, field)))
+                .ToHashSet();
             var parameters = string.Concat(fields.Select(field =>
-                $"{SubjectTypes.GetParameterTypeName(field.Type, owner => QualifyOwner(owner, cluster))}{(field.IsNullable || field.IsOptional || optionalBitmaps.Contains(field) ? "?" : "")} {ParameterName(field.Name)}, "));
-            var initializers = fields.Select(field =>
-                $"{field.Name} = {SubjectTypes.GetParameterConversion(field.Type, ParameterName(field.Name))}{(optionalBitmaps.Contains(field) ? " ?? 0" : "")}");
+                $"{SubjectTypes.GetParameterTypeName(field.Type, owner => QualifyOwner(owner, cluster))}{(field.IsNullable || field.IsOptional || optionalBitmaps.Contains(field) ? "?" : "")} {names[field]}, "));
+            var initializers = fields.Select(field => $"{field.Name} = {GetFieldInitializer(cluster, field, names[field], optionalBitmaps.Contains(field), absentWhenNull.Contains(field))}");
             var payload = command.Payload is null ? "null" : $"new {GetTypeName(command.Payload, cluster)} {{ {string.Join(", ", initializers)} }}";
-            WriteCommandMethod(writer, cluster, command, parameters, payload, GetOperationAttribute(cluster, command, operations));
+            var checks = fields.Select(field => GetWireCheck(field, names[field], optionalBitmaps.Contains(field))).OfType<string>().ToArray();
+            string?[] annotations = [GetRemarks(fields, names, absentWhenNull) is { } remarks ? $"/// <remarks>{remarks}</remarks>" : null, GetOperationAttribute(cluster, command, operations)];
+            WriteCommandMethod(writer, cluster, command, parameters, payload, annotations.OfType<string>().ToArray(), checks);
         }
 
-        if (command.Fields.Any(field => !IsSimple(field)))
+        if (command.Fields.Any(field => !IsSimple(field) || field is { IsOptional: true, IsNullable: true }))
         {
-            WriteCommandMethod(writer, cluster, command, $"{GetTypeName(command.Payload!, cluster)} request, ", "request", attribute: null);
+            WriteCommandMethod(writer, cluster, command, $"{GetTypeName(command.Payload!, cluster)} request, ", "request", annotations: [], checks: []);
         }
     }
 
-    private static void WriteCommandMethod(CodeWriter writer, ClusterDefinition cluster, CommandDefinition command, string parameters, string payload, string? attribute)
+    /// <summary>
+    /// Gets the parameter names of the fields. A duration named with a <c>Seconds</c> suffix, such as <c>DurationSeconds</c>,
+    /// drops it, because the parameter is a <see cref="TimeSpan"/>, unless that name is taken by another field.
+    /// </summary>
+    private static Dictionary<FieldDefinition, string> GetParameterNames(IReadOnlyList<FieldDefinition> fields)
+    {
+        const string suffix = "Seconds";
+        var names = fields.ToDictionary(field => field, field => ParameterName(field.Name));
+        foreach (var field in fields)
+        {
+            if (SubjectTypes.GetParameterTypeName(field.Type, static owner => owner) == "TimeSpan" &&
+                field.Name.Length > suffix.Length && field.Name.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                var shortName = ParameterName(field.Name[..^suffix.Length]);
+                if (!names.Values.Contains(shortName))
+                {
+                    names[field] = shortName;
+                }
+            }
+        }
+
+        return names;
+    }
+
+    /// <summary>Gets the expression that sets a field of the payload from its parameter.</summary>
+    private static string GetFieldInitializer(ClusterDefinition cluster, FieldDefinition field, string parameter, bool isOptionalBitmap, bool isAbsentWhenNull)
+    {
+        var conversion = SubjectTypes.GetParameterConversion(field.Type, parameter);
+        if (isOptionalBitmap)
+        {
+            return conversion + " ?? 0";
+        }
+
+        return isAbsentWhenNull ? $"{parameter} is null ? Optional<{GetTypeName(field.Type, cluster)}?>.Absent : {conversion}" : conversion;
+    }
+
+    /// <summary>
+    /// Gets the statement that converts a time or duration parameter to its wire count before the request is built, so a
+    /// value out of range or with a fraction of the unit throws naming the parameter, or null for another field.
+    /// </summary>
+    private static string? GetWireCheck(FieldDefinition field, string parameter, bool isOptionalBitmap)
+    {
+        var name = parameter.TrimStart('@');
+        if (field.IsNullable || field.IsOptional || isOptionalBitmap)
+        {
+            var conversion = SubjectTypes.GetWireConversion(field.Type, name + "Value", parameter);
+            return conversion is null ? null : $"_ = {parameter} is {{ }} {name}Value ? {conversion} : 0;";
+        }
+
+        return SubjectTypes.GetWireConversion(field.Type, parameter, parameter) is { } check ? $"_ = {check};" : null;
+    }
+
+    /// <summary>
+    /// Gets the remarks that say which null parameters leave their field out and which send a null, or null when no
+    /// parameter is of a field that is both optional and nullable.
+    /// </summary>
+    private static string? GetRemarks(IReadOnlyList<FieldDefinition> fields, Dictionary<FieldDefinition, string> names, HashSet<FieldDefinition> absentWhenNull)
+    {
+        var absent = fields.Where(absentWhenNull.Contains).Select(field => names[field]).ToArray();
+        var sentAsNull = fields.Where(field => field is { IsOptional: true, IsNullable: true } && !absentWhenNull.Contains(field)).Select(field => names[field]).ToArray();
+        var parts = new List<string>();
+        if (absent.Length > 0)
+        {
+            parts.Add($"a null {JoinParameters(absent)} leaves the {(absent.Length == 1 ? "field" : "fields")} out");
+        }
+
+        if (sentAsNull.Length > 0)
+        {
+            parts.Add($"a null {JoinParameters(sentAsNull)} is sent as null");
+        }
+
+        if (parts.Count == 0)
+        {
+            return null;
+        }
+
+        var text = string.Join(", ", parts) + "; the overload that takes the request sets each field absent or null explicitly.";
+        return char.ToUpperInvariant(text[0]) + text[1..];
+    }
+
+    private static string JoinParameters(IReadOnlyList<string> parameters)
+    {
+        var references = parameters.Select(parameter => $"<paramref name=\"{parameter.TrimStart('@')}\"/>").ToArray();
+        return references.Length == 1 ? references[0] : $"{string.Join(", ", references[..^1])} or {references[^1]}";
+    }
+
+    /// <summary>
+    /// Gets whether the null parameter of a field that is both optional and nullable leaves the field out: the operation
+    /// dialog sends null for an input left empty, which means "not given" for a field a client may leave out. A field
+    /// the specification requires where its condition holds (mandatory conformance with a condition) sends the null, as
+    /// does a field <see cref="OperationLists.NullSentAsNull"/> names.
+    /// </summary>
+    private static bool IsAbsentWhenNull(FieldDefinition field)
+        => field is { IsOptional: true, IsNullable: true } && field.Conformance.Kind != ConformanceKind.Mandatory;
+
+    /// <summary>Writes a command method; <paramref name="annotations"/> are the lines between its summary and its signature.</summary>
+    private static void WriteCommandMethod(
+        CodeWriter writer, ClusterDefinition cluster, CommandDefinition command, string parameters, string payload, IReadOnlyList<string> annotations,
+        IReadOnlyList<string> checks)
     {
         var responseType = GetResponseTypeName(cluster, command);
         writer.Line();
         writer.Line($"/// <summary>Invokes the {command.SpecificationName} command ({CodeWriter.Hex(command.Id)}).</summary>");
-        if (attribute is not null)
+        foreach (var annotation in annotations)
         {
-            writer.Line(attribute);
+            writer.Line(annotation);
         }
 
         var invoke = $"InvokeAsync({DefinitionAlias}.Commands.{command.Name}, {DefinitionAlias}.CommandNames.{command.Name}, {payload}, " +
                      $"cancellationToken{(command.IsTimed ? ", isTimed: true" : "")})";
-        if (responseType is null)
+        var signature = responseType is null
+            ? $"public Task {command.Name}Async({parameters}CancellationToken cancellationToken = default)"
+            : $"public async Task<{responseType}> {command.Name}Async({parameters}CancellationToken cancellationToken = default)";
+        var result = responseType is null ? invoke : $"{responseType}.Read(await {invoke})";
+        writer.Line(signature);
+        if (checks.Count == 0)
         {
-            writer.Line($"public Task {command.Name}Async({parameters}CancellationToken cancellationToken = default)");
-            writer.Line($"    => {invoke};");
+            writer.Line($"    => {result};");
+            return;
         }
-        else
+
+        writer.Open();
+        foreach (var check in checks)
         {
-            writer.Line($"public async Task<{responseType}> {command.Name}Async({parameters}CancellationToken cancellationToken = default)");
-            writer.Line($"    => {responseType}.Read(await {invoke});");
+            writer.Line(check);
         }
+
+        writer.Line($"return {result};");
+        writer.Close();
     }
 
     private static string? GetOperationAttribute(ClusterDefinition cluster, CommandDefinition command, OperationLists operations)
@@ -303,8 +416,15 @@ public static class SubjectCodeWriter
             return null;
         }
 
-        var confirmation = operations.ConfirmedCommands.Contains($"{cluster.Name}.{command.Name}") ? ", RequiresConfirmation = true" : "";
+        var confirmation = RequiresConfirmation(cluster, command, operations) ? ", RequiresConfirmation = true" : "";
         return $"[Operation(Title = {CodeWriter.Literal(GetTitle(command.SpecificationName))}{confirmation})]";
+    }
+
+    /// <summary>Gets whether the <c>[Operation]</c> of a command requires confirmation: a timed command unless exempt, or a confirmed command.</summary>
+    private static bool RequiresConfirmation(ClusterDefinition cluster, CommandDefinition command, OperationLists operations)
+    {
+        var name = $"{cluster.Name}.{command.Name}";
+        return command.IsTimed ? !operations.UnconfirmedTimedCommands.Contains(name) : operations.ConfirmedCommands.Contains(name);
     }
 
     private static string? GetResponseTypeName(ClusterDefinition cluster, CommandDefinition command)
@@ -422,6 +542,42 @@ public static class SubjectCodeWriter
             _ = FindRequestCommand(clusters, name);
         }
 
+        ValidateConfirmationLists(clusters, operations);
+
+        foreach (var name in operations.OptionalBitmaps)
+        {
+            ValidateOptionalBitmap(clusters, operations, name);
+        }
+
+        foreach (var name in operations.NullSentAsNull)
+        {
+            ValidateNullSentAsNull(clusters, name);
+        }
+    }
+
+    private static void ValidateNullSentAsNull(IReadOnlyList<ClusterDefinition> clusters, string entry)
+    {
+        var matches = clusters
+            .SelectMany(cluster => cluster.Commands.Where(command => command.IsRequest).SelectMany(command =>
+                command.Fields.Where(field => Matches(entry, cluster, command, field)).Select(field => (Cluster: cluster, Command: command, Field: field))))
+            .ToArray();
+        if (matches.Length == 0)
+        {
+            throw new InvalidDataException($"The null-sent-as-null field '{entry}' matches no command field.");
+        }
+
+        foreach (var (cluster, command, field) in matches)
+        {
+            if (!IsAbsentWhenNull(field) || !IsSimple(field) || !HasFieldByFieldForm(command))
+            {
+                throw new InvalidDataException(
+                    $"The null-sent-as-null field '{entry}' matches {cluster.Name}.{command.Name}.{field.Name}, which is not an optional and nullable parameter whose null leaves the field out.");
+            }
+        }
+    }
+
+    private static void ValidateConfirmationLists(IReadOnlyList<ClusterDefinition> clusters, OperationLists operations)
+    {
         foreach (var name in operations.ConfirmedCommands)
         {
             var (cluster, command) = FindRequestCommand(clusters, name);
@@ -429,11 +585,20 @@ public static class SubjectCodeWriter
             {
                 throw new InvalidDataException($"The confirmed command '{name}' gets no [Operation].");
             }
+
+            if (command.IsTimed)
+            {
+                throw new InvalidDataException($"The confirmed command '{name}' is timed, which requires confirmation without the entry.");
+            }
         }
 
-        foreach (var name in operations.OptionalBitmaps)
+        foreach (var name in operations.UnconfirmedTimedCommands)
         {
-            ValidateOptionalBitmap(clusters, operations, name);
+            var (cluster, command) = FindRequestCommand(clusters, name);
+            if (!command.IsTimed || !IsOperation(cluster, command, operations))
+            {
+                throw new InvalidDataException($"The unconfirmed timed command '{name}' is not a timed command that gets an [Operation].");
+            }
         }
     }
 
@@ -487,9 +652,14 @@ public static class SubjectCodeWriter
             writer.Line("using Namotion.Interceptor.Attributes;");
         }
 
-        writer.Line("using Namotion.Matter;");
         if (clusterName is not null)
         {
+            if (hasEvents)
+            {
+                writer.Line("using Namotion.Matter.Events;");
+            }
+
+            writer.Line("using Namotion.Matter.Values;");
             writer.Line($"using {DefinitionAlias} = {ClustersNamespace}.{clusterName};");
         }
 

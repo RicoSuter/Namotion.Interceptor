@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The AccessControl cluster (0x001F).</summary>
@@ -112,7 +114,7 @@ public static class AccessControl
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AccessControlEntryStruct Read(MatterValue value) => new()
         {
             Privilege = (AccessControlEntryPrivilegeEnum)MatterFields.Required(value, 1, "privilege").GetInt32(),
@@ -173,7 +175,7 @@ public static class AccessControl
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AccessControlExtensionStruct Read(MatterValue value) => new()
         {
             Data = MatterFields.Required(value, 1, "data").GetBytes(),
@@ -202,7 +204,7 @@ public static class AccessControl
 
         public required uint? DeviceType { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AccessControlTargetStruct Read(MatterValue value) => new()
         {
             Cluster = MatterFields.Optional(value, 0, "cluster") is { IsNull: false } field0 ? field0.GetUInt32() : null,
@@ -254,7 +256,7 @@ public static class AccessControl
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AccessRestrictionEntryStruct Read(MatterValue value) => new()
         {
             Endpoint = MatterFields.Required(value, 0, "endpoint").GetUInt16(),
@@ -287,7 +289,7 @@ public static class AccessControl
 
         public required uint? Id { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AccessRestrictionStruct Read(MatterValue value) => new()
         {
             Type = (AccessRestrictionTypeEnum)MatterFields.Required(value, 0, "type").GetInt32(),
@@ -335,7 +337,7 @@ public static class AccessControl
 
         public required IReadOnlyList<AccessRestrictionStruct> Restrictions { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CommissioningAccessRestrictionEntryStruct Read(MatterValue value) => new()
         {
             Endpoint = MatterFields.Required(value, 0, "endpoint").GetUInt16(),
@@ -375,7 +377,7 @@ public static class AccessControl
     {
         public required ulong Token { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ReviewFabricRestrictionsResponse Read(MatterValue value) => new()
         {
             Token = MatterFields.Required(value, 0, "token").GetUInt64(),
@@ -395,7 +397,7 @@ public static class AccessControl
 
         public required byte FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AccessControlEntryChangedEvent Read(MatterValue value) => new()
         {
             AdminNodeId = MatterFields.Optional(value, 1, "adminNodeId") is { IsNull: false } field1 ? field1.GetUInt64() : null,
@@ -419,7 +421,7 @@ public static class AccessControl
 
         public required byte FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AccessControlExtensionChangedEvent Read(MatterValue value) => new()
         {
             AdminNodeId = MatterFields.Optional(value, 1, "adminNodeId") is { IsNull: false } field1 ? field1.GetUInt64() : null,
@@ -441,7 +443,7 @@ public static class AccessControl
 
         public required byte FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static FabricRestrictionReviewUpdateEvent Read(MatterValue value) => new()
         {
             Token = MatterFields.Required(value, 0, "token").GetUInt64(),
@@ -458,7 +460,7 @@ public static class AccessControl
 
         public required byte FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AuxiliaryAccessUpdatedEvent Read(MatterValue value) => new()
         {
             AdminNodeId = MatterFields.Optional(value, 0, "adminNodeId") is { IsNull: false } field0 ? field0.GetUInt64() : null,

@@ -125,6 +125,7 @@
     <Project Path="HomeBlaze/Namotion.Devices.ZWave.HomeBlaze/Namotion.Devices.ZWave.HomeBlaze.csproj" />
     <Project Path="HomeBlaze/Namotion.Matter/Namotion.Matter.csproj" />
     <Project Path="HomeBlaze/Namotion.Matter.Generator/Namotion.Matter.Generator.csproj" />
+    <Project Path="HomeBlaze/Namotion.Matter.Testing/Namotion.Matter.Testing.csproj" />
     <Project Path="HomeBlaze/Namotion.Matter.Tests/Namotion.Matter.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Matter/Namotion.Devices.Matter.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Matter.Generator/Namotion.Devices.Matter.Generator.csproj" />

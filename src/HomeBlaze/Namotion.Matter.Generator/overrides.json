@@ -1,14 +1,84 @@
 {
-  // Clusters not generated, by class name. Camera and WebRTC clusters are out of scope for now.
-  "excludedClusters": [
-    "CameraAvSettingsUserLevelManagement",
-    "CameraAvStreamManagement",
-    "PushAvStreamTransport",
-    "WebRtcTransportDefinitions",
-    "WebRtcTransportProvider",
-    "WebRtcTransportRequestor",
-    "ZoneManagement"
+  // epoch-s and epoch-us attributes and fields that the specification defines as local wall-clock time instead of UTC.
+  // The model does not mark them; these are all whose description in matter.js's model resources says local time.
+  "localTimes": [
+    "DoorLock.GetHolidayScheduleResponse.LocalEndTime",
+    "DoorLock.GetHolidayScheduleResponse.LocalStartTime",
+    "DoorLock.GetYearDayScheduleResponse.LocalEndTime",
+    "DoorLock.GetYearDayScheduleResponse.LocalStartTime",
+    "DoorLock.SetHolidaySchedule.LocalEndTime",
+    "DoorLock.SetHolidaySchedule.LocalStartTime",
+    "DoorLock.SetYearDaySchedule.LocalEndTime",
+    "DoorLock.SetYearDaySchedule.LocalStartTime",
+    "TimeSynchronization.LocalTime"
   ],
+  // Types that replace the model's type of an attribute or field. "from" must be the declared type. Most come from the
+  // descriptions in matter.js's model resources; a field without a description is overridden only where the
+  // specification text or a sibling field justifies it, as its comment says.
+  "types": {
+    // Specification text that contradicts the declared type: a time-to-live typed as a time point, and an error code typed as a raw enum8.
+    "PushAvStreamTransport.TransportOptionsStruct.ExpiryTime": { "from": "epoch-s", "to": "elapsed-s" },
+    "OperationalState.OperationCompletion.CompletionErrorCode": { "from": "enum8", "to": "ErrorStateEnum" },
+    // Unsigned integers whose description defines them as a count of whole seconds, keeping their integer type.
+    "Actions.DisableActionWithDuration.Duration": { "from": "uint32", "to": "elapsed-s" },
+    "Actions.EnableActionWithDuration.Duration": { "from": "uint32", "to": "elapsed-s" },
+    "Actions.PauseActionWithDuration.Duration": { "from": "uint32", "to": "elapsed-s" },
+    "Actions.StartActionWithDuration.Duration": { "from": "uint32", "to": "elapsed-s" },
+    "AdministratorCommissioning.OpenBasicCommissioningWindow.CommissioningTimeout": { "from": "uint16", "to": "elapsed-s16" },
+    "AdministratorCommissioning.OpenCommissioningWindow.CommissioningTimeout": { "from": "uint16", "to": "elapsed-s16" },
+    "AmbientContextSensing.HoldTime": { "from": "uint16", "to": "elapsed-s16" },
+    "AmbientContextSensing.HoldTimeLimitsStruct.HoldTimeDefault": { "from": "uint16", "to": "elapsed-s16" },
+    "AmbientContextSensing.HoldTimeLimitsStruct.HoldTimeMax": { "from": "uint16", "to": "elapsed-s16" },
+    "AmbientContextSensing.HoldTimeLimitsStruct.HoldTimeMin": { "from": "uint16", "to": "elapsed-s16" },
+    "ColorControl.ColorLoopSet.Time": { "from": "uint16", "to": "elapsed-s16" },
+    "ColorControl.ColorLoopTime": { "from": "uint16", "to": "elapsed-s16" },
+    "DoorLock.AutoRelockTime": { "from": "uint32", "to": "elapsed-s" },
+    "DoorLock.UnlockWithTimeout.Timeout": { "from": "uint16", "to": "elapsed-s16" },
+    "DoorLock.UserCodeTemporaryDisableTime": { "from": "uint8", "to": "elapsed-s8" },
+    "GeneralCommissioning.BasicCommissioningInfo.FailSafeExpiryLengthSeconds": { "from": "uint16", "to": "elapsed-s16" },
+    "GeneralCommissioning.BasicCommissioningInfo.MaxCumulativeFailsafeSeconds": { "from": "uint16", "to": "elapsed-s16" },
+    "Groupcast.GroupcastTesting.DurationSeconds": { "from": "uint16", "to": "elapsed-s16" },
+    "IcdManagement.IdleModeDuration": { "from": "uint32", "to": "elapsed-s" },
+    "IcdManagement.MaximumCheckInBackoff": { "from": "uint32", "to": "elapsed-s" },
+    "Identify.IdentifyTime": { "from": "uint16", "to": "elapsed-s16" },
+    "NetworkCommissioning.ConnectMaxTimeSeconds": { "from": "uint8", "to": "elapsed-s8" },
+    "NetworkCommissioning.ScanMaxTimeSeconds": { "from": "uint8", "to": "elapsed-s8" },
+    "OccupancySensing.HoldTime": { "from": "uint16", "to": "elapsed-s16" },
+    "OccupancySensing.HoldTimeLimitsStruct.HoldTimeDefault": { "from": "uint16", "to": "elapsed-s16" },
+    "OccupancySensing.HoldTimeLimitsStruct.HoldTimeMax": { "from": "uint16", "to": "elapsed-s16" },
+    "OccupancySensing.HoldTimeLimitsStruct.HoldTimeMin": { "from": "uint16", "to": "elapsed-s16" },
+    "OccupancySensing.PhysicalContactOccupiedToUnoccupiedDelay": { "from": "uint16", "to": "elapsed-s16" },
+    "OccupancySensing.PhysicalContactUnoccupiedToOccupiedDelay": { "from": "uint16", "to": "elapsed-s16" },
+    "OccupancySensing.PirOccupiedToUnoccupiedDelay": { "from": "uint16", "to": "elapsed-s16" },
+    "OccupancySensing.PirUnoccupiedToOccupiedDelay": { "from": "uint16", "to": "elapsed-s16" },
+    "OccupancySensing.UltrasonicOccupiedToUnoccupiedDelay": { "from": "uint16", "to": "elapsed-s16" },
+    "OccupancySensing.UltrasonicUnoccupiedToOccupiedDelay": { "from": "uint16", "to": "elapsed-s16" },
+    "OtaSoftwareUpdateProvider.ApplyUpdateResponse.DelayedActionTime": { "from": "uint32", "to": "elapsed-s" },
+    "OtaSoftwareUpdateProvider.QueryImageResponse.DelayedActionTime": { "from": "uint32", "to": "elapsed-s" },
+    "PowerSource.BatTimeRemaining": { "from": "uint32", "to": "elapsed-s" },
+    "PowerSource.BatTimeToFullCharge": { "from": "uint32", "to": "elapsed-s" },
+    "PushAvStreamTransport.TransportMotionTriggerTimeControlStruct.AugmentationDuration": { "from": "uint16", "to": "elapsed-s16" },
+    "PushAvStreamTransport.TransportMotionTriggerTimeControlStruct.BlindDuration": { "from": "uint16", "to": "elapsed-s16" },
+    "PushAvStreamTransport.TransportMotionTriggerTimeControlStruct.InitialDuration": { "from": "uint16", "to": "elapsed-s16" },
+    "ThreadNetworkDiagnostics.NeighborTableStruct.Age": { "from": "uint32", "to": "elapsed-s" },
+    "ThreadNetworkDiagnostics.RouteTableStruct.Age": { "from": "uint8", "to": "elapsed-s8" },
+    // Justified by the specification text or a sibling field, as the model resources have no description.
+    // The specification defines IdentifyTime of the Identify command as the length of time in seconds.
+    "Identify.Identify.IdentifyTime": { "from": "uint16", "to": "elapsed-s16" },
+    // A commissioner fills ExpiryLengthSeconds from BasicCommissioningInfo.FailSafeExpiryLengthSeconds.
+    "GeneralCommissioning.ArmFailSafe.ExpiryLengthSeconds": { "from": "uint16", "to": "elapsed-s16" },
+    // Siblings of AdministratorCommissioning's CommissioningTimeout, a timeout in seconds.
+    "CommissionerControl.CommissionNode.ResponseTimeoutSeconds": { "from": "uint16", "to": "elapsed-s16" },
+    "CommissionerControl.ReverseOpenCommissioningWindow.CommissioningTimeout": { "from": "uint16", "to": "elapsed-s16" },
+    "JointFabricAdministrator.OpenJointCommissioningWindow.CommissioningTimeout": { "from": "uint16", "to": "elapsed-s16" },
+    // Signed integers whose description defines them as an offset in whole seconds, keeping their integer type.
+    "CommodityTariff.DayEntryStruct.RandomizationOffset": { "from": "int16", "to": "offset-s16" },
+    // The default that DayEntryStruct.RandomizationOffset, an offset in seconds, defers to.
+    "CommodityTariff.DefaultRandomizationOffset": { "from": "int16", "to": "offset-s16" },
+    "TimeSynchronization.DSTOffsetStruct.Offset": { "from": "int32", "to": "offset-s32" },
+    "TimeSynchronization.TimeZoneStatus.Offset": { "from": "int32", "to": "offset-s32" },
+    "TimeSynchronization.TimeZoneStruct.Offset": { "from": "int32", "to": "offset-s32" }
+  },
   // C# identifiers for names the naming rule cannot turn into a usable identifier. matter.js names four global structs
   // by their specification base type name; "currency" would collide with its field Currency.
   "identifiers": {

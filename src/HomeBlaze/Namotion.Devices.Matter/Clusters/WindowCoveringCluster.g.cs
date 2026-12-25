@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.WindowCovering;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -101,7 +101,7 @@ public partial class WindowCoveringCluster : MatterCluster
                 NumberOfActuationsTilt = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0007:
-                ConfigStatus = value.IsNull ? null : (Definition.ConfigStatusBitmap)value.GetUInt64();
+                ConfigStatus = value.IsNull ? null : (Definition.ConfigStatusBitmap)value.GetUInt32();
                 break;
             case 0x0008:
                 CurrentPositionLiftPercentage = value.IsNull ? null : value.GetByte();
@@ -110,7 +110,7 @@ public partial class WindowCoveringCluster : MatterCluster
                 CurrentPositionTiltPercentage = value.IsNull ? null : value.GetByte();
                 break;
             case 0x000A:
-                OperationalStatus = value.IsNull ? null : (Definition.OperationalStatusBitmap)value.GetUInt64();
+                OperationalStatus = value.IsNull ? null : (Definition.OperationalStatusBitmap)value.GetUInt32();
                 break;
             case 0x000B:
                 TargetPositionLiftPercent100ths = value.IsNull ? null : value.GetUInt16();
@@ -128,10 +128,10 @@ public partial class WindowCoveringCluster : MatterCluster
                 CurrentPositionTiltPercent100ths = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0017:
-                Mode = value.IsNull ? null : (Definition.ModeBitmap)value.GetUInt64();
+                Mode = value.IsNull ? null : (Definition.ModeBitmap)value.GetUInt32();
                 break;
             case 0x001A:
-                SafetyStatus = value.IsNull ? null : (Definition.SafetyStatusBitmap)value.GetUInt64();
+                SafetyStatus = value.IsNull ? null : (Definition.SafetyStatusBitmap)value.GetUInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);

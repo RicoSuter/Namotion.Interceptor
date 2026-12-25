@@ -1,16 +1,9 @@
 using System.Text.Json;
 using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Parsing.Raw;
+using Namotion.Matter.Generator.Parsing.Raw.DataTypes;
 
 namespace Namotion.Matter.Generator.Parsing;
-
-/// <summary>The data model as read from the matter.js export, before inheritance is resolved.</summary>
-internal sealed record RawModel(
-    IReadOnlyList<RawCluster> Clusters,
-    IReadOnlyList<RawDataType> GlobalTypes,
-    IReadOnlyList<RawAttribute> GlobalAttributes,
-    IReadOnlyList<RawDeviceType> DeviceTypes,
-    IReadOnlyDictionary<string, string> PropertyNames,
-    IReadOnlyDictionary<(string Cluster, string Command), string> SharedCommandPayloads);
 
 /// <summary>
 /// Reads the JSON export of matter.js's model (<c>export-model.mjs</c>) into raw definitions. Names are matter.js's;
@@ -62,9 +55,9 @@ internal sealed class MatterJsModelReader
         var name = Name(element);
         return element.GetProperty("kind").GetString() switch
         {
-            "enum" => new RawEnum(name, Array(element, "items")
+            "enum" => new RawEnum(name, OptionalString(element, "base"), Array(element, "items")
                 .Select(item => new RawEnumItem(item.GetProperty("value").GetUInt64(), Name(item), ReadConformance(item))).ToArray()),
-            "bitmap" => new RawBitmap(name, Array(element, "bits")
+            "bitmap" => new RawBitmap(name, OptionalString(element, "base"), Array(element, "bits")
                 .Select(bit => new RawBitfield(bit.GetProperty("from").GetInt32(), bit.GetProperty("to").GetInt32(), Name(bit), ReadConformance(bit))).ToArray()),
             "struct" => new RawStruct(name, Flag(element, "fabricScoped"), ReadFields(element)),
             "alias" => new RawNumber(name, element.GetProperty("base").GetString()!),

@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.NetworkCommissioning;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -32,10 +32,10 @@ public partial class NetworkCommissioningCluster : MatterCluster
     public partial IReadOnlyList<Definition.NetworkInfoStruct>? Networks { get; internal set; }
 
     /// <summary>ScanMaxTimeSeconds (0x0002), or null when not reported.</summary>
-    public partial byte? ScanMaxTimeSeconds { get; internal set; }
+    public partial TimeSpan? ScanMaxTimeSeconds { get; internal set; }
 
     /// <summary>ConnectMaxTimeSeconds (0x0003), or null when not reported.</summary>
-    public partial byte? ConnectMaxTimeSeconds { get; internal set; }
+    public partial TimeSpan? ConnectMaxTimeSeconds { get; internal set; }
 
     /// <summary>InterfaceEnabled (0x0004), or null when not reported.</summary>
     public partial bool? InterfaceEnabled { get; internal set; }
@@ -86,10 +86,10 @@ public partial class NetworkCommissioningCluster : MatterCluster
                 Networks = value.IsNull ? null : value.GetList(Definition.NetworkInfoStruct.Read);
                 break;
             case 0x0002:
-                ScanMaxTimeSeconds = value.IsNull ? null : value.GetByte();
+                ScanMaxTimeSeconds = value.IsNull ? null : TimeSpan.FromSeconds(value.GetByte());
                 break;
             case 0x0003:
-                ConnectMaxTimeSeconds = value.IsNull ? null : value.GetByte();
+                ConnectMaxTimeSeconds = value.IsNull ? null : TimeSpan.FromSeconds(value.GetByte());
                 break;
             case 0x0004:
                 InterfaceEnabled = value.IsNull ? null : value.GetBoolean();
@@ -107,7 +107,7 @@ public partial class NetworkCommissioningCluster : MatterCluster
                 SupportedWiFiBands = value.IsNull ? null : value.GetList(static item => (Definition.WiFiBandEnum)item.GetInt32());
                 break;
             case 0x0009:
-                SupportedThreadFeatures = value.IsNull ? null : (Definition.ThreadCapabilitiesBitmap)value.GetUInt64();
+                SupportedThreadFeatures = value.IsNull ? null : (Definition.ThreadCapabilitiesBitmap)value.GetUInt32();
                 break;
             case 0x000A:
                 ThreadVersion = value.IsNull ? null : value.GetUInt16();

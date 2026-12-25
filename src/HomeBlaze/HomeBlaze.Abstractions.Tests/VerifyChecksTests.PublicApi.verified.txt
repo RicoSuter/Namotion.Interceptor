@@ -489,7 +489,8 @@ namespace HomeBlaze.Abstractions.Devices.Light
         System.Threading.Tasks.Task SetBrightnessAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal brightness, System.Threading.CancellationToken cancellationToken);
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Reports brightness level as a percentage (0=off, 1=full brightness).")]
+    [System.ComponentModel.Description("Reports the brightness as a percentage (1=full brightness): the level the light h" +
+        "as, or turns on at while it is off. Whether the light is on is IsOn.")]
     public interface IBrightnessState
     {
         [HomeBlaze.Abstractions.Attributes.State(Position=110, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]

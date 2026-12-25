@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The EnergyEvse cluster (0x0099).</summary>
@@ -53,7 +55,7 @@ public static class EnergyEvse
         public const uint MaximumDischargeCurrent = 0x0008;
         /// <summary>amperage-mA, writable.</summary>
         public const uint UserMaximumChargeCurrent = 0x0009;
-        /// <summary>elapsed-s, writable.</summary>
+        /// <summary>uint32 seconds, writable.</summary>
         public const uint RandomizationDelayWindow = 0x000A;
         /// <summary>epoch-s, nullable.</summary>
         public const uint NextChargeStartTime = 0x0023;
@@ -73,7 +75,7 @@ public static class EnergyEvse
         public const uint VehicleId = 0x0032;
         /// <summary>uint32, nullable.</summary>
         public const uint SessionId = 0x0040;
-        /// <summary>elapsed-s, nullable.</summary>
+        /// <summary>uint32 seconds, nullable.</summary>
         public const uint SessionDuration = 0x0041;
         /// <summary>energy-mWh, nullable.</summary>
         public const uint SessionEnergyCharged = 0x0042;
@@ -138,10 +140,10 @@ public static class EnergyEvse
 
         public required IReadOnlyList<ChargingTargetStruct> ChargingTargets { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ChargingTargetScheduleStruct Read(MatterValue value) => new()
         {
-            DayOfWeekForSequence = (TargetDayOfWeekBitmap)MatterFields.Required(value, 0, "dayOfWeekForSequence").GetUInt64(),
+            DayOfWeekForSequence = (TargetDayOfWeekBitmap)MatterFields.Required(value, 0, "dayOfWeekForSequence").GetUInt32(),
             ChargingTargets = MatterFields.Required(value, 1, "chargingTargets").GetList(ChargingTargetStruct.Read),
         };
 
@@ -164,7 +166,7 @@ public static class EnergyEvse
 
         public long? AddedEnergy { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ChargingTargetStruct Read(MatterValue value) => new()
         {
             TargetTimeMinutesPastMidnight = MatterFields.Required(value, 0, "targetTimeMinutesPastMidnight").GetUInt16(),
@@ -257,7 +259,7 @@ public static class EnergyEvse
     {
         public required IReadOnlyList<ChargingTargetScheduleStruct> ChargingTargetSchedules { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GetTargetsResponse Read(MatterValue value) => new()
         {
             ChargingTargetSchedules = MatterFields.Required(value, 0, "chargingTargetSchedules").GetList(ChargingTargetScheduleStruct.Read),
@@ -337,7 +339,7 @@ public static class EnergyEvse
     {
         public required uint SessionId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static EvConnectedEvent Read(MatterValue value) => new()
         {
             SessionId = MatterFields.Required(value, 0, "sessionId").GetUInt32(),
@@ -351,18 +353,18 @@ public static class EnergyEvse
 
         public required StateEnum State { get; init; }
 
-        public required uint SessionDuration { get; init; }
+        public required TimeSpan SessionDuration { get; init; }
 
         public required long SessionEnergyCharged { get; init; }
 
         public long? SessionEnergyDischarged { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static EvNotDetectedEvent Read(MatterValue value) => new()
         {
             SessionId = MatterFields.Required(value, 0, "sessionId").GetUInt32(),
             State = (StateEnum)MatterFields.Required(value, 1, "state").GetInt32(),
-            SessionDuration = MatterFields.Required(value, 2, "sessionDuration").GetUInt32(),
+            SessionDuration = MatterFields.Required(value, 2, "sessionDuration").GetElapsedSeconds(),
             SessionEnergyCharged = MatterFields.Required(value, 3, "sessionEnergyCharged").GetInt64(),
             SessionEnergyDischarged = MatterFields.Optional(value, 4, "sessionEnergyDischarged") is { IsNull: false } field4 ? field4.GetInt64() : null,
         };
@@ -379,7 +381,7 @@ public static class EnergyEvse
 
         public long? MaximumDischargeCurrent { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static EnergyTransferStartedEvent Read(MatterValue value) => new()
         {
             SessionId = MatterFields.Required(value, 0, "sessionId").GetUInt32(),
@@ -402,7 +404,7 @@ public static class EnergyEvse
 
         public long? EnergyDischarged { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static EnergyTransferStoppedEvent Read(MatterValue value) => new()
         {
             SessionId = MatterFields.Required(value, 0, "sessionId").GetUInt32(),
@@ -424,7 +426,7 @@ public static class EnergyEvse
 
         public required FaultStateEnum FaultStateCurrentState { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static FaultEvent Read(MatterValue value) => new()
         {
             SessionId = MatterFields.Optional(value, 0, "sessionId") is { IsNull: false } field0 ? field0.GetUInt32() : null,
@@ -439,7 +441,7 @@ public static class EnergyEvse
     {
         public required byte[] Uid { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RfidEvent Read(MatterValue value) => new()
         {
             Uid = MatterFields.Required(value, 0, "uid").GetBytes(),

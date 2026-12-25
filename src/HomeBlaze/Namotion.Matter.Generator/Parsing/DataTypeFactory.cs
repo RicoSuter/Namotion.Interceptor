@@ -1,4 +1,7 @@
 using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Model.Types;
+using Namotion.Matter.Generator.Parsing.Raw.DataTypes;
+using Namotion.Matter.Generator.Parsing.Resolution;
 
 namespace Namotion.Matter.Generator.Parsing;
 
@@ -29,7 +32,14 @@ internal sealed class DataTypeFactory(DefinitionFactory fields, NameResolver nam
             .Where(bitfield => DefinitionFactory.IsPresent(bitfield.Conformance))
             .Select(bitfield => new BitfieldDefinition(bitfield.FromBit, bitfield.ToBit, names.GetIdentifier($"{path}.{bitfield.Name}", bitfield.Name), bitfield.Name))
             .ToArray();
-        return new BitmapDefinition(name, bitmap.Name, bitfields.Any(bitfield => bitfield.ToBit >= 32) ? PrimitiveType.UInt64 : PrimitiveType.UInt32, bitfields);
+        var (underlying, width) = bitmap.GetUnderlying(path);
+        var outside = bitmap.Bitfields.FirstOrDefault(bitfield => bitfield.FromBit < 0 || bitfield.FromBit > bitfield.ToBit || bitfield.ToBit >= width);
+        if (outside is not null)
+        {
+            throw new InvalidDataException($"{path}.{outside.Name}: the bits {outside.FromBit} to {outside.ToBit} do not fit the {width} bits of {bitmap.Base}.");
+        }
+
+        return new BitmapDefinition(name, bitmap.Name, underlying, bitfields);
     }
 
     private StructDefinition CreateStruct(ClassPlan plan, string path, string name, RawStruct structType)

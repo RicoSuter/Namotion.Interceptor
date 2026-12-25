@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The BooleanStateConfiguration cluster (0x0080).</summary>
@@ -124,11 +126,11 @@ public static class BooleanStateConfiguration
 
         public AlarmModeBitmap? AlarmsSuppressed { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AlarmsStateChangedEvent Read(MatterValue value) => new()
         {
-            AlarmsActive = (AlarmModeBitmap)MatterFields.Required(value, 0, "alarmsActive").GetUInt64(),
-            AlarmsSuppressed = MatterFields.Optional(value, 1, "alarmsSuppressed") is { IsNull: false } field1 ? (AlarmModeBitmap)field1.GetUInt64() : null,
+            AlarmsActive = (AlarmModeBitmap)MatterFields.Required(value, 0, "alarmsActive").GetUInt32(),
+            AlarmsSuppressed = MatterFields.Optional(value, 1, "alarmsSuppressed") is { IsNull: false } field1 ? (AlarmModeBitmap)field1.GetUInt32() : null,
         };
     }
 
@@ -137,10 +139,10 @@ public static class BooleanStateConfiguration
     {
         public required SensorFaultBitmap SensorFault { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SensorFaultEvent Read(MatterValue value) => new()
         {
-            SensorFault = (SensorFaultBitmap)MatterFields.Required(value, 0, "sensorFault").GetUInt64(),
+            SensorFault = (SensorFaultBitmap)MatterFields.Required(value, 0, "sensorFault").GetUInt32(),
         };
     }
 }

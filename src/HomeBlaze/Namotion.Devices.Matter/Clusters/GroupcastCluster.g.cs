@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.Groupcast;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -103,7 +104,6 @@ public partial class GroupcastCluster : MatterCluster, IObservable<GroupcastGrou
         => Definition.LeaveGroupResponse.Read(await InvokeAsync(Definition.Commands.LeaveGroup, Definition.CommandNames.LeaveGroup, request, cancellationToken));
 
     /// <summary>Invokes the UpdateGroupKey command (0x0003).</summary>
-    [Operation(Title = "Update group key")]
     public Task UpdateGroupKeyAsync(int groupId, int keySetId, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.UpdateGroupKey, Definition.CommandNames.UpdateGroupKey, new Definition.UpdateGroupKeyRequest { GroupId = ToUInt16(groupId, nameof(groupId)), KeySetId = ToUInt16(keySetId, nameof(keySetId)) }, cancellationToken);
 
@@ -112,14 +112,15 @@ public partial class GroupcastCluster : MatterCluster, IObservable<GroupcastGrou
         => InvokeAsync(Definition.Commands.UpdateGroupKey, Definition.CommandNames.UpdateGroupKey, request, cancellationToken);
 
     /// <summary>Invokes the ConfigureAuxiliaryAcl command (0x0004).</summary>
-    [Operation(Title = "Configure auxiliary ACL")]
     public Task ConfigureAuxiliaryAclAsync(int groupId, bool useAuxiliaryAcl, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ConfigureAuxiliaryAcl, Definition.CommandNames.ConfigureAuxiliaryAcl, new Definition.ConfigureAuxiliaryAclRequest { GroupId = ToUInt16(groupId, nameof(groupId)), UseAuxiliaryAcl = useAuxiliaryAcl }, cancellationToken);
 
     /// <summary>Invokes the GroupcastTesting command (0x0005).</summary>
-    [Operation(Title = "Groupcast testing")]
-    public Task GroupcastTestingAsync(Definition.GroupcastTestingEnum testOperation, int? durationSeconds, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.GroupcastTesting, Definition.CommandNames.GroupcastTesting, new Definition.GroupcastTestingRequest { TestOperation = testOperation, DurationSeconds = ToUInt16(durationSeconds, nameof(durationSeconds)) }, cancellationToken);
+    public Task GroupcastTestingAsync(Definition.GroupcastTestingEnum testOperation, TimeSpan? duration, CancellationToken cancellationToken = default)
+    {
+        _ = duration is { } durationValue ? MatterTime.ToSeconds(durationValue, 0, ushort.MaxValue, nameof(duration)) : 0;
+        return InvokeAsync(Definition.Commands.GroupcastTesting, Definition.CommandNames.GroupcastTesting, new Definition.GroupcastTestingRequest { TestOperation = testOperation, DurationSeconds = duration }, cancellationToken);
+    }
 }
 
 /// <summary>The GroupcastTesting event (0x0000) of the Groupcast cluster.</summary>

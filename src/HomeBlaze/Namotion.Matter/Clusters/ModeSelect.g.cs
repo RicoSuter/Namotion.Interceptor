@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The ModeSelect cluster (0x0050).</summary>
@@ -60,7 +62,7 @@ public static class ModeSelect
 
         public required IReadOnlyList<SemanticTagStruct> SemanticTags { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ModeOptionStruct Read(MatterValue value) => new()
         {
             Label = MatterFields.Required(value, 0, "label").GetString(),
@@ -87,7 +89,7 @@ public static class ModeSelect
 
         public required ushort Value { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SemanticTagStruct Read(MatterValue value) => new()
         {
             MfgCode = MatterFields.Required(value, 0, "mfgCode").GetUInt16(),

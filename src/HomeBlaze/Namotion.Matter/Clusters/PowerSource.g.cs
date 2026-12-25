@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The PowerSource cluster (0x002F).</summary>
@@ -57,7 +59,7 @@ public static class PowerSource
         public const uint BatVoltage = 0x000B;
         /// <summary>uint8, nullable.</summary>
         public const uint BatPercentRemaining = 0x000C;
-        /// <summary>uint32, nullable.</summary>
+        /// <summary>uint32 seconds, nullable.</summary>
         public const uint BatTimeRemaining = 0x000D;
         /// <summary>BatChargeLevelEnum.</summary>
         public const uint BatChargeLevel = 0x000E;
@@ -85,7 +87,7 @@ public static class PowerSource
         public const uint BatQuantity = 0x0019;
         /// <summary>BatChargeStateEnum.</summary>
         public const uint BatChargeState = 0x001A;
-        /// <summary>uint32, nullable.</summary>
+        /// <summary>uint32 seconds, nullable.</summary>
         public const uint BatTimeToFullCharge = 0x001B;
         /// <summary>bool.</summary>
         public const uint BatFunctionalWhileCharging = 0x001C;
@@ -303,7 +305,7 @@ public static class PowerSource
 
         public required IReadOnlyList<WiredFaultEnum> Previous { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static WiredFaultChangeEvent Read(MatterValue value) => new()
         {
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (WiredFaultEnum)item.GetInt32()),
@@ -318,7 +320,7 @@ public static class PowerSource
 
         public required IReadOnlyList<BatFaultEnum> Previous { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static BatFaultChangeEvent Read(MatterValue value) => new()
         {
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (BatFaultEnum)item.GetInt32()),
@@ -333,7 +335,7 @@ public static class PowerSource
 
         public required IReadOnlyList<BatChargeFaultEnum> Previous { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static BatChargeFaultChangeEvent Read(MatterValue value) => new()
         {
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (BatChargeFaultEnum)item.GetInt32()),
