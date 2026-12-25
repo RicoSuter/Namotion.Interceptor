@@ -1,6 +1,8 @@
 using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Parsing.Raw;
+using Namotion.Matter.Generator.Parsing.RawDataTypes;
 
-namespace Namotion.Matter.Generator.Parsing;
+namespace Namotion.Matter.Generator.Parsing.Resolution;
 
 /// <summary>
 /// A class to generate: a concrete cluster, a base cluster holding the types its derived clusters share, or the globals.

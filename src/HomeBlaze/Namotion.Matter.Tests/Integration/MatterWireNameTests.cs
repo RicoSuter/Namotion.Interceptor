@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Namotion.Matter.Generator;
 using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Model.Types;
 using Namotion.Matter.Testing;
 
 namespace Namotion.Matter.Tests.Integration;

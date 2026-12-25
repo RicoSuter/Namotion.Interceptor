@@ -1,16 +1,8 @@
 using System.Text.Json;
 using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Parsing.RawDataTypes;
 
-namespace Namotion.Matter.Generator.Parsing;
-
-/// <summary>The data model as read from the matter.js export, before inheritance is resolved.</summary>
-internal sealed record RawModel(
-    IReadOnlyList<RawCluster> Clusters,
-    IReadOnlyList<RawDataType> GlobalTypes,
-    IReadOnlyList<RawAttribute> GlobalAttributes,
-    IReadOnlyList<RawDeviceType> DeviceTypes,
-    IReadOnlyDictionary<string, string> PropertyNames,
-    IReadOnlyDictionary<(string Cluster, string Command), string> SharedCommandPayloads);
+namespace Namotion.Matter.Generator.Parsing.Raw;
 
 /// <summary>
 /// Reads the JSON export of matter.js's model (<c>export-model.mjs</c>) into raw definitions. Names are matter.js's;

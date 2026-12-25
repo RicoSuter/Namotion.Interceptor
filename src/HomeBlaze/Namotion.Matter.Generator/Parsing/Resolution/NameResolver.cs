@@ -1,4 +1,4 @@
-namespace Namotion.Matter.Generator.Parsing;
+namespace Namotion.Matter.Generator.Parsing.Resolution;
 
 /// <summary>
 /// Applies the naming rule and its overrides; a path is <c>Class.Element</c> or <c>Class.Element.Member</c> of matter.js

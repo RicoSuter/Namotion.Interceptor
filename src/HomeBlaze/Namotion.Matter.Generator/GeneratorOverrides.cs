@@ -35,7 +35,3 @@ public sealed class GeneratorOverrides
         => JsonSerializer.Deserialize(json, GeneratorOverridesJsonContext.Default.GeneratorOverrides)
            ?? throw new InvalidDataException("The overrides are empty.");
 }
-
-[JsonSourceGenerationOptions(AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip)]
-[JsonSerializable(typeof(GeneratorOverrides))]
-internal sealed partial class GeneratorOverridesJsonContext : JsonSerializerContext;

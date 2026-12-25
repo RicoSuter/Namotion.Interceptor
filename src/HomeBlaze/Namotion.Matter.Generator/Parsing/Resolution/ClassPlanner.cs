@@ -1,6 +1,7 @@
-using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Parsing.Raw;
+using Namotion.Matter.Generator.Parsing.RawDataTypes;
 
-namespace Namotion.Matter.Generator.Parsing;
+namespace Namotion.Matter.Generator.Parsing.Resolution;
 
 /// <summary>
 /// Creates one class plan per cluster and decides which types each class declares. A cluster without ID is a base whose

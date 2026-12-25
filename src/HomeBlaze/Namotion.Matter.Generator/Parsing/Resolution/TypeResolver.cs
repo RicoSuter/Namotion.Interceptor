@@ -1,6 +1,7 @@
-using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Model.Types;
+using Namotion.Matter.Generator.Parsing.RawDataTypes;
 
-namespace Namotion.Matter.Generator.Parsing;
+namespace Namotion.Matter.Generator.Parsing.Resolution;
 
 /// <summary>
 /// Resolves type names, declared types and typedefs alike, in the scope of a class: its own and its bases'

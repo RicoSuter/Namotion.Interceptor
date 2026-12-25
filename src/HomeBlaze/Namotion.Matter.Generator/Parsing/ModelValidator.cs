@@ -1,4 +1,5 @@
 using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Model.Types;
 
 namespace Namotion.Matter.Generator.Parsing;
 

@@ -1,6 +1,6 @@
-using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Model.Types;
 
-namespace Namotion.Matter.Generator.Parsing;
+namespace Namotion.Matter.Generator.Parsing.Resolution;
 
 /// <summary>
 /// Maps the <c>epoch-s</c> and <c>epoch-us</c> attributes and fields that <see cref="GeneratorOverrides.LocalTimes"/>

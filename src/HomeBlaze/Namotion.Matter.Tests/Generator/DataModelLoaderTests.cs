@@ -1,5 +1,6 @@
 using Namotion.Matter.Generator;
 using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Model.Types;
 
 namespace Namotion.Matter.Tests.Generator;
 

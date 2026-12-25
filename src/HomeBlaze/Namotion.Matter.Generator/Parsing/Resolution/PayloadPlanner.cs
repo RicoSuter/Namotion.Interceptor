@@ -1,6 +1,7 @@
-using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Parsing.Raw;
+using Namotion.Matter.Generator.Parsing.RawDataTypes;
 
-namespace Namotion.Matter.Generator.Parsing;
+namespace Namotion.Matter.Generator.Parsing.Resolution;
 
 /// <summary>
 /// Decides which class declares the payload record of a command or event and what the record is called. A derived

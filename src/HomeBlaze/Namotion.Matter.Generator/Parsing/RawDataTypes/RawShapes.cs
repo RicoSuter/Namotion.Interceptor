@@ -1,6 +1,7 @@
 using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Parsing.Raw;
 
-namespace Namotion.Matter.Generator.Parsing;
+namespace Namotion.Matter.Generator.Parsing.RawDataTypes;
 
 /// <summary>Compares raw definitions by the parts that change the generated code.</summary>
 internal static class RawShapes
