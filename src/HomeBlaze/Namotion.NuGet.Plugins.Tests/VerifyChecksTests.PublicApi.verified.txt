@@ -50,6 +50,7 @@ namespace Namotion.NuGet.Plugins.Loading
         public System.Collections.Generic.IReadOnlyList<Namotion.NuGet.Plugins.NuGetPluginDependency> Dependencies { get; }
         public Namotion.NuGet.Plugins.NuGetPackageMetadata Metadata { get; }
         public System.Xml.Linq.XDocument? Nuspec { get; }
+        public string? PackageDirectory { get; }
         public string PackageName { get; }
         public string PackageVersion { get; }
         public System.Text.Json.JsonElement? PluginManifest { get; }
@@ -101,6 +102,7 @@ namespace Namotion.NuGet.Plugins
     {
         public NuGetPluginDependency() { }
         public required Namotion.NuGet.Plugins.NuGetDependencyClassification Classification { get; init; }
+        public string? PackageDirectory { get; init; }
         public required string PackageName { get; init; }
         public required string Version { get; init; }
     }
