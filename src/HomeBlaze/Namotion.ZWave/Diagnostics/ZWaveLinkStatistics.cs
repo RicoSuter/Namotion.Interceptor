@@ -16,7 +16,7 @@ namespace Namotion.ZWave.Diagnostics;
 /// <param name="SignalStrength">The averaged signal strength of the last transmissions; null when unknown.</param>
 /// <param name="Route">The last known route; null when unknown.</param>
 /// <param name="Neighbors">The node IDs of the neighbors the node reported; null when unknown.</param>
-/// <param name="RouteReadTime">When the route or the neighbors were last read; null when never.</param>
+/// <param name="LastReadTime">When the route or the neighbors were last read; null when never.</param>
 public readonly record struct ZWaveLinkStatistics(
     long TransmitCount,
     long TransmitFailureCount,
@@ -28,4 +28,4 @@ public readonly record struct ZWaveLinkStatistics(
     ZWaveRssi? SignalStrength,
     ZWaveRoute? Route,
     ImmutableArray<byte>? Neighbors,
-    DateTimeOffset? RouteReadTime);
+    DateTimeOffset? LastReadTime);

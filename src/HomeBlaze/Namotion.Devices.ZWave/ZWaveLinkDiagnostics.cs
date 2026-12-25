@@ -9,7 +9,7 @@ namespace Namotion.Devices.ZWave;
 
 /// <summary>
 /// The link between the stick and a node: transmission counts, signal strength, route and neighbors. The counts are
-/// totals since HomeBlaze started, across reconnects of the stick; they are not saved.
+/// totals since HomeBlaze started while link diagnostics are read, across reconnects of the stick; they are not saved.
 /// </summary>
 [InterceptorSubject]
 public partial class ZWaveLinkDiagnostics : ITitleProvider
@@ -41,7 +41,7 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
         NeighborNodeIds = null;
         RouteSpeed = null;
         FailedHop = null;
-        RouteReadTime = null;
+        LastReadTime = null;
     }
 
     /// <summary>Gets the acknowledged transmission attempts to the node.</summary>
@@ -100,7 +100,7 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
 
     /// <summary>Gets when the route or the neighbors were last read; null when never.</summary>
     [State(Position = 113, IsHistorized = false)]
-    public partial DateTimeOffset? RouteReadTime { get; internal set; }
+    public partial DateTimeOffset? LastReadTime { get; internal set; }
 
     /// <summary>
     /// Gets the repeaters of the last known route by name, such as "via Hallway Plug (3), Node 7 (hidden)", or "Direct";
@@ -160,22 +160,36 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
         ReceivedCount = _receivedBase + statistics.ReceivedCount;
         ReceiveErrorCount = _receiveErrorBase + statistics.ReceiveErrorCount;
         LastTransmitStatus = statistics.LastTransmitStatus;
-        Rssi = statistics.SignalStrength;
-        ApplyRoute(statistics.Route, statistics.Neighbors);
-        RouteReadTime = statistics.RouteReadTime;
+
+        // Until a new connection knows a value, the previous one is kept, so that a reconnect does not blank the route or
+        // write a null row to its history. Within a connection, only the route goes back to null, when a read finds none.
+        if (statistics.SignalStrength is { } signalStrength)
+        {
+            Rssi = signalStrength;
+        }
+
+        if (statistics.Route is not null || statistics.LastReadTime is not null)
+        {
+            ApplyRoute(statistics.Route);
+        }
+
+        if (statistics.Neighbors is { } neighbors && !ContentEquals(NeighborNodeIds, neighbors))
+        {
+            NeighborNodeIds = ToNodeIds(neighbors);
+        }
+
+        if (statistics.LastReadTime is { } readTime)
+        {
+            LastReadTime = readTime;
+        }
     }
 
     // A new array only when the content changed, so that an unchanged route raises no change per command.
-    private void ApplyRoute(ZWaveRoute? route, ImmutableArray<byte>? neighbors)
+    private void ApplyRoute(ZWaveRoute? route)
     {
         if (!ContentEquals(RepeaterNodeIds, route?.Repeaters))
         {
-            RepeaterNodeIds = ToNodeIds(route?.Repeaters);
-        }
-
-        if (!ContentEquals(NeighborNodeIds, neighbors))
-        {
-            NeighborNodeIds = ToNodeIds(neighbors);
+            RepeaterNodeIds = route is null ? null : ToNodeIds(route.Repeaters);
         }
 
         RouteSpeed = FormatSpeed(route?.Speed);
@@ -224,24 +238,13 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
         return true;
     }
 
-    private static int[]? ToNodeIds(ImmutableArray<byte>? nodeIds)
+    private static int[] ToNodeIds(ImmutableArray<byte> nodeIds)
     {
-        if (nodeIds is not { } value)
-        {
-            return null;
-        }
-
-        if (value.IsDefaultOrEmpty)
+        if (nodeIds.IsDefaultOrEmpty)
         {
             return [];
         }
 
-        var result = new int[value.Length];
-        for (var index = 0; index < value.Length; index++)
-        {
-            result[index] = value[index];
-        }
-
-        return result;
+        return [.. nodeIds];
     }
 }

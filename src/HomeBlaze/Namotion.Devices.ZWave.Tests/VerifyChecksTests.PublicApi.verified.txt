@@ -478,6 +478,8 @@ namespace Namotion.Devices.ZWave
         public long? CommandFailureCount { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=112)]
         public string? FailedHop { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=113)]
+        public System.DateTimeOffset? LastReadTime { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, IsHistorized=false, Position=106)]
         public Namotion.ZWave.ZWaveTransmitStatus? LastTransmitStatus { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=110)]
@@ -496,8 +498,6 @@ namespace Namotion.Devices.ZWave
         [HomeBlaze.Abstractions.Attributes.State(Position=114)]
         [Namotion.Interceptor.Attributes.Derived]
         public string? Route { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=113)]
-        public System.DateTimeOffset? RouteReadTime { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=111)]
         public string? RouteSpeed { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=107, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DecibelMilliwatt)]

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.Diagnostics;
 using Namotion.ZWave.SerialApi;
 
 namespace Namotion.ZWave.Network;
@@ -138,9 +139,7 @@ internal sealed class FrameHandler
                 attempt++;
                 if (result.IsAccepted && node.Link is { } link)
                 {
-                    // Posted, not awaited, so that a retry does not wait for the dispatch loop.
-                    var transmitted = result;
-                    _network.TryPost(() => link.OnTransmitted(transmitted.TransmitStatus, transmitted.Report));
+                    PostTransmitted(link, result);
                 }
             }
             while (result.IsAccepted && result.TransmitStatus != ZWaveTransmitStatus.Ok && attempt < attempts);
@@ -163,6 +162,11 @@ internal sealed class FrameHandler
             LogAnswerFailure(node, answer, exception.Message, exception);
         }
     }
+
+    // Posted, not awaited, so that a retry does not wait for the dispatch loop. A method of its own, so that the closure is
+    // allocated only when the attempt is counted, not per attempt of the async loop.
+    private void PostTransmitted(NodeLinkState link, SendDataResult result) =>
+        _network.TryPost(() => link.OnTransmitted(result.TransmitStatus, result.Report));
 
     private void LogAnswerFailure(ZWaveNode node, ZWaveSupervisionAnswer answer, string reason, Exception? exception)
     {

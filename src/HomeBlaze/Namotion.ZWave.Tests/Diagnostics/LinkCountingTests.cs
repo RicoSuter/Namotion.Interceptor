@@ -99,6 +99,26 @@ public class LinkCountingTests
     }
 
     [Fact]
+    public async Task WhenAPingToANodeThatIsAsleepIsNotAcknowledged_ThenNothingIsCounted()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        var node = controller.Nodes[21];
+
+        // Act
+        var alive = await node.PingAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.False(alive);
+        Assert.Equal(ZWaveNodeStatus.Asleep, node.Status);
+        var statistics = node.LinkStatistics!.Value;
+        Assert.Equal(0, statistics.TransmitFailureCount);
+        Assert.Equal(0, statistics.CommandFailureCount);
+        Assert.Null(statistics.LastTransmitStatus);
+    }
+
+    [Fact]
     public async Task WhenANodeThatCanSleepDoesNotAcknowledgeAfterItSentAFrame_ThenEachAttemptAndTheCommandFailureAreCounted()
     {
         // Arrange

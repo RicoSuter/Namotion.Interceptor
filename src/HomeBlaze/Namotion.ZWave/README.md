@@ -324,11 +324,11 @@ The index is loaded on the first call. It has no configuration parameter definit
 With `ReadLinkDiagnostics` on, `ZWaveNode.LinkStatistics` holds a `ZWaveLinkStatistics` snapshot per node; with it off, nothing is sent or counted for it and `LinkStatistics` is null. Reading never sends a frame to a node: the route and the neighbors come from the controller's memory, so a sleeping node is not woken up.
 
 - **Routes and neighbors:** GetPriorityRoute (0x92) and GetRoutingInfo (0x80) are read for every node at the connect, for a node added during the connection, and on demand through `ZWaveNode.ReadLinkDiagnosticsAsync`. Without transmit reports, the route is also read again after a command that needed more than one attempt or failed, once per node at a time. The reads use the lowest priority on the serial line and a 1 s timeout; a function that times out, is refused or answers something invalid is skipped for the rest of the connection and logged once at Information.
-- **Transmit reports:** when the controller lists SerialApiSetup (0x0B) and its SetTxStatusReport subcommand, the connect enables them, and each SendData callback then carries the route actually used, the signal strength of the acknowledgment, the speed and the failed hop. A controller that lacks, refuses or ignores it (1 s) is logged once and connects normally, with routes, neighbors and counts only.
+- **Transmit reports:** when `StopNetworkManagementOnConnect` is on and the controller lists SerialApiSetup (0x0B) and its SetTxStatusReport subcommand, the connect enables them, and each SendData callback then carries the route actually used, the signal strength of the acknowledgment, the speed and the failed hop. A controller that lacks, refuses or ignores it (1 s) is logged once and connects normally, with routes, neighbors and counts only. Without `StopNetworkManagementOnConnect`, nothing that changes what the controller does is sent, so transmit reports are not enabled either.
 - **Counts:** `TransmitCount`, `TransmitFailureCount`, `CommandFailureCount`, `ResponseTimeoutCount`, `ReceivedCount` and `ReceiveErrorCount` count per attempt and per connection and are not saved in the node cache, so a command acknowledged on the third attempt is one transmit and two failures. A failure is a `NoAck`, `Fail`, `NoRoute` or `NotIdle` attempt, except the `NoAck` of a sleeping node that was asleep. A response timeout is a Get that was acknowledged and got no report. A received command that is malformed counts as a receive error.
 - **Signal strength:** `SignalStrength` averages the RSSI of the acknowledgments (old value times 0.75 plus the new one times 0.25). It is null when unknown (RSSI 127). `ZWaveRssi.Dbm` is null for 126 (receiver saturated) and 125 (no signal detected), which are never given as dBm.
 - **Route:** `ZWaveRoute` has the `Kind`, the `Repeaters`, the `Speed` and, after a failed transmission, the `FailedHop`. A controller of the 500 series such as the Aeotec Z-Stick Gen5 (SDK 6.5x) lists 0x80 and 0x92 but not 0x0B, so it gives routes, neighbors and counts but no signal strength, and its route is the stored last working route, not the route of each transmission.
-- **Staleness:** nothing is read on a timer, so the route and the neighbors can be old; `RouteReadTime` says when they were read.
+- **Staleness:** nothing is read on a timer, so the route and the neighbors can be old; `LastReadTime` says when one of them was last read.
 
 `ZWaveController.LinkStatisticsChanged` is raised on the dispatch loop when a node's statistics changed, at most once while an earlier raise is pending for that node.
 
@@ -542,7 +542,7 @@ The library uses these Serial API functions:
 | ApplicationUpdate, RequestNodeInfo | 0x49, 0x60 | Node information frames |
 | AddNodeToNetwork, RemoveNodeFromNetwork | 0x4A, 0x4B | Adding and removing |
 | AssignSucReturnRoute, DeleteSucReturnRoute | 0x51, 0x55 | Route of an added node to the controller |
-| SerialApiSetup | 0x0B | Transmit reports, with `ReadLinkDiagnostics` |
+| SerialApiSetup | 0x0B | Transmit reports, with `ReadLinkDiagnostics` and `StopNetworkManagementOnConnect` |
 | GetRoutingInfo, GetPriorityRoute | 0x80, 0x92 | Neighbors and route, with `ReadLinkDiagnostics` |
 | RemoveFailedNode, IsFailedNode | 0x61, 0x62 | Removing a failed node |
 

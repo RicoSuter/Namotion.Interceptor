@@ -12,7 +12,7 @@ internal sealed class NodeLinkState(Action onChanged)
 {
     private const int NoTransmitStatus = -1;
     private const int NoSignalStrength = int.MinValue;
-    private const long NoRouteReadTime = -1;
+    private const long NoReadTime = -1;
 
     private long _transmitCount;
     private long _transmitFailureCount;
@@ -24,7 +24,7 @@ internal sealed class NodeLinkState(Action onChanged)
     private int _signalStrength = NoSignalStrength;
     private ZWaveRoute? _route;
     private byte[]? _neighbors;
-    private long _routeReadUtcTicks = NoRouteReadTime;
+    private long _lastReadUtcTicks = NoReadTime;
 
     /// <summary>
     /// Gets the current statistics. Read while the dispatch loop changes them, the values may come from consecutive changes.
@@ -36,7 +36,7 @@ internal sealed class NodeLinkState(Action onChanged)
             var lastTransmitStatus = Volatile.Read(ref _lastTransmitStatus);
             var signalStrength = Volatile.Read(ref _signalStrength);
             var neighbors = Volatile.Read(ref _neighbors);
-            var routeReadUtcTicks = Volatile.Read(ref _routeReadUtcTicks);
+            var lastReadUtcTicks = Volatile.Read(ref _lastReadUtcTicks);
             return new ZWaveLinkStatistics(
                 Volatile.Read(ref _transmitCount),
                 Volatile.Read(ref _transmitFailureCount),
@@ -48,7 +48,7 @@ internal sealed class NodeLinkState(Action onChanged)
                 signalStrength == NoSignalStrength ? null : new ZWaveRssi((sbyte)signalStrength),
                 Volatile.Read(ref _route),
                 neighbors is null ? null : ImmutableCollectionsMarshal.AsImmutableArray(neighbors),
-                routeReadUtcTicks == NoRouteReadTime ? null : new DateTimeOffset(routeReadUtcTicks, TimeSpan.Zero));
+                lastReadUtcTicks == NoReadTime ? null : new DateTimeOffset(lastReadUtcTicks, TimeSpan.Zero));
         }
     }
 
@@ -115,14 +115,15 @@ internal sealed class NodeLinkState(Action onChanged)
     public void OnRouteRead(ZWaveRoute? route, DateTimeOffset time)
     {
         Volatile.Write(ref _route, route);
-        Volatile.Write(ref _routeReadUtcTicks, time.UtcTicks);
+        Volatile.Write(ref _lastReadUtcTicks, time.UtcTicks);
         onChanged();
     }
 
-    /// <summary>Sets the neighbors read from the controller.</summary>
-    public void OnNeighborsRead(ImmutableArray<byte> neighbors)
+    /// <summary>Sets the neighbors read from the controller and the time of the read.</summary>
+    public void OnNeighborsRead(ImmutableArray<byte> neighbors, DateTimeOffset time)
     {
         Volatile.Write(ref _neighbors, ImmutableCollectionsMarshal.AsArray(neighbors));
+        Volatile.Write(ref _lastReadUtcTicks, time.UtcTicks);
         onChanged();
     }
 

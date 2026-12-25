@@ -123,6 +123,7 @@ internal static class ControllerStartup
         var serialApiCapabilities = StartupResponses.ParseSerialApiCapabilities(await RequestAsync(FunctionId.GetSerialApiCapabilities).ConfigureAwait(false));
         var isStopConfirmed = options.StopNetworkManagementOnConnect && await TryStopAsync(driver, serialApiCapabilities, options, logger, cancellationToken).ConfigureAwait(false);
         var hasTransmitReports = options.ReadLinkDiagnostics
+            && options.StopNetworkManagementOnConnect
             && serialApiCapabilities.Supports(FunctionId.SerialApiSetup)
             && await TransmitReportSetup.TryEnableAsync(driver, serialApiCapabilities, logger, cancellationToken).ConfigureAwait(false);
         var nodeIds = StartupResponses.ParseNodeIds(await RequestAsync(FunctionId.GetSerialApiInitData).ConfigureAwait(false));

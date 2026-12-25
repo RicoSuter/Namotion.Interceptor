@@ -12650,15 +12650,15 @@ namespace Namotion.ZWave.Diagnostics
 {
     public readonly struct ZWaveLinkStatistics : System.IEquatable<Namotion.ZWave.Diagnostics.ZWaveLinkStatistics>
     {
-        public ZWaveLinkStatistics(long TransmitCount, long TransmitFailureCount, long CommandFailureCount, long ResponseTimeoutCount, long ReceivedCount, long ReceiveErrorCount, Namotion.ZWave.ZWaveTransmitStatus? LastTransmitStatus, Namotion.ZWave.Diagnostics.ZWaveRssi? SignalStrength, Namotion.ZWave.Diagnostics.ZWaveRoute? Route, System.Collections.Immutable.ImmutableArray<byte>? Neighbors, System.DateTimeOffset? RouteReadTime) { }
+        public ZWaveLinkStatistics(long TransmitCount, long TransmitFailureCount, long CommandFailureCount, long ResponseTimeoutCount, long ReceivedCount, long ReceiveErrorCount, Namotion.ZWave.ZWaveTransmitStatus? LastTransmitStatus, Namotion.ZWave.Diagnostics.ZWaveRssi? SignalStrength, Namotion.ZWave.Diagnostics.ZWaveRoute? Route, System.Collections.Immutable.ImmutableArray<byte>? Neighbors, System.DateTimeOffset? LastReadTime) { }
         public long CommandFailureCount { get; init; }
+        public System.DateTimeOffset? LastReadTime { get; init; }
         public Namotion.ZWave.ZWaveTransmitStatus? LastTransmitStatus { get; init; }
         public System.Collections.Immutable.ImmutableArray<byte>? Neighbors { get; init; }
         public long ReceiveErrorCount { get; init; }
         public long ReceivedCount { get; init; }
         public long ResponseTimeoutCount { get; init; }
         public Namotion.ZWave.Diagnostics.ZWaveRoute? Route { get; init; }
-        public System.DateTimeOffset? RouteReadTime { get; init; }
         public Namotion.ZWave.Diagnostics.ZWaveRssi? SignalStrength { get; init; }
         public long TransmitCount { get; init; }
         public long TransmitFailureCount { get; init; }

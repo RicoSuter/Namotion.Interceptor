@@ -148,9 +148,12 @@ internal sealed class SimulatedController : IZWaveTransport
     public Task<ZWaveController> ConnectAsync(ZWaveControllerOptions? options = null, ILoggerFactory? loggerFactory = null) =>
         ZWaveController.ConnectAsync(this, (options ?? new ZWaveControllerOptions()) with { TimeProvider = Time }, loggerFactory);
 
-    /// <summary>Connects like <see cref="ConnectAsync"/> with <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> on.</summary>
+    /// <summary>
+    /// Connects like <see cref="ConnectAsync"/> with <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> on, and with
+    /// <see cref="ZWaveControllerOptions.StopNetworkManagementOnConnect"/>, without which transmit reports are not enabled.
+    /// </summary>
     public Task<ZWaveController> ConnectWithLinkDiagnosticsAsync(ZWaveControllerOptions? options = null, ILoggerFactory? loggerFactory = null) =>
-        ConnectAsync((options ?? new ZWaveControllerOptions()) with { ReadLinkDiagnostics = true }, loggerFactory);
+        ConnectAsync((options ?? new ZWaveControllerOptions()) with { ReadLinkDiagnostics = true, StopNetworkManagementOnConnect = true }, loggerFactory);
 
     /// <summary>
     /// Replaces the node list the controller has in its memory by its own node and the given ones. Neither a device nor a

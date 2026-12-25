@@ -213,8 +213,9 @@ internal sealed class LinkDiagnosticsReader
             return;
         }
 
+        var time = _network.Options.TimeProvider.GetUtcNow();
         var link = node.Link!;
-        await _network.InvokeAsync(() => link.OnNeighborsRead(neighbors)).ConfigureAwait(false);
+        await _network.InvokeAsync(() => link.OnNeighborsRead(neighbors, time)).ConfigureAwait(false);
     }
 
     // Returns null, and disables the function, when the controller did not answer in time or refused the request.

@@ -187,12 +187,12 @@ public class NodeLinkStateTests
 
         // Act
         link.OnRouteRead(route, time);
-        link.OnNeighborsRead([2, 3, 9]);
+        link.OnNeighborsRead([2, 3, 9], time.AddSeconds(1));
 
         // Assert
         var statistics = link.Snapshot;
         Assert.Same(route, statistics.Route);
-        Assert.Equal(time, statistics.RouteReadTime);
+        Assert.Equal(time.AddSeconds(1), statistics.LastReadTime);
         Assert.Equal<byte>([2, 3, 9], statistics.Neighbors!.Value);
         Assert.Equal(2, changes);
     }
@@ -210,7 +210,7 @@ public class NodeLinkStateTests
 
         // Assert
         Assert.Null(link.Snapshot.Route);
-        Assert.Equal(time, link.Snapshot.RouteReadTime);
+        Assert.Equal(time, link.Snapshot.LastReadTime);
     }
 
     [Fact]

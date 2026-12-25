@@ -162,7 +162,7 @@ public class TransmitReportSetupTests
 
     private static Task<ZWaveController> ConnectAsync(FakeZWaveStick stick, bool readLinkDiagnostics, RecordingLogger? logger = null, TimeProvider? time = null)
     {
-        var options = new ZWaveControllerOptions { ReadLinkDiagnostics = readLinkDiagnostics, TimeProvider = time ?? new FakeTimeProvider() };
+        var options = new ZWaveControllerOptions { ReadLinkDiagnostics = readLinkDiagnostics, StopNetworkManagementOnConnect = true, TimeProvider = time ?? new FakeTimeProvider() };
         return ZWaveController.ConnectAsync(stick, options, new RecordingLoggerFactory(logger ?? new RecordingLogger()));
     }
 

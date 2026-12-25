@@ -44,6 +44,9 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     // when it reads them again.
     private ZWaveLinkDiagnostics? _link;
 
+    // The node whose statistics _link took last, so that its counts after the last handled event reach the totals.
+    private ZWaveNode? _linkNode;
+
     internal ZWaveDevice(ZWaveHub hub, byte nodeId)
     {
         _hub = hub;
@@ -442,7 +445,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     internal void Bind(ZWaveNode node)
     {
         _lastSceneSequenceNumber = null;
-        BindLink(node.LinkStatistics);
+        BindLink(node);
         if (node.InterviewOutcome == ZWaveInterviewOutcome.Complete)
         {
             Complete(node);
@@ -492,12 +495,19 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     }
 
     // The statistics are null exactly when the connection does not read link diagnostics. They change at each connect, so
-    // that an observer that always throws would otherwise end one attempt per change.
-    private void BindLink(ZWaveLinkStatistics? statistics)
+    // that an observer that always throws would otherwise end one attempt per change. The previous node's snapshot stays
+    // readable after its controller was disposed.
+    private void BindLink(ZWaveNode node)
     {
-        if (statistics is { } current)
+        if (node.LinkStatistics is { } current)
         {
             var link = _link ??= new ZWaveLinkDiagnostics(_hub);
+            if (_linkNode is { } previous && !ReferenceEquals(previous, node) && previous.LinkStatistics is { } final)
+            {
+                _hub.TryRun(() => link.Apply(final));
+            }
+
+            _linkNode = node;
             _hub.TryRun(() => link.Bind(current));
             _hub.TryRun(() => Link = link);
         }

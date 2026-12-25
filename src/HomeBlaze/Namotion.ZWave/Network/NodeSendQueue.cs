@@ -45,6 +45,9 @@ internal sealed class NodeSendQueue
     // commands queued together get one read after the last of them, before its task completes.
     private int _isRouteReadWanted;
 
+    // The acknowledged result of the pump's last attempt; the pump awaits the work item that reads it before its next attempt.
+    private SendDataResult _acknowledged;
+
     public NodeSendQueue(ZWaveNetwork network, ZWaveNode node)
     {
         _network = network;
@@ -336,7 +339,7 @@ internal sealed class NodeSendQueue
     {
         try
         {
-            await SendWithRetriesAsync(request).ConfigureAwait(false);
+            await SendWithRetriesAsync(request, isPumped).ConfigureAwait(false);
             var report = request.Waiter is { } waiter && !request.IsCompleted
                 ? await WaitForReportAsync(request, waiter).ConfigureAwait(false)
                 : null;
@@ -435,7 +438,7 @@ internal sealed class NodeSendQueue
     }
 
     // Returns once the node acknowledged the command, or when the caller canceled before the next attempt.
-    private async Task SendWithRetriesAsync(PendingRequest request)
+    private async Task SendWithRetriesAsync(PendingRequest request, bool isPumped)
     {
         var attempt = 0;
         var notAccepted = 0;
@@ -463,16 +466,19 @@ internal sealed class NodeSendQueue
             }
             else if (result.TransmitStatus == ZWaveTransmitStatus.Ok)
             {
-                // Awaited, so that the next request of this node sees the new status. Without link diagnostics the closure
-                // captures only this; the copy scopes the capturing closure to the branch that counts.
+                // Awaited, so that the next request of this node sees the new status.
                 if (!_network.Options.ReadLinkDiagnostics)
                 {
                     await UpdateStatusAsync(() => _network.OnTransmitted(_node)).ConfigureAwait(false);
                 }
+                else if (isPumped)
+                {
+                    _acknowledged = result;
+                    await UpdateStatusAsync(() => _network.OnTransmitted(_node, _acknowledged)).ConfigureAwait(false);
+                }
                 else
                 {
-                    var acknowledged = result;
-                    await UpdateStatusAsync(() => _network.OnTransmitted(_node, acknowledged)).ConfigureAwait(false);
+                    await ApplyPingAcknowledgedAsync(result).ConfigureAwait(false);
                 }
 
                 return;
@@ -483,6 +489,10 @@ internal sealed class NodeSendQueue
             }
         }
     }
+
+    // A ping runs beside the pump, so its result is captured instead of kept in the pump's field; a method of its own, so
+    // that the closure is allocated only for a ping.
+    private Task ApplyPingAcknowledgedAsync(SendDataResult result) => UpdateStatusAsync(() => _network.OnTransmitted(_node, result));
 
     // Waits while the node is asleep, bounded by the caller's token and the network's lifetime.
     private async Task WaitForWakeUpAsync(PendingRequest request)
@@ -501,11 +511,11 @@ internal sealed class NodeSendQueue
     }
 
     // Applies a failed attempt in one work item: a NoAck changes the node's status when it may mean that the node was
-    // asleep, or on the last attempt, and the attempt is counted, on the last one also the command failure. Returns false
-    // when a node that can sleep did not acknowledge because it was asleep: it is asleep now, or it woke up since the
-    // attempt started. The request is then written again once it is awake, and the attempt counts nowhere. A node that
-    // only sent plain frames since stays awake and the attempt counts, so that a node that keeps sending frames without
-    // acknowledging still exhausts its attempts.
+    // asleep, or on the last attempt, and the attempt is counted, on the last one also the command failure. A NoAck of a
+    // node that can sleep and was asleep (it is asleep now, or it woke up since the attempt started) counts nowhere, also
+    // for a ping. Returns false when such a request waits for the wake-up: it is then written again once the node is
+    // awake. A node that only sent plain frames since stays awake and the attempt counts, so that a node that keeps
+    // sending frames without acknowledging still exhausts its attempts.
     private async Task<bool> ApplyTransmitFailureAsync(SendDataResult result, int attempt, NodeState before, PendingRequest request)
     {
         var isNoAck = result.TransmitStatus == ZWaveTransmitStatus.NoAck;
@@ -520,8 +530,9 @@ internal sealed class NodeSendQueue
         var wasAsleep = false;
         await UpdateStatusAsync(() =>
         {
-            wasAsleep = appliesNoAck && _network.OnNotAcknowledged(_node, before) && mayMissWhileAsleep;
-            if (!wasAsleep)
+            var missedWhileAsleep = appliesNoAck && _network.OnNotAcknowledged(_node, before);
+            wasAsleep = missedWhileAsleep && mayMissWhileAsleep;
+            if (!missedWhileAsleep)
             {
                 ZWaveNetwork.OnTransmitFailed(_node, result, isCommandFailure: isLastAttempt);
                 MarkRouteReadWanted();

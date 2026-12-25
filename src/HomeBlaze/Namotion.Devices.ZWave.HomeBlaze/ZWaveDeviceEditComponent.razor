@@ -91,7 +91,7 @@
                     <MudText Typo="Typo.body2" Class="mt-1">Speed: @(link.RouteSpeed ?? "-"), failed hop: @(link.FailedHop ?? "-")</MudText>
                     <MudText Typo="Typo.body2" Class="mt-1">Neighbors: @(link.Neighbors ?? "-")</MudText>
                     <MudText Typo="Typo.body2" Class="mt-1">Signal strength: @(link.SignalStrengthText ?? "-")</MudText>
-                    <MudText Typo="Typo.body2" Class="mt-1">Read: @(link.RouteReadTime?.LocalDateTime.ToString("g", CultureInfo.CurrentCulture) ?? "-")</MudText>
+                    <MudText Typo="Typo.body2" Class="mt-1">Read: @(link.LastReadTime?.LocalDateTime.ToString("g", CultureInfo.CurrentCulture) ?? "-")</MudText>
 
                     <MudText Typo="Typo.subtitle2" Class="mt-3">Counts since HomeBlaze started</MudText>
                     <MudText Typo="Typo.body2">Transmitted: @FormatCount(link.TransmitCount), failed: @FormatCount(link.TransmitFailureCount)</MudText>
