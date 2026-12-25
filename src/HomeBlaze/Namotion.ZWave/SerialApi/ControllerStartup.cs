@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.ZWave.Diagnostics;
 using Namotion.ZWave.Network;
 using Namotion.ZWave.Transport;
 
@@ -9,6 +10,7 @@ namespace Namotion.ZWave.SerialApi;
 /// <summary>
 /// What the controller reports about itself and its network at the connect, from its memory. <paramref name="IsStopConfirmed"/>
 /// says whether it acknowledged the STOP of adding and of removing that were sent before its node list was read.
+/// <paramref name="HasTransmitReports"/> says whether the controller enabled the transmit report of SendData.
 /// </summary>
 internal sealed record ControllerInfo(
     string LibraryVersion,
@@ -18,7 +20,8 @@ internal sealed record ControllerInfo(
     SerialApiCapabilities SerialApiCapabilities,
     byte[] NodeIds,
     ZWaveControllerCapabilities Capabilities,
-    bool IsStopConfirmed);
+    bool IsStopConfirmed,
+    bool HasTransmitReports);
 
 /// <summary>The steps of a connect.</summary>
 internal static class ControllerStartup
@@ -116,9 +119,12 @@ internal static class ControllerStartup
         var id = StartupResponses.ParseControllerId(await RequestAsync(FunctionId.GetControllerId).ConfigureAwait(false));
         var serialApiCapabilities = StartupResponses.ParseSerialApiCapabilities(await RequestAsync(FunctionId.GetSerialApiCapabilities).ConfigureAwait(false));
         var isStopConfirmed = options.StopNetworkManagementOnConnect && await TryStopAsync(driver, serialApiCapabilities, options, logger, cancellationToken).ConfigureAwait(false);
+        var hasTransmitReports = options.ReadLinkDiagnostics
+            && serialApiCapabilities.Supports(FunctionId.SerialApiSetup)
+            && await TransmitReportSetup.TryEnableAsync(driver, serialApiCapabilities, logger, cancellationToken).ConfigureAwait(false);
         var nodeIds = StartupResponses.ParseNodeIds(await RequestAsync(FunctionId.GetSerialApiInitData).ConfigureAwait(false));
         var capabilities = StartupResponses.ParseControllerCapabilities(await RequestAsync(FunctionId.GetControllerCapabilities).ConfigureAwait(false));
-        return new ControllerInfo(version.LibraryVersion, version.LibraryType, id.HomeId, id.OwnNodeId, serialApiCapabilities, nodeIds, capabilities, isStopConfirmed);
+        return new ControllerInfo(version.LibraryVersion, version.LibraryType, id.HomeId, id.OwnNodeId, serialApiCapabilities, nodeIds, capabilities, isStopConfirmed, hasTransmitReports);
 
         async Task<byte[]> RequestAsync(byte function) =>
             (await driver.SendRequestAsync(function, default, cancellationToken).ConfigureAwait(false)).Payload;

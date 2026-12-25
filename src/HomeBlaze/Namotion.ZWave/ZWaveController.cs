@@ -28,8 +28,12 @@ public sealed class ZWaveController : IAsyncDisposable
         HomeId = info.HomeId;
         OwnNodeId = info.OwnNodeId;
         Capabilities = info.Capabilities;
+        HasTransmitReports = info.HasTransmitReports;
         _network = new ZWaveNetwork(this, driver, options, logger, info);
     }
+
+    /// <summary>Whether the controller enabled the transmit report of SendData at the connect.</summary>
+    internal bool HasTransmitReports { get; }
 
     /// <summary>The version of the Z-Wave protocol library, such as "Z-Wave 4.05".</summary>
     public string LibraryVersion { get; }

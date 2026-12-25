@@ -12845,6 +12845,7 @@ namespace Namotion.ZWave
         public int MaximumSendAttempts { get; init; }
         public Namotion.ZWave.NodeCache.IZWaveNodeCache? NodeCache { get; init; }
         public System.TimeSpan NodeCacheSaveTimeout { get; init; }
+        public bool ReadLinkDiagnostics { get; init; }
         public System.TimeSpan ReportTimeout { get; init; }
         public System.TimeSpan ResponseTimeout { get; init; }
         public System.TimeSpan SendDataAbortTimeout { get; init; }
