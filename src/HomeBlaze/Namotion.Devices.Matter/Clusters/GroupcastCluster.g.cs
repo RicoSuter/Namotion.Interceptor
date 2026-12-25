@@ -116,8 +116,11 @@ public partial class GroupcastCluster : MatterCluster, IObservable<GroupcastGrou
         => InvokeAsync(Definition.Commands.ConfigureAuxiliaryAcl, Definition.CommandNames.ConfigureAuxiliaryAcl, new Definition.ConfigureAuxiliaryAclRequest { GroupId = ToUInt16(groupId, nameof(groupId)), UseAuxiliaryAcl = useAuxiliaryAcl }, cancellationToken);
 
     /// <summary>Invokes the GroupcastTesting command (0x0005).</summary>
-    public Task GroupcastTestingAsync(Definition.GroupcastTestingEnum testOperation, TimeSpan? durationSeconds, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.GroupcastTesting, Definition.CommandNames.GroupcastTesting, new Definition.GroupcastTestingRequest { TestOperation = testOperation, DurationSeconds = durationSeconds }, cancellationToken);
+    public Task GroupcastTestingAsync(Definition.GroupcastTestingEnum testOperation, TimeSpan? duration, CancellationToken cancellationToken = default)
+    {
+        _ = duration is { } durationValue ? MatterTime.ToSeconds(durationValue, 0, ushort.MaxValue, nameof(duration)) : 0;
+        return InvokeAsync(Definition.Commands.GroupcastTesting, Definition.CommandNames.GroupcastTesting, new Definition.GroupcastTestingRequest { TestOperation = testOperation, DurationSeconds = duration }, cancellationToken);
+    }
 }
 
 /// <summary>The GroupcastTesting event (0x0000) of the Groupcast cluster.</summary>

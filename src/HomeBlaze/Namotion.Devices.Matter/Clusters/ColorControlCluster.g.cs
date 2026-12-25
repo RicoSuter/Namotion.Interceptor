@@ -483,7 +483,10 @@ public partial class ColorControlCluster : MatterCluster
     /// <summary>Invokes the ColorLoopSet command (0x0044).</summary>
     [Operation(Title = "Color loop set")]
     public Task ColorLoopSetAsync(Definition.UpdateFlagsBitmap updateFlags, Definition.ColorLoopActionEnum action, Definition.ColorLoopDirectionEnum direction, TimeSpan time, int startHue, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ColorLoopSet, Definition.CommandNames.ColorLoopSet, new Definition.ColorLoopSetRequest { UpdateFlags = updateFlags, Action = action, Direction = direction, Time = time, StartHue = ToUInt16(startHue, nameof(startHue)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
+    {
+        _ = MatterTime.ToSeconds(time, 0, ushort.MaxValue, nameof(time));
+        return InvokeAsync(Definition.Commands.ColorLoopSet, Definition.CommandNames.ColorLoopSet, new Definition.ColorLoopSetRequest { UpdateFlags = updateFlags, Action = action, Direction = direction, Time = time, StartHue = ToUInt16(startHue, nameof(startHue)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
+    }
 
     /// <summary>Invokes the StopMoveStep command (0x0047).</summary>
     [Operation(Title = "Stop move step")]

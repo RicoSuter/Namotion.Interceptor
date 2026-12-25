@@ -127,12 +127,12 @@ public partial class CameraAvSettingsUserLevelManagementCluster : MatterCluster
         => InvokeAsync(Definition.Commands.MptzMoveToPreset, Definition.CommandNames.MptzMoveToPreset, new Definition.MptzMoveToPresetRequest { PresetId = ToUInt8(presetId, nameof(presetId)) }, cancellationToken);
 
     /// <summary>Invokes the MptzSavePreset command (0x0003).</summary>
-    [Operation(Title = "Mptz save preset")]
+    [Operation(Title = "Mptz save preset", RequiresConfirmation = true)]
     public Task MptzSavePresetAsync(int? presetId, string name, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.MptzSavePreset, Definition.CommandNames.MptzSavePreset, new Definition.MptzSavePresetRequest { PresetId = ToUInt8(presetId, nameof(presetId)), Name = name }, cancellationToken);
 
     /// <summary>Invokes the MptzRemovePreset command (0x0004).</summary>
-    [Operation(Title = "Mptz remove preset")]
+    [Operation(Title = "Mptz remove preset", RequiresConfirmation = true)]
     public Task MptzRemovePresetAsync(int presetId, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.MptzRemovePreset, Definition.CommandNames.MptzRemovePreset, new Definition.MptzRemovePresetRequest { PresetId = ToUInt8(presetId, nameof(presetId)) }, cancellationToken);
 

@@ -77,9 +77,13 @@ public partial class ChannelCluster : MatterCluster
         => InvokeAsync(Definition.Commands.SkipChannel, Definition.CommandNames.SkipChannel, new Definition.SkipChannelRequest { Count = ToInt16(count, nameof(count)) }, cancellationToken);
 
     /// <summary>Invokes the GetProgramGuide command (0x0004).</summary>
-    /// <remarks>A null <paramref name="recordingFlag"/> leaves the field out; the overload that takes the request sends a null.</remarks>
+    /// <remarks>A null <paramref name="recordingFlag"/> leaves the field out; the overload that takes the request sets each field absent or null explicitly.</remarks>
     public async Task<Definition.ProgramGuideResponse> GetProgramGuideAsync(DateTimeOffset startTime, DateTimeOffset endTime, Definition.RecordingFlagBitmap? recordingFlag, CancellationToken cancellationToken = default)
-        => Definition.ProgramGuideResponse.Read(await InvokeAsync(Definition.Commands.GetProgramGuide, Definition.CommandNames.GetProgramGuide, new Definition.GetProgramGuideRequest { StartTime = startTime, EndTime = endTime, RecordingFlag = recordingFlag is null ? Optional<Definition.RecordingFlagBitmap?>.Absent : recordingFlag }, cancellationToken));
+    {
+        _ = MatterTime.ToEpochSeconds(startTime, nameof(startTime));
+        _ = MatterTime.ToEpochSeconds(endTime, nameof(endTime));
+        return Definition.ProgramGuideResponse.Read(await InvokeAsync(Definition.Commands.GetProgramGuide, Definition.CommandNames.GetProgramGuide, new Definition.GetProgramGuideRequest { StartTime = startTime, EndTime = endTime, RecordingFlag = recordingFlag is null ? Optional<Definition.RecordingFlagBitmap?>.Absent : recordingFlag }, cancellationToken));
+    }
 
     /// <summary>Invokes the GetProgramGuide command (0x0004).</summary>
     public async Task<Definition.ProgramGuideResponse> GetProgramGuideAsync(Definition.GetProgramGuideRequest request, CancellationToken cancellationToken = default)

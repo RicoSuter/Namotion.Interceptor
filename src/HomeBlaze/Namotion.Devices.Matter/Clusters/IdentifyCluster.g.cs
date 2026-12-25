@@ -58,7 +58,10 @@ public partial class IdentifyCluster : MatterCluster
     /// <summary>Invokes the Identify command (0x0000).</summary>
     [Operation(Title = "Identify")]
     public Task IdentifyAsync(TimeSpan identifyTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Identify, Definition.CommandNames.Identify, new Definition.IdentifyRequest { IdentifyTime = identifyTime }, cancellationToken);
+    {
+        _ = MatterTime.ToSeconds(identifyTime, 0, ushort.MaxValue, nameof(identifyTime));
+        return InvokeAsync(Definition.Commands.Identify, Definition.CommandNames.Identify, new Definition.IdentifyRequest { IdentifyTime = identifyTime }, cancellationToken);
+    }
 
     /// <summary>Invokes the TriggerEffect command (0x0040).</summary>
     [Operation(Title = "Trigger effect")]

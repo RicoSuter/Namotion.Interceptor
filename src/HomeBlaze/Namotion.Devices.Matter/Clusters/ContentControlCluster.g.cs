@@ -159,12 +159,18 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
     /// <summary>Invokes the AddBonusTime command (0x0005).</summary>
     [Operation(Title = "Add bonus time", RequiresConfirmation = true)]
     public Task AddBonusTimeAsync(string? pinCode, TimeSpan bonusTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddBonusTime, Definition.CommandNames.AddBonusTime, new Definition.AddBonusTimeRequest { PinCode = pinCode, BonusTime = bonusTime }, cancellationToken);
+    {
+        _ = MatterTime.ToSeconds(bonusTime, 0, uint.MaxValue, nameof(bonusTime));
+        return InvokeAsync(Definition.Commands.AddBonusTime, Definition.CommandNames.AddBonusTime, new Definition.AddBonusTimeRequest { PinCode = pinCode, BonusTime = bonusTime }, cancellationToken);
+    }
 
     /// <summary>Invokes the SetScreenDailyTime command (0x0006).</summary>
     [Operation(Title = "Set screen daily time", RequiresConfirmation = true)]
     public Task SetScreenDailyTimeAsync(TimeSpan screenTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetScreenDailyTime, Definition.CommandNames.SetScreenDailyTime, new Definition.SetScreenDailyTimeRequest { ScreenTime = screenTime }, cancellationToken);
+    {
+        _ = MatterTime.ToSeconds(screenTime, 0, uint.MaxValue, nameof(screenTime));
+        return InvokeAsync(Definition.Commands.SetScreenDailyTime, Definition.CommandNames.SetScreenDailyTime, new Definition.SetScreenDailyTimeRequest { ScreenTime = screenTime }, cancellationToken);
+    }
 
     /// <summary>Invokes the BlockUnratedContent command (0x0007).</summary>
     [Operation(Title = "Block unrated content")]

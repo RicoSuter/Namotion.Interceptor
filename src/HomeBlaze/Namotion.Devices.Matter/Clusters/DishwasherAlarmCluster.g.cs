@@ -85,7 +85,7 @@ public partial class DishwasherAlarmCluster : MatterCluster, IObservable<Dishwas
     };
 
     /// <summary>Invokes the Reset command (0x0000).</summary>
-    [Operation(Title = "Reset")]
+    [Operation(Title = "Reset", RequiresConfirmation = true)]
     public Task ResetAsync(Definition.AlarmBitmap alarms, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms }, cancellationToken);
 

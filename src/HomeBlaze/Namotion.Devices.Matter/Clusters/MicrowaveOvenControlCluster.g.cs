@@ -107,10 +107,16 @@ public partial class MicrowaveOvenControlCluster : MatterCluster
     /// <summary>Invokes the SetCookingParameters command (0x0000).</summary>
     [Operation(Title = "Set cooking parameters", RequiresConfirmation = true)]
     public Task SetCookingParametersAsync(int? cookMode, TimeSpan? cookTime, int? powerSetting, int? wattSettingIndex, bool? startAfterSetting, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetCookingParameters, Definition.CommandNames.SetCookingParameters, new Definition.SetCookingParametersRequest { CookMode = ToUInt8(cookMode, nameof(cookMode)), CookTime = cookTime, PowerSetting = ToUInt8(powerSetting, nameof(powerSetting)), WattSettingIndex = ToUInt8(wattSettingIndex, nameof(wattSettingIndex)), StartAfterSetting = startAfterSetting }, cancellationToken);
+    {
+        _ = cookTime is { } cookTimeValue ? MatterTime.ToSeconds(cookTimeValue, 0, uint.MaxValue, nameof(cookTime)) : 0;
+        return InvokeAsync(Definition.Commands.SetCookingParameters, Definition.CommandNames.SetCookingParameters, new Definition.SetCookingParametersRequest { CookMode = ToUInt8(cookMode, nameof(cookMode)), CookTime = cookTime, PowerSetting = ToUInt8(powerSetting, nameof(powerSetting)), WattSettingIndex = ToUInt8(wattSettingIndex, nameof(wattSettingIndex)), StartAfterSetting = startAfterSetting }, cancellationToken);
+    }
 
     /// <summary>Invokes the AddMoreTime command (0x0001).</summary>
     [Operation(Title = "Add more time", RequiresConfirmation = true)]
     public Task AddMoreTimeAsync(TimeSpan timeToAdd, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddMoreTime, Definition.CommandNames.AddMoreTime, new Definition.AddMoreTimeRequest { TimeToAdd = timeToAdd }, cancellationToken);
+    {
+        _ = MatterTime.ToSeconds(timeToAdd, 0, uint.MaxValue, nameof(timeToAdd));
+        return InvokeAsync(Definition.Commands.AddMoreTime, Definition.CommandNames.AddMoreTime, new Definition.AddMoreTimeRequest { TimeToAdd = timeToAdd }, cancellationToken);
+    }
 }

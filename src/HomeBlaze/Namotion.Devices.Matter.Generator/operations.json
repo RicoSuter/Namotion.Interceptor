@@ -54,7 +54,8 @@
   // something hazardous: their [Operation] requires confirmation, so a person confirms them and agents cannot call them.
   // Every timed command requires confirmation without an entry here, such as unlocking a door or moving a closure (a
   // door, gate, garage door or window). Window coverings stay unconfirmed, like the roller shutters of HomeBlaze. The
-  // actions of the Actions cluster are defined by a bridge, opaque, and can open things.
+  // actions of the Actions cluster are defined by a bridge, opaque, and can open things. Resetting an alarm clears it
+  // before a person saw it, and saving or removing a camera preset changes what a security camera watches.
   "confirmedCommands": [
     "Actions.DisableAction",
     "Actions.DisableActionWithDuration",
@@ -70,15 +71,20 @@
     "Actions.StopAction",
     "BooleanStateConfiguration.EnableDisableAlarm",
     "BooleanStateConfiguration.SuppressAlarm",
+    "CameraAvSettingsUserLevelManagement.MptzRemovePreset",
+    "CameraAvSettingsUserLevelManagement.MptzSavePreset",
     "ContentControl.AddBonusTime",
     "ContentControl.SetOnDemandRatingThreshold",
     "ContentControl.SetScheduledContentRatingThreshold",
     "ContentControl.SetScreenDailyTime",
     "ContentControl.UnblockUnratedContent",
     "DishwasherAlarm.ModifyEnabledAlarms",
+    "DishwasherAlarm.Reset",
     "MicrowaveOvenControl.AddMoreTime",
     "MicrowaveOvenControl.SetCookingParameters",
+    "RefrigeratorAlarm.Reset",
     "TemperatureAlarm.ModifyEnabledAlarms",
+    "TemperatureAlarm.Reset",
     "TemperatureAlarm.SetTemperatureAlarmThresholds",
     "ValveConfigurationAndControl.Open",
     "ZoneManagement.RemoveTrigger",
@@ -90,6 +96,15 @@
     "ContentControl.Enable",
     "DoorLock.LockDoor",
     "EnergyEvse.Disable"
+  ],
+  // Optional and nullable fields, as Cluster.Command.Field or a bare field name, whose null parameter is sent as null
+  // instead of leaving the field out, because the specification gives null a meaning of its own: for the stream IDs of a
+  // WebRTC offer, null requests automatic stream assignment, while an absent field requests no video or audio.
+  "nullSentAsNull": [
+    "WebRtcTransportProvider.ProvideOffer.AudioStreamId",
+    "WebRtcTransportProvider.ProvideOffer.VideoStreamId",
+    "WebRtcTransportProvider.SolicitOffer.AudioStreamId",
+    "WebRtcTransportProvider.SolicitOffer.VideoStreamId"
   ],
   // Bitmap fields whose operation parameter may be left empty, which sends no flags: the operation dialog offers one flag
   // at a time, and for these fields no flag is the usual value. A bare field name matches that field in every command,

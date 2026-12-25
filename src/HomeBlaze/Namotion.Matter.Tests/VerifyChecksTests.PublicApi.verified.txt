@@ -240,12 +240,12 @@ namespace Namotion.Matter.Values
         public static System.DateTime FromLocalEpochMicroseconds(long microseconds) { }
         public static System.DateTime FromLocalEpochSeconds(long seconds) { }
         public static System.DateTimeOffset FromPosixMilliseconds(long milliseconds) { }
-        public static long ToEpochMicroseconds(System.DateTimeOffset value) { }
-        public static long ToEpochSeconds(System.DateTimeOffset value) { }
-        public static long ToLocalEpochMicroseconds(System.DateTime value) { }
-        public static long ToLocalEpochSeconds(System.DateTime value) { }
-        public static long ToPosixMilliseconds(System.DateTimeOffset value) { }
-        public static long ToSeconds(System.TimeSpan value, long minSeconds, long maxSeconds) { }
+        public static long ToEpochMicroseconds(System.DateTimeOffset value, string? parameterName = null) { }
+        public static long ToEpochSeconds(System.DateTimeOffset value, string? parameterName = null) { }
+        public static long ToLocalEpochMicroseconds(System.DateTime value, string? parameterName = null) { }
+        public static long ToLocalEpochSeconds(System.DateTime value, string? parameterName = null) { }
+        public static long ToPosixMilliseconds(System.DateTimeOffset value, string? parameterName = null) { }
+        public static long ToSeconds(System.TimeSpan value, long minSeconds, long maxSeconds, string? parameterName = null) { }
     }
     public readonly struct MatterValue : System.IEquatable<Namotion.Matter.Values.MatterValue>
     {

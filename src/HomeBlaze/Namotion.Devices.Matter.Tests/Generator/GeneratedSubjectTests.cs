@@ -30,7 +30,8 @@ public class GeneratedSubjectTests
             .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
                 .Select(method => (Type: type, Method: method, Attribute: method.GetCustomAttribute<OperationAttribute>())))
             .Where(entry => entry.Attribute is not null)
-            .Select(entry => $"{entry.Type.Name}.{entry.Method.Name}: {entry.Attribute!.Title}{(entry.Attribute.RequiresConfirmation ? " [RequiresConfirmation]" : "")}")
+            .Select(entry => $"{entry.Type.Name}.{entry.Method.Name}: {entry.Attribute!.Title}, Purpose = {entry.Attribute.Purpose}" +
+                             $"{(entry.Attribute.RequiresConfirmation ? ", RequiresConfirmation" : "")}{(entry.Attribute.RequiresUserInterface ? ", RequiresUserInterface" : "")}")
             .Order(StringComparer.Ordinal);
 
         // Assert
@@ -51,6 +52,81 @@ public class GeneratedSubjectTests
         // Assert
         Assert.Contains(lockOperation, file, StringComparison.Ordinal);
         Assert.Contains(unlockOperation, file, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenTimedCommandIsNotExempt_ThenItsOperationStaysConfirmed()
+    {
+        // Arrange
+        var operations = new OperationLists();
+
+        // Act
+        var file = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations)["DoorLockCluster.g.cs"];
+
+        // Assert
+        Assert.Contains("[Operation(Title = \"Lock door\", RequiresConfirmation = true)]", file, StringComparison.Ordinal);
+        Assert.Contains("[Operation(Title = \"Unlock door\", RequiresConfirmation = true)]", file, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenFieldIsListedAsNullSentAsNull_ThenItsNullIsSentWhileOtherOptionalNullsAreLeftOut()
+    {
+        // Arrange
+        var operations = new OperationLists
+        {
+            NullSentAsNull = ["WebRtcTransportProvider.SolicitOffer.VideoStreamId", "WebRtcTransportProvider.ProvideOffer.VideoStreamId"]
+        };
+
+        // Act
+        var file = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations)["WebRtcTransportProviderCluster.g.cs"];
+
+        // Assert
+        Assert.Contains("VideoStreamId = ToUInt16(videoStreamId, nameof(videoStreamId))", file, StringComparison.Ordinal);
+        Assert.Contains("AudioStreamId = audioStreamId is null ? Optional<ushort?>.Absent", file, StringComparison.Ordinal);
+        Assert.DoesNotContain("VideoStreamId = videoStreamId is null", file, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("WebRtcTransportProvider.SolicitOffer.NoSuchField")]
+    [InlineData("ValveConfigurationAndControl.Open.TargetLevel")]
+    [InlineData("MediaPlayback.ActivateAudioTrack.AudioOutputIndex")]
+    public void WhenNullSentAsNullNamesNoOptionalNullableField_ThenGenerationFails(string entry)
+    {
+        // Arrange
+        var operations = new OperationLists { NullSentAsNull = [entry] };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations));
+        Assert.Contains(entry, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenOptionalNullableFieldsAreGenerated_ThenNullsAreLeftOutOrSentAndTheRequestOverloadExists()
+    {
+        // Act
+        var files = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), OperationLists.LoadBuiltIn());
+
+        // Assert
+        var valve = files["ValveConfigurationAndControlCluster.g.cs"];
+        Assert.Contains("OpenDuration = openDuration is null ? Optional<TimeSpan?>.Absent : openDuration", valve, StringComparison.Ordinal);
+        Assert.Contains("public Task OpenAsync(Definition.OpenRequest request, CancellationToken cancellationToken = default)", valve, StringComparison.Ordinal);
+        var mediaPlayback = files["MediaPlaybackCluster.g.cs"];
+        Assert.Contains("AudioOutputIndex = ToUInt8(audioOutputIndex, nameof(audioOutputIndex))", mediaPlayback, StringComparison.Ordinal);
+        Assert.Contains("A null <paramref name=\"audioOutputIndex\"/> is sent as null", mediaPlayback, StringComparison.Ordinal);
+        Assert.Contains("A null <paramref name=\"videoStreamId\"/> or <paramref name=\"audioStreamId\"/> is sent as null", files["WebRtcTransportProviderCluster.g.cs"], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenCommandTakesTimesAndDurations_ThenTheyAreParametersCheckedWithTheirNames()
+    {
+        // Act
+        var files = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), OperationLists.LoadBuiltIn());
+
+        // Assert
+        var channel = files["ChannelCluster.g.cs"];
+        Assert.Contains("GetProgramGuideAsync(DateTimeOffset startTime, DateTimeOffset endTime,", channel, StringComparison.Ordinal);
+        Assert.Contains("_ = MatterTime.ToEpochSeconds(startTime, nameof(startTime));", channel, StringComparison.Ordinal);
+        Assert.Contains("public Task GroupcastTestingAsync(Definition.GroupcastTestingEnum testOperation, TimeSpan? duration,", files["GroupcastCluster.g.cs"], StringComparison.Ordinal);
     }
 
     [Theory]

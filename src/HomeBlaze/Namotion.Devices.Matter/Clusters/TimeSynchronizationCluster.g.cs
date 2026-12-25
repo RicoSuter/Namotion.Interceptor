@@ -174,7 +174,10 @@ public partial class TimeSynchronizationCluster : MatterCluster, IObservable<Tim
 
     /// <summary>Invokes the SetUtcTime command (0x0000).</summary>
     public Task SetUtcTimeAsync(DateTimeOffset utcTime, Definition.GranularityEnum granularity, Definition.TimeSourceEnum? timeSource, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetUtcTime, Definition.CommandNames.SetUtcTime, new Definition.SetUtcTimeRequest { UtcTime = utcTime, Granularity = granularity, TimeSource = timeSource }, cancellationToken);
+    {
+        _ = MatterTime.ToEpochMicroseconds(utcTime, nameof(utcTime));
+        return InvokeAsync(Definition.Commands.SetUtcTime, Definition.CommandNames.SetUtcTime, new Definition.SetUtcTimeRequest { UtcTime = utcTime, Granularity = granularity, TimeSource = timeSource }, cancellationToken);
+    }
 
     /// <summary>Invokes the SetTrustedTimeSource command (0x0001).</summary>
     public Task SetTrustedTimeSourceAsync(Definition.SetTrustedTimeSourceRequest request, CancellationToken cancellationToken = default)

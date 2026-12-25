@@ -23,6 +23,14 @@ public sealed class OperationLists
     public IReadOnlyList<string> UnconfirmedTimedCommands { get; init; } = [];
 
     /// <summary>
+    /// Gets the fields, with C# names, that are optional and nullable and whose null parameter is sent as null instead of
+    /// leaving the field out, because the specification gives the null a meaning of its own: a bare field name matches
+    /// the field of that name in every command, <c>Cluster.Command.Field</c> one field.
+    /// </summary>
+    [JsonPropertyName("nullSentAsNull")]
+    public IReadOnlyList<string> NullSentAsNull { get; init; } = [];
+
+    /// <summary>
     /// Gets the bitmap fields, with C# names, whose operation parameter may be left empty, which sends no flags: a bare
     /// field name matches the field of that name in every command, <c>Cluster.Command.Field</c> one field.
     /// </summary>

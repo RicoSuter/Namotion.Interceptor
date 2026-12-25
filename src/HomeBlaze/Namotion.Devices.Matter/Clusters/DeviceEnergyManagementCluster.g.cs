@@ -134,7 +134,10 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
     /// <summary>Invokes the PowerAdjustRequest command (0x0000).</summary>
     [Operation(Title = "Power adjust request")]
     public Task PowerAdjustRequestAsync(long power, TimeSpan duration, Definition.AdjustmentCauseEnum cause, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.PowerAdjustRequest, Definition.CommandNames.PowerAdjustRequest, new Definition.PowerAdjustRequest { Power = power, Duration = duration, Cause = cause }, cancellationToken);
+    {
+        _ = MatterTime.ToSeconds(duration, 0, uint.MaxValue, nameof(duration));
+        return InvokeAsync(Definition.Commands.PowerAdjustRequest, Definition.CommandNames.PowerAdjustRequest, new Definition.PowerAdjustRequest { Power = power, Duration = duration, Cause = cause }, cancellationToken);
+    }
 
     /// <summary>Invokes the CancelPowerAdjustRequest command (0x0001).</summary>
     [Operation(Title = "Cancel power adjust request")]
@@ -144,12 +147,18 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
     /// <summary>Invokes the StartTimeAdjustRequest command (0x0002).</summary>
     [Operation(Title = "Start time adjust request")]
     public Task StartTimeAdjustRequestAsync(DateTimeOffset requestedStartTime, Definition.AdjustmentCauseEnum cause, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.StartTimeAdjustRequest, Definition.CommandNames.StartTimeAdjustRequest, new Definition.StartTimeAdjustRequest { RequestedStartTime = requestedStartTime, Cause = cause }, cancellationToken);
+    {
+        _ = MatterTime.ToEpochSeconds(requestedStartTime, nameof(requestedStartTime));
+        return InvokeAsync(Definition.Commands.StartTimeAdjustRequest, Definition.CommandNames.StartTimeAdjustRequest, new Definition.StartTimeAdjustRequest { RequestedStartTime = requestedStartTime, Cause = cause }, cancellationToken);
+    }
 
     /// <summary>Invokes the PauseRequest command (0x0003).</summary>
     [Operation(Title = "Pause request")]
     public Task PauseRequestAsync(TimeSpan duration, Definition.AdjustmentCauseEnum cause, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.PauseRequest, Definition.CommandNames.PauseRequest, new Definition.PauseRequest { Duration = duration, Cause = cause }, cancellationToken);
+    {
+        _ = MatterTime.ToSeconds(duration, 0, uint.MaxValue, nameof(duration));
+        return InvokeAsync(Definition.Commands.PauseRequest, Definition.CommandNames.PauseRequest, new Definition.PauseRequest { Duration = duration, Cause = cause }, cancellationToken);
+    }
 
     /// <summary>Invokes the ResumeRequest command (0x0004).</summary>
     [Operation(Title = "Resume request")]

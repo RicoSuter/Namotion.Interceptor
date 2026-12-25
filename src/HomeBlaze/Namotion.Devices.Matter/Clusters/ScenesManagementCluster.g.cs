@@ -76,7 +76,7 @@ public partial class ScenesManagementCluster : MatterCluster
         => Definition.StoreSceneResponse.Read(await InvokeAsync(Definition.Commands.StoreScene, Definition.CommandNames.StoreScene, new Definition.StoreSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)) }, cancellationToken));
 
     /// <summary>Invokes the RecallScene command (0x0005).</summary>
-    /// <remarks>A null <paramref name="transitionTime"/> leaves the field out; the overload that takes the request sends a null.</remarks>
+    /// <remarks>A null <paramref name="transitionTime"/> leaves the field out; the overload that takes the request sets each field absent or null explicitly.</remarks>
     [Operation(Title = "Recall scene")]
     public Task RecallSceneAsync(int groupId, int sceneId, long? transitionTime, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.RecallScene, Definition.CommandNames.RecallScene, new Definition.RecallSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)), TransitionTime = transitionTime is null ? Optional<uint?>.Absent : ToUInt32(transitionTime, nameof(transitionTime)) }, cancellationToken);

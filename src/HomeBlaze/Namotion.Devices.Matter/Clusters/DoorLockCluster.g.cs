@@ -420,7 +420,10 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
     /// <summary>Invokes the UnlockWithTimeout command (0x0003).</summary>
     [Operation(Title = "Unlock with timeout", RequiresConfirmation = true)]
     public Task UnlockWithTimeoutAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UnlockWithTimeout, Definition.CommandNames.UnlockWithTimeout, new Definition.UnlockWithTimeoutRequest { Timeout = timeout }, cancellationToken, isTimed: true);
+    {
+        _ = MatterTime.ToSeconds(timeout, 0, ushort.MaxValue, nameof(timeout));
+        return InvokeAsync(Definition.Commands.UnlockWithTimeout, Definition.CommandNames.UnlockWithTimeout, new Definition.UnlockWithTimeoutRequest { Timeout = timeout }, cancellationToken, isTimed: true);
+    }
 
     /// <summary>Invokes the UnlockWithTimeout command (0x0003).</summary>
     public Task UnlockWithTimeoutAsync(Definition.UnlockWithTimeoutRequest request, CancellationToken cancellationToken = default)
@@ -440,7 +443,11 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
 
     /// <summary>Invokes the SetYearDaySchedule command (0x000E).</summary>
     public Task SetYearDayScheduleAsync(int yearDayIndex, int userIndex, DateTime localStartTime, DateTime localEndTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetYearDaySchedule, Definition.CommandNames.SetYearDaySchedule, new Definition.SetYearDayScheduleRequest { YearDayIndex = ToUInt8(yearDayIndex, nameof(yearDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)), LocalStartTime = localStartTime, LocalEndTime = localEndTime }, cancellationToken);
+    {
+        _ = MatterTime.ToLocalEpochSeconds(localStartTime, nameof(localStartTime));
+        _ = MatterTime.ToLocalEpochSeconds(localEndTime, nameof(localEndTime));
+        return InvokeAsync(Definition.Commands.SetYearDaySchedule, Definition.CommandNames.SetYearDaySchedule, new Definition.SetYearDayScheduleRequest { YearDayIndex = ToUInt8(yearDayIndex, nameof(yearDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)), LocalStartTime = localStartTime, LocalEndTime = localEndTime }, cancellationToken);
+    }
 
     /// <summary>Invokes the GetYearDaySchedule command (0x000F).</summary>
     public async Task<Definition.GetYearDayScheduleResponse> GetYearDayScheduleAsync(int yearDayIndex, int userIndex, CancellationToken cancellationToken = default)
@@ -452,7 +459,11 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
 
     /// <summary>Invokes the SetHolidaySchedule command (0x0011).</summary>
     public Task SetHolidayScheduleAsync(int holidayIndex, DateTime localStartTime, DateTime localEndTime, Definition.OperatingModeEnum operatingMode, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetHolidaySchedule, Definition.CommandNames.SetHolidaySchedule, new Definition.SetHolidayScheduleRequest { HolidayIndex = ToUInt8(holidayIndex, nameof(holidayIndex)), LocalStartTime = localStartTime, LocalEndTime = localEndTime, OperatingMode = operatingMode }, cancellationToken);
+    {
+        _ = MatterTime.ToLocalEpochSeconds(localStartTime, nameof(localStartTime));
+        _ = MatterTime.ToLocalEpochSeconds(localEndTime, nameof(localEndTime));
+        return InvokeAsync(Definition.Commands.SetHolidaySchedule, Definition.CommandNames.SetHolidaySchedule, new Definition.SetHolidayScheduleRequest { HolidayIndex = ToUInt8(holidayIndex, nameof(holidayIndex)), LocalStartTime = localStartTime, LocalEndTime = localEndTime, OperatingMode = operatingMode }, cancellationToken);
+    }
 
     /// <summary>Invokes the GetHolidaySchedule command (0x0012).</summary>
     public async Task<Definition.GetHolidayScheduleResponse> GetHolidayScheduleAsync(int holidayIndex, CancellationToken cancellationToken = default)

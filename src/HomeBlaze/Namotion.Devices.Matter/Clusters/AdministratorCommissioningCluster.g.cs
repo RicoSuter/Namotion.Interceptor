@@ -68,7 +68,10 @@ public partial class AdministratorCommissioningCluster : MatterCluster
 
     /// <summary>Invokes the OpenBasicCommissioningWindow command (0x0001).</summary>
     public Task OpenBasicCommissioningWindowAsync(TimeSpan commissioningTimeout, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.OpenBasicCommissioningWindow, Definition.CommandNames.OpenBasicCommissioningWindow, new Definition.OpenBasicCommissioningWindowRequest { CommissioningTimeout = commissioningTimeout }, cancellationToken, isTimed: true);
+    {
+        _ = MatterTime.ToSeconds(commissioningTimeout, 0, ushort.MaxValue, nameof(commissioningTimeout));
+        return InvokeAsync(Definition.Commands.OpenBasicCommissioningWindow, Definition.CommandNames.OpenBasicCommissioningWindow, new Definition.OpenBasicCommissioningWindowRequest { CommissioningTimeout = commissioningTimeout }, cancellationToken, isTimed: true);
+    }
 
     /// <summary>Invokes the RevokeCommissioning command (0x0002).</summary>
     public Task RevokeCommissioningAsync(CancellationToken cancellationToken = default)

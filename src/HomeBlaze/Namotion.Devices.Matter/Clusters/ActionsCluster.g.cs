@@ -102,7 +102,10 @@ public partial class ActionsCluster : MatterCluster, IObservable<ActionsStateCha
     /// <summary>Invokes the StartActionWithDuration command (0x0003).</summary>
     [Operation(Title = "Start action with duration", RequiresConfirmation = true)]
     public Task StartActionWithDurationAsync(int actionId, long? invokeId, TimeSpan duration, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.StartActionWithDuration, Definition.CommandNames.StartActionWithDuration, new Definition.StartActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = duration }, cancellationToken);
+    {
+        _ = MatterTime.ToSeconds(duration, 0, uint.MaxValue, nameof(duration));
+        return InvokeAsync(Definition.Commands.StartActionWithDuration, Definition.CommandNames.StartActionWithDuration, new Definition.StartActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = duration }, cancellationToken);
+    }
 
     /// <summary>Invokes the StopAction command (0x0004).</summary>
     [Operation(Title = "Stop action", RequiresConfirmation = true)]
@@ -117,7 +120,10 @@ public partial class ActionsCluster : MatterCluster, IObservable<ActionsStateCha
     /// <summary>Invokes the PauseActionWithDuration command (0x0006).</summary>
     [Operation(Title = "Pause action with duration", RequiresConfirmation = true)]
     public Task PauseActionWithDurationAsync(int actionId, long? invokeId, TimeSpan duration, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.PauseActionWithDuration, Definition.CommandNames.PauseActionWithDuration, new Definition.PauseActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = duration }, cancellationToken);
+    {
+        _ = MatterTime.ToSeconds(duration, 0, uint.MaxValue, nameof(duration));
+        return InvokeAsync(Definition.Commands.PauseActionWithDuration, Definition.CommandNames.PauseActionWithDuration, new Definition.PauseActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = duration }, cancellationToken);
+    }
 
     /// <summary>Invokes the ResumeAction command (0x0007).</summary>
     [Operation(Title = "Resume action", RequiresConfirmation = true)]
@@ -132,7 +138,10 @@ public partial class ActionsCluster : MatterCluster, IObservable<ActionsStateCha
     /// <summary>Invokes the EnableActionWithDuration command (0x0009).</summary>
     [Operation(Title = "Enable action with duration", RequiresConfirmation = true)]
     public Task EnableActionWithDurationAsync(int actionId, long? invokeId, TimeSpan duration, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.EnableActionWithDuration, Definition.CommandNames.EnableActionWithDuration, new Definition.EnableActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = duration }, cancellationToken);
+    {
+        _ = MatterTime.ToSeconds(duration, 0, uint.MaxValue, nameof(duration));
+        return InvokeAsync(Definition.Commands.EnableActionWithDuration, Definition.CommandNames.EnableActionWithDuration, new Definition.EnableActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = duration }, cancellationToken);
+    }
 
     /// <summary>Invokes the DisableAction command (0x000A).</summary>
     [Operation(Title = "Disable action", RequiresConfirmation = true)]
@@ -142,7 +151,10 @@ public partial class ActionsCluster : MatterCluster, IObservable<ActionsStateCha
     /// <summary>Invokes the DisableActionWithDuration command (0x000B).</summary>
     [Operation(Title = "Disable action with duration", RequiresConfirmation = true)]
     public Task DisableActionWithDurationAsync(int actionId, long? invokeId, TimeSpan duration, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.DisableActionWithDuration, Definition.CommandNames.DisableActionWithDuration, new Definition.DisableActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = duration }, cancellationToken);
+    {
+        _ = MatterTime.ToSeconds(duration, 0, uint.MaxValue, nameof(duration));
+        return InvokeAsync(Definition.Commands.DisableActionWithDuration, Definition.CommandNames.DisableActionWithDuration, new Definition.DisableActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = duration }, cancellationToken);
+    }
 }
 
 /// <summary>The StateChanged event (0x0000) of the Actions cluster.</summary>

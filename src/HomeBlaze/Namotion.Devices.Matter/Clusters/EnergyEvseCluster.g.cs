@@ -260,12 +260,18 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
     /// <summary>Invokes the EnableCharging command (0x0002).</summary>
     [Operation(Title = "Enable charging", RequiresConfirmation = true)]
     public Task EnableChargingAsync(DateTimeOffset? chargingEnabledUntil, long minimumChargeCurrent, long maximumChargeCurrent, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.EnableCharging, Definition.CommandNames.EnableCharging, new Definition.EnableChargingRequest { ChargingEnabledUntil = chargingEnabledUntil, MinimumChargeCurrent = minimumChargeCurrent, MaximumChargeCurrent = maximumChargeCurrent }, cancellationToken, isTimed: true);
+    {
+        _ = chargingEnabledUntil is { } chargingEnabledUntilValue ? MatterTime.ToEpochSeconds(chargingEnabledUntilValue, nameof(chargingEnabledUntil)) : 0;
+        return InvokeAsync(Definition.Commands.EnableCharging, Definition.CommandNames.EnableCharging, new Definition.EnableChargingRequest { ChargingEnabledUntil = chargingEnabledUntil, MinimumChargeCurrent = minimumChargeCurrent, MaximumChargeCurrent = maximumChargeCurrent }, cancellationToken, isTimed: true);
+    }
 
     /// <summary>Invokes the EnableDischarging command (0x0003).</summary>
     [Operation(Title = "Enable discharging", RequiresConfirmation = true)]
     public Task EnableDischargingAsync(DateTimeOffset? dischargingEnabledUntil, long maximumDischargeCurrent, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.EnableDischarging, Definition.CommandNames.EnableDischarging, new Definition.EnableDischargingRequest { DischargingEnabledUntil = dischargingEnabledUntil, MaximumDischargeCurrent = maximumDischargeCurrent }, cancellationToken, isTimed: true);
+    {
+        _ = dischargingEnabledUntil is { } dischargingEnabledUntilValue ? MatterTime.ToEpochSeconds(dischargingEnabledUntilValue, nameof(dischargingEnabledUntil)) : 0;
+        return InvokeAsync(Definition.Commands.EnableDischarging, Definition.CommandNames.EnableDischarging, new Definition.EnableDischargingRequest { DischargingEnabledUntil = dischargingEnabledUntil, MaximumDischargeCurrent = maximumDischargeCurrent }, cancellationToken, isTimed: true);
+    }
 
     /// <summary>Invokes the StartDiagnostics command (0x0004).</summary>
     [Operation(Title = "Start diagnostics", RequiresConfirmation = true)]
