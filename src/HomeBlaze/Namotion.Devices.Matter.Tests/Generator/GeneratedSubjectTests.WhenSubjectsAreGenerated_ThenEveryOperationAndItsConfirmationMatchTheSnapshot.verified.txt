@@ -1,15 +1,15 @@
-﻿ActionsCluster.DisableActionAsync: Disable action
-ActionsCluster.DisableActionWithDurationAsync: Disable action with duration
-ActionsCluster.EnableActionAsync: Enable action
-ActionsCluster.EnableActionWithDurationAsync: Enable action with duration
-ActionsCluster.InstantActionAsync: Instant action
-ActionsCluster.InstantActionWithTransitionAsync: Instant action with transition
-ActionsCluster.PauseActionAsync: Pause action
-ActionsCluster.PauseActionWithDurationAsync: Pause action with duration
-ActionsCluster.ResumeActionAsync: Resume action
-ActionsCluster.StartActionAsync: Start action
-ActionsCluster.StartActionWithDurationAsync: Start action with duration
-ActionsCluster.StopActionAsync: Stop action
+﻿ActionsCluster.DisableActionAsync: Disable action [RequiresConfirmation]
+ActionsCluster.DisableActionWithDurationAsync: Disable action with duration [RequiresConfirmation]
+ActionsCluster.EnableActionAsync: Enable action [RequiresConfirmation]
+ActionsCluster.EnableActionWithDurationAsync: Enable action with duration [RequiresConfirmation]
+ActionsCluster.InstantActionAsync: Instant action [RequiresConfirmation]
+ActionsCluster.InstantActionWithTransitionAsync: Instant action with transition [RequiresConfirmation]
+ActionsCluster.PauseActionAsync: Pause action [RequiresConfirmation]
+ActionsCluster.PauseActionWithDurationAsync: Pause action with duration [RequiresConfirmation]
+ActionsCluster.ResumeActionAsync: Resume action [RequiresConfirmation]
+ActionsCluster.StartActionAsync: Start action [RequiresConfirmation]
+ActionsCluster.StartActionWithDurationAsync: Start action with duration [RequiresConfirmation]
+ActionsCluster.StopActionAsync: Stop action [RequiresConfirmation]
 ActivatedCarbonFilterMonitoringCluster.ResetConditionAsync: Reset condition
 AudioOutputCluster.RenameOutputAsync: Rename output
 AudioOutputCluster.SelectOutputAsync: Select output

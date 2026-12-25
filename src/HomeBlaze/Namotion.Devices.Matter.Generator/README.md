@@ -37,7 +37,7 @@ public partial class OnOffCluster : MatterCluster
 `operations.json` holds four lists, each explained by a comment in the file:
 
 - `denied`: clusters (`Cluster`) and commands (`Cluster.Command`) that administer the device, the fabric, access, keys, certificates, PINs or the network. Their methods get no `[Operation]`, so neither the operation dialog nor agents offer them; code can still call them.
-- `confirmedCommands`: commands (`Cluster.Command`) that are not timed and unlock, open, disable a safety or parental protection, or start something hazardous. Their `[Operation]` requires a person's confirmation, which also keeps agents from them.
+- `confirmedCommands`: commands (`Cluster.Command`) that are not timed and unlock, open, disable a safety or parental protection, or start something hazardous. The commands of the Actions cluster are among them, because a bridge defines the actions and they can open things. Their `[Operation]` requires a person's confirmation, which also keeps agents from them.
 - `unconfirmedTimedCommands`: timed commands whose `[Operation]` requires no confirmation, because they only make the device safer, such as `DoorLock.LockDoor`. Every other timed command (`CommandDefinition.IsTimed`) that gets an `[Operation]` requires confirmation.
 - `optionalBitmaps`: bitmap fields whose parameter may be left empty, which sends no flags. A bare field name matches that field in every command, `Cluster.Command.Field` one field.
 

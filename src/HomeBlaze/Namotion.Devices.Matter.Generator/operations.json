@@ -53,8 +53,21 @@
   // Commands, as Cluster.Command, that are not timed and unlock, open, disable a safety or parental protection, or start
   // something hazardous: their [Operation] requires confirmation, so a person confirms them and agents cannot call them.
   // Every timed command requires confirmation without an entry here, such as unlocking a door or moving a closure (a
-  // door, gate, garage door or window). Window coverings stay unconfirmed, like the roller shutters of HomeBlaze.
+  // door, gate, garage door or window). Window coverings stay unconfirmed, like the roller shutters of HomeBlaze. The
+  // actions of the Actions cluster are defined by a bridge, opaque, and can open things.
   "confirmedCommands": [
+    "Actions.DisableAction",
+    "Actions.DisableActionWithDuration",
+    "Actions.EnableAction",
+    "Actions.EnableActionWithDuration",
+    "Actions.InstantAction",
+    "Actions.InstantActionWithTransition",
+    "Actions.PauseAction",
+    "Actions.PauseActionWithDuration",
+    "Actions.ResumeAction",
+    "Actions.StartAction",
+    "Actions.StartActionWithDuration",
+    "Actions.StopAction",
     "BooleanStateConfiguration.EnableDisableAlarm",
     "BooleanStateConfiguration.SuppressAlarm",
     "ContentControl.AddBonusTime",
