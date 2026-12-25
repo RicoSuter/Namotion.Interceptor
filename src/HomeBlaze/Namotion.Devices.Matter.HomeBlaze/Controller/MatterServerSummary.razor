@@ -21,7 +21,7 @@
     @if (Controller.HasThreadBorderRouter)
     {
         <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.Router"
-                 Color="@GetBorderRouterColor()" data-testid="matter-capability-border-router">
+                 Color="@MatterThreadText.GetColor(Controller)" data-testid="matter-capability-border-router">
             Thread border router: @MatterThreadText.GetState(Controller)
         </MudChip>
     }
@@ -34,13 +34,6 @@
 @code {
     [Parameter, EditorRequired]
     public MatterController Controller { get; set; } = default!;
-
-    private Color GetBorderRouterColor() => Controller switch
-    {
-        { ThreadProblem: not null } => Color.Warning,
-        _ when MatterThreadText.IsConnected(Controller.ThreadState) => Color.Success,
-        _ => Color.Default
-    };
 
     private static Color GetColor(bool? value) => value == true ? Color.Success : Color.Default;
 

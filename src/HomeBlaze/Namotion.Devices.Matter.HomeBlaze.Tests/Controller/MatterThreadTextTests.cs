@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using MudBlazor;
 using Namotion.Devices.Matter.HomeBlaze.Controller;
 using Namotion.Devices.Matter.ThreadNetwork;
 
@@ -29,5 +30,17 @@ public class MatterThreadTextTests
 
         // Act & Assert
         Assert.Equal("unknown", MatterThreadText.GetState(controller));
+    }
+
+    [Theory]
+    [InlineData(true, ThreadBorderRouterState.Leader, null, Color.Success)]
+    [InlineData(true, ThreadBorderRouterState.Leader, "Thread is off.", Color.Warning)]
+    [InlineData(true, ThreadBorderRouterState.Disabled, null, Color.Default)]
+    [InlineData(false, ThreadBorderRouterState.Leader, null, Color.Default)]
+    [InlineData(false, null, "It cannot be reached.", Color.Default)]
+    public void WhenStateColorIsChosen_ThenItIsNeutralWhileTheMatterServerIsNotConnected(bool isMatterServerConnected, ThreadBorderRouterState? state, string? problem, Color expected)
+    {
+        // Act & Assert
+        Assert.Equal(expected, MatterThreadText.GetColor(isMatterServerConnected, state, problem));
     }
 }

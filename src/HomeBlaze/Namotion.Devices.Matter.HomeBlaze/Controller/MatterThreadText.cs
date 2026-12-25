@@ -1,13 +1,29 @@
+using MudBlazor;
 using Namotion.Devices.Matter.ThreadNetwork;
 
 namespace Namotion.Devices.Matter.HomeBlaze.Controller;
 
-/// <summary>Describes the state of the Thread border router.</summary>
+/// <summary>Describes the state of the Thread border router in words and as a color.</summary>
 internal static class MatterThreadText
 {
     /// <summary>Gets the state in plain words; the border router is checked only while the Matter server is connected.</summary>
     public static string GetState(MatterController controller)
         => controller.IsConnected ? GetState(controller.ThreadState, controller.ThreadNetworkName, controller.ThreadProblem) : "unknown";
+
+    /// <summary>
+    /// Gets the color of the state: neutral while the Matter server is not connected, as the state is then unknown, also
+    /// when the last check's state is kept.
+    /// </summary>
+    public static Color GetColor(MatterController controller)
+        => GetColor(controller.IsConnected, controller.ThreadState, controller.ThreadProblem);
+
+    internal static Color GetColor(bool isMatterServerConnected, ThreadBorderRouterState? state, string? problem) => state switch
+    {
+        _ when !isMatterServerConnected => Color.Default,
+        _ when problem is not null => Color.Warning,
+        _ when IsConnected(state) => Color.Success,
+        _ => Color.Default
+    };
 
     /// <summary>Gets whether the border router is connected to its Thread network.</summary>
     public static bool IsConnected(ThreadBorderRouterState? state)

@@ -58,7 +58,9 @@ internal sealed class ThreadBorderRouterConnection : IDisposable
     /// <param name="json">The JSON body, or null for none.</param>
     /// <param name="onlyIfAbsent">Whether to write only when there is nothing yet (<c>If-None-Match: *</c>).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <exception cref="ThreadBorderRouterException">The border router could not be reached or did not answer in time.</exception>
+    /// <exception cref="ThreadBorderRouterException">
+    /// The border router could not be reached, its secure connection failed or it did not answer in time.
+    /// </exception>
     public async Task<(HttpStatusCode Status, string Body)> SendAsync(
         HttpMethod method, string path, string accept, string? json, bool onlyIfAbsent, CancellationToken cancellationToken)
     {
@@ -73,6 +75,14 @@ internal sealed class ThreadBorderRouterConnection : IDisposable
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw CreateUnreachableException($"no answer within {RequestTimeout.TotalSeconds:0} seconds");
+        }
+        catch (HttpRequestException exception) when (exception.HttpRequestError == HttpRequestError.SecureConnectionError)
+        {
+            // Not the unreachable message: its advice about the container and the stick does not help here.
+            throw new ThreadBorderRouterException(
+                "The secure connection (TLS) to the Thread border router failed, for example because this host does not trust its " +
+                "certificate, the certificate does not match the URL or the border router does not speak TLS. Check its certificate " +
+                "and the URL.");
         }
         catch (HttpRequestException exception)
         {
