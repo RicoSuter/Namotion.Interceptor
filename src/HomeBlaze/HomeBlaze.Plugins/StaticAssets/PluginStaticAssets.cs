@@ -49,7 +49,7 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
 
     internal IDisposable Add(string packageName, string packageDirectory)
     {
-        var directory = Path.Combine(packageDirectory, StaticWebAssetsFolder);
+        var directory = Path.Combine(Path.GetFullPath(packageDirectory), StaticWebAssetsFolder) + Path.DirectorySeparatorChar;
         if (!Directory.Exists(directory))
         {
             return NoopHandle.Instance;
@@ -78,9 +78,9 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
     }
 
     /// <summary>
-    /// Gets the full path of the static web assets folder of a registered package.
+    /// Gets the full path of the static web assets folder of a registered package, ending in a directory separator.
     /// </summary>
-    public bool TryGetDirectory(string packageName, [NotNullWhen(true)] out string? staticWebAssetsDirectory)
+    internal bool TryGetDirectory(string packageName, [NotNullWhen(true)] out string? staticWebAssetsDirectory)
     {
         return _state.Directories.TryGetValue(packageName, out staticWebAssetsDirectory);
     }

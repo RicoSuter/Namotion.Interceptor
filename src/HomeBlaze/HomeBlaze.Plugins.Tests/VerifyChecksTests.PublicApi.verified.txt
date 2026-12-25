@@ -148,6 +148,5 @@ namespace HomeBlaze.Plugins.StaticAssets
         public PluginStaticAssets(Microsoft.Extensions.Logging.ILogger<HomeBlaze.Plugins.StaticAssets.PluginStaticAssets> logger) { }
         public System.Collections.Immutable.ImmutableArray<string> StyleSheets { get; }
         public System.IDisposable Add(Namotion.NuGet.Plugins.Loading.NuGetPlugin plugin) { }
-        public bool TryGetDirectory(string packageName, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? staticWebAssetsDirectory) { }
     }
 }
