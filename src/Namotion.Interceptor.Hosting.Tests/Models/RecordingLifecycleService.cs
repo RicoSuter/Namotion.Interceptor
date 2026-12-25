@@ -19,6 +19,9 @@ public class RecordingLifecycleService : IHostedLifecycleService
     /// <summary>Blocks <see cref="StartAsync"/> until completed.</summary>
     public TaskCompletionSource? StartGate { get; init; }
 
+    /// <summary>Makes <see cref="StartAsync"/> wait for <see cref="StartGate"/> without honoring its token.</summary>
+    public bool StartIgnoresToken { get; init; }
+
     /// <summary>Blocks <see cref="StoppingAsync"/> until completed.</summary>
     public TaskCompletionSource? StoppingGate { get; init; }
 
@@ -28,24 +31,33 @@ public class RecordingLifecycleService : IHostedLifecycleService
     /// <summary>The phase that throws after it is recorded.</summary>
     public string? ThrowInPhase { get; init; }
 
-    public Task StartingAsync(CancellationToken cancellationToken) => RecordAsync("Starting", null, cancellationToken);
+    /// <summary>Whether the token passed to <see cref="StopAsync"/> was already canceled; null before the call.</summary>
+    public bool? StopTokenWasCanceled { get; private set; }
 
-    public Task StartAsync(CancellationToken cancellationToken) => RecordAsync("Start", StartGate, cancellationToken);
+    public Task StartingAsync(CancellationToken cancellationToken) => RecordAsync("Starting", null, false, cancellationToken);
 
-    public Task StartedAsync(CancellationToken cancellationToken) => RecordAsync("Started", null, cancellationToken);
+    public Task StartAsync(CancellationToken cancellationToken) => RecordAsync("Start", StartGate, StartIgnoresToken, cancellationToken);
 
-    public Task StoppingAsync(CancellationToken cancellationToken) => RecordAsync("Stopping", StoppingGate, cancellationToken);
+    public Task StartedAsync(CancellationToken cancellationToken) => RecordAsync("Started", null, false, cancellationToken);
 
-    public Task StopAsync(CancellationToken cancellationToken) => RecordAsync("Stop", null, cancellationToken);
+    public Task StoppingAsync(CancellationToken cancellationToken) => RecordAsync("Stopping", StoppingGate, StoppingIgnoresToken, cancellationToken);
 
-    public Task StoppedAsync(CancellationToken cancellationToken) => RecordAsync("Stopped", null, cancellationToken);
+    public Task StopAsync(CancellationToken cancellationToken)
+    {
+        StopTokenWasCanceled = cancellationToken.IsCancellationRequested;
+        return RecordAsync("Stop", null, false, cancellationToken);
+    }
 
-    private async Task RecordAsync(string phase, TaskCompletionSource? gate, CancellationToken cancellationToken)
+    public Task StoppedAsync(CancellationToken cancellationToken) => RecordAsync("Stopped", null, false, cancellationToken);
+
+    public override string ToString() => _name;
+
+    private async Task RecordAsync(string phase, TaskCompletionSource? gate, bool gateIgnoresToken, CancellationToken cancellationToken)
     {
         _recorder.Record(_name, phase);
         if (gate is not null)
         {
-            if (phase == "Stopping" && StoppingIgnoresToken)
+            if (gateIgnoresToken)
             {
                 await gate.Task;
             }

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Hosting.Tests.Models;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
@@ -14,7 +15,7 @@ public class HostedServiceLifecycleTests
     {
         // Arrange
         var recorder = new LifecycleRecorder();
-        var (host, context) = await StartHostAsync();
+        var (host, context, _) = await StartHostAsync();
         using var _ = host;
         var root = CreateRoot(context, recorder);
 
@@ -24,7 +25,7 @@ public class HostedServiceLifecycleTests
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => recorder.EntriesOf("a").Count == 3);
         Assert.Equal(["a:Starting", "a:Start", "a:Started"], recorder.EntriesOf("a"));
-        await host.StopAsync();
+        await host.StopAsync().WaitAsync(TestTimeouts.Default);
     }
 
     [Fact]
@@ -32,20 +33,21 @@ public class HostedServiceLifecycleTests
     {
         // Arrange
         var recorder = new LifecycleRecorder();
-        var (host, context) = await StartHostAsync();
+        var (host, context, logger) = await StartHostAsync();
         using var _ = host;
         var root = CreateRoot(context, recorder);
 
         // Act
-        var a = new PersonWithLifecycleService("a", recorder) { ThrowInPhase = "Starting" };
-        root.Child = a;
-        a.Child = new PersonWithLifecycleService("z", recorder);
+        root.Child = new PersonWithLifecycleService("a", recorder) { ThrowInPhase = "Starting" };
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Errors.Count > 0);
+        await host.StopAsync().WaitAsync(TestTimeouts.Default);
 
         // Assert
-        // The action loop runs starts one at a time, so the start of "a" is done once "z" has started.
-        await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("z:Started"));
-        Assert.Equal(["a:Starting"], recorder.EntriesOf("a"));
-        await host.StopAsync();
+        var entries = recorder.EntriesOf("a");
+        Assert.Equal("a:Starting", entries[0]);
+        Assert.DoesNotContain("a:Start", entries);
+        Assert.DoesNotContain("a:Started", entries);
+        Assert.Equal("Failed to start attached hosted service a.", Assert.Single(logger.Errors));
     }
 
     [Fact]
@@ -53,7 +55,7 @@ public class HostedServiceLifecycleTests
     {
         // Arrange
         var recorder = new LifecycleRecorder();
-        var (host, context) = await StartHostAsync();
+        var (host, context, _) = await StartHostAsync();
         using var _ = host;
         var root = CreateRoot(context, recorder);
         var stoppingGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -67,18 +69,20 @@ public class HostedServiceLifecycleTests
         var stopping = host.StopAsync();
         await AsyncTestHelpers.WaitUntilAsync(() =>
             recorder.Entries.Contains("a:Stopping") && recorder.Entries.Contains("b:Stopping"));
-        Assert.DoesNotContain(recorder.Entries, entry => entry.EndsWith(":Stop", StringComparison.Ordinal));
+        recorder.Record("test", "GateReleased");
         stoppingGate.SetResult();
-        await stopping;
+        await stopping.WaitAsync(TestTimeouts.Default);
 
         // Assert
-        var entries = recorder.Entries;
+        var entries = recorder.Entries.ToList();
+        var gateReleasedIndex = entries.IndexOf("test:GateReleased");
         var stoppingIndexes = IndexesOfPhase(entries, "Stopping");
         var stopIndexes = IndexesOfPhase(entries, "Stop");
         var stoppedIndexes = IndexesOfPhase(entries, "Stopped");
         Assert.Equal(3, stoppingIndexes.Length);
         Assert.Equal(3, stopIndexes.Length);
         Assert.Equal(3, stoppedIndexes.Length);
+        Assert.True(stopIndexes.Min() > gateReleasedIndex, string.Join(", ", entries));
         Assert.True(stopIndexes.Min() > stoppingIndexes.Max(), string.Join(", ", entries));
         Assert.True(stoppedIndexes.Min() > stopIndexes.Max(), string.Join(", ", entries));
     }
@@ -88,17 +92,22 @@ public class HostedServiceLifecycleTests
     {
         // Arrange
         var recorder = new LifecycleRecorder();
-        var (host, context) = await StartHostAsync();
+        var (host, context, logger) = await StartHostAsync();
         using var _ = host;
         var root = CreateRoot(context, recorder);
-        root.Child = new PersonWithLifecycleService("a", recorder) { ThrowInPhase = "Stopping" };
-        await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("a:Started"));
+        var a = new PersonWithLifecycleService("a", recorder) { ThrowInPhase = "Stopping" };
+        root.Child = a;
+        a.Child = new PersonWithLifecycleService("b", recorder);
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            recorder.Entries.Contains("a:Started") && recorder.Entries.Contains("b:Started"));
 
         // Act
-        await host.StopAsync();
+        await host.StopAsync().WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Equal(AllPhases.Select(phase => "a:" + phase), recorder.EntriesOf("a"));
+        Assert.Equal(AllPhases.Select(phase => "b:" + phase), recorder.EntriesOf("b"));
+        Assert.Equal("Failed to run StoppingAsync of hosted service a.", Assert.Single(logger.Errors));
     }
 
     [Fact]
@@ -106,7 +115,7 @@ public class HostedServiceLifecycleTests
     {
         // Arrange
         var recorder = new LifecycleRecorder();
-        var (host, context) = await StartHostAsync();
+        var (host, context, _) = await StartHostAsync();
         using var _ = host;
         var root = CreateRoot(context, recorder);
         var stoppingGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -118,7 +127,7 @@ public class HostedServiceLifecycleTests
         var stopping = host.StopAsync(cancellation.Token);
         await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("a:Stopping"));
         await cancellation.CancelAsync();
-        await stopping;
+        await stopping.WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Equal(AllPhases.Select(phase => "a:" + phase), recorder.EntriesOf("a"));
@@ -129,7 +138,7 @@ public class HostedServiceLifecycleTests
     {
         // Arrange
         var recorder = new LifecycleRecorder();
-        var (host, context) = await StartHostAsync();
+        var (host, context, _) = await StartHostAsync();
         using var _ = host;
         var root = CreateRoot(context, recorder);
         var stoppingGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -147,7 +156,7 @@ public class HostedServiceLifecycleTests
             var stopping = host.StopAsync(cancellation.Token);
             await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("a:Stopping"));
             await cancellation.CancelAsync();
-            await stopping;
+            await stopping.WaitAsync(TestTimeouts.Default);
 
             // Assert
             Assert.Equal(AllPhases.Select(phase => "a:" + phase), recorder.EntriesOf("a"));
@@ -159,11 +168,42 @@ public class HostedServiceLifecycleTests
     }
 
     [Fact]
+    public async Task WhenAnAbandonedStoppingFaultsLater_ThenTheFaultIsLogged()
+    {
+        // Arrange
+        var recorder = new LifecycleRecorder();
+        var (host, context, logger) = await StartHostAsync();
+        using var _ = host;
+        var root = CreateRoot(context, recorder);
+        var stoppingGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        root.Child = new PersonWithLifecycleService("a", recorder)
+        {
+            StoppingGate = stoppingGate,
+            StoppingIgnoresToken = true,
+            ThrowInPhase = "Stopping"
+        };
+        await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("a:Started"));
+        using var cancellation = new CancellationTokenSource();
+        var stopping = host.StopAsync(cancellation.Token);
+        await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("a:Stopping"));
+        await cancellation.CancelAsync();
+        await stopping.WaitAsync(TestTimeouts.Default);
+        Assert.Empty(logger.Errors);
+
+        // Act
+        stoppingGate.SetResult();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Errors.Count > 0);
+        Assert.Equal("Failed to run StoppingAsync of hosted service a.", Assert.Single(logger.Errors));
+    }
+
+    [Fact]
     public async Task WhenASubjectLeavesTheGraph_ThenStoppingStopAndStoppedRunInOrder()
     {
         // Arrange
         var recorder = new LifecycleRecorder();
-        var (host, context) = await StartHostAsync();
+        var (host, context, _) = await StartHostAsync();
         using var _ = host;
         var root = CreateRoot(context, recorder);
         root.Child = new PersonWithLifecycleService("a", recorder);
@@ -175,7 +215,7 @@ public class HostedServiceLifecycleTests
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("a:Stopped"));
         Assert.Equal(AllPhases.Select(phase => "a:" + phase), recorder.EntriesOf("a"));
-        await host.StopAsync();
+        await host.StopAsync().WaitAsync(TestTimeouts.Default);
     }
 
     [Fact]
@@ -183,7 +223,7 @@ public class HostedServiceLifecycleTests
     {
         // Arrange
         var recorder = new LifecycleRecorder();
-        var (host, context) = await StartHostAsync();
+        var (host, context, logger) = await StartHostAsync();
         using var _ = host;
         var root = CreateRoot(context, recorder);
         root.Child = new PersonWithLifecycleService("a", recorder) { ThrowInPhase = "Stopping" };
@@ -193,9 +233,10 @@ public class HostedServiceLifecycleTests
         root.Child = null;
 
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("a:Stopped"));
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Errors.Count > 0);
         Assert.Equal(AllPhases.Select(phase => "a:" + phase), recorder.EntriesOf("a"));
-        await host.StopAsync();
+        Assert.Equal("Failed to stop detached hosted service a.", Assert.Single(logger.Errors));
+        await host.StopAsync().WaitAsync(TestTimeouts.Default);
     }
 
     [Fact]
@@ -203,7 +244,7 @@ public class HostedServiceLifecycleTests
     {
         // Arrange
         var recorder = new LifecycleRecorder();
-        var (host, context) = await StartHostAsync();
+        var (host, context, _) = await StartHostAsync();
         using var _ = host;
         var root = CreateRoot(context, recorder);
         var stoppingGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -216,7 +257,7 @@ public class HostedServiceLifecycleTests
         await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("a:Stopping"));
         a.Child = new PersonWithLifecycleService("b", recorder);
         stoppingGate.SetResult();
-        await stopping;
+        await stopping.WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Empty(recorder.EntriesOf("b"));
@@ -227,7 +268,7 @@ public class HostedServiceLifecycleTests
     {
         // Arrange
         var recorder = new LifecycleRecorder();
-        var (host, context) = await StartHostAsync();
+        var (host, context, _) = await StartHostAsync();
         using var _ = host;
         var root = CreateRoot(context, recorder);
         var stoppingGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -247,7 +288,7 @@ public class HostedServiceLifecycleTests
         deferral.Dispose();
         await startOfB.Released.Task.WaitAsync(TestTimeouts.Default);
         stoppingGate.SetResult();
-        await stopping;
+        await stopping.WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Equal(["b:Stopping", "b:Stop", "b:Stopped"], recorder.EntriesOf("b"));
@@ -258,14 +299,14 @@ public class HostedServiceLifecycleTests
     {
         // Arrange
         var recorder = new LifecycleRecorder();
-        var (host, context) = await StartHostAsync();
+        var (host, context, _) = await StartHostAsync();
         using var _ = host;
         var root = CreateRoot(context, recorder);
         var b = new PersonWithLifecycleService("b", recorder);
         root.Child = b;
         await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("b:Started"));
         var startGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        b.Child = new PersonWithLifecycleService("a", recorder) { StartGate = startGate };
+        b.Child = new PersonWithLifecycleService("a", recorder) { StartGate = startGate, StartIgnoresToken = true };
         await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("a:Start"));
 
         // Act
@@ -273,15 +314,65 @@ public class HostedServiceLifecycleTests
         try
         {
             await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("b:Stopping"));
-
-            // Assert
-            Assert.Equal(["a:Starting", "a:Start"], recorder.EntriesOf("a"));
+            recorder.Record("test", "StartReleased");
         }
         finally
         {
             startGate.TrySetResult();
         }
-        await stopping;
+        await stopping.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var entries = recorder.Entries.ToList();
+        var startReleasedIndex = entries.IndexOf("test:StartReleased");
+        var aStoppingIndex = entries.IndexOf("a:Stopping");
+        Assert.Equal(AllPhases.Select(phase => "a:" + phase), recorder.EntriesOf("a"));
+        Assert.True(entries.IndexOf("b:Stopping") < startReleasedIndex, string.Join(", ", entries));
+        Assert.True(entries.IndexOf("a:Started") > startReleasedIndex, string.Join(", ", entries));
+        Assert.True(IndexesOfPhase(entries, "Stop").Min() > aStoppingIndex, string.Join(", ", entries));
+    }
+
+    [Fact]
+    public async Task WhenAStartBlocksUntilCanceled_ThenShutdownDoesNotWaitForTheStopTimeout()
+    {
+        // Arrange
+        var recorder = new LifecycleRecorder();
+        var (host, context, logger) = await StartHostAsync();
+        using var _ = host;
+        var root = CreateRoot(context, recorder);
+        var b = new PersonWithLifecycleService("b", recorder);
+        root.Child = b;
+        await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("b:Started"));
+        var neverOpened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        b.Child = new PersonWithLifecycleService("a", recorder) { StartGate = neverOpened };
+        await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("a:Start"));
+
+        // Act
+        await host.StopAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.False(b.StopTokenWasCanceled);
+        Assert.Equal(["a:Starting", "a:Start", "a:Stopping", "a:Stop", "a:Stopped"], recorder.EntriesOf("a"));
+        Assert.Empty(logger.Errors);
+    }
+
+    [Fact]
+    public async Task WhenTheHostIsStoppedTwice_ThenEveryHookRunsOnce()
+    {
+        // Arrange
+        var recorder = new LifecycleRecorder();
+        var (host, context, _) = await StartHostAsync();
+        using var _ = host;
+        var root = CreateRoot(context, recorder);
+        root.Child = new PersonWithLifecycleService("a", recorder);
+        await AsyncTestHelpers.WaitUntilAsync(() => recorder.Entries.Contains("a:Started"));
+
+        // Act
+        await host.StopAsync().WaitAsync(TestTimeouts.Default);
+        await host.StopAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(AllPhases.Select(phase => "root:" + phase), recorder.EntriesOf("root"));
         Assert.Equal(AllPhases.Select(phase => "a:" + phase), recorder.EntriesOf("a"));
     }
 
@@ -290,18 +381,18 @@ public class HostedServiceLifecycleTests
     {
         // Arrange
         var recorder = new LifecycleRecorder();
-        var (host, context) = await StartHostAsync();
+        var (host, context, _) = await StartHostAsync();
         using var _ = host;
         var person = new Person(context);
         var service = new RecordingLifecycleService("a", recorder);
-        await person.AttachHostedServiceAsync(service, CancellationToken.None);
+        await person.AttachHostedServiceAsync(service, CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Act
-        await person.DetachHostedServiceAsync(service, CancellationToken.None);
+        await person.DetachHostedServiceAsync(service, CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Equal(AllPhases.Select(phase => "a:" + phase), recorder.EntriesOf("a"));
-        await host.StopAsync();
+        await host.StopAsync().WaitAsync(TestTimeouts.Default);
     }
 
     [Fact]
@@ -309,21 +400,25 @@ public class HostedServiceLifecycleTests
     {
         // Arrange
         var recorder = new LifecycleRecorder();
-        var (host, context) = await StartHostAsync();
+        var (host, context, logger) = await StartHostAsync();
         using var _ = host;
         var person = new Person(context);
         var service = new RecordingLifecycleService("a", recorder) { ThrowInPhase = "Starting" };
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => person.AttachHostedServiceAsync(service, CancellationToken.None));
+            () => person.AttachHostedServiceAsync(service, CancellationToken.None).WaitAsync(TestTimeouts.Default));
         Assert.Equal(["a:Starting"], recorder.EntriesOf("a"));
-        await host.StopAsync();
+        Assert.Empty(logger.Errors);
+        await host.StopAsync().WaitAsync(TestTimeouts.Default);
     }
 
-    private static async Task<(IHost Host, IInterceptorSubjectContext Context)> StartHostAsync()
+    private static async Task<(IHost Host, IInterceptorSubjectContext Context, RecordingLogger Logger)> StartHostAsync()
     {
         var builder = Host.CreateApplicationBuilder();
+        var logger = new RecordingLogger();
+        builder.Logging.ClearProviders();
+        builder.Logging.AddProvider(new RecordingLoggerProvider(logger));
 
         var context = InterceptorSubjectContext
             .Create()
@@ -331,8 +426,8 @@ public class HostedServiceLifecycleTests
             .WithHostedServices(builder.Services);
 
         var host = builder.Build();
-        await host.StartAsync();
-        return (host, context);
+        await host.StartAsync().WaitAsync(TestTimeouts.Default);
+        return (host, context, logger);
     }
 
     /// <summary>

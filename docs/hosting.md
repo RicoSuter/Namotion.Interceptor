@@ -106,20 +106,24 @@ parent.Child = null;   // child detached, service automatically stopped
 A hosted service that implements `IHostedLifecycleService`, subject and attached service alike, gets its lifecycle hooks called as the .NET Generic Host defines them:
 
 - **Start**, at host start or later: `StartingAsync`, `StartAsync`, `StartedAsync`. An exception skips the later steps. When nobody awaits the start, the exception is logged; `AttachHostedServiceAsync` throws it.
-- **Removal at run time**, when the subject leaves the graph or the service is detached: `StoppingAsync`, `StopAsync`, `StoppedAsync`. All three run. The first exception fails `DetachHostedServiceAsync`, and the others are logged.
-- **Host stop**: `StoppingAsync` of every service, then `StopAsync` of every service, then `StoppedAsync` of every service. Each phase completes before the next begins, so every `StoppingAsync` runs while all other services still run. Exceptions are logged and never skip a phase. The host's stop token covers all three phases.
+- **Removal at run time**, when the subject leaves the graph or the service is detached: `StoppingAsync`, `StopAsync`, `StoppedAsync`. All three run, also when the service's start failed. The first exception fails `DetachHostedServiceAsync`, and the others are logged. When nobody awaits the removal, every exception is logged.
+- **Host stop**: `StoppingAsync` of every service, then `StopAsync` of every service, then `StoppedAsync` of every service. Each phase completes before the next begins, so a `StoppingAsync` runs while the other services still run. Exceptions are logged and never skip a phase. The host's stop token covers all three phases.
 
-From the start of the stopping phase, attaches and detaches are refused, so no service starts without getting its `StoppingAsync`. A start that is queued or deferred when stopping begins never runs. A start that is already running finishes first, and only that service's `StoppingAsync` waits for it. Every service the host stop takes over gets the stop hooks, including one whose `StartingAsync` threw and one whose start was still deferred.
+From the start of the stopping phase, attaches and detaches are refused, so no service starts without getting its `StoppingAsync`. A start that is queued or deferred when stopping begins never runs. Every service the host stop takes over gets the stop hooks, including one whose `StartingAsync` threw and one whose start was still queued or deferred. A removal that is already queued when stopping begins runs its own three hooks meanwhile, so its `StopAsync` can come before the `StoppingAsync` of other services.
 
 Deviations from the Generic Host:
 
 - Host start does not wait for subjects. Their starts are queued, so there is no phase ordering across services at start, and a failing subject does not abort the host.
 - The hooks of several services run concurrently, as `StopAsync` does, while the host runs them sequentially by default.
 - A hook that ignores the stop token is abandoned when the token is canceled and keeps running beside its service's `StopAsync`. A later exception of that hook is still logged.
+- Exceptions of the hooks are logged, not rethrown from `IHost.StopAsync`.
+- The order of the services within a phase is unspecified, while the host uses reverse registration order.
+- A repeated host stop calls no hook again.
 
 Things to know:
 
 - On SIGTERM or `IHostApplicationLifetime.StopApplication()`, the `ApplicationStopping` token has already fired when `StoppingAsync` runs. The hooks come before any hosted service stops, not before every part of the host.
+- A service whose start is still running when the host stops does not hold up the stopping phase. Once the other services' `StoppingAsync` completed, the stop cancels the token of that start, as before these hooks existed. Its `StoppingAsync` runs once the start ended and before any service's `StopAsync`, unless the stop token is canceled first, in which case it is skipped.
 - Starts and stops of one context run one at a time, so a long `StoppingAsync` on a removal at run time holds every other start and stop of that context meanwhile.
 - A subject registered with `AddHostedSubject<T>()` is started by the host and by the handler today, so it gets every hook twice until that double registration is fixed.
 - Docker kills a container 10 seconds after asking it to stop, while the host allows 30 seconds by default. Raise `stop_grace_period` when the stopping hooks need longer.
