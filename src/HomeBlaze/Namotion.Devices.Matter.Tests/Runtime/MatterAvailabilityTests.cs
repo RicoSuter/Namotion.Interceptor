@@ -176,11 +176,11 @@ public class MatterAvailabilityTests
         var second = await session.Server.ReadRequestAsync("get_node");
         await session.Server.AnswerAsync(second, bridge.Build());
 
-        // Assert: two requests while a refresh ran add one refresh, and no third request follows
+        // Assert: the refreshed node waits in the event channel after the refresh ended, so its outcome is awaited; two
+        // requests while a refresh ran add one refresh, and a third, which would stay unanswered, would keep it running
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Devices[2].IsConnected && node.Devices[3].IsConnected);
         var refresher = session.Controller.Applier.Refresher!;
         await AsyncTestHelpers.WaitUntilAsync(() => !refresher.IsRunning(9));
-        Assert.True(node.Devices[2].IsConnected);
-        Assert.True(node.Devices[3].IsConnected);
         Assert.Equal(0, CountRequests(session.Server, "get_node"));
     }
 

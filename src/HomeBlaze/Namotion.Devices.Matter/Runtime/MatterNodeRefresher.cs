@@ -51,7 +51,10 @@ internal sealed class MatterNodeRefresher : IDisposable
         _ = RunAsync(nodeId);
     }
 
-    /// <summary>Gets whether a refresh of the node runs or waits to retry.</summary>
+    /// <summary>
+    /// Gets whether a refresh of the node runs or waits to retry. Once it ended, the refreshed node can still wait in the
+    /// event channel, so this says nothing about whether the node is applied.
+    /// </summary>
     public bool IsRunning(ulong nodeId)
     {
         lock (_lock)
