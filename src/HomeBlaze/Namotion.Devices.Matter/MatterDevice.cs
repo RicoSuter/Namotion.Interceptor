@@ -77,7 +77,7 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
     public string? HardwareRevision => BridgedInformation is { } bridged ? bridged.HardwareVersionString : _node.BasicInformation?.HardwareVersionString;
 
     [Derived]
-    [PropertyAttribute(nameof(Identify), KnownAttributes.IsEnabled)]
+    [PropertyAttribute("Identify", KnownAttributes.IsEnabled)]
     public bool Identify_IsEnabled => IdentifyCluster is not null;
 
     /// <summary>Gets the device whose part this device is, or null for a top-level device.</summary>

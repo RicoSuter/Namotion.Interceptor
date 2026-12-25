@@ -3,7 +3,6 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter.Events;
