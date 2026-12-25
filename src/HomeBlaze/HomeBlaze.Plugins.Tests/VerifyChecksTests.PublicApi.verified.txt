@@ -1,4 +1,5 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Plugins.Tests")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace HomeBlaze.Plugins.Models
 {
@@ -91,7 +92,7 @@ namespace HomeBlaze.Plugins
     }
     public class PluginLoader : System.IDisposable
     {
-        public PluginLoader(HomeBlaze.Plugins.PluginConfiguration? config, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory) { }
+        public PluginLoader(HomeBlaze.Plugins.PluginConfiguration? config, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory, HomeBlaze.Plugins.StaticAssets.PluginStaticAssets staticAssets) { }
         public Namotion.NuGet.Plugins.NuGetPluginLoadResult? LoadResult { get; }
         public Namotion.NuGet.Plugins.Loading.NuGetPluginLoader? Loader { get; }
         public void Dispose() { }
@@ -134,5 +135,15 @@ namespace HomeBlaze.Plugins
     public static class PluginsServiceCollectionExtensions
     {
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddHomeBlazePlugins(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, string? pluginConfigPath = null) { }
+    }
+}
+namespace HomeBlaze.Plugins.StaticAssets
+{
+    public sealed class PluginStaticAssets
+    {
+        public PluginStaticAssets(Microsoft.Extensions.Logging.ILogger<HomeBlaze.Plugins.StaticAssets.PluginStaticAssets> logger) { }
+        public System.Collections.Immutable.ImmutableArray<string> StyleSheets { get; }
+        public System.IDisposable Add(Namotion.NuGet.Plugins.Loading.NuGetPlugin plugin) { }
+        public bool TryGetDirectory(string packageName, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? staticWebAssetsDirectory) { }
     }
 }

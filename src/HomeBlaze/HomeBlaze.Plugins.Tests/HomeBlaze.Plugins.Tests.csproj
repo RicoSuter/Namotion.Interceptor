@@ -21,7 +21,19 @@
     </ItemGroup>
 
     <ItemGroup>
+        <!-- The sample plugins reference ASP.NET Core. Without it in the test host, the loader resolves those packages to their newest release, whose references to the framework do not bind. -->
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\HomeBlaze.Plugins\HomeBlaze.Plugins.csproj" />
+        <!-- The sample plugins share these with the host. -->
+        <ProjectReference Include="..\HomeBlaze.Components.Abstractions\HomeBlaze.Components.Abstractions.csproj" />
+        <!-- Built for their packages in the Plugins folder, which the integration tests use as a feed. -->
+        <ProjectReference Include="..\MyCompany.SamplePlugin1.HomeBlaze\MyCompany.SamplePlugin1.HomeBlaze.csproj">
+            <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+            <Private>false</Private>
+        </ProjectReference>
     </ItemGroup>
 
 </Project>
