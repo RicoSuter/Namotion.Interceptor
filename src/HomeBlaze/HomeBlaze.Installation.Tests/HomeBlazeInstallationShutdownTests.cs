@@ -8,7 +8,7 @@ namespace HomeBlaze.Installation.Tests;
 
 public class HomeBlazeInstallationShutdownTests
 {
-    private static HomeBlazeInstallation Create(Action? stopApplication, bool isRunningInContainer) =>
+    private static HomeBlazeInstallation Create(Action? stopApplication) =>
         new(
             HomeBlazeInstallationTests.CreateBuild(),
             "Production",
@@ -18,15 +18,14 @@ public class HomeBlazeInstallationShutdownTests
             TimeProvider.System,
             NullLogger.Instance,
             requestTimeout: null,
-            stopApplication,
-            isRunningInContainer);
+            stopApplication);
 
     [Fact]
     public void WhenRunningInAContainer_ThenShutDownStopsTheApplication()
     {
         // Arrange
         var stopCount = 0;
-        var installation = Create(() => stopCount++, isRunningInContainer: true);
+        var installation = Create(() => stopCount++);
 
         // Act
         installation.ShutDown();
@@ -40,14 +39,12 @@ public class HomeBlazeInstallationShutdownTests
     public void WhenNotRunningInAContainer_ThenShutDownThrowsAndIsDisabled()
     {
         // Arrange
-        var stopCount = 0;
-        var installation = Create(() => stopCount++, isRunningInContainer: false);
+        var installation = Create(stopApplication: null);
 
         // Act & Assert
         Assert.False(installation.ShutDown_IsEnabled);
         var exception = Assert.Throws<InvalidOperationException>(installation.ShutDown);
         Assert.Equal("HomeBlaze can only be shut down from the UI in a container, where the restart policy starts it again.", exception.Message);
-        Assert.Equal(0, stopCount);
     }
 
     [Fact]
