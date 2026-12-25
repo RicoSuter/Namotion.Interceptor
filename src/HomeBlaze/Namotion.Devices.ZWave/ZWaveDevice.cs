@@ -44,7 +44,9 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     // when it reads them again.
     private ZWaveLinkDiagnostics? _link;
 
-    // The node whose statistics _link took last, so that its counts after the last handled event reach the totals.
+    // The node whose statistics _link took last, so that its counts after the last handled event reach the totals. Cleared
+    // once the hub stops reading link diagnostics, after its final counts were taken, so that it does not keep its disposed
+    // controller alive.
     private ZWaveNode? _linkNode;
 
     internal ZWaveDevice(ZWaveHub hub, byte nodeId)
@@ -513,6 +515,12 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         }
         else
         {
+            if (_linkNode is { } previous && _link is { } link && previous.LinkStatistics is { } final)
+            {
+                _hub.TryRun(() => link.Apply(final));
+            }
+
+            _linkNode = null;
             _hub.TryRun(() => Link = null);
         }
     }
