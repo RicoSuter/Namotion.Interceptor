@@ -641,11 +641,6 @@ public static class SubjectCodeWriter
     {
         var writer = new CodeWriter();
         writer.Header("Namotion.Devices.Matter.Generator", version);
-        if (hasEvents)
-        {
-            writer.Line("using System.Reactive.Linq;");
-        }
-
         if (clusterName is not null)
         {
             writer.Line("using HomeBlaze.Abstractions.Attributes;");

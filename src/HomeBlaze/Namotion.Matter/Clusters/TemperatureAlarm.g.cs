@@ -80,7 +80,7 @@ public static class TemperatureAlarm
         public const uint SetTemperatureAlarmThresholds = 0x0080;
     }
 
-    /// <summary>The command names matterjs-server takes.</summary>
+    /// <summary>The wire names of the commands: the requests matterjs-server takes and the responses nodes send.</summary>
     public static class CommandNames
     {
         public const string Reset = "reset";

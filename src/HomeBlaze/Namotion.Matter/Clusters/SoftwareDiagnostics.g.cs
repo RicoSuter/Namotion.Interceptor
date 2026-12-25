@@ -44,7 +44,7 @@ public static class SoftwareDiagnostics
         public const uint ResetWatermarks = 0x0000;
     }
 
-    /// <summary>The command names matterjs-server takes.</summary>
+    /// <summary>The wire names of the commands: the requests matterjs-server takes and the responses nodes send.</summary>
     public static class CommandNames
     {
         public const string ResetWatermarks = "resetWatermarks";

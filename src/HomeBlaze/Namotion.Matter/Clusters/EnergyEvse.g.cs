@@ -104,7 +104,7 @@ public static class EnergyEvse
         public const uint ClearTargets = 0x0007;
     }
 
-    /// <summary>The command names matterjs-server takes.</summary>
+    /// <summary>The wire names of the commands: the requests matterjs-server takes and the responses nodes send.</summary>
     public static class CommandNames
     {
         public const string GetTargetsResponse = "getTargetsResponse";

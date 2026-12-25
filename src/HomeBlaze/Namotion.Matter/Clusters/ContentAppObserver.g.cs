@@ -25,7 +25,7 @@ public static class ContentAppObserver
         public const uint ContentAppMessageResponse = 0x0001;
     }
 
-    /// <summary>The command names matterjs-server takes.</summary>
+    /// <summary>The wire names of the commands: the requests matterjs-server takes and the responses nodes send.</summary>
     public static class CommandNames
     {
         public const string ContentAppMessage = "contentAppMessage";

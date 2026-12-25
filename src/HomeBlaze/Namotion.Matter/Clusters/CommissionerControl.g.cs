@@ -34,7 +34,7 @@ public static class CommissionerControl
         public const uint ReverseOpenCommissioningWindow = 0x0002;
     }
 
-    /// <summary>The command names matterjs-server takes.</summary>
+    /// <summary>The wire names of the commands: the requests matterjs-server takes and the responses nodes send.</summary>
     public static class CommandNames
     {
         public const string RequestCommissioningApproval = "requestCommissioningApproval";

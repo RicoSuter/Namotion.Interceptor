@@ -166,7 +166,7 @@ public static class CameraAvStreamManagement
         public const uint CaptureSnapshotResponse = 0x000D;
     }
 
-    /// <summary>The command names matterjs-server takes.</summary>
+    /// <summary>The wire names of the commands: the requests matterjs-server takes and the responses nodes send.</summary>
     public static class CommandNames
     {
         public const string AudioStreamAllocate = "audioStreamAllocate";
