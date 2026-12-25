@@ -1,6 +1,6 @@
 using HomeBlaze.Abstractions;
-using HomeBlaze.Abstractions.Navigation;
 using HomeBlaze.Components.Abstractions.Attributes;
+using HomeBlaze.Components.Abstractions.Navigation;
 using HomeBlaze.Services.Components;
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor;

@@ -90,7 +90,6 @@ Storage.Abs.   Components.Abs.   Abstractions
 - `KnownAttributes` - Well-known attribute names (e.g., `IsEnabled`)
 - `[Operation]` - Mark methods as executable operations
 - `[Query]` - Mark methods as read-only queries
-- `BrowserUrls` - The URLs of the subject browser, also for device UI libraries (`HomeBlaze.Abstractions.Navigation`)
 
 **Dependencies**: `Namotion.Interceptor`
 
@@ -130,6 +129,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 - `[SubjectComponent]` - Component registration attribute
 - `SubjectComponentType` - Component type enum (Page, Edit, Widget)
 - Navigation types (`NavigationLocation`, `AppBarAlignment`)
+- `BrowserUrls` - The URLs of the subject browser (`HomeBlaze.Components.Abstractions.Navigation`)
 
 **Dependencies**: `Namotion.Interceptor`
 

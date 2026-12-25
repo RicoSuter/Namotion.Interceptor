@@ -1,5 +1,5 @@
 using HomeBlaze.Abstractions;
-using HomeBlaze.Abstractions.Navigation;
+using HomeBlaze.Components.Abstractions.Navigation;
 using Namotion.Interceptor;
 
 namespace Namotion.Devices.Matter.HomeBlaze;
