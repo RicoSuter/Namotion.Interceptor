@@ -329,24 +329,81 @@ public class MatterServerControllerRequestTests
     [Theory]
     [InlineData("start_listening")]
     [InlineData("parse_onboarding_payload")]
+    [InlineData("commission_with_code")]
     [InlineData("write_attribute")]
-    public async Task WhenResultIsMalformed_ThenMatterExceptionWrapsTheReadError(string command)
+    [InlineData("write_attribute with a cluster status out of range")]
+    public async Task WhenResultIsMalformed_ThenMatterExceptionWrapsTheReadError(string testCase)
     {
         // Arrange
         await using var session = await FakeMatterServer.StartAndConnectAsync();
-        session.Server.Handler = _ => command == "write_attribute" ? new JsonArray(new JsonObject { ["Status"] = "busy" }) : new JsonObject { ["unexpected"] = true };
+        session.Server.Handler = _ => testCase switch
+        {
+            "write_attribute" => new JsonArray(new JsonObject { ["Status"] = "busy" }),
+            "write_attribute with a cluster status out of range" => new JsonArray(new JsonObject { ["Status"] = 1, ["ClusterStatus"] = 1e20 }),
+            _ => new JsonObject { ["unexpected"] = true }
+        };
+        var value = MatterPayload.Create(writer => writer.WriteUInt64(10));
 
         // Act
-        var exception = await Assert.ThrowsAsync<MatterException>(() => command switch
+        var exception = await Assert.ThrowsAsync<MatterException>(() => testCase switch
         {
             "start_listening" => session.Controller.StartListeningAsync(),
             "parse_onboarding_payload" => session.Controller.ParseOnboardingPayloadAsync("34970112332"),
-            _ => session.Controller.WriteAttributeAsync(1, new AttributePath(1, 6, 16385), MatterPayload.Create(writer => writer.WriteUInt64(10)))
+            "commission_with_code" => session.Controller.CommissionAsync("34970112332", networkOnly: true).WaitAsync(TestTimeouts.Default),
+            _ => session.Controller.WriteAttributeAsync(1, new AttributePath(1, 6, 16385), value)
         });
 
         // Assert
-        Assert.Contains(command, exception.Message);
+        Assert.Contains(testCase.Split(' ')[0], exception.Message);
         Assert.NotNull(exception.InnerException);
+        if (testCase == "start_listening")
+        {
+            // Events without their snapshot must not be applied, so the connection is closed.
+            var closeError = await Assert.ThrowsAsync<WebSocketException>(() => session.Controller.Events.WaitForCompletionAsync());
+            Assert.Same(exception, closeError.InnerException);
+        }
+    }
+
+    [Fact]
+    public async Task WhenInvokingWithNestedStruct_ThenNestedFieldsAreKeyedByName()
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+        var payload = MatterPayload.Create(writer =>
+        {
+            writer.WriteStartStruct();
+            writer.WriteFieldName(0, "credential");
+            writer.WriteStartStruct();
+            writer.WriteFieldName(0, "credentialType");
+            writer.WriteUInt64(1);
+            writer.WriteFieldName(1, "credentialIndex");
+            writer.WriteUInt64(2);
+            writer.WriteEndStruct();
+            writer.WriteEndStruct();
+        });
+
+        // Act
+        await session.Controller.InvokeAsync(1, new CommandPath(1, 257, 38), "getCredentialStatus", payload);
+
+        // Assert
+        var request = await session.Server.ReadRequestAsync("device_command");
+        Assert.Equal("{\"credential\":{\"credentialType\":1,\"credentialIndex\":2}}", request["args"]!["payload"]!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("{\"message_id\":\"\\ud800\",\"result\":[1,}")] // a lone surrogate before invalid JSON
+    [InlineData("{\"message_id\":7,\"result\":null}")] // a message ID that is not a string
+    public async Task WhenAnswerHasAnUnreadableMessageId_ThenItIsSkippedAndConnectionStaysUsable(string message)
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+
+        // Act
+        await session.Server.SendRawAsync(message);
+
+        // Assert
+        await session.WaitForEarlierSendsAsync();
+        Assert.False(session.Controller.Events.Completion.IsCompleted);
     }
 
     [Fact]
@@ -442,7 +499,7 @@ public class MatterServerControllerRequestTests
         session.Server.PauseReceiving = true;
         var largeValue = MatterPayload.Create(writer => writer.WriteBytes(new byte[12 * 1024 * 1024]));
 
-        // The send blocks before the write returns its task, so its timeout is registered.
+        // The write returns its task once the send blocks, so the send timeout is registered before the time advances.
         var write = session.Controller.WriteAttributeAsync(1, new AttributePath(1, 6, 16385), largeValue);
 
         // Act
@@ -460,7 +517,9 @@ public class MatterServerControllerRequestTests
     public async Task WhenServerStopsAnsweringPings_ThenKeepAliveFailsTheConnection()
     {
         // Arrange: a WebSocket server answers pings only while it reads, so one that stops reading misses them
-        var options = new MatterServerOptions { KeepAliveInterval = TimeSpan.FromMilliseconds(100), KeepAliveTimeout = TimeSpan.FromMilliseconds(200) };
+        // The keep-alive runs on the system clock; the bounds are generous, so a starved thread pool on a CI runner does
+        // not abort the connection before the request is read.
+        var options = new MatterServerOptions { KeepAliveInterval = TimeSpan.FromSeconds(1), KeepAliveTimeout = TimeSpan.FromSeconds(5) };
         await using var session = await FakeMatterServer.StartAndConnectAsync(options);
         session.Server.LeaveUnansweredRequestsOpen = true;
         session.Server.PauseReceiving = true;

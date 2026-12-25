@@ -186,7 +186,23 @@ public class MatterServerControllerConnectTests
     public async Task WhenSocketUrlHasAHostQueryOrFragment_ThenConnectThrowsInsteadOfIgnoringIt(string url)
     {
         // Act & Assert
-        await Assert.ThrowsAsync<ArgumentException>(() => MatterServerController.ConnectAsync(new Uri(url)));
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => MatterServerController.ConnectAsync(new Uri(url)));
+        Assert.Contains(OperatingSystem.IsWindows() ? "ws://host:5580/ws" : "must name the socket by its absolute path", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(false)] // larger than the maximum message size
+    [InlineData(true)] // a binary frame
+    public async Task WhenServerInfoFrameIsInvalid_ThenConnectThrowsMatterException(bool sendAsBinary)
+    {
+        // Arrange
+        await using var server = await FakeMatterServer.StartAsync();
+        server.ServerInfoMessageType = sendAsBinary ? WebSocketMessageType.Binary : WebSocketMessageType.Text;
+        var options = new MatterServerOptions { MaxMessageSize = sendAsBinary ? 64 * 1024 : 64 };
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<MatterException>(() => MatterServerController.ConnectAsync(server.Url, options));
+        Assert.IsType<InvalidDataException>(exception.InnerException);
     }
 
     [Fact]

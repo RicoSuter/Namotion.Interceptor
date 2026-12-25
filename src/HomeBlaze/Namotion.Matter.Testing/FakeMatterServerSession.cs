@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Namotion.Matter.Server;
 
 namespace Namotion.Matter.Testing;
@@ -19,10 +18,12 @@ public sealed class FakeMatterServerSession(FakeMatterServer server, MatterServe
     /// </summary>
     public async Task WaitForEarlierSendsAsync()
     {
-        var parse = Controller.ParseOnboardingPayloadAsync("34970112332");
-        var request = await Server.ReadRequestAsync("parse_onboarding_payload");
-        await Server.AnswerAsync(request, new JsonObject { ["type"] = "manual", ["setup_pin_code"] = 20202021 });
-        await parse;
+        var marker = Controller.SetThreadDatasetAsync("0e080000000000010000");
+        var request = await Server.ReadRequestAsync("set_thread_dataset");
+
+        // Answered here unless the server already answered it; a second answer is ignored.
+        await Server.AnswerAsync(request, null);
+        await marker;
     }
 
     public async ValueTask DisposeAsync()

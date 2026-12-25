@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Net.WebSockets;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Namotion.Matter.Commissioning;
@@ -59,16 +60,19 @@ internal static class MatterServerMessages
         return buffer.WrittenMemory;
     }
 
-    /// <summary>Reads the information message the server sends first.</summary>
-    /// <exception cref="MatterException">The message could not be read.</exception>
-    public static MatterServerInfo ReadServerInfoMessage(ReadOnlyMemory<byte> message)
+    /// <summary>Receives and reads the information message the server sends first.</summary>
+    /// <exception cref="WebSocketException">The server closed the connection before sending it.</exception>
+    /// <exception cref="MatterException">The message could not be read, is not a text message or is too large.</exception>
+    public static async Task<MatterServerInfo> ReceiveServerInfoAsync(MatterServerSocket socket, CancellationToken cancellationToken)
     {
         try
         {
+            var message = await socket.ReceiveAsync(cancellationToken).ConfigureAwait(false)
+                ?? throw new WebSocketException("The Matter server closed the connection before sending its information.");
             using var document = JsonDocument.Parse(message);
             return ReadServerInfo(document.RootElement);
         }
-        catch (Exception exception) when (IsReadFailure(exception))
+        catch (Exception exception) when (exception is InvalidDataException || IsReadFailure(exception))
         {
             throw new MatterException("The Matter server's information could not be read.", exception);
         }
@@ -115,9 +119,9 @@ internal static class MatterServerMessages
                 return messageId is not null;
             }
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
-            // The message ID was not before the first error.
+            // The message ID was not before the first error, or is not valid text, such as a lone surrogate.
         }
 
         return false;

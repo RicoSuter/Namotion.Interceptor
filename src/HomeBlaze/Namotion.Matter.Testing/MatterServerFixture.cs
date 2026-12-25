@@ -20,6 +20,9 @@ public sealed partial class MatterServerFixture : IAsyncLifetime
     private static readonly HashSet<uint> InvalidPasscodes =
         [0, 11111111, 22222222, 33333333, 44444444, 55555555, 66666666, 77777777, 88888888, 99999999, 12345678, 87654321];
 
+    // npm ci deletes node_modules first, so fixtures of one test assembly install one after the other.
+    private static readonly SemaphoreSlim InstallLock = new(1, 1);
+
     private readonly string _workingDirectory = Path.Combine(AppContext.BaseDirectory, "Integration", "node");
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), $"namotion-matter-{Guid.NewGuid():N}");
     private readonly StringBuilder _output = new();
@@ -62,7 +65,7 @@ public sealed partial class MatterServerFixture : IAsyncLifetime
             // A Unix socket path is limited to about 100 bytes, so the socket stays at the top of the data directory.
             var socketPath = Path.Combine(_dataDirectory, "matter.sock");
             TcpUrl = new Uri($"ws://127.0.0.1:{port}/ws");
-            UnixUrl = new Uri("unix://" + socketPath);
+            UnixUrl = UnixSocketUrl.FromPath(socketPath);
 
             // The bundled DCL seed trusts the virtual light's test PAA; --dcl-offline keeps commissioning from waiting
             // for a DCL refresh over the network.
@@ -147,14 +150,22 @@ public sealed partial class MatterServerFixture : IAsyncLifetime
     {
         var lockFile = Path.Combine(_workingDirectory, "package-lock.json");
         var installedLockFile = Path.Combine(_workingDirectory, "node_modules", ".installed-package-lock.json");
-        if (File.Exists(installedLockFile) && await File.ReadAllTextAsync(installedLockFile) == await File.ReadAllTextAsync(lockFile))
+        await InstallLock.WaitAsync();
+        try
         {
-            return;
-        }
+            if (File.Exists(installedLockFile) && await File.ReadAllTextAsync(installedLockFile) == await File.ReadAllTextAsync(lockFile))
+            {
+                return;
+            }
 
-        // npm ci deletes node_modules first, so the marker only exists after a complete install.
-        await RunToCompletionAsync("npm", "ci --no-audit --no-fund");
-        File.Copy(lockFile, installedLockFile, overwrite: true);
+            // The marker only exists after a complete install.
+            await RunToCompletionAsync("npm", "ci --no-audit --no-fund");
+            File.Copy(lockFile, installedLockFile, overwrite: true);
+        }
+        finally
+        {
+            InstallLock.Release();
+        }
     }
 
     private Process Start(string fileName, string arguments)

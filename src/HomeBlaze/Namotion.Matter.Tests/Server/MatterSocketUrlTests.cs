@@ -26,6 +26,8 @@ public class MatterSocketUrlTests
     [InlineData(@"unix://C:\Users\runner\matter.sock")]
     [InlineData("unix:///data/matter.sock?timeout=5")]
     [InlineData("unix:///data/matter.sock#socket")]
+    [InlineData("unix:///data/matter%00.sock")]
+    [InlineData("unix:///data/matter%0A.sock")]
     [InlineData("ws://localhost:5580/ws")]
     public void WhenUrlDoesNotNameASocketByAnAbsoluteUnixPath_ThenNoPathIsRead(string url)
     {

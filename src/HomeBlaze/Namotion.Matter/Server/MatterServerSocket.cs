@@ -58,7 +58,7 @@ internal sealed class MatterServerSocket : IDisposable
 
                     if (!MatterSocketUrl.TryGetPath(serverUrl, out var socketPath))
                     {
-                        throw new ArgumentException($"The Matter server URL '{serverUrl}' must name the socket by its absolute path, unix:///path/to/socket, without a query or fragment.", nameof(serverUrl));
+                        throw new ArgumentException($"The Matter server URL '{serverUrl}' must name the socket by its absolute path, unix:///path/to/socket.", nameof(serverUrl));
                     }
 
                     invoker = new HttpMessageInvoker(CreateUnixSocketHandler(socketPath));

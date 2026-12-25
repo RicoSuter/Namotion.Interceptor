@@ -26,6 +26,12 @@ internal sealed class MatterServerPendingRequest<T>(string command, Func<JsonEle
         {
             FailUnreadable(exception);
         }
+        catch (Exception exception)
+        {
+            // A request without timeout, such as commissioning, would otherwise wait forever.
+            TrySetException(exception);
+            throw;
+        }
     }
 
     public void FailUnreadable(Exception readError) =>

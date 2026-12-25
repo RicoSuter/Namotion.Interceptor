@@ -103,12 +103,65 @@ public class MatterServerControllerEventTests
         // Act
         timeProvider.Advance(options.RequestTimeout);
 
-        // Assert: a snapshot that arrives later is not followed by events
+        // Assert
         var timeout = await Assert.ThrowsAsync<TimeoutException>(() => listening.WaitAsync(TestTimeouts.Default));
         var closeError = await Assert.ThrowsAsync<WebSocketException>(() => session.Controller.Events.WaitForCompletionAsync());
         Assert.Same(timeout, closeError.InnerException);
         var later = await Assert.ThrowsAsync<WebSocketException>(() => session.Controller.RemoveNodeAsync(1));
         Assert.Same(closeError, later.InnerException);
+    }
+
+    [Fact]
+    public async Task WhenStartingToListenConcurrently_ThenOnlyOneRequestIsSent()
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "start_listening" ? new JsonArray() : null;
+
+        // Act
+        var calls = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Task.Run(() => Record.ExceptionAsync(() => session.Controller.StartListeningAsync()))));
+
+        // Assert
+        Assert.Single(calls, exception => exception is null);
+        Assert.Single(calls, exception => exception is InvalidOperationException);
+        var commands = new List<string>();
+        var marker = session.Controller.SetThreadDatasetAsync("0e080000000000010000");
+        while (commands.LastOrDefault() != "set_thread_dataset")
+        {
+            commands.Add((await session.Server.Requests.Reader.ReadWithTimeoutAsync())["command"]!.GetValue<string>());
+        }
+
+        Assert.Equal(["start_listening", "set_thread_dataset"], commands);
+        await marker;
+    }
+
+    [Fact]
+    public async Task WhenStartingToListenAgainAfterAFailedCall_ThenInvalidOperationExceptionIsThrown()
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+        session.Server.Handler = _ => throw new FakeMatterServerErrorException(new JsonObject { ["error_code"] = 0, ["details"] = "failed" });
+        await Assert.ThrowsAsync<MatterException>(() => session.Controller.StartListeningAsync());
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.StartListeningAsync());
+    }
+
+    [Fact]
+    public async Task WhenServerSendsBinaryMessageWhileRequestIsPending_ThenRequestFails()
+    {
+        // Arrange
+        await using var session = await StartListeningAsync();
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        var request = session.Controller.RemoveNodeAsync(1);
+        await session.Server.ReadRequestAsync("remove_node");
+
+        // Act
+        await session.Server.SendRawAsync("{}", WebSocketMessageType.Binary);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<WebSocketException>(() => request.WaitAsync(TestTimeouts.Default));
+        Assert.IsType<InvalidDataException>(exception.InnerException);
     }
 
     [Fact]

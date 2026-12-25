@@ -1,6 +1,10 @@
 namespace Namotion.Matter.Server;
 
-/// <summary>Options of a <see cref="MatterServerController"/>. Every value must be positive.</summary>
+/// <summary>
+/// Options of a <see cref="MatterServerController"/>. Every timeout must be positive and at most 4294967294
+/// milliseconds (about 49.7 days), <see cref="MaxMessageSize"/> positive and at most <see cref="Array.MaxLength"/>, and
+/// <see cref="TimeProvider"/> not null.
+/// </summary>
 public sealed record MatterServerOptions
 {
     // CancellationTokenSource and the WebSocket keep-alive timer accept at most this.
@@ -18,7 +22,7 @@ public sealed record MatterServerOptions
     /// </summary>
     public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromSeconds(60);
 
-    /// <summary>Gets the largest message accepted from the server, in bytes. The default is 64 MB.</summary>
+    /// <summary>Gets the largest message accepted from the server, in bytes, at most <see cref="Array.MaxLength"/>. The default is 64 MB.</summary>
     public int MaxMessageSize { get; init; } = 64 * 1024 * 1024;
 
     /// <summary>Gets how often the connection sends a WebSocket ping to the server. The default is 30 seconds.</summary>
@@ -37,7 +41,7 @@ public sealed record MatterServerOptions
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
     /// <exception cref="ArgumentNullException"><see cref="TimeProvider"/> is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A value is not positive, or too large.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A value is out of its range.</exception>
     internal void ThrowIfInvalid()
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(ConnectTimeout, TimeSpan.Zero);

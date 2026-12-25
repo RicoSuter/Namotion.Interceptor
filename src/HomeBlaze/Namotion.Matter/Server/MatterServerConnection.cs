@@ -57,7 +57,7 @@ internal sealed class MatterServerConnection : IAsyncDisposable
     /// </summary>
     /// <exception cref="ArgumentException">The URL is not supported, see <see cref="MatterServerController.ConnectAsync"/>.</exception>
     /// <exception cref="WebSocketException">The server refused the connection or closed it before sending its information.</exception>
-    /// <exception cref="MatterException">The information could not be read.</exception>
+    /// <exception cref="MatterException">The information could not be read, is not a text message or exceeds the maximum message size.</exception>
     /// <exception cref="TimeoutException">Connecting took longer than the connect timeout.</exception>
     /// <exception cref="OperationCanceledException">The caller canceled connecting.</exception>
     public static async Task<MatterServerConnection> ConnectAsync(
@@ -70,9 +70,8 @@ internal sealed class MatterServerConnection : IAsyncDisposable
             var socket = await MatterServerSocket.ConnectAsync(serverUrl, options, connectCancellation.Token).ConfigureAwait(false);
             try
             {
-                var message = await socket.ReceiveAsync(connectCancellation.Token).ConfigureAwait(false)
-                    ?? throw new WebSocketException("The Matter server closed the connection before sending its information.");
-                return new MatterServerConnection(socket, MatterServerMessages.ReadServerInfoMessage(message), options, logger);
+                var serverInfo = await MatterServerMessages.ReceiveServerInfoAsync(socket, connectCancellation.Token).ConfigureAwait(false);
+                return new MatterServerConnection(socket, serverInfo, options, logger);
             }
             catch
             {
@@ -161,8 +160,8 @@ internal sealed class MatterServerConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// Sends <c>start_listening</c>, once per connection. A request that times out or is canceled closes the
-    /// connection: the server may still send the snapshot and then events, which must not be applied without it.
+    /// Sends <c>start_listening</c>, once per connection. A request that fails closes the connection: the server may
+    /// still send the snapshot and then events, which must not be applied without it.
     /// </summary>
     /// <exception cref="InvalidOperationException">The request was already sent on this connection.</exception>
     public async Task<T> StartListeningAsync<T>(Func<JsonElement, T> readNodes, CancellationToken cancellationToken)
@@ -176,9 +175,10 @@ internal sealed class MatterServerConnection : IAsyncDisposable
         {
             return await SendRequestAsync("start_listening", null, readNodes, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is TimeoutException or OperationCanceledException)
+        catch (Exception exception) when (exception is not ObjectDisposedException)
         {
-            FailConnection(new WebSocketException("StartListeningAsync did not receive the nodes, so the connection was closed.", exception));
+            // Without effect when the connection already failed, for example with a send timeout.
+            FailConnection(new WebSocketException("StartListeningAsync failed, so the connection was closed.", exception));
             throw;
         }
     }

@@ -6,9 +6,10 @@ namespace Namotion.Matter.Server;
 public static class MatterSocketUrl
 {
     /// <summary>
-    /// Gets the path a socket URL names; returns false for another scheme, a URL with a host, which
-    /// <c>unix://folder/socket</c> would read as one, a query or a fragment, and a path that is not an absolute Unix
-    /// path, is the root or names a folder.
+    /// Gets the path a socket URL names; returns false for a URL that is not <c>unix:///absolute/path</c>: another
+    /// scheme, a host (<c>unix://folder/socket</c> reads <c>folder</c> as one), user information, a port, a query or a
+    /// fragment, and a path that is not an absolute Unix path, is the root, names a folder or contains a control
+    /// character.
     /// </summary>
     public static bool TryGetPath(Uri url, [NotNullWhen(true)] out string? socketPath)
     {
@@ -19,13 +20,18 @@ public static class MatterSocketUrl
             return false;
         }
 
+        if (url.UserInfo.Length > 0 || !url.IsDefaultPort)
+        {
+            return false;
+        }
+
         if (url.Query.Length > 0 || url.Fragment.Length > 0)
         {
             return false;
         }
 
         var path = url.LocalPath;
-        if (path.Length < 2 || path[0] != '/' || path[^1] == '/')
+        if (!IsAbsoluteUnixSocketPath(path))
         {
             return false;
         }
@@ -33,4 +39,10 @@ public static class MatterSocketUrl
         socketPath = path;
         return true;
     }
+
+    private static bool IsAbsoluteUnixSocketPath(string path) =>
+        path.Length > 1 && path[0] == '/' && path[^1] != '/' && !ContainsControlCharacter(path);
+
+    private static bool ContainsControlCharacter(string path) =>
+        path.AsSpan().ContainsAnyInRange('\0', '\u001F') || path.Contains('\u007F', StringComparison.Ordinal);
 }

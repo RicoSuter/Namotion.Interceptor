@@ -125,13 +125,26 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
         foreach (var entry in accessControlList.EnumerateList())
         {
             if (entry.TryGetField(1, "privilege", out var privilege) && privilege.GetUInt64() == 1 &&
-                entry.TryGetField(3, "subjects", out var subjects) && subjects.ToString() == $"[{AddedSubject}]")
+                entry.TryGetField(3, "subjects", out var subjects) && IsOnlyAddedSubject(subjects))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private static bool IsOnlyAddedSubject(MatterValue subjects)
+    {
+        var count = 0;
+        var hasAddedSubject = false;
+        foreach (var subject in subjects.EnumerateList())
+        {
+            count++;
+            hasAddedSubject |= subject.GetUInt64() == AddedSubject;
+        }
+
+        return count == 1 && hasAddedSubject;
     }
 
     /// <summary>Writes an access control entry the device reported, keyed by tag; the fabric index is left to the server.</summary>

@@ -49,9 +49,9 @@ public sealed class MatterServerController : IMatterController
     /// fragment, or a <c>unix</c> URL is used on Windows.
     /// </exception>
     /// <exception cref="ArgumentNullException"><see cref="MatterServerOptions.TimeProvider"/> is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">An option is not positive, or a timeout exceeds about 49 days.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An option is out of its range, see <see cref="MatterServerOptions"/>.</exception>
     /// <exception cref="WebSocketException">The server refused the connection, or closed it before sending its information.</exception>
-    /// <exception cref="MatterException">The server's information could not be read.</exception>
+    /// <exception cref="MatterException">The server's information could not be read, is not a text message or exceeds <see cref="MatterServerOptions.MaxMessageSize"/>.</exception>
     /// <exception cref="NotSupportedException">The server's schema version is not supported.</exception>
     /// <exception cref="TimeoutException">The server did not accept the connection and send its information within <see cref="MatterServerOptions.ConnectTimeout"/>.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>

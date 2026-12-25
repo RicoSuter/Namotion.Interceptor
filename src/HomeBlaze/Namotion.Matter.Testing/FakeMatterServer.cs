@@ -40,6 +40,9 @@ public sealed class FakeMatterServer : IAsyncDisposable
     /// <summary>The first message sent to a connecting client, or null to send none.</summary>
     public JsonObject? ServerInfo { get; set; } = CreateServerInfo(schemaVersion: 15, minSupportedSchemaVersion: 11);
 
+    /// <summary>The frame type of <see cref="ServerInfo"/>, which the real server always sends as text.</summary>
+    public WebSocketMessageType ServerInfoMessageType { get; set; } = WebSocketMessageType.Text;
+
     /// <summary>Answers a request with its <c>result</c>, or throws <see cref="FakeMatterServerErrorException"/>; null sends no answer.</summary>
     public Func<JsonObject, JsonNode?>? Handler { get; set; } = _ => null;
 
@@ -104,7 +107,7 @@ public sealed class FakeMatterServer : IAsyncDisposable
         server.Url = unixSocketPath is null
             ? new Uri(application.Services.GetRequiredService<IServer>().Features.GetRequiredFeature<IServerAddressesFeature>().Addresses
                 .Single().Replace("http://", "ws://", StringComparison.Ordinal) + "/ws")
-            : new Uri("unix://" + unixSocketPath);
+            : UnixSocketUrl.FromPath(unixSocketPath);
         return server;
     }
 
@@ -166,7 +169,7 @@ public sealed class FakeMatterServer : IAsyncDisposable
         using var socket = await context.WebSockets.AcceptWebSocketAsync();
         if (ServerInfo is { } serverInfo)
         {
-            await SendAsync(socket, serverInfo.DeepClone());
+            await SendAsync(socket, Encoding.UTF8.GetBytes(serverInfo.ToJsonString(JsonSerializerOptions.Default)), ServerInfoMessageType);
         }
 
         _client.TrySetResult(socket);
