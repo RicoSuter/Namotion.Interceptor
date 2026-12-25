@@ -258,17 +258,17 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
         => InvokeAsync(Definition.Commands.Disable, Definition.CommandNames.Disable, null, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the EnableCharging command (0x0002).</summary>
-    [Operation(Title = "Enable charging")]
+    [Operation(Title = "Enable charging", RequiresConfirmation = true)]
     public Task EnableChargingAsync(DateTimeOffset? chargingEnabledUntil, long minimumChargeCurrent, long maximumChargeCurrent, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.EnableCharging, Definition.CommandNames.EnableCharging, new Definition.EnableChargingRequest { ChargingEnabledUntil = chargingEnabledUntil, MinimumChargeCurrent = minimumChargeCurrent, MaximumChargeCurrent = maximumChargeCurrent }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the EnableDischarging command (0x0003).</summary>
-    [Operation(Title = "Enable discharging")]
+    [Operation(Title = "Enable discharging", RequiresConfirmation = true)]
     public Task EnableDischargingAsync(DateTimeOffset? dischargingEnabledUntil, long maximumDischargeCurrent, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.EnableDischarging, Definition.CommandNames.EnableDischarging, new Definition.EnableDischargingRequest { DischargingEnabledUntil = dischargingEnabledUntil, MaximumDischargeCurrent = maximumDischargeCurrent }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the StartDiagnostics command (0x0004).</summary>
-    [Operation(Title = "Start diagnostics")]
+    [Operation(Title = "Start diagnostics", RequiresConfirmation = true)]
     public Task StartDiagnosticsAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.StartDiagnostics, Definition.CommandNames.StartDiagnostics, null, cancellationToken, isTimed: true);
 
@@ -281,7 +281,7 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
         => Definition.GetTargetsResponse.Read(await InvokeAsync(Definition.Commands.GetTargets, Definition.CommandNames.GetTargets, null, cancellationToken, isTimed: true));
 
     /// <summary>Invokes the ClearTargets command (0x0007).</summary>
-    [Operation(Title = "Clear targets")]
+    [Operation(Title = "Clear targets", RequiresConfirmation = true)]
     public Task ClearTargetsAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ClearTargets, Definition.CommandNames.ClearTargets, null, cancellationToken, isTimed: true);
 

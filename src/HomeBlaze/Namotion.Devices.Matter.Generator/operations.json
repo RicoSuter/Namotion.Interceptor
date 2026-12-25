@@ -1,11 +1,18 @@
 {
-  // Clusters (Cluster) and commands (Cluster.Command) that administer the device, the fabric or access: their methods get
-  // no [Operation], so neither the generic operation dialog nor agents offer them. The methods still exist for code.
+  // Clusters (Cluster) and commands (Cluster.Command) that administer the device, the fabric, access, keys, certificates,
+  // PINs or the network: their methods get no [Operation], so neither the generic operation dialog nor agents offer them.
+  // The methods still exist for code. The camera stream, push transport and WebRTC clusters manage the streams and
+  // sessions of streaming clients, which other controllers use and which no dialog input drives meaningfully.
   "denied": [
     "AccessControl",
+    "AccountLogin",
     "AdministratorCommissioning",
     "BasicInformation",
     "BridgedDeviceBasicInformation",
+    "CameraAvStreamManagement",
+    "CommissionerControl",
+    "ContentControl.ResetPin",
+    "ContentControl.UpdatePin",
     "DiagnosticLogs",
     "DoorLock.ClearCredential",
     "DoorLock.ClearHolidaySchedule",
@@ -21,6 +28,7 @@
     "GeneralCommissioning",
     "GeneralDiagnostics",
     "GroupKeyManagement",
+    "Groupcast",
     "Groups",
     "IcdManagement",
     "JointFabricAdministrator",
@@ -29,25 +37,46 @@
     "OperationalCredentials",
     "OtaSoftwareUpdateProvider",
     "OtaSoftwareUpdateRequestor",
+    "PushAvStreamTransport",
     "SoftwareDiagnostics",
     "ThreadBorderRouterManagement",
     "ThreadNetworkDiagnostics",
     "ThreadNetworkDirectory",
     "TimeSynchronization",
+    "TlsCertificateManagement",
+    "TlsClientManagement",
+    "WebRtcTransportProvider",
+    "WebRtcTransportRequestor",
     "WiFiNetworkDiagnostics",
     "WiFiNetworkManagement"
   ],
-  // Commands, as Cluster.Command, that unlock or open access: their [Operation] requires confirmation, so a person
-  // confirms them and agents cannot call them. A closure is a door, gate, garage door or window; moving or calibrating
-  // it can open it. Window coverings stay unconfirmed, like the roller shutters of HomeBlaze.
+  // Commands, as Cluster.Command, that are not timed and unlock, open, disable a safety or parental protection, or start
+  // something hazardous: their [Operation] requires confirmation, so a person confirms them and agents cannot call them.
+  // Every timed command requires confirmation without an entry here, such as unlocking a door or moving a closure (a
+  // door, gate, garage door or window). Window coverings stay unconfirmed, like the roller shutters of HomeBlaze.
   "confirmedCommands": [
-    "ClosureControl.Calibrate",
-    "ClosureControl.MoveTo",
-    "ClosureDimension.SetTarget",
-    "ClosureDimension.Step",
-    "DoorLock.UnlockDoor",
-    "DoorLock.UnlockWithTimeout",
-    "DoorLock.UnboltDoor"
+    "BooleanStateConfiguration.EnableDisableAlarm",
+    "BooleanStateConfiguration.SuppressAlarm",
+    "ContentControl.AddBonusTime",
+    "ContentControl.SetOnDemandRatingThreshold",
+    "ContentControl.SetScheduledContentRatingThreshold",
+    "ContentControl.SetScreenDailyTime",
+    "ContentControl.UnblockUnratedContent",
+    "DishwasherAlarm.ModifyEnabledAlarms",
+    "MicrowaveOvenControl.AddMoreTime",
+    "MicrowaveOvenControl.SetCookingParameters",
+    "TemperatureAlarm.ModifyEnabledAlarms",
+    "TemperatureAlarm.SetTemperatureAlarmThresholds",
+    "ValveConfigurationAndControl.Open",
+    "ZoneManagement.RemoveTrigger",
+    "ZoneManagement.RemoveZone"
+  ],
+  // Timed commands, as Cluster.Command, whose [Operation] requires no confirmation: each only makes the device safer, by
+  // locking, stopping or enabling a protection.
+  "unconfirmedTimedCommands": [
+    "ContentControl.Enable",
+    "DoorLock.LockDoor",
+    "EnergyEvse.Disable"
   ],
   // Bitmap fields whose operation parameter may be left empty, which sends no flags: the operation dialog offers one flag
   // at a time, and for these fields no flag is the usual value. A bare field name matches that field in every command,

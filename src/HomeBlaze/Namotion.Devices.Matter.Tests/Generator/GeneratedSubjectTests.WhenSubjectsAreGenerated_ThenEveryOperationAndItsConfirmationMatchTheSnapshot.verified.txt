@@ -1,0 +1,127 @@
+﻿ActionsCluster.DisableActionAsync: Disable action
+ActionsCluster.DisableActionWithDurationAsync: Disable action with duration
+ActionsCluster.EnableActionAsync: Enable action
+ActionsCluster.EnableActionWithDurationAsync: Enable action with duration
+ActionsCluster.InstantActionAsync: Instant action
+ActionsCluster.InstantActionWithTransitionAsync: Instant action with transition
+ActionsCluster.PauseActionAsync: Pause action
+ActionsCluster.PauseActionWithDurationAsync: Pause action with duration
+ActionsCluster.ResumeActionAsync: Resume action
+ActionsCluster.StartActionAsync: Start action
+ActionsCluster.StartActionWithDurationAsync: Start action with duration
+ActionsCluster.StopActionAsync: Stop action
+ActivatedCarbonFilterMonitoringCluster.ResetConditionAsync: Reset condition
+AudioOutputCluster.RenameOutputAsync: Rename output
+AudioOutputCluster.SelectOutputAsync: Select output
+BooleanStateConfigurationCluster.EnableDisableAlarmAsync: Enable disable alarm [RequiresConfirmation]
+BooleanStateConfigurationCluster.SuppressAlarmAsync: Suppress alarm [RequiresConfirmation]
+CameraAvSettingsUserLevelManagementCluster.DptzRelativeMoveAsync: Dptz relative move
+CameraAvSettingsUserLevelManagementCluster.MptzMoveToPresetAsync: Mptz move to preset
+CameraAvSettingsUserLevelManagementCluster.MptzRelativeMoveAsync: Mptz relative move
+CameraAvSettingsUserLevelManagementCluster.MptzRemovePresetAsync: Mptz remove preset
+CameraAvSettingsUserLevelManagementCluster.MptzSavePresetAsync: Mptz save preset
+CameraAvSettingsUserLevelManagementCluster.MptzSetPositionAsync: Mptz set position
+ChannelCluster.CancelRecordProgramAsync: Cancel record program
+ChannelCluster.ChangeChannelByNumberAsync: Change channel by number
+ChannelCluster.RecordProgramAsync: Record program
+ChannelCluster.SkipChannelAsync: Skip channel
+ChimeCluster.PlayChimeSoundAsync: Play chime sound
+ClosureControlCluster.CalibrateAsync: Calibrate [RequiresConfirmation]
+ClosureControlCluster.MoveToAsync: Move to [RequiresConfirmation]
+ClosureControlCluster.StopAsync: Stop
+ClosureDimensionCluster.SetTargetAsync: Set target [RequiresConfirmation]
+ClosureDimensionCluster.StepAsync: Step [RequiresConfirmation]
+ColorControlCluster.ColorLoopSetAsync: Color loop set
+ColorControlCluster.EnhancedMoveHueAsync: Enhanced move hue
+ColorControlCluster.EnhancedMoveToHueAndSaturationAsync: Enhanced move to hue and saturation
+ColorControlCluster.EnhancedMoveToHueAsync: Enhanced move to hue
+ColorControlCluster.EnhancedStepHueAsync: Enhanced step hue
+ColorControlCluster.MoveColorAsync: Move color
+ColorControlCluster.MoveColorTemperatureAsync: Move color temperature
+ColorControlCluster.MoveHueAsync: Move hue
+ColorControlCluster.MoveSaturationAsync: Move saturation
+ColorControlCluster.MoveToColorAsync: Move to color
+ColorControlCluster.MoveToColorTemperatureAsync: Move to color temperature
+ColorControlCluster.MoveToHueAndSaturationAsync: Move to hue and saturation
+ColorControlCluster.MoveToHueAsync: Move to hue
+ColorControlCluster.MoveToSaturationAsync: Move to saturation
+ColorControlCluster.StepColorAsync: Step color
+ColorControlCluster.StepColorTemperatureAsync: Step color temperature
+ColorControlCluster.StepHueAsync: Step hue
+ColorControlCluster.StepSaturationAsync: Step saturation
+ColorControlCluster.StopMoveStepAsync: Stop move step
+ContentControlCluster.AddBonusTimeAsync: Add bonus time [RequiresConfirmation]
+ContentControlCluster.BlockUnratedContentAsync: Block unrated content
+ContentControlCluster.DisableAsync: Disable [RequiresConfirmation]
+ContentControlCluster.EnableAsync: Enable
+ContentControlCluster.SetOnDemandRatingThresholdAsync: Set on demand rating threshold [RequiresConfirmation]
+ContentControlCluster.SetScheduledContentRatingThresholdAsync: Set scheduled content rating threshold [RequiresConfirmation]
+ContentControlCluster.SetScreenDailyTimeAsync: Set screen daily time [RequiresConfirmation]
+ContentControlCluster.UnblockUnratedContentAsync: Unblock unrated content [RequiresConfirmation]
+DeviceEnergyManagementCluster.CancelPowerAdjustRequestAsync: Cancel power adjust request
+DeviceEnergyManagementCluster.CancelRequestAsync: Cancel request
+DeviceEnergyManagementCluster.PauseRequestAsync: Pause request
+DeviceEnergyManagementCluster.PowerAdjustRequestAsync: Power adjust request
+DeviceEnergyManagementCluster.ResumeRequestAsync: Resume request
+DeviceEnergyManagementCluster.StartTimeAdjustRequestAsync: Start time adjust request
+DishwasherAlarmCluster.ModifyEnabledAlarmsAsync: Modify enabled alarms [RequiresConfirmation]
+DishwasherAlarmCluster.ResetAsync: Reset
+DoorLockCluster.LockDoorAsync: Lock door
+DoorLockCluster.UnboltDoorAsync: Unbolt door [RequiresConfirmation]
+DoorLockCluster.UnlockDoorAsync: Unlock door [RequiresConfirmation]
+DoorLockCluster.UnlockWithTimeoutAsync: Unlock with timeout [RequiresConfirmation]
+EnergyEvseCluster.ClearTargetsAsync: Clear targets [RequiresConfirmation]
+EnergyEvseCluster.DisableAsync: Disable
+EnergyEvseCluster.EnableChargingAsync: Enable charging [RequiresConfirmation]
+EnergyEvseCluster.EnableDischargingAsync: Enable discharging [RequiresConfirmation]
+EnergyEvseCluster.StartDiagnosticsAsync: Start diagnostics [RequiresConfirmation]
+FanControlCluster.StepAsync: Step
+HepaFilterMonitoringCluster.ResetConditionAsync: Reset condition
+IdentifyCluster.IdentifyAsync: Identify
+IdentifyCluster.TriggerEffectAsync: Trigger effect
+LevelControlCluster.MoveAsync: Move
+LevelControlCluster.MoveToClosestFrequencyAsync: Move to closest frequency
+LevelControlCluster.MoveToLevelAsync: Move to level
+LevelControlCluster.MoveToLevelWithOnOffAsync: Move to level with on/off
+LevelControlCluster.MoveWithOnOffAsync: Move with on/off
+LevelControlCluster.StepAsync: Step
+LevelControlCluster.StepWithOnOffAsync: Step with on/off
+LevelControlCluster.StopAsync: Stop
+LevelControlCluster.StopWithOnOffAsync: Stop with on/off
+LowPowerCluster.SleepAsync: Sleep
+MediaInputCluster.HideInputStatusAsync: Hide input status
+MediaInputCluster.RenameInputAsync: Rename input
+MediaInputCluster.SelectInputAsync: Select input
+MediaInputCluster.ShowInputStatusAsync: Show input status
+MediaPlaybackCluster.ActivateAudioTrackAsync: Activate audio track
+MediaPlaybackCluster.ActivateTextTrackAsync: Activate text track
+MediaPlaybackCluster.DeactivateTextTrackAsync: Deactivate text track
+MicrowaveOvenControlCluster.AddMoreTimeAsync: Add more time [RequiresConfirmation]
+MicrowaveOvenControlCluster.SetCookingParametersAsync: Set cooking parameters [RequiresConfirmation]
+ModeSelectCluster.ChangeToModeAsync: Change to mode
+OnOffCluster.OffAsync: Off
+OnOffCluster.OffWithEffectAsync: Off with effect
+OnOffCluster.OnAsync: On
+OnOffCluster.OnWithRecallGlobalSceneAsync: On with recall global scene
+OnOffCluster.OnWithTimedOffAsync: On with timed off
+OnOffCluster.ToggleAsync: Toggle
+RefrigeratorAlarmCluster.ResetAsync: Reset
+ScenesManagementCluster.RecallSceneAsync: Recall scene
+SmokeCoAlarmCluster.SelfTestRequestAsync: Self test request
+TemperatureAlarmCluster.ModifyEnabledAlarmsAsync: Modify enabled alarms [RequiresConfirmation]
+TemperatureAlarmCluster.ResetAsync: Reset
+TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync: Set temperature alarm thresholds [RequiresConfirmation]
+TemperatureControlCluster.SetTemperatureAsync: Set temperature
+ThermostatCluster.RemoveThermostatSuggestionAsync: Remove thermostat suggestion
+ThermostatCluster.SetpointRaiseLowerAsync: Setpoint raise lower
+ValveConfigurationAndControlCluster.CloseAsync: Close
+ValveConfigurationAndControlCluster.OpenAsync: Open [RequiresConfirmation]
+WaterHeaterManagementCluster.CancelBoostAsync: Cancel boost
+WaterTankLevelMonitoringCluster.ResetConditionAsync: Reset condition
+WindowCoveringCluster.DownOrCloseAsync: Down or close
+WindowCoveringCluster.GoToLiftPercentageAsync: Go to lift percentage
+WindowCoveringCluster.GoToTiltPercentageAsync: Go to tilt percentage
+WindowCoveringCluster.StopMotionAsync: Stop motion
+WindowCoveringCluster.UpOrOpenAsync: Up or open
+ZoneManagementCluster.RemoveTriggerAsync: Remove trigger [RequiresConfirmation]
+ZoneManagementCluster.RemoveZoneAsync: Remove zone [RequiresConfirmation]

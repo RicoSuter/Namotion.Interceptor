@@ -121,7 +121,7 @@ public partial class ZoneManagementCluster : MatterCluster, IObservable<ZoneMana
         => InvokeAsync(Definition.Commands.UpdateTwoDCartesianZone, Definition.CommandNames.UpdateTwoDCartesianZone, request, cancellationToken);
 
     /// <summary>Invokes the RemoveZone command (0x0003).</summary>
-    [Operation(Title = "Remove zone")]
+    [Operation(Title = "Remove zone", RequiresConfirmation = true)]
     public Task RemoveZoneAsync(int zoneId, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.RemoveZone, Definition.CommandNames.RemoveZone, new Definition.RemoveZoneRequest { ZoneId = ToUInt16(zoneId, nameof(zoneId)) }, cancellationToken);
 
@@ -130,7 +130,7 @@ public partial class ZoneManagementCluster : MatterCluster, IObservable<ZoneMana
         => InvokeAsync(Definition.Commands.CreateOrUpdateTrigger, Definition.CommandNames.CreateOrUpdateTrigger, request, cancellationToken);
 
     /// <summary>Invokes the RemoveTrigger command (0x0005).</summary>
-    [Operation(Title = "Remove trigger")]
+    [Operation(Title = "Remove trigger", RequiresConfirmation = true)]
     public Task RemoveTriggerAsync(int zoneId, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.RemoveTrigger, Definition.CommandNames.RemoveTrigger, new Definition.RemoveTriggerRequest { ZoneId = ToUInt16(zoneId, nameof(zoneId)) }, cancellationToken);
 

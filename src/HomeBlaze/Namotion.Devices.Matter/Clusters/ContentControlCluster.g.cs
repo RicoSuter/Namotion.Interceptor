@@ -139,7 +139,6 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
     };
 
     /// <summary>Invokes the UpdatePin command (0x0000).</summary>
-    [Operation(Title = "Update PIN")]
     public Task UpdatePinAsync(string oldPin, string newPin, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.UpdatePin, Definition.CommandNames.UpdatePin, new Definition.UpdatePinRequest { OldPin = oldPin, NewPin = newPin }, cancellationToken, isTimed: true);
 
@@ -153,17 +152,17 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
         => InvokeAsync(Definition.Commands.Enable, Definition.CommandNames.Enable, null, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the Disable command (0x0004).</summary>
-    [Operation(Title = "Disable")]
+    [Operation(Title = "Disable", RequiresConfirmation = true)]
     public Task DisableAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Disable, Definition.CommandNames.Disable, null, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the AddBonusTime command (0x0005).</summary>
-    [Operation(Title = "Add bonus time")]
+    [Operation(Title = "Add bonus time", RequiresConfirmation = true)]
     public Task AddBonusTimeAsync(string? pinCode, TimeSpan bonusTime, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.AddBonusTime, Definition.CommandNames.AddBonusTime, new Definition.AddBonusTimeRequest { PinCode = pinCode, BonusTime = bonusTime }, cancellationToken);
 
     /// <summary>Invokes the SetScreenDailyTime command (0x0006).</summary>
-    [Operation(Title = "Set screen daily time")]
+    [Operation(Title = "Set screen daily time", RequiresConfirmation = true)]
     public Task SetScreenDailyTimeAsync(TimeSpan screenTime, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SetScreenDailyTime, Definition.CommandNames.SetScreenDailyTime, new Definition.SetScreenDailyTimeRequest { ScreenTime = screenTime }, cancellationToken);
 
@@ -173,17 +172,17 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
         => InvokeAsync(Definition.Commands.BlockUnratedContent, Definition.CommandNames.BlockUnratedContent, null, cancellationToken);
 
     /// <summary>Invokes the UnblockUnratedContent command (0x0008).</summary>
-    [Operation(Title = "Unblock unrated content")]
+    [Operation(Title = "Unblock unrated content", RequiresConfirmation = true)]
     public Task UnblockUnratedContentAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.UnblockUnratedContent, Definition.CommandNames.UnblockUnratedContent, null, cancellationToken);
 
     /// <summary>Invokes the SetOnDemandRatingThreshold command (0x0009).</summary>
-    [Operation(Title = "Set on demand rating threshold")]
+    [Operation(Title = "Set on demand rating threshold", RequiresConfirmation = true)]
     public Task SetOnDemandRatingThresholdAsync(string rating, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SetOnDemandRatingThreshold, Definition.CommandNames.SetOnDemandRatingThreshold, new Definition.SetOnDemandRatingThresholdRequest { Rating = rating }, cancellationToken);
 
     /// <summary>Invokes the SetScheduledContentRatingThreshold command (0x000A).</summary>
-    [Operation(Title = "Set scheduled content rating threshold")]
+    [Operation(Title = "Set scheduled content rating threshold", RequiresConfirmation = true)]
     public Task SetScheduledContentRatingThresholdAsync(string rating, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SetScheduledContentRatingThreshold, Definition.CommandNames.SetScheduledContentRatingThreshold, new Definition.SetScheduledContentRatingThresholdRequest { Rating = rating }, cancellationToken);
 

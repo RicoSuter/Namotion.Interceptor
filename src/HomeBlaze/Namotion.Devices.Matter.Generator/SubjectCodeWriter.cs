@@ -334,8 +334,15 @@ public static class SubjectCodeWriter
             return null;
         }
 
-        var confirmation = operations.ConfirmedCommands.Contains($"{cluster.Name}.{command.Name}") ? ", RequiresConfirmation = true" : "";
+        var confirmation = RequiresConfirmation(cluster, command, operations) ? ", RequiresConfirmation = true" : "";
         return $"[Operation(Title = {CodeWriter.Literal(GetTitle(command.SpecificationName))}{confirmation})]";
+    }
+
+    /// <summary>Gets whether the <c>[Operation]</c> of a command requires confirmation: a timed command unless exempt, or a confirmed command.</summary>
+    private static bool RequiresConfirmation(ClusterDefinition cluster, CommandDefinition command, OperationLists operations)
+    {
+        var name = $"{cluster.Name}.{command.Name}";
+        return command.IsTimed ? !operations.UnconfirmedTimedCommands.Contains(name) : operations.ConfirmedCommands.Contains(name);
     }
 
     private static string? GetResponseTypeName(ClusterDefinition cluster, CommandDefinition command)
@@ -453,6 +460,16 @@ public static class SubjectCodeWriter
             _ = FindRequestCommand(clusters, name);
         }
 
+        ValidateConfirmationLists(clusters, operations);
+
+        foreach (var name in operations.OptionalBitmaps)
+        {
+            ValidateOptionalBitmap(clusters, operations, name);
+        }
+    }
+
+    private static void ValidateConfirmationLists(IReadOnlyList<ClusterDefinition> clusters, OperationLists operations)
+    {
         foreach (var name in operations.ConfirmedCommands)
         {
             var (cluster, command) = FindRequestCommand(clusters, name);
@@ -460,11 +477,20 @@ public static class SubjectCodeWriter
             {
                 throw new InvalidDataException($"The confirmed command '{name}' gets no [Operation].");
             }
+
+            if (command.IsTimed)
+            {
+                throw new InvalidDataException($"The confirmed command '{name}' is timed, which requires confirmation without the entry.");
+            }
         }
 
-        foreach (var name in operations.OptionalBitmaps)
+        foreach (var name in operations.UnconfirmedTimedCommands)
         {
-            ValidateOptionalBitmap(clusters, operations, name);
+            var (cluster, command) = FindRequestCommand(clusters, name);
+            if (!command.IsTimed || !IsOperation(cluster, command, operations))
+            {
+                throw new InvalidDataException($"The unconfirmed timed command '{name}' is not a timed command that gets an [Operation].");
+            }
         }
     }
 

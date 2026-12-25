@@ -34,13 +34,14 @@ public partial class OnOffCluster : MatterCluster
 
 ## Changing the operation lists
 
-`operations.json` holds three lists, each explained by a comment in the file:
+`operations.json` holds four lists, each explained by a comment in the file:
 
-- `denied`: clusters (`Cluster`) and commands (`Cluster.Command`) that administer the device, the fabric or access. Their methods get no `[Operation]`, so neither the operation dialog nor agents offer them; code can still call them.
-- `confirmedCommands`: commands (`Cluster.Command`) that unlock or open access. Their `[Operation]` requires a person's confirmation, which also keeps agents from them.
+- `denied`: clusters (`Cluster`) and commands (`Cluster.Command`) that administer the device, the fabric, access, keys, certificates, PINs or the network. Their methods get no `[Operation]`, so neither the operation dialog nor agents offer them; code can still call them.
+- `confirmedCommands`: commands (`Cluster.Command`) that are not timed and unlock, open, disable a safety or parental protection, or start something hazardous. Their `[Operation]` requires a person's confirmation, which also keeps agents from them.
+- `unconfirmedTimedCommands`: timed commands whose `[Operation]` requires no confirmation, because they only make the device safer, such as `DoorLock.LockDoor`. Every other timed command (`CommandDefinition.IsTimed`) that gets an `[Operation]` requires confirmation.
 - `optionalBitmaps`: bitmap fields whose parameter may be left empty, which sends no flags. A bare field name matches that field in every command, `Cluster.Command.Field` one field.
 
-Names are the C# names of `Namotion.Matter.Clusters`. Generation fails with `InvalidDataException` on an entry that names no cluster or command, and on an optional bitmap that matches no mandatory bitmap field of an operation. The reasons for the lists are in the design decisions of the device documentation.
+Names are the C# names of `Namotion.Matter.Clusters`. Generation fails with `InvalidDataException` on an entry that names no cluster or command, on a confirmed command that is timed or gets no `[Operation]`, on an unconfirmed timed command that is not timed or gets no `[Operation]`, and on an optional bitmap that matches no mandatory bitmap field of an operation. Decide for every new operation which list it needs, by the rules above: `GeneratedSubjectTests` compares every generated `[Operation]` with its confirmation against a checked-in snapshot, so a new data model or a changed list shows each operation it adds or changes as a diff, accepted by replacing the `.verified.txt` file with the test's `.received.txt`. The reasons for the lists are in the design decisions of the device documentation.
 
 ## Regenerating
 
@@ -50,4 +51,4 @@ Regenerate after a change to this generator, to `operations.json` or to the data
 dotnet run --project src/HomeBlaze/Namotion.Devices.Matter.Generator -- src/HomeBlaze/Namotion.Devices.Matter/Clusters
 ```
 
-`GeneratedSubjectTests` in `Namotion.Devices.Matter.Tests` generates in memory and compares with the checked-in files, so a change without regeneration fails the tests. The same class tests the operation lists, required and optional bitmap parameters and the titles.
+`GeneratedSubjectTests` in `Namotion.Devices.Matter.Tests` generates in memory and compares with the checked-in files, so a change without regeneration fails the tests. The same class holds the operation snapshot and tests the operation lists, required and optional bitmap parameters and the titles.

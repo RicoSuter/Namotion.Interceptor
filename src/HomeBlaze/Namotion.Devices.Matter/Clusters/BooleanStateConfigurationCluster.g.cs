@@ -120,12 +120,12 @@ public partial class BooleanStateConfigurationCluster : MatterCluster, IObservab
     };
 
     /// <summary>Invokes the SuppressAlarm command (0x0000).</summary>
-    [Operation(Title = "Suppress alarm")]
+    [Operation(Title = "Suppress alarm", RequiresConfirmation = true)]
     public Task SuppressAlarmAsync(Definition.AlarmModeBitmap alarmsToSuppress, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SuppressAlarm, Definition.CommandNames.SuppressAlarm, new Definition.SuppressAlarmRequest { AlarmsToSuppress = alarmsToSuppress }, cancellationToken);
 
     /// <summary>Invokes the EnableDisableAlarm command (0x0001).</summary>
-    [Operation(Title = "Enable disable alarm")]
+    [Operation(Title = "Enable disable alarm", RequiresConfirmation = true)]
     public Task EnableDisableAlarmAsync(Definition.AlarmModeBitmap alarmsToEnableDisable, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.EnableDisableAlarm, Definition.CommandNames.EnableDisableAlarm, new Definition.EnableDisableAlarmRequest { AlarmsToEnableDisable = alarmsToEnableDisable }, cancellationToken);
 

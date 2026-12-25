@@ -82,7 +82,6 @@ public partial class PushAvStreamTransportCluster : MatterCluster, IObservable<P
         => Definition.AllocatePushTransportResponse.Read(await InvokeAsync(Definition.Commands.AllocatePushTransport, Definition.CommandNames.AllocatePushTransport, request, cancellationToken));
 
     /// <summary>Invokes the DeallocatePushTransport command (0x0002).</summary>
-    [Operation(Title = "Deallocate push transport")]
     public Task DeallocatePushTransportAsync(int connectionId, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.DeallocatePushTransport, Definition.CommandNames.DeallocatePushTransport, new Definition.DeallocatePushTransportRequest { ConnectionId = ToUInt16(connectionId, nameof(connectionId)) }, cancellationToken);
 
@@ -91,12 +90,10 @@ public partial class PushAvStreamTransportCluster : MatterCluster, IObservable<P
         => InvokeAsync(Definition.Commands.ModifyPushTransport, Definition.CommandNames.ModifyPushTransport, request, cancellationToken);
 
     /// <summary>Invokes the SetTransportStatus command (0x0004).</summary>
-    [Operation(Title = "Set transport status")]
     public Task SetTransportStatusAsync(int? connectionId, Definition.TransportStatusEnum transportStatus, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SetTransportStatus, Definition.CommandNames.SetTransportStatus, new Definition.SetTransportStatusRequest { ConnectionId = ToUInt16(connectionId, nameof(connectionId)), TransportStatus = transportStatus }, cancellationToken);
 
     /// <summary>Invokes the ManuallyTriggerTransport command (0x0005).</summary>
-    [Operation(Title = "Manually trigger transport")]
     public Task ManuallyTriggerTransportAsync(int connectionId, Definition.TriggerActivationReasonEnum activationReason, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ManuallyTriggerTransport, Definition.CommandNames.ManuallyTriggerTransport, new Definition.ManuallyTriggerTransportRequest { ConnectionId = ToUInt16(connectionId, nameof(connectionId)), ActivationReason = activationReason }, cancellationToken);
 

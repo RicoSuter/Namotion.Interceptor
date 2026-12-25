@@ -142,7 +142,7 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
 
     /// <summary>Invokes the Open command (0x0000).</summary>
     /// <remarks>A null <paramref name="openDuration"/> leaves the field out; the overload that takes the request sends a null.</remarks>
-    [Operation(Title = "Open")]
+    [Operation(Title = "Open", RequiresConfirmation = true)]
     public Task OpenAsync(TimeSpan? openDuration, int? targetLevel, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Open, Definition.CommandNames.Open, new Definition.OpenRequest { OpenDuration = openDuration is null ? Optional<TimeSpan?>.Absent : openDuration, TargetLevel = ToUInt8(targetLevel, nameof(targetLevel)) }, cancellationToken);
 

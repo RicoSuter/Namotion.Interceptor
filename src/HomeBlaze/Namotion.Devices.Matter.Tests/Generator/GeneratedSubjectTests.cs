@@ -21,6 +21,63 @@ public class GeneratedSubjectTests
         Assert.True(outdated.Count == 0, $"Out of date: {string.Join(", ", outdated)}. Run: {MatterSubjectGenerator.RegenerateCommand}");
     }
 
+    [Fact]
+    public Task WhenSubjectsAreGenerated_ThenEveryOperationAndItsConfirmationMatchTheSnapshot()
+    {
+        // Act
+        var operations = typeof(MatterCluster).Assembly.GetTypes()
+            .Where(type => type.Namespace == SubjectCodeWriter.Namespace)
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Select(method => (Type: type, Method: method, Attribute: method.GetCustomAttribute<OperationAttribute>())))
+            .Where(entry => entry.Attribute is not null)
+            .Select(entry => $"{entry.Type.Name}.{entry.Method.Name}: {entry.Attribute!.Title}{(entry.Attribute.RequiresConfirmation ? " [RequiresConfirmation]" : "")}")
+            .Order(StringComparer.Ordinal);
+
+        // Assert
+        return Verify(string.Join('\n', operations));
+    }
+
+    [Theory]
+    [InlineData("DoorLock.LockDoor", "[Operation(Title = \"Lock door\")]", "[Operation(Title = \"Unlock door\", RequiresConfirmation = true)]")]
+    [InlineData("DoorLock.UnlockDoor", "[Operation(Title = \"Lock door\", RequiresConfirmation = true)]", "[Operation(Title = \"Unlock door\")]")]
+    public void WhenCommandIsTimed_ThenItsOperationRequiresConfirmationUnlessExempt(string exemption, string lockOperation, string unlockOperation)
+    {
+        // Arrange
+        var operations = new OperationLists { UnconfirmedTimedCommands = [exemption] };
+
+        // Act
+        var file = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations)["DoorLockCluster.g.cs"];
+
+        // Assert
+        Assert.Contains(lockOperation, file, StringComparison.Ordinal);
+        Assert.Contains(unlockOperation, file, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("ValveConfigurationAndControl.Open")]
+    [InlineData("DoorLock.SetUser")]
+    [InlineData("DoorLock.NoSuchCommand")]
+    public void WhenUnconfirmedTimedCommandIsNoTimedOperation_ThenGenerationFails(string entry)
+    {
+        // Arrange
+        var operations = new OperationLists { Denied = ["DoorLock.SetUser"], UnconfirmedTimedCommands = [entry] };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations));
+        Assert.Contains(entry, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenConfirmedCommandIsTimed_ThenGenerationFails()
+    {
+        // Arrange
+        var operations = new OperationLists { ConfirmedCommands = ["DoorLock.UnlockDoor"] };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations));
+        Assert.Contains("DoorLock.UnlockDoor", exception.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("OnOff.OnWithTimedOff.OnTime")]
     [InlineData("OnOff.OnWithTimedOff.NoSuchField")]
@@ -69,6 +126,8 @@ public class GeneratedSubjectTests
     [InlineData(typeof(OnOffCluster), nameof(OnOffCluster.OnAsync), true, false)]
     [InlineData(typeof(LevelControlCluster), nameof(LevelControlCluster.MoveToLevelWithOnOffAsync), true, false)]
     [InlineData(typeof(DoorLockCluster), nameof(DoorLockCluster.UnlockDoorAsync), true, true)]
+    [InlineData(typeof(DoorLockCluster), nameof(DoorLockCluster.LockDoorAsync), true, false)]
+    [InlineData(typeof(ValveConfigurationAndControlCluster), nameof(ValveConfigurationAndControlCluster.OpenAsync), true, true)]
     [InlineData(typeof(DoorLockCluster), nameof(DoorLockCluster.SetUserAsync), false, false)]
     [InlineData(typeof(ClosureControlCluster), nameof(ClosureControlCluster.MoveToAsync), true, true)]
     [InlineData(typeof(ClosureControlCluster), nameof(ClosureControlCluster.StopAsync), true, false)]

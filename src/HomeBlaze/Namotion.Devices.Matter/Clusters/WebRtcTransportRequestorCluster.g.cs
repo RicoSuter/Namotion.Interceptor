@@ -49,7 +49,6 @@ public partial class WebRtcTransportRequestorCluster : MatterCluster
     }
 
     /// <summary>Invokes the Offer command (0x0000).</summary>
-    [Operation(Title = "Offer")]
     public Task OfferAsync(int webRtcSessionId, string sdp, string? iceTransportPolicy, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Offer, Definition.CommandNames.Offer, new Definition.OfferRequest { WebRtcSessionId = ToUInt16(webRtcSessionId, nameof(webRtcSessionId)), Sdp = sdp, IceTransportPolicy = iceTransportPolicy }, cancellationToken);
 
@@ -58,7 +57,6 @@ public partial class WebRtcTransportRequestorCluster : MatterCluster
         => InvokeAsync(Definition.Commands.Offer, Definition.CommandNames.Offer, request, cancellationToken);
 
     /// <summary>Invokes the Answer command (0x0001).</summary>
-    [Operation(Title = "Answer")]
     public Task AnswerAsync(int webRtcSessionId, string sdp, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Answer, Definition.CommandNames.Answer, new Definition.AnswerRequest { WebRtcSessionId = ToUInt16(webRtcSessionId, nameof(webRtcSessionId)), Sdp = sdp }, cancellationToken);
 
@@ -67,7 +65,6 @@ public partial class WebRtcTransportRequestorCluster : MatterCluster
         => InvokeAsync(Definition.Commands.IceCandidates, Definition.CommandNames.IceCandidates, request, cancellationToken);
 
     /// <summary>Invokes the End command (0x0003).</summary>
-    [Operation(Title = "End")]
     public Task EndAsync(int webRtcSessionId, global::Namotion.Matter.Clusters.WebRtcTransportDefinitions.WebRtcEndReasonEnum reason, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.End, Definition.CommandNames.End, new Definition.EndRequest { WebRtcSessionId = ToUInt16(webRtcSessionId, nameof(webRtcSessionId)), Reason = reason }, cancellationToken);
 }

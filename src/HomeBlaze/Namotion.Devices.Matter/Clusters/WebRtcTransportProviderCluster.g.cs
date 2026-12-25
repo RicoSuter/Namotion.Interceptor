@@ -67,7 +67,6 @@ public partial class WebRtcTransportProviderCluster : MatterCluster
         => Definition.ProvideOfferResponse.Read(await InvokeAsync(Definition.Commands.ProvideOffer, Definition.CommandNames.ProvideOffer, request, cancellationToken));
 
     /// <summary>Invokes the ProvideAnswer command (0x0004).</summary>
-    [Operation(Title = "Provide answer")]
     public Task ProvideAnswerAsync(int webRtcSessionId, string sdp, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ProvideAnswer, Definition.CommandNames.ProvideAnswer, new Definition.ProvideAnswerRequest { WebRtcSessionId = ToUInt16(webRtcSessionId, nameof(webRtcSessionId)), Sdp = sdp }, cancellationToken);
 
@@ -76,7 +75,6 @@ public partial class WebRtcTransportProviderCluster : MatterCluster
         => InvokeAsync(Definition.Commands.ProvideIceCandidates, Definition.CommandNames.ProvideIceCandidates, request, cancellationToken);
 
     /// <summary>Invokes the EndSession command (0x0006).</summary>
-    [Operation(Title = "End session")]
     public Task EndSessionAsync(int webRtcSessionId, global::Namotion.Matter.Clusters.WebRtcTransportDefinitions.WebRtcEndReasonEnum reason, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.EndSession, Definition.CommandNames.EndSession, new Definition.EndSessionRequest { WebRtcSessionId = ToUInt16(webRtcSessionId, nameof(webRtcSessionId)), Reason = reason }, cancellationToken);
 }

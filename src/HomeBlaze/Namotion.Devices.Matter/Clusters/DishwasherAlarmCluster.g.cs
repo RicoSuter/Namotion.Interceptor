@@ -90,7 +90,7 @@ public partial class DishwasherAlarmCluster : MatterCluster, IObservable<Dishwas
         => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms }, cancellationToken);
 
     /// <summary>Invokes the ModifyEnabledAlarms command (0x0001).</summary>
-    [Operation(Title = "Modify enabled alarms")]
+    [Operation(Title = "Modify enabled alarms", RequiresConfirmation = true)]
     public Task ModifyEnabledAlarmsAsync(Definition.AlarmBitmap mask, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ModifyEnabledAlarms, Definition.CommandNames.ModifyEnabledAlarms, new Definition.ModifyEnabledAlarmsRequest { Mask = mask }, cancellationToken);
 }

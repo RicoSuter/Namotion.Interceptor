@@ -340,7 +340,6 @@ public partial class CameraAvStreamManagementCluster : MatterCluster
         => Definition.AudioStreamAllocateResponse.Read(await InvokeAsync(Definition.Commands.AudioStreamAllocate, Definition.CommandNames.AudioStreamAllocate, new Definition.AudioStreamAllocateRequest { StreamUsage = streamUsage, AudioCodec = audioCodec, ChannelCount = ToUInt8(channelCount, nameof(channelCount)), SampleRate = ToUInt32(sampleRate, nameof(sampleRate)), BitRate = ToUInt32(bitRate, nameof(bitRate)), BitDepth = ToUInt8(bitDepth, nameof(bitDepth)) }, cancellationToken));
 
     /// <summary>Invokes the AudioStreamDeallocate command (0x0002).</summary>
-    [Operation(Title = "Audio stream deallocate")]
     public Task AudioStreamDeallocateAsync(int audioStreamId, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.AudioStreamDeallocate, Definition.CommandNames.AudioStreamDeallocate, new Definition.AudioStreamDeallocateRequest { AudioStreamId = ToUInt16(audioStreamId, nameof(audioStreamId)) }, cancellationToken);
 
@@ -349,12 +348,10 @@ public partial class CameraAvStreamManagementCluster : MatterCluster
         => Definition.VideoStreamAllocateResponse.Read(await InvokeAsync(Definition.Commands.VideoStreamAllocate, Definition.CommandNames.VideoStreamAllocate, request, cancellationToken));
 
     /// <summary>Invokes the VideoStreamModify command (0x0005).</summary>
-    [Operation(Title = "Video stream modify")]
     public Task VideoStreamModifyAsync(int videoStreamId, bool? watermarkEnabled, bool? osdEnabled, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.VideoStreamModify, Definition.CommandNames.VideoStreamModify, new Definition.VideoStreamModifyRequest { VideoStreamId = ToUInt16(videoStreamId, nameof(videoStreamId)), WatermarkEnabled = watermarkEnabled, OsdEnabled = osdEnabled }, cancellationToken);
 
     /// <summary>Invokes the VideoStreamDeallocate command (0x0006).</summary>
-    [Operation(Title = "Video stream deallocate")]
     public Task VideoStreamDeallocateAsync(int videoStreamId, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.VideoStreamDeallocate, Definition.CommandNames.VideoStreamDeallocate, new Definition.VideoStreamDeallocateRequest { VideoStreamId = ToUInt16(videoStreamId, nameof(videoStreamId)) }, cancellationToken);
 
@@ -363,12 +360,10 @@ public partial class CameraAvStreamManagementCluster : MatterCluster
         => Definition.SnapshotStreamAllocateResponse.Read(await InvokeAsync(Definition.Commands.SnapshotStreamAllocate, Definition.CommandNames.SnapshotStreamAllocate, request, cancellationToken));
 
     /// <summary>Invokes the SnapshotStreamModify command (0x0009).</summary>
-    [Operation(Title = "Snapshot stream modify")]
     public Task SnapshotStreamModifyAsync(int snapshotStreamId, bool? watermarkEnabled, bool? osdEnabled, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SnapshotStreamModify, Definition.CommandNames.SnapshotStreamModify, new Definition.SnapshotStreamModifyRequest { SnapshotStreamId = ToUInt16(snapshotStreamId, nameof(snapshotStreamId)), WatermarkEnabled = watermarkEnabled, OsdEnabled = osdEnabled }, cancellationToken);
 
     /// <summary>Invokes the SnapshotStreamDeallocate command (0x000A).</summary>
-    [Operation(Title = "Snapshot stream deallocate")]
     public Task SnapshotStreamDeallocateAsync(int snapshotStreamId, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SnapshotStreamDeallocate, Definition.CommandNames.SnapshotStreamDeallocate, new Definition.SnapshotStreamDeallocateRequest { SnapshotStreamId = ToUInt16(snapshotStreamId, nameof(snapshotStreamId)) }, cancellationToken);
 
