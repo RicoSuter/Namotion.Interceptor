@@ -567,13 +567,16 @@ public class NuGetPluginLoader : IDisposable
                             PackageName = kvp.Key,
                             Version = kvp.Value.ToNormalizedString(),
                             Classification = entry.Classifications[kvp.Key],
+                            PackageDirectory = entry.Classifications[kvp.Key] == NuGetDependencyClassification.Host
+                                ? null
+                                : _extractor.GetCachedPackagePath(kvp.Key, kvp.Value.ToNormalizedString()),
                         })
                         .ToList();
                 }
 
                 var loadedPlugin = new NuGetPlugin(
                     entry.Request.PackageName, pluginVersion, assemblies, loadContext,
-                    metadata, nuspec, manifest, dependencyInfos);
+                    metadata, nuspec, manifest, dependencyInfos, pluginCachedPath);
                 loadedPlugins.Add(loadedPlugin);
                 lock (_lock)
                 {
