@@ -307,6 +307,69 @@ public class LinkDiagnosticsReaderTests
     }
 
     [Fact]
+    public async Task WhenTheControllerIsDisposedDuringTheCallersOwnRead_ThenTheReadFaultsWithObjectDisposedException()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2));
+        var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        await WaitForConnectReadsAsync(controller);
+        simulator.PriorityRouteAnswer = SimulatedAnswer.Silent;
+        var read = controller.Nodes[2].ReadLinkDiagnosticsAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 2)) == 2);
+
+        // Act
+        await controller.DisposeAsync().AsTask().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var exception = await Record.ExceptionAsync(() => read.WaitAsync(TestTimeouts.Default));
+        Assert.IsType<ObjectDisposedException>(exception);
+    }
+
+    [Fact]
+    public async Task WhenTheConnectionFailsDuringTheCallersOwnRead_ThenTheReadFaultsWithZWaveConnectionException()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        await WaitForConnectReadsAsync(controller);
+        simulator.PriorityRouteAnswer = SimulatedAnswer.Silent;
+        var read = controller.Nodes[2].ReadLinkDiagnosticsAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 2)) == 2);
+
+        // Act
+        simulator.Stick.Disconnect();
+
+        // Assert
+        var exception = await Record.ExceptionAsync(() => read.WaitAsync(TestTimeouts.Default));
+        Assert.IsType<ZWaveConnectionException>(exception);
+    }
+
+    [Fact]
+    public async Task WhenANodeIsAdded_ThenItsRouteAndNeighborsAreRead()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(24));
+        simulator.SetNetworkNodes(20);
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(SimulatedOperations.Enabled).WaitAsync(TestTimeouts.Default);
+        await WaitForConnectReadsAsync(controller);
+        var operation = await controller.StartAddNodeAsync(TimeSpan.FromSeconds(59), onNodeIdAssigned: null).WaitAsync(TestTimeouts.Default);
+        simulator.Management.SendProgress(SimulatedNetworkManagement.NodeFound);
+        simulator.Management.SendNodeId(24);
+        await operation.WaitForStepAsync(ZWaveNetworkOperationStep.Finishing);
+        simulator.AddNetworkNode(24);
+
+        // Act
+        simulator.Management.SendProgress(SimulatedNetworkManagement.ProtocolDone);
+        var result = await operation.Completion.WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes.TryGetValue(24, out var node) && node.LinkStatistics is { RouteReadTime: not null, Neighbors: not null });
+
+        // Assert
+        Assert.Equal(ZWaveNetworkOperationOutcome.Added, result.Outcome);
+        Assert.Equal([(FunctionId.GetPriorityRoute, (byte)24), (FunctionId.GetRoutingInfo, (byte)24)], DiagnosticFrames(simulator).Where(frame => frame.NodeId == 24));
+        Assert.Equal<byte>([1, 20], controller.Nodes[24].LinkStatistics!.Value.Neighbors!.Value);
+    }
+
+    [Fact]
     public async Task WhenTheOptionIsOff_ThenNothingIsReadAndReadLinkDiagnosticsThrows()
     {
         // Arrange

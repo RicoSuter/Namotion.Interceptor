@@ -114,14 +114,7 @@ internal sealed class LinkDiagnosticsReader
             {
                 while (_order.Reader.TryRead(out var node))
                 {
-                    PendingReads pending;
-                    lock (_lock)
-                    {
-                        _pending.Remove(node.Id, out pending);
-                    }
-
-                    await ReadAsync(node, pending.Reads, stopping).ConfigureAwait(false);
-                    Complete(pending.Waiters, result: true);
+                    await ProcessAsync(node, stopping).ConfigureAwait(false);
                 }
             }
         }
@@ -148,6 +141,29 @@ internal sealed class LinkDiagnosticsReader
                 Complete(pending.Waiters, result: false);
             }
         }
+    }
+
+    // Takes the node's pending reads, runs them and releases their waiters, also when the reads throw: they are no longer
+    // in the pending reads, which the worker releases when it ends.
+    private async Task ProcessAsync(ZWaveNode node, CancellationToken stopping)
+    {
+        PendingReads pending;
+        lock (_lock)
+        {
+            _pending.Remove(node.Id, out pending);
+        }
+
+        try
+        {
+            await ReadAsync(node, pending.Reads, stopping).ConfigureAwait(false);
+        }
+        catch
+        {
+            Complete(pending.Waiters, result: false);
+            throw;
+        }
+
+        Complete(pending.Waiters, result: true);
     }
 
     // Throws only when the network stopped.
