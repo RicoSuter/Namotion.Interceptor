@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Runtime.Loader;
+using Microsoft.Extensions.Hosting;
 using Namotion.NuGet.Plugins.Configuration;
 using Namotion.NuGet.Plugins.Loading;
 using Xunit;
@@ -26,6 +27,18 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
         namespace VerifierHostPackage
         {
             public static class Marker { }
+        }
+        """;
+
+    private const string FrameworkPluginName = "VerifierFrameworkPlugin";
+
+    private const string FrameworkPluginSource = """
+        namespace VerifierFrameworkPlugin
+        {
+            public static class Entry
+            {
+                public static System.Type HostedServiceType => typeof(Microsoft.Extensions.Hosting.IHostedService);
+            }
         }
         """;
 
@@ -144,6 +157,31 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
         static bool HoldsNuspec(string? directory, string packageName) =>
             directory is not null && Directory.EnumerateFiles(directory, "*.nuspec").Any(file =>
                 string.Equals(Path.GetFileName(file), packageName + ".nuspec", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task WhenAPluginDependsOnAPackageOfTheSharedFramework_ThenItLoadsWithoutTheFeedHoldingThePackage()
+    {
+        // Arrange
+        var frameworkAssembly = typeof(IHostedService).Assembly;
+        var pluginPath = _fixture.CompileAssembly(FrameworkPluginName, FrameworkPluginSource,
+            Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, "System.Runtime.dll"),
+            frameworkAssembly.Location);
+        Pack(FrameworkPluginName, "1.0.0", pluginPath,
+            (frameworkAssembly.GetName().Name!, $"{frameworkAssembly.GetName().Version!.Major}.0.0"));
+
+        using var loader = new NuGetPluginLoader(CreateOptions(verifyReferences: true));
+
+        // Act
+        var result = await loader.LoadPluginsAsync(
+            [new NuGetPluginReference(FrameworkPluginName, "1.0.0")],
+            CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
+        var plugin = Assert.Single(result.LoadedPlugins);
+        var entryType = Assert.Single(plugin.Assemblies).GetType("VerifierFrameworkPlugin.Entry")!;
+        Assert.Same(typeof(IHostedService), entryType.GetProperty("HostedServiceType")!.GetValue(null));
     }
 
     private NuGetPluginLoaderOptions CreateOptions(bool verifyReferences)
