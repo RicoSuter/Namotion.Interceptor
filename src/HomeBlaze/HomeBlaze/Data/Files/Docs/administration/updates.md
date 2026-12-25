@@ -80,4 +80,4 @@ If `Install update` stays disabled, check that:
 
 ## Update plugins
 
-A plugin update needs a restart. Copy the new package into the local feed folder (`data/Plugins`), set its version in `Plugins.json`, run `Clear cache` on the plugin manager so the cache does not shadow the new package, then run `Shut down` on the Installation subject. `Shut down` is only available in a container; its restart policy and `stop_grace_period` requirements are in [Restart policy and plugins](installation.md#restart-policy-and-plugins). See also [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin).
+A plugin update needs a restart. The steps are in [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin).
