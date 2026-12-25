@@ -645,10 +645,6 @@ public static class SubjectCodeWriter
         {
             writer.Line("using HomeBlaze.Abstractions.Attributes;");
             writer.Line("using Namotion.Interceptor.Attributes;");
-        }
-
-        if (clusterName is not null)
-        {
             if (hasEvents)
             {
                 writer.Line("using Namotion.Matter.Events;");
