@@ -240,6 +240,55 @@ public class LinkDiagnosticsReaderTests
     }
 
     [Fact]
+    public async Task WhenAPingIsNotAcknowledged_ThenTheRouteOfTheNodeIsReadOnceAfterIt()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.Dead(9), SimulatedNodes.BinarySwitch(30));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        await WaitForConnectReadsAsync(controller);
+        var framesBefore = simulator.Stick.ReceivedDataFrames.Count;
+
+        // Act
+        var isAlive = await controller.Nodes[9].PingAsync().WaitAsync(TestTimeouts.Default);
+        // Reads are made in the order of their requests, so node 30's read ends after one requested before it.
+        await controller.Nodes[30].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.False(isAlive);
+        var frames = Frames(simulator).Skip(framesBefore).ToList();
+        Assert.Equal([(FunctionId.SendData, (byte)9), (FunctionId.GetPriorityRoute, (byte)9)], frames.Where(frame => frame.NodeId == 9));
+    }
+
+    [Fact]
+    public async Task WhenTheCallerCancelsReadLinkDiagnostics_ThenTheWaitStopsAndTheReadsStillComplete()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        await WaitForConnectReadsAsync(controller);
+        var node = controller.Nodes[2];
+        simulator.PriorityRouteAnswer = SimulatedAnswer.Silent;
+        simulator.Neighbors[2] = [5];
+        using var cancellation = new CancellationTokenSource();
+        var read = node.ReadLinkDiagnosticsAsync(cancellation.Token);
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 2)) == 2 &&
+            simulator.Time.CountActiveTimers(SerialApiDriver.DiagnosticResponseTimeout) == 1);
+
+        // Act
+        await cancellation.CancelAsync();
+        var exception = await Record.ExceptionAsync(() => read.WaitAsync(TestTimeouts.Default));
+        var neighborsWhenCanceled = node.LinkStatistics!.Value.Neighbors;
+        simulator.Time.Advance(SerialApiDriver.DiagnosticResponseTimeout);
+        await AsyncTestHelpers.WaitUntilAsync(() => node.LinkStatistics is { Neighbors: [5] }, () => string.Join(", ", node.LinkStatistics.Value.Neighbors ?? []));
+
+        // Assert
+        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        Assert.Equal<byte>([1, 5], neighborsWhenCanceled!.Value);
+        Assert.Equal(2, DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetRoutingInfo, 2)));
+    }
+
+    [Fact]
     public async Task WhenTwoRetriedCommandsFollowEachOther_ThenTheRouteIsReadOnce()
     {
         // Arrange
