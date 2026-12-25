@@ -31,7 +31,7 @@ namespace HomeBlaze.Plugins
     [System.ComponentModel.DisplayName("NuGet plugin provider")]
     public class NuGetPluginProvider : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
-        public NuGetPluginProvider(HomeBlaze.Services.TypeProvider typeProvider, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory) { }
+        public NuGetPluginProvider(HomeBlaze.Services.TypeProvider typeProvider, HomeBlaze.Plugins.StaticAssets.PluginStaticAssets staticAssets, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? CacheDirectory { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -55,6 +55,10 @@ namespace HomeBlaze.Plugins
         [HomeBlaze.Abstractions.Attributes.Operation(RequiresConfirmation=true, Title="Add Plugin")]
         public System.Threading.Tasks.Task AddPluginAsync(string packageName, string version, System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Deletes the unpacked plugin packages at the next start, so a rebuilt package with" +
+            " the same version is loaded again.", Icon="DeleteSweep", RequiresConfirmation=true, Title="Clear cache")]
+        public void ClearCache() { }
+        public override void Dispose() { }
         protected override System.Threading.Tasks.Task ExecuteAsync(System.Threading.CancellationToken stoppingToken) { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
@@ -110,5 +114,19 @@ namespace HomeBlaze.Plugins
         [HomeBlaze.Abstractions.Attributes.Operation(Purpose=HomeBlaze.Abstractions.Attributes.OperationPurpose.Delete, RequiresConfirmation=true, Title="Remove Plugin")]
         public System.Threading.Tasks.Task RemovePluginAsync() { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+}
+namespace HomeBlaze.Plugins.StaticAssets
+{
+    public static class PluginStaticAssetEndpointRouteBuilderExtensions
+    {
+        public static Microsoft.AspNetCore.Builder.IEndpointConventionBuilder MapPluginStaticAssets(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints) { }
+    }
+    public sealed class PluginStaticAssets
+    {
+        public PluginStaticAssets(Microsoft.Extensions.Logging.ILogger<HomeBlaze.Plugins.StaticAssets.PluginStaticAssets> logger) { }
+        public System.Collections.Immutable.ImmutableArray<string> StyleSheets { get; }
+        public System.IDisposable Add(Namotion.NuGet.Plugins.Loading.NuGetPlugin plugin) { }
+        public bool TryGetDirectory(string packageName, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? staticWebAssetsDirectory) { }
     }
 }

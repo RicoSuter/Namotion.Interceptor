@@ -1,6 +1,7 @@
 using System.Reflection;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Plugins.Models;
+using HomeBlaze.Plugins.StaticAssets;
 using HomeBlaze.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
@@ -392,6 +393,114 @@ public class NuGetPluginProviderTests : IDisposable
         Assert.Same(NuGetFeed.NuGetOrg, Assert.Single(options.Feeds));
     }
 
+    [Fact]
+    public void WhenLoaderOptionsAreCreated_ThenReferencesAreVerified()
+    {
+        // Arrange
+        var provider = CreateProvider();
+
+        // Act
+        var options = provider.CreateLoaderOptions(_dataDirectory.FullName);
+
+        // Assert
+        Assert.True(options.VerifyReferences);
+    }
+
+    [Fact]
+    public void WhenClearingTheCache_ThenTheMarkerIsWrittenIntoTheDefaultCacheFolder()
+    {
+        // Arrange
+        var provider = CreateProvider();
+
+        // Act
+        provider.ClearCache();
+
+        // Assert
+        Assert.True(File.Exists(Path.Combine(_dataDirectory.FullName, "Plugins", "Cache", PluginCacheMarker.FileName)));
+    }
+
+    [Fact]
+    public void WhenClearingAConfiguredCache_ThenTheMarkerIsWrittenIntoItRelativeToTheDataFolder()
+    {
+        // Arrange
+        var provider = CreateProvider();
+        provider.CacheDirectory = "OwnCache";
+
+        // Act
+        provider.ClearCache();
+
+        // Assert
+        Assert.True(File.Exists(Path.Combine(_dataDirectory.FullName, "OwnCache", PluginCacheMarker.FileName)));
+    }
+
+    [Fact]
+    public async Task WhenAClearWasRequested_ThenTheCacheIsClearedBeforeLoading()
+    {
+        // Arrange
+        var provider = CreateProvider();
+        var cacheDirectory = Path.Combine(_dataDirectory.FullName, "Plugins", "Cache");
+        var stalePackage = Directory.CreateDirectory(Path.Combine(cacheDirectory, "stale.package"));
+        provider.ClearCache();
+        provider.Plugins = [new PluginEntry { PackageName = "Missing.Package", Version = "1.0.0" }];
+
+        // Act
+        await provider.ReconcileAsync(CancellationToken.None);
+
+        // Assert
+        Assert.False(Directory.Exists(stalePackage.FullName));
+        Assert.False(File.Exists(Path.Combine(cacheDirectory, PluginCacheMarker.FileName)));
+    }
+
+    [Fact]
+    public async Task WhenTheLoaderIsCreatedAgainAtRunTime_ThenARequestedClearWaitsForTheNextStart()
+    {
+        // Arrange
+        var provider = CreateProvider();
+        provider.Plugins = [new PluginEntry { PackageName = "Missing.Package", Version = "1.0.0" }];
+        await provider.ReconcileAsync(CancellationToken.None);
+        var cacheDirectory = Path.Combine(_dataDirectory.FullName, "Plugins", "Cache");
+        var package = Directory.CreateDirectory(Path.Combine(cacheDirectory, "package.in.use"));
+        provider.ClearCache();
+
+        // Act
+        provider.HostIdentifier = "OtherHost";
+        await provider.ReconcileAsync(CancellationToken.None);
+
+        // Assert
+        Assert.True(Directory.Exists(package.FullName));
+        Assert.True(File.Exists(Path.Combine(cacheDirectory, PluginCacheMarker.FileName)));
+    }
+
+    [Fact]
+    public async Task WhenTheCacheFolderIsAFeedFolder_ThenItsPluginsFailToLoad()
+    {
+        // Arrange
+        var provider = CreateProvider();
+        provider.CacheDirectory = "Feed";
+        provider.Plugins = [new PluginEntry { PackageName = "Missing.Package", Version = "1.0.0" }];
+
+        // Act
+        await provider.ReconcileAsync(CancellationToken.None);
+
+        // Assert
+        var plugin = provider.LoadedPlugins["Missing.Package"];
+        Assert.Equal(ServiceStatus.Error, plugin.Status);
+        Assert.Contains("must not be a feed folder", plugin.StatusMessage);
+    }
+
+    [Fact]
+    public async Task WhenTheProviderIsDisposed_ThenItCannotReconcileAnymore()
+    {
+        // Arrange
+        var provider = CreateProvider();
+
+        // Act
+        provider.Dispose();
+
+        // Assert
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => provider.ReconcileAsync(CancellationToken.None));
+    }
+
     private static SemaphoreSlim GetLoadLock(NuGetPluginProvider provider)
     {
         return (SemaphoreSlim)typeof(NuGetPluginProvider)
@@ -402,7 +511,7 @@ public class NuGetPluginProviderTests : IDisposable
     private NuGetPluginProvider CreateProvider(StartupGate? gate = null)
     {
         Directory.CreateDirectory(Path.Combine(_dataDirectory.FullName, "Feed"));
-        var provider = new NuGetPluginProvider(new TypeProvider(), NullLoggerFactory.Instance)
+        var provider = new NuGetPluginProvider(new TypeProvider(), new PluginStaticAssets(NullLogger<PluginStaticAssets>.Instance), NullLoggerFactory.Instance)
         {
             Feeds = [new PluginFeedEntry { Name = "local", Url = "Feed" }]
         };

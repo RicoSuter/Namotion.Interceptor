@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Plugins.Models;
+using HomeBlaze.Plugins.StaticAssets;
 using HomeBlaze.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
@@ -242,6 +243,51 @@ public class NuGetPluginProviderIntegrationTests : IDisposable
         Assert.Contains("handler failure", plugin.StatusMessage, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task WhenProviderLoadsSamplePlugin_ThenItsStaticFilesAreServedUntilTheProviderIsDisposed()
+    {
+        // Arrange
+        var staticAssets = CreateStaticAssets();
+        var provider = CreateProvider(new TypeProvider(), staticAssets: staticAssets);
+        provider.Plugins = [new PluginEntry { PackageName = Plugin1, Version = "1.0.0" }];
+
+        // Act
+        await provider.ReconcileAsync(CancellationToken.None);
+        var foundWhileLoaded = staticAssets.TryGetDirectory(Plugin1, out _);
+        var styleSheetsWhileLoaded = staticAssets.StyleSheets;
+        provider.Dispose();
+        var foundAfterDispose = staticAssets.TryGetDirectory(Plugin1, out _);
+
+        // Assert
+        Assert.Equal(ServiceStatus.Running, provider.LoadedPlugins[Plugin1].Status);
+        Assert.True(foundWhileLoaded);
+        Assert.Contains(styleSheetsWhileLoaded, styleSheet => styleSheet.StartsWith($"_content/{Plugin1}/", StringComparison.Ordinal));
+        Assert.False(foundAfterDispose);
+        Assert.Empty(staticAssets.StyleSheets);
+    }
+
+    [Fact]
+    public async Task WhenTwoProvidersLoadTheSamePackage_ThenTheFilesOfTheFirstStayServed()
+    {
+        // Arrange
+        var staticAssets = CreateStaticAssets();
+        var firstProvider = CreateProvider(new TypeProvider(), staticAssets: staticAssets);
+        firstProvider.Plugins = [new PluginEntry { PackageName = Plugin1, Version = "1.0.0" }];
+        await firstProvider.ReconcileAsync(CancellationToken.None);
+        staticAssets.TryGetDirectory(Plugin1, out var firstDirectory);
+        var secondProvider = CreateProvider(new TypeProvider(), staticAssets: staticAssets);
+        secondProvider.Plugins = [new PluginEntry { PackageName = Plugin1, Version = "1.0.0" }];
+
+        // Act
+        await secondProvider.ReconcileAsync(CancellationToken.None);
+        secondProvider.Dispose();
+
+        // Assert
+        Assert.Equal(ServiceStatus.Running, secondProvider.LoadedPlugins[Plugin1].Status);
+        Assert.True(staticAssets.TryGetDirectory(Plugin1, out var directory));
+        Assert.Equal(firstDirectory, directory);
+    }
+
     private async Task<NuGetPluginProvider> CreateProviderWithPlugin1LoadedAsync(TypeProvider? typeProvider = null)
     {
         var provider = CreateProvider(typeProvider ?? new TypeProvider());
@@ -250,9 +296,9 @@ public class NuGetPluginProviderIntegrationTests : IDisposable
         return provider;
     }
 
-    private NuGetPluginProvider CreateProvider(TypeProvider typeProvider, string? localFeedPath = null)
+    private NuGetPluginProvider CreateProvider(TypeProvider typeProvider, string? localFeedPath = null, PluginStaticAssets? staticAssets = null)
     {
-        var provider = new NuGetPluginProvider(typeProvider, NullLoggerFactory.Instance)
+        var provider = new NuGetPluginProvider(typeProvider, staticAssets ?? CreateStaticAssets(), NullLoggerFactory.Instance)
         {
             // "samples" (or the caller's own local feed) serves the sample packages themselves; the sample
             // plugins also depend on ordinary NuGet packages (e.g. Bogus) that are not bundled locally, so
@@ -270,6 +316,8 @@ public class NuGetPluginProviderIntegrationTests : IDisposable
         ((IInterceptorSubject)provider).Context.AddFallbackContext(context);
         return provider;
     }
+
+    private static PluginStaticAssets CreateStaticAssets() => new(NullLogger<PluginStaticAssets>.Instance);
 
     private static string FindPluginsFolder()
     {

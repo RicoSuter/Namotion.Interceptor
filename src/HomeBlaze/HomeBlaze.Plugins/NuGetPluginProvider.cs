@@ -3,6 +3,7 @@ using System.Globalization;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Plugins.Models;
+using HomeBlaze.Plugins.StaticAssets;
 using HomeBlaze.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -32,6 +33,7 @@ namespace HomeBlaze.Plugins;
 public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITitleProvider, IIconProvider
 {
     private readonly TypeProvider _typeProvider;
+    private readonly PluginStaticAssets _staticAssets;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<NuGetPluginProvider> _logger;
     private readonly SemaphoreSlim _loadLock = new(1, 1);
@@ -49,6 +51,11 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
     // Disposed only while none of its plugins is loaded: disposing it unloads plugin assemblies that live subjects use.
     private NuGetPluginLoader? _loader;
 
+    // Static file registration of each loaded plugin. Disposed before the loader unloads the plugin. Changed under _loadLock.
+    private readonly Dictionary<string, IDisposable> _staticAssetHandles = new(StringComparer.OrdinalIgnoreCase);
+
+    private bool _isDisposed;
+
     // Cancelled by StopAsync and replaced by StartAsync when already cancelled, so a restart does not leave
     // the instance stuck cancelled. Operations link against this rather than the token BackgroundService hands
     // ExecuteAsync because ExecuteAsync may not have run yet when they are called (StartAsync dispatches it via
@@ -61,9 +68,10 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
 
     internal Dictionary<string, string?> LoadStatusMessages => _loadStatusMessages;
 
-    public NuGetPluginProvider(TypeProvider typeProvider, ILoggerFactory loggerFactory)
+    public NuGetPluginProvider(TypeProvider typeProvider, PluginStaticAssets staticAssets, ILoggerFactory loggerFactory)
     {
         _typeProvider = typeProvider;
+        _staticAssets = staticAssets;
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger<NuGetPluginProvider>();
 
@@ -186,6 +194,16 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
         await ReconcileAsync(linkedCts.Token, retryFailed: true);
     }
 
+    [Operation(
+        Title = "Clear cache",
+        Icon = "DeleteSweep",
+        RequiresConfirmation = true,
+        Description = "Deletes the unpacked plugin packages at the next start, so a rebuilt package with the same version is loaded again.")]
+    public void ClearCache()
+    {
+        PluginCacheMarker.Request(NuGetPluginPaths.ResolveCacheDirectory(CacheDirectory, DataDirectory));
+    }
+
     internal Task RemovePluginAsync(string packageName)
     {
         // No caller-supplied token to link: the stopping token is the only cancellation source here.
@@ -195,6 +213,8 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
     }
 
     private CancellationToken StoppingToken => Volatile.Read(ref _stoppingCts).Token;
+
+    private string? DataDirectory => ((IInterceptorSubject)this).Context.TryGetService<IDataDirectoryProvider>()?.DataDirectory;
 
     /// <summary>
     /// Brings the loaded plugins in line with the configuration: loads new entries (and failed ones when
@@ -211,13 +231,14 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
         await _loadLock.WaitAsync(cancellationToken);
         try
         {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+
             if (updatePlugins is not null)
             {
                 Plugins = updatePlugins(Plugins);
             }
 
-            var dataDirectory = ((IInterceptorSubject)this).Context.TryGetService<IDataDirectoryProvider>()?.DataDirectory;
-            var options = CreateLoaderOptions(dataDirectory);
+            var options = CreateLoaderOptions(DataDirectory);
             var settings = GetLoaderSettings(options);
 
             var isRestartRequired = false;
@@ -227,8 +248,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
                 {
                     // The new settings are the likely fix for plugins that failed with the old ones.
                     retryFailed = true;
-                    _loader?.Dispose();
-                    _loader = null;
+                    DisposeLoader();
                 }
 
                 _loaderOptions = options;
@@ -310,6 +330,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
                 : null,
             CacheDirectory = NuGetPluginPaths.ResolveCacheDirectory(CacheDirectory, dataDirectory),
             HostIdentifier = HostIdentifier,
+            VerifyReferences = true,
         };
     }
 
@@ -327,7 +348,13 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
         {
             if (_loader is null)
             {
-                _loaderOptions!.HostDependencies ??= HostDependencyResolver.FromDepsJson();
+                var cacheDirectory = _loaderOptions!.CacheDirectory!;
+                PluginCacheMarker.ThrowIfFeedFolder(cacheDirectory, _loaderOptions.Feeds
+                    .Select(feed => feed.Url)
+                    .Where(url => Path.IsPathRooted(url) && !Uri.IsWellFormedUriString(url, UriKind.Absolute)));
+                PluginCacheMarker.ClearIfRequested(cacheDirectory, _logger);
+
+                _loaderOptions.HostDependencies ??= HostDependencyResolver.FromDepsJson();
                 _loader = new NuGetPluginLoader(_loaderOptions, _loggerFactory.CreateLogger<NuGetPluginLoader>());
             }
 
@@ -352,6 +379,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
             plugins[loadedPlugin.PackageName] = plugin;
             if (plugin.Status == ServiceStatus.Running)
             {
+                AddStaticAssets(loadedPlugin);
                 _loadStatusMessages[loadedPlugin.PackageName] = plugin.StatusMessage;
             }
             else
@@ -417,6 +445,61 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
         }
 
         return loaded;
+    }
+
+    private void AddStaticAssets(NuGetPlugin loadedPlugin)
+    {
+        try
+        {
+            _staticAssetHandles[loadedPlugin.PackageName] = _staticAssets.Add(loadedPlugin);
+        }
+        catch (InvalidOperationException exception)
+        {
+            // Another provider serves a package of this name; the plugin still loads without its files.
+            _logger.LogError(exception, "Static files of plugin '{Plugin}' are not served.", loadedPlugin.PackageName);
+        }
+    }
+
+    // Caller holds _loadLock.
+    private void DisposeLoader()
+    {
+        // Before the loader, which unloads the plugins whose files the handles serve.
+        foreach (var handle in _staticAssetHandles.Values)
+        {
+            handle.Dispose();
+        }
+
+        _staticAssetHandles.Clear();
+        _loader?.Dispose();
+        _loader = null;
+    }
+
+    /// <summary>
+    /// Stops serving the static files of the loaded plugins and unloads them. Types already added to the
+    /// <see cref="TypeProvider"/> stay registered.
+    /// </summary>
+    public override void Dispose()
+    {
+        Volatile.Read(ref _stoppingCts).Cancel();
+
+        // Waits for a running reconcile, which the cancellation above ends early.
+        _loadLock.Wait();
+        try
+        {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            _isDisposed = true;
+            DisposeLoader();
+        }
+        finally
+        {
+            _loadLock.Release();
+        }
+
+        base.Dispose();
     }
 
     private async Task ReconcileAndLogAsync(CancellationToken cancellationToken)
