@@ -1,6 +1,7 @@
 using System.Net.Sockets;
+using Namotion.Devices.Matter.Thread;
 
-namespace Namotion.Devices.Matter.Tests;
+namespace Namotion.Devices.Matter.Tests.Thread;
 
 public class ThreadBorderRouterConnectionTests
 {

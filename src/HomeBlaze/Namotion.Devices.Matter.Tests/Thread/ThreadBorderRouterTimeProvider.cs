@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
+using Namotion.Devices.Matter.Thread;
 
-namespace Namotion.Devices.Matter.Tests;
+namespace Namotion.Devices.Matter.Tests.Thread;
 
 /// <summary>
 /// A clock that tests advance. It counts the waits between two checks of the border router, so a test knows when the

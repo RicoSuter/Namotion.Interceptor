@@ -1,9 +1,10 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.Matter.Thread;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Testing;
 
-namespace Namotion.Devices.Matter.Tests;
+namespace Namotion.Devices.Matter.Tests.Thread;
 
 /// <summary>
 /// Configuration changes and lost connections during a check. Each test stops the code at the decisive point with a

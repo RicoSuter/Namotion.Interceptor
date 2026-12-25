@@ -1,3 +1,5 @@
+using Namotion.Devices.Matter.Thread;
+
 namespace Namotion.Devices.Matter.HomeBlaze.Controller;
 
 /// <summary>Describes the state of the Thread border router.</summary>

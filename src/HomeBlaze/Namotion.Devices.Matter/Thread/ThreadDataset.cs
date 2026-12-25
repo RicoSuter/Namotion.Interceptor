@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Namotion.Devices.Matter;
+namespace Namotion.Devices.Matter.Thread;
 
 /// <summary>
 /// The active operational dataset of a Thread network. It holds the network's keys, so it is not a record, whose text

@@ -215,7 +215,7 @@ namespace Namotion.Devices.Matter
         [HomeBlaze.Abstractions.Attributes.State(Position=407)]
         public string? ThreadProblem { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=404)]
-        public Namotion.Devices.Matter.ThreadBorderRouterState? ThreadState { get; }
+        public Namotion.Devices.Matter.Thread.ThreadBorderRouterState? ThreadState { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
@@ -323,6 +323,9 @@ namespace Namotion.Devices.Matter
     {
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddMatter(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Namotion.Devices.Matter.MatterController>? configure = null, System.Func<System.IServiceProvider, Namotion.Interceptor.IInterceptorSubjectContext?>? contextResolver = null) { }
     }
+}
+namespace Namotion.Devices.Matter.Thread
+{
     public enum ThreadBorderRouterState
     {
         Disabled = 0,

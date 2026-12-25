@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.Matter.Thread;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
@@ -8,7 +9,7 @@ using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
 using Namotion.Matter.Testing;
 
-namespace Namotion.Devices.Matter.Tests;
+namespace Namotion.Devices.Matter.Tests.Thread;
 
 /// <summary>
 /// A running <see cref="MatterController"/> with a fake Matter server, which stores the datasets it gets in a default

@@ -1,4 +1,4 @@
-namespace Namotion.Devices.Matter;
+namespace Namotion.Devices.Matter.Thread;
 
 /// <summary>
 /// Remembers the network HomeBlaze created on the border router, in memory, until it was seen turned on once, so that a

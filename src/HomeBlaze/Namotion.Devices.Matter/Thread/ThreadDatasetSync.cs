@@ -2,7 +2,7 @@ using System.Net.WebSockets;
 using Microsoft.Extensions.Logging;
 using Namotion.Matter;
 
-namespace Namotion.Devices.Matter;
+namespace Namotion.Devices.Matter.Thread;
 
 /// <summary>
 /// Asks the Matter server of one connection for its Thread networks and passes the border router's dataset to it, in

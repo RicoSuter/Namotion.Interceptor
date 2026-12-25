@@ -1,4 +1,4 @@
-namespace Namotion.Devices.Matter.Tests;
+namespace Namotion.Devices.Matter.Tests.Thread;
 
 public class ThreadBorderRouterUrlTests
 {

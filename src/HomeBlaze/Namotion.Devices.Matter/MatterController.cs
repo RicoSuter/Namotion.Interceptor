@@ -9,6 +9,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Matter.Commissioning;
 using Namotion.Devices.Matter.Runtime;
+using Namotion.Devices.Matter.Thread;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
 

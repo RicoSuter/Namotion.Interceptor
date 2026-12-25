@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Matter.HomeBlaze.Controller;
+using Namotion.Devices.Matter.Thread;
 
 namespace Namotion.Devices.Matter.HomeBlaze.Tests.Controller;
 

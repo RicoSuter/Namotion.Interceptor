@@ -1,6 +1,6 @@
 using System.Net.Sockets;
 
-namespace Namotion.Devices.Matter;
+namespace Namotion.Devices.Matter.Runtime;
 
 /// <summary>Reads why connecting to a Unix domain socket failed.</summary>
 internal static class UnixSockets

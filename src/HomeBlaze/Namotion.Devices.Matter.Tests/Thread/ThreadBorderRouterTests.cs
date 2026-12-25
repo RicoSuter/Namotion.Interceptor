@@ -2,12 +2,13 @@ using HomeBlaze.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.Matter.Thread;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Server;
 using Namotion.Matter.Testing;
 
-namespace Namotion.Devices.Matter.Tests;
+namespace Namotion.Devices.Matter.Tests.Thread;
 
 public class ThreadBorderRouterTests
 {
