@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace HomeBlaze.Plugins.Tests;
@@ -31,7 +32,7 @@ public sealed class PluginCacheMarkerTests : IDisposable
         var cache = CreateCacheWithPackage();
 
         // Act
-        var cleared = PluginCacheMarker.ClearIfRequested(cache);
+        var cleared = PluginCacheMarker.ClearIfRequested(cache, NullLogger.Instance);
 
         // Assert
         Assert.False(cleared);
@@ -43,14 +44,16 @@ public sealed class PluginCacheMarkerTests : IDisposable
     {
         // Arrange
         var cache = CreateCacheWithPackage();
+        var looseFile = Path.Combine(cache, "loose.txt");
+        File.WriteAllText(looseFile, "x");
         PluginCacheMarker.Request(cache);
 
         // Act
-        var cleared = PluginCacheMarker.ClearIfRequested(cache);
+        var cleared = PluginCacheMarker.ClearIfRequested(cache, NullLogger.Instance);
 
         // Assert
         Assert.True(cleared);
-        Assert.Empty(Directory.GetFileSystemEntries(cache));
+        Assert.Equal([looseFile], Directory.GetFileSystemEntries(cache));
     }
 
     [Fact]
@@ -58,17 +61,15 @@ public sealed class PluginCacheMarkerTests : IDisposable
     {
         // Arrange
         var cache = CreateCacheWithPackage();
-        PluginCacheMarker.Request(cache);
-        PluginCacheMarker.ClearIfRequested(cache);
-        Directory.CreateDirectory(Path.Combine(cache, "Package.2.0.0"));
+        PluginCacheMarker.ClearIfRequested(cache, NullLogger.Instance);
         PluginCacheMarker.Request(cache);
 
         // Act
-        var cleared = PluginCacheMarker.ClearIfRequested(cache);
+        var cleared = PluginCacheMarker.ClearIfRequested(cache + Path.DirectorySeparatorChar, NullLogger.Instance);
 
         // Assert
         Assert.False(cleared);
-        Assert.True(Directory.Exists(Path.Combine(cache, "Package.2.0.0")));
+        Assert.True(Directory.Exists(Path.Combine(cache, "Package.1.0.0")));
     }
 
     [Fact]
@@ -81,14 +82,14 @@ public sealed class PluginCacheMarkerTests : IDisposable
         // Act
         var cleared = PluginCacheMarker.ClearIfRequested(
             cache,
+            NullLogger.Instance,
             Directory.Move,
             _ => throw new IOException("in use"));
 
         // Assert
         Assert.False(cleared);
         Assert.True(File.Exists(Path.Combine(cache, PluginCacheMarker.FileName)));
-        var packageFolder = Path.Combine(cache, "Package.1.0.0");
-        Assert.False(Directory.Exists(packageFolder) && !File.Exists(Path.Combine(packageFolder, "a.dll")));
+        Assert.False(Directory.Exists(Path.Combine(cache, "Package.1.0.0")));
     }
 
     [Theory]
@@ -104,6 +105,17 @@ public sealed class PluginCacheMarkerTests : IDisposable
         // Act & Assert
         var exception = Assert.Throws<InvalidOperationException>(() => PluginCacheMarker.ThrowIfFeedFolder(cache, [feed]));
         Assert.StartsWith("The plugin cache folder must not be a feed folder or contain one", exception.Message);
+    }
+
+    [Fact]
+    public void WhenTheCacheFolderIsAFilesystemRoot_ThenItThrows()
+    {
+        // Arrange
+        var root = Path.GetPathRoot(_root)!;
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => PluginCacheMarker.ThrowIfFeedFolder(root, []));
+        Assert.StartsWith("The plugin cache folder must not be a filesystem root", exception.Message);
     }
 
     [Theory]

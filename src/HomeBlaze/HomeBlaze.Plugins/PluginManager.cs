@@ -16,6 +16,8 @@ namespace HomeBlaze.Plugins;
 [InterceptorSubject]
 public partial class PluginManager : IConfigurable, ITitleProvider, IIconProvider
 {
+    private readonly string? _cacheDirectory;
+
     public string? Title => "Plugins";
 
     public string? IconName => "Extension";
@@ -23,8 +25,6 @@ public partial class PluginManager : IConfigurable, ITitleProvider, IIconProvide
     [Derived]
     public string? IconColor =>
         LoadedPlugins.Values.Any(p => p.Status == ServiceStatus.Error) ? "Warning" : "Success";
-
-    private readonly string? _cacheDirectory;
 
     public PluginManager(PluginLoader pluginLoader)
     {
