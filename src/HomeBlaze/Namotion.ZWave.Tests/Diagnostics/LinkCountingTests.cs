@@ -311,6 +311,53 @@ public class LinkCountingTests
     }
 
     [Fact]
+    public async Task WhenASupervisionAnswerFailsAllAttempts_ThenEachAttemptIsATransmitFailureAndNoCommandFailureIsCounted()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        simulator.Nodes[20].MissedAcknowledgements = 3;
+        var node = controller.Nodes[20];
+
+        // Act
+        simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On }, supervisionSessionId: 5);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => node.LinkStatistics is { TransmitFailureCount: 3 }, () => $"{node.LinkStatistics}");
+        Assert.Equal(3, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.SendData));
+        var statistics = node.LinkStatistics!.Value;
+        Assert.Equal(0, statistics.TransmitCount);
+        Assert.Equal(0, statistics.CommandFailureCount);
+        Assert.Equal(ZWaveTransmitStatus.NoAck, statistics.LastTransmitStatus);
+    }
+
+    [Fact]
+    public async Task WhenWakeUpNoMoreInformationIsNotAcknowledged_ThenItIsCountedAsATransmitFailureAndNoCommandFailure()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        var node = controller.Nodes[21];
+        var battery = node.Endpoints[0].GetAsync<BatteryReport>(new BatteryGet());
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Status == ZWaveNodeStatus.Asleep);
+        simulator.WakeUp(21);
+        await battery.WaitAsync(TestTimeouts.Default);
+        simulator.Nodes[21].MissedAcknowledgements = 1;
+
+        // Act
+        await simulator.AdvanceUntilAsleepAsync(node);
+
+        // Assert
+        Assert.Equal(0, simulator.Nodes[21].MissedAcknowledgements);
+        Assert.IsType<BatteryGet>(simulator.Nodes[21].Received[^1].Command);
+        var statistics = node.LinkStatistics!.Value;
+        Assert.Equal(1, statistics.TransmitCount);
+        Assert.Equal(1, statistics.TransmitFailureCount);
+        Assert.Equal(0, statistics.CommandFailureCount);
+        Assert.Equal(ZWaveTransmitStatus.NoAck, statistics.LastTransmitStatus);
+    }
+
+    [Fact]
     public async Task WhenTheOptionIsOff_ThenNothingIsCountedAndNoFrameIsAdded()
     {
         // Arrange
