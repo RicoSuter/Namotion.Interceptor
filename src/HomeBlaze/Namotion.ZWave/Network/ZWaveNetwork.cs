@@ -124,26 +124,6 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     }
 
     /// <summary>
-    /// On the dispatch loop: the node did not receive an attempt of a command that the controller accepted; counts it as a
-    /// transmit failure, and as a command failure when <paramref name="isCommandFailure"/> says it was the last attempt.
-    /// The status change of a NoAck is <see cref="OnNotAcknowledged"/>.
-    /// </summary>
-    public static void OnTransmitFailed(ZWaveNode node, SendDataResult result, bool isCommandFailure)
-    {
-        if (node.Link is { } link)
-        {
-            link.OnTransmitted(result.TransmitStatus, result.Report);
-            if (isCommandFailure)
-            {
-                link.OnCommandFailed();
-            }
-        }
-    }
-
-    /// <summary>On the dispatch loop: the node acknowledged a Get but sent no report in time.</summary>
-    public static void OnResponseTimeout(ZWaveNode node) => node.Link?.OnResponseTimeout();
-
-    /// <summary>
     /// On the dispatch loop: the node acknowledged no attempt of a command. <paramref name="before"/> is its state before
     /// the last attempt; when it sent a frame since, the status is left as it is. Otherwise a node that can sleep becomes
     /// <see cref="ZWaveNodeStatus.Asleep"/>, and every other node becomes <see cref="ZWaveNodeStatus.Dead"/> and its queue
@@ -293,19 +273,6 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     /// work item never runs, once the network stopped.
     /// </summary>
     public bool TryPost(Action work) => _dispatchLoop.TryPost(work);
-
-    /// <summary>
-    /// On the dispatch loop: the node's <see cref="ZWaveNode.LinkStatistics"/> changed. Queues one work item that raises
-    /// <see cref="ZWaveController.LinkStatisticsChanged"/> unless one is queued already, so the changes made before it runs
-    /// raise one event. Does nothing once the network stopped.
-    /// </summary>
-    public void OnLinkStatisticsChanged(ZWaveNode node)
-    {
-        if (node.RaiseLinkStatisticsChanged is { } raise && node.TryMarkLinkStatisticsChangePending())
-        {
-            _dispatchLoop.TryPost(raise);
-        }
-    }
 
     /// <summary>
     /// Whether an exception of a send that nobody awaits only says that the network stopped, which is reported where the

@@ -29,16 +29,12 @@ public sealed class ZWaveController : IAsyncDisposable
         HomeId = info.HomeId;
         OwnNodeId = info.OwnNodeId;
         Capabilities = info.Capabilities;
-        HasTransmitReports = info.HasTransmitReports;
         _network = new ZWaveNetwork(this, driver, options, logger, info);
         if (options.ReadLinkDiagnostics)
         {
             LinkDiagnostics = new LinkDiagnosticsReader(_network);
         }
     }
-
-    /// <summary>Whether the controller enabled the transmit report of SendData at the connect.</summary>
-    internal bool HasTransmitReports { get; }
 
     /// <summary>Reads routes and neighbors; null unless <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is set.</summary>
     internal LinkDiagnosticsReader? LinkDiagnostics { get; }

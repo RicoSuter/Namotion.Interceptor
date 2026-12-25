@@ -313,7 +313,7 @@ internal sealed class NodeSendQueue
 
         if (request.Sequence <= Volatile.Read(ref _rejectThrough))
         {
-            RequestRouteReadIfIdle();
+            RequestRouteReadIfIdle(isPumped: true);
             request.Fail(new ZWaveTransmitException(
                 ZWaveTransmitStatus.NoAck,
                 $"Node {_node.Id} is presumed dead: it acknowledged no attempt of an earlier command or ping, so this command was not sent."));
@@ -359,9 +359,9 @@ internal sealed class NodeSendQueue
 
     // Before the request completes, so that a caller who awaited it finds the read requested; a ping outside the pump
     // requests it at once, as the pump may be idle already.
-    private void RequestRouteReadIfIdle(bool isPumped = true)
+    private void RequestRouteReadIfIdle(bool isPumped)
     {
-        if (!isPumped || !_requests.Reader.TryPeek(out _))
+        if (Volatile.Read(ref _isRouteReadWanted) != 0 && (!isPumped || !_requests.Reader.TryPeek(out _)))
         {
             RequestRouteReadIfWanted();
         }
@@ -425,7 +425,7 @@ internal sealed class NodeSendQueue
 
             if (options.ReadLinkDiagnostics)
             {
-                await UpdateStatusAsync(() => ZWaveNetwork.OnResponseTimeout(_node)).ConfigureAwait(false);
+                await UpdateStatusAsync(() => _node.Link?.OnResponseTimeout()).ConfigureAwait(false);
             }
 
             if (request.ReturnsNullOnTimeout)
@@ -534,11 +534,25 @@ internal sealed class NodeSendQueue
             wasAsleep = missedWhileAsleep && mayMissWhileAsleep;
             if (!missedWhileAsleep)
             {
-                ZWaveNetwork.OnTransmitFailed(_node, result, isCommandFailure: isLastAttempt);
-                MarkRouteReadWanted();
+                OnTransmitFailed(result, isCommandFailure: isLastAttempt);
             }
         }).ConfigureAwait(false);
         return !wasAsleep;
+    }
+
+    // On the dispatch loop: counts a failed attempt, on the last one also the command failure.
+    private void OnTransmitFailed(SendDataResult result, bool isCommandFailure)
+    {
+        if (_node.Link is { } link)
+        {
+            link.OnTransmitted(result.TransmitStatus, result.Report);
+            if (isCommandFailure)
+            {
+                link.OnCommandFailed();
+            }
+        }
+
+        MarkRouteReadWanted();
     }
 
     // Throws after the last attempt; otherwise waits before the next one.

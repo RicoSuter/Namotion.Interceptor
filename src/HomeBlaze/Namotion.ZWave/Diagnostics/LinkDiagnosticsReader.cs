@@ -46,11 +46,11 @@ internal sealed class LinkDiagnosticsReader
     /// </summary>
     public void Start()
     {
-        foreach (var nodeId in _network.Nodes.Keys.Order())
+        foreach (var node in _network.Nodes.Values.OrderBy(node => node.Id))
         {
-            if (nodeId != _network.OwnNodeId)
+            if (node.Id != _network.OwnNodeId)
             {
-                RequestAll(_network.Nodes[nodeId]);
+                RequestAll(node);
             }
         }
 
@@ -153,21 +153,20 @@ internal sealed class LinkDiagnosticsReader
             _pending.Remove(node.Id, out pending);
         }
 
+        var isRead = false;
         try
         {
-            await ReadAsync(node, pending.Reads, stopping).ConfigureAwait(false);
+            await ReadPendingAsync(node, pending.Reads, stopping).ConfigureAwait(false);
+            isRead = true;
         }
-        catch
+        finally
         {
-            Complete(pending.Waiters, result: false);
-            throw;
+            Complete(pending.Waiters, result: isRead);
         }
-
-        Complete(pending.Waiters, result: true);
     }
 
     // Throws only when the network stopped.
-    private async Task ReadAsync(ZWaveNode node, LinkReads reads, CancellationToken stopping)
+    private async Task ReadPendingAsync(ZWaveNode node, LinkReads reads, CancellationToken stopping)
     {
         if ((reads & LinkReads.Route) != 0 && _readsRoutes)
         {

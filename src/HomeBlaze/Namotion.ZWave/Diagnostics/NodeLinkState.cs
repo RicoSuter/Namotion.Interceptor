@@ -70,11 +70,7 @@ internal sealed class NodeLinkState(Action onChanged)
         Volatile.Write(ref _lastTransmitStatus, (int)status);
         if (report is { } value)
         {
-            var route = value.ToRoute(_route);
-            if (!ReferenceEquals(route, _route))
-            {
-                Volatile.Write(ref _route, route);
-            }
+            Volatile.Write(ref _route, value.ToRoute(_route));
 
             if (value.AckRssi is { } rssi)
             {

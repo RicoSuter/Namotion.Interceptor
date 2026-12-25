@@ -6,8 +6,6 @@ namespace Namotion.ZWave.Tests.SerialApi;
 
 public class DiagnosticRequestTests
 {
-    private static readonly TimeSpan DiagnosticResponseTimeout = TimeSpan.FromSeconds(1);
-
     [Fact]
     public async Task WhenADiagnosticRequestAndANormalRequestAreQueued_ThenTheNormalOneIsWrittenFirst()
     {
@@ -44,8 +42,8 @@ public class DiagnosticRequestTests
 
         // Act
         var diagnostic = driver.SendDiagnosticRequestAsync(FunctionId.GetControllerVersion, default, CancellationToken.None);
-        await time.WaitForTimerAsync(DiagnosticResponseTimeout);
-        time.Advance(DiagnosticResponseTimeout);
+        await time.WaitForTimerAsync(SerialApiDriver.DiagnosticResponseTimeout);
+        time.Advance(SerialApiDriver.DiagnosticResponseTimeout);
         var exception = await Record.ExceptionAsync(() => diagnostic.WaitAsync(TestTimeouts.Default));
         var next = await driver.SendRequestAsync(FunctionId.GetControllerId, default, CancellationToken.None).WaitAsync(TestTimeouts.Default);
 

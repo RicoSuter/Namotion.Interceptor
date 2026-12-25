@@ -22,9 +22,8 @@ public class LinkDiagnosticsFramesTests
 
         // Assert
         Assert.True(parsed);
-        Assert.Equal(0x0102, report.Ticks);
         Assert.Equal(new ZWaveRssi(-71), report.AckRssi);
-        Assert.True(route.IsDirect);
+        Assert.True(route.Repeaters.IsEmpty);
         Assert.Equal(ZWaveRouteKind.LastTransmission, route.Kind);
         Assert.Equal(ZWaveRouteSpeed.Speed100K, route.Speed);
         Assert.Null(route.FailedHop);
@@ -258,7 +257,7 @@ public class LinkDiagnosticsFramesTests
 
         // Assert
         Assert.True(parsed);
-        Assert.True(route!.IsDirect);
+        Assert.True(route!.Repeaters.IsEmpty);
         Assert.Equal(ZWaveRouteSpeed.Speed100K, route.Speed);
     }
 

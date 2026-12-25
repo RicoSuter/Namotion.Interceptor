@@ -14,6 +14,9 @@ internal readonly struct TransmitReport
     private readonly byte _repeater2;
     private readonly byte _repeater3;
 
+    // The number of repeaters, 0 to 4.
+    private readonly byte _repeaterCount;
+
     /// <summary>
     /// Reads a report that has been checked to be at least <see cref="MinimumLength"/> bytes long and to state at most
     /// <see cref="MaximumRepeaterCount"/> repeaters.
@@ -22,9 +25,8 @@ internal readonly struct TransmitReport
     /// <param name="isAcknowledged">Whether the transmission was acknowledged; the acknowledgment signal strength is read only then.</param>
     public TransmitReport(ReadOnlySpan<byte> report, bool isAcknowledged)
     {
-        Ticks = (ushort)((report[0] << 8) | report[1]);
-        RepeaterCount = report[2];
-        AckRssi = ReadRssi(isAcknowledged, report[3]);
+        _repeaterCount = report[2];
+        AckRssi = isAcknowledged ? LinkDiagnosticsFrames.ParseRssi(report[3]) : null;
         Speed = ReadSpeed(report[15]);
         FailedHop = ReadFailedHop(report);
         _repeater0 = report[11];
@@ -38,12 +40,6 @@ internal readonly struct TransmitReport
 
     /// <summary>The most repeaters a route has.</summary>
     public const int MaximumRepeaterCount = 4;
-
-    /// <summary>Gets the duration of the transmission in units of 10 ms.</summary>
-    public ushort Ticks { get; }
-
-    /// <summary>Gets the number of repeaters, 0 to 4.</summary>
-    public byte RepeaterCount { get; }
 
     /// <summary>Gets the signal strength of the acknowledgment; null when unavailable or not read (no acknowledgment).</summary>
     public ZWaveRssi? AckRssi { get; }
@@ -63,7 +59,7 @@ internal readonly struct TransmitReport
 
     private ZWaveRoute CreateRoute()
     {
-        var repeaters = Allocate<byte>(RepeaterCount);
+        var repeaters = _repeaterCount == 0 ? [] : new byte[_repeaterCount];
         for (var index = 0; index < repeaters.Length; index++)
         {
             repeaters[index] = GetRepeater(index);
@@ -74,10 +70,6 @@ internal readonly struct TransmitReport
             FailedHop = FailedHop
         };
     }
-
-    private static T[] Allocate<T>(int length) => length == 0 ? [] : new T[length];
-
-    private static ZWaveRssi? ReadRssi(bool isRead, byte value) => isRead ? LinkDiagnosticsFrames.ParseRssi(value) : null;
 
     private static ZWaveRouteSpeed? ReadSpeed(byte value) => (value & 0x07) is >= 1 and <= 3 ? (ZWaveRouteSpeed)(value & 0x07) : null;
 
@@ -91,12 +83,12 @@ internal readonly struct TransmitReport
             return false;
         }
 
-        if (route.Repeaters.Length != RepeaterCount)
+        if (route.Repeaters.Length != _repeaterCount)
         {
             return false;
         }
 
-        for (var index = 0; index < RepeaterCount; index++)
+        for (var index = 0; index < _repeaterCount; index++)
         {
             if (route.Repeaters[index] != GetRepeater(index))
             {

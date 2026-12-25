@@ -10,6 +10,9 @@ namespace Namotion.ZWave.SerialApi;
 /// </summary>
 internal sealed class SerialApiDriver : IAsyncDisposable
 {
+    /// <summary>How long a diagnostic request waits for its response.</summary>
+    internal static readonly TimeSpan DiagnosticResponseTimeout = TimeSpan.FromSeconds(1);
+
     private readonly FrameStream _frames;
     private readonly ZWaveControllerOptions _options;
     private readonly ILogger _logger;
@@ -128,9 +131,6 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     /// <exception cref="ZWaveControllerException">The controller answered every attempt with a NAK or CAN.</exception>
     public Task<DataFrame> SendClaimedRequestAsync(byte function, ReadOnlyMemory<byte> payload, SerialApiCallback callback, RequestClaim claim) =>
         Enqueue(new SerialApiTransaction(function, payload, callback, CancellationToken.None) { IsImmediate = true, Claim = claim });
-
-    /// <summary>How long a diagnostic request waits for its response.</summary>
-    internal static readonly TimeSpan DiagnosticResponseTimeout = TimeSpan.FromSeconds(1);
 
     private Task<DataFrame> Enqueue(SerialApiTransaction transaction)
     {

@@ -8,20 +8,20 @@ namespace Namotion.ZWave.Tests.Diagnostics;
 
 public class TransmitReportSetupTests
 {
-    private static readonly TimeSpan DiagnosticResponseTimeout = TimeSpan.FromSeconds(1);
-
     [Fact]
-    public async Task WhenTheStickDoesNotListSerialApiSetup_ThenNothingIsSent()
+    public async Task WhenTheStickDoesNotListSerialApiSetup_ThenNothingIsSentAndItIsLoggedOnce()
     {
         // Arrange
+        var logger = new RecordingLogger();
         var stick = CreateStick(listsSerialApiSetup: false, getAnswer: [0x01, 0x02], setAnswer: [0x02, 0x01]);
 
         // Act
-        await using var controller = await ConnectAsync(stick, readLinkDiagnostics: true);
+        await using var controller = await ConnectAsync(stick, readLinkDiagnostics: true, logger);
 
         // Assert
         Assert.Empty(SetupFrames(stick));
-        Assert.False(controller.HasTransmitReports);
+        Assert.False(controller.Network.Info.HasTransmitReports);
+        Assert.Contains("does not list SerialApiSetup", Assert.Single(SetupLogs(logger)).Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public class TransmitReportSetupTests
 
         // Assert
         Assert.Empty(SetupFrames(stick));
-        Assert.False(controller.HasTransmitReports);
+        Assert.False(controller.Network.Info.HasTransmitReports);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class TransmitReportSetupTests
 
         // Assert
         Assert.Equal([[0x01], [0x02, 0xFF]], SetupFrames(stick));
-        Assert.True(controller.HasTransmitReports);
+        Assert.True(controller.Network.Info.HasTransmitReports);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class TransmitReportSetupTests
 
         // Assert
         Assert.Equal([[0x01]], SetupFrames(stick));
-        Assert.False(controller.HasTransmitReports);
+        Assert.False(controller.Network.Info.HasTransmitReports);
         Assert.Single(SetupLogs(logger));
     }
 
@@ -80,7 +80,7 @@ public class TransmitReportSetupTests
 
         // Assert
         Assert.Equal([[0x01]], SetupFrames(stick));
-        Assert.False(controller.HasTransmitReports);
+        Assert.False(controller.Network.Info.HasTransmitReports);
         Assert.Single(SetupLogs(logger));
     }
 
@@ -96,7 +96,7 @@ public class TransmitReportSetupTests
 
         // Assert
         Assert.Equal([[0x01], [0x02, 0xFF]], SetupFrames(stick));
-        Assert.False(controller.HasTransmitReports);
+        Assert.False(controller.Network.Info.HasTransmitReports);
         Assert.Single(SetupLogs(logger));
     }
 
@@ -112,7 +112,7 @@ public class TransmitReportSetupTests
 
         // Assert
         Assert.Equal([[0x01]], SetupFrames(stick));
-        Assert.False(controller.HasTransmitReports);
+        Assert.False(controller.Network.Info.HasTransmitReports);
         Assert.Single(SetupLogs(logger));
     }
 
@@ -126,12 +126,12 @@ public class TransmitReportSetupTests
 
         // Act
         var connect = ConnectAsync(stick, readLinkDiagnostics: true, logger, time);
-        await time.WaitForTimerAsync(DiagnosticResponseTimeout);
-        time.Advance(DiagnosticResponseTimeout);
+        await time.WaitForTimerAsync(SerialApiDriver.DiagnosticResponseTimeout);
+        time.Advance(SerialApiDriver.DiagnosticResponseTimeout);
         await using var controller = await connect.WaitAsync(TestTimeouts.Default);
 
         // Assert
-        Assert.False(controller.HasTransmitReports);
+        Assert.False(controller.Network.Info.HasTransmitReports);
         Assert.Single(SetupLogs(logger));
     }
 

@@ -17,7 +17,7 @@ internal static class TransmitReportSetup
     {
         if (!capabilities.Supports(FunctionId.SerialApiSetup))
         {
-            logger.TryLog(LogLevel.Information, null, "The Z-Wave controller does not list SerialApiSetup, so transmit reports are not available.");
+            logger.TryLog(LogLevel.Information, null, "The Z-Wave controller does not list SerialApiSetup, so there are no transmit reports and no signal strength.");
             return false;
         }
 

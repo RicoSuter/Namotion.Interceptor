@@ -115,7 +115,7 @@ internal static class LinkDiagnosticsFrames
             for (var bit = 0; bit < 8; bit++)
             {
                 var nodeId = index * 8 + bit + 1;
-                if ((payload[index] & (1 << bit)) != 0 && nodeId <= byte.MaxValue)
+                if ((payload[index] & (1 << bit)) != 0)
                 {
                     builder.Add((byte)nodeId);
                 }
@@ -148,7 +148,7 @@ internal static class LinkDiagnosticsFrames
         // to list; the refusal is logged and costs at most the 1 s response timeout.
         supported = payload.Length == 2
             ? (payload[1] & SetupSetTransmitReport) != 0
-            : payload.Length > 2 && (payload[2] & (1 << (SetupSetTransmitReport - 1))) != 0;
+            : (payload[2] & (1 << (SetupSetTransmitReport - 1))) != 0;
         return true;
     }
 

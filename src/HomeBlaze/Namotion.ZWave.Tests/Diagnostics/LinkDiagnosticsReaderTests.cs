@@ -10,8 +10,6 @@ namespace Namotion.ZWave.Tests.Diagnostics;
 
 public class LinkDiagnosticsReaderTests
 {
-    private static readonly TimeSpan DiagnosticResponseTimeout = TimeSpan.FromSeconds(1);
-
     [Fact]
     public async Task WhenTheStickListsBothFunctions_ThenTheConnectReadsTheRouteAndTheNeighborsOfEveryNodeButItsOwn()
     {
@@ -157,11 +155,11 @@ public class LinkDiagnosticsReaderTests
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5)) { RoutingInfoAnswer = SimulatedAnswer.Silent };
         await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
         await AsyncTestHelpers.WaitUntilAsync(() =>
-            DiagnosticFrames(simulator).Contains((FunctionId.GetRoutingInfo, (byte)2)) && simulator.Time.CountActiveTimers(DiagnosticResponseTimeout) == 1);
+            DiagnosticFrames(simulator).Contains((FunctionId.GetRoutingInfo, (byte)2)) && simulator.Time.CountActiveTimers(SerialApiDriver.DiagnosticResponseTimeout) == 1);
 
         // Act
         var send = controller.Network.Driver.SendDataAsync(5, new byte[] { (byte)ZWaveCommandClassId.NoOperation }, CommandEncoding.DefaultTransmitOptions, CancellationToken.None);
-        simulator.Time.Advance(DiagnosticResponseTimeout);
+        simulator.Time.Advance(SerialApiDriver.DiagnosticResponseTimeout);
         await send.WaitAsync(TestTimeouts.Default);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[5].LinkStatistics is { LastReadTime: not null });
         await controller.Nodes[5].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
@@ -283,7 +281,7 @@ public class LinkDiagnosticsReaderTests
         await controller.Nodes[30].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
 
         // Assert
-        Assert.True(controller.HasTransmitReports);
+        Assert.True(controller.Network.Info.HasTransmitReports);
         Assert.Equal(1, DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 20)));
         Assert.Equal(new ZWaveRoute(ZWaveRouteKind.LastTransmission, [30], ZWaveRouteSpeed.Speed100K), controller.Nodes[20].LinkStatistics!.Value.Route);
     }
@@ -300,7 +298,7 @@ public class LinkDiagnosticsReaderTests
 
         // Assert
         Assert.DoesNotContain(simulator.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.SerialApiSetup);
-        Assert.False(controller.HasTransmitReports);
+        Assert.False(controller.Network.Info.HasTransmitReports);
         Assert.Contains((FunctionId.GetPriorityRoute, (byte)2), DiagnosticFrames(simulator));
         Assert.NotNull(controller.Nodes[2].LinkStatistics!.Value.Route);
     }

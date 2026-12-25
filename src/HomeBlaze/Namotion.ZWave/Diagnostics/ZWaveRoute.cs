@@ -14,9 +14,6 @@ public sealed record ZWaveRoute(ZWaveRouteKind Kind, ImmutableArray<byte> Repeat
     /// <summary>Gets the hop of a failed transmission: the last node that worked and the first one that did not; null when no hop failed or it is unknown.</summary>
     public (byte LastWorking, byte FirstFailed)? FailedHop { get; init; }
 
-    /// <summary>Gets whether the route has no repeaters.</summary>
-    public bool IsDirect => Repeaters.IsDefaultOrEmpty;
-
     /// <summary>
     /// Gets whether the other route has the same values; the arrays are compared by content.
     /// </summary>

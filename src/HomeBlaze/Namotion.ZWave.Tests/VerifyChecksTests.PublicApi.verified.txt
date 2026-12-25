@@ -12670,7 +12670,6 @@ namespace Namotion.ZWave.Diagnostics
                 "LastWorking",
                 "FirstFailed"})]
         public System.ValueTuple<byte, byte>? FailedHop { get; init; }
-        public bool IsDirect { get; }
         public Namotion.ZWave.Diagnostics.ZWaveRouteKind Kind { get; init; }
         public System.Collections.Immutable.ImmutableArray<byte> Repeaters { get; init; }
         public Namotion.ZWave.Diagnostics.ZWaveRouteSpeed? Speed { get; init; }
