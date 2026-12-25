@@ -1,8 +1,8 @@
 namespace Namotion.Matter.Tests.Server;
 
 /// <summary>
-/// A fact that needs a send over a Unix domain socket to block once the server stops reading. Linux and macOS give the
-/// socket a small fixed send buffer; Windows accepts a far larger send, so there the send completes and nothing blocks.
+/// A fact that needs a send over a Unix domain socket to block once the server stops reading, which Linux and macOS
+/// do with their small fixed send buffer. It is skipped on Windows, where the client rejects Unix socket URLs.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
 public sealed class UnixSocketBufferFactAttribute : FactAttribute
@@ -11,7 +11,7 @@ public sealed class UnixSocketBufferFactAttribute : FactAttribute
     {
         if (OperatingSystem.IsWindows())
         {
-            Skip = "Windows buffers a Unix domain socket send far beyond the request, so the send does not block.";
+            Skip = "The client does not support Unix socket URLs on Windows, where matterjs-server does not run.";
         }
     }
 }

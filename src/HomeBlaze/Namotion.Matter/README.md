@@ -10,7 +10,8 @@ matterjs-server needs host networking for IPv6 link-local addresses and mDNS. It
 
 ```bash
 docker run -d --name matterjs-server --restart=unless-stopped --network=host \
-  -v ./matter:/data ghcr.io/matter-js/matterjs-server:stable \
+  -v /srv/matter:/data \
+  ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7 \
   --listen-address /data/matter.sock
 ```
 
@@ -31,7 +32,7 @@ await foreach (var controllerEvent in controller.Events.ReadAllAsync(cancellatio
 }
 ```
 
-`MatterServerController` and `MatterSocketUrl` live in `Namotion.Matter.Server`, everything else in `Namotion.Matter`. `ConnectAsync` takes `ws://host:5580/ws`, `wss://...` or `unix:///path/to/socket` (`unix:///C:/path/to/socket` for a Windows path; `MatterSocketUrl.FromPath` creates it from a path), optional `MatterServerOptions` and an optional logger; its XML documentation lists the exceptions it throws.
+`MatterServerController` and `MatterSocketUrl` live in `Namotion.Matter.Server`, everything else in `Namotion.Matter`. `ConnectAsync` takes `ws://host:5580/ws`, `wss://...` or `unix:///path/to/socket` with the socket's absolute path, optional `MatterServerOptions` and an optional logger; its XML documentation lists the exceptions it throws. A `unix` URL with a host, query or fragment throws `ArgumentException`, and so does any `unix` URL on Windows, where matterjs-server does not run: connect with `ws://host:5580/ws` there. `MatterSocketUrl.TryGetPath` reads the socket path of a URL.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -40,10 +41,13 @@ await foreach (var controllerEvent in controller.Events.ReadAllAsync(cancellatio
 | `MaxMessageSize` | 64 MB | The largest message accepted from the server, in bytes |
 | `KeepAliveInterval` | 30 seconds | How often the connection sends a WebSocket ping |
 | `KeepAliveTimeout` | 30 seconds | How long the connection waits for the answer to a ping before it treats the connection as lost |
+| `TimeProvider` | `TimeProvider.System` | The clock of `ConnectTimeout` and `RequestTimeout`; the keep-alive always runs on the system clock |
+
+Every timeout must be positive and at most about 49 days, `MaxMessageSize` positive; anything else throws `ArgumentOutOfRangeException`.
 
 A connection is not reopened. When it is lost, also when the server announces its shutdown, `Events` completes with the error and every pending and later request fails with a `WebSocketException` whose `InnerException` is that error. Connect again and call `StartListeningAsync` for the current state. After `DisposeAsync`, `Events` completes without an error and requests throw `ObjectDisposedException`.
 
-`StartListeningAsync` returns every commissioned node with all attribute values, keyed by `AttributePath` (`endpoint/cluster/attribute`), and the parent of each endpoint in `EndpointParents`. The server subscribes to every node, so the snapshot plus the events always hold the current values; there is no explicit read. Events arrive in order on a single-reader channel. The channel is unbounded, so keep reading it:
+`StartListeningAsync` returns every commissioned node with all attribute values, keyed by `AttributePath` (`endpoint/cluster/attribute`), and the parent of each endpoint in `EndpointParents`. The server subscribes to every node, so the snapshot plus the events always hold the current values; there is no explicit read. It can be called once per connection: a second call throws `InvalidOperationException`. A call that times out or is canceled closes the connection, because the server may still send the snapshot and then events that must not be applied without it: `Events` completes with a `WebSocketException` whose `InnerException` is the `TimeoutException` or `OperationCanceledException`, so connect again. Events arrive in order on a single-reader channel. The channel is unbounded, so keep reading it:
 
 | Event | Meaning |
 |---|---|
@@ -74,7 +78,7 @@ await controller.InvokeAsync(nodeId, new CommandPath(endpoint, 8, 4), "moveToLev
 }));
 ```
 
-Command and field names are lower camel case, as matter.js spells them. `InvokeAsync` returns the command response, or a null `MatterValue` for a command without response. Attributes are written with `WriteAttributeAsync(nodeId, path, payload)`.
+Command and field names are lower camel case, as matter.js spells them. `InvokeAsync` returns the command response, or a null `MatterValue` for a command without response. Attributes are written with `WriteAttributeAsync(nodeId, path, payload)`. matterjs-server keys the struct fields of a written attribute value by tag and those of a command payload by name, which is why `WriteFieldName` takes both.
 
 ## Commissioning
 
@@ -83,7 +87,7 @@ var payloads = await controller.ParseOnboardingPayloadAsync(code);
 var node = await controller.CommissionAsync(code, networkOnly: true);
 ```
 
-`code` is the 11-digit manual pairing code or the `MT:` QR payload. A device that is already on the IP network (for example one shared from another ecosystem through its pairing code) commissions with `networkOnly: true`. A new Wi-Fi or Thread device commissions over Bluetooth, which needs a Bluetooth adapter on the server and the network credentials, set beforehand with `SetWifiCredentialsAsync` or `SetThreadDatasetAsync` (the hex operational dataset). Credentials are stored by the server and never returned.
+`code` is the manual pairing code, 11 or 21 digits, or the `MT:` QR payload. A device that is already on the IP network (for example one shared from another ecosystem through its pairing code) commissions with `networkOnly: true`. A new Wi-Fi or Thread device commissions over Bluetooth, which needs a Bluetooth adapter on the server and the network credentials, set beforehand with `SetWifiCredentialsAsync` or `SetThreadDatasetAsync` (the hex operational dataset). Credentials are stored by the server and never returned.
 
 Commissioning has no timeout; canceling stops waiting, and a node that still gets commissioned arrives as `MatterNodeAddedEvent`. A failure throws `MatterException` with `CommissioningFailureReason`, such as `PasscodeMismatch` or `NotDiscovered`.
 
@@ -91,7 +95,7 @@ Commissioning has no timeout; canceling stops waiting, and a node that still get
 
 ## Errors and Timeouts
 
-A failed request throws `MatterException` with `ErrorCode` and, when a device answered, `Status` and `ClusterStatus`. A write the device rejects throws with the status it answered. A server answer the client cannot read also throws `MatterException`, with the read error as `InnerException`. Requests other than commissioning time out after `RequestTimeout` with `TimeoutException`. A timed invoke takes a `timedRequestTimeout` from 0 to 65535 milliseconds, which some commands such as door lock commands require; anything else throws `ArgumentOutOfRangeException`. Canceling a request's token throws `OperationCanceledException`. Requests can run concurrently.
+A failed request throws `MatterException` with `ErrorCode` and, when a device answered, `Status` and `ClusterStatus`. A write the device rejects throws with the status it answered. A server answer the client cannot read, also one that is not valid JSON or nests deeper than 64 levels, also throws `MatterException`, with the read error as `InnerException`. Requests other than commissioning time out after `RequestTimeout` with `TimeoutException`. A timed invoke takes a `timedRequestTimeout` from 0 to 65535 milliseconds, which some commands such as door lock commands require; anything else throws `ArgumentOutOfRangeException`. Canceling the token of `ConnectAsync` or of a request throws `OperationCanceledException` that carries that token. Requests can run concurrently.
 
 ## Design Decisions
 
@@ -105,8 +109,8 @@ No usable .NET implementation of Matter exists: MatterDotNet is AGPL-3.0 and ina
 
 ### Ordered delivery of the snapshot and the events
 
-Events enter one channel in the order their frames arrive, and the consumer applies them one by one after the `StartListeningAsync` snapshot. The server sends the snapshot before any event, so the buffered events follow it. This is correct because attribute events carry absolute values: an event sent after the snapshot was taken is either already contained in it, so applying it again changes nothing, or newer.
+Events enter one channel in the order their frames arrive, and the consumer applies them one by one after the `StartListeningAsync` snapshot. The server sends the snapshot before any event, so the buffered events follow it. This is correct because attribute events carry absolute values: an event sent after the snapshot was taken is either already contained in it, so applying it again changes nothing, or newer. It only holds for the first snapshot of a connection, which is why `StartListeningAsync` runs once and a call that gives up closes the connection: a second snapshot could be older than events already buffered.
 
 ### No reflection
 
-Frames are reassembled into pooled buffers and parsed with `JsonDocument` in place. Everything an event or snapshot keeps, including each `MatterValue`, is cloned out of the buffer, and node IDs, event numbers and timestamps are read as 64-bit integers, which keeps them exact. Messages are written with `Utf8JsonWriter`, without reflection-based serialization, so the library works with Native AOT.
+Text frames are reassembled into pooled buffers and parsed with `JsonDocument` in place; a binary frame fails the connection with `InvalidDataException`. Everything an event or snapshot keeps, including each `MatterValue`, is cloned out of the buffer, and node IDs, event numbers and timestamps are read as 64-bit integers, which keeps them exact. Messages are written with `Utf8JsonWriter`, without reflection-based serialization, so the library works with Native AOT.

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Server;
 
@@ -108,6 +109,32 @@ public class MatterServerControllerRequestTests
     }
 
     [Fact]
+    public async Task WhenWritingStructAttribute_ThenFieldsAreKeyedByTagWhileCommandFieldsAreKeyedByName()
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+        var entry = MatterPayload.Create(writer =>
+        {
+            writer.WriteStartStruct();
+            writer.WriteFieldName(1, "privilege");
+            writer.WriteUInt64(5);
+            writer.WriteFieldName(2, "authMode");
+            writer.WriteUInt64(2);
+            writer.WriteEndStruct();
+        });
+
+        // Act
+        await session.Controller.WriteAttributeAsync(1, new AttributePath(0, 31, 0), entry);
+        await session.Controller.InvokeAsync(1, new CommandPath(0, 31, 0), "command", entry);
+
+        // Assert
+        var write = await session.Server.ReadRequestAsync("write_attribute");
+        Assert.Equal("{\"1\":5,\"2\":2}", write["args"]!["value"]!.ToJsonString());
+        var command = await session.Server.ReadRequestAsync("device_command");
+        Assert.Equal("{\"privilege\":5,\"authMode\":2}", command["args"]!["payload"]!.ToJsonString());
+    }
+
+    [Fact]
     public async Task WhenWriteIsAnsweredWithoutStatusList_ThenItSucceeds()
     {
         // Arrange
@@ -199,11 +226,58 @@ public class MatterServerControllerRequestTests
     public async Task WhenServerDoesNotAnswer_ThenRequestTimesOut()
     {
         // Arrange
-        await using var session = await FakeMatterServer.StartAndConnectAsync(new MatterServerOptions { RequestTimeout = TimeSpan.FromMilliseconds(200) });
+        var timeProvider = new FakeTimeProvider();
+        var options = new MatterServerOptions { TimeProvider = timeProvider };
+        await using var session = await FakeMatterServer.StartAndConnectAsync(options);
         session.Server.LeaveUnansweredRequestsOpen = true;
+        var request = session.Controller.RemoveNodeAsync(1);
+        await session.WaitForEarlierSendsAsync();
 
-        // Act & Assert
-        await Assert.ThrowsAsync<TimeoutException>(() => session.Controller.RemoveNodeAsync(1));
+        // Act
+        timeProvider.Advance(options.RequestTimeout);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<TimeoutException>(() => request.WaitAsync(TestTimeouts.Default));
+        Assert.Contains("remove_node", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("[1,2,}")]
+    [InlineData("not json")]
+    public async Task WhenAnswerIsNotValidJson_ThenRequestFailsWithMatterExceptionAndConnectionStaysUsable(string result)
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        var request = session.Controller.RemoveNodeAsync(1);
+        var openRequest = await session.Server.ReadRequestAsync("remove_node");
+
+        // Act
+        await session.Server.SendRawAsync($"{{\"message_id\":\"{openRequest["message_id"]}\",\"result\":{result}}}");
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<MatterException>(() => request.WaitAsync(TestTimeouts.Default));
+        Assert.Contains("remove_node", exception.Message);
+        Assert.IsAssignableFrom<System.Text.Json.JsonException>(exception.InnerException);
+        await session.WaitForEarlierSendsAsync();
+    }
+
+    [Fact]
+    public async Task WhenAnswerNestsDeeperThanTheParserAllows_ThenRequestFailsWithMatterException()
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        var request = session.Controller.RemoveNodeAsync(1);
+        var openRequest = await session.Server.ReadRequestAsync("remove_node");
+        var deepResult = new string('[', 100) + new string(']', 100);
+
+        // Act: the message ID follows the deep value, so only a reader without the parser's depth limit finds it
+        await session.Server.SendRawAsync($"{{\"result\":{deepResult},\"message_id\":\"{openRequest["message_id"]}\"}}");
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<MatterException>(() => request.WaitAsync(TestTimeouts.Default));
+        Assert.IsAssignableFrom<System.Text.Json.JsonException>(exception.InnerException);
     }
 
     [Fact]
@@ -333,37 +407,50 @@ public class MatterServerControllerRequestTests
     public async Task WhenCommissioningIsCanceled_ThenOperationCanceledExceptionIsThrown()
     {
         // Arrange
-        await using var session = await FakeMatterServer.StartAndConnectAsync(new MatterServerOptions { RequestTimeout = TimeSpan.FromMilliseconds(200) });
+        var timeProvider = new FakeTimeProvider();
+        var options = new MatterServerOptions { TimeProvider = timeProvider };
+        await using var session = await FakeMatterServer.StartAndConnectAsync(options);
         session.Server.LeaveUnansweredRequestsOpen = true;
         using var cancellation = new CancellationTokenSource();
         var commissioning = session.Controller.CommissionAsync("34970112332", networkOnly: true, cancellation.Token);
-        await session.Server.ReadRequestAsync("commission_with_code");
+        var removal = session.Controller.RemoveNodeAsync(1);
+        await session.WaitForEarlierSendsAsync();
 
         // A request sent later times out, while commissioning, which has no request timeout, keeps waiting
-        await Assert.ThrowsAsync<TimeoutException>(() => session.Controller.RemoveNodeAsync(1));
+        timeProvider.Advance(options.RequestTimeout);
+        await Assert.ThrowsAsync<TimeoutException>(() => removal.WaitAsync(TestTimeouts.Default));
         Assert.False(commissioning.IsCompleted);
 
         // Act
         await cancellation.CancelAsync();
 
         // Assert
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => commissioning.WaitAsync(TestTimeouts.Default));
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => commissioning.WaitAsync(TestTimeouts.Default));
+        Assert.Equal(cancellation.Token, exception.CancellationToken);
     }
 
     [UnixSocketBufferFact]
     public async Task WhenSendTimesOut_ThenRequestTimesOutAndConnectionFails()
     {
         // Arrange: a Unix socket has a small fixed send buffer, so a large request blocks while the server does not read
-        await using var session = await FakeMatterServer.StartAndConnectAsync(new MatterServerOptions { RequestTimeout = TimeSpan.FromMilliseconds(500) }, useUnixSocket: true);
+        var timeProvider = new FakeTimeProvider();
+        var options = new MatterServerOptions { TimeProvider = timeProvider };
+        await using var session = await FakeMatterServer.StartAndConnectAsync(options, useUnixSocket: true);
         session.Server.PauseReceiving = true;
         var largeValue = MatterPayload.Create(writer => writer.WriteBytes(new byte[12 * 1024 * 1024]));
 
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<TimeoutException>(() => session.Controller.WriteAttributeAsync(1, new AttributePath(1, 6, 16385), largeValue));
+        // The send blocks before the write returns its task, so its timeout is registered.
+        var write = session.Controller.WriteAttributeAsync(1, new AttributePath(1, 6, 16385), largeValue);
+
+        // Act
+        timeProvider.Advance(options.RequestTimeout);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<TimeoutException>(() => write.WaitAsync(TestTimeouts.Default));
         Assert.Contains("accept", exception.Message);
-        await Assert.ThrowsAsync<TimeoutException>(() => session.Controller.Events.WaitForCompletionAsync());
+        var closeError = await Assert.ThrowsAsync<TimeoutException>(() => session.Controller.Events.WaitForCompletionAsync());
         var later = await Assert.ThrowsAsync<WebSocketException>(() => session.Controller.RemoveNodeAsync(1));
-        Assert.IsType<TimeoutException>(later.InnerException);
+        Assert.Same(closeError, later.InnerException);
     }
 
     [Fact]

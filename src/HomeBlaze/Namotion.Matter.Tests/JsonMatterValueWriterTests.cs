@@ -7,12 +7,12 @@ namespace Namotion.Matter.Tests;
 
 public class JsonMatterValueWriterTests
 {
-    private static string Write(IMatterPayload payload)
+    private static string Write(IMatterPayload payload, bool keyFieldsByTag = false)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var jsonWriter = new Utf8JsonWriter(buffer))
         {
-            JsonMatterValueWriter.WriteValue(jsonWriter, payload);
+            JsonMatterValueWriter.WriteValue(jsonWriter, payload, keyFieldsByTag);
         }
 
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
@@ -37,6 +37,32 @@ public class JsonMatterValueWriterTests
 
         // Assert
         Assert.Equal("{\"level\":128,\"transitionTime\":null}", json);
+    }
+
+    [Fact]
+    public void WhenWritingStructKeyedByTag_ThenFieldsAreKeyedByTheirTags()
+    {
+        // Arrange
+        var payload = MatterPayload.Create(writer =>
+        {
+            writer.WriteStartStruct();
+            writer.WriteFieldName(1, "privilege");
+            writer.WriteUInt64(5);
+            writer.WriteFieldName(uint.MaxValue, "subjects");
+            writer.WriteStartList();
+            writer.WriteStartStruct();
+            writer.WriteFieldName(254, "fabricIndex");
+            writer.WriteUInt64(1);
+            writer.WriteEndStruct();
+            writer.WriteEndList();
+            writer.WriteEndStruct();
+        });
+
+        // Act
+        var json = Write(payload, keyFieldsByTag: true);
+
+        // Assert
+        Assert.Equal("{\"1\":5,\"4294967295\":[{\"254\":1}]}", json);
     }
 
     [Fact]

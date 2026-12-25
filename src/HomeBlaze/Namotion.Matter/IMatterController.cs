@@ -24,7 +24,11 @@ public interface IMatterController : IAsyncDisposable
     /// </summary>
     ChannelReader<MatterControllerEvent> Events { get; }
 
-    /// <summary>Gets all commissioned nodes and starts delivering <see cref="Events"/>.</summary>
+    /// <summary>
+    /// Gets all commissioned nodes and starts delivering <see cref="Events"/>. It can be called once per connection; a
+    /// call that times out or is canceled closes the connection, so events are never applied without their snapshot.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The method was already called on this connection.</exception>
     Task<IReadOnlyList<MatterNode>> StartListeningAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Writes an attribute.</summary>

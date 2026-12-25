@@ -1,5 +1,7 @@
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Time.Testing;
+using Namotion.Interceptor.Testing;
 using Namotion.Matter.Server;
 
 namespace Namotion.Matter.Tests.Server;
@@ -73,6 +75,58 @@ public class MatterServerControllerEventTests
 
         Assert.Equal(0, node.EndpointParents[1]);
         Assert.Equal(1, node.EndpointParents[2]);
+    }
+
+    [Fact]
+    public async Task WhenStartingToListenTwice_ThenSecondCallThrowsInvalidOperationException()
+    {
+        // Arrange
+        await using var session = await StartListeningAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.StartListeningAsync());
+    }
+
+    [Fact]
+    public async Task WhenStartingToListenTimesOut_ThenConnectionIsClosed()
+    {
+        // Arrange
+        var timeProvider = new FakeTimeProvider();
+        var options = new MatterServerOptions { TimeProvider = timeProvider };
+        await using var session = await FakeMatterServer.StartAndConnectAsync(options);
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        var listening = session.Controller.StartListeningAsync();
+        await session.WaitForEarlierSendsAsync();
+
+        // Act
+        timeProvider.Advance(options.RequestTimeout);
+
+        // Assert: a snapshot that arrives later is not followed by events
+        var timeout = await Assert.ThrowsAsync<TimeoutException>(() => listening.WaitAsync(TestTimeouts.Default));
+        var closeError = await Assert.ThrowsAsync<WebSocketException>(() => session.Controller.Events.WaitForCompletionAsync());
+        Assert.Same(timeout, closeError.InnerException);
+        var later = await Assert.ThrowsAsync<WebSocketException>(() => session.Controller.RemoveNodeAsync(1));
+        Assert.Same(closeError, later.InnerException);
+    }
+
+    [Fact]
+    public async Task WhenStartingToListenIsCanceled_ThenConnectionIsClosed()
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        using var cancellation = new CancellationTokenSource();
+        var listening = session.Controller.StartListeningAsync(cancellation.Token);
+        await session.Server.ReadRequestAsync("start_listening");
+
+        // Act
+        await cancellation.CancelAsync();
+
+        // Assert
+        var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => listening.WaitAsync(TestTimeouts.Default));
+        Assert.Equal(cancellation.Token, canceled.CancellationToken);
+        var closeError = await Assert.ThrowsAsync<WebSocketException>(() => session.Controller.Events.WaitForCompletionAsync());
+        Assert.Same(canceled, closeError.InnerException);
     }
 
     [Fact]
@@ -172,6 +226,21 @@ public class MatterServerControllerEventTests
         Assert.NotSame(first, second);
         Assert.Same(closeError, first.InnerException);
         Assert.Same(closeError, second.InnerException);
+    }
+
+    [Fact]
+    public async Task WhenServerSendsBinaryMessage_ThenConnectionFails()
+    {
+        // Arrange
+        await using var session = await StartListeningAsync();
+
+        // Act
+        await session.Server.SendRawAsync("{\"event\":\"node_removed\",\"data\":8}", WebSocketMessageType.Binary);
+
+        // Assert
+        await Assert.ThrowsAsync<InvalidDataException>(() => session.Controller.Events.WaitForCompletionAsync());
+        var exception = await Assert.ThrowsAsync<WebSocketException>(() => session.Controller.RemoveNodeAsync(1));
+        Assert.IsType<InvalidDataException>(exception.InnerException);
     }
 
     [Theory]

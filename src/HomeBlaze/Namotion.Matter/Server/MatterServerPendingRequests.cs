@@ -11,23 +11,25 @@ namespace Namotion.Matter.Server;
 /// </summary>
 internal sealed class MatterServerPendingRequests
 {
-    private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonElement>> _requests = new();
+    private readonly ConcurrentDictionary<string, IMatterServerPendingRequest> _requests = new();
     private long _nextMessageId;
 
-    /// <summary>Adds a request, whose task completes with its cloned <c>result</c> or fails with its error.</summary>
+    /// <summary>Adds a request, whose task completes with its read result or fails with its error.</summary>
+    /// <param name="command">The command, which names the request in errors.</param>
+    /// <param name="readResult">Reads the <c>result</c>, which is only valid during the call, or the default element when there is none.</param>
     /// <param name="messageId">The new request's unique message ID.</param>
-    public Task<JsonElement> Add(out string messageId)
+    public Task<T> Add<T>(string command, Func<JsonElement, T> readResult, out string messageId)
     {
         messageId = Interlocked.Increment(ref _nextMessageId).ToString(CultureInfo.InvariantCulture);
-        var completion = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _requests[messageId] = completion;
-        return completion.Task;
+        var request = new MatterServerPendingRequest<T>(command, readResult);
+        _requests[messageId] = request;
+        return request.Task;
     }
 
     /// <summary>Removes a request that stopped waiting.</summary>
     /// <param name="messageId">The message ID.</param>
     /// <param name="answer">The request's task, which another thread may complete when it removed the request first.</param>
-    public void Remove(string messageId, Task<JsonElement> answer)
+    public void Remove<T>(string messageId, Task<T> answer)
     {
         if (_requests.TryRemove(messageId, out _))
         {
@@ -51,27 +53,24 @@ internal sealed class MatterServerPendingRequests
     /// <param name="response">The response, which is only valid during the call.</param>
     public bool TryComplete(JsonElement messageId, JsonElement response)
     {
-        if (!_requests.TryRemove(messageId.GetString() ?? "", out var completion))
+        if (!_requests.TryRemove(messageId.GetString() ?? "", out var request))
         {
             return false;
         }
 
-        try
+        request.Complete(response);
+        return true;
+    }
+
+    /// <summary>Fails the request an unreadable answer is for; returns false when nothing waits for it.</summary>
+    public bool TryFailUnreadable(string messageId, Exception readError)
+    {
+        if (!_requests.TryRemove(messageId, out var request))
         {
-            if (response.TryGetProperty("error_code", out _))
-            {
-                completion.TrySetException(MatterServerJson.ReadError(response));
-            }
-            else
-            {
-                completion.TrySetResult(response.TryGetProperty("result", out var result) ? result.Clone() : default);
-            }
-        }
-        catch (Exception exception) when (MatterServerResults.IsReadFailure(exception))
-        {
-            completion.TrySetException(new MatterException("The Matter server's answer could not be read.", exception));
+            return false;
         }
 
+        request.FailUnreadable(readError);
         return true;
     }
 
@@ -80,9 +79,9 @@ internal sealed class MatterServerPendingRequests
     {
         foreach (var messageId in _requests.Keys)
         {
-            if (_requests.TryRemove(messageId, out var completion))
+            if (_requests.TryRemove(messageId, out var request))
             {
-                completion.TrySetException(CreateClosedException(connectionError));
+                request.Fail(CreateClosedException(connectionError));
             }
         }
     }

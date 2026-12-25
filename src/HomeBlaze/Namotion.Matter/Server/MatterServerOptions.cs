@@ -3,7 +3,7 @@ namespace Namotion.Matter.Server;
 /// <summary>Options of a <see cref="MatterServerController"/>. Every value must be positive.</summary>
 public sealed record MatterServerOptions
 {
-    // CancellationTokenSource.CancelAfter accepts at most this.
+    // CancellationTokenSource and the WebSocket keep-alive timer accept at most this.
     private static readonly TimeSpan MaxTimeout = TimeSpan.FromMilliseconds(uint.MaxValue - 1.0);
 
     /// <summary>
@@ -30,6 +30,13 @@ public sealed record MatterServerOptions
     /// </summary>
     public TimeSpan KeepAliveTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// Gets the time provider of <see cref="ConnectTimeout"/> and <see cref="RequestTimeout"/>. The default is
+    /// <see cref="TimeProvider.System"/>. The keep-alive always runs on the system clock.
+    /// </summary>
+    public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
+
+    /// <exception cref="ArgumentNullException"><see cref="TimeProvider"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A value is not positive, or too large.</exception>
     internal void ThrowIfInvalid()
     {
@@ -40,6 +47,9 @@ public sealed record MatterServerOptions
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(MaxMessageSize, 0);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(MaxMessageSize, Array.MaxLength);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(KeepAliveInterval, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(KeepAliveInterval, MaxTimeout);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(KeepAliveTimeout, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(KeepAliveTimeout, MaxTimeout);
+        ArgumentNullException.ThrowIfNull(TimeProvider);
     }
 }

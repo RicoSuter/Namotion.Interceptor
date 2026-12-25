@@ -1,14 +1,19 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace Namotion.Matter.Server;
 
-/// <summary>Writes values in the matterjs-server JSON form, where struct fields are keyed by name.</summary>
+/// <summary>
+/// Writes values in the matterjs-server JSON form, where struct fields are keyed by tag in attribute values and by
+/// name in command payloads.
+/// </summary>
 internal sealed class JsonMatterValueWriter : IMatterValueWriter
 {
     private const int MaxDepth = 64;
 
     private readonly Utf8JsonWriter _writer;
     private readonly int _startDepth;
+    private readonly bool _keyFieldsByTag;
 
     // Bit n is set when the container at payload depth n + 1 is a list rather than a struct.
     private ulong _lists;
@@ -18,18 +23,23 @@ internal sealed class JsonMatterValueWriter : IMatterValueWriter
     // Once set, writes are dropped: Utf8JsonWriter would close the enclosing object, or fail with InvalidOperationException.
     private string? _mistake;
 
-    private JsonMatterValueWriter(Utf8JsonWriter writer)
+    private JsonMatterValueWriter(Utf8JsonWriter writer, bool keyFieldsByTag)
     {
         _writer = writer;
         _startDepth = writer.CurrentDepth;
+        _keyFieldsByTag = keyFieldsByTag;
     }
 
     /// <summary>Writes a property with a payload as its value; a null payload is written as an empty struct.</summary>
+    /// <param name="writer">The JSON writer.</param>
+    /// <param name="propertyName">The property name.</param>
+    /// <param name="payload">The payload.</param>
+    /// <param name="keyFieldsByTag">Whether struct fields are keyed by tag, as in attribute values, rather than by name, as in command payloads.</param>
     /// <exception cref="ArgumentException">The payload is malformed, see <see cref="WriteValue"/>.</exception>
-    public static void WriteProperty(Utf8JsonWriter writer, string propertyName, IMatterPayload? payload)
+    public static void WriteProperty(Utf8JsonWriter writer, string propertyName, IMatterPayload? payload, bool keyFieldsByTag)
     {
         writer.WritePropertyName(propertyName);
-        WriteValue(writer, payload ?? MatterPayload.Empty);
+        WriteValue(writer, payload ?? MatterPayload.Empty, keyFieldsByTag);
     }
 
     /// <summary>Writes a payload as the next value.</summary>
@@ -38,9 +48,9 @@ internal sealed class JsonMatterValueWriter : IMatterValueWriter
     /// end of the other kind, nested structs and lists deeper than 64 levels, wrote a field name outside a struct or
     /// without a value, or a struct field without a name.
     /// </exception>
-    public static void WriteValue(Utf8JsonWriter writer, IMatterPayload payload)
+    public static void WriteValue(Utf8JsonWriter writer, IMatterPayload payload, bool keyFieldsByTag)
     {
-        var valueWriter = new JsonMatterValueWriter(writer);
+        var valueWriter = new JsonMatterValueWriter(writer, keyFieldsByTag);
         payload.Write(valueWriter);
         var mistake = valueWriter._mistake
             ?? (writer.CurrentDepth != valueWriter._startDepth ? "The payload left a struct or list open." : null)
@@ -73,7 +83,24 @@ internal sealed class JsonMatterValueWriter : IMatterValueWriter
 
     public void WriteEndList() => Close(isList: true)?.WriteEndArray();
 
-    public void WriteFieldName(uint tag, string name) => FieldName()?.WritePropertyName(name);
+    public void WriteFieldName(uint tag, string name)
+    {
+        if (FieldName() is not { } writer)
+        {
+            return;
+        }
+
+        if (_keyFieldsByTag)
+        {
+            Span<byte> tagText = stackalloc byte[10];
+            tag.TryFormat(tagText, out var written, provider: CultureInfo.InvariantCulture);
+            writer.WritePropertyName(tagText[..written]);
+        }
+        else
+        {
+            writer.WritePropertyName(name);
+        }
+    }
 
     private int Depth => _writer.CurrentDepth - _startDepth;
 

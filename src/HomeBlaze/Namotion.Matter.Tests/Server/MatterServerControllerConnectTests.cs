@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Server;
 
@@ -24,12 +26,13 @@ public class MatterServerControllerConnectTests
     public async Task WhenServerSchemaIsOlderThanRequired_ThenConnectThrows()
     {
         // Arrange
+        const int olderSchemaVersion = MatterServerMessages.MinimumServerSchemaVersion - 1;
         await using var server = await FakeMatterServer.StartAsync();
-        server.ServerInfo = FakeMatterServer.CreateServerInfo(schemaVersion: MatterServerResults.MinimumServerSchemaVersion - 1, minSupportedSchemaVersion: 11);
+        server.ServerInfo = FakeMatterServer.CreateServerInfo(schemaVersion: olderSchemaVersion, minSupportedSchemaVersion: 11);
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<NotSupportedException>(() => MatterServerController.ConnectAsync(server.Url));
-        Assert.Contains("13", exception.Message);
+        Assert.Contains($"schema version {olderSchemaVersion.ToString(CultureInfo.InvariantCulture)},", exception.Message);
     }
 
     [Fact]
@@ -37,7 +40,7 @@ public class MatterServerControllerConnectTests
     {
         // Arrange
         await using var server = await FakeMatterServer.StartAsync();
-        server.ServerInfo = FakeMatterServer.CreateServerInfo(schemaVersion: 20, minSupportedSchemaVersion: MatterServerResults.ClientSchemaVersion + 1);
+        server.ServerInfo = FakeMatterServer.CreateServerInfo(schemaVersion: 20, minSupportedSchemaVersion: MatterServerMessages.ClientSchemaVersion + 1);
 
         // Act & Assert
         await Assert.ThrowsAsync<NotSupportedException>(() => MatterServerController.ConnectAsync(server.Url));
@@ -47,11 +50,36 @@ public class MatterServerControllerConnectTests
     public async Task WhenServerSendsNoServerInfo_ThenConnectTimesOut()
     {
         // Arrange
+        var timeProvider = new FakeTimeProvider();
+        var options = new MatterServerOptions { ConnectTimeout = TimeSpan.FromSeconds(30), TimeProvider = timeProvider };
         await using var server = await FakeMatterServer.StartAsync();
         server.ServerInfo = null;
+        var connect = MatterServerController.ConnectAsync(server.Url, options);
+        await server.WaitForClientAsync();
 
-        // Act & Assert
-        await Assert.ThrowsAsync<TimeoutException>(() => MatterServerController.ConnectAsync(server.Url, new MatterServerOptions { ConnectTimeout = TimeSpan.FromMilliseconds(200) }));
+        // Act
+        timeProvider.Advance(options.ConnectTimeout);
+
+        // Assert
+        await Assert.ThrowsAsync<TimeoutException>(() => connect.WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
+    public async Task WhenCallerCancelsConnecting_ThenOperationCanceledExceptionCarriesTheCallersToken()
+    {
+        // Arrange
+        await using var server = await FakeMatterServer.StartAsync();
+        server.ServerInfo = null;
+        using var cancellation = new CancellationTokenSource();
+        var connect = MatterServerController.ConnectAsync(server.Url, cancellationToken: cancellation.Token);
+        await server.WaitForClientAsync();
+
+        // Act
+        await cancellation.CancelAsync();
+
+        // Assert
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connect.WaitAsync(TestTimeouts.Default));
+        Assert.Equal(cancellation.Token, exception.CancellationToken);
     }
 
     [Fact]
@@ -88,18 +116,30 @@ public class MatterServerControllerConnectTests
         await Assert.ThrowsAsync<WebSocketException>(() => MatterServerController.ConnectAsync(url));
     }
 
-    public static TheoryData<string, MatterServerOptions> InvalidOptions => new()
+    public static TheoryData<string, MatterServerOptions> InvalidOptions
     {
-        { nameof(MatterServerOptions.ConnectTimeout), new MatterServerOptions { ConnectTimeout = TimeSpan.Zero } },
-        { nameof(MatterServerOptions.RequestTimeout), new MatterServerOptions { RequestTimeout = TimeSpan.Zero } },
-        { nameof(MatterServerOptions.MaxMessageSize), new MatterServerOptions { MaxMessageSize = 0 } },
-        { nameof(MatterServerOptions.KeepAliveInterval), new MatterServerOptions { KeepAliveInterval = TimeSpan.Zero } },
-        { nameof(MatterServerOptions.KeepAliveTimeout), new MatterServerOptions { KeepAliveTimeout = TimeSpan.FromSeconds(-1) } }
-    };
+        get
+        {
+            // CancellationTokenSource and the keep-alive timer accept at most uint.MaxValue - 1 milliseconds.
+            var tooLong = TimeSpan.FromMilliseconds(uint.MaxValue);
+            return new TheoryData<string, MatterServerOptions>
+            {
+                { nameof(MatterServerOptions.ConnectTimeout), new MatterServerOptions { ConnectTimeout = TimeSpan.Zero } },
+                { nameof(MatterServerOptions.ConnectTimeout), new MatterServerOptions { ConnectTimeout = tooLong } },
+                { nameof(MatterServerOptions.RequestTimeout), new MatterServerOptions { RequestTimeout = TimeSpan.Zero } },
+                { nameof(MatterServerOptions.RequestTimeout), new MatterServerOptions { RequestTimeout = tooLong } },
+                { nameof(MatterServerOptions.MaxMessageSize), new MatterServerOptions { MaxMessageSize = 0 } },
+                { nameof(MatterServerOptions.KeepAliveInterval), new MatterServerOptions { KeepAliveInterval = TimeSpan.Zero } },
+                { nameof(MatterServerOptions.KeepAliveInterval), new MatterServerOptions { KeepAliveInterval = tooLong } },
+                { nameof(MatterServerOptions.KeepAliveTimeout), new MatterServerOptions { KeepAliveTimeout = TimeSpan.FromSeconds(-1) } },
+                { nameof(MatterServerOptions.KeepAliveTimeout), new MatterServerOptions { KeepAliveTimeout = tooLong } }
+            };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(InvalidOptions))]
-    public async Task WhenOptionIsNotPositive_ThenConnectThrowsArgumentOutOfRangeException(string option, MatterServerOptions options)
+    public async Task WhenOptionIsOutOfRange_ThenConnectThrowsArgumentOutOfRangeException(string option, MatterServerOptions options)
     {
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => MatterServerController.ConnectAsync(new Uri("ws://127.0.0.1:1/ws"), options));
@@ -107,8 +147,25 @@ public class MatterServerControllerConnectTests
     }
 
     [Fact]
-    public async Task WhenConnectingOverUnixSocket_ThenServerInfoIsReceived()
+    public async Task WhenTimeProviderIsNull_ThenConnectThrowsArgumentNullException()
     {
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentNullException>(() =>
+            MatterServerController.ConnectAsync(new Uri("ws://127.0.0.1:1/ws"), new MatterServerOptions { TimeProvider = null! }));
+        Assert.Equal(nameof(MatterServerOptions.TimeProvider), exception.ParamName);
+    }
+
+    [Fact]
+    public async Task WhenConnectingOverUnixSocket_ThenServerInfoIsReceivedExceptOnWindows()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            // Act & Assert: matterjs-server does not run on Windows, so a socket URL is rejected before connecting
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => MatterServerController.ConnectAsync(new Uri("unix:///tmp/matter.sock")));
+            Assert.Contains("ws://host:5580/ws", exception.Message);
+            return;
+        }
+
         // Arrange
         await using var server = await FakeMatterServer.StartAsync(useUnixSocket: true);
 
@@ -120,11 +177,14 @@ public class MatterServerControllerConnectTests
         Assert.Equal(15, controller.ServerInfo.SchemaVersion);
     }
 
-    [Fact]
-    public async Task WhenSocketUrlHasAHost_ThenConnectThrowsInsteadOfOpeningAnotherPath()
+    [Theory]
+    [InlineData("unix://data/matter.sock")] // would otherwise open /matter.sock
+    [InlineData("unix:///data/matter.sock?timeout=5")]
+    [InlineData("unix:///data/matter.sock#socket")]
+    public async Task WhenSocketUrlHasAHostQueryOrFragment_ThenConnectThrowsInsteadOfIgnoringIt(string url)
     {
-        // Act & Assert: unix://data/matter.sock would otherwise open /matter.sock
-        await Assert.ThrowsAsync<ArgumentException>(() => MatterServerController.ConnectAsync(new Uri("unix://data/matter.sock")));
+        // Act & Assert
+        await Assert.ThrowsAsync<ArgumentException>(() => MatterServerController.ConnectAsync(new Uri(url)));
     }
 
     [Fact]

@@ -253,10 +253,10 @@ namespace Namotion.Matter.Server
         public System.TimeSpan KeepAliveTimeout { get; init; }
         public int MaxMessageSize { get; init; }
         public System.TimeSpan RequestTimeout { get; init; }
+        public System.TimeProvider TimeProvider { get; init; }
     }
     public static class MatterSocketUrl
     {
-        public static System.Uri FromPath(string socketPath) { }
         public static bool TryGetPath(System.Uri url, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? socketPath) { }
     }
 }
