@@ -68,6 +68,13 @@ internal sealed class MatterTestSession : IAsyncDisposable
         await AsyncTestHelpers.WaitUntilAsync(() => Controller.ServerVersion == marker);
     }
 
+    /// <summary>Points the controller to a server URL where nothing listens and applies it, which closes the connection.</summary>
+    public Task MoveToUnreachableServerAsync()
+    {
+        Controller.ServerUrl = "ws://127.0.0.1:1/ws";
+        return Controller.ApplyConfigurationAsync(CancellationToken.None);
+    }
+
     public async ValueTask DisposeAsync()
     {
         await Controller.StopAsync(CancellationToken.None);

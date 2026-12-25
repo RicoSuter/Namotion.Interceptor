@@ -89,6 +89,16 @@ internal static class MatterNodeReconciler
         }
     }
 
+    /// <summary>Marks the node, its devices and their parts as unavailable and keeps their readings, once the controller stops.</summary>
+    public static void MarkDisconnected(MatterNode subject)
+    {
+        subject.IsConnected = false;
+        foreach (var device in subject.Endpoints.Values)
+        {
+            device.IsConnected = false;
+        }
+    }
+
     /// <summary>Gets whether a cluster holds the identity or structure of an endpoint, which stay while it is unavailable.</summary>
     public static bool IsIdentityCluster(uint clusterId)
         => clusterId is Descriptor.Id or BasicInformation.Id or BridgedDeviceBasicInformation.Id;

@@ -29,6 +29,61 @@ public class MatterControllerLoopTests
     }
 
     [Fact]
+    public async Task WhenConfigurationIsSavedWithTheSameServerUrl_ThenTheConnectionAndItsReadingsStay()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
+        var light = (MatterOnOffLight)session.Controller.Nodes[7].Devices[1];
+        await session.Server.ReadRequestAsync("start_listening");
+        var connectionChanges = 0;
+        session.Controller.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(MatterController.IsConnected))
+            {
+                Interlocked.Increment(ref connectionChanges);
+            }
+        };
+
+        // Act
+        session.Controller.RetryInterval = TimeSpan.FromSeconds(10);
+        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+        await session.SendAndWaitAsync("attribute_updated", new JsonArray(7, "1/6/0", false));
+
+        // Assert
+        Assert.False(light.IsOn);
+        Assert.True(session.Controller.IsConnected);
+        Assert.Equal(0, connectionChanges);
+        var commands = new List<string>();
+        while (session.Server.Requests.Reader.TryRead(out var request))
+        {
+            commands.Add(request["command"]!.GetValue<string>());
+        }
+
+        Assert.DoesNotContain("start_listening", commands);
+    }
+
+    [Fact]
+    public async Task WhenControllerStops_ThenNodesReportDisconnectedAndKeepTheirReadings()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
+        var node = session.Controller.Nodes[7];
+        var light = (MatterOnOffLight)node.Devices[1];
+        var serverVersion = session.Controller.ServerVersion;
+
+        // Act
+        await session.Controller.StopAsync(CancellationToken.None);
+
+        // Assert
+        Assert.False(session.Controller.IsConnected);
+        Assert.Equal(HomeBlaze.Abstractions.ServiceStatus.Stopped, session.Controller.Status);
+        Assert.False(node.IsConnected);
+        Assert.False(light.IsConnected);
+        Assert.True(light.IsOn);
+        Assert.Equal(serverVersion, session.Controller.ServerVersion);
+    }
+
+    [Fact]
     public async Task WhenTheConnectionLoopFailsUnexpectedly_ThenTheErrorIsLoggedAndShown()
     {
         // Arrange: a subscriber throws when the controller reports itself disconnected

@@ -103,6 +103,7 @@ namespace Namotion.Devices.Matter
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Adds a Matter device with its QR code payload (MT:...) or its manual pairing code" +
             ".", Title="Commission device")]
         public System.Threading.Tasks.Task CommissionDeviceAsync(string code, System.Threading.CancellationToken cancellationToken) { }
+        public override void Dispose() { }
         protected override System.Threading.Tasks.Task ExecuteAsync(System.Threading.CancellationToken stoppingToken) { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }

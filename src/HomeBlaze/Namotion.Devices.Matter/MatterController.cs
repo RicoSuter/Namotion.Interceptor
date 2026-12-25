@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Net.WebSockets;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
@@ -48,8 +49,9 @@ public partial class MatterController : BackgroundService,
     // Released by ApplyConfigurationAsync, so a retry wait or a configuration error ends early.
     private readonly SemaphoreSlim _configurationChanged = new(0, 1);
 
-    // Set under _connectionLock; canceled by a configuration change to drop the current connection.
+    // Set under _connectionLock while a connection runs, with the URL it uses; canceled by a configuration change of the URL.
     private CancellationTokenSource? _connectionCancellation;
+    private string? _connectionServerUrl;
     private volatile IMatterController? _connection;
 
     public MatterController(ILogger<MatterController> logger)
@@ -85,19 +87,19 @@ public partial class MatterController : BackgroundService,
     [State]
     public partial string? StatusMessage { get; internal set; }
 
-    /// <summary>Gets the server and Matter SDK version, or null while not connected.</summary>
+    /// <summary>Gets the server and Matter SDK version, or null before the first connection and after a lost one.</summary>
     [State(Position = 400)]
     public partial string? ServerVersion { get; internal set; }
 
-    /// <summary>Gets whether the server can commission over Bluetooth, or null while not connected.</summary>
+    /// <summary>Gets whether the server can commission over Bluetooth, or null before the first connection and after a lost one.</summary>
     [State(Position = 401)]
     public partial bool? IsBluetoothEnabled { get; internal set; }
 
-    /// <summary>Gets whether Wi-Fi credentials for commissioning are set, or null while not connected.</summary>
+    /// <summary>Gets whether Wi-Fi credentials for commissioning are set, or null before the first connection and after a lost one.</summary>
     [State(Position = 402)]
     public partial bool? AreWifiCredentialsSet { get; internal set; }
 
-    /// <summary>Gets whether a Thread dataset for commissioning is set, or null while not connected.</summary>
+    /// <summary>Gets whether a Thread dataset for commissioning is set, or null before the first connection and after a lost one.</summary>
     [State(Position = 403)]
     public partial bool? IsThreadDatasetSet { get; internal set; }
 
@@ -173,14 +175,27 @@ public partial class MatterController : BackgroundService,
     public Task SetThreadDatasetAsync(string dataset, CancellationToken cancellationToken)
         => RequestAsync(connection => connection.SetThreadDatasetAsync(dataset, cancellationToken));
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Applies the configuration: a changed <see cref="ServerUrl"/> drops the current connection and connects to the new
+    /// URL; any other change, or none, keeps a running connection and ends a retry wait.
+    /// </summary>
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
         lock (_connectionLock)
         {
-            _connectionCancellation?.Cancel();
+            if (_connectionCancellation is not null)
+            {
+                // The retry interval is read when the next wait begins, so only a new URL needs a new connection.
+                if (ServerUrl == _connectionServerUrl)
+                {
+                    return Task.CompletedTask;
+                }
+
+                _connectionCancellation.Cancel();
+            }
         }
 
+        // Ends the retry wait, also the one after the connection that was just canceled.
         try
         {
             _configurationChanged.Release();
@@ -272,19 +287,20 @@ public partial class MatterController : BackgroundService,
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            if (!MatterServerUrl.TryParse(ServerUrl, out var serverUrl, out var serverUrlError))
+            using var connectionCancellation = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+            if (!TryStartConnection(connectionCancellation, out var serverUrl, out var serverUrlText, out var serverUrlError))
             {
                 // Logged once: the wait ends only with a configuration change or stopping.
-                _logger.LogWarning("'{ServerUrl}' is not a valid server URL. {Reason}", ServerUrl, serverUrlError);
+                _logger.LogWarning("'{ServerUrl}' is not a valid server URL. {Reason}", serverUrlText, serverUrlError);
                 Status = ServiceStatus.Error;
-                StatusMessage = $"'{ServerUrl}' is not a valid server URL. {serverUrlError}";
+                StatusMessage = $"'{serverUrlText}' is not a valid server URL. {serverUrlError}";
                 await WaitAsync(delay: null, stoppingToken);
                 continue;
             }
 
             try
             {
-                await RunConnectionAsync(serverUrl, stoppingToken);
+                await RunConnectionAsync(serverUrl, connectionCancellation, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -296,7 +312,7 @@ public partial class MatterController : BackgroundService,
             }
             finally
             {
-                Disconnect();
+                EndConnection(stoppingToken);
             }
 
             await WaitAsync(GetEffectiveRetryInterval(), stoppingToken);
@@ -306,14 +322,31 @@ public partial class MatterController : BackgroundService,
         StatusMessage = null;
     }
 
-    private async Task RunConnectionAsync(Uri serverUrl, CancellationToken stoppingToken)
+    /// <summary>
+    /// Reads <see cref="ServerUrl"/> and, when it is valid, registers the connection, both under the lock that
+    /// <see cref="ApplyConfigurationAsync"/> takes: a change before is read here, a change after sees the connection.
+    /// </summary>
+    private bool TryStartConnection(
+        CancellationTokenSource connectionCancellation, [NotNullWhen(true)] out Uri? serverUrl, out string serverUrlText, [NotNullWhen(false)] out string? serverUrlError)
     {
-        using var connectionCancellation = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         lock (_connectionLock)
         {
-            _connectionCancellation = connectionCancellation;
-        }
+            // A signal from before is covered by the URL read now.
+            _configurationChanged.Wait(0, CancellationToken.None);
+            serverUrlText = ServerUrl;
+            if (!MatterServerUrl.TryParse(serverUrlText, out serverUrl, out serverUrlError))
+            {
+                return false;
+            }
 
+            _connectionCancellation = connectionCancellation;
+            _connectionServerUrl = serverUrlText;
+            return true;
+        }
+    }
+
+    private async Task RunConnectionAsync(Uri serverUrl, CancellationTokenSource connectionCancellation, CancellationToken stoppingToken)
+    {
         try
         {
             Status = ServiceStatus.Starting;
@@ -322,27 +355,40 @@ public partial class MatterController : BackgroundService,
         }
         catch (OperationCanceledException) when (connectionCancellation.IsCancellationRequested && !stoppingToken.IsCancellationRequested)
         {
-            // The configuration changed: connect again with the new URL.
+            // The URL changed: connect again with the new one.
             StatusMessage = null;
-        }
-        finally
-        {
-            lock (_connectionLock)
-            {
-                _connectionCancellation = null;
-            }
         }
     }
 
-    private void Disconnect()
+    /// <summary>
+    /// Unregisters the connection and reports it ended: after a lost connection, readings are cleared; on stopping,
+    /// values keep their last state and only report disconnected, as the other integrations do.
+    /// </summary>
+    private void EndConnection(CancellationToken stoppingToken)
     {
-        ApplyServerInfo(null);
-        foreach (var node in Nodes.Values)
+        lock (_connectionLock)
         {
-            MatterNodeReconciler.Disconnect(node);
+            _connectionCancellation = null;
+            _connectionServerUrl = null;
         }
 
-        // Last, so that a reader that sees the controller disconnected also sees the readings cleared.
+        if (stoppingToken.IsCancellationRequested)
+        {
+            foreach (var node in Nodes.Values)
+            {
+                MatterNodeReconciler.MarkDisconnected(node);
+            }
+        }
+        else
+        {
+            ApplyServerInfo(null);
+            foreach (var node in Nodes.Values)
+            {
+                MatterNodeReconciler.Disconnect(node);
+            }
+        }
+
+        // Last, so that a reader that sees the controller disconnected also sees the nodes disconnected.
         IsConnected = false;
     }
 
@@ -362,9 +408,9 @@ public partial class MatterController : BackgroundService,
                 await _configurationChanged.WaitAsync(stoppingToken);
             }
         }
-        catch (OperationCanceledException)
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
         {
-            // Stopping: the loop checks the token.
+            // Stopping, or disposed after stopping: the loop checks the token.
         }
     }
 
@@ -393,6 +439,13 @@ public partial class MatterController : BackgroundService,
     {
         _logger.LogWarning(exception, "Commissioning a Matter device failed.");
         return new InvalidOperationException(MatterCommissioning.GetFailureMessage(exception), exception);
+    }
+
+    /// <inheritdoc />
+    public override void Dispose()
+    {
+        base.Dispose();
+        _configurationChanged.Dispose();
     }
 
     private TimeSpan GetEffectiveRetryInterval()

@@ -30,7 +30,7 @@ public class MatterRequestTests
         await session.Server.ReadRequestAsync(command);
 
         // Act
-        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+        await session.MoveToUnreachableServerAsync();
 
         // Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => request);

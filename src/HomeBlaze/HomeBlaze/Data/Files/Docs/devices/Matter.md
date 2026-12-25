@@ -49,7 +49,7 @@ Create a **Matter controller** (group Integrations). There is one per installati
 }
 ```
 
-The controller shows its connection (`IsConnected`, `Status`, `StatusMessage`), the server version and whether the server has Bluetooth, Wi-Fi credentials and a Thread dataset.
+The controller shows its connection (`IsConnected`, `Status`, `StatusMessage`), the server version and whether the server has Bluetooth, Wi-Fi credentials and a Thread dataset. Saving the controller with a changed `ServerUrl` closes the connection and connects to the new URL; saving it with only a changed `RetryInterval`, or unchanged, keeps a running connection and ends a wait before the next attempt.
 
 ### Development
 
@@ -138,7 +138,7 @@ Once a `Release` or `LongRelease` is published, `ButtonState` returns to `None`,
 
 ### Availability
 
-A node is connected while the server reaches it, and a bridged device while its bridge reports it reachable. While a node or device is not connected, its readings are empty, so automations treat them as unknown; its name and identity stay. The values return as soon as the device reports again. When HomeBlaze loses the connection to the server, every reading is empty until it has connected again, which it tries every `RetryInterval`. A command or operation that waits while the connection ends fails with "The connection to the Matter server was closed." after a configuration change or shutdown, or "The connection to the Matter server was lost." otherwise.
+A node is connected while the server reaches it, and a bridged device while its bridge reports it reachable. While a node or device is not connected, its readings are empty, so automations treat them as unknown; its name and identity stay. The values return as soon as the device reports again. When HomeBlaze loses the connection to the server, every reading is empty until it has connected again, which it tries every `RetryInterval`. When HomeBlaze shuts down, the readings keep their last values and only the controller, nodes and devices report disconnected, as with the other integrations, so the history gets no empty value at each shutdown. A command or operation that waits while the connection ends fails with "The connection to the Matter server was closed." after a change of `ServerUrl` or shutdown, or "The connection to the Matter server was lost." otherwise.
 
 ### Raw Matter attributes
 

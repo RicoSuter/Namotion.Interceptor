@@ -116,7 +116,7 @@ public class MatterAvailabilityTests
         await session.Server.ReadRequestAsync("get_node");
 
         // Act
-        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+        await session.MoveToUnreachableServerAsync();
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(IsRefreshFailure));
