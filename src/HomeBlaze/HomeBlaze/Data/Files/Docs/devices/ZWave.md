@@ -219,7 +219,7 @@ While the hub option `ReadLinkDiagnostics` is on, each device has a `Link` subje
 | `Neighbors`, `NeighborNodeIds` | The nodes that the device reaches directly by name, or "None" |
 | `LastReadTime` | When the route or the neighbors were last read |
 | `TransmitCount`, `TransmitFailureCount` | The acknowledged transmission attempts, and the attempts that failed. A command that was acknowledged at the third attempt counts 2 failures and 1 transmission |
-| `CommandFailureCount` | The commands that failed after all attempts |
+| `CommandFailureCount` | The commands and pings that failed after all attempts; answers to the device's Supervision requests and the message that sends a device back to sleep are not counted here |
 | `ResponseTimeoutCount` | The Get requests that got no response in time |
 | `ReceivedCount`, `ReceiveErrorCount` | The commands that were received from the device, and those received with an error |
 | `LastTransmitStatus` | The result of the last transmission |
@@ -229,7 +229,7 @@ The device widget shows the route, the failed transmissions as "failed of all at
 
 **When the values are read.** The route and the neighbors are read from the stick's memory, never from the device, so nothing is sent over the radio and a sleeping device is not woken up. They are read when the hub connects, for a device that is added while the hub is connected, after a command that needed more than one attempt or failed (only on sticks without transmit reports), and by the **Read Link Diagnostics** operations of the hub and the device. There is no timer, so the values can be stale between reads: after moving devices, run **Read Link Diagnostics**.
 
-**The counts** are totals since HomeBlaze started, only while link diagnostics are read. They are kept when the stick reconnects, but not saved, so they start at 0 after a restart. A missed acknowledgment of a sleeping device that was asleep is not counted. The history records the four failure counts (transmit failures, command failures, response timeouts and receive errors) and the route; the other values are not recorded.
+**The counts** are totals since HomeBlaze started, only while link diagnostics are read. They are kept when the stick reconnects, but not saved, so they start at 0 after a restart. A missed acknowledgment of a sleeping device that was asleep is not counted, except for Wake Up No More Information, the message that sends the device back to sleep: its missed acknowledgment counts as a transmit failure. The history records the four failure counts (transmit failures, command failures, response timeouts and receive errors) and the route; the other values are not recorded.
 
 **The signal strength** is known only on sticks that list the Serial API function SerialApiSetup and send transmit reports, typically 700 and 800 series sticks. It is the strength of the acknowledgment as the stick received it, so for a device reached through relays it is the signal from the last relay, not from the device. A 500 series stick such as the Aeotec Z-Stick Gen5 shows routes, neighbors and counts, but no signal strength, and its route is the last working route that the stick stored, not the route of each transmission. If a stick lists a function that it does not support, that value stays empty and the log says so once.
 
