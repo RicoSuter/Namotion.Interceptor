@@ -148,6 +148,14 @@ var options = new NuGetPluginLoaderOptions
 };
 ```
 
+### Shared framework packages
+
+The `deps.json` file does not list the packages that the running shared frameworks provide, for example `Microsoft.Extensions.Hosting.Abstractions` or `Microsoft.AspNetCore.Components.Web` in an ASP.NET Core host. The loader treats a package as provided by the host when the runtime's Trusted Platform Assemblies (TPA) list holds an assembly whose name equals the package id. It neither looks such a package up nor downloads it, so the feeds need not hold it and no configuration is needed.
+
+A plugin built against an older version of such a package loads and binds to the host's assembly. When it requires a newer major or minor version than the assembly the host provides, the plugin fails with a reason that names the package, the required version and the host's assembly version.
+
+Where the runtime provides no TPA list, as in single-file and native AOT applications, these packages are looked up in the feeds like any other unless `HostDependencies` or `IsHostPackage` covers them.
+
 ## Host Package Sharing
 
 Plugins typically need to share certain packages with the host application so that types like interfaces and contracts have the same identity across all contexts. There are three mechanisms for declaring which packages should be host-shared, each suited to a different actor:
@@ -442,7 +450,7 @@ The check reads the metadata of every assembly of a plugin and loads all its typ
 - **No plugin signing or trust verification** -- packages are loaded without signature validation.
 - **Host assemblies are permanent** -- external host packages loaded into the default `AssemblyLoadContext` cannot be unloaded by the .NET runtime. They accumulate across plugin reload cycles; a process restart clears them.
 - **`FromAssemblies()` version accuracy** -- the `HostDependencyResolver.FromAssemblies()` fallback uses assembly versions (e.g., `9.0.0.0`) which may diverge from NuGet package versions (e.g., `9.0.5`). Prefer `FromDepsJson()` when available.
-- **Framework reference assemblies** -- framework assemblies (e.g., `System.Text.Json` from the shared runtime) are not listed in `deps.json` as NuGet packages. They are detected at load time via the Trusted Platform Assemblies (TPA) list and do not participate in version conflict detection. In single-file or AOT-published applications, the TPA list is unavailable and framework assemblies will be treated as plugin-private unless explicitly configured via `HostDependencyResolver.FromAssemblies()`.
+- **Framework reference assemblies** -- framework assemblies (e.g., `System.Text.Json` from the shared runtime) are not listed in `deps.json` as NuGet packages. The loader detects them via the Trusted Platform Assemblies (TPA) list and checks only the major and minor version a plugin requires against the host's assembly version, see [Shared framework packages](#shared-framework-packages). In single-file or AOT-published applications, the TPA list is unavailable: these packages are then looked up in the feeds and loaded as plugin-private unless explicitly configured via `HostDependencies` or `IsHostPackage`.
 - **Assembly version vs. NuGet version** -- third-party packages may have assembly versions that diverge from their NuGet package versions (e.g., assembly version `4.0.0.0` for NuGet version `13.0.3`). The version validation uses NuGet versions from `deps.json`, but runtime assembly binding uses assembly versions. This can cause `FileLoadException` at runtime for third-party host packages that bump their assembly version on every release, even when NuGet version validation passes. Microsoft packages handle this correctly via unification.
 
 ## Thread Safety
@@ -468,7 +476,7 @@ flowchart TD
     D2 --> E["Phase 6: Load Host Packages"]
     E --> F["Phase 7: Load Plugins"]
 
-    A -.- A1["Recursively resolve transitive\ndependency trees via NuGet API\n(skips known host dependencies)"]
+    A -.- A1["Recursively resolve transitive\ndependency trees via NuGet API\n(skips known host dependencies\nand shared framework packages)"]
     B -.- B1["Categorize each dependency\nas host, entry, or isolated"]
     C -.- C1["Validate semver compatibility\nfor host-classified dependencies"]
     D -.- D1["Download packages not\nalready in local cache"]
@@ -493,6 +501,7 @@ During transitive dependency resolution, the resolver skips dependencies that ar
 |---|---|
 | Package exists in `HostDependencyResolver` (from `DependencyContext`) | Skipped -- not resolved, not downloaded |
 | `IsHostPackage` predicate returns `true` | Skipped -- not resolved, not downloaded |
+| Package id equals an assembly name in the TPA list, see [Shared framework packages](#shared-framework-packages) | Skipped -- not resolved, not downloaded; fails when a newer major or minor version is required |
 
 This means the resolved dependency tree only contains the plugin itself and its genuinely private dependencies.
 
@@ -510,7 +519,7 @@ Every dependency in the resolved tree is classified into one of three categories
 
 #### Load-time framework assembly detection
 
-During Phase 7, before loading each assembly into the plugin's isolated context, the loader checks whether the assembly is part of the .NET shared framework by consulting the Trusted Platform Assemblies (TPA) list. The TPA list is set by the runtime at startup and contains every assembly available in the default load context, including shared framework assemblies (e.g., `Microsoft.AspNetCore.Components`, `System.Text.Json`, `Microsoft.Extensions.Caching.Memory`). If an assembly name appears in the TPA list, it is treated as a host assembly and the plugin context falls back to the default context for it. This ensures type identity is preserved for framework types without requiring explicit configuration.
+During Phase 7, before loading each assembly into the plugin's isolated context, the loader checks whether the assembly appears in the Trusted Platform Assemblies (TPA) list, the same list that resolution uses for [shared framework packages](#shared-framework-packages). The TPA list is set by the runtime at startup and contains every assembly available in the default load context, including shared framework assemblies (e.g., `Microsoft.AspNetCore.Components`, `System.Text.Json`, `Microsoft.Extensions.Caching.Memory`). Resolution already skips a package named after such an assembly; this check catches one that a package of another name carries. Such an assembly is treated as a host assembly and the plugin context falls back to the default context for it, which preserves type identity for framework types without explicit configuration.
 
 > **Note:** In single-file or AOT-published applications, the TPA list may be unavailable. In that case, framework assemblies are treated as plugin-private, which is the safe default. Framework sharing can still be configured explicitly via `HostDependencyResolver.FromAssemblies()`.
 
@@ -583,7 +592,7 @@ Loaded into the default `AssemblyLoadContext`. This category includes:
 
 - **DependencyContext host packages** -- assemblies already present in the host process (NuGet packages and project references from the host's `DependencyContext`). Not downloaded, only version-validated. Their transitive dependencies are skipped during resolution.
 - **External host packages** -- packages matching the `IsHostPackage` predicate or discovered as host-shared via assembly attributes and plugin.json. Downloaded from NuGet and loaded into the default context on demand via the `Resolving` hook. Their transitive dependencies are also skipped during resolution.
-- **Framework assemblies** -- assemblies from the .NET shared framework (e.g., `Microsoft.AspNetCore.Components`, `System.Text.Json`) that appear in the Trusted Platform Assemblies (TPA) list. These are detected automatically at load time without explicit configuration, regardless of whether they have been loaded into the process yet.
+- **Framework assemblies** -- assemblies from the .NET shared framework (e.g., `Microsoft.AspNetCore.Components`, `System.Text.Json`) that appear in the Trusted Platform Assemblies (TPA) list. These are detected automatically without explicit configuration, regardless of whether they have been loaded into the process yet: during resolution by package id (see [Shared framework packages](#shared-framework-packages)) and at load time by assembly name.
 
 Host assemblies are shared across the host application and all plugins. This ensures that when a plugin implements a host-defined interface (e.g., `ISensorDevice`), the type identity is the same across all contexts.
 
