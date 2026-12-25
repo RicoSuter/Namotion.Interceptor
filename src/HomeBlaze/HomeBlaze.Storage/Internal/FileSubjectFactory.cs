@@ -79,7 +79,8 @@ internal sealed class FileSubjectFactory
                 return new JsonFile(storage, path);
             }
 
-            _logger?.LogWarning(exception, "Invalid JSON with a $type marker in: {Path}", path);
+            // Not a warning: the placeholder shows the error, and a file that is still being written would warn on every save.
+            _logger?.LogDebug(exception, "Invalid JSON with a $type marker in: {Path}", path);
             return new UnknownSubject(storage, path, string.Empty, $"Invalid JSON: {exception.Message}");
         }
 

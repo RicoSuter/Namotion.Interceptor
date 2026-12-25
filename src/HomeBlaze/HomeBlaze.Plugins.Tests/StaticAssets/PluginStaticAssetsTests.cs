@@ -140,6 +140,25 @@ public class PluginStaticAssetsTests : IDisposable
     }
 
     [Fact]
+    public void WhenAChangedHandlerThrows_ThenTheRegistrationAndItsRemovalStillComplete()
+    {
+        // Arrange
+        var registry = CreateRegistry();
+        var packageDirectory = CreatePackage("P", true, "P.bundle.scp.css");
+        registry.Changed += () => throw new InvalidOperationException("handler failure");
+
+        // Act
+        var handle = registry.Add("P", packageDirectory);
+        var foundWhileRegistered = registry.TryGetDirectory("P", out _);
+        handle.Dispose();
+
+        // Assert
+        Assert.True(foundWhileRegistered);
+        Assert.False(registry.TryGetDirectory("P", out _));
+        Assert.Empty(registry.StyleSheets);
+    }
+
+    [Fact]
     public void WhenAPackageWithoutStaticFilesIsAdded_ThenChangedIsNotRaised()
     {
         // Arrange

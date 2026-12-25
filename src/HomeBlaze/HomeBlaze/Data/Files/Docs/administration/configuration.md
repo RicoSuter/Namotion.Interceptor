@@ -66,7 +66,8 @@ Data/
 ├── DataProtection-Keys/ ASP.NET Core keys that keep antiforgery tokens valid across restarts
 ├── History/Sqlite/      SQLite history
 ├── OpcUa/               OPC UA certificates
-└── Plugins/Cache/       downloaded plugin packages
+└── Plugins/             local plugin feed, your own plugin packages
+    └── Cache/           downloaded plugin packages
 ```
 
 When running from source, the data folder is `src/HomeBlaze/HomeBlaze/Data`. The container image uses `/data`; see [Installation](installation.md#data-folder).

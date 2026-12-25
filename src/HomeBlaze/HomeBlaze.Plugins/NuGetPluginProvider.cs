@@ -48,7 +48,8 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
     private NuGetPluginLoaderOptions? _loaderOptions;
     private string? _loaderSettings;
 
-    // Disposed only while none of its plugins is loaded: disposing it unloads plugin assemblies that live subjects use.
+    // Disposed only while none of its plugins is loaded, or when the provider is disposed at shutdown: disposing it
+    // unloads plugin assemblies that live subjects use.
     private NuGetPluginLoader? _loader;
 
     // Static file registration of each loaded plugin. Changed under _loadLock.
@@ -56,8 +57,8 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
 
     private bool _isDisposed;
 
-    // Cancelled by StopAsync and replaced by StartAsync when already cancelled, so a restart does not leave
-    // the instance stuck cancelled. Operations link against this rather than the token BackgroundService hands
+    // Canceled by StopAsync and replaced by StartAsync when already canceled, so a restart does not leave
+    // the instance stuck canceled. Operations link against this rather than the token BackgroundService hands
     // ExecuteAsync because ExecuteAsync may not have run yet when they are called (StartAsync dispatches it via
     // Task.Run). A replaced source is never disposed: a caller already reading its .Token may still be using it.
     private CancellationTokenSource _stoppingCts = new();
@@ -126,7 +127,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
 
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
-        // A prior StopAsync left this cancelled; swap it before base.StartAsync schedules ExecuteAsync again.
+        // A prior StopAsync left this canceled; swap it before base.StartAsync schedules ExecuteAsync again.
         if (Volatile.Read(ref _stoppingCts).IsCancellationRequested)
         {
             Volatile.Write(ref _stoppingCts, new CancellationTokenSource());
@@ -151,7 +152,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
 
     public override Task StopAsync(CancellationToken cancellationToken)
     {
-        // Cancelled directly, not only via the token passed to ExecuteAsync: ExecuteAsync may not have been
+        // Canceled directly, not only via the token passed to ExecuteAsync: ExecuteAsync may not have been
         // scheduled yet (base.StartAsync dispatches it via Task.Run), so that token might never exist yet.
         Volatile.Read(ref _stoppingCts).Cancel();
         return base.StopAsync(cancellationToken);
@@ -174,7 +175,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
         ArgumentException.ThrowIfNullOrWhiteSpace(packageName);
         ArgumentException.ThrowIfNullOrWhiteSpace(version);
 
-        // Linked so a download already running when the host stops is cancelled rather than outliving it.
+        // Linked so a download already running when the host stops is canceled rather than outliving it.
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, StoppingToken);
         await ReconcileAsync(linkedCts.Token, updatePlugins: plugins =>
         {
@@ -201,7 +202,12 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
         Description = "Deletes the unpacked plugin packages at the next start, so a rebuilt package with the same version is loaded again.")]
     public void ClearCache()
     {
-        PluginCacheMarker.Request(NuGetPluginPaths.ResolveCacheDirectory(CacheDirectory, DataDirectory));
+        var dataDirectory = DataDirectory;
+        var cacheDirectory = NuGetPluginPaths.ResolveCacheDirectory(CacheDirectory, dataDirectory);
+        PluginCacheMarker.ThrowIfFeedFolder(cacheDirectory, NuGetPluginPaths.GetLocalFeedDirectories(Feeds
+            .Where(feed => !string.IsNullOrWhiteSpace(feed.Url))
+            .Select(feed => NuGetPluginPaths.ResolveFeedUrl(feed.Url, dataDirectory))));
+        PluginCacheMarker.Request(cacheDirectory);
     }
 
     internal Task RemovePluginAsync(string packageName)
@@ -349,9 +355,8 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
             if (_loader is null)
             {
                 var cacheDirectory = _loaderOptions!.CacheDirectory!;
-                PluginCacheMarker.ThrowIfFeedFolder(cacheDirectory, _loaderOptions.Feeds
-                    .Select(feed => feed.Url)
-                    .Where(url => Path.IsPathRooted(url)));
+                PluginCacheMarker.ThrowIfFeedFolder(cacheDirectory,
+                    NuGetPluginPaths.GetLocalFeedDirectories(_loaderOptions.Feeds.Select(feed => feed.Url)));
                 PluginCacheMarker.ClearIfRequested(cacheDirectory, _logger);
 
                 _loaderOptions.HostDependencies ??= HostDependencyResolver.FromDepsJson();
@@ -375,11 +380,17 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
 
         foreach (var loadedPlugin in result.LoadedPlugins)
         {
+            // Before the types, so a component of the plugin that renders as soon as its type is added finds its files.
+            var staticAssetHandle = AddStaticAssets(loadedPlugin, out var staticAssetsMessage);
             var plugin = RegisterTypes(loadedPlugin);
             plugins[loadedPlugin.PackageName] = plugin;
             if (plugin.Status == ServiceStatus.Running)
             {
-                var staticAssetsMessage = AddStaticAssets(loadedPlugin);
+                if (staticAssetHandle is not null)
+                {
+                    _staticAssetHandles.Add(staticAssetHandle);
+                }
+
                 if (staticAssetsMessage is not null)
                 {
                     plugin.StatusMessage = plugin.StatusMessage is null ? staticAssetsMessage : $"{plugin.StatusMessage} {staticAssetsMessage}";
@@ -389,6 +400,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
             }
             else
             {
+                staticAssetHandle?.Dispose();
                 _loadStatusMessages.Remove(loadedPlugin.PackageName);
             }
         }
@@ -452,18 +464,19 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
         return loaded;
     }
 
-    private string? AddStaticAssets(NuGetPlugin loadedPlugin)
+    private IDisposable? AddStaticAssets(NuGetPlugin loadedPlugin, out string? message)
     {
         try
         {
-            _staticAssetHandles.Add(_staticAssets.Add(loadedPlugin));
-            return null;
+            message = null;
+            return _staticAssets.Add(loadedPlugin);
         }
         catch (InvalidOperationException exception)
         {
             // Another provider serves a package of this name; the plugin still loads without its files.
             _logger.LogWarning(exception, "Static files of plugin '{Plugin}' are not served by this provider.", loadedPlugin.PackageName);
-            return "Its static files are served by another copy of the package.";
+            message = "Its static files are served by another copy of the package.";
+            return null;
         }
     }
 
@@ -485,6 +498,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
     /// Stops serving the static files of the loaded plugins and unloads them. Types already added to the
     /// <see cref="TypeProvider"/> stay registered.
     /// </summary>
+    /// <remarks>For shutdown: subjects of the plugin types must not be used afterwards, because their assemblies are unloaded.</remarks>
     public override void Dispose()
     {
         // Cancels both stopping tokens (base.Dispose only cancels), so a running reconcile, also the one ExecuteAsync started, ends early.

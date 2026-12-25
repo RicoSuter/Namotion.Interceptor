@@ -267,6 +267,25 @@ public class NuGetPluginProviderIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenProviderLoadsSamplePlugin_ThenItsStaticFilesAreServedBeforeItsTypesAreAdded()
+    {
+        // Arrange
+        var staticAssets = CreateStaticAssets();
+        var typeProvider = new TypeProvider();
+        var servedWhenTypesChanged = false;
+        typeProvider.TypesChanged += (_, _) => servedWhenTypesChanged = staticAssets.TryGetDirectory(Plugin1, out _);
+        var provider = CreateProvider(typeProvider, staticAssets: staticAssets);
+        provider.Plugins = [new PluginEntry { PackageName = Plugin1, Version = "1.0.0" }];
+
+        // Act
+        await provider.ReconcileAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(ServiceStatus.Running, provider.LoadedPlugins[Plugin1].Status);
+        Assert.True(servedWhenTypesChanged);
+    }
+
+    [Fact]
     public async Task WhenTwoProvidersLoadTheSamePackage_ThenTheFilesOfTheFirstStayServed()
     {
         // Arrange

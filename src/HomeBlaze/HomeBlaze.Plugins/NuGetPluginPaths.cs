@@ -41,4 +41,22 @@ internal static class NuGetPluginPaths
 
         return Path.GetFullPath(value, dataDirectory ?? Directory.GetCurrentDirectory());
     }
+
+    /// <summary>
+    /// Gets the local folders of resolved feed locations: rooted paths, and the paths of <c>file:</c> URIs. Remote feeds are left out.
+    /// </summary>
+    public static IEnumerable<string> GetLocalFeedDirectories(IEnumerable<string> feedUrls)
+    {
+        foreach (var url in feedUrls)
+        {
+            if (Path.IsPathRooted(url))
+            {
+                yield return url;
+            }
+            else if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsFile)
+            {
+                yield return uri.LocalPath;
+            }
+        }
+    }
 }

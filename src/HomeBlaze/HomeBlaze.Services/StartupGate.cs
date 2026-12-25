@@ -11,7 +11,7 @@ namespace HomeBlaze.Services;
 /// <remarks>
 /// Registered on the subject context before the root graph is built (see <see cref="SubjectContextFactory"/>),
 /// so every <see cref="IStartupCompletion"/> deferral taken while the tree starts counts towards it. Once
-/// completed it never reopens. It faults with the load exception, or is cancelled, when the root fails to
+/// completed it never reopens. It faults with the load exception, or is canceled, when the root fails to
 /// load, so waiters do not hang on a tree that will never appear.
 /// </remarks>
 public sealed class StartupGate : IStartupCompletion
@@ -23,7 +23,7 @@ public sealed class StartupGate : IStartupCompletion
     private int _isRootLoadReported;
 
     /// <summary>
-    /// Completes once startup has settled. Faults or is cancelled when the root fails to load.
+    /// Completes once startup has settled. Faults or is canceled when the root fails to load.
     /// </summary>
     public Task Completed => _completed.Task;
 

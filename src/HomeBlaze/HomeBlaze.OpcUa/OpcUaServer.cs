@@ -35,7 +35,7 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
     // able to run meanwhile, also from a storage applying configuration under its own lock.
     private readonly SemaphoreSlim _serverLock = new(1, 1);
 
-    // Cancelled and replaced by every stop, which ends the starts still waiting for startup. A replaced source
+    // Canceled and replaced by every stop, which ends the starts still waiting for startup. A replaced source
     // is never disposed: a start may still be linking to it.
     private CancellationTokenSource _startWaitCancellation = new();
 
@@ -463,7 +463,7 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
         }
         catch
         {
-            // A failed or cancelled start can leave the service registered with the host, possibly still starting.
+            // A failed or canceled start can leave the service registered with the host, possibly still starting.
             try
             {
                 await this.DetachHostedServiceAsync(serverService, CancellationToken.None);

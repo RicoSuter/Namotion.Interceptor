@@ -63,7 +63,7 @@ A new container data folder starts with this `Files/Plugins.json`, which uses nu
 }
 ```
 
-Plugins are added with the provider's **Add Plugin** operation or by listing them in `plugins`. The `hostPackages` array is empty because host-shared packages are discovered automatically (see [Host-Shared Package Discovery](#host-shared-package-discovery) below). The file sets no `cacheDirectory`, so downloaded packages are kept in `Plugins/Cache` in the data folder and are not downloaded again after a restart.
+Plugins are added with the provider's `Add Plugin` operation or by listing them in `plugins`. The `hostPackages` array is empty because host-shared packages are discovered automatically (see [Host-Shared Package Discovery](#host-shared-package-discovery) below). The file sets no `cacheDirectory`, so downloaded packages are kept in `Plugins/Cache` in the data folder and are not downloaded again after a restart.
 
 When running from source, the data folder `src/HomeBlaze/HomeBlaze/Data` has a `Files/Plugins.json` with an additional `local` feed whose URL `../Plugins` is a folder path relative to the data folder. It points to `src/HomeBlaze/HomeBlaze/Plugins`, where the sample plugin builds place their `.nupkg` files, and the file loads both [sample plugins](#sample-plugins) from there.
 
@@ -84,11 +84,11 @@ The plugin system uses two subjects in the `HomeBlaze.Plugins` namespace:
 
 **NuGetPluginProvider** loads the configured packages and shows their state. It is a hosted subject (`BackgroundService`) that implements `IConfigurable`. Its `[Configuration]` properties (`Feeds`, `HostPackages`, `HostIdentifier`, `CacheDirectory`, `Plugins`) are persisted to its JSON file. Its `[State]` properties are `LoadedPlugins`, a `Dictionary<string, Plugin>` keyed by package name, and `IsRestartRequired`, which is set when a configuration change only takes effect after a restart. The provider icon turns to the warning color when a restart is required or a plugin failed to load. Its operations are:
 
-- **Add Plugin** adds a package name and version to `Plugins` and loads the package right away.
-- **Retry Failed Plugins** tries again to load every plugin that failed, for example after a feed was unreachable.
-- **Clear cache** asks for the unpacked packages in the cache folder to be deleted at the next start, so a rebuilt package with an unchanged version is unpacked again (see [Installing and Updating a Plugin](#installing-and-updating-a-plugin)).
+- `Add Plugin` adds a package name and version to `Plugins` and loads the package right away.
+- `Retry Failed Plugins` tries again to load every plugin that failed, for example after a feed was unreachable.
+- `Clear cache` asks for the unpacked packages in the cache folder to be deleted at the next start, so a rebuilt package with an unchanged version is unpacked again (see [Installing and Updating a Plugin](#installing-and-updating-a-plugin)).
 
-**Plugin** represents one configured package. It has `[State]` properties (`Name`, `Version`, `Description`, `Authors`, `IconUrl`, `Tags`, `Assemblies`, `HostDependencies`, `PrivateDependencies`, `Status`, `StatusMessage`), `[Derived]` properties (`Title`, `IconName`, `IconColor`), and a **Remove Plugin** operation that removes the package from the provider's configuration. A package that failed to load has the status Error and the reason in `StatusMessage`.
+**Plugin** represents one configured package. It has `[State]` properties (`Name`, `Version`, `Description`, `Authors`, `IconUrl`, `Tags`, `Assemblies`, `HostDependencies`, `PrivateDependencies`, `Status`, `StatusMessage`), `[Derived]` properties (`Title`, `IconName`, `IconColor`), and a `Remove Plugin` operation that removes the package from the provider's configuration. A package that failed to load has the status Error and the reason in `StatusMessage`.
 
 The DTOs `PluginEntry` and `PluginFeedEntry` live in the `HomeBlaze.Plugins.Models` namespace.
 
@@ -141,7 +141,7 @@ This model ensures that when a plugin implements a host-defined interface (e.g.,
 
 ### Reference Verification
 
-`NuGetPluginProvider` turns on the loader's `VerifyReferences` option. HomeBlaze's assemblies all carry version 1.0.0 across releases, so the runtime binds a plugin built against any HomeBlaze release, earlier or later, to the running one, and a plugin that uses a member HomeBlaze no longer has would otherwise load and fail only when that code first runs. With the check on, such a plugin fails while loading, is not loaded, and its reason lists the references that do not resolve. See [Reference Verification](../../../../../../Namotion.NuGet.Plugins/README.md#reference-verification) in the loader's README for what is checked and its limits.
+`NuGetPluginProvider` turns on the loader's `VerifyReferences` option. HomeBlaze's assemblies all carry version 1.0.0 across releases, so the runtime binds a plugin built against any HomeBlaze release, earlier or later, to the running one, and a plugin that uses a member HomeBlaze no longer has would otherwise load and fail only when that code first runs. With the check on, such a plugin fails while loading, is not loaded, and its reason lists the references that do not resolve. See [Reference Verification](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.NuGet.Plugins/README.md#reference-verification) in the loader's README for what is checked and its limits.
 
 ### Bootstrap Sequence
 
@@ -188,9 +188,9 @@ A JSON file whose `$type` is not loaded yet becomes an `UnknownSubject` placehol
 
 Each `NuGetPluginProvider` has its own loader and its own `LoadedPlugins`, so several providers can coexist, for example one per feed or per team. They share the process, which has consequences:
 
-- **Shared contracts load once per process.** A host-shared package (see [Host-Shared Package Discovery](#host-shared-package-discovery)) is loaded once into the default `AssemblyLoadContext`, and the first loaded version wins for all providers. Configure plugins that share a contract package in one provider so they load together and the loader picks one version that satisfies all of them. A plugin added later, with **Add Plugin** or in another provider, gets the version that was loaded first.
+- **Shared contracts load once per process.** A host-shared package (see [Host-Shared Package Discovery](#host-shared-package-discovery)) is loaded once into the default `AssemblyLoadContext`, and the first loaded version wins for all providers. Configure plugins that share a contract package in one provider so they load together and the loader picks one version that satisfies all of them. A plugin added later, with `Add Plugin` or in another provider, gets the version that was loaded first.
 - **Duplicate type names are skipped.** When a provider adds a type whose full name is already registered from another assembly, the type is skipped and a warning names both assemblies. The plugin's `StatusMessage` lists the skipped types.
-- **The cache can be shared.** Packages are extracted into a temporary folder and moved into place, so providers that use the same `cacheDirectory` do not corrupt each other's extractions.
+- **The cache can be shared.** Packages are extracted into a temporary folder and moved into place, so providers that use the same `cacheDirectory` do not corrupt each other's extractions. The first of them to load runs a requested `Clear cache` for both. When the cache folder of a provider lies inside or around the cache folder another provider has already used, its `Clear cache` is skipped with a warning and stays requested, because the other provider may have packages in use there. Which of the two providers clears its folder therefore depends on the load order; either outcome is safe.
 
 ### Writing a Provider
 
@@ -241,10 +241,10 @@ All projects produce `.nupkg` files on build via `GeneratePackageOnBuild`. Listi
 
 A plugin's styles and scripts are served from its loaded package at `_content/{package}/{path}`, the URL the same files have when the Razor class library is referenced at build time. A component therefore works unchanged in both loading modes, for example a JavaScript module imported with `import("./_content/MyCompany.SamplePlugin1.HomeBlaze/SampleDevice1Widget.razor.js")`.
 
-- **What is served**: only the files in the `staticwebassets` folder of the plugin package itself. `NuGetPluginProvider` adds every plugin it loaded to `PluginStaticAssets`, and removes it again when it unloads the plugin. Files of its isolated dependencies are not served, and a warning is logged when such a dependency has any. A path that is rooted, holds a backslash, has a segment starting with a dot or leaves the folder is answered with 404.
+- **What is served**: only the files in the `staticwebassets` folder of the plugin package itself. `NuGetPluginProvider` adds every plugin it loaded to `PluginStaticAssets` before it adds the plugin's types, and removes them again when the provider is disposed. Files of its isolated dependencies are not served, and a warning is logged when such a dependency has any. A path that is rooted, holds a backslash, has a segment starting with a dot or leaves the folder is answered with 404.
 - **One package, one folder**: when two providers load a package of the same name, only the first one's files are served, and the second one logs a warning and shows it in the plugin's status message. The static file handles of a removed or re-created provider stay until restart, so the files of the old copy keep being served.
 - **Host files win**: `MapStaticAssets` maps the files of the host with literal routes, which take precedence over the plugin route `_content/{package}/{**path}`, so a plugin cannot replace a file of the host.
-- **Scoped styles**: the page head links the scoped style bundle (`*.bundle.scp.css`) of every loaded plugin package, after the style sheets of the host. `PluginStyleSheets` renders the links through `HeadContent` and follows `PluginStaticAssets`, so an open page gets the link of a plugin that loads later, for example through **Add Plugin**, without a reload. A page or component that renders its own `HeadContent` hides the links while it is shown, because the head shows only the most recently rendered one. Its scripts load on first use.
+- **Scoped styles**: the page head links the scoped style bundle (`*.bundle.scp.css`) of every loaded plugin package, after the style sheets of the host. `PluginStyleSheets` renders the links through `HeadContent` and follows `PluginStaticAssets`, so an open page gets the link of a plugin that loads later, for example through `Add Plugin`, without a reload. A page or component that renders its own `HeadContent` hides the links while it is shown, because the head shows only the most recently rendered one. Its scripts load on first use.
 - **Caching**: the files are not fingerprinted. They are served with `Cache-Control: no-cache`, a weak ETag and `Last-Modified`, so the browser revalidates them and gets the current files on the next page load. Every response has `X-Content-Type-Options: nosniff`.
 
 The Razor SDK packs the files of `wwwroot`, the scoped style bundle and the `.razor.js` modules into the `staticwebassets` folder of the package, taking them from the static web assets manifest that the build writes. `dotnet pack --no-build` reads the manifest of the configuration it packs, which is Release by default, while a plain `dotnet build` writes only the Debug one, so it fails or packs the files of an older Release build. Pass the same `-c` to both commands, or let `dotnet pack` build. A project with `GeneratePackageOnBuild`, such as the sample plugins, packs through `dotnet build` instead, because its `dotnet pack` does not build.
@@ -268,21 +268,21 @@ Relative feed folders and the cache folder resolve against the data folder, whic
 }
 ```
 
-It sets no `cacheDirectory`, so the packages are unpacked into the default cache folder `Plugins/Cache`, inside the feed folder. Use a cache folder that holds only the plugin cache. **Clear cache** deletes only the unpacked packages in it, the `{id}/{version}` folders that hold a `.nuspec`, and keeps anything else. The cache folder must not be a filesystem root, a feed folder or a folder that contains one, and the provider's plugins fail to load otherwise; a folder inside or beside a feed, such as the default, is fine.
+It sets no `cacheDirectory`, so the packages are unpacked into the default cache folder `Plugins/Cache`, inside the feed folder. Use a cache folder that holds only the plugin cache. `Clear cache` deletes only the unpacked packages in it, the `{id}/{version}` folders that hold a `.nuspec`, and keeps anything else. The cache folder must not be a filesystem root, a feed folder or a folder that contains one, and the provider's plugins fail to load otherwise; a folder inside or beside a feed, such as the default, is fine.
 
 To pack a plugin, run `dotnet pack -p:IsPackable=true` and let it build; a project with `GeneratePackageOnBuild`, such as the sample plugins, packs through `dotnet build` instead. Do not add `--no-build` after a normal `dotnet build`, because the package then loses the static files (see [Static Files](#static-files)). Copy the resulting `.nupkg` into the feed folder, `data/Plugins` next to the compose file and `/data/Plugins` in the container, together with your own packages it depends on that no remote feed serves, such as `MyCompany.SamplePlugin1` and `MyCompany.Abstractions` for the sample.
 
-To install a new plugin, copy its package into `data/Plugins` and run **Add Plugin** on the provider. It loads right away, without a restart (see [Changing Plugins](#changing-plugins)).
+To install a new plugin, copy its package into `data/Plugins` and run `Add Plugin` on the provider. It loads right away, without a restart (see [Changing Plugins](#changing-plugins)).
 
 To update a loaded plugin:
 
 1. Copy the new package into `data/Plugins`. When its version changed, set the new version in the provider's `plugins`.
-2. When the package was rebuilt with the same version, run **Clear cache** on the provider, which deletes the unpacked packages at the next start. The cache keeps one folder per package version, so a rebuilt package with an unchanged version is ignored until the cache is cleared. A new version gets its own folder, so it needs no **Clear cache**; clearing the cache then only frees the space the old versions take.
-3. Run **Shut down** on the Installation subject, or restart the application another way.
+2. When the package was rebuilt with the same version, run `Clear cache` on the provider, which deletes the unpacked packages at the next start. The cache keeps one folder per package version, so a rebuilt package with an unchanged version is ignored until the cache is cleared. A new version gets its own folder, so it needs no `Clear cache`; clearing the cache then only frees the space the old versions take.
+3. Run `Shut down` on the Installation subject, or restart the application another way.
 
-The clear runs before the provider loads its first plugin, normally at startup, and at most once per process for each cache folder, so it never deletes packages in use: the loaded assemblies and the served static files live in the cache folder. When a provider shares its cache folder with another one, the first of them to load clears it for both. When the cache folder of a provider lies inside or around the cache folder another provider has already used, its **Clear cache** is skipped with a warning and stays requested, because the other provider may have packages in use there. Which of the two providers clears its folder therefore depends on the load order; either outcome is safe.
+The clear runs before the provider loads its first plugin, normally at startup, and at most once per process for each cache folder, so it never deletes packages in use: the loaded assemblies and the served static files live in the cache folder. For providers that share a cache folder, see [Multiple Providers](#multiple-providers).
 
-**Shut down** is only available in a container; see [Restart policy and plugins](../../administration/installation.md#restart-policy-and-plugins) for the restart policy it needs.
+`Shut down` is only available in a container; see [Restart policy and plugins](../../administration/installation.md#restart-policy-and-plugins) for the restart policy it needs.
 
 ### Host-Shared Package Discovery
 

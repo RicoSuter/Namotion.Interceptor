@@ -25,7 +25,7 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
 
     /// <summary>
     /// Occurs after a package was registered or removed, on the thread that changed the registration, when the new
-    /// <see cref="StyleSheets"/> and directories are already visible.
+    /// <see cref="StyleSheets"/> and directories are already visible. An exception of a handler is logged and not rethrown.
     /// </summary>
     public event Action? Changed;
 
@@ -80,7 +80,7 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
                 state.StyleSheets.AddRange(styleSheets));
         }
 
-        Changed?.Invoke();
+        RaiseChanged();
         return new Registration(this, packageName, styleSheets);
     }
 
@@ -102,7 +102,20 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
                 state.StyleSheets.RemoveAll(styleSheets.Contains));
         }
 
-        Changed?.Invoke();
+        RaiseChanged();
+    }
+
+    private void RaiseChanged()
+    {
+        try
+        {
+            Changed?.Invoke();
+        }
+        catch (Exception exception)
+        {
+            // Not rethrown: the registration has changed already, and its caller would lose the handle or skip other removals.
+            logger.LogError(exception, "A handler of the plugin static files change failed.");
+        }
     }
 
     private sealed record State(ImmutableDictionary<string, string> Directories, ImmutableArray<string> StyleSheets)

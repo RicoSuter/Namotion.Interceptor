@@ -10,7 +10,7 @@ services:
       - "8080:8080"   # UI and MCP
       - "4840:4840"   # OPC UA server subject
     volumes:
-      - ./data:/data  # Root.json, Files/, History/, OpcUa/, DataProtection-Keys/, Plugins/ (package cache, created once a plugin is added); filled with defaults on first start, Files/Docs is replaced on every start
+      - ./data:/data  # Root.json, Files/, History/, OpcUa/, DataProtection-Keys/, Plugins/ (local plugin feed; Plugins/Cache is the package cache, created once a plugin is added); filled with defaults on first start, Files/Docs is replaced on every start
       # - /dev:/dev  # USB serial sticks such as a Z-Wave stick, with dev-pts, tmpfs and device_cgroup_rules below: every stick shows under /dev/serial/by-id, including one plugged in later
       # - dev-pts:/dev/pts  # own terminals instead of the host's
       # - /sys/class/gpio:/sys/class/gpio  # GPIO of a Raspberry Pi 3, 4, 400, Zero 2 W or Compute Module 3 or 4, with /dev/gpiomem below: pin changes go through sysfs

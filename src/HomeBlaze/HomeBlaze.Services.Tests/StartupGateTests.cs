@@ -274,7 +274,7 @@ public class StartupGateTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenWaitingForStartupIsCancelled_ThenTheWaitIsCancelled()
+    public async Task WhenWaitingForStartupIsCanceled_ThenTheWaitIsCanceled()
     {
         // Arrange
         var context = InterceptorSubjectContext.Create();

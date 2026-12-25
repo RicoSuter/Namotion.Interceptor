@@ -56,12 +56,13 @@ internal static class PluginCacheMarker
                 return false;
             }
 
-            var nestedDirectory = ProcessedCacheDirectories.FirstOrDefault(other => other != fullPath && IsNested(fullPath, other));
+            var nestedDirectory = ProcessedCacheDirectories.FirstOrDefault(other =>
+                other != fullPath && (IsSameOrInside(fullPath, other) || IsSameOrInside(other, fullPath)));
             if (nestedDirectory is not null)
             {
                 // The other folder's plugins may be in use, and a clear would delete their packages.
                 logger.LogWarning(
-                    "The plugin cache '{CacheDirectory}' was not cleared because it contains or lies inside the plugin cache '{OtherDirectory}' of another provider. The request stays.",
+                    "The plugin cache '{CacheDirectory}' was not cleared because it contains or lies inside the plugin cache '{OtherDirectory}', which was already used in this process. The request stays.",
                     fullPath, nestedDirectory);
                 return false;
             }
@@ -105,7 +106,7 @@ internal static class PluginCacheMarker
 
         foreach (var feedDirectory in localFeedDirectories)
         {
-            if (WithTrailingSeparator(feedDirectory).StartsWith(cache, PathComparison))
+            if (IsSameOrInside(feedDirectory, cacheDirectory))
             {
                 throw new InvalidOperationException(
                     $"The plugin cache folder must not be a feed folder or contain one: '{cacheDirectory}' and '{feedDirectory}'.");
@@ -113,12 +114,9 @@ internal static class PluginCacheMarker
         }
     }
 
-    private static bool IsNested(string first, string second)
+    private static bool IsSameOrInside(string path, string folder)
     {
-        var firstWithSeparator = WithTrailingSeparator(first);
-        var secondWithSeparator = WithTrailingSeparator(second);
-        return firstWithSeparator.StartsWith(secondWithSeparator, PathComparison)
-            || secondWithSeparator.StartsWith(firstWithSeparator, PathComparison);
+        return WithTrailingSeparator(path).StartsWith(WithTrailingSeparator(folder), PathComparison);
     }
 
     private static string WithTrailingSeparator(string path)

@@ -201,7 +201,7 @@ public class NuGetPluginProviderTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenHostStopsBeforeAddingPlugin_ThenAddIsCancelled()
+    public async Task WhenHostStopsBeforeAddingPlugin_ThenAddIsCanceled()
     {
         // Arrange
         var provider = CreateProvider();
@@ -214,7 +214,7 @@ public class NuGetPluginProviderTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenHostStopsBeforeRetrying_ThenRetryIsCancelled()
+    public async Task WhenHostStopsBeforeRetrying_ThenRetryIsCanceled()
     {
         // Arrange
         var provider = CreateProvider();
@@ -226,7 +226,7 @@ public class NuGetPluginProviderTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenHostStopsBeforeRemovingPlugin_ThenRemoveIsCancelled()
+    public async Task WhenHostStopsBeforeRemovingPlugin_ThenRemoveIsCanceled()
     {
         // Arrange
         var provider = CreateProviderWithLoadedPlugin("Loaded.Package", "1.0.0", null);
@@ -238,7 +238,7 @@ public class NuGetPluginProviderTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenProviderIsRestarted_ThenOperationsAreNotCancelled()
+    public async Task WhenProviderIsRestarted_ThenOperationsAreNotCanceled()
     {
         // Arrange
         var provider = CreateProvider();
@@ -254,7 +254,7 @@ public class NuGetPluginProviderTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenHostStopsWhileApplyingConfigurationInBackground_ThenReconcileIsCancelled()
+    public async Task WhenHostStopsWhileApplyingConfigurationInBackground_ThenReconcileIsCanceled()
     {
         // Arrange: hold the load lock so the background reconcile is still waiting on it when StopAsync runs.
         var provider = CreateProvider();
@@ -267,7 +267,7 @@ public class NuGetPluginProviderTests : IDisposable
         await provider.StopAsync(CancellationToken.None);
         loadLock.Release();
 
-        // Assert: if the waiting reconcile were not cancelled, releasing the lock would hand it straight over.
+        // Assert: if the waiting reconcile were not canceled, releasing the lock would hand it straight over.
         Assert.Equal(1, loadLock.CurrentCount);
         Assert.Empty(provider.LoadedPlugins);
     }
@@ -434,6 +434,18 @@ public class NuGetPluginProviderTests : IDisposable
     }
 
     [Fact]
+    public void WhenClearingACacheThatIsAFeedFolder_ThenItThrowsAndWritesNoMarker()
+    {
+        // Arrange
+        var provider = CreateProvider();
+        provider.CacheDirectory = "Feed";
+
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(provider.ClearCache);
+        Assert.False(File.Exists(Path.Combine(_dataDirectory.FullName, "Feed", PluginCacheMarker.FileName)));
+    }
+
+    [Fact]
     public async Task WhenAClearWasRequested_ThenTheCacheIsClearedBeforeLoadingAndTheFeedIsKept()
     {
         // Arrange
@@ -494,6 +506,24 @@ public class NuGetPluginProviderTests : IDisposable
         Assert.Equal(ServiceStatus.Error, plugin.Status);
         Assert.Contains("must not be a feed folder", plugin.StatusMessage);
         Assert.True(Directory.Exists(feedPackage));
+    }
+
+    [Fact]
+    public async Task WhenTheCacheFolderContainsAFileUriFeed_ThenItsPluginsFailToLoad()
+    {
+        // Arrange
+        var provider = CreateProvider();
+        provider.Feeds = [new PluginFeedEntry { Name = "local", Url = new Uri(Path.Combine(_dataDirectory.FullName, "Feed")).AbsoluteUri }];
+        provider.CacheDirectory = ".";
+        provider.Plugins = [new PluginEntry { PackageName = "Missing.Package", Version = "1.0.0" }];
+
+        // Act
+        await provider.ReconcileAsync(CancellationToken.None);
+
+        // Assert
+        var plugin = provider.LoadedPlugins["Missing.Package"];
+        Assert.Equal(ServiceStatus.Error, plugin.Status);
+        Assert.Contains("must not be a feed folder", plugin.StatusMessage);
     }
 
     [Fact]

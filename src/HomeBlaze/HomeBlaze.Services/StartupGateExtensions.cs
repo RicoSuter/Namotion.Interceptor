@@ -10,7 +10,7 @@ public static class StartupGateExtensions
 {
     /// <summary>
     /// Completes once the <see cref="StartupGate"/> of <paramref name="context"/> has completed, right away when
-    /// the context has none. Faults or is cancelled like <see cref="StartupGate.Completed"/>.
+    /// the context has none. Faults or is canceled like <see cref="StartupGate.Completed"/>.
     /// </summary>
     /// <remarks>
     /// Never await it where startup waits on the caller, or the two wait on each other: not while holding a
@@ -26,7 +26,7 @@ public static class StartupGateExtensions
 
     /// <summary>
     /// Whether the <see cref="StartupGate"/> of <paramref name="context"/> has completed, faulted or been
-    /// cancelled. True when the context has none.
+    /// canceled. True when the context has none.
     /// </summary>
     public static bool IsStartupCompleted(this IInterceptorSubjectContext context)
     {

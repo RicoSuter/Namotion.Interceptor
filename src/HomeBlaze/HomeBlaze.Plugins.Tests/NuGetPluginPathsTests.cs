@@ -131,4 +131,19 @@ public class NuGetPluginPathsTests
         // ArgumentException, so ThrowsAny covers all three inputs with one assertion.
         Assert.ThrowsAny<ArgumentException>(() => NuGetPluginPaths.ResolveFeedUrl(url!, DataDirectory));
     }
+
+    [Fact]
+    public void WhenGettingLocalFeedDirectories_ThenFileUrisAreMappedAndRemoteFeedsAreLeftOut()
+    {
+        // Arrange
+        var folder = Path.Combine(Path.GetTempPath(), "feed");
+        var fileUriFolder = Path.Combine(Path.GetTempPath(), "file-uri-feed");
+
+        // Act
+        var directories = NuGetPluginPaths.GetLocalFeedDirectories(
+            [folder, new Uri(fileUriFolder).AbsoluteUri, "https://api.nuget.org/v3/index.json"]);
+
+        // Assert
+        Assert.Equal([folder, fileUriFolder], directories);
+    }
 }
