@@ -218,7 +218,7 @@ While the hub option `ReadLinkDiagnostics` is on, each device has a `Link` subje
 | `RepeaterNodeIds`, `RouteSpeed`, `FailedHop` | The node IDs of the relays, the speed of the route, and the hop that failed, when the stick tells |
 | `Neighbors`, `NeighborNodeIds` | The nodes that the device reaches directly by name, or "None" |
 | `RouteReadTime` | When the route and the neighbors were read |
-| `TransmitCount`, `TransmitFailureCount` | The transmission attempts and those that failed. A command that was acknowledged at the third attempt counts 1 for the failures and 2 more attempts |
+| `TransmitCount`, `TransmitFailureCount` | The acknowledged transmission attempts, and the attempts that failed. A command that was acknowledged at the third attempt counts 2 failures and 1 transmission |
 | `CommandFailureCount` | The commands that failed after all attempts |
 | `ResponseTimeoutCount` | The Get requests that got no response in time |
 | `ReceivedCount`, `ReceiveErrorCount` | The commands that were received from the device, and those received with an error |
