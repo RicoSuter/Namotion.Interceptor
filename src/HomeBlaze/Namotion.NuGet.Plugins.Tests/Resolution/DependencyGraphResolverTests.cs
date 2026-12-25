@@ -185,6 +185,101 @@ public class DependencyGraphResolverTests
     }
 
     [Fact]
+    public async Task WhenDependencyIsAFrameworkAssembly_ThenItIsNotLookedUp()
+    {
+        // Arrange -- B is provided by the framework and is in no feed, C is in a feed
+        var resolver = CreateResolver(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
+        {
+            ["A/1.0.0"] = new("A", "1.0.0", [("B", $"[{FrameworkAssemblyVersion.Major}.0.0, )"), ("C", "[1.0.0, )")]),
+            ["C/1.0.0"] = new("C", "1.0.0", [])
+        }, CreateFrameworkAssemblies("B"));
+
+        // Act
+        var graph = await resolver.ResolveAsync("A", "1.0.0", CancellationToken.None);
+        var flat = resolver.FlattenDependencies(graph);
+
+        // Assert
+        Assert.False(flat.ContainsKey("B"));
+        Assert.True(flat.ContainsKey("C"));
+    }
+
+    [Fact]
+    public async Task WhenDependencyIsNotAFrameworkAssembly_ThenItIsLookedUp()
+    {
+        // Arrange -- B is neither provided by the framework nor in a feed
+        var resolver = CreateResolver(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
+        {
+            ["A/1.0.0"] = new("A", "1.0.0", [("B", "[1.0.0, )")])
+        }, CreateFrameworkAssemblies("Other"));
+
+        // Act & Assert
+        await Assert.ThrowsAsync<PackageNotFoundException>(
+            () => resolver.ResolveAsync("A", "1.0.0", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task WhenDependencyIsAnAssemblyOfTheHostApplication_ThenItIsLookedUp()
+    {
+        // Arrange -- B is an assembly in the host application's directory, not in the shared framework
+        var requiredVersion = $"{FrameworkAssemblyVersion.Major}.{FrameworkAssemblyVersion.Minor + 1}.0";
+        var applicationDirectory = Path.GetDirectoryName(typeof(object).Assembly.Location) + Path.DirectorySeparatorChar;
+        var resolver = CreateResolver(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
+        {
+            ["A/1.0.0"] = new("A", "1.0.0", [("B", $"[{requiredVersion}, )")]),
+            [$"B/{requiredVersion}"] = new("B", requiredVersion, [])
+        }, CreateFrameworkAssemblies("B", applicationDirectory));
+
+        // Act
+        var graph = await resolver.ResolveAsync("A", "1.0.0", CancellationToken.None);
+        var flat = resolver.FlattenDependencies(graph);
+
+        // Assert
+        Assert.True(flat.ContainsKey("B"));
+    }
+
+    [Theory]
+    [InlineData(-1, 0, 0)]
+    [InlineData(0, 0, 99)]
+    public async Task WhenFrameworkAssemblyIsNotOlderThanTheRequiredMajorAndMinorVersion_ThenItIsUsed(
+        int majorOffset, int minorOffset, int patch)
+    {
+        // Arrange
+        var requiredVersion = $"{FrameworkAssemblyVersion.Major + majorOffset}.{FrameworkAssemblyVersion.Minor + minorOffset}.{patch}";
+        var resolver = CreateResolver(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
+        {
+            ["A/1.0.0"] = new("A", "1.0.0", [("B", $"[{requiredVersion}, )")])
+        }, CreateFrameworkAssemblies("B"));
+
+        // Act
+        var graph = await resolver.ResolveAsync("A", "1.0.0", CancellationToken.None);
+
+        // Assert
+        Assert.Empty(graph.Dependencies);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public async Task WhenDependencyRequiresANewerMajorOrMinorVersionThanTheFrameworkAssembly_ThenResolutionFailsWithBothVersions(
+        int majorOffset, int minorOffset)
+    {
+        // Arrange
+        var requiredVersion = $"{FrameworkAssemblyVersion.Major + majorOffset}.{FrameworkAssemblyVersion.Minor + minorOffset}.0";
+        var resolver = CreateResolver(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
+        {
+            ["A/1.0.0"] = new("A", "1.0.0", [("B", $"[{requiredVersion}, )")]),
+            [$"B/{requiredVersion}"] = new("B", requiredVersion, [])
+        }, CreateFrameworkAssemblies("B"));
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => resolver.ResolveAsync("A", "1.0.0", CancellationToken.None));
+        Assert.Contains("'B'", exception.Message);
+        Assert.Contains(requiredVersion, exception.Message);
+        Assert.Contains(FrameworkAssemblyVersion.ToString(), exception.Message);
+    }
+
+    [Fact]
     public async Task WhenDeepTransitiveDiamond_ThenHighestVersionWins()
     {
         // Arrange -- A->B->D(1.0), A->C->E->D(2.0)
@@ -207,9 +302,29 @@ public class DependencyGraphResolverTests
     }
 
     private static DependencyGraphResolver CreateResolver(
-        Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)> packages)
+        Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)> packages,
+        TrustedPlatformAssemblies? trustedPlatformAssemblies = null)
     {
         var provider = new FakeDependencyInfoProvider(packages);
-        return new DependencyGraphResolver(provider);
+        return new DependencyGraphResolver(provider, trustedPlatformAssemblies: trustedPlatformAssemblies);
+    }
+
+    /// <summary>
+    /// Gets the version of the core library, which stands in for a framework assembly.
+    /// </summary>
+    private static Version FrameworkAssemblyVersion => typeof(object).Assembly.GetName().Version!;
+
+    /// <summary>
+    /// Maps the assembly name to the core library's file. It counts as a shared framework assembly unless
+    /// the application directory contains that file.
+    /// </summary>
+    private static TrustedPlatformAssemblies CreateFrameworkAssemblies(string assemblyName, string? applicationDirectory = null)
+    {
+        return new TrustedPlatformAssemblies(
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                [assemblyName] = typeof(object).Assembly.Location
+            },
+            applicationDirectory ?? Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")) + Path.DirectorySeparatorChar);
     }
 }

@@ -272,6 +272,8 @@ It sets no `cacheDirectory`, so the packages are unpacked into the default cache
 
 To pack a plugin, run `dotnet pack -p:IsPackable=true` and let it build; a project with `GeneratePackageOnBuild`, such as the sample plugins, packs through `dotnet build` instead. Do not add `--no-build` after a normal `dotnet build`, because the package then loses the static files (see [Static Files](#static-files)). Copy the resulting `.nupkg` into the feed folder, `data/Plugins` next to the compose file and `/data/Plugins` in the container, together with your own packages it depends on that no remote feed serves, such as `MyCompany.SamplePlugin1` and `MyCompany.Abstractions` for the sample.
 
+The private packages of a plugin, the ones it loads into its own context, must be in a feed: your own packages in the feed folder and public ones such as `Bogus`, which the sample needs, from nuget.org. Packages of the .NET shared framework, such as `Microsoft.Extensions.Hosting.Abstractions` or `Microsoft.AspNetCore.Components.Web`, and packages of HomeBlaze, such as `HomeBlaze.Abstractions` or `MudBlazor`, come from the running application and need not be in a feed. A plugin built against an older version of a framework package loads; one that requires a newer major or minor version than the running framework provides fails with a reason that names both versions.
+
 To install a new plugin, copy its package into `data/Plugins` and run `Add Plugin` on the provider. It loads right away, without a restart (see [Changing Plugins](#changing-plugins)).
 
 To update a loaded plugin:
@@ -294,7 +296,7 @@ Plugin dependencies that need to be shared across plugins (e.g., contract/abstra
 
 These three sources are additive: a package is host-shared if any source declares it so. See the [Namotion.NuGet.Plugins README](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.NuGet.Plugins/README.md) for full details on each mechanism.
 
-> **Note:** UI libraries like MudBlazor are automatically detected as host dependencies when the host application references them (they appear in the host's `deps.json`). If a plugin requires an incompatible major version (e.g., MudBlazor v8 when the host uses v9), the version validation will flag this as a conflict during Phase 3.
+> **Note:** UI libraries like MudBlazor are automatically detected as host dependencies when the host application references them (they appear in the host's `deps.json`). Such packages are skipped during resolution and their versions are not checked; a plugin built against an incompatible version (e.g., MudBlazor v8 when the host uses v9) fails the [reference verification](#reference-verification) at load time when it uses an API the host's version lacks.
 
 The container image reports the released versions of the Namotion libraries in its `deps.json`, so plugins are validated against those versions. A build from source reports `0.1.0` for these libraries, so a plugin built against a released version of them is rejected there as a version conflict.
 

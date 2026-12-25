@@ -14,21 +14,26 @@ public class DependencyGraphResolver
     private readonly ILogger _logger;
     private readonly HostDependencyResolver? _hostDependencies;
     private readonly Func<string, bool>? _isHostPackage;
+    private readonly TrustedPlatformAssemblies? _trustedPlatformAssemblies;
 
     internal DependencyGraphResolver(
         IDependencyInfoProvider provider,
         HostDependencyResolver? hostDependencies = null,
         Func<string, bool>? isHostPackage = null,
+        TrustedPlatformAssemblies? trustedPlatformAssemblies = null,
         ILogger? logger = null)
     {
         _provider = provider;
         _logger = logger ?? NullLogger.Instance;
         _hostDependencies = hostDependencies;
         _isHostPackage = isHostPackage;
+        _trustedPlatformAssemblies = trustedPlatformAssemblies;
     }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DependencyGraphResolver"/> class using the specified NuGet feeds.
+    /// A dependency whose id equals the name of an assembly of the running shared framework is
+    /// provided by the host and skipped; resolution fails when it requires a newer major or minor version than that assembly.
     /// </summary>
     /// <param name="feeds">The NuGet feeds to query for package metadata.</param>
     /// <param name="hostDependencies">Optional host dependency resolver for skipping already-provided packages.</param>
@@ -41,7 +46,7 @@ public class DependencyGraphResolver
         Func<string, bool>? isHostPackage = null,
         bool includePrerelease = false,
         ILogger? logger = null)
-        : this(new NuGetDependencyInfoProvider(feeds, includePrerelease, logger), hostDependencies, isHostPackage, logger)
+        : this(new NuGetDependencyInfoProvider(feeds, includePrerelease, logger), hostDependencies, isHostPackage, TrustedPlatformAssemblies.Current, logger)
     {
     }
 
@@ -145,6 +150,13 @@ public class DependencyGraphResolver
                 continue;
             }
 
+            if (_trustedPlatformAssemblies?.TryGetFrameworkVersion(dependencyId, out var availableVersion) == true)
+            {
+                ThrowIfNewerThanAvailable(dependencyId, versionRange, availableVersion);
+                _logger.LogDebug("Skipping host package {PackageId} during resolution (shared framework assembly).", dependencyId);
+                continue;
+            }
+
             var resolvedVersion = await _provider.ResolveVersionAsync(
                 dependencyId, versionRange, cancellationToken);
             if (resolvedVersion == null)
@@ -157,6 +169,20 @@ public class DependencyGraphResolver
             visited[dependencyId] = resolvedVersion;
 
             await ResolveRecursiveAsync(dependencyNode, visited, cancellationToken);
+        }
+    }
+
+    // Compares only major and minor: a framework assembly's version carries no patch,
+    // and an older required version binds to the newer assembly.
+    private static void ThrowIfNewerThanAvailable(string packageId, VersionRange versionRange, Version availableVersion)
+    {
+        var requiredVersion = versionRange.MinVersion;
+        if (requiredVersion != null &&
+            (requiredVersion.Major, requiredVersion.Minor).CompareTo((availableVersion.Major, availableVersion.Minor)) > 0)
+        {
+            throw new InvalidOperationException(
+                $"The package '{packageId}' is required in version {requiredVersion.ToNormalizedString()}, " +
+                $"but the host provides its assembly in version {availableVersion}.");
         }
     }
 }
