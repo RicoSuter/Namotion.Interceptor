@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.ValveConfigurationAndControl;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -27,16 +28,16 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
     public override string Title => "Valve configuration and control";
 
     /// <summary>OpenDuration (0x0000), or null when not reported.</summary>
-    public partial uint? OpenDuration { get; internal set; }
+    public partial TimeSpan? OpenDuration { get; internal set; }
 
     /// <summary>DefaultOpenDuration (0x0001), or null when not reported.</summary>
-    public partial uint? DefaultOpenDuration { get; internal set; }
+    public partial TimeSpan? DefaultOpenDuration { get; internal set; }
 
     /// <summary>AutoCloseTime (0x0002), or null when not reported.</summary>
     public partial DateTimeOffset? AutoCloseTime { get; internal set; }
 
     /// <summary>RemainingDuration (0x0003), or null when not reported.</summary>
-    public partial uint? RemainingDuration { get; internal set; }
+    public partial TimeSpan? RemainingDuration { get; internal set; }
 
     /// <summary>CurrentState (0x0004), or null when not reported.</summary>
     public partial Definition.ValveStateEnum? CurrentState { get; internal set; }
@@ -81,16 +82,16 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
         switch (attributeId)
         {
             case 0x0000:
-                OpenDuration = value.IsNull ? null : value.GetUInt32();
+                OpenDuration = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0001:
-                DefaultOpenDuration = value.IsNull ? null : value.GetUInt32();
+                DefaultOpenDuration = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0002:
                 AutoCloseTime = value.IsNull ? null : value.GetEpochMicroseconds();
                 break;
             case 0x0003:
-                RemainingDuration = value.IsNull ? null : value.GetUInt32();
+                RemainingDuration = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0004:
                 CurrentState = value.IsNull ? null : (Definition.ValveStateEnum)value.GetInt32();
@@ -108,7 +109,7 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
                 DefaultOpenLevel = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0009:
-                ValveFault = value.IsNull ? null : (Definition.ValveFaultBitmap)value.GetUInt64();
+                ValveFault = value.IsNull ? null : (Definition.ValveFaultBitmap)value.GetUInt32();
                 break;
             case 0x000A:
                 LevelStep = value.IsNull ? null : value.GetByte();
@@ -140,9 +141,14 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
     };
 
     /// <summary>Invokes the Open command (0x0000).</summary>
+    /// <remarks>A null <paramref name="openDuration"/> leaves the field out; the overload that takes the request sends a null.</remarks>
     [Operation(Title = "Open")]
-    public Task OpenAsync(long? openDuration, int? targetLevel, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Open, Definition.CommandNames.Open, new Definition.OpenRequest { OpenDuration = ToUInt32(openDuration, nameof(openDuration)), TargetLevel = ToUInt8(targetLevel, nameof(targetLevel)) }, cancellationToken);
+    public Task OpenAsync(TimeSpan? openDuration, int? targetLevel, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Open, Definition.CommandNames.Open, new Definition.OpenRequest { OpenDuration = openDuration is null ? Optional<TimeSpan?>.Absent : openDuration, TargetLevel = ToUInt8(targetLevel, nameof(targetLevel)) }, cancellationToken);
+
+    /// <summary>Invokes the Open command (0x0000).</summary>
+    public Task OpenAsync(Definition.OpenRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Open, Definition.CommandNames.Open, request, cancellationToken);
 
     /// <summary>Invokes the Close command (0x0001).</summary>
     [Operation(Title = "Close")]
@@ -150,8 +156,17 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
         => InvokeAsync(Definition.Commands.Close, Definition.CommandNames.Close, null, cancellationToken);
 
     /// <summary>Writes the DefaultOpenDuration attribute (0x0001); the new value arrives as an attribute update.</summary>
-    public Task SetDefaultOpenDurationAsync(uint? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0001, (ulong?)value, cancellationToken);
+    public Task SetDefaultOpenDurationAsync(TimeSpan? value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0001, MatterPayload.Create(writer =>
+        {
+            if (value is not { } item)
+            {
+                writer.WriteNull();
+                return;
+            }
+
+            writer.WriteInt64(MatterTime.ToSeconds(item, 0, uint.MaxValue));
+        }), cancellationToken);
 
     /// <summary>Writes the DefaultOpenLevel attribute (0x0008); the new value arrives as an attribute update.</summary>
     public Task SetDefaultOpenLevelAsync(byte value, CancellationToken cancellationToken = default)

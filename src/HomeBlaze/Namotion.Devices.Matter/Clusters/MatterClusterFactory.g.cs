@@ -3,7 +3,6 @@
 // </auto-generated>
 #nullable enable
 
-using Namotion.Matter;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -132,6 +131,12 @@ internal static class MatterClusterFactory
         0x050E => new AccountLoginCluster(node, endpoint),
         0x050F => new ContentControlCluster(node, endpoint),
         0x0510 => new ContentAppObserverCluster(node, endpoint),
+        0x0550 => new ZoneManagementCluster(node, endpoint),
+        0x0551 => new CameraAvStreamManagementCluster(node, endpoint),
+        0x0552 => new CameraAvSettingsUserLevelManagementCluster(node, endpoint),
+        0x0553 => new WebRtcTransportProviderCluster(node, endpoint),
+        0x0554 => new WebRtcTransportRequestorCluster(node, endpoint),
+        0x0555 => new PushAvStreamTransportCluster(node, endpoint),
         0x0556 => new ChimeCluster(node, endpoint),
         0x0700 => new CommodityTariffCluster(node, endpoint),
         0x0750 => new EcosystemInformationCluster(node, endpoint),

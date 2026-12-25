@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.ContentControl;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -42,10 +43,10 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
     public partial string? ScheduledContentRatingThreshold { get; internal set; }
 
     /// <summary>ScreenDailyTime (0x0005), or null when not reported.</summary>
-    public partial uint? ScreenDailyTime { get; internal set; }
+    public partial TimeSpan? ScreenDailyTime { get; internal set; }
 
     /// <summary>RemainingScreenTime (0x0006), or null when not reported.</summary>
-    public partial uint? RemainingScreenTime { get; internal set; }
+    public partial TimeSpan? RemainingScreenTime { get; internal set; }
 
     /// <summary>BlockUnrated (0x0007), or null when not reported.</summary>
     public partial bool? BlockUnrated { get; internal set; }
@@ -96,10 +97,10 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
                 ScheduledContentRatingThreshold = value.IsNull ? null : value.GetString();
                 break;
             case 0x0005:
-                ScreenDailyTime = value.IsNull ? null : value.GetUInt32();
+                ScreenDailyTime = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0006:
-                RemainingScreenTime = value.IsNull ? null : value.GetUInt32();
+                RemainingScreenTime = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0007:
                 BlockUnrated = value.IsNull ? null : value.GetBoolean();
@@ -158,13 +159,13 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
 
     /// <summary>Invokes the AddBonusTime command (0x0005).</summary>
     [Operation(Title = "Add bonus time")]
-    public Task AddBonusTimeAsync(string? pinCode, long bonusTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddBonusTime, Definition.CommandNames.AddBonusTime, new Definition.AddBonusTimeRequest { PinCode = pinCode, BonusTime = ToUInt32(bonusTime, nameof(bonusTime)) }, cancellationToken);
+    public Task AddBonusTimeAsync(string? pinCode, TimeSpan bonusTime, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.AddBonusTime, Definition.CommandNames.AddBonusTime, new Definition.AddBonusTimeRequest { PinCode = pinCode, BonusTime = bonusTime }, cancellationToken);
 
     /// <summary>Invokes the SetScreenDailyTime command (0x0006).</summary>
     [Operation(Title = "Set screen daily time")]
-    public Task SetScreenDailyTimeAsync(long screenTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetScreenDailyTime, Definition.CommandNames.SetScreenDailyTime, new Definition.SetScreenDailyTimeRequest { ScreenTime = ToUInt32(screenTime, nameof(screenTime)) }, cancellationToken);
+    public Task SetScreenDailyTimeAsync(TimeSpan screenTime, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetScreenDailyTime, Definition.CommandNames.SetScreenDailyTime, new Definition.SetScreenDailyTimeRequest { ScreenTime = screenTime }, cancellationToken);
 
     /// <summary>Invokes the BlockUnratedContent command (0x0007).</summary>
     [Operation(Title = "Block unrated content")]

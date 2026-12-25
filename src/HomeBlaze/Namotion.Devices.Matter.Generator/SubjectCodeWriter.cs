@@ -1,6 +1,7 @@
 using System.Text;
 using Namotion.Matter.Generator;
 using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Model.Types;
 
 namespace Namotion.Devices.Matter.Generator;
 
@@ -260,23 +261,53 @@ public static class SubjectCodeWriter
             var optionalBitmaps = fields.Where(field => operations.OptionalBitmaps.Any(entry => Matches(entry, cluster, command, field))).ToHashSet();
             var parameters = string.Concat(fields.Select(field =>
                 $"{SubjectTypes.GetParameterTypeName(field.Type, owner => QualifyOwner(owner, cluster))}{(field.IsNullable || field.IsOptional || optionalBitmaps.Contains(field) ? "?" : "")} {ParameterName(field.Name)}, "));
-            var initializers = fields.Select(field =>
-                $"{field.Name} = {SubjectTypes.GetParameterConversion(field.Type, ParameterName(field.Name))}{(optionalBitmaps.Contains(field) ? " ?? 0" : "")}");
+            var initializers = fields.Select(field => $"{field.Name} = {GetFieldInitializer(cluster, field, optionalBitmaps.Contains(field))}");
             var payload = command.Payload is null ? "null" : $"new {GetTypeName(command.Payload, cluster)} {{ {string.Join(", ", initializers)} }}";
-            WriteCommandMethod(writer, cluster, command, parameters, payload, GetOperationAttribute(cluster, command, operations));
+            var absentWhenNull = fields.Where(IsAbsentWhenNull).Select(field => $"<paramref name=\"{ParameterName(field.Name).TrimStart('@')}\"/>").ToArray();
+            var remarks = absentWhenNull.Length == 0
+                ? null
+                : $"A null {string.Join(" or ", absentWhenNull)} leaves the field out; the overload that takes the request sends a null.";
+            WriteCommandMethod(writer, cluster, command, parameters, payload, GetOperationAttribute(cluster, command, operations), remarks);
         }
 
-        if (command.Fields.Any(field => !IsSimple(field)))
+        if (command.Fields.Any(field => !IsSimple(field) || IsAbsentWhenNull(field)))
         {
-            WriteCommandMethod(writer, cluster, command, $"{GetTypeName(command.Payload!, cluster)} request, ", "request", attribute: null);
+            WriteCommandMethod(writer, cluster, command, $"{GetTypeName(command.Payload!, cluster)} request, ", "request", attribute: null, remarks: null);
         }
     }
 
-    private static void WriteCommandMethod(CodeWriter writer, ClusterDefinition cluster, CommandDefinition command, string parameters, string payload, string? attribute)
+    /// <summary>Gets the expression that sets a field of the payload from its parameter.</summary>
+    private static string GetFieldInitializer(ClusterDefinition cluster, FieldDefinition field, bool isOptionalBitmap)
+    {
+        var parameter = ParameterName(field.Name);
+        var conversion = SubjectTypes.GetParameterConversion(field.Type, parameter);
+        if (isOptionalBitmap)
+        {
+            return conversion + " ?? 0";
+        }
+
+        return IsAbsentWhenNull(field) ? $"{parameter} is null ? Optional<{GetTypeName(field.Type, cluster)}?>.Absent : {conversion}" : conversion;
+    }
+
+    /// <summary>
+    /// Gets whether the null parameter of a field that is both optional and nullable leaves the field out: the operation
+    /// dialog sends null for an input left empty, which means "not given" for a field a client may leave out. A field
+    /// the specification requires where its condition holds (mandatory conformance with a condition) sends the null.
+    /// </summary>
+    private static bool IsAbsentWhenNull(FieldDefinition field)
+        => field is { IsOptional: true, IsNullable: true } && field.Conformance.Kind != ConformanceKind.Mandatory;
+
+    private static void WriteCommandMethod(
+        CodeWriter writer, ClusterDefinition cluster, CommandDefinition command, string parameters, string payload, string? attribute, string? remarks)
     {
         var responseType = GetResponseTypeName(cluster, command);
         writer.Line();
         writer.Line($"/// <summary>Invokes the {command.SpecificationName} command ({CodeWriter.Hex(command.Id)}).</summary>");
+        if (remarks is not null)
+        {
+            writer.Line($"/// <remarks>{remarks}</remarks>");
+        }
+
         if (attribute is not null)
         {
             writer.Line(attribute);
@@ -487,9 +518,14 @@ public static class SubjectCodeWriter
             writer.Line("using Namotion.Interceptor.Attributes;");
         }
 
-        writer.Line("using Namotion.Matter;");
         if (clusterName is not null)
         {
+            if (hasEvents)
+            {
+                writer.Line("using Namotion.Matter.Events;");
+            }
+
+            writer.Line("using Namotion.Matter.Values;");
             writer.Line($"using {DefinitionAlias} = {ClustersNamespace}.{clusterName};");
         }
 

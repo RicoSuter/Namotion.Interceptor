@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.MicrowaveOvenControl;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -26,10 +26,10 @@ public partial class MicrowaveOvenControlCluster : MatterCluster
     public override string Title => "Microwave oven control";
 
     /// <summary>CookTime (0x0000), or null when not reported.</summary>
-    public partial uint? CookTime { get; internal set; }
+    public partial TimeSpan? CookTime { get; internal set; }
 
     /// <summary>MaxCookTime (0x0001), or null when not reported.</summary>
-    public partial uint? MaxCookTime { get; internal set; }
+    public partial TimeSpan? MaxCookTime { get; internal set; }
 
     /// <summary>PowerSetting (0x0002), or null when not reported.</summary>
     public partial byte? PowerSetting { get; internal set; }
@@ -72,10 +72,10 @@ public partial class MicrowaveOvenControlCluster : MatterCluster
         switch (attributeId)
         {
             case 0x0000:
-                CookTime = value.IsNull ? null : value.GetUInt32();
+                CookTime = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0001:
-                MaxCookTime = value.IsNull ? null : value.GetUInt32();
+                MaxCookTime = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0002:
                 PowerSetting = value.IsNull ? null : value.GetByte();
@@ -106,11 +106,11 @@ public partial class MicrowaveOvenControlCluster : MatterCluster
 
     /// <summary>Invokes the SetCookingParameters command (0x0000).</summary>
     [Operation(Title = "Set cooking parameters")]
-    public Task SetCookingParametersAsync(int? cookMode, long? cookTime, int? powerSetting, int? wattSettingIndex, bool? startAfterSetting, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetCookingParameters, Definition.CommandNames.SetCookingParameters, new Definition.SetCookingParametersRequest { CookMode = ToUInt8(cookMode, nameof(cookMode)), CookTime = ToUInt32(cookTime, nameof(cookTime)), PowerSetting = ToUInt8(powerSetting, nameof(powerSetting)), WattSettingIndex = ToUInt8(wattSettingIndex, nameof(wattSettingIndex)), StartAfterSetting = startAfterSetting }, cancellationToken);
+    public Task SetCookingParametersAsync(int? cookMode, TimeSpan? cookTime, int? powerSetting, int? wattSettingIndex, bool? startAfterSetting, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetCookingParameters, Definition.CommandNames.SetCookingParameters, new Definition.SetCookingParametersRequest { CookMode = ToUInt8(cookMode, nameof(cookMode)), CookTime = cookTime, PowerSetting = ToUInt8(powerSetting, nameof(powerSetting)), WattSettingIndex = ToUInt8(wattSettingIndex, nameof(wattSettingIndex)), StartAfterSetting = startAfterSetting }, cancellationToken);
 
     /// <summary>Invokes the AddMoreTime command (0x0001).</summary>
     [Operation(Title = "Add more time")]
-    public Task AddMoreTimeAsync(long timeToAdd, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddMoreTime, Definition.CommandNames.AddMoreTime, new Definition.AddMoreTimeRequest { TimeToAdd = ToUInt32(timeToAdd, nameof(timeToAdd)) }, cancellationToken);
+    public Task AddMoreTimeAsync(TimeSpan timeToAdd, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.AddMoreTime, Definition.CommandNames.AddMoreTime, new Definition.AddMoreTimeRequest { TimeToAdd = timeToAdd }, cancellationToken);
 }

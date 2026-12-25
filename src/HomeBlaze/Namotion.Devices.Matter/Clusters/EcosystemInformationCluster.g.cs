@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.EcosystemInformation;
 
 namespace Namotion.Devices.Matter.Clusters;

@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.Thermostat;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -287,7 +288,7 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
                 OutdoorTemperature = value.IsNull ? null : value.GetInt16();
                 break;
             case 0x0002:
-                Occupancy = value.IsNull ? null : (Definition.OccupancyBitmap)value.GetUInt64();
+                Occupancy = value.IsNull ? null : (Definition.OccupancyBitmap)value.GetUInt32();
                 break;
             case 0x0003:
                 AbsMinHeatSetpointLimit = value.IsNull ? null : value.GetInt16();
@@ -308,7 +309,7 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
                 PiHeatingDemand = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0009:
-                HvacSystemTypeConfiguration = value.IsNull ? null : (Definition.HvacSystemTypeBitmap)value.GetUInt64();
+                HvacSystemTypeConfiguration = value.IsNull ? null : (Definition.HvacSystemTypeBitmap)value.GetUInt32();
                 break;
             case 0x0010:
                 LocalTemperatureCalibration = value.IsNull ? null : value.GetSByte();
@@ -341,7 +342,7 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
                 MinSetpointDeadBand = value.IsNull ? null : value.GetSByte();
                 break;
             case 0x001A:
-                RemoteSensing = value.IsNull ? null : (Definition.RemoteSensingBitmap)value.GetUInt64();
+                RemoteSensing = value.IsNull ? null : (Definition.RemoteSensingBitmap)value.GetUInt32();
                 break;
             case 0x001B:
                 ControlSequenceOfOperation = value.IsNull ? null : (Definition.ControlSequenceOfOperationEnum)value.GetInt32();
@@ -359,10 +360,10 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
                 TemperatureSetpointHoldDuration = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0025:
-                ThermostatProgrammingOperationMode = value.IsNull ? null : (Definition.ProgrammingOperationModeBitmap)value.GetUInt64();
+                ThermostatProgrammingOperationMode = value.IsNull ? null : (Definition.ProgrammingOperationModeBitmap)value.GetUInt32();
                 break;
             case 0x0029:
-                ThermostatRunningState = value.IsNull ? null : (Definition.RelayStateBitmap)value.GetUInt64();
+                ThermostatRunningState = value.IsNull ? null : (Definition.RelayStateBitmap)value.GetUInt32();
                 break;
             case 0x0030:
                 SetpointChangeSource = value.IsNull ? null : (Definition.SetpointChangeSourceEnum)value.GetInt32();
@@ -407,7 +408,7 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
                 AcCompressorType = value.IsNull ? null : (Definition.AcCompressorTypeEnum)value.GetInt32();
                 break;
             case 0x0044:
-                AcErrorCode = value.IsNull ? null : (Definition.AcErrorCodeBitmap)value.GetUInt64();
+                AcErrorCode = value.IsNull ? null : (Definition.AcErrorCodeBitmap)value.GetUInt32();
                 break;
             case 0x0045:
                 AcLouverPosition = value.IsNull ? null : (Definition.AcLouverPositionEnum)value.GetInt32();
@@ -461,7 +462,7 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
                 CurrentThermostatSuggestion = value.IsNull ? null : Definition.ThermostatSuggestionStruct.Read(value);
                 break;
             case 0x0056:
-                ThermostatSuggestionNotFollowingReason = value.IsNull ? null : (Definition.ThermostatSuggestionNotFollowingReasonBitmap)value.GetUInt64();
+                ThermostatSuggestionNotFollowingReason = value.IsNull ? null : (Definition.ThermostatSuggestionNotFollowingReasonBitmap)value.GetUInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);

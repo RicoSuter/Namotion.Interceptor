@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.AdministratorCommissioning;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -67,8 +67,8 @@ public partial class AdministratorCommissioningCluster : MatterCluster
         => InvokeAsync(Definition.Commands.OpenCommissioningWindow, Definition.CommandNames.OpenCommissioningWindow, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the OpenBasicCommissioningWindow command (0x0001).</summary>
-    public Task OpenBasicCommissioningWindowAsync(int commissioningTimeout, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.OpenBasicCommissioningWindow, Definition.CommandNames.OpenBasicCommissioningWindow, new Definition.OpenBasicCommissioningWindowRequest { CommissioningTimeout = ToUInt16(commissioningTimeout, nameof(commissioningTimeout)) }, cancellationToken, isTimed: true);
+    public Task OpenBasicCommissioningWindowAsync(TimeSpan commissioningTimeout, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.OpenBasicCommissioningWindow, Definition.CommandNames.OpenBasicCommissioningWindow, new Definition.OpenBasicCommissioningWindowRequest { CommissioningTimeout = commissioningTimeout }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the RevokeCommissioning command (0x0002).</summary>
     public Task RevokeCommissioningAsync(CancellationToken cancellationToken = default)

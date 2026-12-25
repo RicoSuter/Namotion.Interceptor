@@ -93,7 +93,7 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
     /// <exception cref="NotSupportedException">The endpoint has no Identify cluster.</exception>
     [Operation(Title = "Identify")]
     public Task IdentifyAsync(CancellationToken cancellationToken)
-        => RequireCluster<IdentifyCluster>(Namotion.Matter.Clusters.Identify.Id).IdentifyAsync((int)IdentifyDuration.TotalSeconds, cancellationToken);
+        => RequireCluster<IdentifyCluster>(Namotion.Matter.Clusters.Identify.Id).IdentifyAsync(IdentifyDuration, cancellationToken);
 
     /// <summary>
     /// Gets the device's own name, its bridged node label, else a fallback: for a bridged device its bridged product

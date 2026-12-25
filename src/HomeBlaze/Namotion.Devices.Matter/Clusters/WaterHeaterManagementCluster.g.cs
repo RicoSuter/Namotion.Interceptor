@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.WaterHeaterManagement;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -61,10 +62,10 @@ public partial class WaterHeaterManagementCluster : MatterCluster, IObservable<W
         switch (attributeId)
         {
             case 0x0000:
-                HeaterTypes = value.IsNull ? null : (Definition.WaterHeaterHeatSourceBitmap)value.GetUInt64();
+                HeaterTypes = value.IsNull ? null : (Definition.WaterHeaterHeatSourceBitmap)value.GetUInt32();
                 break;
             case 0x0001:
-                HeatDemand = value.IsNull ? null : (Definition.WaterHeaterHeatSourceBitmap)value.GetUInt64();
+                HeatDemand = value.IsNull ? null : (Definition.WaterHeaterHeatSourceBitmap)value.GetUInt32();
                 break;
             case 0x0002:
                 TankVolume = value.IsNull ? null : value.GetUInt16();

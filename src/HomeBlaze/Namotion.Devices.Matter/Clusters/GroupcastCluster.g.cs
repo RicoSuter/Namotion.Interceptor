@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.Groupcast;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -118,8 +119,8 @@ public partial class GroupcastCluster : MatterCluster, IObservable<GroupcastGrou
 
     /// <summary>Invokes the GroupcastTesting command (0x0005).</summary>
     [Operation(Title = "Groupcast testing")]
-    public Task GroupcastTestingAsync(Definition.GroupcastTestingEnum testOperation, int? durationSeconds, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.GroupcastTesting, Definition.CommandNames.GroupcastTesting, new Definition.GroupcastTestingRequest { TestOperation = testOperation, DurationSeconds = ToUInt16(durationSeconds, nameof(durationSeconds)) }, cancellationToken);
+    public Task GroupcastTestingAsync(Definition.GroupcastTestingEnum testOperation, TimeSpan? durationSeconds, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.GroupcastTesting, Definition.CommandNames.GroupcastTesting, new Definition.GroupcastTestingRequest { TestOperation = testOperation, DurationSeconds = durationSeconds }, cancellationToken);
 }
 
 /// <summary>The GroupcastTesting event (0x0000) of the Groupcast cluster.</summary>

@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.TemperatureAlarm;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -77,16 +78,16 @@ public partial class TemperatureAlarmCluster : MatterCluster, IObservable<Temper
         switch (attributeId)
         {
             case 0x0000:
-                Mask = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
+                Mask = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt32();
                 break;
             case 0x0001:
-                Latch = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
+                Latch = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt32();
                 break;
             case 0x0002:
-                State = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
+                State = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt32();
                 break;
             case 0x0003:
-                Supported = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
+                Supported = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt32();
                 break;
             case 0x0080:
                 CriticalOverTemperatureThreshold = value.IsNull ? null : value.GetInt16();

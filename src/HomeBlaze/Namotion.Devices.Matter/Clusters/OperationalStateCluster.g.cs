@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.OperationalState;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -33,7 +34,7 @@ public partial class OperationalStateCluster : MatterCluster, IObservable<Operat
     public partial byte? CurrentPhase { get; internal set; }
 
     /// <summary>CountdownTime (0x0002), or null when not reported.</summary>
-    public partial uint? CountdownTime { get; internal set; }
+    public partial TimeSpan? CountdownTime { get; internal set; }
 
     /// <summary>OperationalStateList (0x0003), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.OperationalStateStruct>? OperationalStateList { get; internal set; }
@@ -67,7 +68,7 @@ public partial class OperationalStateCluster : MatterCluster, IObservable<Operat
                 CurrentPhase = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0002:
-                CountdownTime = value.IsNull ? null : value.GetUInt32();
+                CountdownTime = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0003:
                 OperationalStateList = value.IsNull ? null : value.GetList(Definition.OperationalStateStruct.Read);

@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.EnergyEvse;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -57,7 +58,7 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
     public partial long? UserMaximumChargeCurrent { get; internal set; }
 
     /// <summary>RandomizationDelayWindow (0x000A), or null when not reported.</summary>
-    public partial uint? RandomizationDelayWindow { get; internal set; }
+    public partial TimeSpan? RandomizationDelayWindow { get; internal set; }
 
     /// <summary>NextChargeStartTime (0x0023), or null when not reported.</summary>
     public partial DateTimeOffset? NextChargeStartTime { get; internal set; }
@@ -87,7 +88,7 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
     public partial uint? SessionId { get; internal set; }
 
     /// <summary>SessionDuration (0x0041), or null when not reported.</summary>
-    public partial uint? SessionDuration { get; internal set; }
+    public partial TimeSpan? SessionDuration { get; internal set; }
 
     /// <summary>SessionEnergyCharged (0x0042), or null when not reported.</summary>
     public partial long? SessionEnergyCharged { get; internal set; }
@@ -159,7 +160,7 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
                 UserMaximumChargeCurrent = value.IsNull ? null : value.GetInt64();
                 break;
             case 0x000A:
-                RandomizationDelayWindow = value.IsNull ? null : value.GetUInt32();
+                RandomizationDelayWindow = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0023:
                 NextChargeStartTime = value.IsNull ? null : value.GetEpochSeconds();
@@ -189,7 +190,7 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
                 SessionId = value.IsNull ? null : value.GetUInt32();
                 break;
             case 0x0041:
-                SessionDuration = value.IsNull ? null : value.GetUInt32();
+                SessionDuration = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0042:
                 SessionEnergyCharged = value.IsNull ? null : value.GetInt64();
@@ -257,12 +258,14 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
         => InvokeAsync(Definition.Commands.Disable, Definition.CommandNames.Disable, null, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the EnableCharging command (0x0002).</summary>
-    public Task EnableChargingAsync(Definition.EnableChargingRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.EnableCharging, Definition.CommandNames.EnableCharging, request, cancellationToken, isTimed: true);
+    [Operation(Title = "Enable charging")]
+    public Task EnableChargingAsync(DateTimeOffset? chargingEnabledUntil, long minimumChargeCurrent, long maximumChargeCurrent, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.EnableCharging, Definition.CommandNames.EnableCharging, new Definition.EnableChargingRequest { ChargingEnabledUntil = chargingEnabledUntil, MinimumChargeCurrent = minimumChargeCurrent, MaximumChargeCurrent = maximumChargeCurrent }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the EnableDischarging command (0x0003).</summary>
-    public Task EnableDischargingAsync(Definition.EnableDischargingRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.EnableDischarging, Definition.CommandNames.EnableDischarging, request, cancellationToken, isTimed: true);
+    [Operation(Title = "Enable discharging")]
+    public Task EnableDischargingAsync(DateTimeOffset? dischargingEnabledUntil, long maximumDischargeCurrent, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.EnableDischarging, Definition.CommandNames.EnableDischarging, new Definition.EnableDischargingRequest { DischargingEnabledUntil = dischargingEnabledUntil, MaximumDischargeCurrent = maximumDischargeCurrent }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the StartDiagnostics command (0x0004).</summary>
     [Operation(Title = "Start diagnostics")]
@@ -287,8 +290,8 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
         => WriteAttributeAsync(0x0009, value, cancellationToken);
 
     /// <summary>Writes the RandomizationDelayWindow attribute (0x000A); the new value arrives as an attribute update.</summary>
-    public Task SetRandomizationDelayWindowAsync(uint value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x000A, (ulong?)value, cancellationToken);
+    public Task SetRandomizationDelayWindowAsync(TimeSpan value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x000A, MatterPayload.Create(writer => writer.WriteInt64(MatterTime.ToSeconds(value, 0, uint.MaxValue))), cancellationToken);
 
     /// <summary>Writes the ApproximateEvEfficiency attribute (0x0027); the new value arrives as an attribute update.</summary>
     public Task SetApproximateEvEfficiencyAsync(ushort? value, CancellationToken cancellationToken = default)

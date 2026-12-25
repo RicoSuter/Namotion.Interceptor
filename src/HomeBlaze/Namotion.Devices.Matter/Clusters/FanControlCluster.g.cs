@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.FanControl;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -105,16 +105,16 @@ public partial class FanControlCluster : MatterCluster
                 SpeedCurrent = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0007:
-                RockSupport = value.IsNull ? null : (Definition.RockBitmap)value.GetUInt64();
+                RockSupport = value.IsNull ? null : (Definition.RockBitmap)value.GetUInt32();
                 break;
             case 0x0008:
-                RockSetting = value.IsNull ? null : (Definition.RockBitmap)value.GetUInt64();
+                RockSetting = value.IsNull ? null : (Definition.RockBitmap)value.GetUInt32();
                 break;
             case 0x0009:
-                WindSupport = value.IsNull ? null : (Definition.WindBitmap)value.GetUInt64();
+                WindSupport = value.IsNull ? null : (Definition.WindBitmap)value.GetUInt32();
                 break;
             case 0x000A:
-                WindSetting = value.IsNull ? null : (Definition.WindBitmap)value.GetUInt64();
+                WindSetting = value.IsNull ? null : (Definition.WindBitmap)value.GetUInt32();
                 break;
             case 0x000B:
                 AirflowDirection = value.IsNull ? null : (Definition.AirflowDirectionEnum)value.GetInt32();

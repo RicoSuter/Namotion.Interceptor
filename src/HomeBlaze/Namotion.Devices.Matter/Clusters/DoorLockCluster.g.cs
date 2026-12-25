@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.DoorLock;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -90,7 +91,7 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
     public partial Definition.LedSettingEnum? LedSettings { get; internal set; }
 
     /// <summary>AutoRelockTime (0x0023), or null when not reported.</summary>
-    public partial uint? AutoRelockTime { get; internal set; }
+    public partial TimeSpan? AutoRelockTime { get; internal set; }
 
     /// <summary>SoundVolume (0x0024), or null when not reported.</summary>
     public partial Definition.SoundVolumeEnum? SoundVolume { get; internal set; }
@@ -123,7 +124,7 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
     public partial byte? WrongCodeEntryLimit { get; internal set; }
 
     /// <summary>UserCodeTemporaryDisableTime (0x0031), or null when not reported.</summary>
-    public partial byte? UserCodeTemporaryDisableTime { get; internal set; }
+    public partial TimeSpan? UserCodeTemporaryDisableTime { get; internal set; }
 
     /// <summary>SendPinOverTheAir (0x0032), or null when not reported.</summary>
     public partial bool? SendPinOverTheAir { get; internal set; }
@@ -268,7 +269,7 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
                 MinRfidCodeLength = value.IsNull ? null : value.GetByte();
                 break;
             case 0x001B:
-                CredentialRulesSupport = value.IsNull ? null : (Definition.CredentialRulesBitmap)value.GetUInt64();
+                CredentialRulesSupport = value.IsNull ? null : (Definition.CredentialRulesBitmap)value.GetUInt32();
                 break;
             case 0x001C:
                 NumberOfCredentialsSupportedPerUser = value.IsNull ? null : value.GetByte();
@@ -280,7 +281,7 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
                 LedSettings = value.IsNull ? null : (Definition.LedSettingEnum)value.GetInt32();
                 break;
             case 0x0023:
-                AutoRelockTime = value.IsNull ? null : value.GetUInt32();
+                AutoRelockTime = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0024:
                 SoundVolume = value.IsNull ? null : (Definition.SoundVolumeEnum)value.GetInt32();
@@ -289,10 +290,10 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
                 OperatingMode = value.IsNull ? null : (Definition.OperatingModeEnum)value.GetInt32();
                 break;
             case 0x0026:
-                SupportedOperatingModes = value.IsNull ? null : (Definition.OperatingModesBitmap)value.GetUInt64();
+                SupportedOperatingModes = value.IsNull ? null : (Definition.OperatingModesBitmap)value.GetUInt32();
                 break;
             case 0x0027:
-                DefaultConfigurationRegister = value.IsNull ? null : (Definition.ConfigurationRegisterBitmap)value.GetUInt64();
+                DefaultConfigurationRegister = value.IsNull ? null : (Definition.ConfigurationRegisterBitmap)value.GetUInt32();
                 break;
             case 0x0028:
                 EnableLocalProgramming = value.IsNull ? null : value.GetBoolean();
@@ -307,13 +308,13 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
                 EnablePrivacyModeButton = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x002C:
-                LocalProgrammingFeatures = value.IsNull ? null : (Definition.LocalProgrammingFeaturesBitmap)value.GetUInt64();
+                LocalProgrammingFeatures = value.IsNull ? null : (Definition.LocalProgrammingFeaturesBitmap)value.GetUInt32();
                 break;
             case 0x0030:
                 WrongCodeEntryLimit = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0031:
-                UserCodeTemporaryDisableTime = value.IsNull ? null : value.GetByte();
+                UserCodeTemporaryDisableTime = value.IsNull ? null : TimeSpan.FromSeconds(value.GetByte());
                 break;
             case 0x0032:
                 SendPinOverTheAir = value.IsNull ? null : value.GetBoolean();
@@ -418,8 +419,8 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
 
     /// <summary>Invokes the UnlockWithTimeout command (0x0003).</summary>
     [Operation(Title = "Unlock with timeout", RequiresConfirmation = true)]
-    public Task UnlockWithTimeoutAsync(int timeout, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UnlockWithTimeout, Definition.CommandNames.UnlockWithTimeout, new Definition.UnlockWithTimeoutRequest { Timeout = ToUInt16(timeout, nameof(timeout)) }, cancellationToken, isTimed: true);
+    public Task UnlockWithTimeoutAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.UnlockWithTimeout, Definition.CommandNames.UnlockWithTimeout, new Definition.UnlockWithTimeoutRequest { Timeout = timeout }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the UnlockWithTimeout command (0x0003).</summary>
     public Task UnlockWithTimeoutAsync(Definition.UnlockWithTimeoutRequest request, CancellationToken cancellationToken = default)
@@ -438,8 +439,8 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
         => InvokeAsync(Definition.Commands.ClearWeekDaySchedule, Definition.CommandNames.ClearWeekDaySchedule, new Definition.ClearWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, cancellationToken);
 
     /// <summary>Invokes the SetYearDaySchedule command (0x000E).</summary>
-    public Task SetYearDayScheduleAsync(Definition.SetYearDayScheduleRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetYearDaySchedule, Definition.CommandNames.SetYearDaySchedule, request, cancellationToken);
+    public Task SetYearDayScheduleAsync(int yearDayIndex, int userIndex, DateTime localStartTime, DateTime localEndTime, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetYearDaySchedule, Definition.CommandNames.SetYearDaySchedule, new Definition.SetYearDayScheduleRequest { YearDayIndex = ToUInt8(yearDayIndex, nameof(yearDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)), LocalStartTime = localStartTime, LocalEndTime = localEndTime }, cancellationToken);
 
     /// <summary>Invokes the GetYearDaySchedule command (0x000F).</summary>
     public async Task<Definition.GetYearDayScheduleResponse> GetYearDayScheduleAsync(int yearDayIndex, int userIndex, CancellationToken cancellationToken = default)
@@ -450,8 +451,8 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
         => InvokeAsync(Definition.Commands.ClearYearDaySchedule, Definition.CommandNames.ClearYearDaySchedule, new Definition.ClearYearDayScheduleRequest { YearDayIndex = ToUInt8(yearDayIndex, nameof(yearDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, cancellationToken);
 
     /// <summary>Invokes the SetHolidaySchedule command (0x0011).</summary>
-    public Task SetHolidayScheduleAsync(Definition.SetHolidayScheduleRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetHolidaySchedule, Definition.CommandNames.SetHolidaySchedule, request, cancellationToken);
+    public Task SetHolidayScheduleAsync(int holidayIndex, DateTime localStartTime, DateTime localEndTime, Definition.OperatingModeEnum operatingMode, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetHolidaySchedule, Definition.CommandNames.SetHolidaySchedule, new Definition.SetHolidayScheduleRequest { HolidayIndex = ToUInt8(holidayIndex, nameof(holidayIndex)), LocalStartTime = localStartTime, LocalEndTime = localEndTime, OperatingMode = operatingMode }, cancellationToken);
 
     /// <summary>Invokes the GetHolidaySchedule command (0x0012).</summary>
     public async Task<Definition.GetHolidayScheduleResponse> GetHolidayScheduleAsync(int holidayIndex, CancellationToken cancellationToken = default)
@@ -523,8 +524,8 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
         => WriteAttributeAsync(0x0022, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the AutoRelockTime attribute (0x0023); the new value arrives as an attribute update.</summary>
-    public Task SetAutoRelockTimeAsync(uint value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0023, (ulong?)value, cancellationToken);
+    public Task SetAutoRelockTimeAsync(TimeSpan value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0023, MatterPayload.Create(writer => writer.WriteInt64(MatterTime.ToSeconds(value, 0, uint.MaxValue))), cancellationToken);
 
     /// <summary>Writes the SoundVolume attribute (0x0024); the new value arrives as an attribute update.</summary>
     public Task SetSoundVolumeAsync(Definition.SoundVolumeEnum value, CancellationToken cancellationToken = default)
@@ -559,8 +560,8 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
         => WriteAttributeAsync(0x0030, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the UserCodeTemporaryDisableTime attribute (0x0031); the new value arrives as an attribute update.</summary>
-    public Task SetUserCodeTemporaryDisableTimeAsync(byte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0031, (ulong?)value, cancellationToken);
+    public Task SetUserCodeTemporaryDisableTimeAsync(TimeSpan value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0031, MatterPayload.Create(writer => writer.WriteInt64(MatterTime.ToSeconds(value, 0, byte.MaxValue))), cancellationToken);
 
     /// <summary>Writes the SendPinOverTheAir attribute (0x0032); the new value arrives as an attribute update.</summary>
     public Task SetSendPinOverTheAirAsync(bool value, CancellationToken cancellationToken = default)

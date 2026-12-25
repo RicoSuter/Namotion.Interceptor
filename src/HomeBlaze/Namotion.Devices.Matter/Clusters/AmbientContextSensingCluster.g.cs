@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.AmbientContextSensing;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -54,7 +55,7 @@ public partial class AmbientContextSensingCluster : MatterCluster, IObservable<A
     public partial byte? SimultaneousDetectionLimit { get; internal set; }
 
     /// <summary>HoldTime (0x0009), or null when not reported.</summary>
-    public partial ushort? HoldTime { get; internal set; }
+    public partial TimeSpan? HoldTime { get; internal set; }
 
     /// <summary>HoldTimeLimits (0x000A), or null when not reported.</summary>
     public partial Definition.HoldTimeLimitsStruct? HoldTimeLimits { get; internal set; }
@@ -112,7 +113,7 @@ public partial class AmbientContextSensingCluster : MatterCluster, IObservable<A
                 SimultaneousDetectionLimit = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0009:
-                HoldTime = value.IsNull ? null : value.GetUInt16();
+                HoldTime = value.IsNull ? null : TimeSpan.FromSeconds(value.GetUInt16());
                 break;
             case 0x000A:
                 HoldTimeLimits = value.IsNull ? null : Definition.HoldTimeLimitsStruct.Read(value);
@@ -151,8 +152,8 @@ public partial class AmbientContextSensingCluster : MatterCluster, IObservable<A
         => WriteAttributeAsync(0x0006, value, cancellationToken);
 
     /// <summary>Writes the HoldTime attribute (0x0009); the new value arrives as an attribute update.</summary>
-    public Task SetHoldTimeAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0009, (ulong?)value, cancellationToken);
+    public Task SetHoldTimeAsync(TimeSpan value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0009, MatterPayload.Create(writer => writer.WriteInt64(MatterTime.ToSeconds(value, 0, ushort.MaxValue))), cancellationToken);
 }
 
 /// <summary>The AmbientContextDetectStarted event (0x0000) of the AmbientContextSensing cluster.</summary>

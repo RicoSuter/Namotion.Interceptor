@@ -1,5 +1,6 @@
 using Namotion.Matter.Generator;
 using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Model.Types;
 
 namespace Namotion.Devices.Matter.Generator;
 
@@ -18,13 +19,24 @@ public static class SubjectTypes
         [PrimitiveType.Int64] = "long",
         [PrimitiveType.Single] = "float",
         [PrimitiveType.Double] = "double",
-        [PrimitiveType.String] = "string"
+        [PrimitiveType.String] = "string",
+        [PrimitiveType.EpochSeconds] = "DateTimeOffset",
+        [PrimitiveType.EpochMicroseconds] = "DateTimeOffset",
+        [PrimitiveType.PosixMilliseconds] = "DateTimeOffset",
+        [PrimitiveType.LocalEpochSeconds] = "DateTime",
+        [PrimitiveType.LocalEpochMicroseconds] = "DateTime",
+        [PrimitiveType.ElapsedSeconds] = "TimeSpan",
+        [PrimitiveType.ElapsedSeconds16] = "TimeSpan",
+        [PrimitiveType.ElapsedSeconds8] = "TimeSpan",
+        [PrimitiveType.OffsetSeconds16] = "TimeSpan",
+        [PrimitiveType.OffsetSeconds32] = "TimeSpan"
     };
 
     /// <summary>
     /// Gets the parameter type of a command field, which the operation dialog of HomeBlaze can enter, or null when the
     /// field needs the payload class. Integers up to 16 bits widen to <c>int</c> and <c>uint32</c> to <c>long</c>;
-    /// <see cref="GetParameterConversion"/> converts them back.
+    /// <see cref="GetParameterConversion"/> converts them back. Times and durations keep their field type, whose
+    /// writing checks the range of the wire type.
     /// </summary>
     public static string? GetParameterTypeName(TypeReference type, Func<string, string> qualifyOwner) => type.Kind switch
     {

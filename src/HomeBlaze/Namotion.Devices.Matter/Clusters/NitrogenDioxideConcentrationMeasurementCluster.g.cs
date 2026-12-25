@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.NitrogenDioxideConcentrationMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -38,13 +38,13 @@ public partial class NitrogenDioxideConcentrationMeasurementCluster : MatterClus
     public partial float? PeakMeasuredValue { get; internal set; }
 
     /// <summary>PeakMeasuredValueWindow (0x0004), or null when not reported.</summary>
-    public partial uint? PeakMeasuredValueWindow { get; internal set; }
+    public partial TimeSpan? PeakMeasuredValueWindow { get; internal set; }
 
     /// <summary>AverageMeasuredValue (0x0005), or null when not reported.</summary>
     public partial float? AverageMeasuredValue { get; internal set; }
 
     /// <summary>AverageMeasuredValueWindow (0x0006), or null when not reported.</summary>
-    public partial uint? AverageMeasuredValueWindow { get; internal set; }
+    public partial TimeSpan? AverageMeasuredValueWindow { get; internal set; }
 
     /// <summary>Uncertainty (0x0007), or null when not reported.</summary>
     public partial float? Uncertainty { get; internal set; }
@@ -92,13 +92,13 @@ public partial class NitrogenDioxideConcentrationMeasurementCluster : MatterClus
                 PeakMeasuredValue = value.IsNull ? null : value.GetSingle();
                 break;
             case 0x0004:
-                PeakMeasuredValueWindow = value.IsNull ? null : value.GetUInt32();
+                PeakMeasuredValueWindow = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0005:
                 AverageMeasuredValue = value.IsNull ? null : value.GetSingle();
                 break;
             case 0x0006:
-                AverageMeasuredValueWindow = value.IsNull ? null : value.GetUInt32();
+                AverageMeasuredValueWindow = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0007:
                 Uncertainty = value.IsNull ? null : value.GetSingle();

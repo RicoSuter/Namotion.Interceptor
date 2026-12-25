@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.TimeSynchronization;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -48,7 +49,7 @@ public partial class TimeSynchronizationCluster : MatterCluster, IObservable<Tim
     public partial IReadOnlyList<Definition.DstOffsetStruct>? DstOffset { get; internal set; }
 
     /// <summary>LocalTime (0x0007), or null when not reported.</summary>
-    public partial DateTimeOffset? LocalTime { get; internal set; }
+    public partial DateTime? LocalTime { get; internal set; }
 
     /// <summary>TimeZoneDatabase (0x0008), or null when not reported.</summary>
     public partial Definition.TimeZoneDatabaseEnum? TimeZoneDatabase { get; internal set; }
@@ -110,7 +111,7 @@ public partial class TimeSynchronizationCluster : MatterCluster, IObservable<Tim
                 DstOffset = value.IsNull ? null : value.GetList(Definition.DstOffsetStruct.Read);
                 break;
             case 0x0007:
-                LocalTime = value.IsNull ? null : value.GetEpochMicroseconds();
+                LocalTime = value.IsNull ? null : value.GetLocalEpochMicroseconds();
                 break;
             case 0x0008:
                 TimeZoneDatabase = value.IsNull ? null : (Definition.TimeZoneDatabaseEnum)value.GetInt32();
@@ -172,8 +173,8 @@ public partial class TimeSynchronizationCluster : MatterCluster, IObservable<Tim
     };
 
     /// <summary>Invokes the SetUtcTime command (0x0000).</summary>
-    public Task SetUtcTimeAsync(Definition.SetUtcTimeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetUtcTime, Definition.CommandNames.SetUtcTime, request, cancellationToken);
+    public Task SetUtcTimeAsync(DateTimeOffset utcTime, Definition.GranularityEnum granularity, Definition.TimeSourceEnum? timeSource, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetUtcTime, Definition.CommandNames.SetUtcTime, new Definition.SetUtcTimeRequest { UtcTime = utcTime, Granularity = granularity, TimeSource = timeSource }, cancellationToken);
 
     /// <summary>Invokes the SetTrustedTimeSource command (0x0001).</summary>
     public Task SetTrustedTimeSourceAsync(Definition.SetTrustedTimeSourceRequest request, CancellationToken cancellationToken = default)

@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.OccupancySensing;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -36,34 +37,34 @@ public partial class OccupancySensingCluster : MatterCluster, IObservable<Occupa
     public partial Definition.OccupancySensorTypeBitmap? OccupancySensorTypeBitmap { get; internal set; }
 
     /// <summary>HoldTime (0x0003), or null when not reported.</summary>
-    public partial ushort? HoldTime { get; internal set; }
+    public partial TimeSpan? HoldTime { get; internal set; }
 
     /// <summary>HoldTimeLimits (0x0004), or null when not reported.</summary>
     public partial Definition.HoldTimeLimitsStruct? HoldTimeLimits { get; internal set; }
 
     /// <summary>PirOccupiedToUnoccupiedDelay (0x0010), or null when not reported.</summary>
-    public partial ushort? PirOccupiedToUnoccupiedDelay { get; internal set; }
+    public partial TimeSpan? PirOccupiedToUnoccupiedDelay { get; internal set; }
 
     /// <summary>PirUnoccupiedToOccupiedDelay (0x0011), or null when not reported.</summary>
-    public partial ushort? PirUnoccupiedToOccupiedDelay { get; internal set; }
+    public partial TimeSpan? PirUnoccupiedToOccupiedDelay { get; internal set; }
 
     /// <summary>PirUnoccupiedToOccupiedThreshold (0x0012), or null when not reported.</summary>
     public partial byte? PirUnoccupiedToOccupiedThreshold { get; internal set; }
 
     /// <summary>UltrasonicOccupiedToUnoccupiedDelay (0x0020), or null when not reported.</summary>
-    public partial ushort? UltrasonicOccupiedToUnoccupiedDelay { get; internal set; }
+    public partial TimeSpan? UltrasonicOccupiedToUnoccupiedDelay { get; internal set; }
 
     /// <summary>UltrasonicUnoccupiedToOccupiedDelay (0x0021), or null when not reported.</summary>
-    public partial ushort? UltrasonicUnoccupiedToOccupiedDelay { get; internal set; }
+    public partial TimeSpan? UltrasonicUnoccupiedToOccupiedDelay { get; internal set; }
 
     /// <summary>UltrasonicUnoccupiedToOccupiedThreshold (0x0022), or null when not reported.</summary>
     public partial byte? UltrasonicUnoccupiedToOccupiedThreshold { get; internal set; }
 
     /// <summary>PhysicalContactOccupiedToUnoccupiedDelay (0x0030), or null when not reported.</summary>
-    public partial ushort? PhysicalContactOccupiedToUnoccupiedDelay { get; internal set; }
+    public partial TimeSpan? PhysicalContactOccupiedToUnoccupiedDelay { get; internal set; }
 
     /// <summary>PhysicalContactUnoccupiedToOccupiedDelay (0x0031), or null when not reported.</summary>
-    public partial ushort? PhysicalContactUnoccupiedToOccupiedDelay { get; internal set; }
+    public partial TimeSpan? PhysicalContactUnoccupiedToOccupiedDelay { get; internal set; }
 
     /// <summary>PhysicalContactUnoccupiedToOccupiedThreshold (0x0032), or null when not reported.</summary>
     public partial byte? PhysicalContactUnoccupiedToOccupiedThreshold { get; internal set; }
@@ -93,43 +94,43 @@ public partial class OccupancySensingCluster : MatterCluster, IObservable<Occupa
         switch (attributeId)
         {
             case 0x0000:
-                Occupancy = value.IsNull ? null : (Definition.OccupancyBitmap)value.GetUInt64();
+                Occupancy = value.IsNull ? null : (Definition.OccupancyBitmap)value.GetUInt32();
                 break;
             case 0x0001:
                 OccupancySensorType = value.IsNull ? null : (Definition.OccupancySensorTypeEnum)value.GetInt32();
                 break;
             case 0x0002:
-                OccupancySensorTypeBitmap = value.IsNull ? null : (Definition.OccupancySensorTypeBitmap)value.GetUInt64();
+                OccupancySensorTypeBitmap = value.IsNull ? null : (Definition.OccupancySensorTypeBitmap)value.GetUInt32();
                 break;
             case 0x0003:
-                HoldTime = value.IsNull ? null : value.GetUInt16();
+                HoldTime = value.IsNull ? null : TimeSpan.FromSeconds(value.GetUInt16());
                 break;
             case 0x0004:
                 HoldTimeLimits = value.IsNull ? null : Definition.HoldTimeLimitsStruct.Read(value);
                 break;
             case 0x0010:
-                PirOccupiedToUnoccupiedDelay = value.IsNull ? null : value.GetUInt16();
+                PirOccupiedToUnoccupiedDelay = value.IsNull ? null : TimeSpan.FromSeconds(value.GetUInt16());
                 break;
             case 0x0011:
-                PirUnoccupiedToOccupiedDelay = value.IsNull ? null : value.GetUInt16();
+                PirUnoccupiedToOccupiedDelay = value.IsNull ? null : TimeSpan.FromSeconds(value.GetUInt16());
                 break;
             case 0x0012:
                 PirUnoccupiedToOccupiedThreshold = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0020:
-                UltrasonicOccupiedToUnoccupiedDelay = value.IsNull ? null : value.GetUInt16();
+                UltrasonicOccupiedToUnoccupiedDelay = value.IsNull ? null : TimeSpan.FromSeconds(value.GetUInt16());
                 break;
             case 0x0021:
-                UltrasonicUnoccupiedToOccupiedDelay = value.IsNull ? null : value.GetUInt16();
+                UltrasonicUnoccupiedToOccupiedDelay = value.IsNull ? null : TimeSpan.FromSeconds(value.GetUInt16());
                 break;
             case 0x0022:
                 UltrasonicUnoccupiedToOccupiedThreshold = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0030:
-                PhysicalContactOccupiedToUnoccupiedDelay = value.IsNull ? null : value.GetUInt16();
+                PhysicalContactOccupiedToUnoccupiedDelay = value.IsNull ? null : TimeSpan.FromSeconds(value.GetUInt16());
                 break;
             case 0x0031:
-                PhysicalContactUnoccupiedToOccupiedDelay = value.IsNull ? null : value.GetUInt16();
+                PhysicalContactUnoccupiedToOccupiedDelay = value.IsNull ? null : TimeSpan.FromSeconds(value.GetUInt16());
                 break;
             case 0x0032:
                 PhysicalContactUnoccupiedToOccupiedThreshold = value.IsNull ? null : value.GetByte();
@@ -154,40 +155,40 @@ public partial class OccupancySensingCluster : MatterCluster, IObservable<Occupa
     };
 
     /// <summary>Writes the HoldTime attribute (0x0003); the new value arrives as an attribute update.</summary>
-    public Task SetHoldTimeAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0003, (ulong?)value, cancellationToken);
+    public Task SetHoldTimeAsync(TimeSpan value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0003, MatterPayload.Create(writer => writer.WriteInt64(MatterTime.ToSeconds(value, 0, ushort.MaxValue))), cancellationToken);
 
     /// <summary>Writes the PirOccupiedToUnoccupiedDelay attribute (0x0010); the new value arrives as an attribute update.</summary>
-    public Task SetPirOccupiedToUnoccupiedDelayAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0010, (ulong?)value, cancellationToken);
+    public Task SetPirOccupiedToUnoccupiedDelayAsync(TimeSpan value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0010, MatterPayload.Create(writer => writer.WriteInt64(MatterTime.ToSeconds(value, 0, ushort.MaxValue))), cancellationToken);
 
     /// <summary>Writes the PirUnoccupiedToOccupiedDelay attribute (0x0011); the new value arrives as an attribute update.</summary>
-    public Task SetPirUnoccupiedToOccupiedDelayAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0011, (ulong?)value, cancellationToken);
+    public Task SetPirUnoccupiedToOccupiedDelayAsync(TimeSpan value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0011, MatterPayload.Create(writer => writer.WriteInt64(MatterTime.ToSeconds(value, 0, ushort.MaxValue))), cancellationToken);
 
     /// <summary>Writes the PirUnoccupiedToOccupiedThreshold attribute (0x0012); the new value arrives as an attribute update.</summary>
     public Task SetPirUnoccupiedToOccupiedThresholdAsync(byte value, CancellationToken cancellationToken = default)
         => WriteAttributeAsync(0x0012, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the UltrasonicOccupiedToUnoccupiedDelay attribute (0x0020); the new value arrives as an attribute update.</summary>
-    public Task SetUltrasonicOccupiedToUnoccupiedDelayAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0020, (ulong?)value, cancellationToken);
+    public Task SetUltrasonicOccupiedToUnoccupiedDelayAsync(TimeSpan value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0020, MatterPayload.Create(writer => writer.WriteInt64(MatterTime.ToSeconds(value, 0, ushort.MaxValue))), cancellationToken);
 
     /// <summary>Writes the UltrasonicUnoccupiedToOccupiedDelay attribute (0x0021); the new value arrives as an attribute update.</summary>
-    public Task SetUltrasonicUnoccupiedToOccupiedDelayAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0021, (ulong?)value, cancellationToken);
+    public Task SetUltrasonicUnoccupiedToOccupiedDelayAsync(TimeSpan value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0021, MatterPayload.Create(writer => writer.WriteInt64(MatterTime.ToSeconds(value, 0, ushort.MaxValue))), cancellationToken);
 
     /// <summary>Writes the UltrasonicUnoccupiedToOccupiedThreshold attribute (0x0022); the new value arrives as an attribute update.</summary>
     public Task SetUltrasonicUnoccupiedToOccupiedThresholdAsync(byte value, CancellationToken cancellationToken = default)
         => WriteAttributeAsync(0x0022, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the PhysicalContactOccupiedToUnoccupiedDelay attribute (0x0030); the new value arrives as an attribute update.</summary>
-    public Task SetPhysicalContactOccupiedToUnoccupiedDelayAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0030, (ulong?)value, cancellationToken);
+    public Task SetPhysicalContactOccupiedToUnoccupiedDelayAsync(TimeSpan value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0030, MatterPayload.Create(writer => writer.WriteInt64(MatterTime.ToSeconds(value, 0, ushort.MaxValue))), cancellationToken);
 
     /// <summary>Writes the PhysicalContactUnoccupiedToOccupiedDelay attribute (0x0031); the new value arrives as an attribute update.</summary>
-    public Task SetPhysicalContactUnoccupiedToOccupiedDelayAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0031, (ulong?)value, cancellationToken);
+    public Task SetPhysicalContactUnoccupiedToOccupiedDelayAsync(TimeSpan value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0031, MatterPayload.Create(writer => writer.WriteInt64(MatterTime.ToSeconds(value, 0, ushort.MaxValue))), cancellationToken);
 
     /// <summary>Writes the PhysicalContactUnoccupiedToOccupiedThreshold attribute (0x0032); the new value arrives as an attribute update.</summary>
     public Task SetPhysicalContactUnoccupiedToOccupiedThresholdAsync(byte value, CancellationToken cancellationToken = default)
