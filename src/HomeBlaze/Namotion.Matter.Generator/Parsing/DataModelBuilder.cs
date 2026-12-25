@@ -9,11 +9,11 @@ internal static class DataModelBuilder
     {
         var raw = MatterJsModelReader.Read(source.Model);
         var names = new NameResolver(overrides, raw.PropertyNames);
-        var planner = new ClassPlanner(raw.Clusters, raw.GlobalTypes, overrides, names);
+        var planner = new ClassPlanner(raw.Clusters, raw.GlobalTypes, names);
         var types = new TypeResolver(planner, names);
         var factory = new DefinitionFactory(types, names, new PayloadPlanner(types, names, raw.SharedCommandPayloads));
 
-        var classes = planner.Plans.Where(plan => !plan.IsExcluded).Select(factory.CreateClass).ToList();
+        var classes = planner.Plans.Select(factory.CreateClass).ToList();
         var globals = factory.CreateClass(planner.Globals) with
         {
             Attributes = raw.GlobalAttributes.Select(attribute => factory.CreateAttribute(planner.Globals, attribute)).ToArray()

@@ -63,13 +63,8 @@ internal sealed class TypeResolver(ClassPlanner planner, NameResolver names)
     }
 
     private ClassPlan FindQualifier(string clusterName, string typeName, string path)
-    {
-        var plan = planner.Plans.FirstOrDefault(candidate => candidate.SpecificationName == clusterName)
+        => planner.Plans.FirstOrDefault(candidate => candidate.SpecificationName == clusterName)
             ?? throw new InvalidDataException($"{path}: the cluster '{clusterName}' of the type '{typeName}' does not exist.");
-        return plan.IsExcluded
-            ? throw new InvalidDataException($"{path}: the type '{typeName}' is declared by the excluded cluster '{plan.Name}'.")
-            : plan;
-    }
 
     private (ClassPlan Owner, RawDataType DataType) FindDeclared(ClassPlan scope, string name, string path)
     {
@@ -86,8 +81,7 @@ internal sealed class TypeResolver(ClassPlanner planner, NameResolver names)
         var owners = planner.Plans.Where(plan => plan.Declared.ContainsKey(name)).ToArray();
         return owners switch
         {
-            [{ IsExcluded: false } owner] => (owner, owner.Declared[name]),
-            [{ IsExcluded: true } owner] => throw new InvalidDataException($"{path}: the type '{name}' is declared by the excluded cluster '{owner.Name}'."),
+            [var owner] => (owner, owner.Declared[name]),
             [] => throw new InvalidDataException($"{path}: the type '{name}' does not exist."),
             _ => throw new InvalidDataException($"{path}: the type '{name}' is declared by several clusters: {string.Join(", ", owners.Select(owner => owner.Name))}.")
         };

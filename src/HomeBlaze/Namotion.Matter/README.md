@@ -104,7 +104,7 @@ var deviceTypes = node.Attributes[new AttributePath(1, Descriptor.Id, Descriptor
 - Values keep the specification's units (0.01 °C for `temperature`, 1/100 % for `percent100ths`). Integers map to the C# type of their size, octet strings to `byte[]`, lists to `IReadOnlyList<T>`, and the time points `epoch-s`, `epoch-us` (counted from the Matter epoch, 2000-01-01T00:00:00Z) and `posix-ms` (counted from the Unix epoch) to `DateTimeOffset`. Named enums are `int`-based; bitmaps are `[Flags]` enums of `uint` (`ulong` with a bit above 31), where a member spanning several bits is a mask.
 - Clusters that derive from a base cluster (the `...Mode` clusters from Mode Base, RVC and Oven Operational State from Operational State, the ten `...ConcentrationMeasurement` clusters, the `...Monitoring` clusters) reuse the types of the base class, such as `ConcentrationMeasurement.MeasurementUnitEnum`. A derived cluster declares its own type where it changes it, such as `RvcOperationalState.ErrorStateEnum` and the structs that use it.
 - `Globals` holds the IDs of the global attributes (`FeatureMap`, `ClusterRevision`, `AttributeList`, `AcceptedCommandList`, `GeneratedCommandList`) and the global types clusters use. `DeviceTypes` holds the device type IDs.
-- C# names are matter.js's names with an upper case first letter (`IcdManagement`, `ErrorStateId`); a name starting with a digit gets an underscore (`_12Hr`). The camera and WebRTC clusters are not generated.
+- C# names are matter.js's names with an upper case first letter (`IcdManagement`, `ErrorStateId`); a name starting with a digit gets an underscore (`_12Hr`).
 
 ### Regenerating
 

@@ -324,24 +324,6 @@ public class DataModelLoaderTests
     }
 
     [Fact]
-    public void WhenClusterIsExcluded_ThenItIsNotGenerated()
-    {
-        // Act
-        var model = Load([TestCluster, ConcentrationMeasurementCluster, CarbonMonoxideCluster], new GeneratorOverrides { ExcludedClusters = ["Test"] });
-
-        // Assert
-        Assert.DoesNotContain(model.Clusters, cluster => cluster.Name == "Test");
-    }
-
-    [Fact]
-    public void WhenExcludedClusterDoesNotExist_ThenLoadingThrows()
-    {
-        // Act & Assert
-        var exception = Assert.Throws<InvalidDataException>(() => Load([TestCluster], new GeneratorOverrides { ExcludedClusters = ["Missing"] }));
-        Assert.Contains("'Missing'", exception.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void WhenTypeDoesNotExist_ThenLoadingThrowsWithThePath()
     {
         // Arrange
@@ -375,7 +357,7 @@ public class DataModelLoaderTests
     }
 
     [Fact]
-    public void WhenLoadingBuiltInModel_ThenIncludedClustersAndDeviceTypesAreGenerated()
+    public void WhenLoadingBuiltInModel_ThenClustersAndDeviceTypesAreGenerated()
     {
         // Act
         var model = DataModelLoader.LoadBuiltIn();
@@ -383,7 +365,7 @@ public class DataModelLoaderTests
         // Assert
         Assert.Equal("1.6.1", model.Version);
         Assert.Contains(model.Clusters, cluster => cluster is { Name: "OnOff", Id: 0x0006 });
-        Assert.DoesNotContain(model.Clusters, cluster => cluster.Name == "CameraAvStreamManagement");
+        Assert.Contains(model.Clusters, cluster => cluster is { Name: "CameraAvStreamManagement", Id: 0x0551 });
         Assert.Contains(model.DeviceTypes, deviceType => deviceType is { Name: "OnOffLight", Id: 0x0100 });
         var groups = model.Clusters.Single(cluster => cluster.Name == "Groups");
         Assert.Equal([(0u, "AddGroup"), (0u, "AddGroupResponse"), (1u, "ViewGroup"), (1u, "ViewGroupResponse")],

@@ -207,6 +207,14 @@ public static class Globals
         }
     }
 
+    public enum StreamUsageEnum
+    {
+        Internal = 0,
+        Recording = 1,
+        Analysis = 2,
+        LiveView = 3,
+    }
+
     public enum TariffPriceTypeEnum
     {
         Standard = 0,
@@ -228,6 +236,40 @@ public static class Globals
         Low = 1,
         Medium = 2,
         High = 3,
+    }
+
+    public sealed class ViewportStruct : IMatterPayload
+    {
+        public required ushort X1 { get; init; }
+
+        public required ushort Y1 { get; init; }
+
+        public required ushort X2 { get; init; }
+
+        public required ushort Y2 { get; init; }
+
+        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        public static ViewportStruct Read(MatterValue value) => new()
+        {
+            X1 = MatterFields.Required(value, 0, "x1").GetUInt16(),
+            Y1 = MatterFields.Required(value, 1, "y1").GetUInt16(),
+            X2 = MatterFields.Required(value, 2, "x2").GetUInt16(),
+            Y2 = MatterFields.Required(value, 3, "y2").GetUInt16(),
+        };
+
+        public void Write(IMatterValueWriter writer)
+        {
+            writer.WriteStartStruct();
+            writer.WriteFieldName(0, "x1");
+            writer.WriteUInt64(X1);
+            writer.WriteFieldName(1, "y1");
+            writer.WriteUInt64(Y1);
+            writer.WriteFieldName(2, "x2");
+            writer.WriteUInt64(X2);
+            writer.WriteFieldName(3, "y2");
+            writer.WriteUInt64(Y2);
+            writer.WriteEndStruct();
+        }
     }
 
     public sealed class CurrencyStruct : IMatterPayload

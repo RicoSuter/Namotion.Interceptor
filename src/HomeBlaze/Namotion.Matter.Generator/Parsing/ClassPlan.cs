@@ -20,8 +20,6 @@ internal sealed class ClassPlan(string name, string specificationName, uint? id,
 
     public ClassPlan? Base { get; } = @base;
 
-    public bool IsExcluded { get; set; }
-
     /// <summary>Gets the types this class declares, by specification name.</summary>
     public OrderedDictionary<string, RawDataType> Declared { get; } = new(StringComparer.Ordinal);
 

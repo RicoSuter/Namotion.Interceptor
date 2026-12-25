@@ -12,7 +12,7 @@ internal sealed class ClassPlanner
     private readonly Dictionary<RawCluster, ClassPlan> _typePlans = new(ReferenceEqualityComparer.Instance);
     private readonly NameResolver _names;
 
-    public ClassPlanner(IReadOnlyList<RawCluster> clusters, IReadOnlyList<RawDataType> globals, GeneratorOverrides overrides, NameResolver names)
+    public ClassPlanner(IReadOnlyList<RawCluster> clusters, IReadOnlyList<RawDataType> globals, NameResolver names)
     {
         _names = names;
         _clustersByName = clusters.ToDictionary(cluster => cluster.Name, StringComparer.Ordinal);
@@ -22,7 +22,6 @@ internal sealed class ClassPlanner
             GetTypePlan(cluster);
         }
 
-        ApplyExclusions(overrides.ExcludedClusters);
         DeclareTypes(Globals);
         foreach (var plan in Plans)
         {
@@ -51,22 +50,6 @@ internal sealed class ClassPlanner
 
     private RawCluster FindBase(RawCluster cluster)
         => _clustersByName.GetValueOrDefault(cluster.BaseName!) ?? throw new InvalidDataException($"The base cluster '{cluster.BaseName}' of '{cluster.Name}' does not exist.");
-
-    private void ApplyExclusions(IReadOnlyList<string> excludedClusters)
-    {
-        foreach (var name in excludedClusters)
-        {
-            var plan = Plans.FirstOrDefault(plan => plan.Name == name)
-                ?? throw new InvalidDataException($"The excluded cluster '{name}' does not exist.");
-            plan.IsExcluded = true;
-        }
-
-        var derivedFromExcluded = Plans.FirstOrDefault(plan => !plan.IsExcluded && plan.Base is { IsExcluded: true });
-        if (derivedFromExcluded is not null)
-        {
-            throw new InvalidDataException($"The cluster '{derivedFromExcluded.Name}' derives from the excluded cluster '{derivedFromExcluded.Base!.Name}'.");
-        }
-    }
 
     // Plans are ordered base first, so a base's declarations are complete when a derived plan compares against them.
     private void DeclareTypes(ClassPlan plan)
