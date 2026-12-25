@@ -195,10 +195,10 @@ A node's endpoints become devices and parts by the server's endpoint parents: en
 
 ### Brightness while a light is off
 
-A dimmable light's `Brightness` is its CurrentLevel also while it is off, which is the level it turns on at, and `IsOn` says whether it is on. Philips Hue lights report brightness the same way; Z-Wave dimmers report 0 while off, because their level is 0 then.
+A dimmable light's `Brightness` is its CurrentLevel also while it is off, which is the level it turns on at, and `IsOn` says whether it is on, as `IBrightnessState` describes it. Philips Hue lights report brightness the same way.
 
 - Why: Matter keeps CurrentLevel while a light is off with On/Off, so reporting 0 would need a second rule that hides a value the light holds, and turning the light on would show its brightness jump from 0.
-- Alternatives: 0 while off, which matches the description of `IBrightnessState` (0 is off) but loses the level the light turns on at.
+- Alternatives: 0 while off, which loses the level the light turns on at.
 
 ### Generated operations with deny and confirm lists
 
