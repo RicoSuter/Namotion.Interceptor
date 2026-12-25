@@ -113,11 +113,10 @@ public class PluginLoadingTests
         await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
 
         // Assert
-        var styleSheets = await page.Locator("link[rel=stylesheet]").EvaluateAllAsync<string[]>(
-            "links => links.map(link => link.getAttribute('href'))");
-        Assert.Contains(styleSheets, href =>
-            href.StartsWith("_content/MyCompany.SamplePlugin1.HomeBlaze/", StringComparison.Ordinal) &&
-            href.EndsWith(".bundle.scp.css", StringComparison.Ordinal));
+        // Waits, since the head content is rendered again once the page turns interactive.
+        await Assertions.Expect(page.Locator(
+                "head link[rel=stylesheet][href^='_content/MyCompany.SamplePlugin1.HomeBlaze/'][href$='.bundle.scp.css']"))
+            .ToHaveCountAsync(1, new() { Timeout = ElementVisibilityTimeout });
     }
 
     private async Task OpenPluginWidgetPageAsync(IPage page)
