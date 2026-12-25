@@ -12672,7 +12672,6 @@ namespace Namotion.ZWave.Diagnostics
         public System.ValueTuple<byte, byte>? FailedHop { get; init; }
         public bool IsDirect { get; }
         public Namotion.ZWave.Diagnostics.ZWaveRouteKind Kind { get; init; }
-        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.Diagnostics.ZWaveRssi?> RepeaterSignalStrengths { get; init; }
         public System.Collections.Immutable.ImmutableArray<byte> Repeaters { get; init; }
         public Namotion.ZWave.Diagnostics.ZWaveRouteSpeed? Speed { get; init; }
         public bool Equals(Namotion.ZWave.Diagnostics.ZWaveRoute? other) { }

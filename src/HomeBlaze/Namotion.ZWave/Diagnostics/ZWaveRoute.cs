@@ -11,13 +11,6 @@ namespace Namotion.ZWave.Diagnostics;
 /// <param name="Speed">The data rate; null when unknown.</param>
 public sealed record ZWaveRoute(ZWaveRouteKind Kind, ImmutableArray<byte> Repeaters, ZWaveRouteSpeed? Speed)
 {
-    /// <summary>Gets the signal strength of each repeater, in the order of <see cref="Repeaters"/>; empty when unknown, otherwise one entry per repeater, null for a repeater without a value.</summary>
-    public ImmutableArray<ZWaveRssi?> RepeaterSignalStrengths
-    {
-        get => field.IsDefault ? [] : field;
-        init;
-    }
-
     /// <summary>Gets the hop of a failed transmission: the last node that worked and the first one that did not; null when no hop failed or it is unknown.</summary>
     public (byte LastWorking, byte FirstFailed)? FailedHop { get; init; }
 
@@ -32,8 +25,7 @@ public sealed record ZWaveRoute(ZWaveRouteKind Kind, ImmutableArray<byte> Repeat
            && Kind == other.Kind
            && Speed == other.Speed
            && FailedHop == other.FailedHop
-           && ZWaveEquality.ArraysEqual(Repeaters, other.Repeaters)
-           && ZWaveEquality.ArraysEqual(RepeaterSignalStrengths, other.RepeaterSignalStrengths);
+           && ZWaveEquality.ArraysEqual(Repeaters, other.Repeaters);
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -43,7 +35,6 @@ public sealed record ZWaveRoute(ZWaveRouteKind Kind, ImmutableArray<byte> Repeat
         hash.Add(Speed);
         hash.Add(FailedHop);
         ZWaveEquality.AddArray(ref hash, Repeaters);
-        ZWaveEquality.AddArray(ref hash, RepeaterSignalStrengths);
         return hash.ToHashCode();
     }
 }

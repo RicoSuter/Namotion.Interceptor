@@ -27,12 +27,11 @@ public class LinkDiagnosticsFramesTests
         Assert.True(route.IsDirect);
         Assert.Equal(ZWaveRouteKind.LastTransmission, route.Kind);
         Assert.Equal(ZWaveRouteSpeed.Speed100K, route.Speed);
-        Assert.Empty(route.RepeaterSignalStrengths);
         Assert.Null(route.FailedHop);
     }
 
     [Fact]
-    public void WhenReportHasOneRepeater_ThenRepeatersAndRssiAreTrimmedToTheCount()
+    public void WhenReportHasOneRepeater_ThenRepeatersAreTrimmedToTheCount()
     {
         // Arrange
         var payload = Callback(ZWaveTransmitStatus.Ok, 1, 0xB9, [0xA6, 0xA7, 0xA8, 0xA9], [7, 8, 9, 10], 0x02);
@@ -43,7 +42,6 @@ public class LinkDiagnosticsFramesTests
 
         // Assert
         Assert.Equal(new byte[] { 7 }, route.Repeaters.ToArray());
-        Assert.Equal(new ZWaveRssi?[] { new ZWaveRssi(-90) }, route.RepeaterSignalStrengths.ToArray());
         Assert.Equal(ZWaveRouteSpeed.Speed40K, route.Speed);
     }
 
@@ -59,7 +57,6 @@ public class LinkDiagnosticsFramesTests
 
         // Assert
         Assert.Equal(new byte[] { 7, 8, 9, 10 }, route.Repeaters.ToArray());
-        Assert.Equal(new ZWaveRssi?[] { new ZWaveRssi(-90), null, new ZWaveRssi(126), new ZWaveRssi(125) }, route.RepeaterSignalStrengths.ToArray());
         Assert.Equal(ZWaveRouteSpeed.Speed9600, route.Speed);
     }
 
@@ -74,6 +71,18 @@ public class LinkDiagnosticsFramesTests
 
         // Assert
         Assert.False(parsed);
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(255)]
+    public void WhenRepeaterCountIsAboveFour_ThenItIsIgnored(byte repeaterCount)
+    {
+        // Arrange
+        var payload = Callback(ZWaveTransmitStatus.Ok, repeaterCount, 0xB9, [127, 127, 127, 127], [7, 8, 9, 10], 0x03);
+
+        // Act & Assert
+        Assert.False(LinkDiagnosticsFrames.TryParseTransmitReport(payload, out _));
     }
 
     [Fact]
@@ -118,7 +127,6 @@ public class LinkDiagnosticsFramesTests
         Assert.True(parsed);
         Assert.Null(report.AckRssi);
         Assert.Equal(new byte[] { 7, 8 }, route.Repeaters.ToArray());
-        Assert.Empty(route.RepeaterSignalStrengths);
         Assert.Equal(ZWaveRouteSpeed.Speed40K, route.Speed);
     }
 
@@ -195,7 +203,7 @@ public class LinkDiagnosticsFramesTests
 
         // Act
         var same = report.ToRoute(current);
-        var other = Callback(ZWaveTransmitStatus.Ok, 2, 0xB9, [0xA6, 0xA8, 127, 127], [7, 8, 0, 0], 0x02);
+        var other = Callback(ZWaveTransmitStatus.Ok, 2, 0xB9, [0xA6, 0xA7, 127, 127], [7, 9, 0, 0], 0x02);
         LinkDiagnosticsFrames.TryParseTransmitReport(other, out var otherReport);
         var changed = otherReport.ToRoute(current);
 
@@ -209,8 +217,8 @@ public class LinkDiagnosticsFramesTests
     public void WhenRoutesHaveTheSameContent_ThenTheyAreEqual()
     {
         // Arrange
-        var first = new ZWaveRoute(ZWaveRouteKind.LastWorking, [3, 4], ZWaveRouteSpeed.Speed40K) { RepeaterSignalStrengths = [new ZWaveRssi(-60), null] };
-        var second = new ZWaveRoute(ZWaveRouteKind.LastWorking, [3, 4], ZWaveRouteSpeed.Speed40K) { RepeaterSignalStrengths = [new ZWaveRssi(-60), null] };
+        var first = new ZWaveRoute(ZWaveRouteKind.LastWorking, [3, 4], ZWaveRouteSpeed.Speed40K);
+        var second = new ZWaveRoute(ZWaveRouteKind.LastWorking, [3, 4], ZWaveRouteSpeed.Speed40K);
 
         // Act & Assert
         Assert.Equal(first, second);
@@ -229,7 +237,6 @@ public class LinkDiagnosticsFramesTests
         Assert.Equal(ZWaveRouteKind.LastWorking, route!.Kind);
         Assert.Equal(new byte[] { 3 }, route.Repeaters.ToArray());
         Assert.Equal(ZWaveRouteSpeed.Speed40K, route.Speed);
-        Assert.Empty(route.RepeaterSignalStrengths);
     }
 
     [Fact]

@@ -23,7 +23,8 @@ internal static class LinkDiagnosticsFrames
 
     /// <summary>
     /// Reads the transmit report of a SendData callback payload (callback ID, status, report). Returns false for a status
-    /// other than Ok and NoAck and for a report shorter than <see cref="TransmitReport.MinimumLength"/> bytes.
+    /// other than Ok and NoAck and for a report shorter than <see cref="TransmitReport.MinimumLength"/> bytes and for
+    /// a repeater count above <see cref="TransmitReport.MaximumRepeaterCount"/>.
     /// </summary>
     public static bool TryParseTransmitReport(ReadOnlySpan<byte> callbackPayload, out TransmitReport report)
     {
@@ -35,6 +36,11 @@ internal static class LinkDiagnosticsFrames
 
         var status = (ZWaveTransmitStatus)callbackPayload[1];
         if (status is not (ZWaveTransmitStatus.Ok or ZWaveTransmitStatus.NoAck))
+        {
+            return false;
+        }
+
+        if (callbackPayload[4] > TransmitReport.MaximumRepeaterCount)
         {
             return false;
         }
