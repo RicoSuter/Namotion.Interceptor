@@ -3,8 +3,10 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Namotion.Matter.Commissioning;
+using Namotion.Matter.Values;
 
-namespace Namotion.Matter.Server;
+namespace Namotion.Matter.Server.Protocol;
 
 /// <summary>
 /// Reads and writes the messages of the matterjs-server schema this client implements: requests, the server

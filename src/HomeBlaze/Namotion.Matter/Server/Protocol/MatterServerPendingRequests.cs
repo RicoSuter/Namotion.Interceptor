@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Net.WebSockets;
 using System.Text.Json;
 
-namespace Namotion.Matter.Server;
+namespace Namotion.Matter.Server.Protocol;
 
 /// <summary>
 /// The requests that wait for their answer, by message ID. Whoever removes a request completes it: the receive loop

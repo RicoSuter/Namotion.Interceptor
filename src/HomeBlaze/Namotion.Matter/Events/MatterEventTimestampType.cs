@@ -1,4 +1,4 @@
-namespace Namotion.Matter;
+namespace Namotion.Matter.Events;
 
 /// <summary>The clock a <see cref="MatterNodeEventReceivedEvent.Timestamp"/> is on.</summary>
 public enum MatterEventTimestampType

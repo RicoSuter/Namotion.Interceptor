@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
+using Namotion.Matter.Values;
 
-namespace Namotion.Matter.Server;
+namespace Namotion.Matter.Server.Protocol;
 
 /// <summary>
 /// Writes values in the matterjs-server JSON form, where struct fields are keyed by tag in attribute values and by

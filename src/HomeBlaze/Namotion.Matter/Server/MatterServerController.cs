@@ -2,6 +2,10 @@ using System.Net.WebSockets;
 using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
+using Namotion.Matter.Commissioning;
+using Namotion.Matter.Events;
+using Namotion.Matter.Server.Protocol;
+using Namotion.Matter.Values;
 
 namespace Namotion.Matter.Server;
 

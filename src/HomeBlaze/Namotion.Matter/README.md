@@ -32,7 +32,7 @@ await foreach (var controllerEvent in controller.Events.ReadAllAsync(cancellatio
 }
 ```
 
-`MatterServerController` and `MatterSocketUrl` live in `Namotion.Matter.Server`, everything else in `Namotion.Matter`. `ConnectAsync` takes `ws://host:5580/ws`, `wss://...` or `unix:///path/to/socket` with the socket's absolute path, optional `MatterServerOptions` and an optional logger; its XML documentation lists the exceptions it throws. A `unix` URL with a host, query or fragment throws `ArgumentException`, and so does any `unix` URL on Windows, where matterjs-server does not run: connect with `ws://host:5580/ws` there. `MatterSocketUrl.TryGetPath` reads the socket path of a URL.
+`IMatterController`, the paths, `MatterNode`, `MatterServerInfo` and `MatterException` live in `Namotion.Matter`; the events in `Namotion.Matter.Events`; `MatterValue` and the payload types in `Namotion.Matter.Values`; the onboarding payload and commissioning failure reasons in `Namotion.Matter.Commissioning`; and `MatterServerController`, `MatterServerOptions` and `MatterSocketUrl` in `Namotion.Matter.Server`. `ConnectAsync` takes `ws://host:5580/ws`, `wss://...` or `unix:///path/to/socket` with the socket's absolute path, optional `MatterServerOptions` and an optional logger; its XML documentation lists the exceptions it throws. A `unix` URL with a host, query or fragment throws `ArgumentException`, and so does any `unix` URL on Windows, where matterjs-server does not run: connect with `ws://host:5580/ws` there. `MatterSocketUrl.TryGetPath` reads the socket path of a URL.
 
 | Option | Default | Meaning |
 |---|---|---|

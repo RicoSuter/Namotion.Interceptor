@@ -1,4 +1,4 @@
-namespace Namotion.Matter;
+namespace Namotion.Matter.Commissioning;
 
 /// <summary>Why commissioning failed.</summary>
 public enum MatterCommissioningFailureReason

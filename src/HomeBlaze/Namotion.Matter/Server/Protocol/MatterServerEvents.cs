@@ -1,7 +1,9 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 
-namespace Namotion.Matter.Server;
+namespace Namotion.Matter.Server.Protocol;
 
 /// <summary>Reads matterjs-server events; every element an event keeps is cloned.</summary>
 internal static class MatterServerEvents

@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Namotion.Matter.Server;
+namespace Namotion.Matter.Server.Protocol;
 
 /// <summary>A request that waits for its answer; only the side that removed it from the pending requests completes it.</summary>
 internal interface IMatterServerPendingRequest

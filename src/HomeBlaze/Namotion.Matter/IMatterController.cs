@@ -1,4 +1,7 @@
 using System.Threading.Channels;
+using Namotion.Matter.Commissioning;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 
 namespace Namotion.Matter;
 

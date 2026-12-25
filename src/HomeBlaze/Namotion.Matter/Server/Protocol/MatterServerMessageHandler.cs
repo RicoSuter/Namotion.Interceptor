@@ -1,7 +1,8 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Namotion.Matter.Events;
 
-namespace Namotion.Matter.Server;
+namespace Namotion.Matter.Server.Protocol;
 
 /// <summary>
 /// Handles the messages the receive loop reads: completes the request a response answers by <c>message_id</c> and

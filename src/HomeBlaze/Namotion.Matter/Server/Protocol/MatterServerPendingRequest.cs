@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Namotion.Matter.Server;
+namespace Namotion.Matter.Server.Protocol;
 
 /// <summary>
 /// A request whose task completes with its result, read by a delegate while the response is valid, or fails with

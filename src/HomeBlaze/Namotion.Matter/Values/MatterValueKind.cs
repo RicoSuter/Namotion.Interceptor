@@ -1,4 +1,4 @@
-namespace Namotion.Matter;
+namespace Namotion.Matter.Values;
 
 /// <summary>The kind of a <see cref="MatterValue"/>.</summary>
 public enum MatterValueKind

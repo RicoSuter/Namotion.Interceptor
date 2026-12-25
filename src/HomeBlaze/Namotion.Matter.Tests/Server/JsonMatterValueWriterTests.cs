@@ -1,9 +1,11 @@
 using System.Buffers;
-using System.Text;
 using System.Text.Json;
+using System.Text;
+using Namotion.Matter.Server.Protocol;
 using Namotion.Matter.Server;
+using Namotion.Matter.Values;
 
-namespace Namotion.Matter.Tests;
+namespace Namotion.Matter.Tests.Server;
 
 public class JsonMatterValueWriterTests
 {

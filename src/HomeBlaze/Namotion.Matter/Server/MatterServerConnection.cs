@@ -1,6 +1,8 @@
 using System.Net.WebSockets;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Namotion.Matter.Events;
+using Namotion.Matter.Server.Protocol;
 
 namespace Namotion.Matter.Server;
 
