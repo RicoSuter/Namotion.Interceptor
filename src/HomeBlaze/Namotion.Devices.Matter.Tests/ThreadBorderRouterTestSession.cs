@@ -20,6 +20,7 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
     private readonly List<string> _writtenEntryIds = [];
     private readonly Dictionary<string, string?> _namedEntries = [];
     private readonly List<string> _credentialCommands = [];
+    private int _connectionCount;
 
     private ThreadBorderRouterTestSession(FakeMatterServer server, MatterController controller, CollectingLogger<MatterController> logger)
     {
@@ -27,7 +28,7 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
         Controller = controller;
         Logger = logger;
         Time = new ThreadBorderRouterTimeProvider();
-        controller.ThreadBorderRouter.Monitor.TimeProvider = Time;
+        controller.ThreadBorderRouter.TimeProvider = Time;
         server.ServerInfo!["thread_credentials_set"] = false;
         server.Handler = Handle;
     }
@@ -39,6 +40,9 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
     public CollectingLogger<MatterController> Logger { get; }
 
     public ThreadBorderRouterTimeProvider Time { get; }
+
+    /// <summary>Gets how many times the controller connected to the server, by its <c>start_listening</c> requests.</summary>
+    public int ConnectionCount => Volatile.Read(ref _connectionCount);
 
     /// <summary>Gets or sets the extended PAN ID of the server's default entry, or null when it has none.</summary>
     public string? ServerExtendedPanId { get; set; }
@@ -152,10 +156,10 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// Waits until the checks wait for the interval to pass: the first one ran at the start and the second one because
-    /// the controller connected. Only for a session that was started with a border router URL.
+    /// Waits until the checks wait for the interval to pass after the first check, which ran when the controller
+    /// connected. Only for a session that was started with a border router URL.
     /// </summary>
-    public Task WaitForIdleChecksAsync() => AsyncTestHelpers.WaitUntilAsync(() => Time.WaitCount == 2, () => $"Waits: {Time.WaitCount}");
+    public Task WaitForIdleChecksAsync() => AsyncTestHelpers.WaitUntilAsync(() => Time.WaitCount == 1, () => $"Waits: {Time.WaitCount}");
 
     /// <summary>Lets the interval pass once while the checks are idle and waits until the check has ended.</summary>
     public async Task CheckOnceAsync()
@@ -227,6 +231,7 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
         switch (command)
         {
             case "start_listening":
+                Interlocked.Increment(ref _connectionCount);
                 return new JsonArray();
             case "get_all_credentials":
                 BeforeCredentialsAnswer?.Invoke();

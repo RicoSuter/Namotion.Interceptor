@@ -16,7 +16,7 @@ docker run -d --name matterjs-server --restart=unless-stopped --network=host \
   --listen-address /data/matter.sock
 ```
 
-The server must speak API schema version 14 or newer, which is matterjs-server 1.6 or newer.
+The server must speak API schema version 14 or newer, which is matterjs-server 1.5.0 or newer.
 
 ## Connecting
 

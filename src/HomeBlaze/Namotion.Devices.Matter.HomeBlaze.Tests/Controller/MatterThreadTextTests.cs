@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Matter.HomeBlaze.Controller;
 
 namespace Namotion.Devices.Matter.HomeBlaze.Tests.Controller;
@@ -17,5 +18,15 @@ public class MatterThreadTextTests
     {
         // Act & Assert
         Assert.Equal(expected, MatterThreadText.GetState(state, networkName, problem));
+    }
+
+    [Fact]
+    public void WhenTheMatterServerIsNotConnected_ThenTheStateIsUnknown()
+    {
+        // Arrange
+        using var controller = new MatterController(NullLogger<MatterController>.Instance);
+
+        // Act & Assert
+        Assert.Equal("unknown", MatterThreadText.GetState(controller));
     }
 }

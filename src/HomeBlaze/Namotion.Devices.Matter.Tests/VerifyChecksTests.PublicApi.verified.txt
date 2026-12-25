@@ -182,7 +182,7 @@ namespace Namotion.Devices.Matter
         public MatterController(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.Matter.MatterController> logger) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=402)]
         public bool? AreWifiCredentialsSet { get; }
-        [Namotion.Interceptor.Attributes.Derived]
+        [HomeBlaze.Abstractions.Attributes.State(Position=408)]
         public bool HasThreadBorderRouter { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? IconColor { get; }

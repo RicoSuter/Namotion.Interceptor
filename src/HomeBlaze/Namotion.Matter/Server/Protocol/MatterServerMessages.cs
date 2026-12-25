@@ -16,7 +16,10 @@ namespace Namotion.Matter.Server.Protocol;
 /// </summary>
 internal static class MatterServerMessages
 {
-    /// <summary>The oldest server schema version this client works with.</summary>
+    /// <summary>
+    /// The oldest server schema version this client works with: 14, matterjs-server 1.5.0, which sends endpoint parents
+    /// and decodes pairing codes. Named credential entries are schema 12.
+    /// </summary>
     internal const int MinimumServerSchemaVersion = 14;
 
     /// <summary>The schema version this client implements.</summary>

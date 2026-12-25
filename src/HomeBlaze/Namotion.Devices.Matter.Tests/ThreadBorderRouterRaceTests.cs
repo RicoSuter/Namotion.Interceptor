@@ -13,36 +13,6 @@ public class ThreadBorderRouterRaceTests
     private const string ActiveDataset = "/node/dataset/active";
 
     [Fact]
-    public async Task WhenBothUrlsAreApplied_ThenTheNewBorderRouterIsNotUsedWithThePreviousServer()
-    {
-        // Arrange: only the new server has a network. The events are stopped, so the previous connection cannot end.
-        await using var router = await FakeThreadBorderRouter.StartAsync();
-        await using var other = await ThreadBorderRouterTestSession.CreateAsync(null);
-        other.Server.ServerInfo!["thread_credentials_set"] = true;
-        await using var session = await ThreadBorderRouterTestSession.StartAsync(null);
-        var resume = await session.StopEventsAsync();
-        try
-        {
-            // Act
-            session.Controller.ServerUrl = other.Server.Url.ToString();
-            session.Controller.ThreadBorderRouterUrl = router.Url;
-            await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
-            await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.ThreadState is not null);
-        }
-        finally
-        {
-            resume.SetResult();
-        }
-
-        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.ThreadProblem is not null || other.SentDatasets.Count > 0);
-
-        // Assert
-        Assert.True(router.Dataset is null, "A network was created.");
-        Assert.Empty(other.SentDatasets);
-        Assert.Contains("no new network was created", session.Controller.ThreadProblem, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task WhenTheIntervalPassesBeforeChangedUrlsAreApplied_ThenTheAppliedBorderRouterIsChecked()
     {
         // Arrange: the applied border router only answers with errors, so the server has no network
@@ -64,7 +34,7 @@ public class ThreadBorderRouterRaceTests
     }
 
     [Fact]
-    public async Task WhenTheServerDisconnectsWhileTheBorderRouterAnswers_ThenNoNetworkIsCreated()
+    public async Task WhenTheServerDisconnectsWhileTheBorderRouterAnswers_ThenTheCheckEndsAndNoNetworkIsCreated()
     {
         // Arrange
         await using var router = await FakeThreadBorderRouter.StartAsync();
@@ -76,14 +46,14 @@ public class ThreadBorderRouterRaceTests
         session.Time.Advance(ThreadBorderRouterMonitor.CheckInterval);
         await isRequested.WaitAsync(TestTimeouts.Default);
 
-        // Act
+        // Act: the controller notices the lost connection only after its checks have ended
         session.Server.CloseClient();
         await AsyncTestHelpers.WaitUntilAsync(() => !session.Controller.IsConnected);
         answer.SetResult();
-        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.ThreadState is not null);
 
         // Assert
         Assert.True(router.Dataset is null, "A network was created.");
+        Assert.Null(session.Controller.ThreadState);
         Assert.Null(session.Controller.ThreadProblem);
     }
 
@@ -143,38 +113,6 @@ public class ThreadBorderRouterRaceTests
         {
             resume.SetResult();
         }
-    }
-
-    [Fact]
-    public async Task WhenTheServerReconnectsBeforeChangedUrlsAreApplied_ThenTheDatasetIsNotSentToTheNewServer()
-    {
-        // Arrange
-        await using var router = await FakeThreadBorderRouter.StartAsync();
-        router.Dataset = FakeThreadBorderRouter.CreateDataset("Existing");
-        router.State = "leader";
-        await using var other = await ThreadBorderRouterTestSession.CreateAsync(null);
-        await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
-        session.Controller.RetryInterval = TimeSpan.FromMilliseconds(1);
-        await AsyncTestHelpers.WaitUntilAsync(() => session.SentDatasets.Count == 1);
-
-        // Act: a save has set only the first URL when the connection is lost; the previous server then refuses it again
-        session.Controller.ServerUrl = other.Server.Url.ToString();
-        session.Server.CloseClient();
-        await AsyncTestHelpers.WaitUntilAsync(() => other.SentDatasets.Count > 0 || session.Logger.Entries.Count(entry =>
-            entry.Level == LogLevel.Warning && entry.Text.Contains("The connection to the Matter server", StringComparison.Ordinal)) > 1);
-
-        // Assert
-        Assert.Empty(other.SentDatasets);
-        Assert.False(other.Server.Requests.Reader.TryRead(out _));
-
-        // Act: the save goes on
-        session.Controller.ThreadBorderRouterUrl = null;
-        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
-        await other.Server.ReadRequestAsync("start_listening").WaitAsync(TestTimeouts.Default);
-        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller is { IsConnected: true, ThreadState: null, ThreadNetworkName: null });
-
-        // Assert
-        Assert.Empty(other.SentDatasets);
     }
 
     [Fact]
@@ -239,25 +177,7 @@ public class ThreadBorderRouterRaceTests
     }
 
     [Fact]
-    public async Task WhenTheConnectionChangesWhileTheServerAnswersTheQuestionForItsNetworks_ThenNoNetworkIsCreated()
-    {
-        // Arrange: directly before the server answers, the connection loop has given up the connection
-        await using var router = await FakeThreadBorderRouter.StartAsync();
-        await using var session = await ThreadBorderRouterTestSession.CreateAsync(router.Url);
-        session.BeforeCredentialsAnswer = () => session.Controller.Session.Connection = null;
-
-        // Act
-        await session.StartControllerAsync();
-        await session.WaitForIdleChecksAsync();
-
-        // Assert
-        Assert.Contains("get_all_credentials", session.CredentialCommands);
-        Assert.True(router.Dataset is null, "A network was created after the connection changed.");
-        Assert.Null(session.Controller.ThreadProblem);
-    }
-
-    [Fact]
-    public async Task WhenTheConfigurationIsAppliedAfterTheLastAnswerOfACheck_ThenItsResultIsNeverShown()
+    public async Task WhenTheConfigurationIsAppliedWhileACheckReadsItsLastAnswer_ThenItsResultIsNotShown()
     {
         // Arrange: of a check of an existing network, the third request is the last one, for the firmware
         await using var router = await FakeThreadBorderRouter.StartAsync();

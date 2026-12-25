@@ -75,6 +75,9 @@ public sealed class FakeThreadBorderRouter : IAsyncDisposable
         }
     }
 
+    /// <summary>Gets or sets the name the border router gives a network it creates, or null for the requested one.</summary>
+    public string? CreatedNetworkName { get; set; }
+
     /// <summary>Answers a request instead of the fake border router when it returns true, for example with an error.</summary>
     public Func<HttpContext, Task<bool>>? Override { get; set; }
 
@@ -195,7 +198,7 @@ public sealed class FakeThreadBorderRouter : IAsyncDisposable
                 return (412, "", "");
             }
 
-            _dataset = CreateDataset(values["networkName"]!.GetValue<string>());
+            _dataset = CreateDataset(CreatedNetworkName ?? values["networkName"]!.GetValue<string>());
             return (201, "", "");
         }
     }

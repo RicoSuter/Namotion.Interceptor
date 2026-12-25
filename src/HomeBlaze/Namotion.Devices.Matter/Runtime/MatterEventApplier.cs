@@ -26,17 +26,25 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
 
     /// <summary>
     /// Connects, applies the node snapshot and then the buffered events in arrival order, until the connection ends
-    /// with the error that closed it or the token is canceled.
+    /// with the error that closed it or the token is canceled. The checks of the Thread border router run as long as the
+    /// connection.
     /// </summary>
-    public async Task RunAsync(MatterSession session, Uri serverUrl, CancellationToken cancellationToken)
+    /// <param name="serverUrl">The URL of the Matter server.</param>
+    /// <param name="threadBorderRouterUrl">The URL of the Thread border router, or null for none.</param>
+    /// <param name="cancellationToken">Ends the connection.</param>
+    public async Task RunAsync(Uri serverUrl, string? threadBorderRouterUrl, CancellationToken cancellationToken)
     {
         await using var connection = await ConnectAsync(serverUrl, cancellationToken);
         var nodes = await connection.StartListeningAsync(cancellationToken);
         using var refresher = new MatterNodeRefresher(controller, TimeProvider, logger);
         _refresher = refresher;
+
+        // Started before the connection is published, so that a gate that sees the connection also sees its checks, and
+        // stopped after it is withdrawn and before it is disposed.
+        await using var threadBorderRouter = controller.ThreadBorderRouter.Start(connection, threadBorderRouterUrl, cancellationToken);
         try
         {
-            controller.SetConnected(session, connection);
+            controller.SetConnected(connection);
             ApplyNodes(nodes);
             controller.SetRunning();
             await foreach (var controllerEvent in connection.Events.ReadAllAsync(cancellationToken))
@@ -46,8 +54,7 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         }
         finally
         {
-            // Before the connection is disposed, so that no request starts on a disposed connection.
-            session.Connection = null;
+            controller.ClearConnection();
         }
     }
 

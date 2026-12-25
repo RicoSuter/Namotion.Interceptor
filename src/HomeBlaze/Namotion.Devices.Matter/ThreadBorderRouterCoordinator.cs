@@ -5,71 +5,101 @@ using Namotion.Matter;
 namespace Namotion.Devices.Matter;
 
 /// <summary>
-/// Connects the Thread border router of a <see cref="MatterController"/> with its commissioning: runs the checks, shows
-/// their result and whether commissioning has a Thread dataset, and picks the Thread entry a device is commissioned with.
+/// Connects the Thread border router of a <see cref="MatterController"/> with its Matter connection: starts the checks
+/// of each connection, shows their result and whether commissioning has a Thread dataset, and decides with the
+/// configuration that was applied with a connection which Thread entry a device is commissioned with.
 /// </summary>
-internal sealed class ThreadBorderRouterCoordinator
+internal sealed class ThreadBorderRouterCoordinator(MatterController controller, ILogger logger)
 {
-    private readonly MatterController _controller;
     private readonly Lock _threadDatasetLock = new();
 
-    public ThreadBorderRouterCoordinator(MatterController controller, ILogger logger)
+    // The checks of the current connection: set before the connection is published and cleared after it is withdrawn.
+    private volatile ThreadBorderRouterMonitor? _monitor;
+
+    /// <summary>Gets or sets the clock of the check interval and the request timeout; set it before the controller starts.</summary>
+    public TimeProvider TimeProvider { get; set; } = TimeProvider.System;
+
+    /// <summary>Gets the network HomeBlaze created and has not seen turned on yet, over all connections.</summary>
+    public ThreadCreatedNetwork CreatedNetwork { get; } = new();
+
+    /// <summary>Gets the ID of the Thread entry that was passed to the server of the current connection, or null for none.</summary>
+    public string? DatasetId => _monitor?.DatasetId;
+
+    /// <summary>
+    /// Starts the checks of a connection, which run until the returned monitor is disposed. Without a border router, the
+    /// monitor only records that the connection has none.
+    /// </summary>
+    /// <param name="connection">The connection to the Matter server.</param>
+    /// <param name="threadBorderRouterUrl">The URL of the border router that was applied with the connection, or null for none.</param>
+    /// <param name="connectionToken">The token that ends the connection.</param>
+    public ThreadBorderRouterMonitor Start(IMatterController connection, string? threadBorderRouterUrl, CancellationToken connectionToken)
     {
-        _controller = controller;
-        Monitor = new ThreadBorderRouterMonitor(controller, this, logger);
+        var monitor = new ThreadBorderRouterMonitor(this, connection, threadBorderRouterUrl, connectionToken, TimeProvider, logger);
+        _monitor = monitor;
+        monitor.Start();
+        return monitor;
     }
 
-    /// <summary>Gets the checks of the Thread border router.</summary>
-    public ThreadBorderRouterMonitor Monitor { get; }
-
-    /// <inheritdoc cref="ThreadBorderRouterMonitor.RequestCheck"/>
-    public void RequestCheck() => Monitor.RequestCheck();
-
-    /// <inheritdoc cref="ThreadBorderRouterMonitor.RunAsync"/>
-    public Task RunAsync(CancellationToken stoppingToken) => Monitor.RunAsync(stoppingToken);
+    /// <summary>Asks the checks of the current connection for a check now.</summary>
+    public void RequestCheck() => _monitor?.RequestCheck();
 
     /// <summary>
     /// Shows whether commissioning has a Thread dataset: with a border router, HomeBlaze's entry on the server of the
-    /// current connection, otherwise the server's default entry.
+    /// current connection, otherwise the server's default entry; null without server information.
     /// </summary>
-    public void ShowThreadDatasetSet()
+    public void ShowThreadDatasetSet(MatterServerInfo? serverInfo)
     {
-        // The Thread checks and the connection loop both call this. Reading and writing under one lock makes the last
-        // call show the latest value, instead of an earlier call overwriting it. The property's handlers run under the
-        // lock, so they must not wait for the other writer.
+        // The checks and the connection loop both call this. Reading and writing under one lock makes the last call
+        // show the latest value, instead of an earlier call overwriting it. The property's handlers run under the lock,
+        // so they must not wait for the other writer.
         lock (_threadDatasetLock)
         {
-            var session = _controller.Session;
-            _controller.IsThreadDatasetSet = session.Connection is { } connection ? HasThreadDataset(session, connection) : null;
+            controller.IsThreadDatasetSet = serverInfo is null ? null : HasThreadDataset(_monitor, serverInfo);
         }
     }
 
-    /// <summary>Clears the state of the Thread border router.</summary>
-    public void Clear() => Apply(null, null, null, null);
-
-    /// <summary>Shows the result of a check.</summary>
-    public void Apply(ThreadBorderRouterState? state, string? networkName, string? firmware, string? problem)
+    /// <summary>Shows the result of a check of the current connection.</summary>
+    public void Apply(ThreadBorderRouterMonitor monitor, ThreadBorderRouterState? state, string? networkName, string? firmware, string? problem)
     {
-        ShowThreadDatasetSet();
-        _controller.ThreadNetworkName = networkName;
-        _controller.ThreadFirmware = firmware;
-        _controller.ThreadProblem = problem;
+        ShowThreadDatasetSet(monitor.Connection.ServerInfo);
+        controller.ThreadNetworkName = networkName;
+        controller.ThreadFirmware = firmware;
+        controller.ThreadProblem = problem;
 
         // Last, so that whoever sees a new state sees the rest of the result too.
-        _controller.ThreadState = state;
+        controller.ThreadState = state;
     }
 
-    /// <summary>Plans commissioning with the Thread dataset of the session.</summary>
-    public MatterCommissioningPlan Plan(MatterSession session, IMatterController connection, IReadOnlyList<MatterOnboardingPayload> payloads)
-        => MatterCommissioning.Plan(payloads, connection.ServerInfo,
-            HasThreadDataset(session, connection), session.ThreadBorderRouterUrl is null ? null : GetThreadEntryProblem(session, connection));
+    /// <summary>Withdraws the checks of a connection and clears their result; the monitor calls it once its checks have ended.</summary>
+    public void Stop(ThreadBorderRouterMonitor monitor)
+    {
+        if (_monitor == monitor)
+        {
+            _monitor = null;
+        }
+
+        controller.ThreadNetworkName = null;
+        controller.ThreadFirmware = null;
+        controller.ThreadProblem = null;
+        controller.ThreadState = null;
+    }
+
+    /// <summary>Plans commissioning with the Thread dataset of the connection.</summary>
+    /// <exception cref="ObjectDisposedException">The connection ended.</exception>
+    public MatterCommissioningPlan Plan(IMatterController connection, IReadOnlyList<MatterOnboardingPayload> payloads)
+    {
+        var monitor = GetMonitor(connection);
+        return MatterCommissioning.Plan(payloads, connection.ServerInfo,
+            HasThreadDataset(monitor), monitor.HasBorderRouter ? GetThreadEntryProblem(monitor) : null);
+    }
 
     /// <summary>Commissions a device; with a border router, a device that is not found on the network gets HomeBlaze's Thread entry.</summary>
+    /// <exception cref="ObjectDisposedException">The connection ended.</exception>
     /// <exception cref="InvalidOperationException">HomeBlaze's entry is not on the server while its default entry holds a dataset, or another client removed it.</exception>
-    public async Task<Namotion.Matter.MatterNode> CommissionAsync(
-        MatterSession session, IMatterController connection, string code, bool networkOnly, CancellationToken cancellationToken)
+    public async Task<Namotion.Matter.MatterNode> CommissionAsync(IMatterController connection, string code, bool networkOnly, CancellationToken cancellationToken)
     {
-        var threadDatasetId = GetThreadDatasetId(session, connection, networkOnly);
+        var monitor = GetMonitor(connection);
+        var threadDatasetId = GetThreadDatasetId(monitor, networkOnly);
         try
         {
             return await connection.CommissionAsync(code, networkOnly, threadDatasetId, cancellationToken);
@@ -78,48 +108,60 @@ internal sealed class ThreadBorderRouterCoordinator
             exception.Message.Contains("thread_dataset_id", StringComparison.Ordinal))
         {
             // Another client removed the entry; the check writes it again.
-            Monitor.RequestCheck();
+            monitor.RequestCheck();
             throw new InvalidOperationException("HomeBlaze's Thread entry is no longer on the Matter server. Try again in a moment.", exception);
         }
     }
 
-    /// <summary>Gets whether commissioning has a Thread dataset on the server of this connection.</summary>
-    public bool HasThreadDataset(MatterSession session, IMatterController connection)
-        => session.ThreadBorderRouterUrl is null
-            ? connection.ServerInfo.ThreadCredentialsSet
-            : Monitor.GetDatasetId(connection) is not null;
+    /// <summary>Sets the server's default Thread dataset, which only a connection without a border router may.</summary>
+    /// <exception cref="ObjectDisposedException">The connection ended.</exception>
+    /// <exception cref="InvalidOperationException">The connection uses a border router.</exception>
+    public Task SetThreadDatasetAsync(IMatterController connection, string dataset, CancellationToken cancellationToken)
+        => GetMonitor(connection).HasBorderRouter
+            ? throw new InvalidOperationException("The Thread dataset comes from the border router. Remove its URL to set one by hand.")
+            : connection.SetThreadDatasetAsync(dataset, cancellationToken: cancellationToken);
+
+    /// <summary>Gets the checks of a connection, which hold the configuration that was applied with it.</summary>
+    /// <exception cref="ObjectDisposedException">The connection ended, so its checks are no longer the current ones.</exception>
+    private ThreadBorderRouterMonitor GetMonitor(IMatterController connection)
+        => _monitor is { } monitor && monitor.Connection == connection ? monitor : throw new ObjectDisposedException(nameof(IMatterController));
+
+    private static bool HasThreadDataset(ThreadBorderRouterMonitor monitor) => HasThreadDataset(monitor, monitor.Connection.ServerInfo);
+
+    private static bool HasThreadDataset(ThreadBorderRouterMonitor? monitor, MatterServerInfo serverInfo)
+        => monitor is { HasBorderRouter: true } ? monitor.DatasetId is not null : serverInfo.ThreadCredentialsSet;
 
     /// <summary>
     /// Gets the Thread entry to commission with: none without a border router, on the network only, or while the
     /// server's default entry is empty, because then no Thread network can be joined by mistake.
     /// </summary>
     /// <exception cref="InvalidOperationException">HomeBlaze's entry is not on this server, but its default entry holds a dataset.</exception>
-    private string? GetThreadDatasetId(MatterSession session, IMatterController connection, bool networkOnly)
+    private string? GetThreadDatasetId(ThreadBorderRouterMonitor monitor, bool networkOnly)
     {
-        if (networkOnly || session.ThreadBorderRouterUrl is null)
+        if (networkOnly || !monitor.HasBorderRouter)
         {
             return null;
         }
 
-        if (GetThreadEntryProblem(session, connection) is not { } problem)
+        if (monitor.DatasetId is { } datasetId)
         {
-            return Monitor.GetDatasetId(connection);
+            return datasetId;
         }
 
         // Without an entry the server sends its default one, which can belong to another network.
-        return connection.ServerInfo.ThreadCredentialsSet ? throw new InvalidOperationException(problem) : null;
+        return monitor.Connection.ServerInfo.ThreadCredentialsSet ? throw new InvalidOperationException(GetThreadEntryProblem(monitor)) : null;
     }
 
-    /// <summary>Gets why HomeBlaze's Thread entry is not on the server of this connection, or null when it is.</summary>
-    private string? GetThreadEntryProblem(MatterSession session, IMatterController connection)
+    /// <summary>Gets why HomeBlaze's Thread entry is not on the server of the connection, or null when it is.</summary>
+    private string? GetThreadEntryProblem(ThreadBorderRouterMonitor monitor)
     {
-        if (session.Connection == connection && Monitor.GetDatasetId(connection) is not null)
+        if (monitor.DatasetId is not null)
         {
             return null;
         }
 
         const string Consequence = "so a device added over Bluetooth cannot join it";
-        return _controller.ThreadProblem is { } problem
+        return controller.ThreadProblem is { } problem
             ? $"The Thread network of the border router is not on the Matter server, {Consequence}: {problem}"
             : $"The Thread network of the border router has not been passed to the Matter server yet, {Consequence}. Wait until the Matter page shows the Thread network as passed to the Matter server.";
     }

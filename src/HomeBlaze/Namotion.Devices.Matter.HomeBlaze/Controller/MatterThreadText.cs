@@ -3,8 +3,9 @@ namespace Namotion.Devices.Matter.HomeBlaze.Controller;
 /// <summary>Describes the state of the Thread border router.</summary>
 internal static class MatterThreadText
 {
-    /// <summary>Gets the state in plain words.</summary>
-    public static string GetState(MatterController controller) => GetState(controller.ThreadState, controller.ThreadNetworkName, controller.ThreadProblem);
+    /// <summary>Gets the state in plain words; the border router is checked only while the Matter server is connected.</summary>
+    public static string GetState(MatterController controller)
+        => controller.IsConnected ? GetState(controller.ThreadState, controller.ThreadNetworkName, controller.ThreadProblem) : "unknown";
 
     /// <summary>Gets whether the border router is connected to its Thread network.</summary>
     public static bool IsConnected(ThreadBorderRouterState? state)
