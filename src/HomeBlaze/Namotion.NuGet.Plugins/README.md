@@ -147,7 +147,7 @@ var options = new NuGetPluginLoaderOptions
 
 ### Shared framework packages
 
-The `deps.json` file does not list the packages that the running shared frameworks provide, for example `Microsoft.Extensions.Hosting.Abstractions` or `Microsoft.AspNetCore.Components.Web` in an ASP.NET Core host. The loader treats a package as provided by the host when the running shared framework provides an assembly whose name equals the package id: an entry of the runtime's Trusted Platform Assemblies (TPA) list outside the application's directory. It neither looks such a package up nor downloads it, so the feeds need not hold it and no configuration is needed. The host application's own assemblies, which the TPA list also holds, do not count; `HostDependencies` covers them.
+The `deps.json` file does not list the packages that the running shared frameworks provide, for example `Microsoft.Extensions.Hosting.Abstractions` or `Microsoft.AspNetCore.Components.Web` in an ASP.NET Core host. The loader treats a package as provided by the host when the running shared framework provides an assembly whose name equals the package id: an entry of the runtime's Trusted Platform Assemblies (TPA) list outside the application's directory. It neither looks such a package up nor downloads it, so the feeds need not hold it and no configuration is needed. The host application's own assemblies, which the TPA list also holds, do not count; set `HostDependencies`, for example from `deps.json`, to skip them.
 
 A plugin built against an older version of such a package loads and binds to the host's assembly. When it requires a newer major or minor version than the assembly the host provides, the plugin fails with a reason that names the package, the required version and the host's assembly version.
 
@@ -447,8 +447,8 @@ The check reads the metadata of every assembly of a plugin and loads all its typ
 - **No plugin signing or trust verification** -- packages are loaded without signature validation.
 - **Host assemblies are permanent** -- external host packages loaded into the default `AssemblyLoadContext` cannot be unloaded by the .NET runtime. They accumulate across plugin reload cycles; a process restart clears them.
 - **`FromAssemblies()` version accuracy** -- the `HostDependencyResolver.FromAssemblies()` fallback uses assembly versions (e.g., `9.0.0.0`) which may diverge from NuGet package versions (e.g., `9.0.5`). Prefer `FromDepsJson()` when available.
-- **Framework reference assemblies** -- framework assemblies (e.g., `System.Text.Json` from the shared runtime) are not listed in `deps.json` as NuGet packages. The loader detects the packages of the running shared framework and checks only the major and minor version a plugin requires against the framework's assembly version, see [Shared framework packages](#shared-framework-packages). In self-contained, single-file or AOT-published applications, these packages are looked up in the feeds and loaded as plugin-private unless explicitly configured via `HostDependencies` or `IsHostPackage`.
-- **Assembly version vs. NuGet version** -- third-party packages may have assembly versions that diverge from their NuGet package versions (e.g., assembly version `4.0.0.0` for NuGet version `13.0.3`). The version validation uses NuGet versions from `deps.json`, but runtime assembly binding uses assembly versions. This can cause `FileLoadException` at runtime for third-party host packages that bump their assembly version on every release, even when NuGet version validation passes. Microsoft packages handle this correctly via unification.
+- **Framework reference assemblies** -- framework assemblies (e.g., `System.Text.Json` from the shared runtime) are not listed in `deps.json` as NuGet packages. The loader detects the packages of the running shared framework, see [Shared framework packages](#shared-framework-packages), which also covers self-contained, single-file and AOT-published applications.
+- **Assembly version vs. NuGet version** -- third-party packages may have assembly versions that diverge from their NuGet package versions (e.g., assembly version `4.0.0.0` for NuGet version `13.0.3`). deps.json host packages are not version-checked, and runtime assembly binding uses assembly versions. This can cause `FileLoadException` at runtime for third-party host packages that bump their assembly version on every release. Microsoft packages handle this correctly via unification.
 
 ## Thread Safety
 
@@ -498,7 +498,7 @@ During transitive dependency resolution, the resolver skips dependencies that ar
 |---|---|
 | Package exists in `HostDependencyResolver` (from `DependencyContext`) | Skipped -- not resolved, not downloaded |
 | `IsHostPackage` predicate returns `true` | Skipped -- not resolved, not downloaded |
-| Package id equals the name of an assembly of the running shared framework, see [Shared framework packages](#shared-framework-packages) | Skipped -- not resolved, not downloaded; fails when a newer major or minor version is required |
+| Package id equals the name of an assembly of the running shared framework, see [Shared framework packages](#shared-framework-packages) | Skipped -- not resolved, not downloaded; see [Version Validation Rules](#version-validation-rules) |
 
 This means the resolved dependency tree only contains the plugin itself and its genuinely private dependencies.
 
@@ -613,7 +613,7 @@ When extracting assemblies from a `.nupkg`, the loader uses the NuGet `Framework
 
 The loader checks versions in two places:
 
-- **Shared framework packages** are checked during resolution. Only the major and minor of the plugin's required minimum version are compared with the framework assembly's version: a plugin built against an older version loads, one that requires a newer major or minor version fails. See [Shared framework packages](#shared-framework-packages).
+- **Shared framework packages** are checked during resolution. Only the major and minor of the plugin's required minimum version are compared with the framework assembly's version: a plugin built against an older version loads, one that requires a newer major or minor version fails. The rule and its fallback for self-contained, single-file and AOT applications are described in [Shared framework packages](#shared-framework-packages).
 
   | Example | Result |
   |---|---|

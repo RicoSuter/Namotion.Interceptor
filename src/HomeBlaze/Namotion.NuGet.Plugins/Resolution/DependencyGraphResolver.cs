@@ -178,8 +178,7 @@ public class DependencyGraphResolver
     {
         var requiredVersion = versionRange.MinVersion;
         if (requiredVersion != null &&
-            (requiredVersion.Major > availableVersion.Major ||
-             (requiredVersion.Major == availableVersion.Major && requiredVersion.Minor > availableVersion.Minor)))
+            (requiredVersion.Major, requiredVersion.Minor).CompareTo((availableVersion.Major, availableVersion.Minor)) > 0)
         {
             throw new InvalidOperationException(
                 $"The package '{packageId}' is required in version {requiredVersion.ToNormalizedString()}, " +
