@@ -80,7 +80,7 @@ Feeds can be remote NuGet V3 service index URLs or local folder paths. In the ex
 
 The plugin system uses two subjects in the `HomeBlaze.Plugins` namespace:
 
-**PluginManager** -- owns plugin configuration and runtime state. Implements `IConfigurable` so it can be deserialized from `Plugins.json` via the `$type` discriminator. Its `[Configuration]` properties (`Plugins`, `Feeds`, `HostIdentifier`, `HostPackages`, `CacheDirectory`) are persisted. Its `Clear cache` operation needs a `CacheDirectory`. Its `[State]` property `LoadedPlugins` is a `Dictionary<string, Plugin>` keyed by package name, populated at startup from `PluginLoader`.
+**PluginManager** -- owns plugin configuration and runtime state. Implements `IConfigurable` so it can be deserialized from `Plugins.json` via the `$type` discriminator. Its `[Configuration]` properties (`Plugins`, `Feeds`, `HostIdentifier`, `HostPackages`, `CacheDirectory`) are persisted. Its `Clear cache` operation needs a cache folder that was configured at startup. Its `[State]` property `LoadedPlugins` is a `Dictionary<string, Plugin>` keyed by package name, populated at startup from `PluginLoader`.
 
 **Plugin** (in `HomeBlaze.Plugins`) -- represents a loaded plugin. Has `[State]` properties (`Name`, `Version`, `Description`, `Authors`, `IconUrl`, `Tags`, `Assemblies` (string[]), `HostDependencies`, `PrivateDependencies`, `Status`, `StatusMessage`), `[Derived]` properties (`Title`, `IconName`, `IconColor`), and a parameterless `[Operation] RemovePlugin()` that uses `this.Name`. Holds a reference to its parent `PluginManager`.
 

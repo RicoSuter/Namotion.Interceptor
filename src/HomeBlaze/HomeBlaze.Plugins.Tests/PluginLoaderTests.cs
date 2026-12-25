@@ -60,7 +60,7 @@ public class PluginLoaderTests
     }
 
     [Fact]
-    public async Task WhenAClearWasRequested_ThenLoadingClearsTheCacheFirstAndKeepsTheFeed()
+    public async Task WhenAClearWasRequested_ThenLoadingClearsTheCacheAndKeepsTheFeed()
     {
         // Arrange
         var root = Path.Combine(Path.GetTempPath(), "plugin-loader-clear-" + Guid.NewGuid().ToString("N"));

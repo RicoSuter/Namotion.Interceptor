@@ -68,6 +68,32 @@ public sealed class PluginCacheMarkerTests : IDisposable
     }
 
     [Fact]
+    public void WhenTheCacheFolderHoldsALinkToAPackageFolderOutside_ThenClearIfRequestedKeepsItsTarget()
+    {
+        // Creating a symbolic link needs a privilege on Windows.
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Arrange
+        var cache = CreateCacheWithPackage();
+        var outside = Path.Combine(_root, "outside");
+        Directory.CreateDirectory(Path.Combine(outside, "1.0.0"));
+        File.WriteAllText(Path.Combine(outside, "1.0.0", "Package.nuspec"), "x");
+        Directory.CreateSymbolicLink(Path.Combine(cache, "Link"), outside);
+        PluginCacheMarker.Request(cache);
+
+        // Act
+        var cleared = PluginCacheMarker.ClearIfRequested(cache, NullLogger.Instance);
+
+        // Assert
+        Assert.True(cleared);
+        Assert.False(Directory.Exists(Path.Combine(cache, "Package", "1.0.0")));
+        Assert.True(File.Exists(Path.Combine(outside, "1.0.0", "Package.nuspec")));
+    }
+
+    [Fact]
     public void WhenClearIfRequestedRunsASecondTimeForTheSameFolder_ThenItDoesNothing()
     {
         // Arrange
