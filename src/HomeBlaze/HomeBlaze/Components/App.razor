@@ -1,4 +1,6 @@
-﻿<!DOCTYPE html>
+﻿@using HomeBlaze.Plugins.StaticAssets
+@inject PluginStaticAssets PluginStaticAssets
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -9,6 +11,11 @@
     <link href=@Assets["_content/MudBlazor/MudBlazor.min.css"] rel="stylesheet"/>
     <link href="_content/CodeBeam.MudBlazor.Extensions/MudExtensions.min.css" rel="stylesheet"/>
     <link href=@Assets["HomeBlaze.styles.css"] rel="stylesheet"/>
+    @* Rendered per full page load, so a plugin loaded or removed since then is styled after the next reload. *@
+    @foreach (var styleSheet in PluginStaticAssets.StyleSheets)
+    {
+        <link rel="stylesheet" href="@styleSheet"/>
+    }
     <link href=@Assets["app.css"] rel="stylesheet"/>
     <ImportMap/>
     <link rel="icon" type="image/ico" href="favicon.ico"/>
