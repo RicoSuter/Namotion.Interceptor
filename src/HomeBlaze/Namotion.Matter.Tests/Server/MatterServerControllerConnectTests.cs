@@ -206,6 +206,15 @@ public class MatterServerControllerConnectTests
     }
 
     [Fact]
+    public async Task WhenUrlIsRelative_ThenConnectThrowsArgumentException()
+    {
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => MatterServerController.ConnectAsync(new Uri("matter.sock", UriKind.Relative)));
+        Assert.Equal("serverUrl", exception.ParamName);
+        Assert.Contains("must be absolute", exception.Message);
+    }
+
+    [Fact]
     public async Task WhenUrlSchemeIsUnsupported_ThenConnectThrows()
     {
         // Act & Assert

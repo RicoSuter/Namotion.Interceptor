@@ -55,9 +55,11 @@ public class MatterServerControllerRequestTests
     }
 
     [Theory]
-    [InlineData(-1)]
-    [InlineData(65536)]
-    public async Task WhenTimedRequestTimeoutIsOutOfRange_ThenArgumentOutOfRangeExceptionIsThrown(int milliseconds)
+    [InlineData(-1.0)]
+    [InlineData(0.0)] // the server treats 0 as not timed, which null expresses
+    [InlineData(0.5)] // would be sent as 0
+    [InlineData(65536.0)]
+    public async Task WhenTimedRequestTimeoutIsOutOfRange_ThenArgumentOutOfRangeExceptionIsThrown(double milliseconds)
     {
         // Arrange
         await using var session = await FakeMatterServer.StartAndConnectAsync();
@@ -510,6 +512,27 @@ public class MatterServerControllerRequestTests
         var closeError = await Assert.ThrowsAsync<TimeoutException>(() => session.Controller.Events.WaitForCompletionAsync());
         var later = await Assert.ThrowsAsync<WebSocketException>(() => session.Controller.RemoveNodeAsync(1));
         Assert.Same(closeError, later.InnerException);
+    }
+
+    [UnixSocketBufferFact]
+    public async Task WhenRequestIsCanceledWhileItsSendIsBlocked_ThenItThrowsTimeoutExceptionAfterTheSendTimeout()
+    {
+        // Arrange
+        var timeProvider = new FakeTimeProvider();
+        var options = new MatterServerOptions { TimeProvider = timeProvider };
+        await using var session = await FakeMatterServer.StartAndConnectAsync(options, useUnixSocket: true);
+        session.Server.PauseReceiving = true;
+        var largeValue = MatterPayload.Create(writer => writer.WriteBytes(new byte[12 * 1024 * 1024]));
+        using var cancellation = new CancellationTokenSource();
+        var write = session.Controller.WriteAttributeAsync(1, new AttributePath(1, 6, 16385), largeValue, cancellation.Token);
+
+        // Act: canceling does not interrupt the send, so the request ends with the send timeout
+        await cancellation.CancelAsync();
+        timeProvider.Advance(options.RequestTimeout);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<TimeoutException>(() => write.WaitAsync(TestTimeouts.Default));
+        Assert.Contains("accept", exception.Message);
     }
 
     [Fact]
