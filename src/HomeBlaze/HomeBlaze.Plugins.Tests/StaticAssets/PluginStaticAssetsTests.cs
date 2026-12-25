@@ -97,8 +97,7 @@ public class PluginStaticAssetsTests : IDisposable
         var packageDirectory = CreatePackage("P", false);
 
         // Act
-        var handle = registry.Add("P", packageDirectory);
-        handle.Dispose();
+        using var handle = registry.Add("P", packageDirectory);
 
         // Assert
         Assert.False(registry.TryGetDirectory("P", out _));
