@@ -134,6 +134,8 @@ A `MatterButton` turns the events of the Switch cluster into its `ButtonState`:
 | MultiPressComplete | `Release`, only on a switch without the MomentarySwitchRelease feature, which sends no ShortRelease |
 | MultiPressOngoing | none |
 
+Once a `Release` or `LongRelease` is published, `ButtonState` returns to `None`, as with the other button devices: the button is no longer pressed. While the device is not connected, `ButtonState` stays empty, but its presses are still published.
+
 ### Availability
 
 A node is connected while the server reaches it, and a bridged device while its bridge reports it reachable. While a node or device is not connected, its readings are empty, so automations treat them as unknown; its name and identity stay. The values return as soon as the device reports again. When HomeBlaze loses the connection to the server, every reading is empty until it has connected again, which it tries every `RetryInterval`. A command or operation that waits while the connection ends fails with "The connection to the Matter server was closed." after a configuration change or shutdown, or "The connection to the Matter server was lost." otherwise.
@@ -146,7 +148,7 @@ The commands of a cluster are operations of the cluster subject, so even a devic
 
 ### Events
 
-A `MatterButton` publishes a `ButtonEvent` for each press (`Down`), long press (`Repeat`), release (`Release`) and long release (`LongRelease`), which automations can trigger on. Every other Matter event is published by its cluster subject as its own event type, such as `SwitchMultiPressCompleteEvent` with the number of presses, or `BooleanStateStateChangeEvent`. An event carries the time the device reports when that is a date and time; when the device reports the time since it started, or no time, the event carries the time it was received.
+A `MatterButton` publishes a `ButtonEvent` for each press (`Down`), long press (`Repeat`), release (`Release`) and long release (`LongRelease`), which automations can trigger on. Every other Matter event is published by its cluster subject as its own event type, such as `SwitchMultiPressCompleteEvent` with the number of presses, or `BooleanStateStateChangeEvent`. An event carries the time the device reports when that is a date and time; when the device reports the time since it started, or no time, the event carries the time it was received. An event whose number is not newer than the last event of its node, such as one the server delivers again after it restarted, is dropped; a node commissioned again under the same node ID starts anew. An observer that throws is logged and does not affect the connection or later events, but the observers subscribed after it miss that event. When a device or cluster is removed or replaced, or its node is removed, its events complete.
 
 ## Limitations
 

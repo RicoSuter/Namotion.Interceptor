@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
+using Namotion.Interceptor.Testing;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Matter;
 using Namotion.Matter.Clusters;
@@ -80,6 +82,87 @@ public class MatterEventTests
 
         // Assert
         Assert.Equal(2UL, Assert.Single(received).EventNumber);
+    }
+
+    [Fact]
+    public async Task WhenAnEventArrivesAgain_ThenItIsPublishedOnce()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(2).Endpoint(1, 0, [DeviceTypes.GenericSwitch], Switch.Id).Build();
+        await using var session = await MatterTestSession.StartAsync(node);
+        var cluster = (SwitchCluster)session.Controller.Nodes[2].Devices[1].Clusters[Switch.Id];
+        var received = new List<SwitchInitialPressEvent>();
+        using var subscription = ((IObservable<SwitchInitialPressEvent>)cluster).Subscribe(received.Add);
+
+        // Act
+        await session.Server.SendEventAsync("node_event", CreateInitialPress(eventNumber: 5, timestamp: 1764460800000));
+        await session.Server.SendEventAsync("node_event", CreateInitialPress(eventNumber: 4, timestamp: 1764460800000));
+        await session.Server.SendEventAsync("node_event", CreateInitialPress(eventNumber: 5, timestamp: 1764460800000));
+        await session.SendAndWaitAsync("node_event", CreateInitialPress(eventNumber: 6, timestamp: 1764460800000));
+
+        // Assert
+        Assert.Equal([5UL, 6UL], received.Select(matterEvent => matterEvent.EventNumber));
+    }
+
+    [Fact]
+    public async Task WhenNodeIsCommissionedAgainUnderItsId_ThenItsEventsAreNumberedAnew()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(2).Endpoint(1, 0, [DeviceTypes.GenericSwitch], Switch.Id).Build();
+        await using var session = await MatterTestSession.StartAsync(node);
+        await session.SendAndWaitAsync("node_event", CreateInitialPress(eventNumber: 5, timestamp: 1764460800000));
+        var cluster = (SwitchCluster)session.Controller.Nodes[2].Devices[1].Clusters[Switch.Id];
+        var received = new List<SwitchInitialPressEvent>();
+        using var subscription = ((IObservable<SwitchInitialPressEvent>)cluster).Subscribe(received.Add);
+
+        // Act
+        await session.SendAndWaitAsync("node_added", node.DeepClone());
+        await session.SendAndWaitAsync("node_event", CreateInitialPress(eventNumber: 1, timestamp: 1764460800000));
+
+        // Assert
+        Assert.Equal(1UL, Assert.Single(received).EventNumber);
+    }
+
+    [Fact]
+    public async Task WhenClusterObserverThrows_ThenTheErrorIsLoggedAndLaterEventsArePublished()
+    {
+        // Arrange
+        var logger = new RecordingLogger<MatterController>();
+        var node = new MatterNodeBuilder(2).Endpoint(1, 0, [DeviceTypes.GenericSwitch], Switch.Id).Build();
+        await using var session = await MatterTestSession.StartAsync(logger, node);
+        var cluster = (IObservable<SwitchInitialPressEvent>)session.Controller.Nodes[2].Devices[1].Clusters[Switch.Id];
+        var received = new List<SwitchInitialPressEvent>();
+        using var throwing = cluster.Subscribe(_ => throw new InvalidOperationException("observer"));
+
+        // Act
+        await session.SendAndWaitAsync("node_event", CreateInitialPress(eventNumber: 1, timestamp: 1764460800000));
+        using var recording = cluster.Subscribe(received.Add);
+        await session.SendAndWaitAsync("node_event", CreateInitialPress(eventNumber: 2, timestamp: 1764460800000));
+
+        // Assert
+        Assert.True(session.Controller.IsConnected);
+        Assert.Equal(2UL, Assert.Single(received).EventNumber);
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error && entry.Exception?.Message == "observer");
+    }
+
+    [Fact]
+    public async Task WhenNodeIsRemoved_ThenTheEventsOfItsClustersComplete()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(2).Endpoint(1, 0, [DeviceTypes.GenericSwitch], Switch.Id).Build();
+        await using var session = await MatterTestSession.StartAsync(node);
+        var cluster = (IObservable<SwitchInitialPressEvent>)session.Controller.Nodes[2].Devices[1].Clusters[Switch.Id];
+        var completed = new TaskCompletionSource();
+        using var subscription = cluster.Subscribe(_ => { }, () => completed.TrySetResult());
+
+        // Act
+        await session.SendAndWaitAsync("node_removed", 2);
+
+        // Assert
+        await completed.Task.WaitAsync(TestTimeouts.Default);
+        var lateCompleted = false;
+        using var lateSubscription = cluster.Subscribe(_ => { }, () => lateCompleted = true);
+        Assert.True(lateCompleted);
     }
 
     private static JsonObject CreateInitialPress(int eventNumber, long timestamp) => new()

@@ -21,6 +21,7 @@ internal static class MatterNodeReconciler
         var devices = new Dictionary<ushort, MatterDevice>();
         var topLevelDevices = new Dictionary<ushort, MatterDevice>();
         var parts = new Dictionary<ushort, Dictionary<ushort, MatterDevice>>();
+        List<MatterCluster>? removedClusters = null;
         foreach (var endpointDevice in endpointDevices)
         {
             // Parents come first, so the parent device is already reconciled; only parents that form a cycle are not,
@@ -28,7 +29,9 @@ internal static class MatterNodeReconciler
             var parent = devices.GetValueOrDefault(endpointDevice.ParentDevice);
             var device = ReconcileDevice(subject, parent, endpointDevice, node);
             devices[endpointDevice.Endpoint] = device;
-            device.Clusters = Keep(device.Clusters, ReconcileClusters(subject, endpointDevice.Endpoint, clusters[endpointDevice.Endpoint], device.Clusters));
+            var previousClusters = device.Clusters;
+            device.Clusters = Keep(previousClusters, ReconcileClusters(subject, endpointDevice.Endpoint, clusters[endpointDevice.Endpoint], previousClusters));
+            AddRemoved(ref removedClusters, previousClusters, device.Clusters);
             if (parent is null)
             {
                 topLevelDevices[endpointDevice.Endpoint] = device;
@@ -48,14 +51,19 @@ internal static class MatterNodeReconciler
         }
 
         subject.IsConnected = isNodeConnected;
-        subject.Clusters = Keep(subject.Clusters, nodeClusters);
+        var previousNodeClusters = subject.Clusters;
+        subject.Clusters = Keep(previousNodeClusters, nodeClusters);
+        AddRemoved(ref removedClusters, previousNodeClusters, subject.Clusters);
         foreach (var (endpoint, device) in devices)
         {
             device.Parts = Keep(device.Parts, parts.GetValueOrDefault(endpoint) ?? []);
         }
 
         subject.Devices = Keep(subject.Devices, topLevelDevices);
+        var previousEndpoints = subject.Endpoints;
         subject.SetEndpointIndex(devices);
+
+        CompleteRemoved(removedClusters, previousEndpoints, devices, logger);
     }
 
     /// <summary>Marks the node and its devices as unavailable and sets their readings to null, once the controller lost its connection.</summary>
@@ -155,6 +163,44 @@ internal static class MatterNodeReconciler
         }
 
         return clusters;
+    }
+
+    /// <summary>
+    /// Completes the events of removed clusters and of removed or replaced devices, last, once the tree is in its new
+    /// shape, so that their observers learn that no more events come.
+    /// </summary>
+    private static void CompleteRemoved(
+        List<MatterCluster>? removedClusters, IReadOnlyDictionary<ushort, MatterDevice> previousEndpoints, Dictionary<ushort, MatterDevice> devices, ILogger logger)
+    {
+        foreach (var cluster in removedClusters ?? Enumerable.Empty<MatterCluster>())
+        {
+            cluster.CompleteEvents(logger);
+        }
+
+        foreach (var (endpoint, previous) in previousEndpoints)
+        {
+            if (!devices.TryGetValue(endpoint, out var device) || !ReferenceEquals(device, previous))
+            {
+                previous.CompleteEvents(logger);
+            }
+        }
+    }
+
+    /// <summary>Adds the clusters of <paramref name="previous"/> that <paramref name="next"/> does not hold.</summary>
+    private static void AddRemoved(ref List<MatterCluster>? removed, Dictionary<uint, MatterCluster> previous, Dictionary<uint, MatterCluster> next)
+    {
+        if (ReferenceEquals(previous, next))
+        {
+            return;
+        }
+
+        foreach (var (clusterId, cluster) in previous)
+        {
+            if (!next.TryGetValue(clusterId, out var kept) || !ReferenceEquals(kept, cluster))
+            {
+                (removed ??= []).Add(cluster);
+            }
+        }
     }
 
     /// <summary>Returns the current dictionary when it holds the same entries, so that an unchanged collection is not replaced.</summary>

@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Networking;
 using Namotion.Devices.Matter.Clusters;
+using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 using Namotion.Matter.Clusters;
@@ -167,9 +168,18 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
         where T : MatterCluster
         => GetCluster<T>(clusterId) ?? throw new NotSupportedException($"The device has no {typeof(T).Name[..^"Cluster".Length]} cluster.");
 
-    /// <summary>Handles a Matter event of one of the device's clusters, after the cluster published it.</summary>
-    internal virtual void OnEvent(MatterEvent matterEvent)
+    /// <summary>Handles a Matter event of one of the device's clusters, after the cluster published it; an observer that throws is logged.</summary>
+    internal virtual void OnEvent(MatterEvent matterEvent, ILogger logger)
     {
+    }
+
+    /// <summary>Completes the events of the device and its clusters once it is removed or replaced; its parts are completed on their own.</summary>
+    internal virtual void CompleteEvents(ILogger logger)
+    {
+        foreach (var cluster in Clusters.Values)
+        {
+            cluster.CompleteEvents(logger);
+        }
     }
 
     /// <summary>Sets the readings the device holds itself, beyond its clusters, to null while it is unavailable.</summary>

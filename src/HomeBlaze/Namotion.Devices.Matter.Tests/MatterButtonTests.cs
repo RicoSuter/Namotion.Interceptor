@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using HomeBlaze.Abstractions.Inputs;
+using Microsoft.Extensions.Logging;
+using Namotion.Interceptor.Testing;
 using Namotion.Matter.Clusters;
 using Namotion.Matter.Testing;
 
@@ -48,7 +50,87 @@ public class MatterButtonTests
 
         // Assert
         Assert.Equal([ButtonState.Down, ButtonState.Repeat, ButtonState.LongRelease, ButtonState.Down, ButtonState.Release], states);
-        Assert.Equal(ButtonState.Release, button.ButtonState);
+        Assert.Equal(ButtonState.None, button.ButtonState);
+    }
+
+    [Fact]
+    public async Task WhenSwitchIsPressed_ThenButtonStateIsDownUntilTheRelease()
+    {
+        // Arrange
+        await using var session = await StartAsync(featureMap: 0b1110);
+        var button = (MatterButton)session.Controller.Nodes[2].Devices[1];
+        var statesDuringRelease = new List<ButtonState?>();
+        using var subscription = button.Subscribe(new ButtonObserver(_ => statesDuringRelease.Add(button.ButtonState)));
+
+        // Act
+        await SendSwitchEventAsync(session, Switch.Events.InitialPress, 1, new JsonObject { ["newPosition"] = 1 });
+        var stateAfterPress = button.ButtonState;
+        await SendSwitchEventAsync(session, Switch.Events.ShortRelease, 2, new JsonObject { ["previousPosition"] = 1 });
+
+        // Assert
+        Assert.Equal(ButtonState.Down, stateAfterPress);
+        Assert.Equal([ButtonState.Down, ButtonState.Release], statesDuringRelease);
+        Assert.Equal(ButtonState.None, button.ButtonState);
+    }
+
+    [Fact]
+    public async Task WhenUnavailableSwitchReportsAPress_ThenThePressIsPublishedAndButtonStateStaysNull()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync(new MatterNodeBuilder(2)
+            .Endpoint(1, 0, [DeviceTypes.GenericSwitch], Switch.Id)
+            .Attribute(1, Switch.Id, Globals.Attributes.FeatureMap, 0b1110)
+            .Unavailable()
+            .Build());
+        var button = (MatterButton)session.Controller.Nodes[2].Devices[1];
+        var states = new List<ButtonState>();
+        using var subscription = Record(button, states);
+
+        // Act
+        await SendSwitchEventAsync(session, Switch.Events.InitialPress, 1, new JsonObject { ["newPosition"] = 1 });
+
+        // Assert
+        Assert.Equal([ButtonState.Down], states);
+        Assert.Null(button.ButtonState);
+    }
+
+    [Fact]
+    public async Task WhenButtonObserverThrows_ThenTheErrorIsLoggedAndLaterEventsAreApplied()
+    {
+        // Arrange
+        var logger = new RecordingLogger<MatterController>();
+        await using var session = await MatterTestSession.StartAsync(logger, new MatterNodeBuilder(2)
+            .Endpoint(1, 0, [DeviceTypes.GenericSwitch], Switch.Id)
+            .Attribute(1, Switch.Id, Globals.Attributes.FeatureMap, 0b1110)
+            .Build());
+        var button = (MatterButton)session.Controller.Nodes[2].Devices[1];
+        using var subscription = button.Subscribe(new ButtonObserver(_ => throw new InvalidOperationException("observer")));
+
+        // Act
+        await SendSwitchEventAsync(session, Switch.Events.InitialPress, 1, new JsonObject { ["newPosition"] = 1 });
+        await SendSwitchEventAsync(session, Switch.Events.ShortRelease, 2, new JsonObject { ["previousPosition"] = 1 });
+
+        // Assert
+        Assert.True(session.Controller.IsConnected);
+        Assert.Equal(ButtonState.None, button.ButtonState);
+        Assert.Equal(2, logger.Entries.Count(entry => entry.Level == LogLevel.Error && entry.Exception?.Message == "observer"));
+    }
+
+    [Fact]
+    public async Task WhenButtonIsReplaced_ThenItsEventsComplete()
+    {
+        // Arrange
+        await using var session = await StartAsync(featureMap: 0b1110);
+        var button = (MatterButton)session.Controller.Nodes[2].Devices[1];
+        var completed = new TaskCompletionSource();
+        using var subscription = button.Subscribe(new ButtonObserver(_ => { }, () => completed.TrySetResult()));
+
+        // Act
+        await session.SendAndWaitAsync("node_updated", new MatterNodeBuilder(2).Endpoint(1, 0, [DeviceTypes.OnOffLight], Switch.Id).Build());
+
+        // Assert
+        await completed.Task.WaitAsync(TestTimeouts.Default);
+        Assert.NotSame(button, session.Controller.Nodes[2].Devices[1]);
     }
 
     [Fact]
@@ -86,7 +168,7 @@ public class MatterButtonTests
         Assert.Null(button.ButtonState);
     }
 
-    private sealed class ButtonObserver(Action<ButtonEvent> onNext) : IObserver<ButtonEvent>
+    private sealed class ButtonObserver(Action<ButtonEvent> onNext, Action? onCompleted = null) : IObserver<ButtonEvent>
     {
         public void OnNext(ButtonEvent value) => onNext(value);
 
@@ -95,9 +177,6 @@ public class MatterButtonTests
             // The button never fails its stream.
         }
 
-        public void OnCompleted()
-        {
-            // The button never completes its stream.
-        }
+        public void OnCompleted() => onCompleted?.Invoke();
     }
 }

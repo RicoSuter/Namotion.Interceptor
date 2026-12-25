@@ -94,7 +94,15 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
             }
         }
 
+        var previous = controller.Nodes;
         controller.Nodes = next;
+        foreach (var subject in previous.Values)
+        {
+            if (!next.ContainsKey(subject.NodeId))
+            {
+                subject.CompleteEvents(logger);
+            }
+        }
     }
 
     /// <summary>Applies one event; an event that cannot be read is logged and skipped.</summary>
@@ -111,13 +119,14 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
                     ApplyNodeEvent(nodeEvent);
                     break;
                 case MatterNodeAddedEvent added:
-                    ApplyNode(added.Node);
+                    ApplyNode(added.Node)?.ResetEventNumber();
                     break;
                 case MatterNodeUpdatedEvent updated:
                     ApplyNode(updated.Node);
                     break;
-                case MatterNodeRemovedEvent removed when controller.Nodes.ContainsKey(removed.NodeId):
+                case MatterNodeRemovedEvent removed when controller.Nodes.TryGetValue(removed.NodeId, out var removedNode):
                     controller.Nodes = controller.Nodes.Where(entry => entry.Key != removed.NodeId).ToDictionary();
+                    removedNode.CompleteEvents(logger);
                     break;
                 case MatterServerInfoUpdatedEvent serverInfo:
                     controller.ApplyServerInfo(serverInfo.ServerInfo);
@@ -136,7 +145,8 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         // Device uptime and server time do not say when the event happened.
         => nodeEvent.TimestampType == MatterEventTimestampType.Epoch ? MatterTime.FromPosixMilliseconds(nodeEvent.Timestamp) : receivedAt;
 
-    private void ApplyNode(Namotion.Matter.MatterNode node)
+    /// <summary>Reconciles a node; returns the subject it already had, or null when the node is new.</summary>
+    private MatterNode? ApplyNode(Namotion.Matter.MatterNode node)
     {
         var existing = controller.Nodes.GetValueOrDefault(node.NodeId);
         var subject = Reconcile(existing, node);
@@ -144,6 +154,8 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         {
             controller.Nodes = new Dictionary<ulong, MatterNode>(controller.Nodes) { [node.NodeId] = subject };
         }
+
+        return existing;
     }
 
     private MatterNode Reconcile(MatterNode? subject, Namotion.Matter.MatterNode node)
@@ -194,15 +206,16 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
     private void ApplyNodeEvent(MatterNodeEventReceivedEvent nodeEvent)
     {
         if (!controller.Nodes.TryGetValue(nodeEvent.NodeId, out var node) ||
+            !node.TryAcceptEvent(nodeEvent.EventNumber) ||
             node.FindCluster(nodeEvent.Path.Endpoint, nodeEvent.Path.Cluster) is not { } cluster)
         {
             return;
         }
 
         var timestamp = GetTimestamp(nodeEvent, TimeProvider.System.GetUtcNow());
-        if (cluster.ApplyEvent(nodeEvent, timestamp) is { } matterEvent)
+        if (cluster.ApplyEvent(nodeEvent, timestamp, logger) is { } matterEvent)
         {
-            node.FindDevice(nodeEvent.Path.Endpoint)?.OnEvent(matterEvent);
+            node.FindDevice(nodeEvent.Path.Endpoint)?.OnEvent(matterEvent, logger);
         }
     }
 

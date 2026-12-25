@@ -22,10 +22,13 @@ public abstract partial class MatterCluster : ITitleProvider
 
     private static readonly IReadOnlyDictionary<AttributePath, MatterValue> EmptySnapshot = new Dictionary<AttributePath, MatterValue>();
 
+    // Replaces the events of a removed cluster, so that a later subscriber completes at once.
+    private static readonly Subject<MatterEvent> CompletedEvents = MatterEventPublisher.CreateCompleted<MatterEvent>();
+
     // The owner, kept in a field: a tracked property would attach the node under its own cluster.
     private readonly MatterNode _node;
 
-    // Created on the first subscription; published to by the event consumer only.
+    // Created on the first subscription; published to and completed by the event consumer only.
     private Subject<MatterEvent>? _events;
 
     private protected MatterCluster(MatterNode node, ushort endpoint)
@@ -85,18 +88,24 @@ public abstract partial class MatterCluster : ITitleProvider
     /// <summary>Sets every value to null.</summary>
     internal void Clear() => ApplySnapshot(EmptySnapshot, NullLogger.Instance);
 
-    /// <summary>Creates the record of a Matter event and publishes it; returns it, or null for an event without a generated record.</summary>
+    /// <summary>
+    /// Creates the record of a Matter event and publishes it, logging an observer that throws; returns it, or null for an
+    /// event without a generated record.
+    /// </summary>
     /// <exception cref="FormatException">The event payload does not have the event's fields.</exception>
-    internal MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    internal MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp, ILogger logger)
     {
         var matterEvent = CreateEvent(nodeEvent, timestamp);
         if (matterEvent is not null)
         {
-            Volatile.Read(ref _events)?.OnNext(matterEvent);
+            MatterEventPublisher.Publish(ref _events, matterEvent, logger);
         }
 
         return matterEvent;
     }
+
+    /// <summary>Completes the events once the cluster is removed, so that its observers do not wait on a cluster that receives none.</summary>
+    internal void CompleteEvents(ILogger logger) => MatterEventPublisher.Complete(ref _events, CompletedEvents, logger);
 
     /// <summary>Creates the record of a Matter event, or returns null for an unknown event.</summary>
     /// <exception cref="FormatException">The event payload does not have the event's fields.</exception>

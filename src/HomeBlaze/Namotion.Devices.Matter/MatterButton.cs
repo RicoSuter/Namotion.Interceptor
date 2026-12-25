@@ -2,6 +2,7 @@ using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Inputs;
 using Namotion.Devices.Matter.Clusters;
+using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter.Clusters;
 
@@ -9,7 +10,8 @@ namespace Namotion.Devices.Matter;
 
 /// <summary>
 /// A Generic Switch with the MomentarySwitch feature: each press of the Switch cluster is published as a
-/// <see cref="ButtonEvent"/>. The press count of a multi-press stays available as the cluster's raw event.
+/// <see cref="ButtonEvent"/>, and after a release the state is <see cref="HomeBlaze.Abstractions.Inputs.ButtonState.None"/>.
+/// The press count of a multi-press stays available as the cluster's raw event.
 /// </summary>
 [InterceptorSubject]
 public partial class MatterButton : MatterDevice, IButtonDevice, IObservable<ButtonEvent>
@@ -32,24 +34,42 @@ public partial class MatterButton : MatterDevice, IButtonDevice, IObservable<But
 
     public IDisposable Subscribe(IObserver<ButtonEvent> observer) => _buttonEvents.Subscribe(observer);
 
-    internal override void OnEvent(MatterEvent matterEvent)
+    internal override void OnEvent(MatterEvent matterEvent, ILogger logger)
     {
         if (ToButtonState(matterEvent) is not { } buttonState)
         {
             return;
         }
 
-        ButtonState = buttonState;
-        _buttonEvents.OnNext(new ButtonEvent
+        // While unavailable, the state stays null like every reading; the press is still published.
+        var isConnected = IsConnected;
+        if (isConnected)
+        {
+            ButtonState = buttonState;
+        }
+
+        MatterEventPublisher.Publish(_buttonEvents, new ButtonEvent
         {
             Timestamp = matterEvent.Timestamp,
             DeviceId = matterEvent.DeviceId,
             Button = this,
             ButtonState = buttonState
-        });
+        }, logger);
+
+        // A released button is no longer pressed, so its state returns to None, as with the other button devices.
+        if (isConnected && buttonState is HomeBlaze.Abstractions.Inputs.ButtonState.Release or HomeBlaze.Abstractions.Inputs.ButtonState.LongRelease)
+        {
+            ButtonState = HomeBlaze.Abstractions.Inputs.ButtonState.None;
+        }
     }
 
     internal override void ClearReadings() => ButtonState = null;
+
+    internal override void CompleteEvents(ILogger logger)
+    {
+        base.CompleteEvents(logger);
+        MatterEventPublisher.Complete(_buttonEvents, logger);
+    }
 
     private ButtonState? ToButtonState(MatterEvent matterEvent) => matterEvent switch
     {
