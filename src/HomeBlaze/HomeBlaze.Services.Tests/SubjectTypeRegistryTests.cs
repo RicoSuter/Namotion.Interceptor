@@ -22,6 +22,22 @@ public class SubjectTypeRegistryTests
     }
 
     [Fact]
+    public void WhenTypesAreAddedAfterATypeWasResolvedByItsQualifiedName_ThenItStaysRegistered()
+    {
+        // Arrange
+        var typeProvider = new TypeProvider();
+        var registry = new SubjectTypeRegistry(typeProvider);
+        Assert.Equal(typeof(ConcreteTestSubject), registry.ResolveType(typeof(ConcreteTestSubject).AssemblyQualifiedName!));
+
+        // Act
+        typeProvider.AddTypes([typeof(TestContainer)]);
+
+        // Assert
+        Assert.Contains(typeof(ConcreteTestSubject), registry.RegisteredTypes);
+        Assert.True(registry.IsRegistered(typeof(ConcreteTestSubject)));
+    }
+
+    [Fact]
     public void WhenAnAbstractSubjectTypeIsProvided_ThenItIsNotRegistered()
     {
         // Arrange

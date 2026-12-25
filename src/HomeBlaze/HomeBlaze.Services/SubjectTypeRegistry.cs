@@ -12,6 +12,13 @@ namespace HomeBlaze.Services;
 public class SubjectTypeRegistry
 {
     private readonly TypeProvider _typeProvider;
+
+    // Held while a snapshot is built and while a type resolved by its qualified name is added.
+    private readonly Lock _lock = new();
+
+    // Types resolved by a qualified name, which every snapshot built for new types keeps.
+    private readonly Dictionary<string, Type> _resolvedTypes = new(StringComparer.OrdinalIgnoreCase);
+
     private Snapshot? _snapshot;
 
     public SubjectTypeRegistry(TypeProvider typeProvider)
@@ -46,9 +53,18 @@ public class SubjectTypeRegistry
         type = Type.GetType(typeName);
         if (type != null && typeof(IInterceptorSubject).IsAssignableFrom(type))
         {
-            snapshot.TypesByName[typeName] = type;
-            if (type.FullName != null)
-                snapshot.TypesByName[type.FullName] = type;
+            lock (_lock)
+            {
+                _resolvedTypes[typeName] = type;
+                if (type.FullName != null)
+                    _resolvedTypes[type.FullName] = type;
+
+                snapshot = GetSnapshot();
+                snapshot.TypesByName[typeName] = type;
+                if (type.FullName != null)
+                    snapshot.TypesByName[type.FullName] = type;
+            }
+
             return type;
         }
 
@@ -97,15 +113,30 @@ public class SubjectTypeRegistry
 
     private Snapshot GetSnapshot()
     {
-        var types = _typeProvider.Types;
         var snapshot = Volatile.Read(ref _snapshot);
-        if (snapshot is null || !ReferenceEquals(snapshot.Source, types))
+        if (snapshot is not null && ReferenceEquals(snapshot.Source, _typeProvider.Types))
         {
-            snapshot = new Snapshot(types, ScanTypes(types), ScanExtensions(types));
-            Volatile.Write(ref _snapshot, snapshot);
+            return snapshot;
         }
 
-        return snapshot;
+        lock (_lock)
+        {
+            var types = _typeProvider.Types;
+            snapshot = _snapshot;
+            if (snapshot is null || !ReferenceEquals(snapshot.Source, types))
+            {
+                var typesByName = ScanTypes(types);
+                foreach (var (name, resolvedType) in _resolvedTypes)
+                {
+                    typesByName.TryAdd(name, resolvedType);
+                }
+
+                snapshot = new Snapshot(types, typesByName, ScanExtensions(types));
+                Volatile.Write(ref _snapshot, snapshot);
+            }
+
+            return snapshot;
+        }
     }
 
     private static ConcurrentDictionary<string, Type> ScanTypes(IReadOnlyCollection<Type> types)
