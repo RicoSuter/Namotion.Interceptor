@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Net.Http.Headers;
@@ -6,8 +5,8 @@ using Microsoft.Net.Http.Headers;
 namespace HomeBlaze.Plugins.StaticAssets;
 
 /// <summary>
-/// Answers a request for a static file of a plugin package, see
-/// <see cref="PluginStaticAssetEndpointRouteBuilderExtensions.MapPluginStaticAssets"/>.
+/// Answers a request for a static file of a plugin package, as
+/// <see cref="PluginStaticAssetEndpointRouteBuilderExtensions.MapPluginStaticAssets"/> describes.
 /// </summary>
 internal static class PluginStaticAssetRequestHandler
 {
@@ -18,27 +17,13 @@ internal static class PluginStaticAssetRequestHandler
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
-    /// <summary>
-    /// Answers the request with the file at <paramref name="path"/> in the static web assets folder of
-    /// <paramref name="package"/>, as <see cref="PluginStaticAssetEndpointRouteBuilderExtensions.MapPluginStaticAssets"/> describes.
-    /// </summary>
-    /// <param name="context">The context of the request.</param>
-    /// <param name="staticAssets">The static web assets of the loaded plugins.</param>
-    /// <param name="package">The route value of the package name.</param>
-    /// <param name="path">The raw route value of the path in the package's static web assets folder.</param>
     public static async Task HandleAsync(HttpContext context, PluginStaticAssets staticAssets, string? package, string? path)
     {
+        var request = context.Request;
         var response = context.Response;
         if (package is null ||
             !staticAssets.TryGetDirectory(package, out var directory) ||
-            !TryGetFilePath(directory, path, out var filePath))
-        {
-            response.StatusCode = StatusCodes.Status404NotFound;
-            return;
-        }
-
-        var file = new FileInfo(filePath);
-        if (!file.Exists)
+            GetFile(directory, path) is not { Exists: true } file)
         {
             response.StatusCode = StatusCodes.Status404NotFound;
             return;
@@ -46,61 +31,50 @@ internal static class PluginStaticAssetRequestHandler
 
         var lastModified = file.LastWriteTimeUtc;
         var entityTag = new EntityTagHeaderValue($"\"{lastModified.Ticks:x}-{file.Length:x}\"", isWeak: true);
-        if (IsNotModified(context.Request, entityTag))
+        if (IsNotModified(request, entityTag))
         {
             WriteHeaders(response, entityTag, lastModified);
             response.StatusCode = StatusCodes.Status304NotModified;
             return;
         }
 
-        var contentType = ContentTypes.TryGetContentType(filePath, out var knownContentType)
-            ? WithCharset(knownContentType)
-            : FallbackContentType;
-
-        if (HttpMethods.IsHead(context.Request.Method))
+        FileStream? content = null;
+        if (!HttpMethods.IsHead(request.Method))
         {
-            WriteHeaders(response, entityTag, lastModified);
-            response.ContentType = contentType;
-            response.ContentLength = file.Length;
-            return;
-        }
-
-        FileStream content;
-        try
-        {
-            content = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        }
-        // The file was deleted after it was checked.
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-        {
-            response.StatusCode = StatusCodes.Status404NotFound;
-            return;
+            try
+            {
+                content = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            }
+            // The file was deleted after it was checked.
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+            {
+                response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
         }
 
         await using (content)
         {
             WriteHeaders(response, entityTag, lastModified);
-            response.ContentType = contentType;
-            response.ContentLength = content.Length;
-            await content.CopyToAsync(response.Body, context.RequestAborted);
+            response.ContentType = ContentTypes.TryGetContentType(file.Name, out var contentType)
+                ? WithCharset(contentType)
+                : FallbackContentType;
+            response.ContentLength = content?.Length ?? file.Length;
+            if (content is not null)
+            {
+                await content.CopyToAsync(response.Body, context.RequestAborted);
+            }
         }
     }
 
-    private static bool TryGetFilePath(string directory, string? path, [NotNullWhen(true)] out string? filePath)
+    private static FileInfo? GetFile(string directory, string? path)
     {
-        filePath = null;
-        if (string.IsNullOrEmpty(path) || Path.IsPathRooted(path) || path.Contains('\\'))
+        // The path is the raw route value and is never unescaped, so "%2F" is no separator. A segment starting with a
+        // dot covers "..", "." and hidden files or folders.
+        if (string.IsNullOrEmpty(path) || Path.IsPathRooted(path) || path.Contains('\\') ||
+            path.StartsWith('.') || path.Contains("/.", StringComparison.Ordinal))
         {
-            return false;
-        }
-
-        // A segment starting with a dot covers "..", "." and hidden files or folders.
-        foreach (var segment in path.AsSpan().Split('/'))
-        {
-            if (path.AsSpan(segment).StartsWith('.'))
-            {
-                return false;
-            }
+            return null;
         }
 
         var root = Path.GetFullPath(directory);
@@ -110,13 +84,7 @@ internal static class PluginStaticAssetRequestHandler
         }
 
         var fullPath = Path.GetFullPath(Path.Combine(root, path));
-        if (!fullPath.StartsWith(root, PathComparison))
-        {
-            return false;
-        }
-
-        filePath = fullPath;
-        return true;
+        return fullPath.StartsWith(root, PathComparison) ? new FileInfo(fullPath) : null;
     }
 
     /// <summary>Gets a <c>text/*</c> content type with <c>charset=utf-8</c> when it names no charset, and any other type as given.</summary>

@@ -1,7 +1,6 @@
-using HomeBlaze.Plugins.StaticAssets;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using HomeBlaze.Plugins.Models;
+using HomeBlaze.Plugins.StaticAssets;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace HomeBlaze.Plugins.Tests.StaticAssets;
@@ -54,11 +53,28 @@ public class PluginStaticAssetsTests : IDisposable
 
         // Act
         handle.Dispose();
-        handle.Dispose();
 
         // Assert
         Assert.False(registry.TryGetDirectory("P", out _));
         Assert.Empty(registry.StyleSheets);
+    }
+
+    [Fact]
+    public void WhenADisposedHandleIsDisposedAgain_ThenTheReAddedPackageStays()
+    {
+        // Arrange
+        var registry = CreateRegistry();
+        var packageDirectory = CreatePackage("P", true, "P.bundle.scp.css");
+        var staleHandle = registry.Add("P", packageDirectory);
+        staleHandle.Dispose();
+        using var handle = registry.Add("P", packageDirectory);
+
+        // Act
+        staleHandle.Dispose();
+
+        // Assert
+        Assert.True(registry.TryGetDirectory("P", out _));
+        Assert.Equal(["_content/P/P.bundle.scp.css"], registry.StyleSheets.ToArray());
     }
 
     [Theory]
@@ -115,7 +131,7 @@ public class PluginStaticAssetsTests : IDisposable
             Feeds = [new PluginFeedEntry { Name = "local", Url = FindPluginsFolder() }, new PluginFeedEntry { Name = "nuget.org", Url = "https://api.nuget.org/v3/index.json" }],
             Plugins = [new PluginEntry { PackageName = "MyCompany.SamplePlugin1.HomeBlaze", Version = "1.0.0" }],
         };
-        var loader = new PluginLoader(configuration, NullLoggerFactory.Instance, registry);
+        using var loader = new PluginLoader(configuration, NullLoggerFactory.Instance, registry);
 
         // Act
         var result = await loader.LoadPluginsAsync(CancellationToken.None);

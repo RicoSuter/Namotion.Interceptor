@@ -24,10 +24,10 @@ public class PluginLoader : IDisposable
         ILoggerFactory loggerFactory,
         PluginStaticAssets staticAssets)
     {
-        _staticAssets = staticAssets;
         _config = config;
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger<PluginLoader>();
+        _staticAssets = staticAssets;
     }
 
     public NuGetPluginLoader? Loader => _loader;
