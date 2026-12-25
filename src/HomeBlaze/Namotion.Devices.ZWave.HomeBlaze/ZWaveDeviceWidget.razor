@@ -69,6 +69,21 @@
                 {
                     <ZWaveFigure Label="Battery" Text="@FormatBattery(battery)" />
                 }
+                @if (Device.Link is { } link)
+                {
+                    @if (link.Route is { } route)
+                    {
+                        <ZWaveFigure Label="Route" Text="@route" />
+                    }
+                    @if (link.TransmitFailureCount is > 0 and var failures)
+                    {
+                        <ZWaveFigure Label="Failed" Text="@($"{failures} of {failures + (link.TransmitCount ?? 0)}")" />
+                    }
+                    @if (link.SignalStrengthText is { } signalStrength)
+                    {
+                        <ZWaveFigure Label="Signal" Text="@signalStrength" />
+                    }
+                }
             </MudStack>
 
             @if (Device.IsLifelineMissing == true)
