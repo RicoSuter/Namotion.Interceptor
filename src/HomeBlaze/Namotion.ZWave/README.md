@@ -13,6 +13,7 @@ A standalone .NET library that talks to a Z-Wave controller, such as a USB stick
 - Wake-up destination and lifeline set up during the interview, both optional
 - Embedded device database with names, descriptions, manuals and instructions for known products
 - Adding nodes, removing nodes and removing failed nodes, with time limits checked against the 500 series programming guide where it has one
+- Optional link diagnostics per node: the route, the neighbors, the signal strength and counts of transmissions, failures and received commands, read from the controller without radio traffic
 - Events on one dispatch loop, so state changes and events arrive one at a time and in order
 - No runtime code generation; the node cache and the device database use source-generated JSON serialization
 
@@ -165,6 +166,7 @@ controller.NodeStatusChanged += (_, args) =>
 | `SetWakeUpDestination` | true | Whether the interview makes the controller the wake-up destination of a sleeping node. Turn it off when another controller manages the nodes. |
 | `ConfigureLifeline` | true | Whether the interview adds the controller to the lifeline of a Z-Wave Plus node that misses it. Turn it off when another controller manages the nodes. |
 | `ActiveNodeIds` | null | The nodes the controller sends frames to on its own; null for all. See [Active nodes](#active-nodes). |
+| `ReadLinkDiagnostics` | false | Whether routes, neighbors, signal strength and transmission counts are read and kept per node. See [Link diagnostics](#link-diagnostics). |
 | `StopNetworkManagementOnConnect` | false | Whether nodes can be added and removed, which needs a STOP at each connect. Leave it off in a program that must only read. |
 | `NodeCache` | null | Where the static facts of the network are kept between connections; null interviews every node on every connection. |
 | `NodeCacheSaveTimeout` | 10 s | How long `DisposeAsync` waits for the node cache saves before it cancels the one in progress and returns with a Warning. |
@@ -317,6 +319,19 @@ if (ZWaveDeviceDatabase.TryFind(0x0086, 0x0001, 0x005A, firmwareVersion: null, s
 
 The index is loaded on the first call. It has no configuration parameter definitions.
 
+### Link diagnostics
+
+With `ReadLinkDiagnostics` on, `ZWaveNode.LinkStatistics` holds a `ZWaveLinkStatistics` snapshot per node; with it off, nothing is sent or counted for it and `LinkStatistics` is null. Reading never sends a frame to a node: the route and the neighbors come from the controller's memory, so a sleeping node is not woken up.
+
+- **Routes and neighbors:** GetPriorityRoute (0x92) and GetRoutingInfo (0x80) are read for every node at the connect, for a node added during the connection, and on demand through `ZWaveNode.ReadLinkDiagnosticsAsync`. Without transmit reports, the route is also read again after a command that needed more than one attempt or failed, once per node at a time. The reads use the lowest priority on the serial line and a 1 s timeout; a function that times out, is refused or answers something invalid is skipped for the rest of the connection and logged once at Information.
+- **Transmit reports:** when the controller lists SerialApiSetup (0x0B) and its SetTxStatusReport subcommand, the connect enables them, and each SendData callback then carries the route actually used, the signal strength of the acknowledgment, the speed and the failed hop. A controller that lacks, refuses or ignores it (1 s) is logged once and connects normally, with routes, neighbors and counts only.
+- **Counts:** `TransmitCount`, `TransmitFailureCount`, `CommandFailureCount`, `ResponseTimeoutCount`, `ReceivedCount` and `ReceiveErrorCount` count per attempt and per connection and are not saved in the node cache, so a command acknowledged on the third attempt is one transmit and two failures. A failure is a `NoAck`, `Fail`, `NoRoute` or `NotIdle` attempt, except the `NoAck` of a sleeping node that was asleep. A response timeout is a Get that was acknowledged and got no report. A received command that is malformed counts as a receive error.
+- **Signal strength:** `SignalStrength` averages the RSSI of the acknowledgments (old value times 0.75 plus the new one times 0.25). It is null when unknown (RSSI 127). `ZWaveRssi.Dbm` is null for 126 (receiver saturated) and 125 (no signal detected), which are never given as dBm.
+- **Route:** `ZWaveRoute` has the `Kind`, the `Repeaters`, the `Speed` and, after a failed transmission, the `FailedHop`. A controller of the 500 series such as the Aeotec Z-Stick Gen5 (SDK 6.5x) lists 0x80 and 0x92 but not 0x0B, so it gives routes, neighbors and counts but no signal strength, and its route is the stored last working route, not the route of each transmission.
+- **Staleness:** nothing is read on a timer, so the route and the neighbors can be old; `RouteReadTime` says when they were read.
+
+`ZWaveController.LinkStatisticsChanged` is raised on the dispatch loop when a node's statistics changed, at most once while an earlier raise is pending for that node.
+
 ### Network management
 
 Adding and removing nodes needs `StopNetworkManagementOnConnect`. At each connect, the controller is then told to stop adding and removing before the node list is read, for at most 5 s, so that it never keeps waiting for a device after a program that could not stop it. Without the option, nothing that changes what the controller does is sent, and `NetworkManagementState` is `Unavailable`.
@@ -468,6 +483,7 @@ Interview failures don't throw: they are logged as Warnings and show in `Intervi
 - **Generic values** (`IZWaveValueReport`) are read only. Byte blocks other than decimals and repeated groups are left out. A byte whose named values zwave.xml writes as bit flags, such as Indicator 0x00 "off", shows only its number. The labels are those of zwave.xml and can read technically.
 - **Device database:** product descriptions only, no configuration parameter definitions.
 - **Controllers:** the tests replay the recorded startup of an Aeotec Z-Stick Gen5 (500 series). Other controllers are not covered by tests.
+- **Link diagnostics:** no rebuilding (healing) or setting of routes, no RSSI of received frames, no Long Range. Without transmit reports the route is the stored route, not the route of each transmission.
 - **Not a NuGet package,** see [Installation](#installation).
 
 ## Thread Safety and Events
@@ -485,6 +501,7 @@ Interview failures don't throw: they are logged as Warnings and show in `Intervi
 | `ZWaveController.InterviewStageChanged` | A node completed an interview stage, or a reinterview lowered it |
 | `ZWaveController.InterviewOutcomeChanged` | A node's interview outcome changed |
 | `ZWaveController.NodeAdded` | `StartAddNodeAsync` added a node |
+| `ZWaveController.LinkStatisticsChanged` | A node's link statistics changed, with `ReadLinkDiagnostics` |
 | `ZWaveController.NetworkManagementStateChanged` | `NetworkManagementState` changed |
 | `ZWaveNetworkOperation.Changed` | The step, deadline, node ID or found device of an operation changed |
 
@@ -525,6 +542,8 @@ The library uses these Serial API functions:
 | ApplicationUpdate, RequestNodeInfo | 0x49, 0x60 | Node information frames |
 | AddNodeToNetwork, RemoveNodeFromNetwork | 0x4A, 0x4B | Adding and removing |
 | AssignSucReturnRoute, DeleteSucReturnRoute | 0x51, 0x55 | Route of an added node to the controller |
+| SerialApiSetup | 0x0B | Transmit reports, with `ReadLinkDiagnostics` |
+| GetRoutingInfo, GetPriorityRoute | 0x80, 0x92 | Neighbors and route, with `ReadLinkDiagnostics` |
 | RemoveFailedNode, IsFailedNode | 0x61, 0x62 | Removing a failed node |
 
 The code in `CommandClasses/Generated` and the embedded device index are produced by `Namotion.ZWave.Generator` and checked in; the generator is not part of the library build. The tests use an in-process simulated controller (`Namotion.ZWave.Tests/Testing/Simulation`), and `Namotion.ZWave.Probe` is a console tool that connects read-only, behind a filter that writes only what reading needs.
@@ -539,6 +558,7 @@ The XML documentation of each type is the reference; this lists the main entry p
 | `ZWaveControllerOptions` | `Namotion.ZWave` | See [Configuration](#configuration) |
 | `ZWaveNode` | `Namotion.ZWave` | `Id`, `ProtocolInfo`, `Status`, `InterviewStage`, `InterviewOutcome`, `Endpoints`, `DeviceDescription`, `IsControllerInLifeline`, `PingAsync`, `ReinterviewAsync`, `RefreshValuesAsync`, `CommandReceived` |
 | `ZWaveEndpoint` | `Namotion.ZWave` | `Index`, `SupportedCommandClasses`, `ControlledCommandClasses`, `CapabilityReports`, `SendAsync`, `GetAsync`, the typed APIs |
+| `ZWaveLinkStatistics`, `ZWaveRoute`, `ZWaveRouteKind`, `ZWaveRouteSpeed`, `ZWaveRssi`, `ZWaveLinkStatisticsChangedEventArgs` | `Namotion.ZWave.Diagnostics`, `Namotion.ZWave` | `ZWaveNode.LinkStatistics`, `ZWaveNode.ReadLinkDiagnosticsAsync`, `ZWaveController.LinkStatisticsChanged` |
 | `ZWaveNetworkOperation`, `ZWaveNetworkOperationResult` | `Namotion.ZWave` | `Step`, `Deadline`, `NodeId`, `RequestStop`, `Completion`, `Changed`; `Outcome`, `IsStopConfirmed` |
 | `ZWaveProtocolInfo`, `ZWaveNodeStatus`, `ZWaveInterviewStage`, `ZWaveInterviewOutcome` | `Namotion.ZWave` | What the controller knows about a node, and where it stands |
 | `ZWaveException` and its subclasses | `Namotion.ZWave` | See [Failure Handling](#failure-handling) |
