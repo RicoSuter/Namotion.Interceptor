@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Numerics;
 using Namotion.ZWave.SerialApi;
 
 namespace Namotion.ZWave.Diagnostics;
@@ -109,7 +110,14 @@ internal static class LinkDiagnosticsFrames
             return false;
         }
 
-        var builder = ImmutableArray.CreateBuilder<byte>();
+        // Sized exactly, so that draining hands over the array without a copy.
+        var count = 0;
+        foreach (var value in payload)
+        {
+            count += BitOperations.PopCount(value);
+        }
+
+        var builder = ImmutableArray.CreateBuilder<byte>(count);
         for (var index = 0; index < payload.Length; index++)
         {
             for (var bit = 0; bit < 8; bit++)
@@ -122,7 +130,7 @@ internal static class LinkDiagnosticsFrames
             }
         }
 
-        neighbors = builder.ToImmutable();
+        neighbors = builder.DrainToImmutable();
         return true;
     }
 
