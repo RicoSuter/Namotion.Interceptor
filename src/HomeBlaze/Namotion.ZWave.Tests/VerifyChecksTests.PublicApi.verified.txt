@@ -12646,6 +12646,61 @@ namespace Namotion.ZWave.DeviceDatabase
         public static bool operator >=(Namotion.ZWave.DeviceDatabase.ZWaveVersion left, Namotion.ZWave.DeviceDatabase.ZWaveVersion right) { }
     }
 }
+namespace Namotion.ZWave.Diagnostics
+{
+    public readonly struct ZWaveLinkStatistics : System.IEquatable<Namotion.ZWave.Diagnostics.ZWaveLinkStatistics>
+    {
+        public ZWaveLinkStatistics(long TransmitCount, long TransmitFailureCount, long CommandFailureCount, long ResponseTimeoutCount, long ReceivedCount, long ReceiveErrorCount, Namotion.ZWave.ZWaveTransmitStatus? LastTransmitStatus, Namotion.ZWave.Diagnostics.ZWaveRssi? SignalStrength, Namotion.ZWave.Diagnostics.ZWaveRoute? Route, System.Collections.Immutable.ImmutableArray<byte>? Neighbors, System.DateTimeOffset? RouteReadTime) { }
+        public long CommandFailureCount { get; init; }
+        public Namotion.ZWave.ZWaveTransmitStatus? LastTransmitStatus { get; init; }
+        public System.Collections.Immutable.ImmutableArray<byte>? Neighbors { get; init; }
+        public long ReceiveErrorCount { get; init; }
+        public long ReceivedCount { get; init; }
+        public long ResponseTimeoutCount { get; init; }
+        public Namotion.ZWave.Diagnostics.ZWaveRoute? Route { get; init; }
+        public System.DateTimeOffset? RouteReadTime { get; init; }
+        public Namotion.ZWave.Diagnostics.ZWaveRssi? SignalStrength { get; init; }
+        public long TransmitCount { get; init; }
+        public long TransmitFailureCount { get; init; }
+    }
+    public sealed class ZWaveRoute : System.IEquatable<Namotion.ZWave.Diagnostics.ZWaveRoute>
+    {
+        public ZWaveRoute(Namotion.ZWave.Diagnostics.ZWaveRouteKind Kind, System.Collections.Immutable.ImmutableArray<byte> Repeaters, Namotion.ZWave.Diagnostics.ZWaveRouteSpeed? Speed) { }
+        [System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "LastWorking",
+                "FirstFailed"})]
+        public System.ValueTuple<byte, byte>? FailedHop { get; init; }
+        public bool IsDirect { get; }
+        public Namotion.ZWave.Diagnostics.ZWaveRouteKind Kind { get; init; }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.Diagnostics.ZWaveRssi?> RepeaterSignalStrengths { get; init; }
+        public System.Collections.Immutable.ImmutableArray<byte> Repeaters { get; init; }
+        public Namotion.ZWave.Diagnostics.ZWaveRouteSpeed? Speed { get; init; }
+        public bool Equals(Namotion.ZWave.Diagnostics.ZWaveRoute? other) { }
+        public override int GetHashCode() { }
+    }
+    public enum ZWaveRouteKind : byte
+    {
+        LastWorking = 1,
+        NextToLastWorking = 2,
+        Application = 16,
+        LastTransmission = 128,
+    }
+    public enum ZWaveRouteSpeed : byte
+    {
+        Speed9600 = 1,
+        Speed40K = 2,
+        Speed100K = 3,
+    }
+    public readonly struct ZWaveRssi : System.IEquatable<Namotion.ZWave.Diagnostics.ZWaveRssi>
+    {
+        public ZWaveRssi(sbyte Value) { }
+        public int? Dbm { get; }
+        public bool IsNoSignalDetected { get; }
+        public bool IsReceiverSaturated { get; }
+        public sbyte Value { get; init; }
+        public override string ToString() { }
+    }
+}
 namespace Namotion.ZWave.NodeCache
 {
     public interface IZWaveNodeCache

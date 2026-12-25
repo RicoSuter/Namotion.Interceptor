@@ -1,3 +1,5 @@
+using Namotion.ZWave.Diagnostics;
+
 namespace Namotion.ZWave.SerialApi;
 
 /// <summary>
@@ -32,8 +34,14 @@ internal static class SendDataExtensions
         payload[^1] = transmitOptions;
 
         var callback = await driver.SendCallbackRequestAsync(FunctionId.SendData, payload, SerialApiCallback.SendData, immediate, cancellationToken).ConfigureAwait(false);
-        return callback is { } frame
-            ? new SendDataResult(true, (ZWaveTransmitStatus)frame.Payload[1])
-            : SendDataResult.NotAccepted;
+        if (callback is not { } frame)
+        {
+            return SendDataResult.NotAccepted;
+        }
+
+        return new SendDataResult(
+            true,
+            (ZWaveTransmitStatus)frame.Payload[1],
+            LinkDiagnosticsFrames.TryParseTransmitReport(frame.Payload, out var report) ? report : null);
     }
 }
