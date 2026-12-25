@@ -179,7 +179,7 @@ Each node of the network except the controller and the hidden ones is a `ZWaveDe
 | `IsConnected` | True for Alive, Awake and Asleep while the stick is connected, but false for a sleeping device that was never interviewed and has not sent anything since HomeBlaze started |
 | `InterviewStage`, `InterviewOutcome` | How far the interview is, and whether it is complete, waiting for the device or given up |
 | `IsLifelineMissing` | Whether the device's lifeline misses the controller, null when unknown |
-| `InterviewMessage` | What to do so that the device can be interviewed, also shown in its widget: it was just added and fell asleep, or it was never interviewed and is asleep or does not answer |
+| `InterviewMessage` | What to do so that the device can be read, also shown in its widget: it was just added and fell asleep, or it was never completely read and is asleep, does not answer or was given up. A device that has its components shows nothing while it is interviewed again |
 | `LastUpdated` | The time of the last command the device sent |
 
 ### Operations

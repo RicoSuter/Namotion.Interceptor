@@ -44,6 +44,36 @@ public class ZWaveSerialPortsTests
     }
 
     [Fact]
+    public void WhenALinkIsRelative_ThenItsTargetIsTheFullPathOfThePort()
+    {
+        // Creating a symbolic link needs a privilege on Windows.
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Arrange
+        var directory = Directory.CreateTempSubdirectory("zwave-devices-tests-");
+        try
+        {
+            var port = Path.Combine(directory.FullName, "ttyACM0");
+            File.WriteAllText(port, string.Empty);
+            var link = Path.Combine(directory.CreateSubdirectory("serial/by-id").FullName, "usb-0658_0200-if00");
+            File.CreateSymbolicLink(link, "../../ttyACM0");
+
+            // Act
+            var target = ZWaveSerialPorts.FindTarget(link);
+
+            // Assert
+            Assert.Equal(port, target);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void WhenALinkDoesNotExist_ThenItHasNoTarget()
     {
         // Arrange

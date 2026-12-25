@@ -88,7 +88,7 @@ public partial class ZWaveTests
         await Assertions.Expect(dialog.Locator("[data-testid='zwave-connection-port-name']")).ToBeVisibleAsync(new() { Timeout = Timeout });
 
         // Assert
-        await Assertions.Expect(dialog.GetByText("stays the same when the stick is replugged")).ToHaveCountAsync(hasPorts ? 1 : 0, new() { Timeout = Timeout });
+        await Assertions.Expect(dialog.GetByText("On Linux, a stick is listed by its /dev/serial/by-id/ path, which stays the same when it is replugged; its short name can change.")).ToHaveCountAsync(hasPorts ? 1 : 0, new() { Timeout = Timeout });
         var hint = dialog.Locator(".mud-alert").Filter(new() { HasText = "No serial port found." });
         await Assertions.Expect(hint).ToHaveCountAsync(hasPorts ? 0 : 1);
         if (!hasPorts)

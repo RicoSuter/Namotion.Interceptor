@@ -50,7 +50,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         InterviewOutcome = null;
         IsLifelineMissing = null;
         IsBeingSetUp = false;
-        IsKnown = false;
+        HasCompletedInterview = false;
         HasCommunicated = false;
         ProtocolInfo = null;
         ManufacturerId = null;
@@ -109,39 +109,26 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     public partial bool? IsLifelineMissing { get; internal set; }
 
     /// <summary>
-    /// Gets what the user must do so that the device can be interviewed, or null: it fell asleep during its setup, or, while
-    /// the stick is connected, it was never interviewed and is asleep or does not answer.
+    /// Gets what the user must do so that the device can be read, or null: it fell asleep during its setup, or, while the
+    /// stick is connected, it was never completely read and is asleep, does not answer or its interview was given up. A
+    /// device that has its components shows nothing while it is interviewed again.
     /// </summary>
     [Derived]
     [State(Position = 414)]
     [Category("Network")]
-    public string? InterviewMessage
+    public string? InterviewMessage => (InterviewOutcome, Status) switch
     {
-        get
-        {
-            if (InterviewOutcome != ZWaveInterviewOutcome.WaitingForNode)
-            {
-                return null;
-            }
-
-            if (IsBeingSetUp && Status == ZWaveNodeStatus.Asleep)
-            {
-                return $"Device {NodeId} fell asleep during setup. Wake it, usually by pressing its button.";
-            }
-
-            if (IsKnown || !IsHubConnected)
-            {
-                return null;
-            }
-
-            return Status switch
-            {
-                ZWaveNodeStatus.Asleep => "HomeBlaze does not know this device yet, because it is asleep. Wake it, usually by pressing its button. Otherwise it is read the next time it wakes up by itself.",
-                ZWaveNodeStatus.Dead => "This device does not answer. Check that it has power and is in range.",
-                _ => null
-            };
-        }
-    }
+        (ZWaveInterviewOutcome.WaitingForNode, ZWaveNodeStatus.Asleep) when IsBeingSetUp =>
+            $"Device {NodeId} fell asleep during setup. Wake it, usually by pressing its button.",
+        _ when HasCompletedInterview || !IsHubConnected => null,
+        (ZWaveInterviewOutcome.WaitingForNode, ZWaveNodeStatus.Asleep) when ManufacturerId is null =>
+            "HomeBlaze does not know this device yet, because it is asleep. Wake it, usually by pressing its button. Otherwise it is usually read the next time it wakes up by itself.",
+        (ZWaveInterviewOutcome.WaitingForNode, ZWaveNodeStatus.Asleep) =>
+            "This device is not completely read yet, because it is asleep. Wake it, usually by pressing its button. Otherwise it is usually read the next time it wakes up by itself.",
+        (ZWaveInterviewOutcome.WaitingForNode, ZWaveNodeStatus.Dead) => "This device does not answer. Check that it has power and is in range.",
+        (ZWaveInterviewOutcome.GivenUp, _) => "HomeBlaze could not read this device after several attempts. Use Interview Again, and wake the device if it runs on a battery.",
+        _ => null
+    };
 
     /// <summary>Gets the device database's description of the product, or null when the database does not know it.</summary>
     public partial ZWaveDeviceDescription? DeviceDescription { get; internal set; }
@@ -154,10 +141,11 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     internal partial bool IsBeingSetUp { get; set; }
 
     /// <summary>
-    /// Gets or sets whether an interview of the node completed or its identity was in the saved interview data. The
-    /// <see cref="InterviewStage"/> does not say so, as a reinterview lowers it.
+    /// Gets or sets whether an interview of the node completed once, so that the device has its components. The
+    /// <see cref="InterviewStage"/> does not say so, as a reinterview lowers it, nor does the identity, which the saved data
+    /// of an interrupted interview already has.
     /// </summary>
-    internal partial bool IsKnown { get; set; }
+    internal partial bool HasCompletedInterview { get; set; }
 
     /// <summary>
     /// Gets or sets whether the node was ever heard from, now or according to the saved interview data. A node that can sleep
@@ -469,8 +457,6 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     // routing, read-back and the title keep working on the facts of the last complete interview.
     private void Update(ZWaveNode node)
     {
-        // Before the state, so that a known device never shows that it is not known.
-        IsKnown = node.InterviewStage == ZWaveInterviewStage.Complete || node.ManufacturerId is not null;
         RefreshState(node);
         ProtocolInfo = node.ProtocolInfo;
         ManufacturerId = node.ManufacturerId;

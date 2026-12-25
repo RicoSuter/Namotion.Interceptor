@@ -117,7 +117,7 @@ else
                            Value="@(_ports.Contains(_portName ?? string.Empty) ? _portName : null)"
                            ValueChanged="@(value => Update(() => _portName = value))"
                            Label="Ports found"
-                           HelperText="On Linux, a /dev/serial/by-id/ path stays the same when the stick is replugged; a short name can change."
+                           HelperText="On Linux, a stick is listed by its /dev/serial/by-id/ path, which stays the same when it is replugged; its short name can change."
                            Class="mt-2">
                     @foreach (var port in _ports)
                     {

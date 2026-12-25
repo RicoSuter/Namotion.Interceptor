@@ -2,6 +2,7 @@ using Namotion.Devices.ZWave.Tests.Testing;
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave;
 using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.Network;
 using Namotion.ZWave.Tests.Testing.Simulation;
 using static Namotion.Devices.ZWave.Tests.Testing.ZWaveHubWaits;
 
@@ -10,8 +11,14 @@ namespace Namotion.Devices.ZWave.Tests;
 /// <summary>Tests of what a device whose interview waits for the node says, and whether it is connected.</summary>
 public class ZWaveUnreadDeviceTests
 {
-    private const string AsleepMessage = "HomeBlaze does not know this device yet, because it is asleep. Wake it, usually by pressing its button. Otherwise it is read the next time it wakes up by itself.";
+    private const string AsleepMessage = "HomeBlaze does not know this device yet, because it is asleep. Wake it, usually by pressing its button. Otherwise it is usually read the next time it wakes up by itself.";
+    private const string PartlyReadMessage = "This device is not completely read yet, because it is asleep. Wake it, usually by pressing its button. Otherwise it is usually read the next time it wakes up by itself.";
+    private const string GivenUpMessage = "HomeBlaze could not read this device after several attempts. Use Interview Again, and wake the device if it runs on a battery.";
     private const string DeadMessage = "This device does not answer. Check that it has power and is in range.";
+
+    // The delays after the failed attempts of an interview.
+    private static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(20)];
+    private static readonly TimeSpan ReportTimeout = new ZWaveControllerOptions().ReportTimeout;
 
     [Fact]
     public async Task WhenASleepingDeviceWasNeverHeardFrom_ThenItAsksToBeWokenAndIsNotConnectedUntilItWakesUp()
@@ -80,7 +87,7 @@ public class ZWaveUnreadDeviceTests
     }
 
     [Fact]
-    public async Task WhenAKnownSleepingDeviceMustBeReadAgainAfterARestart_ThenItIsConnectedWithoutAMessage()
+    public async Task WhenAKnownSleepingDeviceMustBeReadAgainAfterARestart_ThenItIsConnectedAndAsksToBeWoken()
     {
         // The wake-up destination is another node, so turning the option on interviews the node again after its node information.
         await RunAfterRestartAsync(
@@ -88,10 +95,103 @@ public class ZWaveUnreadDeviceTests
             static async hub =>
             {
                 var device = await WaitForWaitingDeviceAsync(hub, 30, ZWaveNodeStatus.Asleep);
-                Assert.NotNull(device.ProductCode);
-                Assert.Null(device.InterviewMessage);
-                Assert.True(device.IsConnected);
+                AssertIsPartlyRead(device);
             });
+    }
+
+    [Fact]
+    public async Task WhenTheHubRestartsAfterAnInterruptedFirstInterview_ThenTheDeviceStillAsksToBeWoken()
+    {
+        // Arrange
+        var dataDirectory = Directory.CreateTempSubdirectory("zwave-devices-tests-");
+        try
+        {
+            var first = CreateSimulatorWithoutVersions();
+            var firstHub = ZWaveTestHost.CreateHub(first, dataDirectory.FullName);
+            await using (await ZWaveTestHost.StartAsync(firstHub))
+            {
+                await InterruptInterviewAfterIdentityAsync(first, firstHub);
+            }
+
+            var hub = ZWaveTestHost.CreateHub(CreateSimulatorWithoutVersions(), dataDirectory.FullName, static hub => hub.HomeId = SimulatedController.HomeId);
+
+            // Act
+            await using var running = await ZWaveTestHost.StartAsync(hub);
+            var device = await WaitForWaitingDeviceAsync(hub, 30, ZWaveNodeStatus.Asleep);
+
+            // Assert
+            AssertIsPartlyRead(device);
+        }
+        finally
+        {
+            dataDirectory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheStickReconnectsAfterAnInterruptedFirstInterview_ThenTheDeviceStillAsksToBeWoken()
+    {
+        // Arrange
+        var dataDirectory = Directory.CreateTempSubdirectory("zwave-devices-tests-");
+        try
+        {
+            var simulator = CreateSimulatorWithoutVersions();
+            var hub = ZWaveTestHost.CreateHub(simulator, dataDirectory.FullName);
+            await using var running = await ZWaveTestHost.StartAsync(hub);
+            await InterruptInterviewAfterIdentityAsync(simulator, hub);
+
+            // Act
+            simulator.Stick.Disconnect();
+            await AsyncTestHelpers.WaitUntilAsync(() => !hub.IsConnected);
+            await simulator.Time.WaitForTimerAsync(ZWaveHub.InitialReconnectDelay);
+            simulator.Time.Advance(ZWaveHub.InitialReconnectDelay);
+            var device = await WaitForWaitingDeviceAsync(hub, 30, ZWaveNodeStatus.Asleep);
+
+            // Assert
+            AssertIsPartlyRead(device);
+        }
+        finally
+        {
+            dataDirectory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheInterviewOfASleepingDeviceWasGivenUp_ThenItAsksForInterviewAgainWhichReadsItOnceItWakesUp()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(30)) { RejectedRequestNodeInfo = int.MaxValue };
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForReadyAsync(hub);
+        var device = await WaitForWaitingDeviceAsync(hub, 30, ZWaveNodeStatus.Asleep);
+        var node = hub.OperationController!.Nodes[30];
+        await using (await NodeKeepAwake.AcquireAsync(node.Network, node))
+        {
+            // Kept awake, so that no attempt waits for the next wake-up.
+            simulator.WakeUp(30);
+            await AsyncTestHelpers.WaitUntilAsync(() =>
+            {
+                AdvanceThroughActiveTimer(simulator, RetryDelays);
+                return device.InterviewOutcome == ZWaveInterviewOutcome.GivenUp;
+            });
+        }
+
+        var messageWhenGivenUp = device.InterviewMessage;
+        await simulator.AdvanceUntilAsleepAsync(node);
+        simulator.RejectedRequestNodeInfo = 0;
+
+        // Act
+        await device.ReinterviewAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await WaitForWaitingDeviceAsync(hub, 30, ZWaveNodeStatus.Asleep);
+        var messageWhileWaiting = device.InterviewMessage;
+        simulator.WakeUp(30);
+        await WaitForAsync(hub, 30, found => found.InterviewOutcome == ZWaveInterviewOutcome.Complete && found.Battery is not null ? found : null);
+
+        // Assert
+        Assert.Equal(GivenUpMessage, messageWhenGivenUp);
+        Assert.Equal(AsleepMessage, messageWhileWaiting);
+        Assert.Null(device.InterviewMessage);
     }
 
     [Fact]
@@ -101,11 +201,11 @@ public class ZWaveUnreadDeviceTests
         var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(30));
         var hub = ZWaveTestHost.CreateHub(simulator);
         await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForReadyAsync(hub);
         await WaitForWaitingDeviceAsync(hub, 30, ZWaveNodeStatus.Asleep);
         simulator.WakeUp(30);
         var device = await WaitForAsync(hub, 30, found => found.Battery?.BatteryLevel is not null ? found : null);
         await simulator.AdvanceUntilAsleepAsync(hub.OperationController!.Nodes[30]);
-        simulator.Nodes[30].IsAwake = false;
 
         // Act
         await device.ReinterviewAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
@@ -140,6 +240,42 @@ public class ZWaveUnreadDeviceTests
 
     private static Task<ZWaveDevice> WaitForWaitingDeviceAsync(ZWaveHub hub, int nodeId, ZWaveNodeStatus status) =>
         WaitForAsync(hub, nodeId, device => device.Status == status && device.InterviewOutcome == ZWaveInterviewOutcome.WaitingForNode ? device : null);
+
+    // The identity is known, but the device got no components yet.
+    private static void AssertIsPartlyRead(ZWaveDevice device)
+    {
+        Assert.NotNull(device.ProductCode);
+        Assert.Null(device.Battery);
+        Assert.Empty(device.TemperatureSensors);
+        Assert.Equal(PartlyReadMessage, device.InterviewMessage);
+        Assert.True(device.IsConnected);
+    }
+
+    // Only once the timer runs, so that the clock does not expire a request the simulator is still answering.
+    private static void AdvanceThroughActiveTimer(SimulatedController simulator, TimeSpan[] dueTimes)
+    {
+        foreach (var dueTime in dueTimes.Where(dueTime => simulator.Time.CountActiveTimers(dueTime) > 0))
+        {
+            simulator.Time.Advance(dueTime);
+        }
+    }
+
+    private static SimulatedController CreateSimulatorWithoutVersions() =>
+        new(SimulatedNodes.SleepingSensor(30).On<VersionCommandClassGet>(_ => null));
+
+    // Node 30 falls asleep while the hub waits for the version that it reads after the identity.
+    private static async Task InterruptInterviewAfterIdentityAsync(SimulatedController simulator, ZWaveHub hub)
+    {
+        await WaitForWaitingDeviceAsync(hub, 30, ZWaveNodeStatus.Asleep);
+        simulator.WakeUp(30);
+        await AsyncTestHelpers.WaitUntilAsync(() => simulator.Nodes[30].Received.Any(item => item.Command is VersionCommandClassGet));
+        simulator.Nodes[30].IsAwake = false;
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+        {
+            AdvanceThroughActiveTimer(simulator, [ReportTimeout]);
+            return hub.Devices[30] is { Status: ZWaveNodeStatus.Asleep, InterviewOutcome: ZWaveInterviewOutcome.WaitingForNode };
+        });
+    }
 
     // Interviews node 30 without changing its wake-up destination, then starts another hub that has its interview data.
     private static async Task RunAfterRestartAsync(Func<SimulatedNode> createNode, Func<ZWaveHub, Task> assert)
