@@ -1,3 +1,5 @@
+@* Inside the interactive tree, so that its head content reaches the interactive HeadOutlet of App.razor. *@
+<PluginStyleSheets />
 <Router AppAssembly="@typeof(Routes).Assembly" AdditionalAssemblies="new[] { typeof(HomeBlaze.Host.Components.HomeBlazorComponentBase).Assembly }">
     <Found Context="routeData">
         <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />

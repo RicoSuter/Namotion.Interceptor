@@ -1,0 +1,9 @@
+@using HomeBlaze.Plugins.StaticAssets
+@inject PluginStaticAssets PluginStaticAssets
+
+<HeadContent>
+    @foreach (var styleSheet in PluginStaticAssets.StyleSheets)
+    {
+        <link @key="styleSheet" rel="stylesheet" href="@styleSheet"/>
+    }
+</HeadContent>
