@@ -77,6 +77,14 @@ internal sealed class SerialApiDriver : IAsyncDisposable
         Enqueue(new SerialApiTransaction(function, payload, callback: null, cancellationToken));
 
     /// <summary>
+    /// Sends a request like <see cref="SendRequestAsync"/> in the lowest lane: it is written only when no other request is
+    /// queued, never preempts the transaction in flight, and times out after <see cref="DiagnosticResponseTimeout"/>.
+    /// </summary>
+    /// <exception cref="ZWaveTimeoutException">The ACK or the response did not arrive in time; the connection stays up.</exception>
+    public Task<DataFrame> SendDiagnosticRequestAsync(byte function, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken) =>
+        Enqueue(new SerialApiTransaction(function, payload, callback: null, cancellationToken) { IsDiagnostic = true });
+
+    /// <summary>
     /// Sends a request that is answered with a response and then a callback, and returns the callback, or <c>null</c> when
     /// the response says the controller did not accept the request (no callback follows then). The next request is written
     /// only once the callback arrived or timed out, also when the caller canceled. An <paramref name="immediate"/> request is
@@ -120,6 +128,9 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     /// <exception cref="ZWaveControllerException">The controller answered every attempt with a NAK or CAN.</exception>
     public Task<DataFrame> SendClaimedRequestAsync(byte function, ReadOnlyMemory<byte> payload, SerialApiCallback callback, RequestClaim claim) =>
         Enqueue(new SerialApiTransaction(function, payload, callback, CancellationToken.None) { IsImmediate = true, Claim = claim });
+
+    /// <summary>How long a diagnostic request waits for its response.</summary>
+    internal static readonly TimeSpan DiagnosticResponseTimeout = TimeSpan.FromSeconds(1);
 
     private Task<DataFrame> Enqueue(SerialApiTransaction transaction)
     {
@@ -267,7 +278,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
             return null;
         }
 
-        var response = await WaitOrDefaultAsync(transaction.Response, _options.ResponseTimeout, stopping).ConfigureAwait(false);
+        var response = await WaitOrDefaultAsync(transaction.Response, transaction.IsDiagnostic ? DiagnosticResponseTimeout : _options.ResponseTimeout, stopping).ConfigureAwait(false);
         return response is { } refusal && transaction.MayRefuseOnlyRepetition(refusal) ? null : response;
     }
 

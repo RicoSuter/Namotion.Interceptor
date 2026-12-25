@@ -68,6 +68,12 @@ internal sealed class SerialApiTransaction
     /// </summary>
     public bool IsImmediate { get; init; }
 
+    /// <summary>
+    /// Whether the send loop takes the transaction only when no other one is queued, and waits only
+    /// <see cref="SerialApiDriver.DiagnosticResponseTimeout"/> for its response.
+    /// </summary>
+    public bool IsDiagnostic { get; init; }
+
     /// <summary>Whether the request has no response, so that its ACK completes it.</summary>
     public bool IsCompletedByAcknowledgement { get; init; }
 

@@ -4,9 +4,10 @@ using System.Threading.Channels;
 namespace Namotion.ZWave.SerialApi;
 
 /// <summary>
-/// The queued transactions of the driver in two lanes: the send loop takes every immediate transaction
-/// (<see cref="SerialApiTransaction.IsImmediate"/>) before the other ones, in their order within each lane, as zwave-js
-/// does for its immediate priority. Any thread writes; only the send loop takes, and Fail and disposal drain what the send
+/// The queued transactions of the driver in three lanes: the send loop takes every immediate transaction
+/// (<see cref="SerialApiTransaction.IsImmediate"/>) before the normal ones, and those before the diagnostic ones
+/// (<see cref="SerialApiTransaction.IsDiagnostic"/>), in their order within each lane, as zwave-js does for its immediate
+/// priority. Any thread writes; only the send loop takes, and Fail and disposal drain what the send
 /// loop has not taken yet.
 /// </summary>
 internal sealed class TransactionQueue
@@ -16,6 +17,7 @@ internal sealed class TransactionQueue
     // Read and written only by the send loop, which moves the queued transactions into them before it takes the next one.
     private readonly Queue<SerialApiTransaction> _immediate = new();
     private readonly Queue<SerialApiTransaction> _normal = new();
+    private readonly Queue<SerialApiTransaction> _diagnostic = new();
 
     /// <summary>Queues a transaction; returns false once the queue was completed.</summary>
     public bool TryWrite(SerialApiTransaction transaction) => _queued.Writer.TryWrite(transaction);
@@ -36,7 +38,8 @@ internal sealed class TransactionQueue
         {
             while (_queued.Reader.TryRead(out var queued))
             {
-                (queued.IsImmediate ? _immediate : _normal).Enqueue(queued);
+                var lane = queued.IsImmediate ? _immediate : _normal;
+                (queued.IsDiagnostic ? _diagnostic : lane).Enqueue(queued);
             }
 
             if (TryTakeFromLanes(out var next))
@@ -53,5 +56,5 @@ internal sealed class TransactionQueue
 
     /// <summary>On the send loop: takes a transaction it moved into a lane, so that it fails them when it ends.</summary>
     public bool TryTakeFromLanes([MaybeNullWhen(false)] out SerialApiTransaction transaction) =>
-        _immediate.TryDequeue(out transaction) || _normal.TryDequeue(out transaction);
+        _immediate.TryDequeue(out transaction) || _normal.TryDequeue(out transaction) || _diagnostic.TryDequeue(out transaction);
 }
