@@ -56,7 +56,7 @@ internal static class PluginStaticAssetRequestHandler
         await using (content)
         {
             WriteHeaders(response, entityTag, lastModified);
-            response.ContentType = ContentTypes.TryGetContentType(file.Name, out var contentType)
+            response.ContentType = ContentTypes.TryGetContentType(file.FullName, out var contentType)
                 ? WithCharset(contentType)
                 : FallbackContentType;
             response.ContentLength = content?.Length ?? file.Length;
