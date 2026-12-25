@@ -41,6 +41,39 @@ public class FolderFeedPluginLoadingTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenLoadingFromFolderFeed_ThenPackageDirectoriesPointToTheUnpackedPackages()
+    {
+        // Arrange
+        var pluginsFolder = FindPluginsFolder();
+        var options = CreateOptions(pluginsFolder);
+
+        using var loader = new NuGetPluginLoader(options);
+
+        // Act
+        var result = await loader.LoadPluginsAsync(
+            [new NuGetPluginReference("MyCompany.SamplePlugin1.HomeBlaze", "1.0.0")],
+            CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
+        var plugin = Assert.Single(result.LoadedPlugins);
+
+        Assert.NotNull(plugin.PackageDirectory);
+        Assert.Contains(
+            Directory.GetFiles(plugin.PackageDirectory),
+            file => string.Equals(Path.GetFileName(file), "MyCompany.SamplePlugin1.HomeBlaze.nuspec", StringComparison.OrdinalIgnoreCase));
+
+        var isolatedDependency = Assert.Single(plugin.Dependencies, dependency => dependency.PackageName == "MyCompany.SamplePlugin1");
+        Assert.Equal(NuGetDependencyClassification.Isolated, isolatedDependency.Classification);
+        Assert.NotNull(isolatedDependency.PackageDirectory);
+        Assert.True(Directory.Exists(isolatedDependency.PackageDirectory));
+
+        Assert.All(
+            plugin.Dependencies.Where(dependency => dependency.Classification == NuGetDependencyClassification.Host),
+            dependency => Assert.Null(dependency.PackageDirectory));
+    }
+
+    [Fact]
     public async Task WhenLoadingFromFolderFeed_ThenCanDiscoverSampleDeviceType()
     {
         // Arrange
