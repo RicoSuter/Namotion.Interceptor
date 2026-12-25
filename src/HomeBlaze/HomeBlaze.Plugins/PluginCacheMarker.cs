@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 namespace HomeBlaze.Plugins;
 
 /// <summary>
-/// A marker file in the plugin cache folder that asks for the cache to be emptied at the next start.
+/// A marker file in the plugin cache folder that asks for the cache to be cleared of its unpacked packages at the next start.
 /// </summary>
 internal static class PluginCacheMarker
 {
@@ -12,6 +12,14 @@ internal static class PluginCacheMarker
     private static readonly Lock Lock = new();
     private static readonly HashSet<string> ProcessedCacheDirectories =
         new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+
+    // A link is never followed, so a clear never deletes package folders outside the cache folder. An inaccessible
+    // folder still fails the clear, which keeps the marker.
+    private static readonly EnumerationOptions SkipLinks = new()
+    {
+        AttributesToSkip = FileAttributes.ReparsePoint,
+        IgnoreInaccessible = false,
+    };
 
     private static StringComparison PathComparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
@@ -51,8 +59,8 @@ internal static class PluginCacheMarker
             try
             {
                 // Only the {id}/{version} folders of unpacked packages, so a cache folder that also holds other data keeps it.
-                var packageDirectories = Directory.GetDirectories(fullPath)
-                    .SelectMany(Directory.GetDirectories)
+                var packageDirectories = Directory.GetDirectories(fullPath, "*", SkipLinks)
+                    .SelectMany(directory => Directory.GetDirectories(directory, "*", SkipLinks))
                     .Where(directory => Directory.EnumerateFiles(directory, "*.nuspec").Any());
                 foreach (var directory in packageDirectories)
                 {
