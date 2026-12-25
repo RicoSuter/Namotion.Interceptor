@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Devices.Matter.Devices;
+using Namotion.Matter;
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Values;
 using NodeData = Namotion.Matter.MatterNode;
 
 namespace Namotion.Devices.Matter.Runtime;
@@ -19,6 +21,7 @@ internal static class MatterNodeReconciler
     {
         var clusters = MatterEndpointTree.GetClusters(node);
         var endpointDevices = MatterEndpointTree.GetDevices(node, clusters.Keys);
+        subject.UpdateIdentity(GetIdentity(node));
         var nodeClusters = ReconcileClusters(subject, 0, clusters.GetValueOrDefault((ushort)0) ?? [], subject.Clusters);
         var devices = new Dictionary<ushort, MatterDevice>();
         var topLevelDevices = new Dictionary<ushort, MatterDevice>();
@@ -98,6 +101,25 @@ internal static class MatterNodeReconciler
         {
             device.IsConnected = false;
         }
+    }
+
+    /// <summary>
+    /// Gets the identity of the device behind a node: its UniqueID, else its vendor ID, product ID and serial number, or
+    /// null while it reports none of them.
+    /// </summary>
+    private static string? GetIdentity(NodeData node)
+    {
+        var attributes = node.Attributes;
+        if (attributes.TryGetValue(new AttributePath(0, BasicInformation.Id, BasicInformation.Attributes.UniqueId), out var uniqueId) &&
+            uniqueId.Kind == MatterValueKind.String && uniqueId.GetString() is { Length: > 0 } id)
+        {
+            return "UniqueID " + id;
+        }
+
+        var vendorId = attributes.GetValueOrDefault(new AttributePath(0, BasicInformation.Id, BasicInformation.Attributes.VendorId));
+        var productId = attributes.GetValueOrDefault(new AttributePath(0, BasicInformation.Id, BasicInformation.Attributes.ProductId));
+        var serialNumber = attributes.GetValueOrDefault(new AttributePath(0, BasicInformation.Id, BasicInformation.Attributes.SerialNumber));
+        return vendorId.IsNull && productId.IsNull && serialNumber.IsNull ? null : $"{vendorId}/{productId}/{serialNumber}";
     }
 
     /// <summary>Gets whether a cluster holds the identity or structure of an endpoint, which stay while it is unavailable.</summary>

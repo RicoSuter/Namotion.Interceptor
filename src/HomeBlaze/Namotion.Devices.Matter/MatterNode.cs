@@ -23,8 +23,9 @@ public partial class MatterNode : IDeviceInfo, IConnectionState, ITitleProvider,
     // Every device and part by endpoint; replaced by the reconciliation, read by the event consumer on the same thread.
     private Dictionary<ushort, MatterDevice> _endpoints = [];
 
-    // The number of the last event applied, used by the event consumer only.
+    // The number of the last event applied and the identity of the device it came from, used by the event consumer only.
     private ulong? _lastEventNumber;
+    private string? _identity;
 
     internal MatterNode(MatterController controller, ulong nodeId)
     {
@@ -110,6 +111,26 @@ public partial class MatterNode : IDeviceInfo, IConnectionState, ITitleProvider,
 
     /// <summary>Forgets the last event number once the node ID is commissioned again, whose device numbers its events anew.</summary>
     internal void ResetEventNumber() => _lastEventNumber = null;
+
+    /// <summary>
+    /// Records the identity of the device behind the node ID and forgets the last event number when it changed, such as
+    /// after the server's storage was wiped and another device got the node ID; a null identity, which the node does not
+    /// report yet, changes nothing.
+    /// </summary>
+    internal void UpdateIdentity(string? identity)
+    {
+        if (identity is null)
+        {
+            return;
+        }
+
+        if (_identity is not null && _identity != identity)
+        {
+            _lastEventNumber = null;
+        }
+
+        _identity = identity;
+    }
 
     /// <summary>Completes the events of the node's clusters, devices and parts once it is removed.</summary>
     internal void CompleteEvents(ILogger logger)

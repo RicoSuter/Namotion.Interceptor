@@ -107,6 +107,67 @@ public class MatterEventTests
     }
 
     [Fact]
+    public async Task WhenControllerConnectsToARestartedServer_ThenEventsItDeliveredBeforeAreDroppedAndNewOnesPublished()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(2).Endpoint(1, 0, [DeviceTypes.GenericSwitch], Switch.Id).Build();
+        await using var session = await MatterTestSession.StartAsync(node);
+        await session.SendAndWaitAsync("node_event", CreateInitialPress(eventNumber: 5, timestamp: 1764460800000));
+        var cluster = (SwitchCluster)session.Controller.Nodes[2].Devices[1].Clusters[Switch.Id];
+        var received = new List<SwitchInitialPressEvent>();
+        using var subscription = ((IObservable<SwitchInitialPressEvent>)cluster).Subscribe(received.Add);
+
+        // The restarted server is reached at another address, as the fake server serves one connection.
+        await using var restarted = await FakeMatterServer.StartAsync();
+        restarted.Handler = request => request["command"]!.GetValue<string>() == "start_listening" ? new JsonArray(node.DeepClone()) : null;
+        session.Controller.ServerUrl = restarted.Url.ToString();
+        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+        await restarted.ReadRequestAsync("start_listening");
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.Status == HomeBlaze.Abstractions.ServiceStatus.Running);
+
+        // Act
+        await restarted.SendEventAsync("node_event", CreateInitialPress(eventNumber: 5, timestamp: 1764460800000));
+        await restarted.SendEventAsync("node_event", CreateInitialPress(eventNumber: 6, timestamp: 1764460800000));
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => received.Count > 0);
+        Assert.Equal(6UL, Assert.Single(received).EventNumber);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenTheDeviceBehindANodeIdChanges_ThenItsEventsAreNumberedAnew(bool hasUniqueId)
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync(CreateSwitchNode(hasUniqueId, "A").Build());
+        await session.SendAndWaitAsync("node_event", CreateInitialPress(eventNumber: 5, timestamp: 1764460800000));
+        var cluster = (SwitchCluster)session.Controller.Nodes[2].Devices[1].Clusters[Switch.Id];
+        var received = new List<SwitchInitialPressEvent>();
+        using var subscription = ((IObservable<SwitchInitialPressEvent>)cluster).Subscribe(received.Add);
+
+        // Act
+        await session.SendAndWaitAsync("node_updated", CreateSwitchNode(hasUniqueId, "A").Build());
+        await session.SendAndWaitAsync("node_event", CreateInitialPress(eventNumber: 1, timestamp: 1764460800000));
+        await session.SendAndWaitAsync("node_updated", CreateSwitchNode(hasUniqueId, "B").Build());
+        await session.SendAndWaitAsync("node_event", CreateInitialPress(eventNumber: 2, timestamp: 1764460800000));
+
+        // Assert
+        Assert.Equal(2UL, Assert.Single(received).EventNumber);
+    }
+
+    private static MatterNodeBuilder CreateSwitchNode(bool hasUniqueId, string identity)
+    {
+        var builder = new MatterNodeBuilder(2).Endpoint(1, 0, [DeviceTypes.GenericSwitch], Switch.Id);
+        return hasUniqueId
+            ? builder.Attribute(0, BasicInformation.Id, BasicInformation.Attributes.UniqueId, identity)
+            : builder
+                .Attribute(0, BasicInformation.Id, BasicInformation.Attributes.VendorId, 0xFFF1)
+                .Attribute(0, BasicInformation.Id, BasicInformation.Attributes.ProductId, 0x8000)
+                .Attribute(0, BasicInformation.Id, BasicInformation.Attributes.SerialNumber, identity);
+    }
+
+    [Fact]
     public async Task WhenNodeIsCommissionedAgainUnderItsId_ThenItsEventsAreNumberedAnew()
     {
         // Arrange
