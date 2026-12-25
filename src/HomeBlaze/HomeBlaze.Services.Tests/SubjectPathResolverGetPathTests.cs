@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services.Tests.Models;
+using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Services.Tests;
 
@@ -486,6 +487,52 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
 
         // Assert
         Assert.Null(path);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenASubjectIsNestedThousandsOfLevelsDeep_ThenItsPathIsFoundOnASmallStack(bool hasRoot)
+    {
+        // Arrange
+        const int depth = 5_000;
+        var root = new TestContainer(Context) { Name = "Root" };
+        RootManager.Root = root;
+
+        // Without a root, the path starts at the ancestor without parents, which is the root container, so it is the same.
+        var resolver = hasRoot ? Resolver : new SubjectPathResolver(Context, () => null);
+
+        // Attached one level at a time, so that only the resolver runs deep.
+        var deepest = root;
+        for (var i = 0; i < depth; i++)
+        {
+            var child = new TestContainer(Context);
+            deepest.Child = child;
+            deepest = child;
+        }
+
+        string? path = null;
+        Exception? exception = null;
+
+        // Act: a stack overflow cannot be caught, so a regression ends the test host instead of failing here.
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                path = resolver.GetPath(deepest, PathStyle.Canonical);
+            }
+            catch (Exception caught)
+            {
+                exception = caught;
+            }
+        }, maxStackSize: 256 * 1024) { IsBackground = true };
+        thread.Start();
+        var hasFinished = thread.Join(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(hasFinished);
+        Assert.Null(exception);
+        Assert.Equal(string.Concat(Enumerable.Repeat("/Child", depth)), path);
     }
 
     #endregion
