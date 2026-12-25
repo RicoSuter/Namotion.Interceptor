@@ -50,7 +50,7 @@ public class PluginLoader : IDisposable
         {
             var localFeedDirectories = _config.Feeds
                 .Select(feed => feed.Url)
-                .Where(url => Path.IsPathRooted(url) && !Uri.IsWellFormedUriString(url, UriKind.Absolute));
+                .Where(url => Path.IsPathRooted(url));
             PluginCacheMarker.ThrowIfFeedFolder(_config.CacheDirectory, localFeedDirectories);
             PluginCacheMarker.ClearIfRequested(_config.CacheDirectory, _logger);
         }
