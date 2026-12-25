@@ -63,7 +63,7 @@ public partial class MatterController : BackgroundService,
         Nodes = [];
     }
 
-    /// <summary>Gets or sets the server URL: <c>unix:///path/to/socket</c> or <c>ws://host:5580/ws</c>.</summary>
+    /// <summary>Gets or sets the server URL: <c>unix:///path/to/socket</c>, except on Windows, or <c>ws://host:5580/ws</c> (<c>wss://</c> for TLS).</summary>
     [Configuration]
     public partial string ServerUrl { get; set; }
 
@@ -113,8 +113,8 @@ public partial class MatterController : BackgroundService,
     public string? IconColor => IsConnected ? "Success" : null;
 
     /// <summary>
-    /// Gets why a <see cref="ServerUrl"/> cannot be used, or null when it can: a <c>ws://</c> or <c>wss://</c> URL, or a
-    /// socket by its absolute path, <c>unix:///path/to/socket</c>.
+    /// Gets why a <see cref="ServerUrl"/> cannot be used, or null when it can: a <c>ws://</c> or <c>wss://</c> URL, or,
+    /// except on Windows, where matterjs-server does not run, a socket by its absolute path, <c>unix:///path/to/socket</c>.
     /// </summary>
     public static string? GetServerUrlError(string? serverUrl)
     {

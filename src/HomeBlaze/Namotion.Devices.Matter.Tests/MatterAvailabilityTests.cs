@@ -172,7 +172,8 @@ public class MatterAvailabilityTests
         // Arrange
         var socketPath = Path.Combine(Path.GetTempPath(), $"matter-{Guid.NewGuid():N}.sock");
         var logger = new RecordingLogger<MatterController>();
-        using var controller = new MatterController(logger) { ServerUrl = UnixSocketUrl.FromPath(socketPath).AbsoluteUri };
+        var serverUrl = OperatingSystem.IsWindows() ? "unix:///tmp/matter.sock" : UnixSocketUrl.FromPath(socketPath).AbsoluteUri;
+        using var controller = new MatterController(logger) { ServerUrl = serverUrl };
         ((IInterceptorSubject)controller).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
 
         // Act
@@ -188,10 +189,17 @@ public class MatterAvailabilityTests
             await controller.StopAsync(CancellationToken.None);
         }
 
-        // Assert
+        // Assert: on Windows, where matterjs-server does not run, a socket URL is a configuration error
+        var warning = Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning).Message;
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.EndsWith(MatterServerUrl.WindowsSocketError, statusMessage, StringComparison.Ordinal);
+            Assert.Equal(statusMessage, warning);
+            return;
+        }
+
         var expected = $"The socket {socketPath} does not exist. Start the Matter server (compose profile \"matter\").";
         Assert.Equal(expected, statusMessage);
-        var warning = Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning).Message;
         Assert.Equal($"The connection to the Matter server failed: {expected}", warning);
     }
 
@@ -216,8 +224,9 @@ public class MatterAvailabilityTests
             await controller.StopAsync(CancellationToken.None);
         }
 
-        // Assert
-        const string expected = "'unix://data/Matter/Server/matter.sock' is not a valid server URL. Enter the socket as an absolute path: unix:///path/to/socket.";
+        // Assert: on Windows, where matterjs-server does not run, every socket URL gets the Windows error
+        var expected = "'unix://data/Matter/Server/matter.sock' is not a valid server URL. " +
+            (OperatingSystem.IsWindows() ? MatterServerUrl.WindowsSocketError : "Enter the socket as an absolute path: unix:///path/to/socket.");
         Assert.Equal(expected, statusMessage);
         Assert.Equal(expected, Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning).Message);
     }

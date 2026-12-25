@@ -47,7 +47,7 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         {
             return await MatterServerController.ConnectAsync(serverUrl, logger: logger, cancellationToken: cancellationToken);
         }
-        catch (WebSocketException exception) when (MatterSocketUrl.TryGetPath(serverUrl, out var socketPath) && IsMissingSocket(exception, socketPath))
+        catch (WebSocketException exception) when (MatterSocketUrl.TryGetPath(serverUrl, out var socketPath) && IsMissingSocket(exception))
         {
             // The socket client only reports that it could not connect. The new message says why, so its socket error
             // is logged only for debugging and not carried as the cause of the connection error.
@@ -57,18 +57,16 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
     }
 
     /// <summary>
-    /// Gets whether connecting to a Unix domain socket failed because no socket file exists at its path. Linux and macOS
-    /// report that as <see cref="SocketError.AddressNotAvailable"/>. Windows reports <see cref="SocketError.ConnectionRefused"/>,
-    /// as for a socket file without a server, so there the file is looked up as well.
+    /// Gets whether connecting to a Unix domain socket failed because no socket file exists at its path, which Linux and
+    /// macOS report as <see cref="SocketError.AddressNotAvailable"/>; socket URLs are not accepted on Windows.
     /// </summary>
-    private static bool IsMissingSocket(Exception exception, string socketPath)
+    private static bool IsMissingSocket(Exception exception)
     {
         for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
         {
             if (inner is SocketException socketException)
             {
-                return socketException.SocketErrorCode == SocketError.AddressNotAvailable ||
-                       (OperatingSystem.IsWindows() && socketException.SocketErrorCode == SocketError.ConnectionRefused && !File.Exists(socketPath));
+                return socketException.SocketErrorCode == SocketError.AddressNotAvailable;
             }
         }
 

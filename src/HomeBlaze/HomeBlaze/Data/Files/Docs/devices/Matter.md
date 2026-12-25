@@ -17,7 +17,7 @@ The Matter integration controls Matter devices on Wi-Fi, Ethernet and Thread. It
 | macOS | matterjs-server run with Node | Supported by matterjs-server, not tested with HomeBlaze |
 | Windows | on a Linux machine or a Mac | HomeBlaze only; matterjs-server does not support Windows |
 
-matterjs-server supports only recent 64-bit Linux and macOS 14 or newer, see its [OS requirements](https://github.com/matter-js/matterjs-server/blob/main/docs/os_requirements.md); Bluetooth commissioning works on both. On macOS, run matterjs-server 1.6 or newer with Node as its [README](https://github.com/matter-js/matterjs-server#readme) describes, and set the controller's `ServerUrl` to `ws://localhost:5580/ws`. On Windows, run the server on a Linux machine or a Mac and set `ServerUrl` to `ws://<host>:5580/ws`, on a trusted network only (see [Security](#security)), or add the devices in another ecosystem and share them to HomeBlaze with a pairing code. Docker Desktop on macOS and Windows cannot use the compose profiles: it runs containers in a virtual machine, so host networking does not reach the LAN, and Matter needs the LAN for mDNS and IPv6 link-local addresses.
+matterjs-server supports only recent 64-bit Linux and macOS 14 or newer, see its [OS requirements](https://github.com/matter-js/matterjs-server/blob/main/docs/os_requirements.md); Bluetooth commissioning works on both. On macOS, run matterjs-server 1.6 or newer with Node as its [README](https://github.com/matter-js/matterjs-server#readme) describes, and set the controller's `ServerUrl` to `ws://localhost:5580/ws`. On Windows, run the server on a Linux machine or a Mac and set `ServerUrl` to `ws://<host>:5580/ws`, on a trusted network only (see [Security](#security)), or add the devices in another ecosystem and share them to HomeBlaze with a pairing code. A `unix://` URL, the default included, is a configuration error on Windows, which the controller's status explains. Docker Desktop on macOS and Windows cannot use the compose profiles: it runs containers in a virtual machine, so host networking does not reach the LAN, and Matter needs the LAN for mDNS and IPv6 link-local addresses.
 
 ### Matter server
 
@@ -38,7 +38,7 @@ Create a **Matter controller** (group Integrations). There is one per installati
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `ServerUrl` | string | `unix:///data/Matter/Server/matter.sock` | The server's socket by its absolute path (`unix:///path`) or WebSocket URL (`ws://host:5580/ws`) |
+| `ServerUrl` | string | `unix:///data/Matter/Server/matter.sock` | The server's socket by its absolute path (`unix:///path`), not on Windows, or its WebSocket URL (`ws://host:5580/ws`, or `wss://` for a server behind TLS) |
 | `RetryInterval` | TimeSpan | 30 s | Wait before connecting again after a failed or lost connection; zero or less uses the default, and at most about 24.8 days is waited |
 
 ```json

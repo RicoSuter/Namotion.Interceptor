@@ -16,10 +16,36 @@ public class MatterServerUrlTests
     [InlineData(null, "Enter a unix://, ws:// or wss:// URL.")]
     public void WhenServerUrlIsChecked_ThenOnlyAnAbsoluteSocketOrAWebSocketIsAccepted(string? serverUrl, string? expectedError)
     {
+        // Arrange: matterjs-server does not run on Windows, so there every socket URL is a configuration error
+        if (OperatingSystem.IsWindows() && serverUrl?.StartsWith("unix:", StringComparison.Ordinal) == true)
+        {
+            expectedError = MatterServerUrl.WindowsSocketError;
+        }
+
         // Act
         var error = MatterController.GetServerUrlError(serverUrl);
 
         // Assert
         Assert.Equal(expectedError, error);
+    }
+
+    [Fact]
+    public void WhenSocketUrlIsCheckedOnWindows_ThenTheErrorNamesTheWebSocketUrl()
+    {
+        // Arrange
+        const string serverUrl = "unix:///data/Matter/Server/matter.sock";
+
+        // Act
+        var error = MatterController.GetServerUrlError(serverUrl);
+
+        // Assert
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Contains("ws://host:5580/ws", error, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Null(error);
+        }
     }
 }
