@@ -53,7 +53,12 @@ public static class MatterTypes
         ["posix-ms"] = PrimitiveType.PosixMilliseconds,
         ["systime-ms"] = PrimitiveType.UInt64,
         ["systime-us"] = PrimitiveType.UInt64,
-        ["elapsed-s"] = PrimitiveType.UInt32,
+        ["elapsed-s"] = PrimitiveType.ElapsedSeconds,
+        // Not Matter types: the replacements of a type override for a count of seconds that keeps its integer type.
+        ["elapsed-s16"] = PrimitiveType.ElapsedSeconds16,
+        ["elapsed-s8"] = PrimitiveType.ElapsedSeconds8,
+        ["offset-s16"] = PrimitiveType.OffsetSeconds16,
+        ["offset-s32"] = PrimitiveType.OffsetSeconds32,
         ["status"] = PrimitiveType.UInt8,
         ["priority"] = PrimitiveType.UInt8,
         ["fabric-idx"] = PrimitiveType.UInt8,
@@ -100,9 +105,14 @@ public static class MatterTypes
         [PrimitiveType.Bytes] = ("byte[]", "{0}.GetBytes()", "writer.WriteBytes({0});"),
         [PrimitiveType.EpochSeconds] = ("DateTimeOffset", "{0}.GetEpochSeconds()", "writer.WriteInt64(MatterTime.ToEpochSeconds({0}));"),
         [PrimitiveType.EpochMicroseconds] = ("DateTimeOffset", "{0}.GetEpochMicroseconds()", "writer.WriteInt64(MatterTime.ToEpochMicroseconds({0}));"),
-        [PrimitiveType.PosixMilliseconds] = ("DateTimeOffset", "{0}.GetPosixMilliseconds()", "writer.WriteInt64({0}.ToUnixTimeMilliseconds());"),
+        [PrimitiveType.PosixMilliseconds] = ("DateTimeOffset", "{0}.GetPosixMilliseconds()", "writer.WriteInt64(MatterTime.ToPosixMilliseconds({0}));"),
         [PrimitiveType.LocalEpochSeconds] = ("DateTime", "{0}.GetLocalEpochSeconds()", "writer.WriteInt64(MatterTime.ToLocalEpochSeconds({0}));"),
-        [PrimitiveType.LocalEpochMicroseconds] = ("DateTime", "{0}.GetLocalEpochMicroseconds()", "writer.WriteInt64(MatterTime.ToLocalEpochMicroseconds({0}));")
+        [PrimitiveType.LocalEpochMicroseconds] = ("DateTime", "{0}.GetLocalEpochMicroseconds()", "writer.WriteInt64(MatterTime.ToLocalEpochMicroseconds({0}));"),
+        [PrimitiveType.ElapsedSeconds] = ("TimeSpan", "{0}.GetElapsedSeconds()", "writer.WriteInt64(MatterTime.ToSeconds({0}, 0, uint.MaxValue));"),
+        [PrimitiveType.ElapsedSeconds16] = ("TimeSpan", "TimeSpan.FromSeconds({0}.GetUInt16())", "writer.WriteInt64(MatterTime.ToSeconds({0}, 0, ushort.MaxValue));"),
+        [PrimitiveType.ElapsedSeconds8] = ("TimeSpan", "TimeSpan.FromSeconds({0}.GetByte())", "writer.WriteInt64(MatterTime.ToSeconds({0}, 0, byte.MaxValue));"),
+        [PrimitiveType.OffsetSeconds16] = ("TimeSpan", "TimeSpan.FromSeconds({0}.GetInt16())", "writer.WriteInt64(MatterTime.ToSeconds({0}, short.MinValue, short.MaxValue));"),
+        [PrimitiveType.OffsetSeconds32] = ("TimeSpan", "TimeSpan.FromSeconds({0}.GetInt32())", "writer.WriteInt64(MatterTime.ToSeconds({0}, int.MinValue, int.MaxValue));")
     };
 
     /// <summary>Gets the primitive of a base data type name, or <see cref="PrimitiveType.None"/> for any other name.</summary>
@@ -136,7 +146,9 @@ public static class MatterTypes
     {
         TypeKind.Primitive => string.Format(CultureInfo.InvariantCulture, Mappings[type.Primitive].Read, value),
         TypeKind.Enum => $"({GetTypeName(type, currentClass)}){value}.GetInt32()",
-        TypeKind.Bitmap => $"({GetTypeName(type, currentClass)}){value}.GetUInt64()",
+        TypeKind.Bitmap => type.Primitive == PrimitiveType.UInt64
+            ? $"({GetTypeName(type, currentClass)}){value}.GetUInt64()"
+            : $"({GetTypeName(type, currentClass)}){value}.GetUInt32()",
         TypeKind.Struct => $"{GetTypeName(type, currentClass)}.Read({value})",
         _ when type.EntryType!.Kind == TypeKind.Struct => $"{value}.GetList({GetTypeName(type.EntryType, currentClass)}.Read)",
         _ => $"{value}.GetList(static item => {GetReadExpression(type.EntryType, "item", currentClass)})"

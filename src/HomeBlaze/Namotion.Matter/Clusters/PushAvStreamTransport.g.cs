@@ -281,34 +281,34 @@ public static class PushAvStreamTransport
 
     public sealed class TransportMotionTriggerTimeControlStruct : IMatterPayload
     {
-        public required ushort InitialDuration { get; init; }
+        public required TimeSpan InitialDuration { get; init; }
 
-        public required ushort AugmentationDuration { get; init; }
+        public required TimeSpan AugmentationDuration { get; init; }
 
-        public required uint MaxDuration { get; init; }
+        public required TimeSpan MaxDuration { get; init; }
 
-        public required ushort BlindDuration { get; init; }
+        public required TimeSpan BlindDuration { get; init; }
 
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TransportMotionTriggerTimeControlStruct Read(MatterValue value) => new()
         {
-            InitialDuration = MatterFields.Required(value, 0, "initialDuration").GetUInt16(),
-            AugmentationDuration = MatterFields.Required(value, 1, "augmentationDuration").GetUInt16(),
-            MaxDuration = MatterFields.Required(value, 2, "maxDuration").GetUInt32(),
-            BlindDuration = MatterFields.Required(value, 3, "blindDuration").GetUInt16(),
+            InitialDuration = TimeSpan.FromSeconds(MatterFields.Required(value, 0, "initialDuration").GetUInt16()),
+            AugmentationDuration = TimeSpan.FromSeconds(MatterFields.Required(value, 1, "augmentationDuration").GetUInt16()),
+            MaxDuration = MatterFields.Required(value, 2, "maxDuration").GetElapsedSeconds(),
+            BlindDuration = TimeSpan.FromSeconds(MatterFields.Required(value, 3, "blindDuration").GetUInt16()),
         };
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "initialDuration");
-            writer.WriteUInt64(InitialDuration);
+            writer.WriteInt64(MatterTime.ToSeconds(InitialDuration, 0, ushort.MaxValue));
             writer.WriteFieldName(1, "augmentationDuration");
-            writer.WriteUInt64(AugmentationDuration);
+            writer.WriteInt64(MatterTime.ToSeconds(AugmentationDuration, 0, ushort.MaxValue));
             writer.WriteFieldName(2, "maxDuration");
-            writer.WriteUInt64(MaxDuration);
+            writer.WriteInt64(MatterTime.ToSeconds(MaxDuration, 0, uint.MaxValue));
             writer.WriteFieldName(3, "blindDuration");
-            writer.WriteUInt64(BlindDuration);
+            writer.WriteInt64(MatterTime.ToSeconds(BlindDuration, 0, ushort.MaxValue));
             writer.WriteEndStruct();
         }
     }
@@ -317,10 +317,10 @@ public static class PushAvStreamTransport
     {
         public required Globals.StreamUsageEnum StreamUsage { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<ushort?> VideoStreamId { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<ushort?> AudioStreamId { get; init; }
 
         public required ushort TlsEndpointId { get; init; }
@@ -333,7 +333,7 @@ public static class PushAvStreamTransport
 
         public required ContainerOptionsStruct ContainerOptions { get; init; }
 
-        public DateTimeOffset? ExpiryTime { get; init; }
+        public TimeSpan? ExpiryTime { get; init; }
 
         public IReadOnlyList<VideoStreamStruct>? VideoStreams { get; init; }
 
@@ -350,7 +350,7 @@ public static class PushAvStreamTransport
             TriggerOptions = TransportTriggerOptionsStruct.Read(MatterFields.Required(value, 5, "triggerOptions")),
             IngestMethod = (IngestMethodsEnum)MatterFields.Required(value, 6, "ingestMethod").GetInt32(),
             ContainerOptions = ContainerOptionsStruct.Read(MatterFields.Required(value, 7, "containerOptions")),
-            ExpiryTime = MatterFields.Optional(value, 8, "expiryTime") is { IsNull: false } field8 ? field8.GetEpochSeconds() : null,
+            ExpiryTime = MatterFields.Optional(value, 8, "expiryTime") is { IsNull: false } field8 ? field8.GetElapsedSeconds() : null,
             VideoStreams = MatterFields.Optional(value, 9, "videoStreams") is { IsNull: false } field9 ? field9.GetList(VideoStreamStruct.Read) : null,
             AudioStreams = MatterFields.Optional(value, 10, "audioStreams") is { IsNull: false } field10 ? field10.GetList(AudioStreamStruct.Read) : null,
         };
@@ -397,7 +397,7 @@ public static class PushAvStreamTransport
             if (ExpiryTime is { } field8)
             {
                 writer.WriteFieldName(8, "expiryTime");
-                writer.WriteInt64(MatterTime.ToEpochSeconds(field8));
+                writer.WriteInt64(MatterTime.ToSeconds(field8, 0, uint.MaxValue));
             }
             if (VideoStreams is { } field9)
             {
@@ -423,10 +423,10 @@ public static class PushAvStreamTransport
     {
         public required TransportTriggerTypeEnum TriggerType { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<IReadOnlyList<TransportZoneOptionsStruct>?> MotionZones { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<byte?> MotionSensitivity { get; init; }
 
         public TransportMotionTriggerTimeControlStruct? MotionTimeControl { get; init; }

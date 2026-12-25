@@ -32,19 +32,11 @@ internal sealed class DataTypeFactory(DefinitionFactory fields, NameResolver nam
             .Where(bitfield => DefinitionFactory.IsPresent(bitfield.Conformance))
             .Select(bitfield => new BitfieldDefinition(bitfield.FromBit, bitfield.ToBit, names.GetIdentifier($"{path}.{bitfield.Name}", bitfield.Name), bitfield.Name))
             .ToArray();
-        var (underlying, width) = bitmap.Base switch
-        {
-            "map8" => (PrimitiveType.UInt32, 8),
-            "map16" => (PrimitiveType.UInt32, 16),
-            "map32" => (PrimitiveType.UInt32, 32),
-            "map64" => (PrimitiveType.UInt64, 64),
-            var other => throw new InvalidDataException($"{path}: the bitmap base type '{other}' is not map8, map16, map32 or map64.")
-        };
-
-        var outside = bitfields.FirstOrDefault(bitfield => bitfield.FromBit < 0 || bitfield.FromBit > bitfield.ToBit || bitfield.ToBit >= width);
+        var (underlying, width) = bitmap.GetUnderlying(path);
+        var outside = bitmap.Bitfields.FirstOrDefault(bitfield => bitfield.FromBit < 0 || bitfield.FromBit > bitfield.ToBit || bitfield.ToBit >= width);
         if (outside is not null)
         {
-            throw new InvalidDataException($"{path}.{outside.SpecificationName}: the bits {outside.FromBit} to {outside.ToBit} do not fit the {width} bits of {bitmap.Base}.");
+            throw new InvalidDataException($"{path}.{outside.Name}: the bits {outside.FromBit} to {outside.ToBit} do not fit the {width} bits of {bitmap.Base}.");
         }
 
         return new BitmapDefinition(name, bitmap.Name, underlying, bitfields);

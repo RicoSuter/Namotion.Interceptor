@@ -64,5 +64,20 @@ public enum PrimitiveType
     /// <c>DateTime</c> of kind <c>Unspecified</c> from microseconds since 2000-01-01T00:00:00 of the node's wall clock: an
     /// <c>epoch-us</c> field the specification defines as local time.
     /// </summary>
-    LocalEpochMicroseconds
+    LocalEpochMicroseconds,
+
+    /// <summary><c>TimeSpan</c> from an unsigned 32-bit count of seconds: <c>elapsed-s</c>, or a <c>uint32</c> or <c>epoch-s</c> field overridden to it.</summary>
+    ElapsedSeconds,
+
+    /// <summary><c>TimeSpan</c> from an unsigned 16-bit count of seconds: a <c>uint16</c> field overridden to <c>elapsed-s16</c>.</summary>
+    ElapsedSeconds16,
+
+    /// <summary><c>TimeSpan</c> from an unsigned 8-bit count of seconds: a <c>uint8</c> field overridden to <c>elapsed-s8</c>.</summary>
+    ElapsedSeconds8,
+
+    /// <summary><c>TimeSpan</c> from a signed 16-bit count of seconds: an <c>int16</c> field overridden to <c>offset-s16</c>.</summary>
+    OffsetSeconds16,
+
+    /// <summary><c>TimeSpan</c> from a signed 32-bit count of seconds: an <c>int32</c> field overridden to <c>offset-s32</c>.</summary>
+    OffsetSeconds32
 }

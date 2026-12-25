@@ -210,19 +210,19 @@ public static class ServiceArea
 
         public required OperationalStatusEnum Status { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
-        public Optional<uint?> TotalOperationalTime { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
+        public Optional<TimeSpan?> TotalOperationalTime { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
-        public Optional<uint?> EstimatedTime { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
+        public Optional<TimeSpan?> EstimatedTime { get; init; }
 
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ProgressStruct Read(MatterValue value) => new()
         {
             AreaId = MatterFields.Required(value, 0, "areaId").GetUInt32(),
             Status = (OperationalStatusEnum)MatterFields.Required(value, 1, "status").GetInt32(),
-            TotalOperationalTime = value.TryGetField(2, "totalOperationalTime", out var field2) ? new Optional<uint?>(field2.IsNull ? null : field2.GetUInt32()) : default,
-            EstimatedTime = value.TryGetField(3, "estimatedTime", out var field3) ? new Optional<uint?>(field3.IsNull ? null : field3.GetUInt32()) : default,
+            TotalOperationalTime = value.TryGetField(2, "totalOperationalTime", out var field2) ? new Optional<TimeSpan?>(field2.IsNull ? null : field2.GetElapsedSeconds()) : default,
+            EstimatedTime = value.TryGetField(3, "estimatedTime", out var field3) ? new Optional<TimeSpan?>(field3.IsNull ? null : field3.GetElapsedSeconds()) : default,
         };
 
         public void Write(IMatterValueWriter writer)
@@ -237,7 +237,7 @@ public static class ServiceArea
                 writer.WriteFieldName(2, "totalOperationalTime");
                 if (TotalOperationalTime.Value is { } field2)
                 {
-                    writer.WriteUInt64(field2);
+                    writer.WriteInt64(MatterTime.ToSeconds(field2, 0, uint.MaxValue));
                 }
                 else
                 {
@@ -249,7 +249,7 @@ public static class ServiceArea
                 writer.WriteFieldName(3, "estimatedTime");
                 if (EstimatedTime.Value is { } field3)
                 {
-                    writer.WriteUInt64(field3);
+                    writer.WriteInt64(MatterTime.ToSeconds(field3, 0, uint.MaxValue));
                 }
                 else
                 {

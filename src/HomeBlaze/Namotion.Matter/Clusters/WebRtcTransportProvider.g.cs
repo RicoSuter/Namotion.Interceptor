@@ -69,10 +69,10 @@ public static class WebRtcTransportProvider
 
         public required ushort OriginatingEndpointId { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, leaves the field out; a present null writes null.</remarks>
         public Optional<ushort?> VideoStreamId { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, leaves the field out; a present null writes null.</remarks>
         public Optional<ushort?> AudioStreamId { get; init; }
 
         public IReadOnlyList<WebRtcTransportDefinitions.IceServerStruct>? IceServers { get; init; }
@@ -162,10 +162,10 @@ public static class WebRtcTransportProvider
 
         public required bool DeferredOffer { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
         public Optional<ushort?> VideoStreamId { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
         public Optional<ushort?> AudioStreamId { get; init; }
 
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
@@ -189,10 +189,10 @@ public static class WebRtcTransportProvider
 
         public ushort? OriginatingEndpointId { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, leaves the field out; a present null writes null.</remarks>
         public Optional<ushort?> VideoStreamId { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, leaves the field out; a present null writes null.</remarks>
         public Optional<ushort?> AudioStreamId { get; init; }
 
         public IReadOnlyList<WebRtcTransportDefinitions.IceServerStruct>? IceServers { get; init; }
@@ -297,10 +297,10 @@ public static class WebRtcTransportProvider
     {
         public required ushort WebRtcSessionId { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
         public Optional<ushort?> VideoStreamId { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
         public Optional<ushort?> AudioStreamId { get; init; }
 
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>

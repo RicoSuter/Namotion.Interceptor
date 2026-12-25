@@ -302,7 +302,7 @@ public static class ContentControl
         public static TimeWindowStruct Read(MatterValue value) => new()
         {
             TimeWindowIndex = MatterFields.Optional(value, 0, "timeWindowIndex") is { IsNull: false } field0 ? field0.GetUInt16() : null,
-            DayOfWeek = (DayOfWeekBitmap)MatterFields.Required(value, 1, "dayOfWeek").GetUInt64(),
+            DayOfWeek = (DayOfWeekBitmap)MatterFields.Required(value, 1, "dayOfWeek").GetUInt32(),
             TimePeriod = MatterFields.Required(value, 2, "timePeriod").GetList(TimePeriodStruct.Read),
         };
 
@@ -361,7 +361,7 @@ public static class ContentControl
     {
         public string? PinCode { get; init; }
 
-        public required uint BonusTime { get; init; }
+        public required TimeSpan BonusTime { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
@@ -372,7 +372,7 @@ public static class ContentControl
                 writer.WriteString(field0);
             }
             writer.WriteFieldName(1, "bonusTime");
-            writer.WriteUInt64(BonusTime);
+            writer.WriteInt64(MatterTime.ToSeconds(BonusTime, 0, uint.MaxValue));
             writer.WriteEndStruct();
         }
     }
@@ -380,13 +380,13 @@ public static class ContentControl
     /// <summary>The payload of the SetScreenDailyTime command.</summary>
     public sealed class SetScreenDailyTimeRequest : IMatterPayload
     {
-        public required uint ScreenTime { get; init; }
+        public required TimeSpan ScreenTime { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "screenTime");
-            writer.WriteUInt64(ScreenTime);
+            writer.WriteInt64(MatterTime.ToSeconds(ScreenTime, 0, uint.MaxValue));
             writer.WriteEndStruct();
         }
     }

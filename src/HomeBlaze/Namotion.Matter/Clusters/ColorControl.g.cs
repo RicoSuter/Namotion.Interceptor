@@ -123,7 +123,7 @@ public static class ColorControl
         public const uint ColorLoopActive = 0x4002;
         /// <summary>ColorLoopDirectionEnum.</summary>
         public const uint ColorLoopDirection = 0x4003;
-        /// <summary>uint16.</summary>
+        /// <summary>elapsed-s16.</summary>
         public const uint ColorLoopTime = 0x4004;
         /// <summary>uint16.</summary>
         public const uint ColorLoopStartEnhancedHue = 0x4005;
@@ -732,7 +732,7 @@ public static class ColorControl
 
         public required ColorLoopDirectionEnum Direction { get; init; }
 
-        public required ushort Time { get; init; }
+        public required TimeSpan Time { get; init; }
 
         public required ushort StartHue { get; init; }
 
@@ -750,7 +750,7 @@ public static class ColorControl
             writer.WriteFieldName(2, "direction");
             writer.WriteUInt64((ulong)Direction);
             writer.WriteFieldName(3, "time");
-            writer.WriteUInt64(Time);
+            writer.WriteInt64(MatterTime.ToSeconds(Time, 0, ushort.MaxValue));
             writer.WriteFieldName(4, "startHue");
             writer.WriteUInt64(StartHue);
             writer.WriteFieldName(5, "optionsMask");

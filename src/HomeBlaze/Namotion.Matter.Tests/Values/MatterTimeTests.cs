@@ -30,13 +30,11 @@ public class MatterTimeTests
     public void WhenConvertingLocalTime_ThenWallClockIsCountedFromTheMatterEpochWithoutTimeZoneConversion()
     {
         // Act
-        var unspecified = MatterTime.ToLocalEpochSeconds(new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Unspecified));
-        var local = MatterTime.ToLocalEpochSeconds(new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Local));
+        var seconds = MatterTime.ToLocalEpochSeconds(new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Unspecified));
         var microseconds = MatterTime.ToLocalEpochMicroseconds(new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Unspecified).AddTicks(10));
 
         // Assert
-        Assert.Equal(849_182_400, unspecified);
-        Assert.Equal(849_182_400, local);
+        Assert.Equal(849_182_400, seconds);
         Assert.Equal(849_182_400_000_001, microseconds);
     }
 
@@ -54,22 +52,62 @@ public class MatterTimeTests
         Assert.Equal(DateTimeKind.Unspecified, microseconds.Kind);
     }
 
-    [Fact]
-    public void WhenLocalTimeIsUtc_ThenConvertingThrowsArgumentException()
+    [Theory]
+    [InlineData(DateTimeKind.Utc)]
+    [InlineData(DateTimeKind.Local)]
+    public void WhenLocalTimeIsNotOfUnspecifiedKind_ThenConvertingThrowsArgumentException(DateTimeKind kind)
     {
         // Arrange
-        var utc = new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Utc);
+        var time = new DateTime(2026, 11, 28, 12, 0, 0, kind);
 
         // Act & Assert
-        Assert.Throws<ArgumentException>(() => MatterTime.ToLocalEpochSeconds(utc));
-        Assert.Throws<ArgumentException>(() => MatterTime.ToLocalEpochMicroseconds(utc));
+        Assert.Throws<ArgumentException>(() => MatterTime.ToLocalEpochSeconds(time));
+        Assert.Throws<ArgumentException>(() => MatterTime.ToLocalEpochMicroseconds(time));
     }
 
     [Fact]
-    public void WhenLocalTimeIsOutsideDateTime_ThenReadingThrowsFormatException()
+    public void WhenTimeIsBeforeTheEpochOrAfterTheWireRange_ThenConvertingThrowsArgumentOutOfRangeException()
     {
+        // Arrange
+        var beforeMatterEpoch = new DateTimeOffset(1999, 12, 31, 23, 59, 59, TimeSpan.Zero);
+        var afterEpochSeconds = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero).AddSeconds(uint.MaxValue + 1L);
+
         // Act & Assert
-        Assert.Throws<FormatException>(() => MatterTime.FromLocalEpochSeconds(long.MaxValue));
-        Assert.Throws<FormatException>(() => MatterTime.FromLocalEpochMicroseconds(long.MinValue));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToEpochSeconds(beforeMatterEpoch));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToEpochSeconds(afterEpochSeconds));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToEpochMicroseconds(beforeMatterEpoch));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToLocalEpochSeconds(new DateTime(1999, 12, 31, 23, 59, 59, DateTimeKind.Unspecified)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToLocalEpochMicroseconds(new DateTime(1999, 12, 31, 23, 59, 59, DateTimeKind.Unspecified)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToPosixMilliseconds(new DateTimeOffset(1969, 12, 31, 23, 59, 59, TimeSpan.Zero)));
+    }
+
+    [Fact]
+    public void WhenTimeHasAFractionOfTheWireUnit_ThenConvertingThrowsArgumentException()
+    {
+        // Arrange
+        var time = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero).AddTicks(1);
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => MatterTime.ToEpochSeconds(time));
+        Assert.Throws<ArgumentException>(() => MatterTime.ToEpochMicroseconds(time));
+        Assert.Throws<ArgumentException>(() => MatterTime.ToPosixMilliseconds(time));
+        Assert.Throws<ArgumentException>(() => MatterTime.ToLocalEpochSeconds(new DateTime(2026, 11, 28, 12, 0, 0, 500, DateTimeKind.Unspecified)));
+    }
+
+    [Fact]
+    public void WhenConvertingDuration_ThenWholeSecondsInTheRangeOfTheFieldAreCounted()
+    {
+        // Act
+        var seconds = MatterTime.ToSeconds(TimeSpan.FromHours(1), 0, uint.MaxValue);
+        var negative = MatterTime.ToSeconds(TimeSpan.FromHours(-1), short.MinValue, short.MaxValue);
+        var duration = MatterTime.FromElapsedSeconds(uint.MaxValue);
+
+        // Assert
+        Assert.Equal(3600, seconds);
+        Assert.Equal(-3600, negative);
+        Assert.Equal(TimeSpan.FromSeconds(uint.MaxValue), duration);
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToSeconds(TimeSpan.FromSeconds(-1), 0, uint.MaxValue));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToSeconds(TimeSpan.FromSeconds(256), 0, byte.MaxValue));
+        Assert.Throws<ArgumentException>(() => MatterTime.ToSeconds(TimeSpan.FromMilliseconds(1), 0, uint.MaxValue));
     }
 }

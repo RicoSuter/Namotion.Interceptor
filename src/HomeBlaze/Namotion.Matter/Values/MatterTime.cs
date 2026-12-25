@@ -4,7 +4,9 @@ namespace Namotion.Matter.Values;
 /// Converts the Matter time types. matterjs-server sends and takes <c>epoch-s</c> and <c>epoch-us</c> as counted from
 /// the Matter epoch, 2000-01-01T00:00:00Z, and <c>posix-ms</c> as counted from the Unix epoch. A field the specification
 /// defines as local time counts <c>epoch-s</c> or <c>epoch-us</c> from 2000-01-01T00:00:00 of the node's wall clock,
-/// which maps to a <see cref="DateTime"/> of kind <see cref="DateTimeKind.Unspecified"/>.
+/// which maps to a <see cref="DateTime"/> of kind <see cref="DateTimeKind.Unspecified"/>. A duration of the
+/// <c>elapsed-s</c> type maps to a <see cref="TimeSpan"/>. Writing throws for a value the wire type cannot hold, also for
+/// a fraction of its unit, rather than rounding.
 /// </summary>
 internal static class MatterTime
 {
@@ -52,22 +54,66 @@ internal static class MatterTime
             ? new DateTime(MatterEpoch.Ticks + microseconds * TimeSpan.TicksPerMicrosecond, DateTimeKind.Unspecified)
             : throw new FormatException($"{microseconds} microseconds is outside the supported time range.");
 
-    public static long ToEpochSeconds(DateTimeOffset value) => value.ToUnixTimeSeconds() - MatterEpochUnixSeconds;
+    /// <exception cref="ArgumentOutOfRangeException">The time is before 2000-01-01T00:00:00Z or after the <c>epoch-s</c> range, a 32-bit count of seconds.</exception>
+    /// <exception cref="ArgumentException">The time has a fraction of a second.</exception>
+    public static long ToEpochSeconds(DateTimeOffset value)
+        => ToWholeUnits(value.UtcTicks - MatterEpoch.UtcTicks, TimeSpan.TicksPerSecond, uint.MaxValue, "epoch-s", "second", nameof(value));
 
-    public static long ToEpochMicroseconds(DateTimeOffset value) => (value.UtcTicks - MatterEpoch.UtcTicks) / TimeSpan.TicksPerMicrosecond;
+    /// <exception cref="ArgumentOutOfRangeException">The time is before 2000-01-01T00:00:00Z.</exception>
+    /// <exception cref="ArgumentException">The time has a fraction of a microsecond.</exception>
+    public static long ToEpochMicroseconds(DateTimeOffset value)
+        => ToWholeUnits(value.UtcTicks - MatterEpoch.UtcTicks, TimeSpan.TicksPerMicrosecond, long.MaxValue, "epoch-us", "microsecond", nameof(value));
 
-    /// <summary>Converts a local wall-clock time, of kind <see cref="DateTimeKind.Unspecified"/> or <see cref="DateTimeKind.Local"/>, without time zone conversion.</summary>
-    /// <exception cref="ArgumentException">The time is of kind <see cref="DateTimeKind.Utc"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The time is before 1970-01-01T00:00:00Z.</exception>
+    /// <exception cref="ArgumentException">The time has a fraction of a millisecond.</exception>
+    public static long ToPosixMilliseconds(DateTimeOffset value)
+        => ToWholeUnits(value.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks, TimeSpan.TicksPerMillisecond, long.MaxValue, "posix-ms", "millisecond", nameof(value));
+
+    /// <summary>Converts a local time of the node, of kind <see cref="DateTimeKind.Unspecified"/>, without time zone conversion.</summary>
+    /// <exception cref="ArgumentException">The time is not of kind <see cref="DateTimeKind.Unspecified"/>, or has a fraction of a second.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The time is before 2000-01-01T00:00:00 or after the <c>epoch-s</c> range, a 32-bit count of seconds.</exception>
     public static long ToLocalEpochSeconds(DateTime value)
-        => GetLocalTicks(value) / TimeSpan.TicksPerSecond - MatterEpoch.Ticks / TimeSpan.TicksPerSecond;
+        => ToWholeUnits(GetLocalTicks(value) - MatterEpoch.Ticks, TimeSpan.TicksPerSecond, uint.MaxValue, "epoch-s", "second", nameof(value));
 
-    /// <summary>Converts a local wall-clock time, of kind <see cref="DateTimeKind.Unspecified"/> or <see cref="DateTimeKind.Local"/>, without time zone conversion.</summary>
-    /// <exception cref="ArgumentException">The time is of kind <see cref="DateTimeKind.Utc"/>.</exception>
+    /// <summary>Converts a local time of the node, of kind <see cref="DateTimeKind.Unspecified"/>, without time zone conversion.</summary>
+    /// <exception cref="ArgumentException">The time is not of kind <see cref="DateTimeKind.Unspecified"/>, or has a fraction of a microsecond.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The time is before 2000-01-01T00:00:00.</exception>
     public static long ToLocalEpochMicroseconds(DateTime value)
-        => GetLocalTicks(value) / TimeSpan.TicksPerMicrosecond - MatterEpoch.Ticks / TimeSpan.TicksPerMicrosecond;
+        => ToWholeUnits(GetLocalTicks(value) - MatterEpoch.Ticks, TimeSpan.TicksPerMicrosecond, long.MaxValue, "epoch-us", "microsecond", nameof(value));
+
+    public static TimeSpan FromElapsedSeconds(uint seconds) => TimeSpan.FromSeconds(seconds);
+
+    /// <summary>Converts a duration to a count of seconds between <paramref name="minSeconds"/> and <paramref name="maxSeconds"/>, the range of the field's integer type.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The duration is outside the range.</exception>
+    /// <exception cref="ArgumentException">The duration has a fraction of a second.</exception>
+    public static long ToSeconds(TimeSpan value, long minSeconds, long maxSeconds)
+    {
+        if (value.Ticks % TimeSpan.TicksPerSecond != 0)
+        {
+            throw new ArgumentException("The duration has a fraction of a second, which the field cannot hold.", nameof(value));
+        }
+
+        var seconds = value.Ticks / TimeSpan.TicksPerSecond;
+        return seconds >= minSeconds && seconds <= maxSeconds
+            ? seconds
+            : throw new ArgumentOutOfRangeException(nameof(value), $"The duration is outside the range of {minSeconds} to {maxSeconds} seconds the field takes.");
+    }
 
     private static long GetLocalTicks(DateTime value)
-        => value.Kind != DateTimeKind.Utc
+        => value.Kind == DateTimeKind.Unspecified
             ? value.Ticks
-            : throw new ArgumentException("The field is a local time, so a UTC time must be converted to the node's local time first.", nameof(value));
+            : throw new ArgumentException(
+                $"The field is a local time of the node without a time zone, so it takes a DateTime of kind Unspecified, not {value.Kind}.", nameof(value));
+
+    private static long ToWholeUnits(long ticks, long ticksPerUnit, long maxUnits, string typeName, string unit, string parameterName)
+    {
+        if (ticks < 0 || ticks / ticksPerUnit > maxUnits)
+        {
+            throw new ArgumentOutOfRangeException(parameterName, $"The value is outside the range of {typeName}, which counts up to {maxUnits} whole {unit}s from its epoch.");
+        }
+
+        return ticks % ticksPerUnit == 0
+            ? ticks / ticksPerUnit
+            : throw new ArgumentException($"The value has a fraction of a {unit}, which {typeName} cannot hold.", parameterName);
+    }
 }

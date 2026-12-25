@@ -196,10 +196,10 @@ public static class MediaPlayback
     {
         public required string LanguageCode { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<IReadOnlyList<CharacteristicEnum>?> Characteristics { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<string?> DisplayName { get; init; }
 
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
@@ -368,7 +368,7 @@ public static class MediaPlayback
     {
         public required string TrackId { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, leaves the field out; a present null writes null.</remarks>
         public Optional<byte?> AudioOutputIndex { get; init; }
 
         public void Write(IMatterValueWriter writer)

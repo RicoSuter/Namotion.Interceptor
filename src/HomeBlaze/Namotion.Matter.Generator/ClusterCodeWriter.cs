@@ -286,11 +286,17 @@ public static class ClusterCodeWriter
     // A mandatory field is required, also when its value can be null; an optional field can be left unset.
     private static void WriteProperties(CodeWriter writer, string currentClass, StructDefinition structType)
     {
+        var remarks = structType.Kind switch
+        {
+            StructKind.Struct => "/// <remarks><see cref=\"Optional{T}.Absent\"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>",
+            StructKind.Request => "/// <remarks><see cref=\"Optional{T}.Absent\"/>, the default, leaves the field out; a present null writes null.</remarks>",
+            _ => "/// <remarks><see cref=\"Optional{T}.Absent\"/> when the node leaves the field out; a present null when it sends null.</remarks>"
+        };
         foreach (var field in structType.Fields)
         {
             if (field is { IsOptional: true, IsNullable: true })
             {
-                writer.Line("/// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>");
+                writer.Line(remarks);
             }
 
             writer.Line($"public {(field.IsOptional ? "" : "required ")}{MatterTypes.GetFieldTypeName(field, currentClass)} {field.Name} {{ get; init; }}");

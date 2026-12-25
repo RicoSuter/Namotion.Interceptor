@@ -143,7 +143,7 @@ public static class EnergyEvse
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ChargingTargetScheduleStruct Read(MatterValue value) => new()
         {
-            DayOfWeekForSequence = (TargetDayOfWeekBitmap)MatterFields.Required(value, 0, "dayOfWeekForSequence").GetUInt64(),
+            DayOfWeekForSequence = (TargetDayOfWeekBitmap)MatterFields.Required(value, 0, "dayOfWeekForSequence").GetUInt32(),
             ChargingTargets = MatterFields.Required(value, 1, "chargingTargets").GetList(ChargingTargetStruct.Read),
         };
 
@@ -353,7 +353,7 @@ public static class EnergyEvse
 
         public required StateEnum State { get; init; }
 
-        public required uint SessionDuration { get; init; }
+        public required TimeSpan SessionDuration { get; init; }
 
         public required long SessionEnergyCharged { get; init; }
 
@@ -364,7 +364,7 @@ public static class EnergyEvse
         {
             SessionId = MatterFields.Required(value, 0, "sessionId").GetUInt32(),
             State = (StateEnum)MatterFields.Required(value, 1, "state").GetInt32(),
-            SessionDuration = MatterFields.Required(value, 2, "sessionDuration").GetUInt32(),
+            SessionDuration = MatterFields.Required(value, 2, "sessionDuration").GetElapsedSeconds(),
             SessionEnergyCharged = MatterFields.Required(value, 3, "sessionEnergyCharged").GetInt64(),
             SessionEnergyDischarged = MatterFields.Optional(value, 4, "sessionEnergyDischarged") is { IsNull: false } field4 ? field4.GetInt64() : null,
         };

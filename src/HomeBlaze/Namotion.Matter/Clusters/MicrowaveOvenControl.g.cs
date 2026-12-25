@@ -72,7 +72,7 @@ public static class MicrowaveOvenControl
     {
         public byte? CookMode { get; init; }
 
-        public uint? CookTime { get; init; }
+        public TimeSpan? CookTime { get; init; }
 
         public byte? PowerSetting { get; init; }
 
@@ -91,7 +91,7 @@ public static class MicrowaveOvenControl
             if (CookTime is { } field1)
             {
                 writer.WriteFieldName(1, "cookTime");
-                writer.WriteUInt64(field1);
+                writer.WriteInt64(MatterTime.ToSeconds(field1, 0, uint.MaxValue));
             }
             if (PowerSetting is { } field2)
             {
@@ -115,13 +115,13 @@ public static class MicrowaveOvenControl
     /// <summary>The payload of the AddMoreTime command.</summary>
     public sealed class AddMoreTimeRequest : IMatterPayload
     {
-        public required uint TimeToAdd { get; init; }
+        public required TimeSpan TimeToAdd { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "timeToAdd");
-            writer.WriteUInt64(TimeToAdd);
+            writer.WriteInt64(MatterTime.ToSeconds(TimeToAdd, 0, uint.MaxValue));
             writer.WriteEndStruct();
         }
     }

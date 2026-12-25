@@ -240,6 +240,7 @@ namespace Namotion.Matter.Values
         public byte GetByte() { }
         public byte[] GetBytes() { }
         public double GetDouble() { }
+        public System.TimeSpan GetElapsedSeconds() { }
         public System.DateTimeOffset GetEpochMicroseconds() { }
         public System.DateTimeOffset GetEpochSeconds() { }
         public override int GetHashCode() { }
@@ -275,6 +276,7 @@ namespace Namotion.Matter.Values
         public Optional(T value) { }
         public bool IsPresent { get; }
         public T Value { get; }
+        public static Namotion.Matter.Values.Optional<T> Absent { get; }
         public bool Equals(Namotion.Matter.Values.Optional<T> other) { }
         public override bool Equals(object? obj) { }
         public override int GetHashCode() { }

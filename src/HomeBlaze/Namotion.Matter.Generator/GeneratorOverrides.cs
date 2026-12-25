@@ -4,8 +4,8 @@ using System.Text.Json.Serialization;
 namespace Namotion.Matter.Generator;
 
 /// <summary>
-/// Generation choices that are not part of the data model: C# identifier fixes and the fields that hold local time.
-/// Both are keyed by paths of model names: <c>Cluster.Element</c> or <c>Cluster.Element.Member</c>, where
+/// Generation choices that are not part of the data model: C# identifier fixes, type corrections and the fields that hold
+/// local time. All are keyed by paths of model names: <c>Cluster.Element</c> or <c>Cluster.Element.Member</c>, where
 /// <c>Cluster</c> is the generated class name and the other parts are the names as the matter.js model spells them. An
 /// entry that matches no element fails generation.
 /// </summary>
@@ -21,6 +21,13 @@ public sealed class GeneratorOverrides
     /// </summary>
     [JsonPropertyName("localTimes")]
     public IReadOnlyList<string> LocalTimes { get; init; } = [];
+
+    /// <summary>
+    /// Gets the types that replace the model's type of an attribute or field whose specification text defines a more
+    /// specific type, such as a count of seconds as a duration, keyed by path.
+    /// </summary>
+    [JsonPropertyName("types")]
+    public IReadOnlyDictionary<string, TypeOverride> Types { get; init; } = new Dictionary<string, TypeOverride>();
 
     /// <summary>Loads the overrides embedded in the generator.</summary>
     public static GeneratorOverrides LoadBuiltIn()

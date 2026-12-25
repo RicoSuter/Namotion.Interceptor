@@ -140,7 +140,7 @@ public static class Messages
         {
             MessageId = MatterFields.Required(value, 0, "messageId").GetBytes(),
             Priority = (MessagePriorityEnum)MatterFields.Required(value, 1, "priority").GetInt32(),
-            MessageControl = (MessageControlBitmap)MatterFields.Required(value, 2, "messageControl").GetUInt64(),
+            MessageControl = (MessageControlBitmap)MatterFields.Required(value, 2, "messageControl").GetUInt32(),
             StartTime = MatterFields.Optional(value, 3, "startTime") is { IsNull: false } field3 ? field3.GetEpochSeconds() : null,
             Duration = MatterFields.Optional(value, 4, "duration") is { IsNull: false } field4 ? field4.GetUInt64() : null,
             MessageText = MatterFields.Required(value, 5, "messageText").GetString(),
@@ -300,10 +300,10 @@ public static class Messages
     {
         public required byte[] MessageId { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
         public Optional<uint?> ResponseId { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
         public Optional<string?> Reply { get; init; }
 
         public required FutureMessagePreferenceEnum? FutureMessagesPreference { get; init; }

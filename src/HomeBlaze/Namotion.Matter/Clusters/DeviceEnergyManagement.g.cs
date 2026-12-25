@@ -123,7 +123,7 @@ public static class DeviceEnergyManagement
     {
         public required DateTimeOffset StartTime { get; init; }
 
-        public required uint Duration { get; init; }
+        public required TimeSpan Duration { get; init; }
 
         public long? NominalPower { get; init; }
 
@@ -135,7 +135,7 @@ public static class DeviceEnergyManagement
         public static ConstraintsStruct Read(MatterValue value) => new()
         {
             StartTime = MatterFields.Required(value, 0, "startTime").GetEpochSeconds(),
-            Duration = MatterFields.Required(value, 1, "duration").GetUInt32(),
+            Duration = MatterFields.Required(value, 1, "duration").GetElapsedSeconds(),
             NominalPower = MatterFields.Optional(value, 2, "nominalPower") is { IsNull: false } field2 ? field2.GetInt64() : null,
             MaximumEnergy = MatterFields.Optional(value, 3, "maximumEnergy") is { IsNull: false } field3 ? field3.GetInt64() : null,
             LoadControl = MatterFields.Optional(value, 4, "loadControl") is { IsNull: false } field4 ? field4.GetSByte() : null,
@@ -147,7 +147,7 @@ public static class DeviceEnergyManagement
             writer.WriteFieldName(0, "startTime");
             writer.WriteInt64(MatterTime.ToEpochSeconds(StartTime));
             writer.WriteFieldName(1, "duration");
-            writer.WriteUInt64(Duration);
+            writer.WriteInt64(MatterTime.ToSeconds(Duration, 0, uint.MaxValue));
             if (NominalPower is { } field2)
             {
                 writer.WriteFieldName(2, "nominalPower");
@@ -250,7 +250,7 @@ public static class DeviceEnergyManagement
 
         public required DateTimeOffset EndTime { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<DateTimeOffset?> EarliestStartTime { get; init; }
 
         public DateTimeOffset? LatestEndTime { get; init; }
@@ -379,17 +379,17 @@ public static class DeviceEnergyManagement
 
         public required long MaxPower { get; init; }
 
-        public required uint MinDuration { get; init; }
+        public required TimeSpan MinDuration { get; init; }
 
-        public required uint MaxDuration { get; init; }
+        public required TimeSpan MaxDuration { get; init; }
 
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PowerAdjustStruct Read(MatterValue value) => new()
         {
             MinPower = MatterFields.Required(value, 0, "minPower").GetInt64(),
             MaxPower = MatterFields.Required(value, 1, "maxPower").GetInt64(),
-            MinDuration = MatterFields.Required(value, 2, "minDuration").GetUInt32(),
-            MaxDuration = MatterFields.Required(value, 3, "maxDuration").GetUInt32(),
+            MinDuration = MatterFields.Required(value, 2, "minDuration").GetElapsedSeconds(),
+            MaxDuration = MatterFields.Required(value, 3, "maxDuration").GetElapsedSeconds(),
         };
 
         public void Write(IMatterValueWriter writer)
@@ -400,9 +400,9 @@ public static class DeviceEnergyManagement
             writer.WriteFieldName(1, "maxPower");
             writer.WriteInt64(MaxPower);
             writer.WriteFieldName(2, "minDuration");
-            writer.WriteUInt64(MinDuration);
+            writer.WriteInt64(MatterTime.ToSeconds(MinDuration, 0, uint.MaxValue));
             writer.WriteFieldName(3, "maxDuration");
-            writer.WriteUInt64(MaxDuration);
+            writer.WriteInt64(MatterTime.ToSeconds(MaxDuration, 0, uint.MaxValue));
             writer.WriteEndStruct();
         }
     }
@@ -413,14 +413,14 @@ public static class DeviceEnergyManagement
 
         public long? NominalPower { get; init; }
 
-        public required uint Duration { get; init; }
+        public required TimeSpan Duration { get; init; }
 
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SlotAdjustmentStruct Read(MatterValue value) => new()
         {
             SlotIndex = MatterFields.Required(value, 0, "slotIndex").GetByte(),
             NominalPower = MatterFields.Optional(value, 1, "nominalPower") is { IsNull: false } field1 ? field1.GetInt64() : null,
-            Duration = MatterFields.Required(value, 2, "duration").GetUInt32(),
+            Duration = MatterFields.Required(value, 2, "duration").GetElapsedSeconds(),
         };
 
         public void Write(IMatterValueWriter writer)
@@ -434,28 +434,28 @@ public static class DeviceEnergyManagement
                 writer.WriteInt64(field1);
             }
             writer.WriteFieldName(2, "duration");
-            writer.WriteUInt64(Duration);
+            writer.WriteInt64(MatterTime.ToSeconds(Duration, 0, uint.MaxValue));
             writer.WriteEndStruct();
         }
     }
 
     public sealed class SlotStruct : IMatterPayload
     {
-        public required uint MinDuration { get; init; }
+        public required TimeSpan MinDuration { get; init; }
 
-        public required uint MaxDuration { get; init; }
+        public required TimeSpan MaxDuration { get; init; }
 
-        public required uint DefaultDuration { get; init; }
+        public required TimeSpan DefaultDuration { get; init; }
 
-        public required uint ElapsedSlotTime { get; init; }
+        public required TimeSpan ElapsedSlotTime { get; init; }
 
-        public required uint RemainingSlotTime { get; init; }
+        public required TimeSpan RemainingSlotTime { get; init; }
 
         public bool? SlotIsPausable { get; init; }
 
-        public uint? MinPauseDuration { get; init; }
+        public TimeSpan? MinPauseDuration { get; init; }
 
-        public uint? MaxPauseDuration { get; init; }
+        public TimeSpan? MaxPauseDuration { get; init; }
 
         public ushort? ManufacturerEsaState { get; init; }
 
@@ -473,21 +473,21 @@ public static class DeviceEnergyManagement
 
         public long? MaxPowerAdjustment { get; init; }
 
-        public uint? MinDurationAdjustment { get; init; }
+        public TimeSpan? MinDurationAdjustment { get; init; }
 
-        public uint? MaxDurationAdjustment { get; init; }
+        public TimeSpan? MaxDurationAdjustment { get; init; }
 
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SlotStruct Read(MatterValue value) => new()
         {
-            MinDuration = MatterFields.Required(value, 0, "minDuration").GetUInt32(),
-            MaxDuration = MatterFields.Required(value, 1, "maxDuration").GetUInt32(),
-            DefaultDuration = MatterFields.Required(value, 2, "defaultDuration").GetUInt32(),
-            ElapsedSlotTime = MatterFields.Required(value, 3, "elapsedSlotTime").GetUInt32(),
-            RemainingSlotTime = MatterFields.Required(value, 4, "remainingSlotTime").GetUInt32(),
+            MinDuration = MatterFields.Required(value, 0, "minDuration").GetElapsedSeconds(),
+            MaxDuration = MatterFields.Required(value, 1, "maxDuration").GetElapsedSeconds(),
+            DefaultDuration = MatterFields.Required(value, 2, "defaultDuration").GetElapsedSeconds(),
+            ElapsedSlotTime = MatterFields.Required(value, 3, "elapsedSlotTime").GetElapsedSeconds(),
+            RemainingSlotTime = MatterFields.Required(value, 4, "remainingSlotTime").GetElapsedSeconds(),
             SlotIsPausable = MatterFields.Optional(value, 5, "slotIsPausable") is { IsNull: false } field5 ? field5.GetBoolean() : null,
-            MinPauseDuration = MatterFields.Optional(value, 6, "minPauseDuration") is { IsNull: false } field6 ? field6.GetUInt32() : null,
-            MaxPauseDuration = MatterFields.Optional(value, 7, "maxPauseDuration") is { IsNull: false } field7 ? field7.GetUInt32() : null,
+            MinPauseDuration = MatterFields.Optional(value, 6, "minPauseDuration") is { IsNull: false } field6 ? field6.GetElapsedSeconds() : null,
+            MaxPauseDuration = MatterFields.Optional(value, 7, "maxPauseDuration") is { IsNull: false } field7 ? field7.GetElapsedSeconds() : null,
             ManufacturerEsaState = MatterFields.Optional(value, 8, "manufacturerEsaState") is { IsNull: false } field8 ? field8.GetUInt16() : null,
             NominalPower = MatterFields.Optional(value, 9, "nominalPower") is { IsNull: false } field9 ? field9.GetInt64() : null,
             MinPower = MatterFields.Optional(value, 10, "minPower") is { IsNull: false } field10 ? field10.GetInt64() : null,
@@ -496,23 +496,23 @@ public static class DeviceEnergyManagement
             Costs = MatterFields.Optional(value, 13, "costs") is { IsNull: false } field13 ? field13.GetList(CostStruct.Read) : null,
             MinPowerAdjustment = MatterFields.Optional(value, 14, "minPowerAdjustment") is { IsNull: false } field14 ? field14.GetInt64() : null,
             MaxPowerAdjustment = MatterFields.Optional(value, 15, "maxPowerAdjustment") is { IsNull: false } field15 ? field15.GetInt64() : null,
-            MinDurationAdjustment = MatterFields.Optional(value, 16, "minDurationAdjustment") is { IsNull: false } field16 ? field16.GetUInt32() : null,
-            MaxDurationAdjustment = MatterFields.Optional(value, 17, "maxDurationAdjustment") is { IsNull: false } field17 ? field17.GetUInt32() : null,
+            MinDurationAdjustment = MatterFields.Optional(value, 16, "minDurationAdjustment") is { IsNull: false } field16 ? field16.GetElapsedSeconds() : null,
+            MaxDurationAdjustment = MatterFields.Optional(value, 17, "maxDurationAdjustment") is { IsNull: false } field17 ? field17.GetElapsedSeconds() : null,
         };
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "minDuration");
-            writer.WriteUInt64(MinDuration);
+            writer.WriteInt64(MatterTime.ToSeconds(MinDuration, 0, uint.MaxValue));
             writer.WriteFieldName(1, "maxDuration");
-            writer.WriteUInt64(MaxDuration);
+            writer.WriteInt64(MatterTime.ToSeconds(MaxDuration, 0, uint.MaxValue));
             writer.WriteFieldName(2, "defaultDuration");
-            writer.WriteUInt64(DefaultDuration);
+            writer.WriteInt64(MatterTime.ToSeconds(DefaultDuration, 0, uint.MaxValue));
             writer.WriteFieldName(3, "elapsedSlotTime");
-            writer.WriteUInt64(ElapsedSlotTime);
+            writer.WriteInt64(MatterTime.ToSeconds(ElapsedSlotTime, 0, uint.MaxValue));
             writer.WriteFieldName(4, "remainingSlotTime");
-            writer.WriteUInt64(RemainingSlotTime);
+            writer.WriteInt64(MatterTime.ToSeconds(RemainingSlotTime, 0, uint.MaxValue));
             if (SlotIsPausable is { } field5)
             {
                 writer.WriteFieldName(5, "slotIsPausable");
@@ -521,12 +521,12 @@ public static class DeviceEnergyManagement
             if (MinPauseDuration is { } field6)
             {
                 writer.WriteFieldName(6, "minPauseDuration");
-                writer.WriteUInt64(field6);
+                writer.WriteInt64(MatterTime.ToSeconds(field6, 0, uint.MaxValue));
             }
             if (MaxPauseDuration is { } field7)
             {
                 writer.WriteFieldName(7, "maxPauseDuration");
-                writer.WriteUInt64(field7);
+                writer.WriteInt64(MatterTime.ToSeconds(field7, 0, uint.MaxValue));
             }
             if (ManufacturerEsaState is { } field8)
             {
@@ -571,12 +571,12 @@ public static class DeviceEnergyManagement
             if (MinDurationAdjustment is { } field16)
             {
                 writer.WriteFieldName(16, "minDurationAdjustment");
-                writer.WriteUInt64(field16);
+                writer.WriteInt64(MatterTime.ToSeconds(field16, 0, uint.MaxValue));
             }
             if (MaxDurationAdjustment is { } field17)
             {
                 writer.WriteFieldName(17, "maxDurationAdjustment");
-                writer.WriteUInt64(field17);
+                writer.WriteInt64(MatterTime.ToSeconds(field17, 0, uint.MaxValue));
             }
             writer.WriteEndStruct();
         }
@@ -587,7 +587,7 @@ public static class DeviceEnergyManagement
     {
         public required long Power { get; init; }
 
-        public required uint Duration { get; init; }
+        public required TimeSpan Duration { get; init; }
 
         public required AdjustmentCauseEnum Cause { get; init; }
 
@@ -597,7 +597,7 @@ public static class DeviceEnergyManagement
             writer.WriteFieldName(0, "power");
             writer.WriteInt64(Power);
             writer.WriteFieldName(1, "duration");
-            writer.WriteUInt64(Duration);
+            writer.WriteInt64(MatterTime.ToSeconds(Duration, 0, uint.MaxValue));
             writer.WriteFieldName(2, "cause");
             writer.WriteUInt64((ulong)Cause);
             writer.WriteEndStruct();
@@ -625,7 +625,7 @@ public static class DeviceEnergyManagement
     /// <summary>The payload of the PauseRequest command.</summary>
     public sealed class PauseRequest : IMatterPayload
     {
-        public required uint Duration { get; init; }
+        public required TimeSpan Duration { get; init; }
 
         public required AdjustmentCauseEnum Cause { get; init; }
 
@@ -633,7 +633,7 @@ public static class DeviceEnergyManagement
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "duration");
-            writer.WriteUInt64(Duration);
+            writer.WriteInt64(MatterTime.ToSeconds(Duration, 0, uint.MaxValue));
             writer.WriteFieldName(1, "cause");
             writer.WriteUInt64((ulong)Cause);
             writer.WriteEndStruct();
@@ -685,7 +685,7 @@ public static class DeviceEnergyManagement
     {
         public required CauseEnum Cause { get; init; }
 
-        public required uint Duration { get; init; }
+        public required TimeSpan Duration { get; init; }
 
         public required long EnergyUse { get; init; }
 
@@ -693,7 +693,7 @@ public static class DeviceEnergyManagement
         public static PowerAdjustEndEvent Read(MatterValue value) => new()
         {
             Cause = (CauseEnum)MatterFields.Required(value, 0, "cause").GetInt32(),
-            Duration = MatterFields.Required(value, 1, "duration").GetUInt32(),
+            Duration = MatterFields.Required(value, 1, "duration").GetElapsedSeconds(),
             EnergyUse = MatterFields.Required(value, 2, "energyUse").GetInt64(),
         };
     }

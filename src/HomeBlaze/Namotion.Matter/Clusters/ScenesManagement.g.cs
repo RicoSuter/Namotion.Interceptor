@@ -491,7 +491,7 @@ public static class ScenesManagement
 
         public required byte SceneId { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, leaves the field out; a present null writes null.</remarks>
         public Optional<uint?> TransitionTime { get; init; }
 
         public void Write(IMatterValueWriter writer)

@@ -117,7 +117,7 @@ public static class Actions
             Name = MatterFields.Required(value, 1, "name").GetString(),
             Type = (ActionTypeEnum)MatterFields.Required(value, 2, "type").GetInt32(),
             EndpointListId = MatterFields.Required(value, 3, "endpointListId").GetUInt16(),
-            SupportedCommands = (CommandBits)MatterFields.Required(value, 4, "supportedCommands").GetUInt64(),
+            SupportedCommands = (CommandBits)MatterFields.Required(value, 4, "supportedCommands").GetUInt32(),
             State = (ActionStateEnum)MatterFields.Required(value, 5, "state").GetInt32(),
         };
 
@@ -288,7 +288,7 @@ public static class Actions
 
         public uint? InvokeId { get; init; }
 
-        public required uint Duration { get; init; }
+        public required TimeSpan Duration { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
@@ -301,7 +301,7 @@ public static class Actions
                 writer.WriteUInt64(field1);
             }
             writer.WriteFieldName(2, "duration");
-            writer.WriteUInt64(Duration);
+            writer.WriteInt64(MatterTime.ToSeconds(Duration, 0, uint.MaxValue));
             writer.WriteEndStruct();
         }
     }
@@ -355,7 +355,7 @@ public static class Actions
 
         public uint? InvokeId { get; init; }
 
-        public required uint Duration { get; init; }
+        public required TimeSpan Duration { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
@@ -368,7 +368,7 @@ public static class Actions
                 writer.WriteUInt64(field1);
             }
             writer.WriteFieldName(2, "duration");
-            writer.WriteUInt64(Duration);
+            writer.WriteInt64(MatterTime.ToSeconds(Duration, 0, uint.MaxValue));
             writer.WriteEndStruct();
         }
     }
@@ -422,7 +422,7 @@ public static class Actions
 
         public uint? InvokeId { get; init; }
 
-        public required uint Duration { get; init; }
+        public required TimeSpan Duration { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
@@ -435,7 +435,7 @@ public static class Actions
                 writer.WriteUInt64(field1);
             }
             writer.WriteFieldName(2, "duration");
-            writer.WriteUInt64(Duration);
+            writer.WriteInt64(MatterTime.ToSeconds(Duration, 0, uint.MaxValue));
             writer.WriteEndStruct();
         }
     }
@@ -468,7 +468,7 @@ public static class Actions
 
         public uint? InvokeId { get; init; }
 
-        public required uint Duration { get; init; }
+        public required TimeSpan Duration { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
@@ -481,7 +481,7 @@ public static class Actions
                 writer.WriteUInt64(field1);
             }
             writer.WriteFieldName(2, "duration");
-            writer.WriteUInt64(Duration);
+            writer.WriteInt64(MatterTime.ToSeconds(Duration, 0, uint.MaxValue));
             writer.WriteEndStruct();
         }
     }

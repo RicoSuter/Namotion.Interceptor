@@ -53,7 +53,7 @@ public static class AmbientContextSensing
         public const uint ObjectCount = 0x0007;
         /// <summary>uint8, provisional.</summary>
         public const uint SimultaneousDetectionLimit = 0x0008;
-        /// <summary>uint16, writable, provisional.</summary>
+        /// <summary>elapsed-s16, writable, provisional.</summary>
         public const uint HoldTime = 0x0009;
         /// <summary>HoldTimeLimitsStruct, provisional.</summary>
         public const uint HoldTimeLimits = 0x000A;
@@ -94,18 +94,18 @@ public static class AmbientContextSensing
 
     public sealed class HoldTimeLimitsStruct : IMatterPayload
     {
-        public ushort? HoldTimeMin { get; init; }
+        public TimeSpan? HoldTimeMin { get; init; }
 
-        public ushort? HoldTimeMax { get; init; }
+        public TimeSpan? HoldTimeMax { get; init; }
 
-        public ushort? HoldTimeDefault { get; init; }
+        public TimeSpan? HoldTimeDefault { get; init; }
 
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static HoldTimeLimitsStruct Read(MatterValue value) => new()
         {
-            HoldTimeMin = MatterFields.Optional(value, 0, "holdTimeMin") is { IsNull: false } field0 ? field0.GetUInt16() : null,
-            HoldTimeMax = MatterFields.Optional(value, 1, "holdTimeMax") is { IsNull: false } field1 ? field1.GetUInt16() : null,
-            HoldTimeDefault = MatterFields.Optional(value, 2, "holdTimeDefault") is { IsNull: false } field2 ? field2.GetUInt16() : null,
+            HoldTimeMin = MatterFields.Optional(value, 0, "holdTimeMin") is { IsNull: false } field0 ? TimeSpan.FromSeconds(field0.GetUInt16()) : null,
+            HoldTimeMax = MatterFields.Optional(value, 1, "holdTimeMax") is { IsNull: false } field1 ? TimeSpan.FromSeconds(field1.GetUInt16()) : null,
+            HoldTimeDefault = MatterFields.Optional(value, 2, "holdTimeDefault") is { IsNull: false } field2 ? TimeSpan.FromSeconds(field2.GetUInt16()) : null,
         };
 
         public void Write(IMatterValueWriter writer)
@@ -114,17 +114,17 @@ public static class AmbientContextSensing
             if (HoldTimeMin is { } field0)
             {
                 writer.WriteFieldName(0, "holdTimeMin");
-                writer.WriteUInt64(field0);
+                writer.WriteInt64(MatterTime.ToSeconds(field0, 0, ushort.MaxValue));
             }
             if (HoldTimeMax is { } field1)
             {
                 writer.WriteFieldName(1, "holdTimeMax");
-                writer.WriteUInt64(field1);
+                writer.WriteInt64(MatterTime.ToSeconds(field1, 0, ushort.MaxValue));
             }
             if (HoldTimeDefault is { } field2)
             {
                 writer.WriteFieldName(2, "holdTimeDefault");
-                writer.WriteUInt64(field2);
+                writer.WriteInt64(MatterTime.ToSeconds(field2, 0, ushort.MaxValue));
             }
             writer.WriteEndStruct();
         }

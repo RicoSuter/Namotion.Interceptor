@@ -106,7 +106,7 @@ public static class TimeSynchronization
 
     public sealed class DstOffsetStruct : IMatterPayload
     {
-        public required int Offset { get; init; }
+        public required TimeSpan Offset { get; init; }
 
         public required DateTimeOffset ValidStarting { get; init; }
 
@@ -115,7 +115,7 @@ public static class TimeSynchronization
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DstOffsetStruct Read(MatterValue value) => new()
         {
-            Offset = MatterFields.Required(value, 0, "offset").GetInt32(),
+            Offset = TimeSpan.FromSeconds(MatterFields.Required(value, 0, "offset").GetInt32()),
             ValidStarting = MatterFields.Required(value, 1, "validStarting").GetEpochMicroseconds(),
             ValidUntil = MatterFields.Optional(value, 2, "validUntil") is { IsNull: false } field2 ? field2.GetEpochMicroseconds() : null,
         };
@@ -124,7 +124,7 @@ public static class TimeSynchronization
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "offset");
-            writer.WriteInt64(Offset);
+            writer.WriteInt64(MatterTime.ToSeconds(Offset, int.MinValue, int.MaxValue));
             writer.WriteFieldName(1, "validStarting");
             writer.WriteInt64(MatterTime.ToEpochMicroseconds(ValidStarting));
             writer.WriteFieldName(2, "validUntil");
@@ -208,7 +208,7 @@ public static class TimeSynchronization
 
     public sealed class TimeZoneStruct : IMatterPayload
     {
-        public required int Offset { get; init; }
+        public required TimeSpan Offset { get; init; }
 
         public required DateTimeOffset ValidAt { get; init; }
 
@@ -217,7 +217,7 @@ public static class TimeSynchronization
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TimeZoneStruct Read(MatterValue value) => new()
         {
-            Offset = MatterFields.Required(value, 0, "offset").GetInt32(),
+            Offset = TimeSpan.FromSeconds(MatterFields.Required(value, 0, "offset").GetInt32()),
             ValidAt = MatterFields.Required(value, 1, "validAt").GetEpochMicroseconds(),
             Name = MatterFields.Optional(value, 2, "name") is { IsNull: false } field2 ? field2.GetString() : null,
         };
@@ -226,7 +226,7 @@ public static class TimeSynchronization
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "offset");
-            writer.WriteInt64(Offset);
+            writer.WriteInt64(MatterTime.ToSeconds(Offset, int.MinValue, int.MaxValue));
             writer.WriteFieldName(1, "validAt");
             writer.WriteInt64(MatterTime.ToEpochMicroseconds(ValidAt));
             if (Name is { } field2)
@@ -389,14 +389,14 @@ public static class TimeSynchronization
     /// <summary>The payload of the TimeZoneStatus event.</summary>
     public sealed class TimeZoneStatusEvent
     {
-        public required int Offset { get; init; }
+        public required TimeSpan Offset { get; init; }
 
         public string? Name { get; init; }
 
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TimeZoneStatusEvent Read(MatterValue value) => new()
         {
-            Offset = MatterFields.Required(value, 0, "offset").GetInt32(),
+            Offset = TimeSpan.FromSeconds(MatterFields.Required(value, 0, "offset").GetInt32()),
             Name = MatterFields.Optional(value, 1, "name") is { IsNull: false } field1 ? field1.GetString() : null,
         };
     }

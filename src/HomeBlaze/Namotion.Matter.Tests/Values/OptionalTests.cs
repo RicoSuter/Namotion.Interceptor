@@ -8,10 +8,11 @@ public class OptionalTests
     public void WhenOptionalIsDefault_ThenItIsAbsentAndValueThrows()
     {
         // Arrange
-        Optional<uint?> absent = default;
+        var absent = Optional<uint?>.Absent;
 
         // Act & Assert
         Assert.False(absent.IsPresent);
+        Assert.Equal(default, absent);
         Assert.Throws<InvalidOperationException>(() => absent.Value);
         Assert.Equal("absent", absent.ToString());
     }

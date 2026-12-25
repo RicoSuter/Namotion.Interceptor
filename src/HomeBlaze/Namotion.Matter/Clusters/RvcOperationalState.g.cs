@@ -60,7 +60,7 @@ public static class RvcOperationalState
     {
         /// <summary>Critical priority, payload OperationalErrorEvent.</summary>
         public const uint OperationalError = 0x0000;
-        /// <summary>Info priority, payload OperationalState.OperationCompletionEvent.</summary>
+        /// <summary>Info priority, payload OperationCompletionEvent.</summary>
         public const uint OperationCompletion = 0x0001;
     }
 
@@ -185,6 +185,26 @@ public static class RvcOperationalState
         public static OperationalErrorEvent Read(MatterValue value) => new()
         {
             ErrorState = ErrorStateStruct.Read(MatterFields.Required(value, 0, "errorState")),
+        };
+    }
+
+    /// <summary>The payload of the OperationCompletion event.</summary>
+    public sealed class OperationCompletionEvent
+    {
+        public required ErrorStateEnum CompletionErrorCode { get; init; }
+
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<TimeSpan?> TotalOperationalTime { get; init; }
+
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<TimeSpan?> PausedTime { get; init; }
+
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
+        public static OperationCompletionEvent Read(MatterValue value) => new()
+        {
+            CompletionErrorCode = (ErrorStateEnum)MatterFields.Required(value, 0, "completionErrorCode").GetInt32(),
+            TotalOperationalTime = value.TryGetField(1, "totalOperationalTime", out var field1) ? new Optional<TimeSpan?>(field1.IsNull ? null : field1.GetElapsedSeconds()) : default,
+            PausedTime = value.TryGetField(2, "pausedTime", out var field2) ? new Optional<TimeSpan?>(field2.IsNull ? null : field2.GetElapsedSeconds()) : default,
         };
     }
 }

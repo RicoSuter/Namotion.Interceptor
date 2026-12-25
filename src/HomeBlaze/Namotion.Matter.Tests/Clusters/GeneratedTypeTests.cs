@@ -177,9 +177,9 @@ public class GeneratedTypeTests
     public void WhenWritingOptionalNullableField_ThenAbsentNullAndValueDiffer()
     {
         // Act: the default duration, open indefinitely, and open for 60 seconds
-        var absent = Write(new ValveConfigurationAndControl.OpenRequest());
+        var absent = Write(new ValveConfigurationAndControl.OpenRequest { OpenDuration = Optional<TimeSpan?>.Absent });
         var indefinitely = Write(new ValveConfigurationAndControl.OpenRequest { OpenDuration = null });
-        var duration = Write(new ValveConfigurationAndControl.OpenRequest { OpenDuration = 60u });
+        var duration = Write(new ValveConfigurationAndControl.OpenRequest { OpenDuration = TimeSpan.FromSeconds(60) });
 
         // Assert
         Assert.Equal("{}", absent);
@@ -231,5 +231,113 @@ public class GeneratedTypeTests
         Assert.Equal("""{"yearDayIndex":1,"userIndex":2,"localStartTime":849182400,"localEndTime":849186000}""", json);
         Assert.Equal(new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Unspecified), response.LocalStartTime);
         Assert.Equal(DateTimeKind.Unspecified, response.LocalStartTime!.Value.Kind);
+    }
+
+    [Fact]
+    public void WhenReadingTagKeyedAttributeStructWithOptionalField_ThenAbsentNullAndValueDiffer()
+    {
+        // Arrange: entries of attribute Thermostat Presets as matterjs-server sends them, keyed by tag
+        var value = Parse("""[{"0":"AQ==","1":1,"5":true},{"0":"Ag==","1":2,"2":null,"5":false},{"0":"Aw==","1":3,"2":"Night","5":false}]""");
+
+        // Act
+        var presets = value.GetList(Thermostat.PresetStruct.Read);
+
+        // Assert
+        Assert.Equal([Optional<string?>.Absent, new Optional<string?>(null), new Optional<string?>("Night")], presets.Select(preset => preset.Name));
+        Assert.Equal([true, false, false], presets.Select(preset => preset.BuiltIn));
+    }
+
+    [Fact]
+    public void WhenStructWithOptionalFieldIsWrittenAndReadBack_ThenAbsentNullAndValueAreKept()
+    {
+        // Arrange
+        var tags = new[] { Optional<string?>.Absent, new Optional<string?>(null), new Optional<string?>("Kitchen") }
+            .Select(label => new Globals.SemanticTagStruct { MfgCode = null, NamespaceId = 7, Tag = 1, Label = label })
+            .ToArray();
+
+        // Act
+        var json = tags.Select(tag => Write(tag)).ToArray();
+        var read = json.Select(text => Globals.SemanticTagStruct.Read(Parse(text)).Label).ToArray();
+
+        // Assert
+        Assert.Equal(
+            ["""{"mfgCode":null,"namespaceId":7,"tag":1}""", """{"mfgCode":null,"namespaceId":7,"tag":1,"label":null}""", """{"mfgCode":null,"namespaceId":7,"tag":1,"label":"Kitchen"}"""],
+            json);
+        Assert.Equal(tags.Select(tag => tag.Label), read);
+    }
+
+    [Fact]
+    public void WhenBitmapValueDoesNotFitItsType_ThenReadingThrowsFormatException()
+    {
+        // Arrange: AlarmBitmap is a map32, generated as uint
+        var value = Parse("""{"active":4294967296,"inactive":0,"state":0,"mask":0}""");
+
+        // Act & Assert
+        Assert.Throws<FormatException>(() => DishwasherAlarm.NotifyEvent.Read(value));
+    }
+
+    [Fact]
+    public void WhenLocalTimeIsNotOfUnspecifiedKind_ThenWritingThrowsArgumentException()
+    {
+        // Arrange
+        var request = new DoorLock.SetYearDayScheduleRequest
+        {
+            YearDayIndex = 1,
+            UserIndex = 2,
+            LocalStartTime = new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Local),
+            LocalEndTime = new DateTime(2026, 11, 28, 13, 0, 0, DateTimeKind.Unspecified)
+        };
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => Write(request));
+    }
+
+    [Fact]
+    public void WhenFieldIsElapsedSeconds_ThenWholeSecondsAreWrittenAndOthersThrow()
+    {
+        // Act
+        var json = Write(new ValveConfigurationAndControl.OpenRequest { OpenDuration = TimeSpan.FromMinutes(2) });
+
+        // Assert
+        Assert.Equal("""{"openDuration":120}""", json);
+        Assert.Throws<ArgumentException>(() => Write(new ValveConfigurationAndControl.OpenRequest { OpenDuration = TimeSpan.FromMilliseconds(1500) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Write(new ValveConfigurationAndControl.OpenRequest { OpenDuration = TimeSpan.FromSeconds(-1) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Write(new ValveConfigurationAndControl.OpenRequest { OpenDuration = TimeSpan.FromSeconds(uint.MaxValue + 1L) }));
+    }
+
+    [Fact]
+    public void WhenTimePointIsBeforeTheMatterEpoch_ThenWritingThrowsArgumentOutOfRangeException()
+    {
+        // Arrange
+        var measurement = new ElectricalEnergyMeasurement.EnergyMeasurementStruct { Energy = 1500, StartTimestamp = new DateTimeOffset(1999, 12, 31, 23, 59, 59, TimeSpan.Zero) };
+
+        // Act & Assert
+        Assert.Throws<ArgumentOutOfRangeException>(() => Write(measurement));
+    }
+
+    [Fact]
+    public void WhenSecondsFieldKeepsANarrowIntegerType_ThenWritingAboveItsRangeThrows()
+    {
+        // Act
+        var json = Write(new DoorLock.UnlockWithTimeoutRequest { Timeout = TimeSpan.FromMinutes(5) });
+
+        // Assert: Timeout is a uint16 count of seconds
+        Assert.Equal("""{"timeout":300}""", json);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Write(new DoorLock.UnlockWithTimeoutRequest { Timeout = TimeSpan.FromSeconds(ushort.MaxValue + 1) }));
+    }
+
+    [Fact]
+    public void WhenOffsetFieldIsNegative_ThenSignedSecondsAreWrittenAndRead()
+    {
+        // Arrange
+        var timeZone = new TimeSynchronization.TimeZoneStruct { Offset = TimeSpan.FromHours(-5), ValidAt = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero) };
+
+        // Act
+        var json = Write(timeZone);
+        var read = TimeSynchronization.TimeZoneStruct.Read(Parse(json));
+
+        // Assert
+        Assert.Equal("""{"offset":-18000,"validAt":849182400000000}""", json);
+        Assert.Equal(TimeSpan.FromHours(-5), read.Offset);
     }
 }

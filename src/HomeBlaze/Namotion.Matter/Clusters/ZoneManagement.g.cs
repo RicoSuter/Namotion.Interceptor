@@ -205,13 +205,13 @@ public static class ZoneManagement
     {
         public required ushort ZoneId { get; init; }
 
-        public required uint InitialDuration { get; init; }
+        public required TimeSpan InitialDuration { get; init; }
 
-        public required uint AugmentationDuration { get; init; }
+        public required TimeSpan AugmentationDuration { get; init; }
 
-        public required uint MaxDuration { get; init; }
+        public required TimeSpan MaxDuration { get; init; }
 
-        public required uint BlindDuration { get; init; }
+        public required TimeSpan BlindDuration { get; init; }
 
         public byte? Sensitivity { get; init; }
 
@@ -219,10 +219,10 @@ public static class ZoneManagement
         public static ZoneTriggerControlStruct Read(MatterValue value) => new()
         {
             ZoneId = MatterFields.Required(value, 0, "zoneId").GetUInt16(),
-            InitialDuration = MatterFields.Required(value, 1, "initialDuration").GetUInt32(),
-            AugmentationDuration = MatterFields.Required(value, 2, "augmentationDuration").GetUInt32(),
-            MaxDuration = MatterFields.Required(value, 3, "maxDuration").GetUInt32(),
-            BlindDuration = MatterFields.Required(value, 4, "blindDuration").GetUInt32(),
+            InitialDuration = MatterFields.Required(value, 1, "initialDuration").GetElapsedSeconds(),
+            AugmentationDuration = MatterFields.Required(value, 2, "augmentationDuration").GetElapsedSeconds(),
+            MaxDuration = MatterFields.Required(value, 3, "maxDuration").GetElapsedSeconds(),
+            BlindDuration = MatterFields.Required(value, 4, "blindDuration").GetElapsedSeconds(),
             Sensitivity = MatterFields.Optional(value, 5, "sensitivity") is { IsNull: false } field5 ? field5.GetByte() : null,
         };
 
@@ -232,13 +232,13 @@ public static class ZoneManagement
             writer.WriteFieldName(0, "zoneId");
             writer.WriteUInt64(ZoneId);
             writer.WriteFieldName(1, "initialDuration");
-            writer.WriteUInt64(InitialDuration);
+            writer.WriteInt64(MatterTime.ToSeconds(InitialDuration, 0, uint.MaxValue));
             writer.WriteFieldName(2, "augmentationDuration");
-            writer.WriteUInt64(AugmentationDuration);
+            writer.WriteInt64(MatterTime.ToSeconds(AugmentationDuration, 0, uint.MaxValue));
             writer.WriteFieldName(3, "maxDuration");
-            writer.WriteUInt64(MaxDuration);
+            writer.WriteInt64(MatterTime.ToSeconds(MaxDuration, 0, uint.MaxValue));
             writer.WriteFieldName(4, "blindDuration");
-            writer.WriteUInt64(BlindDuration);
+            writer.WriteInt64(MatterTime.ToSeconds(BlindDuration, 0, uint.MaxValue));
             if (Sensitivity is { } field5)
             {
                 writer.WriteFieldName(5, "sensitivity");

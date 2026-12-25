@@ -209,7 +209,7 @@ public static class CommodityTariff
 
         public ushort? Duration { get; init; }
 
-        public short? RandomizationOffset { get; init; }
+        public TimeSpan? RandomizationOffset { get; init; }
 
         public DayEntryRandomizationTypeEnum? RandomizationType { get; init; }
 
@@ -219,7 +219,7 @@ public static class CommodityTariff
             DayEntryId = MatterFields.Required(value, 0, "dayEntryId").GetUInt32(),
             StartTime = MatterFields.Required(value, 1, "startTime").GetUInt16(),
             Duration = MatterFields.Optional(value, 2, "duration") is { IsNull: false } field2 ? field2.GetUInt16() : null,
-            RandomizationOffset = MatterFields.Optional(value, 3, "randomizationOffset") is { IsNull: false } field3 ? field3.GetInt16() : null,
+            RandomizationOffset = MatterFields.Optional(value, 3, "randomizationOffset") is { IsNull: false } field3 ? TimeSpan.FromSeconds(field3.GetInt16()) : null,
             RandomizationType = MatterFields.Optional(value, 4, "randomizationType") is { IsNull: false } field4 ? (DayEntryRandomizationTypeEnum)field4.GetInt32() : null,
         };
 
@@ -238,7 +238,7 @@ public static class CommodityTariff
             if (RandomizationOffset is { } field3)
             {
                 writer.WriteFieldName(3, "randomizationOffset");
-                writer.WriteInt64(field3);
+                writer.WriteInt64(MatterTime.ToSeconds(field3, short.MinValue, short.MaxValue));
             }
             if (RandomizationType is { } field4)
             {
@@ -273,7 +273,7 @@ public static class CommodityTariff
         public static DayPatternStruct Read(MatterValue value) => new()
         {
             DayPatternId = MatterFields.Required(value, 0, "dayPatternId").GetUInt32(),
-            DaysOfWeek = (DayPatternDayOfWeekBitmap)MatterFields.Required(value, 1, "daysOfWeek").GetUInt64(),
+            DaysOfWeek = (DayPatternDayOfWeekBitmap)MatterFields.Required(value, 1, "daysOfWeek").GetUInt32(),
             DayEntryIds = MatterFields.Required(value, 2, "dayEntryIds").GetList(static item => item.GetUInt32()),
         };
 
@@ -373,7 +373,7 @@ public static class CommodityTariff
     {
         public required uint TariffComponentId { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<TariffPriceStruct?> Price { get; init; }
 
         public bool? FriendlyCredit { get; init; }
@@ -386,7 +386,7 @@ public static class CommodityTariff
 
         public required long? Threshold { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<string?> Label { get; init; }
 
         public bool? Predicted { get; init; }
@@ -478,7 +478,7 @@ public static class CommodityTariff
 
         public required string? ProviderName { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<Globals.CurrencyStruct?> Currency { get; init; }
 
         public required BlockModeEnum? BlockMode { get; init; }

@@ -19,7 +19,7 @@ public static class Identify
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>uint16, writable.</summary>
+        /// <summary>elapsed-s16, writable.</summary>
         public const uint IdentifyTime = 0x0000;
         /// <summary>IdentifyTypeEnum.</summary>
         public const uint IdentifyType = 0x0001;

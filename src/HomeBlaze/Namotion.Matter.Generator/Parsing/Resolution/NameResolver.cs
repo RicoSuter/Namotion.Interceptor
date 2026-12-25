@@ -26,11 +26,5 @@ internal sealed class NameResolver(GeneratorOverrides overrides, IReadOnlyDictio
 
     /// <exception cref="InvalidDataException">An identifier override names no element of the data model.</exception>
     public void EnsureEveryOverrideMatched()
-    {
-        var unmatched = overrides.Identifiers.Keys.Where(path => !_matchedPaths.Contains(path)).Order(StringComparer.Ordinal).ToArray();
-        if (unmatched.Length > 0)
-        {
-            throw new InvalidDataException($"The identifier overrides {string.Join(", ", unmatched.Select(path => $"'{path}'"))} match no element of the data model.");
-        }
-    }
+        => OverrideMatching.EnsureMatched(overrides.Identifiers.Keys, _matchedPaths, "identifier override", "element");
 }

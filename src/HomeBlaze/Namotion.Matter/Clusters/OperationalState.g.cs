@@ -172,20 +172,20 @@ public static class OperationalState
     /// <summary>The payload of the OperationCompletion event.</summary>
     public sealed class OperationCompletionEvent
     {
-        public required byte CompletionErrorCode { get; init; }
+        public required ErrorStateEnum CompletionErrorCode { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
-        public Optional<uint?> TotalOperationalTime { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<TimeSpan?> TotalOperationalTime { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
-        public Optional<uint?> PausedTime { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<TimeSpan?> PausedTime { get; init; }
 
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationCompletionEvent Read(MatterValue value) => new()
         {
-            CompletionErrorCode = MatterFields.Required(value, 0, "completionErrorCode").GetByte(),
-            TotalOperationalTime = value.TryGetField(1, "totalOperationalTime", out var field1) ? new Optional<uint?>(field1.IsNull ? null : field1.GetUInt32()) : default,
-            PausedTime = value.TryGetField(2, "pausedTime", out var field2) ? new Optional<uint?>(field2.IsNull ? null : field2.GetUInt32()) : default,
+            CompletionErrorCode = (ErrorStateEnum)MatterFields.Required(value, 0, "completionErrorCode").GetInt32(),
+            TotalOperationalTime = value.TryGetField(1, "totalOperationalTime", out var field1) ? new Optional<TimeSpan?>(field1.IsNull ? null : field1.GetElapsedSeconds()) : default,
+            PausedTime = value.TryGetField(2, "pausedTime", out var field2) ? new Optional<TimeSpan?>(field2.IsNull ? null : field2.GetElapsedSeconds()) : default,
         };
     }
 }

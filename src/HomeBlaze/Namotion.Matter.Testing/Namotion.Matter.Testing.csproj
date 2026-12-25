@@ -2,6 +2,7 @@
 
     <PropertyGroup>
         <IsPackable>false</IsPackable>
+        <DefaultItemExcludes>$(DefaultItemExcludes);Integration/node/node_modules/**</DefaultItemExcludes>
     </PropertyGroup>
 
     <ItemGroup>

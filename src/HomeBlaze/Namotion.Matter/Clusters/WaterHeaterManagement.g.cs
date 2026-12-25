@@ -76,7 +76,7 @@ public static class WaterHeaterManagement
 
     public sealed class WaterHeaterBoostInfoStruct : IMatterPayload
     {
-        public required uint Duration { get; init; }
+        public required TimeSpan Duration { get; init; }
 
         public bool? OneShot { get; init; }
 
@@ -91,7 +91,7 @@ public static class WaterHeaterManagement
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static WaterHeaterBoostInfoStruct Read(MatterValue value) => new()
         {
-            Duration = MatterFields.Required(value, 0, "duration").GetUInt32(),
+            Duration = MatterFields.Required(value, 0, "duration").GetElapsedSeconds(),
             OneShot = MatterFields.Optional(value, 1, "oneShot") is { IsNull: false } field1 ? field1.GetBoolean() : null,
             EmergencyBoost = MatterFields.Optional(value, 2, "emergencyBoost") is { IsNull: false } field2 ? field2.GetBoolean() : null,
             TemporarySetpoint = MatterFields.Optional(value, 3, "temporarySetpoint") is { IsNull: false } field3 ? field3.GetInt16() : null,
@@ -103,7 +103,7 @@ public static class WaterHeaterManagement
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "duration");
-            writer.WriteUInt64(Duration);
+            writer.WriteInt64(MatterTime.ToSeconds(Duration, 0, uint.MaxValue));
             if (OneShot is { } field1)
             {
                 writer.WriteFieldName(1, "oneShot");

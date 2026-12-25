@@ -33,7 +33,7 @@ public static class IcdManagement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>uint32.</summary>
+        /// <summary>elapsed-s.</summary>
         public const uint IdleModeDuration = 0x0000;
         /// <summary>uint32.</summary>
         public const uint ActiveModeDuration = 0x0001;
@@ -51,7 +51,7 @@ public static class IcdManagement
         public const uint UserActiveModeTriggerInstruction = 0x0007;
         /// <summary>OperatingModeEnum.</summary>
         public const uint OperatingMode = 0x0008;
-        /// <summary>uint32.</summary>
+        /// <summary>elapsed-s.</summary>
         public const uint MaximumCheckInBackoff = 0x0009;
     }
 

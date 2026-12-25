@@ -87,6 +87,9 @@ public readonly struct MatterValue : IEquatable<MatterValue>
     /// </summary>
     public DateTime GetLocalEpochMicroseconds() => MatterTime.FromLocalEpochMicroseconds(_element.GetInt64());
 
+    /// <summary>Gets a duration of the <c>elapsed-s</c> type, which counts seconds.</summary>
+    public TimeSpan GetElapsedSeconds() => MatterTime.FromElapsedSeconds(_element.GetUInt32());
+
     /// <summary>Gets the value as a character string.</summary>
     public string GetString() => _element.GetString() ?? throw new InvalidOperationException("The value is null.");
 

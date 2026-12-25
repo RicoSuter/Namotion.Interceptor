@@ -332,7 +332,7 @@ public class DataModelLoaderTests
 
         // Act & Assert
         var exception = Assert.Throws<InvalidDataException>(() => Load([TestCluster], overrides));
-        Assert.Contains("'Test.ModeEnum.Missing' match no element", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("The identifier override 'Test.ModeEnum.Missing' in overrides.json matches no element", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -358,7 +358,7 @@ public class DataModelLoaderTests
     {
         // Act & Assert
         var exception = Assert.Throws<InvalidDataException>(() => Load([TestCluster], new GeneratorOverrides { LocalTimes = ["Test.Changed.Missing"] }));
-        Assert.Contains("'Test.Changed.Missing' match no attribute or field", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("The local time 'Test.Changed.Missing' in overrides.json matches no attribute or field", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -428,6 +428,197 @@ public class DataModelLoaderTests
     }
 
     [Fact]
+    public void WhenLocalTimeIsListedTwice_ThenLoadingThrows()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([TestCluster], new GeneratorOverrides { LocalTimes = ["Test.Changed.Time", "Test.Changed.Time"] }));
+        Assert.Contains("The local time 'Test.Changed.Time' occurs more than once in overrides.json", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenTypeIsOverridden_ThenTheFieldGetsTheOverriddenType()
+    {
+        // Arrange
+        var overrides = new GeneratorOverrides
+        {
+            Types = new Dictionary<string, TypeOverride>
+            {
+                ["Test.Changed.Time"] = new() { From = "epoch-s", To = "elapsed-s" },
+                ["Test.MoveTo.Level"] = new() { From = "uint8", To = "elapsed-s8" },
+                ["Test.Hidden"] = new() { From = "uint8", To = "ModeEnum" }
+            }
+        };
+        var cluster = TestCluster.Replace("\"name\": \"Hidden\", \"type\": \"uint8\", \"conformance\": \"disallowed\"", "\"name\": \"Hidden\", \"type\": \"uint8\", \"conformance\": \"mandatory\"", StringComparison.Ordinal);
+
+        // Act
+        var test = Assert.Single(Load([cluster], overrides).Clusters);
+
+        // Assert
+        Assert.Equal(PrimitiveType.ElapsedSeconds, test.Events.Single().Fields[0].Type.Primitive);
+        Assert.Equal(PrimitiveType.ElapsedSeconds8, test.Commands[0].Fields[0].Type.Primitive);
+        Assert.Equal(TypeReference.ForDeclared(TypeKind.Enum, "ModeEnum", "Test"), test.Attributes.Single(attribute => attribute.Name == "Hidden").Type);
+    }
+
+    [Fact]
+    public void WhenInheritedFieldIsOverriddenToAnEnum_ThenADerivedClusterUsesItsOwnEnum()
+    {
+        // Arrange
+        const string baseCluster = """
+            {"id": 96, "name": "OperationalState", "revision": 3,
+             "events": [{"id": 1, "name": "OperationCompletion", "priority": "info", "conformance": "mandatory", "fields": [
+               {"id": 0, "name": "CompletionErrorCode", "type": "enum8", "conformance": "mandatory"}]}],
+             "datatypes": [{"name": "ErrorStateEnum", "kind": "enum", "base": "enum8", "items": [{"value": 0, "name": "NoError", "conformance": "mandatory"}]}]}
+            """;
+        const string derived = """
+            {"id": 97, "name": "RvcOperationalState", "revision": 3, "base": "OperationalState",
+             "datatypes": [{"name": "ErrorStateEnum", "kind": "enum", "base": "enum8", "items": [
+               {"value": 0, "name": "NoError", "conformance": "mandatory"}, {"value": 64, "name": "FailedToFindChargingDock", "conformance": "mandatory"}]}]}
+            """;
+        var overrides = new GeneratorOverrides
+        {
+            Types = new Dictionary<string, TypeOverride> { ["OperationalState.OperationCompletion.CompletionErrorCode"] = new() { From = "enum8", To = "ErrorStateEnum" } }
+        };
+
+        // Act
+        var model = Load([baseCluster, derived], overrides);
+
+        // Assert
+        Assert.Equal(["OperationalState", "RvcOperationalState"],
+            model.Clusters.Select(cluster => cluster.Events.Single().Fields.Single().Type.Owner));
+    }
+
+    [Fact]
+    public void WhenTypeOverrideMatchesNoField_ThenLoadingThrows()
+    {
+        // Arrange
+        var overrides = new GeneratorOverrides { Types = new Dictionary<string, TypeOverride> { ["Test.Changed.Missing"] = new() { From = "uint32", To = "elapsed-s" } } };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([TestCluster], overrides));
+        Assert.Contains("The type override 'Test.Changed.Missing' in overrides.json matches no attribute or field", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Test.Changed.Time", "uint32", "elapsed-s", "expects the type 'uint32', but the model declares 'epoch-s'")]
+    [InlineData("Test.MoveTo.Level", "uint8", "elapsed-s", "cannot replace 'uint8' with 'elapsed-s'")]
+    [InlineData("Test.MoveTo.Level", "uint8", "string", "the type override 'string' in overrides.json is neither a seconds type nor an enum")]
+    [InlineData("Test.MoveTo.Level", "uint8", "TargetStruct", "the type override 'TargetStruct' in overrides.json is neither a seconds type nor an enum")]
+    public void WhenTypeOverrideDoesNotFitTheDeclaredType_ThenLoadingThrows(string path, string from, string to, string message)
+    {
+        // Arrange
+        var overrides = new GeneratorOverrides { Types = new Dictionary<string, TypeOverride> { [path] = new() { From = from, To = to } } };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([TestCluster], overrides));
+        Assert.Contains(message, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenSeveralOtherClustersDeclareTheSameTypeName_ThenLoadingThrows()
+    {
+        // Arrange
+        static string Declaring(int id, string name) => $$"""
+            {"id": {{id}}, "name": "{{name}}", "revision": 1,
+             "attributes": [{"id": 0, "name": "Value", "type": "LevelEnum", "conformance": "mandatory"}],
+             "datatypes": [{"name": "LevelEnum", "kind": "enum", "base": "enum8", "items": [{"value": 0, "name": "Low", "conformance": "mandatory"}]}]}
+            """;
+        const string user = """
+            {"id": 3, "name": "User", "revision": 1, "attributes": [{"id": 0, "name": "Value", "type": "LevelEnum", "conformance": "mandatory"}]}
+            """;
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([Declaring(1, "First"), Declaring(2, "Second"), user]));
+        Assert.Contains("User.Value: the type 'LevelEnum' is declared by several clusters: First, Second", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenClusterTypedefHasTheNameOfAGlobalTypedef_ThenTheClusterTypedefIsUsed()
+    {
+        // Arrange
+        const string globals = """{"name": "LevelType", "kind": "alias", "base": "uint16"}""";
+
+        // Act
+        var model = DataModelLoader.Load(
+            DataModelSource.Parse($$"""{"globalTypes": [{{globals}}], "clusters": [{{TypedefCluster(1, "First", "uint8")}}]}"""),
+            new GeneratorOverrides());
+
+        // Assert
+        Assert.Equal(PrimitiveType.UInt8, Assert.Single(model.Clusters).Attributes.Single().Type.Primitive);
+    }
+
+    [Fact]
+    public void WhenTypedefIsDeclaredByExactlyOneOtherCluster_ThenItResolves()
+    {
+        // Arrange
+        const string user = """
+            {"id": 3, "name": "User", "revision": 1, "attributes": [{"id": 0, "name": "Value", "type": "LevelType", "conformance": "mandatory"}]}
+            """;
+
+        // Act
+        var model = Load([TypedefCluster(1, "First", "uint8"), user]);
+
+        // Assert
+        Assert.Equal(PrimitiveType.UInt8, model.Clusters.Single(cluster => cluster.Name == "User").Attributes.Single().Type.Primitive);
+    }
+
+    [Fact]
+    public void WhenDerivedClusterRestatesTheTypedefOfItsBase_ThenTheBaseIsItsOnlyOwner()
+    {
+        // Arrange
+        const string baseCluster = """
+            {"name": "LevelBase", "revision": 1, "datatypes": [{"name": "LevelType", "kind": "alias", "base": "uint8"}]}
+            """;
+        const string derived = """
+            {"id": 1, "name": "Derived", "revision": 1, "base": "LevelBase", "datatypes": [{"name": "LevelType", "kind": "alias", "base": "uint8"}]}
+            """;
+        const string user = """
+            {"id": 3, "name": "User", "revision": 1, "attributes": [{"id": 0, "name": "Value", "type": "LevelType", "conformance": "mandatory"}]}
+            """;
+
+        // Act
+        var model = Load([baseCluster, derived, user]);
+
+        // Assert
+        Assert.Equal(PrimitiveType.UInt8, model.Clusters.Single(cluster => cluster.Name == "User").Attributes.Single().Type.Primitive);
+    }
+
+    [Fact]
+    public void WhenQualifiedTypeIsMissingInItsCluster_ThenLoadingThrows()
+    {
+        // Arrange
+        const string user = """
+            {"id": 3, "name": "User", "revision": 1, "attributes": [{"id": 0, "name": "Value", "type": "Test.LevelType", "conformance": "mandatory"}]}
+            """;
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([TestCluster, TypedefCluster(1, "First", "uint8"), user]));
+        Assert.Contains("User.Value: the cluster 'Test' has no type 'LevelType'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenBitmapHasNoBaseType_ThenLoadingThrows()
+    {
+        // Arrange
+        var cluster = TestCluster.Replace("\"kind\": \"bitmap\", \"base\": \"map8\",", "\"kind\": \"bitmap\",", StringComparison.Ordinal);
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([cluster]));
+        Assert.Contains("Test.OptionsBitmap: the bitmap has no base type", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenDisallowedBitIsOutsideTheWidthOfTheBitmap_ThenLoadingThrows()
+    {
+        // Arrange
+        var cluster = TestCluster.Replace("{\"from\": 1, \"to\": 2, \"name\": \"Speed\", \"conformance\": \"mandatory\"}",
+            "{\"from\": 1, \"to\": 2, \"name\": \"Speed\", \"conformance\": \"mandatory\"}, {\"from\": 9, \"to\": 9, \"name\": \"Old\", \"conformance\": \"disallowed\"}", StringComparison.Ordinal);
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([cluster]));
+        Assert.Contains("Test.OptionsBitmap.Old: the bits 9 to 9 do not fit the 8 bits of map8", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void WhenTypeDoesNotExist_ThenLoadingThrowsWithThePath()
     {
         // Arrange
@@ -471,6 +662,8 @@ public class DataModelLoaderTests
         Assert.Contains(model.Clusters, cluster => cluster is { Name: "OnOff", Id: 0x0006 });
         Assert.Contains(model.Clusters, cluster => cluster is { Name: "CameraAvStreamManagement", Id: 0x0551 });
         Assert.Contains(model.DeviceTypes, deviceType => deviceType is { Name: "OnOffLight", Id: 0x0100 });
+        var transportOptions = model.Clusters.Single(cluster => cluster.Name == "PushAvStreamTransport").DataTypes.OfType<StructDefinition>().Single(structType => structType.Name == "TransportOptionsStruct");
+        Assert.Equal(PrimitiveType.ElapsedSeconds, transportOptions.Fields.Single(field => field.Name == "ExpiryTime").Type.Primitive);
         var groups = model.Clusters.Single(cluster => cluster.Name == "Groups");
         Assert.Equal([(0u, "AddGroup"), (0u, "AddGroupResponse"), (1u, "ViewGroup"), (1u, "ViewGroupResponse")],
             groups.Commands.Where(command => command.Id <= 1).Select(command => (command.Id, command.Name)));

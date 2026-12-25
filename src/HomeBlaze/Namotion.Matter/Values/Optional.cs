@@ -1,8 +1,8 @@
 namespace Namotion.Matter.Values;
 
 /// <summary>
-/// A struct field that is both optional and nullable, so that an absent field and a null value differ. The default value
-/// is absent, which leaves the field out when writing; a present value is written, also when it is null.
+/// A struct field that is both optional and nullable, so that an absent field and a null value differ. <see cref="Absent"/>,
+/// also the default value, leaves the field out when writing; a present value is written, also when it is null.
 /// </summary>
 /// <typeparam name="T">The nullable type of the field's value.</typeparam>
 public readonly struct Optional<T> : IEquatable<Optional<T>>
@@ -16,6 +16,13 @@ public readonly struct Optional<T> : IEquatable<Optional<T>>
         _value = value;
         IsPresent = true;
     }
+
+    /// <summary>Gets an absent field, the default value.</summary>
+    /// <remarks>
+    /// Use it instead of <c>default</c> where the target type is not spelled out: in <c>useDefault ? default : duration</c>
+    /// with a <c>uint?</c> duration, <c>default</c> is a null <c>uint?</c> and converts to a present null.
+    /// </remarks>
+    public static Optional<T> Absent => default;
 
     /// <summary>Gets whether the field is present.</summary>
     public bool IsPresent { get; }

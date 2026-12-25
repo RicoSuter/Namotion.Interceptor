@@ -11,6 +11,7 @@ internal static class DataModelBuilder
     {
         var raw = MatterJsModelReader.Read(source.Model);
         var names = new NameResolver(overrides, raw.PropertyNames);
+        raw = TypeOverrideApplier.Apply(raw, overrides, names);
         var planner = new ClassPlanner(raw.Clusters, raw.GlobalTypes, names);
         var types = new TypeResolver(planner, names);
         var localTimes = new LocalTimeResolver(overrides);

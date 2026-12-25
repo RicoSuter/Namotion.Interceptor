@@ -303,7 +303,7 @@ public static class Groupcast
     {
         public required GroupcastTestingEnum TestOperation { get; init; }
 
-        public ushort? DurationSeconds { get; init; }
+        public TimeSpan? DurationSeconds { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
@@ -313,7 +313,7 @@ public static class Groupcast
             if (DurationSeconds is { } field1)
             {
                 writer.WriteFieldName(1, "durationSeconds");
-                writer.WriteUInt64(field1);
+                writer.WriteInt64(MatterTime.ToSeconds(field1, 0, ushort.MaxValue));
             }
             writer.WriteEndStruct();
         }

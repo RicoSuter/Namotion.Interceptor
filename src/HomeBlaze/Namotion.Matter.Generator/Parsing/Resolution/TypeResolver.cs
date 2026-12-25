@@ -40,32 +40,37 @@ internal sealed class TypeResolver(ClassPlanner planner, NameResolver names)
             return TypeReference.ForPrimitive(typeName, primitive);
         }
 
-        // matter.js qualifies a type of another cluster with that cluster's name.
+        // matter.js qualifies a type of another cluster with that cluster's name; only that cluster and its bases apply.
         var dot = typeName.IndexOf('.', StringComparison.Ordinal);
-        if (dot > 0)
-        {
-            return Resolve(FindQualifier(typeName[..dot], typeName, path), typeName[(dot + 1)..], null, path);
-        }
-
-        var (owner, dataType) = Find(scope, typeName, path);
+        var (owner, dataType) = dot > 0 ? FindQualified(typeName[..dot], typeName[(dot + 1)..], path) : Find(scope, typeName, path);
         if (dataType is RawNumber number)
         {
             return Resolve(owner, number.Type, null, path);
         }
 
-        var kind = dataType switch
+        var name = names.GetIdentifier($"{owner.Name}.{dataType.Name}", dataType.Name);
+        return dataType switch
         {
-            RawEnum => TypeKind.Enum,
-            RawBitmap => TypeKind.Bitmap,
-            _ => TypeKind.Struct
+            RawEnum => TypeReference.ForDeclared(TypeKind.Enum, name, owner.Name),
+            RawBitmap bitmap => TypeReference.ForBitmap(name, owner.Name, bitmap.GetUnderlying($"{owner.Name}.{dataType.Name}").Underlying),
+            _ => TypeReference.ForDeclared(TypeKind.Struct, name, owner.Name)
         };
-
-        return TypeReference.ForDeclared(kind, names.GetIdentifier($"{owner.Name}.{dataType.Name}", dataType.Name), owner.Name);
     }
 
-    private ClassPlan FindQualifier(string clusterName, string typeName, string path)
-        => planner.Plans.FirstOrDefault(candidate => candidate.SpecificationName == clusterName)
-            ?? throw new InvalidDataException($"{path}: the cluster '{clusterName}' of the type '{typeName}' does not exist.");
+    private (ClassPlan Owner, RawDataType DataType) FindQualified(string clusterName, string name, string path)
+    {
+        var cluster = planner.Plans.FirstOrDefault(candidate => candidate.SpecificationName == clusterName)
+            ?? throw new InvalidDataException($"{path}: the cluster '{clusterName}' of the type '{clusterName}.{name}' does not exist.");
+        foreach (var plan in cluster.SelfAndBases())
+        {
+            if (Lookup(plan, name) is { } dataType)
+            {
+                return (plan, dataType);
+            }
+        }
+
+        throw new InvalidDataException($"{path}: the cluster '{clusterName}' has no type '{name}'.");
+    }
 
     private (ClassPlan Owner, RawDataType DataType) Find(ClassPlan scope, string name, string path)
     {

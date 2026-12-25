@@ -214,6 +214,17 @@ public class MatterValueTests
     }
 
     [Fact]
+    public void WhenReadingElapsedSeconds_ThenDurationIsReturned()
+    {
+        // Act
+        var duration = Parse("3600").GetElapsedSeconds();
+
+        // Assert
+        Assert.Equal(TimeSpan.FromHours(1), duration);
+        Assert.Throws<FormatException>(() => Parse("-1").GetElapsedSeconds());
+    }
+
+    [Fact]
     public void WhenReadingLocalEpochTime_ThenWallClockTimeOfUnspecifiedKindIsReturned()
     {
         // Act

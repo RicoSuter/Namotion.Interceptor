@@ -93,24 +93,24 @@ public static class GeneralCommissioning
 
     public sealed class BasicCommissioningInfo : IMatterPayload
     {
-        public required ushort FailSafeExpiryLengthSeconds { get; init; }
+        public required TimeSpan FailSafeExpiryLengthSeconds { get; init; }
 
-        public required ushort MaxCumulativeFailsafeSeconds { get; init; }
+        public required TimeSpan MaxCumulativeFailsafeSeconds { get; init; }
 
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static BasicCommissioningInfo Read(MatterValue value) => new()
         {
-            FailSafeExpiryLengthSeconds = MatterFields.Required(value, 0, "failSafeExpiryLengthSeconds").GetUInt16(),
-            MaxCumulativeFailsafeSeconds = MatterFields.Required(value, 1, "maxCumulativeFailsafeSeconds").GetUInt16(),
+            FailSafeExpiryLengthSeconds = TimeSpan.FromSeconds(MatterFields.Required(value, 0, "failSafeExpiryLengthSeconds").GetUInt16()),
+            MaxCumulativeFailsafeSeconds = TimeSpan.FromSeconds(MatterFields.Required(value, 1, "maxCumulativeFailsafeSeconds").GetUInt16()),
         };
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "failSafeExpiryLengthSeconds");
-            writer.WriteUInt64(FailSafeExpiryLengthSeconds);
+            writer.WriteInt64(MatterTime.ToSeconds(FailSafeExpiryLengthSeconds, 0, ushort.MaxValue));
             writer.WriteFieldName(1, "maxCumulativeFailsafeSeconds");
-            writer.WriteUInt64(MaxCumulativeFailsafeSeconds);
+            writer.WriteInt64(MatterTime.ToSeconds(MaxCumulativeFailsafeSeconds, 0, ushort.MaxValue));
             writer.WriteEndStruct();
         }
     }

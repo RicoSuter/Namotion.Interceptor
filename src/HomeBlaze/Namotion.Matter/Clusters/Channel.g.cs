@@ -141,10 +141,10 @@ public static class Channel
 
     public sealed class ChannelPagingStruct : IMatterPayload
     {
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<PageTokenStruct?> PreviousToken { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<PageTokenStruct?> NextToken { get; init; }
 
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
@@ -359,7 +359,7 @@ public static class Channel
 
         public RecordingFlagBitmap? RecordingFlag { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<SeriesInfoStruct?> SeriesInfo { get; init; }
 
         public IReadOnlyList<ProgramCategoryStruct>? CategoryList { get; init; }
@@ -385,7 +385,7 @@ public static class Channel
             DvbiUrl = MatterFields.Optional(value, 11, "dvbiUrl") is { IsNull: false } field11 ? field11.GetString() : null,
             ReleaseDate = MatterFields.Optional(value, 12, "releaseDate") is { IsNull: false } field12 ? field12.GetString() : null,
             ParentalGuidanceText = MatterFields.Optional(value, 13, "parentalGuidanceText") is { IsNull: false } field13 ? field13.GetString() : null,
-            RecordingFlag = MatterFields.Optional(value, 14, "recordingFlag") is { IsNull: false } field14 ? (RecordingFlagBitmap)field14.GetUInt64() : null,
+            RecordingFlag = MatterFields.Optional(value, 14, "recordingFlag") is { IsNull: false } field14 ? (RecordingFlagBitmap)field14.GetUInt32() : null,
             SeriesInfo = value.TryGetField(15, "seriesInfo", out var field15) ? new Optional<SeriesInfoStruct?>(field15.IsNull ? null : SeriesInfoStruct.Read(field15)) : default,
             CategoryList = MatterFields.Optional(value, 16, "categoryList") is { IsNull: false } field16 ? field16.GetList(ProgramCategoryStruct.Read) : null,
             CastList = MatterFields.Optional(value, 17, "castList") is { IsNull: false } field17 ? field17.GetList(ProgramCastStruct.Read) : null,
@@ -605,10 +605,10 @@ public static class Channel
 
         public IReadOnlyList<ChannelInfoStruct>? ChannelList { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, leaves the field out; a present null writes null.</remarks>
         public Optional<PageTokenStruct?> PageToken { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, leaves the field out; a present null writes null.</remarks>
         public Optional<RecordingFlagBitmap?> RecordingFlag { get; init; }
 
         public IReadOnlyList<ContentLauncher.AdditionalInfoStruct>? ExternalIdList { get; init; }

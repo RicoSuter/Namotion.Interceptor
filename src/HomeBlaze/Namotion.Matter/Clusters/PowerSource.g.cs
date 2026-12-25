@@ -59,7 +59,7 @@ public static class PowerSource
         public const uint BatVoltage = 0x000B;
         /// <summary>uint8, nullable.</summary>
         public const uint BatPercentRemaining = 0x000C;
-        /// <summary>uint32, nullable.</summary>
+        /// <summary>elapsed-s, nullable.</summary>
         public const uint BatTimeRemaining = 0x000D;
         /// <summary>BatChargeLevelEnum.</summary>
         public const uint BatChargeLevel = 0x000E;
@@ -87,7 +87,7 @@ public static class PowerSource
         public const uint BatQuantity = 0x0019;
         /// <summary>BatChargeStateEnum.</summary>
         public const uint BatChargeState = 0x001A;
-        /// <summary>uint32, nullable.</summary>
+        /// <summary>elapsed-s, nullable.</summary>
         public const uint BatTimeToFullCharge = 0x001B;
         /// <summary>bool.</summary>
         public const uint BatFunctionalWhileCharging = 0x001C;

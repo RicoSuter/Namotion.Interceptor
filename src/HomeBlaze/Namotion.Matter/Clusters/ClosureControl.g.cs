@@ -129,10 +129,10 @@ public static class ClosureControl
 
     public sealed class OverallCurrentStateStruct : IMatterPayload
     {
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<CurrentPositionEnum?> Position { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<bool?> Latch { get; init; }
 
         public Globals.ThreeLevelAutoEnum? Speed { get; init; }
@@ -195,10 +195,10 @@ public static class ClosureControl
 
     public sealed class OverallTargetStateStruct : IMatterPayload
     {
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<TargetPositionEnum?> Position { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<bool?> Latch { get; init; }
 
         public Globals.ThreeLevelAutoEnum? Speed { get; init; }

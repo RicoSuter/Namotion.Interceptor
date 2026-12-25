@@ -123,7 +123,7 @@ public static class TlsCertificateManagement
     {
         public required ushort Ccdid { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<byte[]?> ClientCertificate { get; init; }
 
         public IReadOnlyList<byte[]>? IntermediateCertificates { get; init; }

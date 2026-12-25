@@ -104,8 +104,8 @@ public static class ValveConfigurationAndControl
     /// <summary>The payload of the Open command.</summary>
     public sealed class OpenRequest : IMatterPayload
     {
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
-        public Optional<uint?> OpenDuration { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, leaves the field out; a present null writes null.</remarks>
+        public Optional<TimeSpan?> OpenDuration { get; init; }
 
         public byte? TargetLevel { get; init; }
 
@@ -117,7 +117,7 @@ public static class ValveConfigurationAndControl
                 writer.WriteFieldName(0, "openDuration");
                 if (OpenDuration.Value is { } field0)
                 {
-                    writer.WriteUInt64(field0);
+                    writer.WriteInt64(MatterTime.ToSeconds(field0, 0, uint.MaxValue));
                 }
                 else
                 {
@@ -156,7 +156,7 @@ public static class ValveConfigurationAndControl
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ValveFaultEvent Read(MatterValue value) => new()
         {
-            ValveFault = (ValveFaultBitmap)MatterFields.Required(value, 0, "valveFault").GetUInt64(),
+            ValveFault = (ValveFaultBitmap)MatterFields.Required(value, 0, "valveFault").GetUInt32(),
         };
     }
 }

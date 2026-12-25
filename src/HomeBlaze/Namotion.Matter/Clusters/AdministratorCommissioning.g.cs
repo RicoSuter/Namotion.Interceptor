@@ -71,7 +71,7 @@ public static class AdministratorCommissioning
     /// <summary>The payload of the OpenCommissioningWindow command.</summary>
     public sealed class OpenCommissioningWindowRequest : IMatterPayload
     {
-        public required ushort CommissioningTimeout { get; init; }
+        public required TimeSpan CommissioningTimeout { get; init; }
 
         public required byte[] PakePasscodeVerifier { get; init; }
 
@@ -85,7 +85,7 @@ public static class AdministratorCommissioning
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "commissioningTimeout");
-            writer.WriteUInt64(CommissioningTimeout);
+            writer.WriteInt64(MatterTime.ToSeconds(CommissioningTimeout, 0, ushort.MaxValue));
             writer.WriteFieldName(1, "pakePasscodeVerifier");
             writer.WriteBytes(PakePasscodeVerifier);
             writer.WriteFieldName(2, "discriminator");
@@ -101,13 +101,13 @@ public static class AdministratorCommissioning
     /// <summary>The payload of the OpenBasicCommissioningWindow command.</summary>
     public sealed class OpenBasicCommissioningWindowRequest : IMatterPayload
     {
-        public required ushort CommissioningTimeout { get; init; }
+        public required TimeSpan CommissioningTimeout { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "commissioningTimeout");
-            writer.WriteUInt64(CommissioningTimeout);
+            writer.WriteInt64(MatterTime.ToSeconds(CommissioningTimeout, 0, ushort.MaxValue));
             writer.WriteEndStruct();
         }
     }

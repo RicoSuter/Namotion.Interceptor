@@ -65,7 +65,12 @@ internal sealed class ClassPlanner
         {
             if (dataType is RawNumber number)
             {
-                plan.Typedefs[number.Name] = number;
+                // A derived cluster that restates a base typedef unchanged does not own it.
+                if (plan.Base?.SelfAndBases().Select(basePlan => basePlan.Typedefs.GetValueOrDefault(number.Name)).FirstOrDefault(typedef => typedef is not null) is not { } inherited ||
+                    inherited.Type != number.Type)
+                {
+                    plan.Typedefs[number.Name] = number;
+                }
             }
             else if (IsNewDeclaration(plan, dataType))
             {

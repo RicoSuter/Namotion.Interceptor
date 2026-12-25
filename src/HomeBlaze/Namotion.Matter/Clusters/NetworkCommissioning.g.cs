@@ -35,9 +35,9 @@ public static class NetworkCommissioning
         public const uint MaxNetworks = 0x0000;
         /// <summary>List of NetworkInfoStruct.</summary>
         public const uint Networks = 0x0001;
-        /// <summary>uint8.</summary>
+        /// <summary>elapsed-s8.</summary>
         public const uint ScanMaxTimeSeconds = 0x0002;
-        /// <summary>uint8.</summary>
+        /// <summary>elapsed-s8.</summary>
         public const uint ConnectMaxTimeSeconds = 0x0003;
         /// <summary>bool, writable.</summary>
         public const uint InterfaceEnabled = 0x0004;
@@ -224,7 +224,7 @@ public static class NetworkCommissioning
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static WiFiInterfaceScanResultStruct Read(MatterValue value) => new()
         {
-            Security = (WiFiSecurityBitmap)MatterFields.Required(value, 0, "security").GetUInt64(),
+            Security = (WiFiSecurityBitmap)MatterFields.Required(value, 0, "security").GetUInt32(),
             Ssid = MatterFields.Required(value, 1, "ssid").GetBytes(),
             Bssid = MatterFields.Required(value, 2, "bssid").GetBytes(),
             Channel = MatterFields.Required(value, 3, "channel").GetUInt16(),
@@ -270,7 +270,7 @@ public static class NetworkCommissioning
     /// <summary>The payload of the ScanNetworks command.</summary>
     public sealed class ScanNetworksRequest : IMatterPayload
     {
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, leaves the field out; a present null writes null.</remarks>
         public Optional<byte[]?> Ssid { get; init; }
 
         public ulong? Breadcrumb { get; init; }

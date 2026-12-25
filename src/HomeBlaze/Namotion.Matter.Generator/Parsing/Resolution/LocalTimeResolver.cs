@@ -6,10 +6,22 @@ namespace Namotion.Matter.Generator.Parsing.Resolution;
 /// Maps the <c>epoch-s</c> and <c>epoch-us</c> attributes and fields that <see cref="GeneratorOverrides.LocalTimes"/>
 /// lists to the local time primitives; a path is <c>Class.Attribute</c> or <c>Class.Element.Field</c> of matter.js names.
 /// </summary>
-internal sealed class LocalTimeResolver(GeneratorOverrides overrides)
+internal sealed class LocalTimeResolver
 {
-    private readonly HashSet<string> _localTimes = new(overrides.LocalTimes, StringComparer.Ordinal);
+    private readonly HashSet<string> _localTimes = new(StringComparer.Ordinal);
     private readonly HashSet<string> _matchedPaths = new(StringComparer.Ordinal);
+
+    /// <exception cref="InvalidDataException">A local time is listed more than once.</exception>
+    public LocalTimeResolver(GeneratorOverrides overrides)
+    {
+        foreach (var path in overrides.LocalTimes)
+        {
+            if (!_localTimes.Add(path))
+            {
+                throw new InvalidDataException($"The local time '{path}' occurs more than once in overrides.json.");
+            }
+        }
+    }
 
     /// <exception cref="InvalidDataException">The path is listed but its type is not <c>epoch-s</c> or <c>epoch-us</c>.</exception>
     public TypeReference Apply(string path, TypeReference type)
@@ -30,12 +42,5 @@ internal sealed class LocalTimeResolver(GeneratorOverrides overrides)
     }
 
     /// <exception cref="InvalidDataException">A listed path names no attribute or field of the data model.</exception>
-    public void EnsureEveryEntryMatched()
-    {
-        var unmatched = _localTimes.Where(path => !_matchedPaths.Contains(path)).Order(StringComparer.Ordinal).ToArray();
-        if (unmatched.Length > 0)
-        {
-            throw new InvalidDataException($"The local times {string.Join(", ", unmatched.Select(path => $"'{path}'"))} match no attribute or field of the data model.");
-        }
-    }
+    public void EnsureEveryEntryMatched() => OverrideMatching.EnsureMatched(_localTimes, _matchedPaths, "local time", "attribute or field");
 }

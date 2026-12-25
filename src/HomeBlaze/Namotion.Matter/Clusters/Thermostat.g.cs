@@ -341,7 +341,7 @@ public static class Thermostat
 
         public required PresetScenarioEnum PresetScenario { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<string?> Name { get; init; }
 
         public short? CoolingSetpoint { get; init; }
@@ -430,7 +430,7 @@ public static class Thermostat
         {
             PresetScenario = (PresetScenarioEnum)MatterFields.Required(value, 0, "presetScenario").GetInt32(),
             NumberOfPresets = MatterFields.Required(value, 1, "numberOfPresets").GetByte(),
-            PresetTypeFeatures = (PresetTypeFeaturesBitmap)MatterFields.Required(value, 2, "presetTypeFeatures").GetUInt64(),
+            PresetTypeFeatures = (PresetTypeFeaturesBitmap)MatterFields.Required(value, 2, "presetTypeFeatures").GetUInt32(),
         };
 
         public void Write(IMatterValueWriter writer)
@@ -582,7 +582,7 @@ public static class Thermostat
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ScheduleTransitionStruct Read(MatterValue value) => new()
         {
-            DayOfWeek = (ScheduleDayOfWeekBitmap)MatterFields.Required(value, 0, "dayOfWeek").GetUInt64(),
+            DayOfWeek = (ScheduleDayOfWeekBitmap)MatterFields.Required(value, 0, "dayOfWeek").GetUInt32(),
             TransitionTime = MatterFields.Required(value, 1, "transitionTime").GetUInt16(),
             PresetHandle = MatterFields.Optional(value, 2, "presetHandle") is { IsNull: false } field2 ? field2.GetBytes() : null,
             SystemMode = MatterFields.Optional(value, 3, "systemMode") is { IsNull: false } field3 ? (SystemModeEnum)field3.GetInt32() : null,
@@ -643,7 +643,7 @@ public static class Thermostat
         {
             SystemMode = (SystemModeEnum)MatterFields.Required(value, 0, "systemMode").GetInt32(),
             NumberOfSchedules = MatterFields.Required(value, 1, "numberOfSchedules").GetByte(),
-            ScheduleTypeFeatures = (ScheduleTypeFeaturesBitmap)MatterFields.Required(value, 2, "scheduleTypeFeatures").GetUInt64(),
+            ScheduleTypeFeatures = (ScheduleTypeFeaturesBitmap)MatterFields.Required(value, 2, "scheduleTypeFeatures").GetUInt32(),
         };
 
         public void Write(IMatterValueWriter writer)
@@ -993,8 +993,8 @@ public static class Thermostat
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OccupancyChangeEvent Read(MatterValue value) => new()
         {
-            PreviousOccupancy = MatterFields.Optional(value, 0, "previousOccupancy") is { IsNull: false } field0 ? (OccupancyBitmap)field0.GetUInt64() : null,
-            CurrentOccupancy = (OccupancyBitmap)MatterFields.Required(value, 1, "currentOccupancy").GetUInt64(),
+            PreviousOccupancy = MatterFields.Optional(value, 0, "previousOccupancy") is { IsNull: false } field0 ? (OccupancyBitmap)field0.GetUInt32() : null,
+            CurrentOccupancy = (OccupancyBitmap)MatterFields.Required(value, 1, "currentOccupancy").GetUInt32(),
         };
     }
 
@@ -1013,7 +1013,7 @@ public static class Thermostat
         public static SetpointChangeEvent Read(MatterValue value) => new()
         {
             SystemMode = (SystemModeEnum)MatterFields.Required(value, 0, "systemMode").GetInt32(),
-            Occupancy = MatterFields.Optional(value, 1, "occupancy") is { IsNull: false } field1 ? (OccupancyBitmap)field1.GetUInt64() : null,
+            Occupancy = MatterFields.Optional(value, 1, "occupancy") is { IsNull: false } field1 ? (OccupancyBitmap)field1.GetUInt32() : null,
             PreviousSetpoint = MatterFields.Optional(value, 2, "previousSetpoint") is { IsNull: false } field2 ? field2.GetInt16() : null,
             CurrentSetpoint = MatterFields.Required(value, 3, "currentSetpoint").GetInt16(),
         };
@@ -1029,8 +1029,8 @@ public static class Thermostat
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RunningStateChangeEvent Read(MatterValue value) => new()
         {
-            PreviousRunningState = MatterFields.Optional(value, 0, "previousRunningState") is { IsNull: false } field0 ? (RelayStateBitmap)field0.GetUInt64() : null,
-            CurrentRunningState = (RelayStateBitmap)MatterFields.Required(value, 1, "currentRunningState").GetUInt64(),
+            PreviousRunningState = MatterFields.Optional(value, 0, "previousRunningState") is { IsNull: false } field0 ? (RelayStateBitmap)field0.GetUInt32() : null,
+            CurrentRunningState = (RelayStateBitmap)MatterFields.Required(value, 1, "currentRunningState").GetUInt32(),
         };
     }
 
@@ -1052,7 +1052,7 @@ public static class Thermostat
     /// <summary>The payload of the ActiveScheduleChange event.</summary>
     public sealed class ActiveScheduleChangeEvent
     {
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
         public Optional<byte[]?> PreviousScheduleHandle { get; init; }
 
         public required byte[]? CurrentScheduleHandle { get; init; }
@@ -1068,7 +1068,7 @@ public static class Thermostat
     /// <summary>The payload of the ActivePresetChange event.</summary>
     public sealed class ActivePresetChangeEvent
     {
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
         public Optional<byte[]?> PreviousPresetHandle { get; init; }
 
         public required byte[]? CurrentPresetHandle { get; init; }

@@ -91,10 +91,10 @@ public static class ClosureDimension
 
     public sealed class DimensionStateStruct : IMatterPayload
     {
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<ushort?> Position { get; init; }
 
-        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
         public Optional<bool?> Latch { get; init; }
 
         public Globals.ThreeLevelAutoEnum? Speed { get; init; }
