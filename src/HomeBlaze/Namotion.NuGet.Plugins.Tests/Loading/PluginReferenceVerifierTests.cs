@@ -63,4 +63,32 @@ public class PluginReferenceVerifierTests : IClassFixture<ReferenceVerificationF
         // Assert
         Assert.Contains(messages, message => message.Contains("Second") || message.Contains("ContractImplementation"));
     }
+
+    [Fact]
+    public void WhenCreatingAFailureReason_ThenItListsTheMessages()
+    {
+        // Arrange
+        string[] messages = ["First", "Second"];
+
+        // Act
+        var reason = PluginReferenceVerifier.CreateFailureReason(messages);
+
+        // Assert
+        Assert.Equal("References of the plugin do not resolve: First; Second", reason);
+    }
+
+    [Fact]
+    public void WhenCreatingAFailureReasonForMoreThanTwentyMessages_ThenTheRestIsCounted()
+    {
+        // Arrange
+        var messages = Enumerable.Range(1, 23).Select(index => "M" + index).ToArray();
+
+        // Act
+        var reason = PluginReferenceVerifier.CreateFailureReason(messages);
+
+        // Assert
+        Assert.Equal(
+            "References of the plugin do not resolve: " + string.Join("; ", messages.Take(20)) + " and 3 more",
+            reason);
+    }
 }
