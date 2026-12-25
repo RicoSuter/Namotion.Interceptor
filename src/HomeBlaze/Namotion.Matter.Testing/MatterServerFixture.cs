@@ -5,18 +5,14 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Server;
+using Xunit;
 
-namespace Namotion.Matter.Tests.Integration;
-
-[CollectionDefinition(Name)]
-public sealed class MatterServerCollection : ICollectionFixture<MatterServerFixture>
-{
-    public const string Name = "Matter server";
-}
+namespace Namotion.Matter.Testing;
 
 /// <summary>
-/// Runs matterjs-server and a virtual light from the pinned Node packages for the whole collection. The light gets a
-/// random passcode and discriminator, so it does not collide with another commissionable test device on the network.
+/// Runs matterjs-server and a virtual light from the pinned Node packages, as an xUnit collection fixture; the
+/// collection definition lives in the test assembly, as xUnit requires. The light gets a random passcode and
+/// discriminator, so it does not collide with another commissionable test device on the network.
 /// </summary>
 public sealed partial class MatterServerFixture : IAsyncLifetime
 {

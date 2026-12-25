@@ -15,14 +15,12 @@ using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Server;
 
-namespace Namotion.Matter.Tests.Server;
+namespace Namotion.Matter.Testing;
 
-/// <summary>Raised by a handler to answer a request with an error response.</summary>
-public sealed class FakeMatterServerErrorException(JsonObject response) : Exception
-{
-    public JsonObject Response { get; } = response;
-}
-
+/// <summary>
+/// A fake matterjs-server on a loopback port or a Unix socket, which sends the server information, records requests
+/// and answers them through <see cref="Handler"/>, for tests that drive the real WebSocket client.
+/// </summary>
 public sealed class FakeMatterServer : IAsyncDisposable
 {
     private readonly TaskCompletionSource<WebSocket> _client = new(TaskCreationOptions.RunContinuationsAsynchronously);

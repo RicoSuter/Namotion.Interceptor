@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Server;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Matter.Tests.Server;
 

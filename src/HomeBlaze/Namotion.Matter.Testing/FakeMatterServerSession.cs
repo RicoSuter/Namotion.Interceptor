@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using Namotion.Matter.Server;
 
-namespace Namotion.Matter.Tests.Server;
+namespace Namotion.Matter.Testing;
 
 /// <summary>A fake server with a connected controller and, once it listens, the nodes; disposes the controller and the server.</summary>
 public sealed class FakeMatterServerSession(FakeMatterServer server, MatterServerController controller) : IAsyncDisposable

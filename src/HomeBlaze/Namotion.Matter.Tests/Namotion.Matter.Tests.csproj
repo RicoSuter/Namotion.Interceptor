@@ -3,7 +3,6 @@
     <PropertyGroup>
         <IsPackable>false</IsPackable>
         <IsTestProject>true</IsTestProject>
-        <DefaultItemExcludes>$(DefaultItemExcludes);Integration/node/node_modules/**</DefaultItemExcludes>
     </PropertyGroup>
 
     <ItemGroup>
@@ -30,10 +29,7 @@
     <ItemGroup>
         <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
         <ProjectReference Include="..\Namotion.Matter\Namotion.Matter.csproj" />
-    </ItemGroup>
-
-    <ItemGroup>
-        <None Include="Integration\node\*.json;Integration\node\*.mjs" CopyToOutputDirectory="PreserveNewest" />
+        <ProjectReference Include="..\Namotion.Matter.Testing\Namotion.Matter.Testing.csproj" />
     </ItemGroup>
 
 </Project>
