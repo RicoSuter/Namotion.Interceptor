@@ -38,7 +38,17 @@ public sealed class GeneratorOverrides
     }
 
     /// <summary>Parses overrides from JSON, which may contain comments and trailing commas.</summary>
+    /// <exception cref="InvalidDataException">The JSON is invalid or empty, or repeats a property or key.</exception>
     public static GeneratorOverrides Parse(Stream json)
-        => JsonSerializer.Deserialize(json, GeneratorOverridesJsonContext.Default.GeneratorOverrides)
-           ?? throw new InvalidDataException("The overrides are empty.");
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(json, GeneratorOverridesJsonContext.Default.GeneratorOverrides)
+                ?? throw new InvalidDataException("The overrides are empty.");
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException($"overrides.json is invalid: {exception.Message}", exception);
+        }
+    }
 }

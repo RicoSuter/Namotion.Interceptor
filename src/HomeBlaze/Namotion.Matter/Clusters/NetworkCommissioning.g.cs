@@ -35,9 +35,9 @@ public static class NetworkCommissioning
         public const uint MaxNetworks = 0x0000;
         /// <summary>List of NetworkInfoStruct.</summary>
         public const uint Networks = 0x0001;
-        /// <summary>elapsed-s8.</summary>
+        /// <summary>uint8 seconds.</summary>
         public const uint ScanMaxTimeSeconds = 0x0002;
-        /// <summary>elapsed-s8.</summary>
+        /// <summary>uint8 seconds.</summary>
         public const uint ConnectMaxTimeSeconds = 0x0003;
         /// <summary>bool, writable.</summary>
         public const uint InterfaceEnabled = 0x0004;

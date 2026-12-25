@@ -31,9 +31,9 @@ public static class MicrowaveOvenControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>elapsed-s.</summary>
+        /// <summary>uint32 seconds.</summary>
         public const uint CookTime = 0x0000;
-        /// <summary>elapsed-s.</summary>
+        /// <summary>uint32 seconds.</summary>
         public const uint MaxCookTime = 0x0001;
         /// <summary>uint8.</summary>
         public const uint PowerSetting = 0x0002;

@@ -71,7 +71,7 @@ public static class CommodityTariff
         public const uint CurrentTariffComponents = 0x000F;
         /// <summary>List of TariffComponentStruct, nullable.</summary>
         public const uint NextTariffComponents = 0x0010;
-        /// <summary>int16, nullable.</summary>
+        /// <summary>int16 seconds, nullable.</summary>
         public const uint DefaultRandomizationOffset = 0x0011;
         /// <summary>DayEntryRandomizationTypeEnum, nullable.</summary>
         public const uint DefaultRandomizationType = 0x0012;

@@ -19,7 +19,7 @@ public static class Identify
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>elapsed-s16, writable.</summary>
+        /// <summary>uint16 seconds, writable.</summary>
         public const uint IdentifyTime = 0x0000;
         /// <summary>IdentifyTypeEnum.</summary>
         public const uint IdentifyType = 0x0001;
@@ -69,13 +69,13 @@ public static class Identify
     /// <summary>The payload of the Identify command.</summary>
     public sealed class IdentifyRequest : IMatterPayload
     {
-        public required ushort IdentifyTime { get; init; }
+        public required TimeSpan IdentifyTime { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "identifyTime");
-            writer.WriteUInt64(IdentifyTime);
+            writer.WriteInt64(MatterTime.ToSeconds(IdentifyTime, 0, ushort.MaxValue));
             writer.WriteEndStruct();
         }
     }

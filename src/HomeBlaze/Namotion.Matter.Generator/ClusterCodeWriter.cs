@@ -419,9 +419,21 @@ public static class ClusterCodeWriter
 
     private static string Describe(TypeReference type, string currentClass) => type.Kind switch
     {
-        TypeKind.Primitive => type.Primitive is PrimitiveType.LocalEpochSeconds or PrimitiveType.LocalEpochMicroseconds ? $"{type.Name} local time" : type.Name,
+        TypeKind.Primitive => DescribePrimitive(type),
         TypeKind.List => $"list of {Describe(type.EntryType!, currentClass)}",
         _ => MatterTypes.GetTypeName(type, currentClass)
+    };
+
+    // An overridden count of seconds names its Matter integer type, since the replacement type names are not Matter types.
+    private static string DescribePrimitive(TypeReference type) => type.Primitive switch
+    {
+        PrimitiveType.LocalEpochSeconds or PrimitiveType.LocalEpochMicroseconds => $"{type.Name} local time",
+        PrimitiveType.ElapsedSeconds => "uint32 seconds",
+        PrimitiveType.ElapsedSeconds16 => "uint16 seconds",
+        PrimitiveType.ElapsedSeconds8 => "uint8 seconds",
+        PrimitiveType.OffsetSeconds16 => "int16 seconds",
+        PrimitiveType.OffsetSeconds32 => "int32 seconds",
+        _ => type.Name
     };
 
     private static string GetConformanceSuffix(Conformance conformance) => conformance.Kind switch

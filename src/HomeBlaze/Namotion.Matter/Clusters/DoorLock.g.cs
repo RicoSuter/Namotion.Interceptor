@@ -93,7 +93,7 @@ public static class DoorLock
         public const uint Language = 0x0021;
         /// <summary>LedSettingEnum, writable.</summary>
         public const uint LedSettings = 0x0022;
-        /// <summary>elapsed-s, writable.</summary>
+        /// <summary>uint32 seconds, writable.</summary>
         public const uint AutoRelockTime = 0x0023;
         /// <summary>SoundVolumeEnum, writable.</summary>
         public const uint SoundVolume = 0x0024;
@@ -115,7 +115,7 @@ public static class DoorLock
         public const uint LocalProgrammingFeatures = 0x002C;
         /// <summary>uint8, writable.</summary>
         public const uint WrongCodeEntryLimit = 0x0030;
-        /// <summary>elapsed-s8, writable.</summary>
+        /// <summary>uint8 seconds, writable.</summary>
         public const uint UserCodeTemporaryDisableTime = 0x0031;
         /// <summary>bool, writable.</summary>
         public const uint SendPinOverTheAir = 0x0032;

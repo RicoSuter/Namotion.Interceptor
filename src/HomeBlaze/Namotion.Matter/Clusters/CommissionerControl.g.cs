@@ -89,7 +89,7 @@ public static class CommissionerControl
     {
         public required ulong RequestId { get; init; }
 
-        public required ushort ResponseTimeoutSeconds { get; init; }
+        public required TimeSpan ResponseTimeoutSeconds { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
@@ -97,7 +97,7 @@ public static class CommissionerControl
             writer.WriteFieldName(0, "requestId");
             writer.WriteUInt64(RequestId);
             writer.WriteFieldName(1, "responseTimeoutSeconds");
-            writer.WriteUInt64(ResponseTimeoutSeconds);
+            writer.WriteInt64(MatterTime.ToSeconds(ResponseTimeoutSeconds, 0, ushort.MaxValue));
             writer.WriteEndStruct();
         }
     }
@@ -105,7 +105,7 @@ public static class CommissionerControl
     /// <summary>The payload of the ReverseOpenCommissioningWindow command.</summary>
     public sealed class ReverseOpenCommissioningWindowResponse
     {
-        public required ushort CommissioningTimeout { get; init; }
+        public required TimeSpan CommissioningTimeout { get; init; }
 
         public required byte[] PakePasscodeVerifier { get; init; }
 
@@ -118,7 +118,7 @@ public static class CommissionerControl
         /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ReverseOpenCommissioningWindowResponse Read(MatterValue value) => new()
         {
-            CommissioningTimeout = MatterFields.Required(value, 0, "commissioningTimeout").GetUInt16(),
+            CommissioningTimeout = TimeSpan.FromSeconds(MatterFields.Required(value, 0, "commissioningTimeout").GetUInt16()),
             PakePasscodeVerifier = MatterFields.Required(value, 1, "pakePasscodeVerifier").GetBytes(),
             Discriminator = MatterFields.Required(value, 2, "discriminator").GetUInt16(),
             Iterations = MatterFields.Required(value, 3, "iterations").GetUInt32(),

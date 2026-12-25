@@ -136,6 +136,7 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
         await WaitForEventAsync(controller, controllerEvent => controllerEvent is MatterNodeRemovedEvent removed && removed.NodeId == node.NodeId);
     }
 
+    /// <summary>Waits for a value of the attribute, from an attribute change or from a node update that carries it.</summary>
     private static async Task<MatterValue> WaitForAttributeAsync(IMatterController controller, ulong nodeId, AttributePath path, Func<MatterValue, bool> condition)
     {
         MatterValue value = default;

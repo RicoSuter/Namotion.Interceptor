@@ -53,7 +53,7 @@ public static class AmbientContextSensing
         public const uint ObjectCount = 0x0007;
         /// <summary>uint8, provisional.</summary>
         public const uint SimultaneousDetectionLimit = 0x0008;
-        /// <summary>elapsed-s16, writable, provisional.</summary>
+        /// <summary>uint16 seconds, writable, provisional.</summary>
         public const uint HoldTime = 0x0009;
         /// <summary>HoldTimeLimitsStruct, provisional.</summary>
         public const uint HoldTimeLimits = 0x000A;

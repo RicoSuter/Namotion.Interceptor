@@ -128,7 +128,7 @@ public static class JointFabricAdministrator
     /// <summary>The payload of the OpenJointCommissioningWindow command.</summary>
     public sealed class OpenJointCommissioningWindowRequest : IMatterPayload
     {
-        public required ushort CommissioningTimeout { get; init; }
+        public required TimeSpan CommissioningTimeout { get; init; }
 
         public required byte[] PakePasscodeVerifier { get; init; }
 
@@ -142,7 +142,7 @@ public static class JointFabricAdministrator
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "commissioningTimeout");
-            writer.WriteUInt64(CommissioningTimeout);
+            writer.WriteInt64(MatterTime.ToSeconds(CommissioningTimeout, 0, ushort.MaxValue));
             writer.WriteFieldName(1, "pakePasscodeVerifier");
             writer.WriteBytes(PakePasscodeVerifier);
             writer.WriteFieldName(2, "discriminator");

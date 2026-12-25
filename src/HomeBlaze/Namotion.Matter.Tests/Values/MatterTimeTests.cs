@@ -110,4 +110,54 @@ public class MatterTimeTests
         Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToSeconds(TimeSpan.FromSeconds(256), 0, byte.MaxValue));
         Assert.Throws<ArgumentException>(() => MatterTime.ToSeconds(TimeSpan.FromMilliseconds(1), 0, uint.MaxValue));
     }
+
+    [Theory]
+    [InlineData(0L, (long)byte.MaxValue)]
+    [InlineData(0L, (long)ushort.MaxValue)]
+    [InlineData(0L, (long)uint.MaxValue)]
+    [InlineData((long)short.MinValue, (long)short.MaxValue)]
+    [InlineData((long)int.MinValue, (long)int.MaxValue)]
+    public void WhenDurationIsAtTheLimitsOfItsIntegerType_ThenTheLimitsAreAcceptedAndOneSecondBeyondThrows(long minSeconds, long maxSeconds)
+    {
+        // Act
+        var maximum = MatterTime.ToSeconds(TimeSpan.FromSeconds(maxSeconds), minSeconds, maxSeconds);
+        var minimum = MatterTime.ToSeconds(TimeSpan.FromSeconds(minSeconds), minSeconds, maxSeconds);
+
+        // Assert
+        Assert.Equal((maxSeconds, minSeconds), (maximum, minimum));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToSeconds(TimeSpan.FromSeconds(maxSeconds + 1), minSeconds, maxSeconds));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToSeconds(TimeSpan.FromSeconds(minSeconds - 1), minSeconds, maxSeconds));
+    }
+
+    [Fact]
+    public void WhenDurationIsExtremeOrHasANegativeFraction_ThenConvertingThrows()
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToSeconds(TimeSpan.MaxValue, 0, uint.MaxValue));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToSeconds(TimeSpan.MinValue, int.MinValue, int.MaxValue));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToSeconds(Timeout.InfiniteTimeSpan, 0, uint.MaxValue));
+        Assert.Throws<ArgumentException>(() => MatterTime.ToSeconds(TimeSpan.FromMilliseconds(-1500), int.MinValue, int.MaxValue));
+    }
+
+    [Fact]
+    public void WhenTimeIsTheLastSecondOfEpochSeconds_ThenItIsAcceptedAndTheNextThrows()
+    {
+        // Arrange
+        var last = new DateTimeOffset(2136, 2, 7, 6, 28, 15, TimeSpan.Zero);
+
+        // Act
+        var seconds = MatterTime.ToEpochSeconds(last);
+
+        // Assert
+        Assert.Equal(uint.MaxValue, seconds);
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatterTime.ToEpochSeconds(last.AddTicks(1)));
+    }
+
+    [Fact]
+    public void WhenLocalTimeIsOutsideDateTime_ThenReadingThrowsFormatException()
+    {
+        // Act & Assert
+        Assert.Throws<FormatException>(() => MatterTime.FromLocalEpochSeconds(long.MaxValue));
+        Assert.Throws<FormatException>(() => MatterTime.FromLocalEpochMicroseconds(long.MinValue));
+    }
 }

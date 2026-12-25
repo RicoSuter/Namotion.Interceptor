@@ -514,6 +514,77 @@ public class DataModelLoaderTests
     }
 
     [Fact]
+    public void WhenEnumOverrideHasAnotherWidthThanTheField_ThenLoadingThrows()
+    {
+        // Arrange: ModeEnum is an enum8
+        var overrides = new GeneratorOverrides { Types = new Dictionary<string, TypeOverride> { ["Test.QueryResponse.Count"] = new() { From = "uint16", To = "ModeEnum" } } };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([TestCluster], overrides));
+        Assert.Contains("cannot replace 'uint16' with 'ModeEnum', an enum8", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenEnumOverrideNamesAnEnumOfAnotherCluster_ThenLoadingThrows()
+    {
+        // Arrange: ModeEnum belongs to Test
+        var cluster = OperationalStateCluster.Replace("\"name\": \"State\", \"type\": \"StateStruct\", \"conformance\": \"mandatory\"}]}]", "\"name\": \"State\", \"type\": \"enum8\", \"conformance\": \"mandatory\"}]}]", StringComparison.Ordinal);
+        var overrides = new GeneratorOverrides { Types = new Dictionary<string, TypeOverride> { ["OperationalState.StateChanged.State"] = new() { From = "enum8", To = "ModeEnum" } } };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([TestCluster, cluster], overrides));
+        Assert.Contains("the type override 'ModeEnum' in overrides.json is neither a seconds type nor an enum of OperationalState, its bases or the globals", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenDerivedClusterRestatesAnOverriddenElement_ThenLoadingThrows()
+    {
+        // Arrange
+        const string derived = """
+            {"id": 97, "name": "RvcOperationalState", "revision": 3, "base": "OperationalState",
+             "attributes": [{"id": 5, "name": "Phase", "type": "uint16", "conformance": "mandatory"}]}
+            """;
+        var baseCluster = OperationalStateCluster.Replace("\"attributes\": [", "\"attributes\": [{\"id\": 5, \"name\": \"Phase\", \"type\": \"uint16\", \"conformance\": \"mandatory\"}, ", StringComparison.Ordinal);
+        var overrides = new GeneratorOverrides { Types = new Dictionary<string, TypeOverride> { ["OperationalState.Phase"] = new() { From = "uint16", To = "elapsed-s16" } } };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([baseCluster, derived], overrides));
+        Assert.Contains("RvcOperationalState.Phase restates the element of the type override 'OperationalState.Phase' in overrides.json", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenTypeOverrideMatchesACommandAndAnEventField_ThenLoadingThrows()
+    {
+        // Arrange
+        const string cluster = """
+            {"id": 101, "name": "Testing", "revision": 1,
+             "commands": [{"id": 0, "name": "Run", "direction": "request", "conformance": "mandatory", "fields": [{"id": 0, "name": "Duration", "type": "uint16", "conformance": "mandatory"}]}],
+             "events": [{"id": 0, "name": "Run", "priority": "info", "conformance": "mandatory", "fields": [{"id": 0, "name": "Duration", "type": "uint16", "conformance": "mandatory"}]}]}
+            """;
+        var overrides = new GeneratorOverrides { Types = new Dictionary<string, TypeOverride> { ["Testing.Run.Duration"] = new() { From = "uint16", To = "elapsed-s16" } } };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([cluster], overrides));
+        Assert.Contains("The type override 'Testing.Run.Duration' in overrides.json matches 2 elements", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenOverridesRepeatAKey_ThenParsingThrows()
+    {
+        // Arrange
+        const string json = """
+            {"types": {
+              "Test.Changed.Time": { "from": "epoch-s", "to": "elapsed-s" },
+              "Test.Changed.Time": { "from": "epoch-s", "to": "elapsed-s" }}}
+            """;
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => GeneratorOverrides.Parse(stream));
+        Assert.Contains("overrides.json is invalid", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void WhenSeveralOtherClustersDeclareTheSameTypeName_ThenLoadingThrows()
     {
         // Arrange
@@ -564,12 +635,14 @@ public class DataModelLoaderTests
     [Fact]
     public void WhenDerivedClusterRestatesTheTypedefOfItsBase_ThenTheBaseIsItsOnlyOwner()
     {
-        // Arrange
+        // Arrange: the typedef names an enum, so the resolved type shows which class owns it
         const string baseCluster = """
-            {"name": "LevelBase", "revision": 1, "datatypes": [{"name": "LevelType", "kind": "alias", "base": "uint8"}]}
+            {"name": "LevelBase", "revision": 1, "datatypes": [
+              {"name": "LevelEnum", "kind": "enum", "base": "enum8", "items": [{"value": 0, "name": "Low", "conformance": "mandatory"}]},
+              {"name": "LevelType", "kind": "alias", "base": "LevelEnum"}]}
             """;
         const string derived = """
-            {"id": 1, "name": "Derived", "revision": 1, "base": "LevelBase", "datatypes": [{"name": "LevelType", "kind": "alias", "base": "uint8"}]}
+            {"id": 1, "name": "Derived", "revision": 1, "base": "LevelBase", "datatypes": [{"name": "LevelType", "kind": "alias", "base": "LevelEnum"}]}
             """;
         const string user = """
             {"id": 3, "name": "User", "revision": 1, "attributes": [{"id": 0, "name": "Value", "type": "LevelType", "conformance": "mandatory"}]}
@@ -579,7 +652,7 @@ public class DataModelLoaderTests
         var model = Load([baseCluster, derived, user]);
 
         // Assert
-        Assert.Equal(PrimitiveType.UInt8, model.Clusters.Single(cluster => cluster.Name == "User").Attributes.Single().Type.Primitive);
+        Assert.Equal(TypeReference.ForDeclared(TypeKind.Enum, "LevelEnum", "LevelBase"), model.Clusters.Single(cluster => cluster.Name == "User").Attributes.Single().Type);
     }
 
     [Fact]

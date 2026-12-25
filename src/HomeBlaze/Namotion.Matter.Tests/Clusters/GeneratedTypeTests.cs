@@ -340,4 +340,18 @@ public class GeneratedTypeTests
         Assert.Equal("""{"offset":-18000,"validAt":849182400000000}""", json);
         Assert.Equal(TimeSpan.FromHours(-5), read.Offset);
     }
+
+    [Fact]
+    public void WhenSecondsValueDoesNotFitItsIntegerType_ThenReadingThrowsFormatException()
+    {
+        // Arrange: Age of a route table entry is a uint8 count of seconds
+        const string entry = """{"0":1,"1":2,"2":3,"3":4,"4":5,"5":6,"6":7,"7":{0},"8":true,"9":true}""";
+
+        // Act
+        var age = ThreadNetworkDiagnostics.RouteTableStruct.Read(Parse(entry.Replace("{0}", "255", StringComparison.Ordinal))).Age;
+
+        // Assert
+        Assert.Equal(TimeSpan.FromSeconds(255), age);
+        Assert.Throws<FormatException>(() => ThreadNetworkDiagnostics.RouteTableStruct.Read(Parse(entry.Replace("{0}", "256", StringComparison.Ordinal))));
+    }
 }

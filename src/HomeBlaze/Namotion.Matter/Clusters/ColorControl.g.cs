@@ -123,7 +123,7 @@ public static class ColorControl
         public const uint ColorLoopActive = 0x4002;
         /// <summary>ColorLoopDirectionEnum.</summary>
         public const uint ColorLoopDirection = 0x4003;
-        /// <summary>elapsed-s16.</summary>
+        /// <summary>uint16 seconds.</summary>
         public const uint ColorLoopTime = 0x4004;
         /// <summary>uint16.</summary>
         public const uint ColorLoopStartEnhancedHue = 0x4005;

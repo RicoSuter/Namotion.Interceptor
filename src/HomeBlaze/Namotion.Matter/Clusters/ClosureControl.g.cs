@@ -43,7 +43,7 @@ public static class ClosureControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>elapsed-s, nullable.</summary>
+        /// <summary>uint32 seconds, nullable.</summary>
         public const uint CountdownTime = 0x0000;
         /// <summary>MainStateEnum.</summary>
         public const uint MainState = 0x0001;

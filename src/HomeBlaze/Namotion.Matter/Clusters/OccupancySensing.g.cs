@@ -49,25 +49,25 @@ public static class OccupancySensing
         public const uint OccupancySensorType = 0x0001;
         /// <summary>OccupancySensorTypeBitmap.</summary>
         public const uint OccupancySensorTypeBitmap = 0x0002;
-        /// <summary>elapsed-s16, writable.</summary>
+        /// <summary>uint16 seconds, writable.</summary>
         public const uint HoldTime = 0x0003;
         /// <summary>HoldTimeLimitsStruct.</summary>
         public const uint HoldTimeLimits = 0x0004;
-        /// <summary>elapsed-s16, writable.</summary>
+        /// <summary>uint16 seconds, writable.</summary>
         public const uint PirOccupiedToUnoccupiedDelay = 0x0010;
-        /// <summary>elapsed-s16, writable.</summary>
+        /// <summary>uint16 seconds, writable.</summary>
         public const uint PirUnoccupiedToOccupiedDelay = 0x0011;
         /// <summary>uint8, writable.</summary>
         public const uint PirUnoccupiedToOccupiedThreshold = 0x0012;
-        /// <summary>elapsed-s16, writable.</summary>
+        /// <summary>uint16 seconds, writable.</summary>
         public const uint UltrasonicOccupiedToUnoccupiedDelay = 0x0020;
-        /// <summary>elapsed-s16, writable.</summary>
+        /// <summary>uint16 seconds, writable.</summary>
         public const uint UltrasonicUnoccupiedToOccupiedDelay = 0x0021;
         /// <summary>uint8, writable.</summary>
         public const uint UltrasonicUnoccupiedToOccupiedThreshold = 0x0022;
-        /// <summary>elapsed-s16, writable.</summary>
+        /// <summary>uint16 seconds, writable.</summary>
         public const uint PhysicalContactOccupiedToUnoccupiedDelay = 0x0030;
-        /// <summary>elapsed-s16, writable.</summary>
+        /// <summary>uint16 seconds, writable.</summary>
         public const uint PhysicalContactUnoccupiedToOccupiedDelay = 0x0031;
         /// <summary>uint8, writable.</summary>
         public const uint PhysicalContactUnoccupiedToOccupiedThreshold = 0x0032;

@@ -55,7 +55,7 @@ internal sealed class MatterJsModelReader
         var name = Name(element);
         return element.GetProperty("kind").GetString() switch
         {
-            "enum" => new RawEnum(name, Array(element, "items")
+            "enum" => new RawEnum(name, OptionalString(element, "base"), Array(element, "items")
                 .Select(item => new RawEnumItem(item.GetProperty("value").GetUInt64(), Name(item), ReadConformance(item))).ToArray()),
             "bitmap" => new RawBitmap(name, OptionalString(element, "base"), Array(element, "bits")
                 .Select(bit => new RawBitfield(bit.GetProperty("from").GetInt32(), bit.GetProperty("to").GetInt32(), Name(bit), ReadConformance(bit))).ToArray()),

@@ -29,13 +29,13 @@ public static class ValveConfigurationAndControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>elapsed-s, nullable.</summary>
+        /// <summary>uint32 seconds, nullable.</summary>
         public const uint OpenDuration = 0x0000;
-        /// <summary>elapsed-s, nullable, writable.</summary>
+        /// <summary>uint32 seconds, nullable, writable.</summary>
         public const uint DefaultOpenDuration = 0x0001;
         /// <summary>epoch-us, nullable.</summary>
         public const uint AutoCloseTime = 0x0002;
-        /// <summary>elapsed-s, nullable.</summary>
+        /// <summary>uint32 seconds, nullable.</summary>
         public const uint RemainingDuration = 0x0003;
         /// <summary>ValveStateEnum, nullable.</summary>
         public const uint CurrentState = 0x0004;

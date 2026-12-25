@@ -144,7 +144,7 @@ public static class GeneralCommissioning
     /// <summary>The payload of the ArmFailSafe command.</summary>
     public sealed class ArmFailSafeRequest : IMatterPayload
     {
-        public required ushort ExpiryLengthSeconds { get; init; }
+        public required TimeSpan ExpiryLengthSeconds { get; init; }
 
         public required ulong Breadcrumb { get; init; }
 
@@ -152,7 +152,7 @@ public static class GeneralCommissioning
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "expiryLengthSeconds");
-            writer.WriteUInt64(ExpiryLengthSeconds);
+            writer.WriteInt64(MatterTime.ToSeconds(ExpiryLengthSeconds, 0, ushort.MaxValue));
             writer.WriteFieldName(1, "breadcrumb");
             writer.WriteUInt64(Breadcrumb);
             writer.WriteEndStruct();

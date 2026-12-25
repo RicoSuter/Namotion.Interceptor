@@ -12,8 +12,9 @@
     "DoorLock.SetYearDaySchedule.LocalStartTime",
     "TimeSynchronization.LocalTime"
   ],
-  // Types that replace the model's type of an attribute or field, read from the descriptions in matter.js's model
-  // resources. "from" must be the declared type; fields without a description are left as declared.
+  // Types that replace the model's type of an attribute or field. "from" must be the declared type. Most come from the
+  // descriptions in matter.js's model resources; a field without a description is overridden only where the
+  // specification text or a sibling field justifies it, as its comment says.
   "types": {
     // Specification text that contradicts the declared type: a time-to-live typed as a time point, and an error code typed as a raw enum8.
     "PushAvStreamTransport.TransportOptionsStruct.ExpiryTime": { "from": "epoch-s", "to": "elapsed-s" },
@@ -61,8 +62,19 @@
     "PushAvStreamTransport.TransportMotionTriggerTimeControlStruct.InitialDuration": { "from": "uint16", "to": "elapsed-s16" },
     "ThreadNetworkDiagnostics.NeighborTableStruct.Age": { "from": "uint32", "to": "elapsed-s" },
     "ThreadNetworkDiagnostics.RouteTableStruct.Age": { "from": "uint8", "to": "elapsed-s8" },
+    // Justified by the specification text or a sibling field, as the model resources have no description.
+    // The specification defines IdentifyTime of the Identify command as the length of time in seconds.
+    "Identify.Identify.IdentifyTime": { "from": "uint16", "to": "elapsed-s16" },
+    // A commissioner fills ExpiryLengthSeconds from BasicCommissioningInfo.FailSafeExpiryLengthSeconds.
+    "GeneralCommissioning.ArmFailSafe.ExpiryLengthSeconds": { "from": "uint16", "to": "elapsed-s16" },
+    // Siblings of AdministratorCommissioning's CommissioningTimeout, a timeout in seconds.
+    "CommissionerControl.CommissionNode.ResponseTimeoutSeconds": { "from": "uint16", "to": "elapsed-s16" },
+    "CommissionerControl.ReverseOpenCommissioningWindow.CommissioningTimeout": { "from": "uint16", "to": "elapsed-s16" },
+    "JointFabricAdministrator.OpenJointCommissioningWindow.CommissioningTimeout": { "from": "uint16", "to": "elapsed-s16" },
     // Signed integers whose description defines them as an offset in whole seconds, keeping their integer type.
     "CommodityTariff.DayEntryStruct.RandomizationOffset": { "from": "int16", "to": "offset-s16" },
+    // The default that DayEntryStruct.RandomizationOffset, an offset in seconds, defers to.
+    "CommodityTariff.DefaultRandomizationOffset": { "from": "int16", "to": "offset-s16" },
     "TimeSynchronization.DSTOffsetStruct.Offset": { "from": "int32", "to": "offset-s32" },
     "TimeSynchronization.TimeZoneStatus.Offset": { "from": "int32", "to": "offset-s32" },
     "TimeSynchronization.TimeZoneStruct.Offset": { "from": "int32", "to": "offset-s32" }

@@ -19,8 +19,9 @@ public readonly struct Optional<T> : IEquatable<Optional<T>>
 
     /// <summary>Gets an absent field, the default value.</summary>
     /// <remarks>
-    /// Use it instead of <c>default</c> where the target type is not spelled out: in <c>useDefault ? default : duration</c>
-    /// with a <c>uint?</c> duration, <c>default</c> is a null <c>uint?</c> and converts to a present null.
+    /// Use it instead of <c>default</c> where the target type is not spelled out: in
+    /// <c>OpenDuration = useDefault ? default : duration</c> with a <c>TimeSpan?</c> duration, <c>default</c> is a null
+    /// <c>TimeSpan?</c> and converts to a present null.
     /// </remarks>
     public static Optional<T> Absent => default;
 

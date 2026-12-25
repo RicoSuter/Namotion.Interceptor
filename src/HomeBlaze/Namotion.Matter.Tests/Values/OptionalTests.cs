@@ -5,7 +5,7 @@ namespace Namotion.Matter.Tests.Values;
 public class OptionalTests
 {
     [Fact]
-    public void WhenOptionalIsDefault_ThenItIsAbsentAndValueThrows()
+    public void WhenOptionalIsAbsent_ThenItIsTheDefaultAndValueThrows()
     {
         // Arrange
         var absent = Optional<uint?>.Absent;

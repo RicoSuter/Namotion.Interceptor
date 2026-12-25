@@ -51,9 +51,9 @@ public static class ContentControl
         public const uint ScheduledContentRatings = 0x0003;
         /// <summary>string.</summary>
         public const uint ScheduledContentRatingThreshold = 0x0004;
-        /// <summary>elapsed-s.</summary>
+        /// <summary>uint32 seconds.</summary>
         public const uint ScreenDailyTime = 0x0005;
-        /// <summary>elapsed-s.</summary>
+        /// <summary>uint32 seconds.</summary>
         public const uint RemainingScreenTime = 0x0006;
         /// <summary>bool.</summary>
         public const uint BlockUnrated = 0x0007;

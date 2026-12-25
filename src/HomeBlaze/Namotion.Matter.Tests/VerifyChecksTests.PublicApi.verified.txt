@@ -230,6 +230,21 @@ namespace Namotion.Matter.Values
         public static Namotion.Matter.Values.IMatterPayload Empty { get; }
         public static Namotion.Matter.Values.IMatterPayload Create(System.Action<Namotion.Matter.Values.IMatterValueWriter> write) { }
     }
+    public static class MatterTime
+    {
+        public static System.TimeSpan FromElapsedSeconds(uint seconds) { }
+        public static System.DateTimeOffset FromEpochMicroseconds(long microseconds) { }
+        public static System.DateTimeOffset FromEpochSeconds(long seconds) { }
+        public static System.DateTime FromLocalEpochMicroseconds(long microseconds) { }
+        public static System.DateTime FromLocalEpochSeconds(long seconds) { }
+        public static System.DateTimeOffset FromPosixMilliseconds(long milliseconds) { }
+        public static long ToEpochMicroseconds(System.DateTimeOffset value) { }
+        public static long ToEpochSeconds(System.DateTimeOffset value) { }
+        public static long ToLocalEpochMicroseconds(System.DateTime value) { }
+        public static long ToLocalEpochSeconds(System.DateTime value) { }
+        public static long ToPosixMilliseconds(System.DateTimeOffset value) { }
+        public static long ToSeconds(System.TimeSpan value, long minSeconds, long maxSeconds) { }
+    }
     public readonly struct MatterValue : System.IEquatable<Namotion.Matter.Values.MatterValue>
     {
         public bool IsNull { get; }

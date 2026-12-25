@@ -55,7 +55,7 @@ public static class EnergyEvse
         public const uint MaximumDischargeCurrent = 0x0008;
         /// <summary>amperage-mA, writable.</summary>
         public const uint UserMaximumChargeCurrent = 0x0009;
-        /// <summary>elapsed-s, writable.</summary>
+        /// <summary>uint32 seconds, writable.</summary>
         public const uint RandomizationDelayWindow = 0x000A;
         /// <summary>epoch-s, nullable.</summary>
         public const uint NextChargeStartTime = 0x0023;
@@ -75,7 +75,7 @@ public static class EnergyEvse
         public const uint VehicleId = 0x0032;
         /// <summary>uint32, nullable.</summary>
         public const uint SessionId = 0x0040;
-        /// <summary>elapsed-s, nullable.</summary>
+        /// <summary>uint32 seconds, nullable.</summary>
         public const uint SessionDuration = 0x0041;
         /// <summary>energy-mWh, nullable.</summary>
         public const uint SessionEnergyCharged = 0x0042;

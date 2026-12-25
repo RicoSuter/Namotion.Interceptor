@@ -23,7 +23,7 @@ public static class OvenCavityOperationalState
         public const uint PhaseList = 0x0000;
         /// <summary>uint8, nullable.</summary>
         public const uint CurrentPhase = 0x0001;
-        /// <summary>elapsed-s, nullable.</summary>
+        /// <summary>uint32 seconds, nullable.</summary>
         public const uint CountdownTime = 0x0002;
         /// <summary>List of OperationalState.OperationalStateStruct.</summary>
         public const uint OperationalStateList = 0x0003;

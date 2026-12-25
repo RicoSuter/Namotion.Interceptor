@@ -87,7 +87,11 @@ public readonly struct MatterValue : IEquatable<MatterValue>
     /// </summary>
     public DateTime GetLocalEpochMicroseconds() => MatterTime.FromLocalEpochMicroseconds(_element.GetInt64());
 
-    /// <summary>Gets a duration of the <c>elapsed-s</c> type, which counts seconds.</summary>
+    /// <summary>
+    /// Gets a duration of the <c>elapsed-s</c> type, an unsigned 32-bit count of seconds. A count of seconds of another
+    /// integer type reads with <see cref="TimeSpan.FromSeconds(long)"/> and the getter of that type, such as
+    /// <see cref="GetUInt16"/>, so that a value outside it throws.
+    /// </summary>
     public TimeSpan GetElapsedSeconds() => MatterTime.FromElapsedSeconds(_element.GetUInt32());
 
     /// <summary>Gets the value as a character string.</summary>
