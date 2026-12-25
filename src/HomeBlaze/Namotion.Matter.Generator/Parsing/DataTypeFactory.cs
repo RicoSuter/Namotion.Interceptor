@@ -46,7 +46,7 @@ internal sealed class DataTypeFactory(DefinitionFactory fields, NameResolver nam
     {
         // The node fills the FabricIndex field of a fabric-scoped struct from the accessing fabric, so a client leaves it
         // out when writing although matter.js inherits a mandatory conformance for it.
-        var structFields = fields.CreateFields(plan, structType.Fields, path)
+        var structFields = fields.CreateFields(plan, plan, structType.Fields, path)
             .Select(field => structType.IsFabricScoped && field.Id == FabricIndexFieldId ? field with { IsOptional = true } : field)
             .ToArray();
         return new StructDefinition(name, structType.Name, StructKind.Struct, structFields);

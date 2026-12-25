@@ -94,7 +94,7 @@ public static class MediaPlayback
         public const uint DeactivateTextTrack = 0x000E;
     }
 
-    /// <summary>The command names matterjs-server takes.</summary>
+    /// <summary>The wire names of the commands: the requests matterjs-server takes and the responses nodes send.</summary>
     public static class CommandNames
     {
         public const string Play = "play";

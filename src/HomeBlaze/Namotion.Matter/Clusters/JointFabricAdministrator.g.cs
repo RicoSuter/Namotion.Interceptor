@@ -46,7 +46,7 @@ public static class JointFabricAdministrator
         public const uint AnnounceJointFabricAdministrator = 0x0008;
     }
 
-    /// <summary>The command names matterjs-server takes.</summary>
+    /// <summary>The wire names of the commands: the requests matterjs-server takes and the responses nodes send.</summary>
     public static class CommandNames
     {
         public const string IcaccsrRequest = "icaccsrRequest";
