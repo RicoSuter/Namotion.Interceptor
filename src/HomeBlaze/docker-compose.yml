@@ -141,7 +141,17 @@ services:
         # No IPv4 firewall rules: they would accept all forwarded IPv4 traffic of the LAN interface and are only for IPv4
         # access of Thread devices (NAT64), which Matter does not need. The replacement must fail, not succeed: the stop
         # script deletes a rule until checking for it fails.
-        ln -sf /bin/false "$$(command -v iptables)"
+        fail() { echo "The IPv4 firewall workaround of the compose file does not fit this border router image: $$1 See 'No IPv4 firewall rules' in the Matter documentation." >&2; exit 1; }
+        iptables_path="$$(command -v iptables)" || fail "it has no iptables command."
+        ln -sf /bin/false "$$iptables_path" || fail "its iptables command cannot be replaced."
+        ! iptables -w -L -n > /dev/null 2>&1 || fail "iptables still works after its replacement."
+        ip6tables -w -L FORWARD -n > /dev/null 2>&1 || fail "ip6tables does not work, which the Thread filter needs."
+        # The scripts must call IPv4 rules only through the iptables name and must go on when it fails.
+        scripts=(/etc/s6-overlay/s6-rc.d/otbr-agent/run /etc/s6-overlay/s6-rc.d/otbr-agent/finish)
+        for script in "$${scripts[@]}"; do
+          [ -f "$$script" ] || fail "$$script is missing."
+        done
+        ! grep -Eq 'iptables-|xtables-|^[[:space:]]*set[[:space:]]+-[[:alpha:]]*e|errexit' "$${scripts[@]}" || fail "its otbr-agent scripts call another IPv4 command or stop at a failing command."
         exec /init
 
   seq:

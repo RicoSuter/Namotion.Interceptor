@@ -40,12 +40,14 @@ Create a **Matter controller** (group Integrations). There is one per installati
 |----------|------|---------|-------------|
 | `ServerUrl` | string | `unix:///data/Matter/Server/matter.sock` | The server's socket by its absolute path (`unix:///path`), not on Windows, or its WebSocket URL (`ws://host:5580/ws`, or `wss://` for a server behind TLS) |
 | `RetryInterval` | TimeSpan | 30 s | Wait before connecting again after a failed or lost connection; zero or less uses the default, and at most about 24.8 days is waited |
+| `ThreadBorderRouterUrl` | string | none | The REST API of the [Thread border router](#thread-border-router): its socket by its absolute path (`unix:///data/Matter/Thread/otbr.sock` with the compose profile), not on Windows, or its address (`http://host:8081`, or `https://host`) without a path, user, query or fragment. Empty for no border router |
 
 ```json
 {
   "$type": "Namotion.Devices.Matter.MatterController",
   "serverUrl": "unix:///data/Matter/Server/matter.sock",
-  "retryInterval": "00:00:30"
+  "retryInterval": "00:00:30",
+  "threadBorderRouterUrl": "unix:///data/Matter/Thread/otbr.sock"
 }
 ```
 
@@ -112,6 +114,7 @@ The border router needs the host's network and the `NET_ADMIN` capability, so us
 
 - **Firewall.** On start, it adds IPv6 rules for its Thread interface `wpan0`: a chain `OT_FORWARD_INGRESS` that filters forwarded traffic into Thread, and a rule in `DOCKER-USER` (or `FORWARD`) that accepts traffic from Thread to the LAN interface. The compose file turns off the IPv4 rules of the image. A normal stop removes the rules. After a forced kill, also the one when a stop takes longer than 30 seconds, they remain until the next normal stop of the service or a host restart. To remove them, start the service and stop it normally.
 - **Network announcements.** It sends IPv6 router advertisements on the LAN, with a route to the Thread network and, when the LAN has no suitable IPv6 prefix of its own, also a local one (ULA) from which every device can take an address. They do not offer it as default gateway, unless another program on the host already announces one, which they then repeat. It announces itself and the Thread devices over mDNS.
+- **mDNS.** The image answers mDNS with OpenThread's own responder and contains neither Avahi nor mDNSResponder. It shares UDP port 5353 with an `avahi-daemon` on the host, as on Raspberry Pi OS and Ubuntu, and with the Matter server, because each of them allows other programs to use the port, so none of them needs to be stopped. When Avahi starts after the border router, it logs a warning that another mDNS stack runs on this host and then shares the port as well. Only `disallow-other-stacks=yes` in `/etc/avahi/avahi-daemon.conf` keeps the port to Avahi; leave it at its default `no`, else the border router cannot announce itself and the Thread devices.
 - **IPv6 forwarding.** HomeBlaze and the compose file never change it, and the Matter server on the same host does not need it; only other controllers and border routers on the LAN do (`net.ipv6.conf.all.forwarding=1`), which matterjs-server advises against, so turn it on only behind a firewall and check that the host still accepts router advertisements.
 
 #### Remove it
@@ -354,7 +357,7 @@ The border router's REST API listens only on a socket in `data/Matter/Thread`, w
 
 ### No IPv4 firewall rules
 
-The compose file replaces the image's `iptables` command with `/bin/false` before it starts, so the image adds no IPv4 rules to the host, and keeps `ip6tables`, which its Thread filter needs. The image's rules accept all forwarded IPv4 traffic to and from the LAN interface. Docker 29 drops traffic from the LAN to its protected bridge networks before these rules, but the rules get past the deny policy of forwarded traffic for every other interface, such as VPNs, virtual machines and further network cards. They exist for IPv4 access of Thread devices (NAT64), which Matter does not need and which does not work without them. The image version is pinned, and replacing it needs the same check again.
+The compose file replaces the image's `iptables` command with `/bin/false` before it starts, so the image adds no IPv4 rules to the host, and keeps `ip6tables`, which its Thread filter needs. The image's scripts call `iptables` by that name only and go on when it fails. At each start, the service checks that `iptables` fails, that `ip6tables` works and that the scripts still call no other IPv4 command, such as `iptables-nft` or `iptables-legacy`, and do not stop at a failing command; otherwise it logs why and does not start. The image's rules accept all forwarded IPv4 traffic to and from the LAN interface. Docker 29 drops traffic from the LAN to its protected bridge networks before these rules, but the rules get past the deny policy of forwarded traffic for every other interface, such as VPNs, virtual machines and further network cards. They exist for IPv4 access of Thread devices (NAT64), which Matter does not need and which does not work without them. The image version is pinned, and replacing it needs the same check again.
 
 - Alternatives: `OTBR_NFTABLES=1`, which still adds both rules and loses the Thread filter; macvlan, which keeps everything off the host but needs free LAN addresses and the Matter server on that network, and could not be tested.
 

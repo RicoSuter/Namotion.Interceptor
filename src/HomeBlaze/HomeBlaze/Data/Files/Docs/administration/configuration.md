@@ -65,7 +65,7 @@ Data/
 ├── AutomationState/     current state and last runs of automations, one checkpoint file each
 ├── DataProtection-Keys/ ASP.NET Core keys that keep antiforgery tokens valid across restarts
 ├── History/Sqlite/      SQLite history
-├── Matter/              data of the Matter server
+├── Matter/              data of the Matter server and the Thread border router
 └── OpcUa/               OPC UA certificates
 ```
 
@@ -81,7 +81,7 @@ The file is plaintext, created with permissions that let only the user HomeBlaze
 
 `AutomationState/` holds one checkpoint file per automation with its current state and last runs, described in [Automations: The checkpoint](automation.md#the-checkpoint).
 
-`Matter/` holds the data of the Matter server's container in `Matter/Server`, including the fabric's keys, described in [Matter](../devices/Matter.md#matter-server).
+`Matter/` holds the data of the Matter server's container in `Matter/Server`, including the fabric's keys, described in [Matter](../devices/Matter.md#matter-server), and the data of the Thread border router's container in `Matter/Thread`: the Thread network's keys and the socket of its REST API, which has no login and returns the keys, described in [Matter](../devices/Matter.md#thread-border-router).
 
 `OpcUa/` holds the certificate stores of the OPC UA client and server subjects, `OpcUa/Client/Pki` and `OpcUa/Server/Pki`, described in [OPC UA](opc-ua.md#certificates).
 
