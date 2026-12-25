@@ -1,7 +1,8 @@
 using Namotion.Devices.Matter.Commissioning;
+using Namotion.Devices.Matter.HomeBlaze.Commissioning;
 using Namotion.Matter;
 
-namespace Namotion.Devices.Matter.HomeBlaze.Tests;
+namespace Namotion.Devices.Matter.HomeBlaze.Tests.Commissioning;
 
 public class MatterCodeSummaryTests
 {

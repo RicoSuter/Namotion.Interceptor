@@ -1,4 +1,6 @@
-namespace Namotion.Devices.Matter.HomeBlaze.Tests;
+using Namotion.Devices.Matter.HomeBlaze.Commissioning;
+
+namespace Namotion.Devices.Matter.HomeBlaze.Tests.Commissioning;
 
 public class MatterThreadDatasetTests
 {

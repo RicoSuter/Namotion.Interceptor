@@ -1,4 +1,4 @@
-namespace Namotion.Devices.Matter.HomeBlaze;
+namespace Namotion.Devices.Matter.HomeBlaze.Commissioning;
 
 /// <summary>Checks a Thread dataset that a user pasted.</summary>
 internal static class MatterThreadDataset

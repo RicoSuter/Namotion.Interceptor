@@ -1,7 +1,8 @@
+using Namotion.Devices.Matter.HomeBlaze.Values;
 using Namotion.Matter.Clusters;
 using Namotion.Matter.Values;
 
-namespace Namotion.Devices.Matter.HomeBlaze.Tests;
+namespace Namotion.Devices.Matter.HomeBlaze.Tests.Values;
 
 public class MatterValueTextTests
 {

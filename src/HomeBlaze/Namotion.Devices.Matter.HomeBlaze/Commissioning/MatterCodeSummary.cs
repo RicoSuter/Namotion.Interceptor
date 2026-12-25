@@ -2,7 +2,7 @@ using System.Globalization;
 using Namotion.Devices.Matter.Commissioning;
 using Namotion.Matter;
 
-namespace Namotion.Devices.Matter.HomeBlaze;
+namespace Namotion.Devices.Matter.HomeBlaze.Commissioning;
 
 /// <summary>What a decoded pairing code reveals about the device and how it will be searched, in plain words.</summary>
 /// <param name="Identity">The vendor and product IDs the code states, or null when it states none.</param>

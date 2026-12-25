@@ -4,7 +4,7 @@ using System.Text;
 using Namotion.Matter;
 using Namotion.Matter.Values;
 
-namespace Namotion.Devices.Matter.HomeBlaze;
+namespace Namotion.Devices.Matter.HomeBlaze.Values;
 
 /// <summary>Formats a raw Matter attribute value as text in specification units, without reflection.</summary>
 internal static class MatterValueText
