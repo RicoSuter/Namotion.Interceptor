@@ -134,6 +134,8 @@ namespace Namotion.Devices.ZWave
         public System.DateTimeOffset? LastUpdated { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveLightSensor> LightSensors { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public Namotion.Devices.ZWave.ZWaveLinkDiagnostics? Link { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Manufacturer { get; }
         [HomeBlaze.Abstractions.Attributes.State]
@@ -367,6 +369,8 @@ namespace Namotion.Devices.ZWave
         public string? PortName { get; set; }
         [HomeBlaze.Abstractions.Attributes.State]
         public string? ProductCode { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public bool ReadLinkDiagnostics { get; set; }
         public string? SerialNumber { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public bool SetWakeUpDestination { get; set; }
@@ -453,6 +457,50 @@ namespace Namotion.Devices.ZWave
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class ZWaveLinkDiagnostics : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public ZWaveLinkDiagnostics(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=102)]
+        public long? CommandFailureCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=112)]
+        public string? FailedHop { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, IsHistorized=false, Position=106)]
+        public Namotion.ZWave.ZWaveTransmitStatus? LastTransmitStatus { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=110)]
+        public int[]? NeighborNodeIds { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=105)]
+        public long? ReceiveErrorCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, IsHistorized=false, Position=104)]
+        public long? ReceivedCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=109)]
+        public int[]? RepeaterNodeIds { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=103)]
+        public long? ResponseTimeoutCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=113)]
+        public System.DateTimeOffset? RouteReadTime { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=111)]
+        public string? RouteSpeed { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=107, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DecibelMilliwatt)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public int? SignalStrength { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=108)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? SignalStrengthText { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, IsHistorized=false, Position=100)]
+        public long? TransmitCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=101)]
+        public long? TransmitFailureCount { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class ZWaveMeter : Namotion.Devices.ZWave.ZWaveComponent, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IPowerMeter, Namotion.Interceptor.IInterceptorSubject

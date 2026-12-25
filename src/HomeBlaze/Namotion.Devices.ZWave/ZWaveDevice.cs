@@ -11,6 +11,7 @@ using Namotion.Interceptor.Registry.Attributes;
 using Namotion.ZWave;
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.DeviceDatabase;
+using Namotion.ZWave.Diagnostics;
 
 namespace Namotion.Devices.ZWave;
 
@@ -39,6 +40,10 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     private ZWaveComponentPlan? _plan;
     private byte? _lastSceneSequenceNumber;
 
+    // Kept while the hub does not read link diagnostics, so that the totals and the history of the same instance go on
+    // when it reads them again.
+    private ZWaveLinkDiagnostics? _link;
+
     internal ZWaveDevice(ZWaveHub hub, byte nodeId)
     {
         _hub = hub;
@@ -59,6 +64,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         FirmwareVersion = null;
         DeviceDescription = null;
         LastUpdated = null;
+        Link = null;
 
         Battery = null;
         Tamper = null;
@@ -136,6 +142,10 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// <inheritdoc />
     [State(Position = 950)]
     public partial DateTimeOffset? LastUpdated { get; internal set; }
+
+    /// <summary>Gets the link to the node: transmission counts, signal strength, route and neighbors; null while the hub does not read link diagnostics.</summary>
+    [State]
+    public partial ZWaveLinkDiagnostics? Link { get; internal set; }
 
     /// <summary>Gets or sets whether the device was added while the hub was connected and its first interview is not complete.</summary>
     internal partial bool IsBeingSetUp { get; set; }
@@ -408,6 +418,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     internal void Bind(ZWaveNode node)
     {
         _lastSceneSequenceNumber = null;
+        BindLink(node.LinkStatistics);
         if (node.InterviewOutcome == ZWaveInterviewOutcome.Complete)
         {
             Complete(node);
@@ -446,11 +457,30 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
 
     internal void ApplyFacts(ZWaveNodeFacts facts) => _facts = facts;
 
+    /// <summary>Takes the link statistics of the node of the current connection.</summary>
+    internal void ApplyLinkStatistics(ZWaveLinkStatistics statistics) => Link?.Apply(statistics);
+
     /// <summary>Takes whether the node's lifeline contains the controller, null when it is unknown.</summary>
     internal void ApplyLifeline(bool? isControllerInLifeline)
     {
         _isControllerInLifeline = isControllerInLifeline == true;
         IsLifelineMissing = isControllerInLifeline is { } isInLifeline ? !isInLifeline : null;
+    }
+
+    // The statistics are null exactly when the connection does not read link diagnostics. They change at each connect, so
+    // that an observer that always throws would otherwise end one attempt per change.
+    private void BindLink(ZWaveLinkStatistics? statistics)
+    {
+        if (statistics is { } current)
+        {
+            var link = _link ??= new ZWaveLinkDiagnostics();
+            _hub.TryRun(() => link.Bind(current));
+            _hub.TryRun(() => Link = link);
+        }
+        else
+        {
+            _hub.TryRun(() => Link = null);
+        }
     }
 
     // Identity and facts are taken only at bind and at Complete: a re-interview clears the root's state meanwhile, and

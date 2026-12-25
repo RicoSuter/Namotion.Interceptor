@@ -166,6 +166,13 @@ else
                    Color="Color.Primary"
                    Label="Add the controller to a device's lifeline when it is missing"
                    Class="mt-1" />
+        <MudSwitch T="bool"
+                   @bind-Value="_readLinkDiagnostics"
+                   @bind-Value:after="OnChanged"
+                   Color="Color.Primary"
+                   Label="Read link diagnostics"
+                   Class="mt-1" />
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">Reads routes and neighbors from the stick and counts transmissions; adds no radio traffic.</MudText>
 
         @if (!IsCreating && Hub?.MaskedHomeId is { } maskedHomeId)
         {
@@ -180,11 +187,12 @@ else
     private string? _portText;
     private bool _setWakeUpDestination = true;
     private bool _configureLifeline = true;
+    private bool _readLinkDiagnostics = true;
     private bool _adoptsStickNetwork;
 
     // The hub's values when they were loaded or last saved here, as they were stored: a save writes only what differs, so
     // it keeps what was changed elsewhere meanwhile, and it still repairs a connection this form cannot show as it is.
-    private HubSettingsValues _saved = new(new(null, null, 0), true, true);
+    private HubSettingsValues _saved = new(new(null, null, 0), true, true, true);
 
     // The rows edited here by node ID, as they were typed, with the version of the configuration that the row showed when it
     // was first edited; the configuration is null for a removed one. Every other row shows the hub's current configuration,
@@ -215,7 +223,8 @@ else
     private HubSettingsValues Values => new(
         _isNetworkBridge ? new(null, _host?.Trim(), Port ?? 0) : new(_portName?.Trim(), null, 0),
         _setWakeUpDestination,
-        _configureLifeline);
+        _configureLifeline,
+        _readLinkDiagnostics);
 
     protected override void OnInitialized()
     {
@@ -228,7 +237,8 @@ else
             _portText = Hub.Port > 0 ? Hub.Port.ToString(CultureInfo.InvariantCulture) : null;
             _setWakeUpDestination = Hub.SetWakeUpDestination;
             _configureLifeline = Hub.ConfigureLifeline;
-            _saved = new(new(Hub.PortName, Hub.Host, Hub.Port), Hub.SetWakeUpDestination, Hub.ConfigureLifeline);
+            _readLinkDiagnostics = Hub.ReadLinkDiagnostics;
+            _saved = new(new(Hub.PortName, Hub.Host, Hub.Port), Hub.SetWakeUpDestination, Hub.ConfigureLifeline, Hub.ReadLinkDiagnostics);
         }
     }
 
@@ -325,10 +335,15 @@ else
             hub.ConfigureLifeline = values.ConfigureLifeline;
         }
 
+        if (values.ReadLinkDiagnostics != _saved.ReadLinkDiagnostics)
+        {
+            hub.ReadLinkDiagnostics = values.ReadLinkDiagnostics;
+        }
+
         _saved = values;
     }
 
     private sealed record HubConnectionValues(string? PortName, string? Host, int Port);
 
-    private sealed record HubSettingsValues(HubConnectionValues Connection, bool SetWakeUpDestination, bool ConfigureLifeline);
+    private sealed record HubSettingsValues(HubConnectionValues Connection, bool SetWakeUpDestination, bool ConfigureLifeline, bool ReadLinkDiagnostics);
 }

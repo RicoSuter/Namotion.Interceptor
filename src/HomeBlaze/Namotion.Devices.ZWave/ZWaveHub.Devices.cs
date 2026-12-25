@@ -11,10 +11,16 @@ public partial class ZWaveHub
     // loop it runs on, or a bind that waited for a handler, would deadlock.
     private readonly Lock _dispatchLock = new();
 
+    // The controller whose nodes the devices are bound to, written and read only under _dispatchLock, so that a late event
+    // of an old controller changes no device once the next connection is bound. It is not cleared at the disconnect, which
+    // must not wait for a handler; until the next bind, the old controller's statistics are still the device's last ones.
+    private ZWaveController? _boundController;
+
     // Runs under _dispatchLock. Keeps the device of each node that is still in the network, and disposes the devices of
     // nodes that left it or are hidden now.
     private void BindDevices(ZWaveController controller, ImmutableArray<byte> hiddenNodeIds)
     {
+        _boundController = controller;
         var existing = Devices;
         var devices = new Dictionary<int, ZWaveDevice>();
         foreach (var node in controller.Nodes.Values.OrderBy(node => node.Id))
@@ -74,6 +80,7 @@ public partial class ZWaveHub
         controller.NodeStatusChanged += OnNodeStatusChanged;
         controller.InterviewStageChanged += OnInterviewStageChanged;
         controller.InterviewOutcomeChanged += OnInterviewOutcomeChanged;
+        controller.LinkStatisticsChanged += OnLinkStatisticsChanged;
     }
 
     private void Unsubscribe(ZWaveController controller)
@@ -84,6 +91,7 @@ public partial class ZWaveHub
         controller.NodeStatusChanged -= OnNodeStatusChanged;
         controller.InterviewStageChanged -= OnInterviewStageChanged;
         controller.InterviewOutcomeChanged -= OnInterviewOutcomeChanged;
+        controller.LinkStatisticsChanged -= OnLinkStatisticsChanged;
     }
 
     // The handlers run on the SDK's dispatch loop, one at a time; they never wait for an SDK request or a save. An added
@@ -129,6 +137,19 @@ public partial class ZWaveHub
             if (Devices.TryGetValue(eventArgs.Node.Id, out var device))
             {
                 device.Complete(eventArgs.Node);
+            }
+        }
+    }
+
+    private void OnLinkStatisticsChanged(object? sender, ZWaveLinkStatisticsChangedEventArgs eventArgs)
+    {
+        lock (_dispatchLock)
+        {
+            if (ReferenceEquals(sender, _boundController) &&
+                eventArgs.Node.LinkStatistics is { } statistics &&
+                Devices.TryGetValue(eventArgs.Node.Id, out var device))
+            {
+                device.ApplyLinkStatistics(statistics);
             }
         }
     }

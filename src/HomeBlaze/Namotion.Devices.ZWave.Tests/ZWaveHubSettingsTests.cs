@@ -104,6 +104,49 @@ public class ZWaveHubSettingsTests
         Assert.False(options.SetWakeUpDestination);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenTheOptionsAreCreated_ThenReadLinkDiagnosticsIsTakenOver(bool readLinkDiagnostics)
+    {
+        // Arrange
+        var hub = TestDevices.CreateHub();
+        hub.PortName = "/dev/ttyACM0";
+        hub.ReadLinkDiagnostics = readLinkDiagnostics;
+
+        // Act
+        var options = ZWaveHubSettings.From(hub).CreateOptions(appliesConfigurations: true, nodeCache: null, TimeProvider.System);
+
+        // Assert
+        Assert.Equal(readLinkDiagnostics, options.ReadLinkDiagnostics);
+    }
+
+    [Fact]
+    public void WhenAHubIsCreated_ThenItReadsLinkDiagnostics()
+    {
+        // Act
+        var hub = TestDevices.CreateHub();
+
+        // Assert
+        Assert.True(hub.ReadLinkDiagnostics);
+    }
+
+    [Fact]
+    public void WhenReadLinkDiagnosticsChanges_ThenTheSettingsAreNotEqual()
+    {
+        // Arrange
+        var hub = TestDevices.CreateHub();
+        hub.PortName = "/dev/ttyACM0";
+        var before = ZWaveHubSettings.From(hub);
+
+        // Act
+        hub.ReadLinkDiagnostics = false;
+        var after = ZWaveHubSettings.From(hub);
+
+        // Assert
+        Assert.NotEqual(before, after);
+    }
+
     [Fact]
     public void WhenOnlyANameChanges_ThenTheSettingsStayEqualAndHidingADeviceChangesThem()
     {
