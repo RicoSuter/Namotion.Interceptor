@@ -29,6 +29,12 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
     // Whether the current connection had a route; until then the route of the previous connection is kept.
     private bool _hasRoute;
 
+    // The route and neighbor instances of the current connection whose writes completed. Set only after the writes, so that
+    // an observer that throws makes the next statistics with the same instance write them again.
+    private bool _isRouteApplied;
+    private ZWaveRoute? _appliedRoute;
+    private ImmutableArray<byte>? _appliedNeighbors;
+
     internal ZWaveLinkDiagnostics(ZWaveHub hub)
     {
         _hub = hub;
@@ -149,6 +155,9 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
         _receiveErrorBase += _last.ReceiveErrorCount;
         _last = default;
         _hasRoute = false;
+        _isRouteApplied = false;
+        _appliedRoute = null;
+        _appliedNeighbors = null;
         Apply(statistics);
     }
 
@@ -156,7 +165,6 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
     internal void Apply(ZWaveLinkStatistics statistics)
     {
         // Taken before the properties are written, so that an observer that throws leaves the totals consistent.
-        var previous = _last;
         _last = statistics;
         TransmitCount = _transmitBase + statistics.TransmitCount;
         TransmitFailureCount = _transmitFailureBase + statistics.TransmitFailureCount;
@@ -169,22 +177,29 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
         // Until a new connection knows a value, the previous one is kept, so that a reconnect does not blank the route or
         // write a null row to its history; a route read that times out or is not supported leaves it unknown. Within a
         // connection, only the route goes back to null, when a read finds none after it had one. The library replaces the
-        // route and the neighbors only when they change, so the same instance needs no comparison; after Bind, the content
-        // is compared.
+        // route and the neighbors only when they change, so an instance already written needs no comparison; after Bind,
+        // the content is compared.
         if (statistics.SignalStrength is { } signalStrength)
         {
             Rssi = signalStrength;
         }
 
         _hasRoute |= statistics.Route is not null;
-        if (_hasRoute && !ReferenceEquals(statistics.Route, previous.Route))
+        if (_hasRoute && (!_isRouteApplied || !ReferenceEquals(statistics.Route, _appliedRoute)))
         {
             ApplyRoute(statistics.Route);
+            _appliedRoute = statistics.Route;
+            _isRouteApplied = true;
         }
 
-        if (statistics.Neighbors is { } neighbors && neighbors != previous.Neighbors && !ContentEquals(NeighborNodeIds, neighbors))
+        if (statistics.Neighbors is { } neighbors && neighbors != _appliedNeighbors)
         {
-            NeighborNodeIds = ToNodeIds(neighbors);
+            if (!ContentEquals(NeighborNodeIds, neighbors))
+            {
+                NeighborNodeIds = ToNodeIds(neighbors);
+            }
+
+            _appliedNeighbors = neighbors;
         }
 
         if (statistics.LastReadTime is { } readTime)

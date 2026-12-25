@@ -444,6 +444,40 @@ public class ZWaveLinkDiagnosticsTests
         Assert.Same(neighbors, link.NeighborNodeIds);
     }
 
+    [Fact]
+    public void WhenAnObserverThrowsWhileTheRouteIsWritten_ThenTheNextStatisticsWithTheSameRouteWriteItAgain()
+    {
+        // Arrange
+        var link = CreateLink();
+        var observer = new WriteObserver(property => ReferenceEquals(property.Subject, link) && property.Name == nameof(ZWaveLinkDiagnostics.RepeaterNodeIds));
+        var context = InterceptorSubjectContext.Create();
+        context.WithService(() => observer, _ => false);
+        ((IInterceptorSubject)link).Context.AddFallbackContext(context);
+        var shouldThrow = true;
+        observer.Written = () =>
+        {
+            if (shouldThrow)
+            {
+                shouldThrow = false;
+                throw new InvalidOperationException("The observer failed.");
+            }
+        };
+        var route = new ZWaveRoute(ZWaveRouteKind.LastWorking, [3], ZWaveRouteSpeed.Speed40K) { FailedHop = (3, 7) };
+        link.Bind(CreateStatistics());
+        var exception = Record.Exception(() => link.Apply(CreateStatistics(route: route)));
+        var speedAfterFailure = link.RouteSpeed;
+
+        // Act
+        link.Apply(CreateStatistics(transmitCount: 1, route: route));
+
+        // Assert
+        Assert.IsType<InvalidOperationException>(exception);
+        Assert.Null(speedAfterFailure);
+        Assert.Equal([3], Assert.IsType<int[]>(link.RepeaterNodeIds));
+        Assert.Equal("40 kbit/s", link.RouteSpeed);
+        Assert.Equal("between node 3 and node 7", link.FailedHop);
+    }
+
     [Theory]
     [InlineData((sbyte)-71, -71, "-71 dBm")]
     [InlineData((sbyte)126, null, "Receiver saturated")]
