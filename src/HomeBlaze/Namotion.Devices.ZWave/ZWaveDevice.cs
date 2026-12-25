@@ -17,9 +17,9 @@ namespace Namotion.Devices.ZWave;
 /// <summary>
 /// A node of a Z-Wave network, with one child subject per capability. Its readings keep their last value across a
 /// reconnect of the stick and are read again by the refresh of the current values; <see cref="IsConnected"/> is false
-/// while the stick is disconnected and for a dead or unknown node. A device the hub removed, as its node was hidden or
-/// left the network or as the stick now belongs to another network, is never used again: it is not connected, and its
-/// requests and those of its components fail.
+/// while the stick is disconnected, for a dead or unknown node and for a sleeping node that was never heard from. A device
+/// the hub removed, as its node was hidden or left the network or as the stick now belongs to another network, is never
+/// used again: it is not connected, and its requests and those of its components fail.
 /// </summary>
 [InterceptorSubject]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "A device root aggregates its function subjects and the capability interfaces it implements; splitting it would only spread the same dependencies across files.")]
@@ -50,6 +50,8 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         InterviewOutcome = null;
         IsLifelineMissing = null;
         IsBeingSetUp = false;
+        IsKnown = false;
+        HasCommunicated = false;
         ProtocolInfo = null;
         ManufacturerId = null;
         ProductType = null;
@@ -106,13 +108,40 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     [Category("Network")]
     public partial bool? IsLifelineMissing { get; internal set; }
 
-    /// <summary>Gets what the user must do for the setup of a device that was just added, or null.</summary>
+    /// <summary>
+    /// Gets what the user must do so that the device can be interviewed, or null: it fell asleep during its setup, or, while
+    /// the stick is connected, it was never interviewed and is asleep or does not answer.
+    /// </summary>
     [Derived]
     [State(Position = 414)]
     [Category("Network")]
-    public string? InterviewMessage => IsBeingSetUp && InterviewOutcome == ZWaveInterviewOutcome.WaitingForNode && Status == ZWaveNodeStatus.Asleep
-        ? $"Device {NodeId} fell asleep during setup. Wake it, usually by pressing its button."
-        : null;
+    public string? InterviewMessage
+    {
+        get
+        {
+            if (InterviewOutcome != ZWaveInterviewOutcome.WaitingForNode)
+            {
+                return null;
+            }
+
+            if (IsBeingSetUp && Status == ZWaveNodeStatus.Asleep)
+            {
+                return $"Device {NodeId} fell asleep during setup. Wake it, usually by pressing its button.";
+            }
+
+            if (IsKnown || !IsHubConnected)
+            {
+                return null;
+            }
+
+            return Status switch
+            {
+                ZWaveNodeStatus.Asleep => "HomeBlaze does not know this device yet, because it is asleep. Wake it, usually by pressing its button. Otherwise it is read the next time it wakes up by itself.",
+                ZWaveNodeStatus.Dead => "This device does not answer. Check that it has power and is in range.",
+                _ => null
+            };
+        }
+    }
 
     /// <summary>Gets the device database's description of the product, or null when the database does not know it.</summary>
     public partial ZWaveDeviceDescription? DeviceDescription { get; internal set; }
@@ -123,6 +152,18 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
 
     /// <summary>Gets or sets whether the device was added while the hub was connected and its first interview is not complete.</summary>
     internal partial bool IsBeingSetUp { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether an interview of the node completed or its identity was in the saved interview data. The
+    /// <see cref="InterviewStage"/> does not say so, as a reinterview lowers it.
+    /// </summary>
+    internal partial bool IsKnown { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the node was ever heard from, now or according to the saved interview data. A node that can sleep
+    /// is assumed to be asleep at the connect, so its <see cref="Status"/> does not say so.
+    /// </summary>
+    internal partial bool HasCommunicated { get; set; }
 
     internal partial ZWaveProtocolInfo? ProtocolInfo { get; set; }
 
@@ -187,7 +228,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
 
     /// <inheritdoc />
     [Derived]
-    public bool IsConnected => IsHubConnected && Status is ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake or ZWaveNodeStatus.Asleep;
+    public bool IsConnected => IsHubConnected && (Status is ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake || (Status == ZWaveNodeStatus.Asleep && HasCommunicated));
 
     /// <inheritdoc />
     [Derived]
@@ -208,7 +249,13 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
                 return "Error";
             }
 
-            return IsConnected ? "Success" : null;
+            if (IsConnected)
+            {
+                return "Success";
+            }
+
+            // Without a color, a device that is not connected shows as an error, which a sleeping one is not.
+            return IsHubConnected && Status == ZWaveNodeStatus.Asleep ? "Default" : null;
         }
     }
 
@@ -398,6 +445,11 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// <summary>Refreshes the status, stage and outcome, on every event of the node.</summary>
     internal void RefreshState(ZWaveNode node)
     {
+        if (node.Status is ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake || node.InterviewStage > ZWaveInterviewStage.ProtocolInfo)
+        {
+            _hub.TryRun(() => HasCommunicated = true);
+        }
+
         // They change at each connect, so that an observer that always throws would otherwise end one attempt per change.
         _hub.TryRun(() => Status = node.Status);
         _hub.TryRun(() => InterviewStage = node.InterviewStage);
@@ -417,6 +469,8 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     // routing, read-back and the title keep working on the facts of the last complete interview.
     private void Update(ZWaveNode node)
     {
+        // Before the state, so that a known device never shows that it is not known.
+        IsKnown = node.InterviewStage == ZWaveInterviewStage.Complete || node.ManufacturerId is not null;
         RefreshState(node);
         ProtocolInfo = node.ProtocolInfo;
         ManufacturerId = node.ManufacturerId;

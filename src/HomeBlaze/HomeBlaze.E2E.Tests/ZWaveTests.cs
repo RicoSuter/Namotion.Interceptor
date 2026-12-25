@@ -73,6 +73,32 @@ public partial class ZWaveTests
         await Assertions.Expect(portError).ToHaveCountAsync(0);
     }
 
+    /// <summary>The server runs on this machine, so it lists the same ports as the test; CI runners usually have none.</summary>
+    [Fact]
+    public async Task WhenAZWaveHubIsCreated_ThenThePortsFoundOrTheWayToGetOneIsShown()
+    {
+        // Arrange
+        var hasPorts = ZWaveSerialPorts.GetPortNames().Length > 0;
+        var page = await _fixture.CreatePageAsync();
+
+        // Act
+        await SubjectSetupDialogTests.OpenDialogAsync(_fixture, page);
+        await SubjectSetupDialogTests.PickTypeAsync(page, "zwavehub");
+        var dialog = SubjectSetupDialogTests.Dialog(page);
+        await Assertions.Expect(dialog.Locator("[data-testid='zwave-connection-port-name']")).ToBeVisibleAsync(new() { Timeout = Timeout });
+
+        // Assert
+        await Assertions.Expect(dialog.GetByText("stays the same when the stick is replugged")).ToHaveCountAsync(hasPorts ? 1 : 0, new() { Timeout = Timeout });
+        var hint = dialog.Locator(".mud-alert").Filter(new() { HasText = "No serial port found." });
+        await Assertions.Expect(hint).ToHaveCountAsync(hasPorts ? 0 : 1);
+        if (!hasPorts)
+        {
+            var link = hint.GetByRole(AriaRole.Link, new() { Name = "Installation" });
+            await Assertions.Expect(link).ToHaveAttributeAsync("href", "/pages/Docs/administration/installation.md#hardware-and-discovery");
+            await Assertions.Expect(link).ToHaveAttributeAsync("target", "_blank");
+        }
+    }
+
     [Fact]
     public async Task WhenAHubAndAnAliveDeviceAreOnAPageWithoutAConnection_ThenBothAreDisconnectedAndOnlyTheAlarmIsInTheErrorColor()
     {
@@ -101,6 +127,35 @@ public partial class ZWaveTests
             var tamper = GetFigureValue(deviceWidget, "Tamper");
             await Assertions.Expect(tamper).ToHaveTextAsync("Detected");
             await Assertions.Expect(tamper).ToHaveClassAsync(ErrorColor());
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, hub);
+        }
+    }
+
+    [Fact]
+    public async Task WhenASleepingDeviceWasNeverHeardFrom_ThenItsWidgetShowsItAsleepAndSaysToWakeIt()
+    {
+        // Arrange
+        var (name, hub) = await _fixture.AddSubjectToRootAsync<ZWaveHub>();
+        try
+        {
+            hub.Devices = new Dictionary<int, ZWaveDevice>
+            {
+                [30] = new(hub, 30) { Status = ZWaveNodeStatus.Asleep, InterviewStage = ZWaveInterviewStage.ProtocolInfo, InterviewOutcome = ZWaveInterviewOutcome.WaitingForNode }
+            };
+            hub.IsConnected = true;
+            await _fixture.WriteDemoPageAsync(ScratchPage, $"---\ntitle: Scratch\n---\n\n:: HomeBlaze.Components.Widget Path=\"/{name}/Devices[30]\"\n::\n");
+            var page = await _fixture.CreatePageAsync();
+
+            // Act
+            await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/{ScratchPage}");
+
+            // Assert
+            var widget = page.Locator("[data-testid='zwave-device-widget']");
+            await Assertions.Expect(widget.Locator(".mud-alert")).ToHaveTextAsync(hub.Devices[30].InterviewMessage!, new() { Timeout = Timeout });
+            await Assertions.Expect(widget.Locator(".mud-chip")).ToHaveTextAsync("Asleep");
         }
         finally
         {

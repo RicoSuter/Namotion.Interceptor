@@ -6,7 +6,7 @@ public class ZWaveSerialPortsTests
     public void WhenPortsAreListed_ThenStablePathsComeFirstAndLegacySerialPortsAreLeftOut()
     {
         // Arrange
-        string[] byId = ["/dev/serial/by-id/usb-10c4_ea60-if00", "/dev/serial/by-id/usb-0658_0200-if00"];
+        (string, string?)[] byId = [("/dev/serial/by-id/usb-10c4_ea60-if00", "/dev/ttyUSB1"), ("/dev/serial/by-id/usb-0658_0200-if00", "/dev/ttyACM1")];
         string[] portNames = ["/dev/ttyS0", "/dev/ttyACM0", "/dev/ttyUSB0", "/dev/ttyACM0"];
 
         // Act
@@ -14,6 +14,46 @@ public class ZWaveSerialPortsTests
 
         // Assert
         Assert.Equal(new[] { "/dev/serial/by-id/usb-0658_0200-if00", "/dev/serial/by-id/usb-10c4_ea60-if00", "/dev/ttyACM0", "/dev/ttyUSB0" }, ports);
+    }
+
+    [Fact]
+    public void WhenAStablePathLeadsToAPort_ThenThePortIsLeftOutAndEveryStablePathIsKept()
+    {
+        // Arrange
+        (string, string?)[] byId =
+        [
+            ("/dev/serial/by-id/usb-0658_0200-if00", "/dev/ttyACM0"),
+            ("/dev/serial/by-id/usb-0658_0200-if01", "/dev/ttyACM0")
+        ];
+
+        // Act
+        var ports = ZWaveSerialPorts.Order(byId, ["/dev/ttyACM0", "/dev/ttyACM1"]);
+
+        // Assert
+        Assert.Equal(new[] { "/dev/serial/by-id/usb-0658_0200-if00", "/dev/serial/by-id/usb-0658_0200-if01", "/dev/ttyACM1" }, ports);
+    }
+
+    [Fact]
+    public void WhenAStablePathCannotBeResolved_ThenItAndEveryPortAreListed()
+    {
+        // Act
+        var ports = ZWaveSerialPorts.Order([("/dev/serial/by-id/usb-0658_0200-if00", null)], ["/dev/ttyACM0"]);
+
+        // Assert
+        Assert.Equal(new[] { "/dev/serial/by-id/usb-0658_0200-if00", "/dev/ttyACM0" }, ports);
+    }
+
+    [Fact]
+    public void WhenALinkDoesNotExist_ThenItHasNoTarget()
+    {
+        // Arrange
+        var link = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+
+        // Act
+        var target = ZWaveSerialPorts.FindTarget(link);
+
+        // Assert
+        Assert.Null(target);
     }
 
     [Fact]
