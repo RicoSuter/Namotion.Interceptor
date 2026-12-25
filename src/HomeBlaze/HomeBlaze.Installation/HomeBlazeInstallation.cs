@@ -40,8 +40,8 @@ public partial class HomeBlazeInstallation : BackgroundService,
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
     private readonly Lock _developerModeLock = new();
+    // Null outside a container, where no restart policy starts HomeBlaze again.
     private readonly Action? _stopApplication;
-    private readonly bool _isRunningInContainer;
 
     [Configuration]
     public partial string Name { get; set; }
@@ -253,8 +253,7 @@ public partial class HomeBlazeInstallation : BackgroundService,
             TimeProvider.System,
             logger,
             requestTimeout: null,
-            applicationLifetime.StopApplication,
-            ContainerDetection.IsContainer())
+            ContainerDetection.IsContainer() ? applicationLifetime.StopApplication : null)
     {
     }
 
@@ -268,11 +267,9 @@ public partial class HomeBlazeInstallation : BackgroundService,
         TimeProvider timeProvider,
         ILogger logger,
         TimeSpan? requestTimeout = null,
-        Action? stopApplication = null,
-        bool isRunningInContainer = false)
+        Action? stopApplication = null)
     {
         _stopApplication = stopApplication;
-        _isRunningInContainer = isRunningInContainer;
         _developerModeService = developerModeService;
         _clientCircuitService = clientCircuitService;
         _timeProvider = timeProvider;
@@ -343,7 +340,7 @@ public partial class HomeBlazeInstallation : BackgroundService,
     /// </summary>
     [Derived]
     [PropertyAttribute(nameof(ShutDown), KnownAttributes.IsEnabled)]
-    public bool ShutDown_IsEnabled => _isRunningInContainer;
+    public bool ShutDown_IsEnabled => _stopApplication != null;
 
     /// <summary>
     /// Stops HomeBlaze gracefully, which exits with code 0.
@@ -352,12 +349,12 @@ public partial class HomeBlazeInstallation : BackgroundService,
         Description = "Stops HomeBlaze gracefully. A container with restart: always or unless-stopped starts it again.")]
     public void ShutDown()
     {
-        if (!_isRunningInContainer)
+        if (_stopApplication == null)
         {
             throw new InvalidOperationException("HomeBlaze can only be shut down from the UI in a container, where the restart policy starts it again.");
         }
 
-        _stopApplication?.Invoke();
+        _stopApplication();
     }
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)

@@ -188,7 +188,7 @@ The host and the E2E tests reference the sample plugins as projects only to buil
 
 ### Installing and Updating a Plugin
 
-Plugins support unload and reload but not hot-reload. HomeBlaze restarts to pick up plugin changes. Relative feed and cache paths in `Plugins.json` resolve against the application folder, not the data folder, so in a container use absolute paths below `/data`, which the volume keeps across restarts. This `Plugins.json` loads plugins from a local feed folder and caches them next to it:
+Plugins support unload and reload but not hot-reload. HomeBlaze restarts to pick up plugin changes. Relative feed and cache paths in `Plugins.json` resolve against the application folder, not the data folder, so in a container use absolute paths below `/data`, which the volume keeps across restarts. This `Plugins.json` loads plugins from a local feed folder and caches them in a subfolder of it:
 
 ```json
 {
@@ -205,17 +205,17 @@ Plugins support unload and reload but not hot-reload. HomeBlaze restarts to pick
 }
 ```
 
-A cache folder must not be a feed folder or contain one, and a folder inside or beside a feed is fine.
+The cache folder holds only the plugin cache, because `Clear cache` deletes all of its subfolders. It must not be a filesystem root, a feed folder or a folder that contains one; a folder inside or beside a feed is fine.
 
 To pack a plugin, run `dotnet pack -p:IsPackable=true` and let it build. Do not add `--no-build` after a normal `dotnet build`, because the package then loses the static files (see [Static Files](#static-files)). Copy the resulting `.nupkg` into the feed folder `data/Plugins`.
 
 To update a plugin to a new version:
 
 1. Copy the new package into `data/Plugins` and set its version in `Plugins.json`.
-2. Run `Clear cache` on the plugin manager, which deletes the cache folder at the next start, so the new package is not shadowed by a cached copy of the old one.
+2. Run `Clear cache` on the plugin manager, which deletes the unpacked packages at the next start, so a cached copy of the old package does not shadow the new one.
 3. Run `Shut down` on the Installation subject, or restart the application another way.
 
-`Shut down` is only available in a container and exits with code 0, so the restart policy and `stop_grace_period` of the container matter, see [Restart policy and plugins](../../administration/installation.md#restart-policy-and-plugins).
+`Shut down` is only available in a container; see [Restart policy and plugins](../../administration/installation.md#restart-policy-and-plugins) for the restart policy it needs.
 
 ### Host-Shared Package Discovery
 
