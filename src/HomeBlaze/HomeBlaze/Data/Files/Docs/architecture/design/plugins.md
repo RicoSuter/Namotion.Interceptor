@@ -186,9 +186,36 @@ The Razor SDK packs the files of `wwwroot`, the scoped style bundle and the `.ra
 
 The host and the E2E tests reference the sample plugins as projects only to build their packages. The static web assets SDK would still add the plugins' files to the host's own manifest, and the host would then serve them without the plugin endpoint, so `HomeBlaze.csproj` removes them in its `ExcludeSamplePluginStaticWebAssets` target. The E2E test project needs no such target, because it has no static web assets pipeline.
 
-### Plugin Updates
+### Installing and Updating a Plugin
 
-Plugins support unload and reload but not hot-reload. In practice, HomeBlaze restarts to pick up plugin changes. The update cycle is: unload the plugin group, update the version in `Plugins.json`, reload via `LoadPluginsAsync`.
+Plugins support unload and reload but not hot-reload. HomeBlaze restarts to pick up plugin changes. Relative feed and cache paths in `Plugins.json` resolve against the application folder, not the data folder, so in a container use absolute paths below `/data`, which the volume keeps across restarts. This `Plugins.json` loads plugins from a local feed folder and caches them next to it:
+
+```json
+{
+  "$type": "HomeBlaze.Plugins.PluginManager",
+  "feeds": [
+    { "name": "local", "url": "/data/Plugins" }
+  ],
+  "hostIdentifier": "HomeBlaze",
+  "hostPackages": [],
+  "cacheDirectory": "/data/Plugins/.cache",
+  "plugins": [
+    { "packageName": "MyCompany.SamplePlugin1.HomeBlaze", "version": "1.0.0" }
+  ]
+}
+```
+
+A cache folder must not be a feed folder or contain one, and a folder inside or beside a feed is fine.
+
+To pack a plugin, run `dotnet pack -p:IsPackable=true` and let it build. Do not add `--no-build` after a normal `dotnet build`, because the package then loses the static files (see [Static Files](#static-files)). Copy the resulting `.nupkg` into the feed folder `data/Plugins`.
+
+To update a plugin to a new version:
+
+1. Copy the new package into `data/Plugins` and set its version in `Plugins.json`.
+2. Run `Clear cache` on the plugin manager, which deletes the cache folder at the next start, so the new package is not shadowed by a cached copy of the old one.
+3. Run `Shut down` on the Installation subject, or restart the application another way.
+
+`Shut down` is only available in a container. It stops HomeBlaze gracefully and exits with code 0, so the restart policy of the container must restart a clean exit: `restart: always` or `restart: unless-stopped`. `restart: on-failure` does not restart it, and HomeBlaze then stays stopped. A plugin with a long stopping step needs a longer `stop_grace_period` in the compose file, because Docker kills the container after 10 seconds by default while the host allows 30 seconds for the shutdown.
 
 ### Host-Shared Package Discovery
 

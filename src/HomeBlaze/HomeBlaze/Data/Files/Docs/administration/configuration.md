@@ -184,7 +184,7 @@ Override example:
 }
 ```
 
-Relative feed URLs and the cache directory inside `Plugins.json` resolve against the application directory, not the data folder.
+Relative feed URLs and the cache directory inside `Plugins.json` resolve against the application directory, not the data folder. In a container the application folder is not kept, so use absolute paths below `/data`, for example the feed `/data/Plugins` and the cache directory `/data/Plugins/.cache`. See [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin) for an example and the update flow.
 
 For plugin loading details (build-time vs. runtime, dependency resolution), see [Plugin System Design](../architecture/design/plugins.md).
 

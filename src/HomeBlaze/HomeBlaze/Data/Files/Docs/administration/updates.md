@@ -77,3 +77,7 @@ If `Install update` stays disabled, check that:
 - `data/.updater-heartbeat` is recent.
 - `Check for updates` found an update.
 - No install is in progress.
+
+## Update plugins
+
+A plugin update needs a restart. Copy the new package into the local feed folder (`data/Plugins`), set its version in `Plugins.json`, run `Clear cache` on the plugin manager so the cache does not shadow the new package, then run `Shut down` on the Installation subject. `Shut down` is only available in a container and exits with code 0, so the container needs `restart: always` or `restart: unless-stopped`; `restart: on-failure` does not start HomeBlaze again. Set `stop_grace_period` in the compose file when a plugin needs longer than the 10 seconds Docker allows by default to stop. See [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin).
