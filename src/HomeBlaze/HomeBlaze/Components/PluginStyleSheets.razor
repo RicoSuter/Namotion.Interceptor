@@ -1,0 +1,26 @@
+@using HomeBlaze.Plugins.StaticAssets
+@implements IDisposable
+@inject PluginStaticAssets PluginStaticAssets
+
+@* Plugins load after startup and can be added at run time, so the links follow the registered plugins instead of
+   being fixed when the page loads. *@
+<HeadContent>
+    @foreach (var styleSheet in PluginStaticAssets.StyleSheets)
+    {
+        <link @key="styleSheet" rel="stylesheet" href="@styleSheet"/>
+    }
+</HeadContent>
+
+@code {
+    protected override void OnInitialized()
+    {
+        PluginStaticAssets.Changed += OnChanged;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        PluginStaticAssets.Changed -= OnChanged;
+    }
+}

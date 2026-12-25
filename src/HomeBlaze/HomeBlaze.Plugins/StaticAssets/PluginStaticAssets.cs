@@ -24,6 +24,12 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
     public ImmutableArray<string> StyleSheets => _state.StyleSheets;
 
     /// <summary>
+    /// Occurs after a package was registered or removed, on the thread that changed the registration, when the new
+    /// <see cref="StyleSheets"/> and directories are already visible.
+    /// </summary>
+    public event Action? Changed;
+
+    /// <summary>
     /// Registers the package of a plugin. Static files of its isolated dependencies are not served.
     /// </summary>
     /// <returns>A handle that removes the registration when disposed.</returns>
@@ -74,6 +80,7 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
                 state.StyleSheets.AddRange(styleSheets));
         }
 
+        Changed?.Invoke();
         return new Registration(this, packageName, styleSheets);
     }
 
@@ -94,6 +101,8 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
                 state.Directories.Remove(packageName),
                 state.StyleSheets.RemoveAll(styleSheets.Contains));
         }
+
+        Changed?.Invoke();
     }
 
     private sealed record State(ImmutableDictionary<string, string> Directories, ImmutableArray<string> StyleSheets)

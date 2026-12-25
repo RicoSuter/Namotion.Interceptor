@@ -5,6 +5,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="HomeBlaze.Plugins.Tests" />
+    <InternalsVisibleTo Include="HomeBlaze.E2E.Tests" />
   </ItemGroup>
 
   <ItemGroup>
