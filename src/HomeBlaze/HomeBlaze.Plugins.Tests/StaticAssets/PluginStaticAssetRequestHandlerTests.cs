@@ -21,6 +21,9 @@ public class PluginStaticAssetRequestHandlerTests : IDisposable
         File.WriteAllText(Path.Combine(assetsDirectory, "a.js"), ScriptContent);
         File.WriteAllText(Path.Combine(assetsDirectory, ".x", "b.js"), ScriptContent);
         File.WriteAllText(Path.Combine(assetsDirectory, ".secret"), "secret");
+        Directory.CreateDirectory(Path.Combine(assetsDirectory, "a"));
+        File.WriteAllText(Path.Combine(assetsDirectory, "a", ".hidden"), "secret");
+        File.WriteAllText(Path.Combine(assetsDirectory, "plugin.json"), "{}");
         File.WriteAllText(Path.Combine(_packageDirectory, "plugin.json"), "{}");
 
         _registration = _staticAssets.Add(PackageName, _packageDirectory);
@@ -122,6 +125,8 @@ public class PluginStaticAssetRequestHandlerTests : IDisposable
     [InlineData("/etc/passwd")]
     [InlineData(".x/b.js")]
     [InlineData(".secret")]
+    [InlineData("a/.hidden")]
+    [InlineData("a/../plugin.json")]
     [InlineData("")]
     [InlineData(null)]
     [InlineData("missing.js")]
