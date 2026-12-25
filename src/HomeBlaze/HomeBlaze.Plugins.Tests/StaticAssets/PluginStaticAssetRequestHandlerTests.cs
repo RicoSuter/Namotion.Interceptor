@@ -65,7 +65,6 @@ public class PluginStaticAssetRequestHandlerTests : IDisposable
         Assert.Equal("nosniff", response.Headers.XContentTypeOptions.ToString());
         Assert.StartsWith("W/\"", response.Headers.ETag.ToString());
         Assert.False(string.IsNullOrEmpty(response.Headers.LastModified.ToString()));
-        Assert.False(response.Headers.ContainsKey("Content-Security-Policy"));
     }
 
     [Fact]

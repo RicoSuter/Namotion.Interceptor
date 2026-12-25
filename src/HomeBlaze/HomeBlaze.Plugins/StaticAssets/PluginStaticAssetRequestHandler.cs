@@ -77,14 +77,8 @@ internal static class PluginStaticAssetRequestHandler
             return null;
         }
 
-        var root = Path.GetFullPath(directory);
-        if (!Path.EndsInDirectorySeparator(root))
-        {
-            root += Path.DirectorySeparatorChar;
-        }
-
-        var fullPath = Path.GetFullPath(Path.Combine(root, path));
-        return fullPath.StartsWith(root, PathComparison) ? new FileInfo(fullPath) : null;
+        var fullPath = Path.GetFullPath(Path.Combine(directory, path));
+        return fullPath.StartsWith(directory, PathComparison) ? new FileInfo(fullPath) : null;
     }
 
     /// <summary>Gets a <c>text/*</c> content type with <c>charset=utf-8</c> when it names no charset, and any other type as given.</summary>

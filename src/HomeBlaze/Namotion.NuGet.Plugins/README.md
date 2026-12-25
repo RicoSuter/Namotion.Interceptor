@@ -71,23 +71,9 @@ foreach (var type in loader.GetTypes<ISensorDevice>())
 
 ### Package files
 
-`NuGetPlugin.PackageDirectory` is the folder the plugin package was unpacked to (null when it is not available), and `NuGetPluginDependency.PackageDirectory` that of a private dependency (null for a host dependency). Use it to read files the package ships beside its assemblies, such as the static web assets of a Razor class library:
+`NuGetPlugin.PackageDirectory` is the folder the plugin package was unpacked to (null when it is not available), and `NuGetPluginDependency.PackageDirectory` that of a private dependency (null for a host dependency). Use it to read files the package ships beside its assemblies; for example, the static web assets of a Razor class library are in its `staticwebassets` subfolder.
 
-```csharp
-foreach (var plugin in result.LoadedPlugins)
-{
-    if (plugin.PackageDirectory is { } packageDirectory)
-    {
-        var staticWebAssets = Path.Combine(packageDirectory, "staticwebassets");
-        if (Directory.Exists(staticWebAssets))
-        {
-            // Serve or register the files of the plugin.
-        }
-    }
-}
-```
-
-The folder belongs to the loader, so do not change its files. Without a `CacheDirectory`, the loader deletes it when the loader is disposed.
+Do not change the files of this folder while a loader uses it. Without a `CacheDirectory`, the loader deletes the folder when the loader is disposed.
 
 ## Configuration
 
@@ -449,7 +435,7 @@ The check reads the metadata of every assembly of a plugin and loads all its typ
 
 ## Limitations
 
-- **No native library support** -- the unpacker reads only `lib/<tfm>/`, so the `runtimes/<rid>/` folder inside NuGet packages is ignored and its assets are not loaded; plugins with native dependencies (e.g., `libgit2sharp`) will not work.
+- **No native library support**: the unpacker reads only `lib/<tfm>/`, so the `runtimes/<rid>/` folder inside NuGet packages is ignored and its assets are not loaded; plugins with native dependencies (e.g., `libgit2sharp`) will not work.
 - **No hot-reload** -- changing a plugin requires unloading and reloading; there is no in-place update mechanism.
 - **No deps.json for AOT or single-file** -- AOT-compiled and single-file published applications do not generate `deps.json`. Use `HostDependencyResolver.FromAssemblies()` instead.
 - **No plugin-to-plugin direct dependencies** -- plugins cannot reference types from other plugins. Use `IsHostPackage` to share contracts via host-loaded packages, or use assembly attributes / plugin.json for automatic discovery.
