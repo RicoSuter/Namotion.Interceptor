@@ -144,6 +144,8 @@ internal static class LinkDiagnosticsFrames
             return payload[0] == 0;
         }
 
+        // Some 700 series firmware before SDK 7.19.1 shifts this bitmask by one bit, so a stick may refuse the Set it seems
+        // to list; the refusal is logged and costs at most the 1 s response timeout.
         supported = payload.Length == 2
             ? (payload[1] & SetupSetTransmitReport) != 0
             : payload.Length > 2 && (payload[2] & (1 << (SetupSetTransmitReport - 1))) != 0;

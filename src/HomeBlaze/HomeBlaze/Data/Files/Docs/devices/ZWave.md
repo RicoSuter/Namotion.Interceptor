@@ -231,7 +231,7 @@ The device widget shows the route, the failed transmissions as "failed of all at
 
 **The counts** are totals since HomeBlaze started, only while link diagnostics are read. They are kept when the stick reconnects, but not saved, so they start at 0 after a restart. A missed acknowledgment of a sleeping device that was asleep is not counted. The history records the four failure counts (transmit failures, command failures, response timeouts and receive errors) and the route; the other values are not recorded.
 
-**The signal strength** is known only on sticks that list the Serial API function SerialApiSetup and send transmit reports, typically 700 and 800 series sticks. A 500 series stick such as the Aeotec Z-Stick Gen5 shows routes, neighbors and counts, but no signal strength, and its route is the last working route that the stick stored, not the route of each transmission. If a stick lists a function that it does not support, that value stays empty and the log says so once.
+**The signal strength** is known only on sticks that list the Serial API function SerialApiSetup and send transmit reports, typically 700 and 800 series sticks. It is the strength of the acknowledgment as the stick received it, so for a device reached through relays it is the signal from the last relay, not from the device. A 500 series stick such as the Aeotec Z-Stick Gen5 shows routes, neighbors and counts, but no signal strength, and its route is the last working route that the stick stored, not the route of each transmission. If a stick lists a function that it does not support, that value stays empty and the log says so once.
 
 ### Removed Devices
 
@@ -345,8 +345,7 @@ These features are not supported yet and may follow later:
 - **Replacing a failed device** with a new one that takes over its node ID. Add the new device on its own instead. It gets its own node ID, so set its name again and update what points to the old device, such as pages and automations.
 - **Rebuilding routes** (healing the network), for example after devices were moved. The hub sends its commands with automatic routing, so the stick tries other routes when it cannot reach a device on the known one.
 - **S0 and S2 encryption**, see [Supported Devices](#supported-devices).
-- **The route shown is the stored route on 500 series sticks.** It is the last working route that the stick stored, not the route of each transmission.
-- **No signal strength** on sticks without transmit reports, such as the Aeotec Z-Stick Gen5.
+- **No signal strength and only the stored route** on sticks without transmit reports, such as the Aeotec Z-Stick Gen5, see [Link Diagnostics](#link-diagnostics).
 - **Link values can be stale** between reads, as there is no timer, see [Link Diagnostics](#link-diagnostics).
 - **The counts of link diagnostics start at 0** when HomeBlaze restarts.
 - **Values of other command classes are read only.** Setting them needs typed support.

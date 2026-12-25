@@ -494,9 +494,9 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         IsLifelineMissing = isControllerInLifeline is { } isInLifeline ? !isInLifeline : null;
     }
 
-    // The statistics are null exactly when the connection does not read link diagnostics. They change at each connect, so
-    // that an observer that always throws would otherwise end one attempt per change. The previous node's snapshot stays
-    // readable after its controller was disposed.
+    // The statistics are null exactly when the connection does not read link diagnostics. Each step runs in its own TryRun,
+    // so that an observer that throws cannot stop the bind. The previous node's snapshot stays readable after its
+    // controller was disposed.
     private void BindLink(ZWaveNode node)
     {
         if (node.LinkStatistics is { } current)

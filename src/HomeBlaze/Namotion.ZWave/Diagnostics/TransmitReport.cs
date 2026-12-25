@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace Namotion.ZWave.Diagnostics;
 
 /// <summary>
-/// The transmit report of a SendData callback: how the transmission travelled. Holds no heap objects; the repeaters
+/// The transmit report of a SendData callback: how the transmission traveled. Holds no heap objects; the repeaters
 /// are fixed fields, and <see cref="ToRoute"/> allocates only when the route changed.
 /// </summary>
 internal readonly struct TransmitReport
