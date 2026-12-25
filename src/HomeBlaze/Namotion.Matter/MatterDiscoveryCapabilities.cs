@@ -1,4 +1,4 @@
-namespace Namotion.Matter.Commissioning;
+namespace Namotion.Matter;
 
 /// <summary>How a device can be found for commissioning.</summary>
 [Flags]

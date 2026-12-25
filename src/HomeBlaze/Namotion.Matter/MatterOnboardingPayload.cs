@@ -1,4 +1,4 @@
-namespace Namotion.Matter.Commissioning;
+namespace Namotion.Matter;
 
 /// <summary>A decoded QR code payload or manual pairing code.</summary>
 /// <param name="SetupPinCode">The setup PIN code.</param>

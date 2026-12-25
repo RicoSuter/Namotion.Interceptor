@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Net.WebSockets;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using Namotion.Matter.Commissioning;
 using Namotion.Matter.Values;
 
 namespace Namotion.Matter.Server.Protocol;

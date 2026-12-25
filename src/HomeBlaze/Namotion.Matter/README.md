@@ -21,6 +21,9 @@ The server must speak API schema version 14 or newer, which is matterjs-server 1
 ## Connecting
 
 ```csharp
+using Namotion.Matter.Events;
+using Namotion.Matter.Server;
+
 await using var controller = await MatterServerController.ConnectAsync(new Uri("unix:///srv/matter/matter.sock"));
 
 var nodes = await controller.StartListeningAsync();
@@ -33,7 +36,7 @@ await foreach (var controllerEvent in controller.Events.ReadAllAsync(cancellatio
 }
 ```
 
-`IMatterController`, the paths, `MatterNode`, `MatterServerInfo` and `MatterException` live in `Namotion.Matter`; the events in `Namotion.Matter.Events`; `MatterValue` and the payload types in `Namotion.Matter.Values`; the onboarding payload and commissioning failure reasons in `Namotion.Matter.Commissioning`; and `MatterServerController`, `MatterServerOptions` and `MatterSocketUrl` in `Namotion.Matter.Server`. `ConnectAsync` takes `ws://host:5580/ws`, `wss://...` or `unix:///path/to/socket` with the socket's absolute path, optional `MatterServerOptions` and an optional logger; its XML documentation lists the exceptions it throws. A `unix` URL that is not `unix:///absolute/path` throws `ArgumentException`, and so does any `unix` URL on Windows, where matterjs-server does not run: connect with `ws://host:5580/ws` there. `MatterSocketUrl.TryGetPath` reads the socket path of a URL.
+`IMatterController`, `AttributePath`, `CommandPath`, `EventPath`, `MatterNode`, `MatterServerInfo`, `MatterException`, `MatterErrorCode`, `MatterCommissioningFailureReason`, `MatterOnboardingPayload` and `MatterDiscoveryCapabilities` live in `Namotion.Matter`; `MatterControllerEvent`, its six event records and `MatterEventTimestampType` in `Namotion.Matter.Events`; `MatterValue`, `MatterValueKind`, `IMatterPayload`, `IMatterValueWriter` and `MatterPayload` in `Namotion.Matter.Values`; and `MatterServerController`, `MatterServerOptions` and `MatterSocketUrl` in `Namotion.Matter.Server`. `ConnectAsync` takes `ws://host:5580/ws`, `wss://...` or `unix:///path/to/socket` with the socket's absolute path, optional `MatterServerOptions` and an optional logger; its XML documentation lists the exceptions it throws. A `unix` URL that is not `unix:///absolute/path` throws `ArgumentException`, and so does any `unix` URL on Windows, where matterjs-server does not run: connect with `ws://host:5580/ws` there. `MatterSocketUrl.TryGetPath` reads the socket path of a URL.
 
 | Option | Default | Meaning |
 |---|---|---|

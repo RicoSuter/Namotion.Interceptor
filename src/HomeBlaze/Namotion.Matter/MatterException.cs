@@ -1,4 +1,3 @@
-using Namotion.Matter.Commissioning;
 
 namespace Namotion.Matter;
 

@@ -3,7 +3,6 @@ using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor.Testing;
-using Namotion.Matter.Commissioning;
 using Namotion.Matter.Server;
 using Namotion.Matter.Testing;
 using Namotion.Matter.Values;

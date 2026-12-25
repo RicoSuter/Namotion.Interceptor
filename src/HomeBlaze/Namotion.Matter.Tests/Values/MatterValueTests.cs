@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Namotion.Matter.Values;
 
-namespace Namotion.Matter.Tests;
+namespace Namotion.Matter.Tests.Values;
 
 public class MatterValueTests
 {
