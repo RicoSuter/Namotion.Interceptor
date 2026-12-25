@@ -312,6 +312,31 @@ public class ZWaveLinkDiagnosticsTests
     }
 
     [Fact]
+    public async Task WhenTheStickReportsMeasuredAndSpecialSignalValues_ThenTheLinkShowsThemAndTheRouteOfTheReport()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(3), SimulatedNodes.BinarySwitch(20)) { TransmitReport = CreateReport(0xB9) };
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var component = await WaitForSwitchAsync(hub, 20, 0);
+        await WaitForSwitchAsync(hub, 3, 0);
+        await WaitForConnectReadsAsync(hub);
+        var link = hub.Devices[20].Link!;
+
+        // Act
+        var measured = await TurnOnAsync(simulator, hub, component, link, 0xB9);
+        var saturated = await TurnOnAsync(simulator, hub, component, link, 126);
+        var noSignal = await TurnOnAsync(simulator, hub, component, link, 125);
+
+        // Assert
+        Assert.Equal((-71, "-71 dBm"), measured);
+        Assert.Equal((null, "Receiver saturated"), saturated);
+        Assert.Equal((null, "No signal detected"), noSignal);
+        Assert.Equal([3], Assert.IsType<int[]>(link.RepeaterNodeIds));
+        Assert.Equal($"via {hub.Devices[3].Title}", link.Route);
+    }
+
+    [Fact]
     public void WhenBoundToANewConnection_ThenTheTotalsAddTheLastCountsOfThePreviousOne()
     {
         // Arrange
@@ -667,6 +692,36 @@ public class ZWaveLinkDiagnosticsTests
         ImmutableArray<byte>? neighbors = null,
         DateTimeOffset? lastReadTime = null) =>
         new(transmitCount, failureCount, 0, 0, 0, 0, null, signalStrength, route, neighbors, lastReadTime);
+
+    // Turns the switch on with a callback that reports the given acknowledgment signal strength, waits until the link took
+    // the node's counts, and returns the link's signal strength.
+    private static async Task<(int? SignalStrength, string? SignalStrengthText)> TurnOnAsync(
+        SimulatedController simulator, ZWaveHub hub, ZWaveSwitch component, ZWaveLinkDiagnostics link, byte ackRssi)
+    {
+        var transmitCountBefore = link.TransmitCount;
+        simulator.TransmitReport = CreateReport(ackRssi);
+        await component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        var node = hub.Controller!.Nodes[20];
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => link.TransmitCount > transmitCountBefore && link.TransmitCount == node.LinkStatistics!.Value.TransmitCount,
+            () => $"{link.TransmitCount} {node.LinkStatistics!.Value.TransmitCount}");
+        return (link.SignalStrength, link.SignalStrengthText);
+    }
+
+    // A transmit report of a route through repeater 3 at 100 kbit/s with the given acknowledgment signal strength.
+    private static byte[] CreateReport(byte ackRssi) =>
+    [
+        0x00, 0x03, // Transmit ticks: 30 ms.
+        0x01, // Repeater count.
+        ackRssi,
+        0xBC, 0x7F, 0x7F, 0x7F, // Repeater RSSI: -68 dBm, then not available.
+        0x00, // ACK channel.
+        0x00, // TX channel.
+        0x03, // Routing scheme: last working route.
+        0x03, 0x00, 0x00, 0x00, // Repeaters.
+        0x03, // Route speed: 100 kbit/s.
+        0x01 // Routing attempts.
+    ];
 
     private static int CountRouteReads(SimulatedController simulator) =>
         simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.GetPriorityRoute);
