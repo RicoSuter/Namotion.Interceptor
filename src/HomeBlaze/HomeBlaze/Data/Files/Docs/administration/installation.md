@@ -47,6 +47,10 @@ To keep `Files/Docs` as it is, set the seed directory to an empty string in the 
 
 While the setting is empty, a new data folder is not filled with the starting set either.
 
+### Restart policy and plugins
+
+The compose file sets `restart: unless-stopped`, which `Shut down` on the Installation subject relies on: it exits with code 0 and the policy starts HomeBlaze again, which loads updated plugins. `restart: always` works too; `restart: on-failure` does not restart a clean exit. Add `stop_grace_period` to the `homeblaze` service when a plugin needs longer than the 10 seconds Docker allows by default to stop. A local plugin feed in a container is `/data/Plugins`, because relative paths in `Plugins.json` resolve against the application folder; see [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin).
+
 ### Optional services
 
 | Profile | Service | Address |
