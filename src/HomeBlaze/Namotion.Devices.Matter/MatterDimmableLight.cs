@@ -15,6 +15,7 @@ public partial class MatterDimmableLight : MatterOnOffLight, IBrightnessState, I
     {
     }
 
+    /// <summary>Gets the brightness from CurrentLevel, also while the light is off, when it is the level the light turns on at.</summary>
     [Derived]
     public decimal? Brightness => GetCluster<LevelControlCluster>(LevelControl.Id)?.CurrentLevel is { } level ? MatterConversions.ToBrightness(level) : null;
 

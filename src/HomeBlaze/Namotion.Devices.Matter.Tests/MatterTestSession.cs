@@ -34,7 +34,10 @@ internal sealed class MatterTestSession : IAsyncDisposable
 
     public static Task<MatterTestSession> StartAsync(params JsonObject[] nodes) => StartAsync(NullLogger<MatterController>.Instance, nodes);
 
-    public static async Task<MatterTestSession> StartAsync(ILogger<MatterController> logger, params JsonObject[] nodes)
+    public static Task<MatterTestSession> StartAsync(ILogger<MatterController> logger, params JsonObject[] nodes)
+        => StartAsync(logger, TimeProvider.System, nodes);
+
+    public static async Task<MatterTestSession> StartAsync(ILogger<MatterController> logger, TimeProvider timeProvider, params JsonObject[] nodes)
     {
         var server = await FakeMatterServer.StartAsync();
         server.Handler = request => request["command"]!.GetValue<string>() == "start_listening"
@@ -42,6 +45,7 @@ internal sealed class MatterTestSession : IAsyncDisposable
             : null;
 
         var controller = new MatterController(logger) { ServerUrl = server.Url.ToString() };
+        controller.Applier.TimeProvider = timeProvider;
         ((IInterceptorSubject)controller).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
         await controller.StartAsync(CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Status == HomeBlaze.Abstractions.ServiceStatus.Running, () => controller.StatusMessage);

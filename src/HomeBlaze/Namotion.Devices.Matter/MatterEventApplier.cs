@@ -16,6 +16,12 @@ namespace Namotion.Devices.Matter;
 /// </summary>
 internal sealed class MatterEventApplier(MatterController controller, ILogger logger)
 {
+    // Replaced for each connection, by the event consumer only.
+    private MatterNodeRefresher? _refresher;
+
+    /// <summary>Gets or sets the clock of event times and refresh retries; tests replace it before the controller starts.</summary>
+    public TimeProvider TimeProvider { get; set; } = TimeProvider.System;
+
     /// <summary>
     /// Connects, applies the node snapshot and then the buffered events in arrival order, until the connection ends
     /// with the error that closed it or the token is canceled.
@@ -24,6 +30,7 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
     {
         await using var connection = await ConnectAsync(serverUrl, cancellationToken);
         var nodes = await connection.StartListeningAsync(cancellationToken);
+        _refresher = new MatterNodeRefresher(controller, TimeProvider, logger, cancellationToken);
         try
         {
             controller.SetConnected(connection);
@@ -177,6 +184,7 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         // While unavailable, readings stay null; the snapshot that marks the device available again carries them.
         if (!isAvailable && !MatterNodeReconciler.IsIdentityCluster(update.Path.Cluster))
         {
+            RefreshIfReachable(node, device);
             return;
         }
 
@@ -189,16 +197,42 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
 
     private void ApplyReachable(MatterNode node, MatterDevice device, bool isReachable)
     {
-        if (!isReachable)
+        if (isReachable)
+        {
+            RefreshIfReachable(node, device);
+        }
+        else
         {
             MatterNodeReconciler.Disconnect(device);
         }
-        else if (!device.IsConnected && node.IsConnected)
+    }
+
+    /// <summary>
+    /// Refreshes the node of a bridged device that is unavailable although it and its bridge are reachable: the server
+    /// does not resend unchanged attributes of a device that is reachable again. A report of the device while it waits,
+    /// such as after a failed refresh, requests it again. The node arrives as an update in the event channel, so this
+    /// call does not wait for it.
+    /// </summary>
+    private void RefreshIfReachable(MatterNode node, MatterDevice? device)
+    {
+        if (device is { IsConnected: false } && node.IsConnected && IsReachable(device))
         {
-            // The server does not resend unchanged attributes of a bridged device that is reachable again. The node
-            // arrives as an update in the event channel, so this call does not wait for it.
-            _ = RefreshAsync(node.NodeId);
+            _refresher?.Request(node.NodeId);
         }
+    }
+
+    /// <summary>Gets whether no Bridged Device Basic Information of the device or its ancestors reports it unreachable.</summary>
+    private static bool IsReachable(MatterDevice device)
+    {
+        for (var current = device; current is not null; current = current.ParentDevice)
+        {
+            if (current.OwnBridgedInformation?.Reachable == false)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void ApplyNodeEvent(MatterNodeEventReceivedEvent nodeEvent)
@@ -210,22 +244,10 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
             return;
         }
 
-        var timestamp = GetTimestamp(nodeEvent, TimeProvider.System.GetUtcNow());
+        var timestamp = GetTimestamp(nodeEvent, TimeProvider.GetUtcNow());
         if (cluster.ApplyEvent(nodeEvent, timestamp, logger) is { } matterEvent)
         {
             node.FindDevice(nodeEvent.Path.Endpoint)?.OnEvent(matterEvent, logger);
-        }
-    }
-
-    private async Task RefreshAsync(ulong nodeId)
-    {
-        try
-        {
-            await controller.RequestAsync(connection => connection.RefreshNodeAsync(nodeId)).ConfigureAwait(false);
-        }
-        catch (Exception exception)
-        {
-            logger.LogWarning(exception, "Refreshing Matter node {NodeId} failed.", nodeId);
         }
     }
 }

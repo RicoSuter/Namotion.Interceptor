@@ -97,6 +97,7 @@ jobs:
               - 'src/Namotion.Interceptor.Modbus*/**'
               - 'src/HomeBlaze/Namotion.Devices.Luxtronik*/**'
               - 'src/HomeBlaze/Namotion.Devices.SunSpec*/**'
+            # Everything Namotion.Matter.Tests and Namotion.Devices.Matter.Tests build from.
             matter:
               - *shared
               - *build-files
@@ -104,6 +105,7 @@ jobs:
               - 'src/HomeBlaze/Namotion.Matter*/**'
               - 'src/HomeBlaze/Namotion.Devices.Matter*/**'
               - 'src/HomeBlaze/HomeBlaze.Abstractions/**'
+              - 'src/.editorconfig'
 
   test:
     timeout-minutes: 20

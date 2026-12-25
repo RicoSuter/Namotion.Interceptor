@@ -85,12 +85,14 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
 
     private IdentifyCluster? IdentifyCluster => GetCluster<IdentifyCluster>(Namotion.Matter.Clusters.Identify.Id);
 
-    private BridgedDeviceBasicInformationCluster? OwnBridgedInformation => GetCluster<BridgedDeviceBasicInformationCluster>(BridgedDeviceBasicInformation.Id);
+    /// <summary>Gets the Bridged Device Basic Information of this device's own endpoint, or null.</summary>
+    internal BridgedDeviceBasicInformationCluster? OwnBridgedInformation => GetCluster<BridgedDeviceBasicInformationCluster>(BridgedDeviceBasicInformation.Id);
 
     /// <summary>Gets the identity of a bridged device: of this device, else of its nearest ancestor that has one, else null.</summary>
     private BridgedDeviceBasicInformationCluster? BridgedInformation => OwnBridgedInformation ?? _parent?.BridgedInformation;
 
     /// <summary>Makes the device show itself, for example by blinking, for 15 seconds.</summary>
+    /// <exception cref="InvalidOperationException">The device is not connected.</exception>
     /// <exception cref="NotSupportedException">The endpoint has no Identify cluster.</exception>
     [Operation(Title = "Identify")]
     public Task IdentifyAsync(CancellationToken cancellationToken)
@@ -162,11 +164,22 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
         where T : MatterCluster
         => Clusters.GetValueOrDefault(clusterId) as T;
 
-    /// <summary>Gets a raw cluster of the endpoint.</summary>
+    /// <summary>
+    /// Gets a raw cluster of the endpoint for an operation, checking first that the device is connected: while it is not,
+    /// its feature maps and ranges are null, which would read as a missing capability.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The device is not connected.</exception>
     /// <exception cref="NotSupportedException">The endpoint does not have the cluster.</exception>
     private protected T RequireCluster<T>(uint clusterId)
         where T : MatterCluster
-        => GetCluster<T>(clusterId) ?? throw new NotSupportedException($"The device has no {typeof(T).Name[..^"Cluster".Length]} cluster.");
+    {
+        if (!IsConnected)
+        {
+            throw new InvalidOperationException("The device is not connected.");
+        }
+
+        return GetCluster<T>(clusterId) ?? throw new NotSupportedException($"The device has no {typeof(T).Name[..^"Cluster".Length]} cluster.");
+    }
 
     /// <summary>Handles a Matter event of one of the device's clusters, after the cluster published it; an observer that throws is logged.</summary>
     internal virtual void OnEvent(MatterEvent matterEvent, ILogger logger)

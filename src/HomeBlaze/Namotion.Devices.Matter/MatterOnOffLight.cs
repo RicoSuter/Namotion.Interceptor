@@ -8,7 +8,8 @@ namespace Namotion.Devices.Matter;
 
 /// <summary>
 /// An On/Off Light (0x0100), and the base of the lights that can do more. A capability whose cluster the light lacks
-/// reads null, and its method throws <see cref="NotSupportedException"/>.
+/// reads null, and its method throws <see cref="NotSupportedException"/>; while the light is not connected, every
+/// method throws <see cref="InvalidOperationException"/>.
 /// </summary>
 [InterceptorSubject]
 public partial class MatterOnOffLight : MatterDevice, ILightbulb

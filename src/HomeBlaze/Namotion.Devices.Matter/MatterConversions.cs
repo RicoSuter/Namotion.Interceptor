@@ -39,11 +39,16 @@ internal static class MatterConversions
     /// <summary>Converts a CurrentLevel of the Level Control cluster, from 1 to 254, to a brightness from 0 to 1.</summary>
     public static decimal ToBrightness(byte level) => Math.Min(level, MaximumLevel) / (decimal)MaximumLevel;
 
-    /// <summary>Converts a brightness from 0 to 1 to a level, clamped to the light's MinLevel and MaxLevel.</summary>
+    /// <summary>
+    /// Converts a brightness from 0 to 1 to a level from 1 to 254, clamped to the light's MinLevel and MaxLevel. A
+    /// MaxLevel of 0 counts as 1 and a MinLevel of 0 as 1, as level 0 is off; a MinLevel above MaxLevel gives MaxLevel.
+    /// </summary>
     public static byte ToLevel(decimal brightness, byte? minLevel, byte? maxLevel)
     {
         var level = (int)Math.Round(Math.Clamp(brightness, 0m, 1m) * MaximumLevel, MidpointRounding.AwayFromZero);
-        return (byte)Math.Clamp(level, minLevel ?? 1, maxLevel ?? MaximumLevel);
+        var maximum = Math.Clamp(maxLevel ?? MaximumLevel, (byte)1, MaximumLevel);
+        var minimum = Math.Clamp(minLevel ?? 1, (byte)1, maximum);
+        return (byte)Math.Clamp(level, minimum, maximum);
     }
 
     /// <summary>
@@ -155,10 +160,10 @@ internal static class MatterConversions
     public static double FromSaturation(byte saturation) => saturation / (double)MaximumLevel;
 
     /// <summary>Converts a hue in degrees, from 0 to 360, to a hue of the Color Control cluster, from 0 to 254.</summary>
-    public static int ToHue(double hueDegrees) => (int)Math.Round(Math.Clamp(hueDegrees, 0, 360) * MaximumLevel / 360);
+    public static int ToHue(double hueDegrees) => (int)Math.Round(Math.Clamp(hueDegrees, 0, 360) * MaximumLevel / 360, MidpointRounding.AwayFromZero);
 
     /// <summary>Converts a saturation from 0 to 1 to a saturation of the Color Control cluster, from 0 to 254.</summary>
-    public static int ToSaturation(double saturation) => (int)Math.Round(Math.Clamp(saturation, 0, 1) * MaximumLevel);
+    public static int ToSaturation(double saturation) => (int)Math.Round(Math.Clamp(saturation, 0, 1) * MaximumLevel, MidpointRounding.AwayFromZero);
 
     /// <summary>Converts a CurrentX or CurrentY value to a chromaticity from 0 to 1.</summary>
     public static double FromChromaticity(ushort value) => value / 65536.0;

@@ -244,6 +244,9 @@ public partial class MatterController : BackgroundService,
     private IMatterController GetConnection()
         => _connection ?? throw new InvalidOperationException("The Matter controller is not connected. " + (StatusMessage ?? "It is connecting."));
 
+    /// <summary>Gets the applier of the server's events.</summary>
+    internal MatterEventApplier Applier => _applier;
+
     /// <summary>Publishes the connection once its snapshot is about to be applied.</summary>
     internal void SetConnected(IMatterController connection)
     {

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -122,6 +123,76 @@ public class MatterAvailabilityTests
         await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(IsRefreshFailure));
         var entry = Assert.Single(logger.Entries, IsRefreshFailure);
         Assert.Equal("The connection to the Matter server was closed.", entry.Exception?.Message);
+    }
+
+    [Fact]
+    public async Task WhenRefreshFails_ThenItIsRetriedUntilTheDeviceIsAvailable()
+    {
+        // Arrange
+        var bridge = CreateBridge();
+        var timeProvider = new FakeTimeProvider();
+        await using var session = await MatterTestSession.StartAsync(new RecordingLogger<MatterController>(), timeProvider, bridge.Build());
+        var light = session.Controller.Nodes[9].Devices[2];
+        var refreshes = 0;
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "get_node" ? Refresh() : null;
+        await session.SendAndWaitAsync("attribute_updated", new JsonArray(9, "2/57/17", false));
+
+        // Act
+        await session.Server.SendEventAsync("attribute_updated", new JsonArray(9, "2/57/17", true));
+
+        // Assert: the retry waits on the fake clock, which is advanced until it ran
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+        {
+            timeProvider.Advance(TimeSpan.FromSeconds(1));
+            return light.IsConnected;
+        });
+        Assert.True(IsOn(light));
+        Assert.Equal(2, Volatile.Read(ref refreshes));
+
+        JsonNode Refresh() => Interlocked.Increment(ref refreshes) == 1
+            ? throw new FakeMatterServerErrorException(new JsonObject { ["error_code"] = 0, ["details"] = "busy" })
+            : bridge.Build();
+    }
+
+    [Fact]
+    public async Task WhenDevicesBecomeReachableWhileARefreshRuns_ThenOneMoreRefreshFollowsIt()
+    {
+        // Arrange
+        var bridge = CreateBridge();
+        await using var session = await MatterTestSession.StartAsync(bridge.Build());
+        var node = session.Controller.Nodes[9];
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        await session.Server.SendEventAsync("attribute_updated", new JsonArray(9, "2/57/17", false));
+        await session.SendAndWaitAsync("attribute_updated", new JsonArray(9, "3/57/17", false));
+
+        // Act
+        await session.Server.SendEventAsync("attribute_updated", new JsonArray(9, "2/57/17", true));
+        var first = await session.Server.ReadRequestAsync("get_node");
+        await session.SendAndWaitAsync("attribute_updated", new JsonArray(9, "3/57/17", true));
+        await session.SendAndWaitAsync("attribute_updated", new JsonArray(9, "3/6/0", false));
+        var isSecondSentBeforeTheFirstAnswer = session.Server.Requests.Reader.TryPeek(out var pending) && pending["command"]!.GetValue<string>() == "get_node";
+        await session.Server.AnswerAsync(first, bridge.Build());
+        var second = await session.Server.ReadRequestAsync("get_node");
+        await session.Server.AnswerAsync(second, bridge.Build());
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Devices[2].IsConnected && node.Devices[3].IsConnected);
+        Assert.False(isSecondSentBeforeTheFirstAnswer);
+    }
+
+    [Fact]
+    public async Task WhenDeviceIsUnavailable_ThenItsOperationsSayItIsNotConnected()
+    {
+        // Arrange
+        var bridge = CreateBridge().Attribute(2, BridgedDeviceBasicInformation.Id, BridgedDeviceBasicInformation.Attributes.Reachable, false);
+        await using var session = await MatterTestSession.StartAsync(bridge.Build());
+        var light = (MatterOnOffLight)session.Controller.Nodes[9].Devices[2];
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => light.TurnOnAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal("The device is not connected.", exception.Message);
     }
 
     private static bool IsRefreshFailure((LogLevel Level, string Message, Exception? Exception) entry)
