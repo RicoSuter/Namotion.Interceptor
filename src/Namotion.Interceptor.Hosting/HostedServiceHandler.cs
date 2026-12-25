@@ -550,14 +550,17 @@ internal class HostedServiceHandler : IHostedLifecycleService, ILifecycleHandler
                 await (lifecycleService?.StartingAsync(token) ?? Task.CompletedTask);
                 await hostedService.StartAsync(token);
                 await (lifecycleService?.StartedAsync(token) ?? Task.CompletedTask);
+                EndRunningStart();
                 tcs?.TrySetResult();
             }
             catch (OperationCanceledException exception)
             {
+                EndRunningStart();
                 tcs?.TrySetCanceled(exception.CancellationToken);
             }
             catch (Exception ex)
             {
+                EndRunningStart();
                 if (tcs?.TrySetException(ex) != true)
                 {
                     _logger?.LogError(ex, "Failed to start attached hosted service {Service}.", hostedService.ToString());
@@ -565,15 +568,7 @@ internal class HostedServiceHandler : IHostedLifecycleService, ILifecycleHandler
             }
             finally
             {
-                if (startEnded is not null)
-                {
-                    lock (_hostedServices)
-                    {
-                        _runningStart = null;
-                    }
-
-                    startEnded.SetResult();
-                }
+                EndRunningStart();
 
                 if (cancellation is not null)
                 {
@@ -605,6 +600,22 @@ internal class HostedServiceHandler : IHostedLifecycleService, ILifecycleHandler
                                 releaseException, "Releasing a completion deferral threw and was ignored.");
                         }
                     }
+                }
+            }
+
+            // Ends the running start before the awaiting caller resumes, so a stop after an awaited attach never
+            // chains the service's StoppingAsync behind a start that the caller saw complete.
+            void EndRunningStart()
+            {
+                if (startEnded is not null)
+                {
+                    lock (_hostedServices)
+                    {
+                        _runningStart = null;
+                    }
+
+                    startEnded.SetResult();
+                    startEnded = null;
                 }
             }
         }));

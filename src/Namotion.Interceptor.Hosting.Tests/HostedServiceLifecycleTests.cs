@@ -319,6 +319,7 @@ public class HostedServiceLifecycleTests
         // Act
         var stopping = host.StopAsync(stop.Token);
         await detaching!.DetachCalled.Task.WaitAsync(TestTimeouts.Default);
+        await recorder.WaitForAsync("a:Stopping");
         await stop.CancelAsync();
         await stopping.WaitAsync(TestTimeouts.Default);
 
