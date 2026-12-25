@@ -18,25 +18,15 @@ internal static class PluginReferenceVerifier
     /// </summary>
     /// <param name="assembly">The assembly to verify; it must have been loaded from a file.</param>
     /// <returns>One distinct message per type or member that does not resolve, empty when everything resolves.</returns>
-    /// <exception cref="ArgumentException">The assembly has no file location.</exception>
     public static IReadOnlyList<string> Verify(Assembly assembly)
     {
-        ArgumentNullException.ThrowIfNull(assembly);
-
-        var location = assembly.Location;
-        if (string.IsNullOrEmpty(location))
-        {
-            throw new ArgumentException(
-                $"The assembly '{assembly.FullName}' has no file location; only assemblies loaded from a file can be verified.",
-                nameof(assembly));
-        }
-
         var messages = new List<string>();
+        var knownMessages = new HashSet<string>(StringComparer.Ordinal);
         void Add(string? message)
         {
             // Some loader messages end with a line break, which would split the joined failure reason.
             message = message?.Trim();
-            if (message is not null && !messages.Contains(message))
+            if (message is not null && knownMessages.Add(message))
             {
                 messages.Add(message);
             }
@@ -59,7 +49,7 @@ internal static class PluginReferenceVerifier
         }
 
         var module = assembly.ManifestModule;
-        using var stream = File.OpenRead(location);
+        using var stream = File.OpenRead(assembly.Location);
         using var peReader = new PEReader(stream);
         var metadataReader = peReader.GetMetadataReader();
 
@@ -103,7 +93,8 @@ internal static class PluginReferenceVerifier
         }
         catch (ArgumentException)
         {
-            // The reference needs a generic context to resolve, which the verifier does not have.
+            // The reference needs a generic context to resolve, which the verifier does not have. Other
+            // causes of an ArgumentException are skipped the same way, as no case of them is known.
             return null;
         }
     }

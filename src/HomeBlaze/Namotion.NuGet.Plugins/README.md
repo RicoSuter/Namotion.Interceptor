@@ -363,8 +363,8 @@ All failures are isolated to the affected plugin while other plugins continue lo
 - **Incompatible version ranges for shared host packages** -- reported in `NuGetPluginLoadResult.Failures`
 - **Package not found or download error** -- reported in `NuGetPluginLoadResult.Failures`
 - **Dependency resolution failure** -- reported in `NuGetPluginLoadResult.Failures`
-- **Load context or plugin creation error** -- reported in `NuGetPluginLoadResult.Failures`
-- **Assembly load error or unresolved references, when `VerifyReferences` is on** -- reported in `NuGetPluginLoadResult.Failures`, see [Reference Verification](#reference-verification); with the option off, an assembly that fails to load is logged and skipped
+- **Load context or plugin creation error**: reported in `NuGetPluginLoadResult.Failures`
+- **Assembly load error or unresolved references, when `VerifyReferences` is on**: reported in `NuGetPluginLoadResult.Failures`, see [Reference Verification](#reference-verification). With the option off, an assembly that fails to load is logged and skipped.
 
 ```csharp
 var result = await loader.LoadPluginsAsync(plugins, cancellationToken);
@@ -419,9 +419,11 @@ A plugin that fails the check is unloaded and reported in `NuGetPluginLoadResult
 
 The check finds what is missing, not what changed:
 
-- **Behavior changes** -- a member whose signature stays the same but whose behavior changed is not detected.
-- **Reflection** -- types and members a plugin reaches only by name at runtime, such as through `Type.GetType` or `GetMethod`, are not in its metadata and are not checked.
-- **References that need a generic context** -- a reference whose resolution depends on the type arguments of a generic type or method is skipped.
+- **Behavior changes**: a member whose signature stays the same but whose behavior changed is not detected.
+- **Reflection**: types and members a plugin reaches only by name at runtime, such as through `Type.GetType` or `GetMethod`, are not in its metadata and are not checked.
+- **References that need a generic context**: a reference whose resolution depends on the type arguments of a generic type or method is skipped.
+
+The check can also reject a plugin that would have worked. A private dependency that references an assembly it never needs at run time, such as an optional or platform-specific one, fails the plugin with a `FileNotFoundException` message for that assembly.
 
 The check reads the metadata of every assembly of a plugin and loads all its types, so it adds load time that grows with the plugin's size.
 

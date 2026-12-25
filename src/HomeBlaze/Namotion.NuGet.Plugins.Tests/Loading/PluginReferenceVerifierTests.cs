@@ -28,11 +28,8 @@ public class PluginReferenceVerifierTests : IClassFixture<ReferenceVerificationF
     [Fact]
     public void WhenAReferencedMethodIsMissing_ThenItIsReported()
     {
-        // Arrange
-        var hostPath = _fixture.HostVersion2Path;
-
-        // Act
-        var messages = _fixture.RunWithPlugin(hostPath, PluginReferenceVerifier.Verify);
+        // Arrange & Act
+        var messages = _fixture.HostVersion2Messages;
 
         // Assert
         Assert.Contains(messages, message => message.Contains("Removed"));
@@ -41,11 +38,8 @@ public class PluginReferenceVerifierTests : IClassFixture<ReferenceVerificationF
     [Fact]
     public void WhenAReferencedTypeIsMissing_ThenItIsReported()
     {
-        // Arrange
-        var hostPath = _fixture.HostVersion2Path;
-
-        // Act
-        var messages = _fixture.RunWithPlugin(hostPath, PluginReferenceVerifier.Verify);
+        // Arrange & Act
+        var messages = _fixture.HostVersion2Messages;
 
         // Assert
         Assert.Contains(messages, message => message.Contains("Gone"));
@@ -54,14 +48,21 @@ public class PluginReferenceVerifierTests : IClassFixture<ReferenceVerificationF
     [Fact]
     public void WhenAHostInterfaceGainedAMember_ThenTheImplementingTypeIsReported()
     {
-        // Arrange
-        var hostPath = _fixture.HostVersion2Path;
-
-        // Act
-        var messages = _fixture.RunWithPlugin(hostPath, PluginReferenceVerifier.Verify);
+        // Arrange & Act
+        var messages = _fixture.HostVersion2Messages;
 
         // Assert
         Assert.Contains(messages, message => message.Contains("Second") && message.Contains("ContractImplementation"));
+    }
+
+    [Fact]
+    public void WhenAReferenceNeedsAGenericContext_ThenItIsSkipped()
+    {
+        // Arrange & Act
+        var messages = _fixture.HostVersion2Messages;
+
+        // Assert
+        Assert.DoesNotContain(messages, message => message.Contains("Box") || message.Contains("List"));
     }
 
     [Fact]
