@@ -152,7 +152,7 @@ public static class SmokeCoAlarm
     {
         public required AlarmStateEnum AlarmSeverityLevel { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SmokeAlarmEvent Read(MatterValue value) => new()
         {
             AlarmSeverityLevel = (AlarmStateEnum)MatterFields.Required(value, 0, "alarmSeverityLevel").GetInt32(),
@@ -164,7 +164,7 @@ public static class SmokeCoAlarm
     {
         public required AlarmStateEnum AlarmSeverityLevel { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CoAlarmEvent Read(MatterValue value) => new()
         {
             AlarmSeverityLevel = (AlarmStateEnum)MatterFields.Required(value, 0, "alarmSeverityLevel").GetInt32(),
@@ -176,7 +176,7 @@ public static class SmokeCoAlarm
     {
         public required AlarmStateEnum AlarmSeverityLevel { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LowBatteryEvent Read(MatterValue value) => new()
         {
             AlarmSeverityLevel = (AlarmStateEnum)MatterFields.Required(value, 0, "alarmSeverityLevel").GetInt32(),
@@ -188,7 +188,7 @@ public static class SmokeCoAlarm
     {
         public required AlarmStateEnum AlarmSeverityLevel { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static InterconnectSmokeAlarmEvent Read(MatterValue value) => new()
         {
             AlarmSeverityLevel = (AlarmStateEnum)MatterFields.Required(value, 0, "alarmSeverityLevel").GetInt32(),
@@ -200,7 +200,7 @@ public static class SmokeCoAlarm
     {
         public required AlarmStateEnum AlarmSeverityLevel { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static InterconnectCoAlarmEvent Read(MatterValue value) => new()
         {
             AlarmSeverityLevel = (AlarmStateEnum)MatterFields.Required(value, 0, "alarmSeverityLevel").GetInt32(),

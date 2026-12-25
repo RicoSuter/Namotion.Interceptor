@@ -91,7 +91,7 @@ public static class JointFabricAdministrator
 
         public byte[]? Icaccsr { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static IcaccsrResponse Read(MatterValue value) => new()
         {
             StatusCode = (IcaccsrResponseStatusCodeEnum)MatterFields.Required(value, 0, "statusCode").GetInt32(),
@@ -118,7 +118,7 @@ public static class JointFabricAdministrator
     {
         public required IcacResponseStatusEnum StatusCode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static IcacResponse Read(MatterValue value) => new()
         {
             StatusCode = (IcacResponseStatusEnum)MatterFields.Required(value, 0, "statusCode").GetInt32(),
@@ -160,7 +160,7 @@ public static class JointFabricAdministrator
     {
         public required TransferAnchorResponseStatusEnum StatusCode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TransferAnchorResponse Read(MatterValue value) => new()
         {
             StatusCode = (TransferAnchorResponseStatusEnum)MatterFields.Required(value, 0, "statusCode").GetInt32(),

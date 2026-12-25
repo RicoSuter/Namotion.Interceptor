@@ -61,7 +61,7 @@ public static class TargetNavigator
 
         public required string Name { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TargetInfoStruct Read(MatterValue value) => new()
         {
             Identifier = MatterFields.Required(value, 0, "identifier").GetByte(),
@@ -107,7 +107,7 @@ public static class TargetNavigator
 
         public string? Data { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static NavigateTargetResponse Read(MatterValue value) => new()
         {
             Status = (StatusEnum)MatterFields.Required(value, 0, "status").GetInt32(),
@@ -124,7 +124,7 @@ public static class TargetNavigator
 
         public byte[]? Data { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TargetUpdatedEvent Read(MatterValue value) => new()
         {
             TargetList = MatterFields.Optional(value, 0, "targetList") is { IsNull: false } field0 ? field0.GetList(TargetInfoStruct.Read) : null,

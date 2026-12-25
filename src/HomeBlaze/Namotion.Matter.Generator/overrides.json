@@ -1,4 +1,17 @@
 {
+  // epoch-s and epoch-us attributes and fields that the specification defines as local wall-clock time instead of UTC.
+  // The model does not mark them; these are all whose description in matter.js's model resources says local time.
+  "localTimes": [
+    "DoorLock.GetHolidayScheduleResponse.LocalEndTime",
+    "DoorLock.GetHolidayScheduleResponse.LocalStartTime",
+    "DoorLock.GetYearDayScheduleResponse.LocalEndTime",
+    "DoorLock.GetYearDayScheduleResponse.LocalStartTime",
+    "DoorLock.SetHolidaySchedule.LocalEndTime",
+    "DoorLock.SetHolidaySchedule.LocalStartTime",
+    "DoorLock.SetYearDaySchedule.LocalEndTime",
+    "DoorLock.SetYearDaySchedule.LocalStartTime",
+    "TimeSynchronization.LocalTime"
+  ],
   // C# identifiers for names the naming rule cannot turn into a usable identifier. matter.js names four global structs
   // by their specification base type name; "currency" would collide with its field Currency.
   "identifiers": {

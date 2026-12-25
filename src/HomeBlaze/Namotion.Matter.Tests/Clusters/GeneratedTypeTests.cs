@@ -1,4 +1,5 @@
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Values;
 using static Namotion.Matter.Tests.MatterJson;
 
 namespace Namotion.Matter.Tests.Clusters;
@@ -170,5 +171,65 @@ public class GeneratedTypeTests
 
         // Assert
         Assert.Equal("""{"node":5,"endpoint":1,"cluster":6}""", json);
+    }
+
+    [Fact]
+    public void WhenWritingOptionalNullableField_ThenAbsentNullAndValueDiffer()
+    {
+        // Act: the default duration, open indefinitely, and open for 60 seconds
+        var absent = Write(new ValveConfigurationAndControl.OpenRequest());
+        var indefinitely = Write(new ValveConfigurationAndControl.OpenRequest { OpenDuration = null });
+        var duration = Write(new ValveConfigurationAndControl.OpenRequest { OpenDuration = 60u });
+
+        // Assert
+        Assert.Equal("{}", absent);
+        Assert.Equal("""{"openDuration":null}""", indefinitely);
+        Assert.Equal("""{"openDuration":60}""", duration);
+    }
+
+    [Fact]
+    public void WhenReadingOptionalNullableField_ThenAbsentAndNullDiffer()
+    {
+        // Act
+        var absent = DoorLock.SetCredentialResponse.Read(Parse("""{"status":0,"userIndex":1}"""));
+        var none = DoorLock.SetCredentialResponse.Read(Parse("""{"status":0,"userIndex":1,"nextCredentialIndex":null}"""));
+        var next = DoorLock.SetCredentialResponse.Read(Parse("""{"status":0,"userIndex":1,"nextCredentialIndex":3}"""));
+
+        // Assert
+        Assert.False(absent.NextCredentialIndex.IsPresent);
+        Assert.Equal(new Optional<ushort?>(null), none.NextCredentialIndex);
+        Assert.Equal(new Optional<ushort?>(3), next.NextCredentialIndex);
+    }
+
+    [Fact]
+    public void WhenMandatoryNullableFieldIsMissing_ThenItIsReadAsNull()
+    {
+        // Act
+        var response = DoorLock.SetCredentialResponse.Read(Parse("""{"status":0}"""));
+
+        // Assert
+        Assert.Null(response.UserIndex);
+    }
+
+    [Fact]
+    public void WhenFieldIsLocalTime_ThenWallClockSecondsAreWrittenAndReadWithoutTimeZone()
+    {
+        // Arrange
+        var request = new DoorLock.SetYearDayScheduleRequest
+        {
+            YearDayIndex = 1,
+            UserIndex = 2,
+            LocalStartTime = new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Unspecified),
+            LocalEndTime = new DateTime(2026, 11, 28, 13, 0, 0, DateTimeKind.Unspecified)
+        };
+
+        // Act
+        var json = Write(request);
+        var response = DoorLock.GetYearDayScheduleResponse.Read(Parse("""{"yearDayIndex":1,"userIndex":2,"status":0,"localStartTime":849182400,"localEndTime":849186000}"""));
+
+        // Assert
+        Assert.Equal("""{"yearDayIndex":1,"userIndex":2,"localStartTime":849182400,"localEndTime":849186000}""", json);
+        Assert.Equal(new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Unspecified), response.LocalStartTime);
+        Assert.Equal(DateTimeKind.Unspecified, response.LocalStartTime!.Value.Kind);
     }
 }

@@ -88,7 +88,7 @@ public static class WaterHeaterManagement
 
         public byte? TargetReheat { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static WaterHeaterBoostInfoStruct Read(MatterValue value) => new()
         {
             Duration = MatterFields.Required(value, 0, "duration").GetUInt32(),
@@ -162,7 +162,7 @@ public static class WaterHeaterManagement
     {
         public required WaterHeaterBoostInfoStruct BoostInfo { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static BoostStartedEvent Read(MatterValue value) => new()
         {
             BoostInfo = WaterHeaterBoostInfoStruct.Read(MatterFields.Required(value, 0, "boostInfo")),

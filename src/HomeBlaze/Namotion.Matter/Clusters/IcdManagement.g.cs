@@ -98,7 +98,7 @@ public static class IcdManagement
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MonitoringRegistrationStruct Read(MatterValue value) => new()
         {
             CheckInNodeId = MatterFields.Required(value, 1, "checkInNodeId").GetUInt64(),
@@ -197,7 +197,7 @@ public static class IcdManagement
     {
         public required uint IcdCounter { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RegisterClientResponse Read(MatterValue value) => new()
         {
             IcdCounter = MatterFields.Required(value, 0, "icdCounter").GetUInt32(),
@@ -244,7 +244,7 @@ public static class IcdManagement
     {
         public required uint PromisedActiveDuration { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static StayActiveResponse Read(MatterValue value) => new()
         {
             PromisedActiveDuration = MatterFields.Required(value, 0, "promisedActiveDuration").GetUInt32(),

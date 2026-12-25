@@ -110,7 +110,7 @@ public static class DishwasherAlarm
 
         public required AlarmBitmap Mask { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static NotifyEvent Read(MatterValue value) => new()
         {
             Active = (AlarmBitmap)MatterFields.Required(value, 0, "active").GetUInt64(),

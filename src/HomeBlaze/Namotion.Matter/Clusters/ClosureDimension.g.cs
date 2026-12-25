@@ -91,34 +91,48 @@ public static class ClosureDimension
 
     public sealed class DimensionStateStruct : IMatterPayload
     {
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public ushort? Position { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ushort?> Position { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public bool? Latch { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<bool?> Latch { get; init; }
 
         public Globals.ThreeLevelAutoEnum? Speed { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DimensionStateStruct Read(MatterValue value) => new()
         {
-            Position = MatterFields.Optional(value, 0, "position") is { IsNull: false } field0 ? field0.GetUInt16() : null,
-            Latch = MatterFields.Optional(value, 1, "latch") is { IsNull: false } field1 ? field1.GetBoolean() : null,
+            Position = value.TryGetField(0, "position", out var field0) ? new Optional<ushort?>(field0.IsNull ? null : field0.GetUInt16()) : default,
+            Latch = value.TryGetField(1, "latch", out var field1) ? new Optional<bool?>(field1.IsNull ? null : field1.GetBoolean()) : default,
             Speed = MatterFields.Optional(value, 2, "speed") is { IsNull: false } field2 ? (Globals.ThreeLevelAutoEnum)field2.GetInt32() : null,
         };
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
-            if (Position is { } field0)
+            if (Position.IsPresent)
             {
                 writer.WriteFieldName(0, "position");
-                writer.WriteUInt64(field0);
+                if (Position.Value is { } field0)
+                {
+                    writer.WriteUInt64(field0);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (Latch is { } field1)
+            if (Latch.IsPresent)
             {
                 writer.WriteFieldName(1, "latch");
-                writer.WriteBoolean(field1);
+                if (Latch.Value is { } field1)
+                {
+                    writer.WriteBoolean(field1);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (Speed is { } field2)
             {
@@ -166,7 +180,7 @@ public static class ClosureDimension
 
         public required ushort Max { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RangePercent100thsStruct Read(MatterValue value) => new()
         {
             Min = MatterFields.Required(value, 0, "min").GetUInt16(),
@@ -227,7 +241,7 @@ public static class ClosureDimension
 
         public required short Max { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static UnitRangeStruct Read(MatterValue value) => new()
         {
             Min = MatterFields.Required(value, 0, "min").GetInt16(),

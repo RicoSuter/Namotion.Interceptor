@@ -104,18 +104,25 @@ public static class ValveConfigurationAndControl
     /// <summary>The payload of the Open command.</summary>
     public sealed class OpenRequest : IMatterPayload
     {
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public uint? OpenDuration { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<uint?> OpenDuration { get; init; }
 
         public byte? TargetLevel { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
-            if (OpenDuration is { } field0)
+            if (OpenDuration.IsPresent)
             {
                 writer.WriteFieldName(0, "openDuration");
-                writer.WriteUInt64(field0);
+                if (OpenDuration.Value is { } field0)
+                {
+                    writer.WriteUInt64(field0);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (TargetLevel is { } field1)
             {
@@ -133,7 +140,7 @@ public static class ValveConfigurationAndControl
 
         public byte? ValveLevel { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ValveStateChangedEvent Read(MatterValue value) => new()
         {
             ValveState = (ValveStateEnum)MatterFields.Required(value, 0, "valveState").GetInt32(),
@@ -146,7 +153,7 @@ public static class ValveConfigurationAndControl
     {
         public required ValveFaultBitmap ValveFault { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ValveFaultEvent Read(MatterValue value) => new()
         {
             ValveFault = (ValveFaultBitmap)MatterFields.Required(value, 0, "valveFault").GetUInt64(),

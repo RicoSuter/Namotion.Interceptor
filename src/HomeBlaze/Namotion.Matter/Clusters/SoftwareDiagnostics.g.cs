@@ -69,7 +69,7 @@ public static class SoftwareDiagnostics
 
         public uint? StackSize { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ThreadMetricsStruct Read(MatterValue value) => new()
         {
             Id = MatterFields.Required(value, 0, "id").GetUInt64(),
@@ -117,7 +117,7 @@ public static class SoftwareDiagnostics
 
         public byte[]? FaultRecording { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SoftwareFaultEvent Read(MatterValue value) => new()
         {
             Id = MatterFields.Required(value, 0, "id").GetUInt64(),

@@ -57,7 +57,7 @@ public static class AudioOutput
 
         public required string Name { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OutputInfoStruct Read(MatterValue value) => new()
         {
             Index = MatterFields.Required(value, 0, "index").GetByte(),

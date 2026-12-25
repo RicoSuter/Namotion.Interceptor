@@ -121,7 +121,7 @@ public static class WiFiNetworkDiagnostics
     {
         public required ushort ReasonCode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DisconnectionEvent Read(MatterValue value) => new()
         {
             ReasonCode = MatterFields.Required(value, 0, "reasonCode").GetUInt16(),
@@ -135,7 +135,7 @@ public static class WiFiNetworkDiagnostics
 
         public required ushort Status { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AssociationFailureEvent Read(MatterValue value) => new()
         {
             AssociationFailureCause = (AssociationFailureCauseEnum)MatterFields.Required(value, 0, "associationFailureCause").GetInt32(),
@@ -148,7 +148,7 @@ public static class WiFiNetworkDiagnostics
     {
         public required ConnectionStatusEnum ConnectionStatus { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ConnectionStatusEvent Read(MatterValue value) => new()
         {
             ConnectionStatus = (ConnectionStatusEnum)MatterFields.Required(value, 0, "connectionStatus").GetInt32(),

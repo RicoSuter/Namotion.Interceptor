@@ -54,11 +54,17 @@ internal sealed class ClassPlanner
     // Plans are ordered base first, so a base's declarations are complete when a derived plan compares against them.
     private void DeclareTypes(ClassPlan plan)
     {
+        var duplicate = plan.Own.DataTypes.GroupBy(dataType => dataType.Name, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1);
+        if (duplicate is not null)
+        {
+            throw new InvalidDataException($"{plan.Name}: the datatype name '{duplicate.Key}' occurs more than once.");
+        }
+
         foreach (var dataType in plan.Own.DataTypes)
         {
             if (dataType is RawNumber number)
             {
-                plan.Typedefs[number.Name] = number.Type;
+                plan.Typedefs[number.Name] = number;
             }
             else if (IsNewDeclaration(plan, dataType))
             {

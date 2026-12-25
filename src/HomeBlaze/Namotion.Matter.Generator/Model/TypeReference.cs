@@ -71,7 +71,19 @@ public enum PrimitiveType
     EpochMicroseconds,
 
     /// <summary><c>DateTimeOffset</c> from milliseconds since the Unix epoch (<c>posix-ms</c>).</summary>
-    PosixMilliseconds
+    PosixMilliseconds,
+
+    /// <summary>
+    /// <c>DateTime</c> of kind <c>Unspecified</c> from seconds since 2000-01-01T00:00:00 of the node's wall clock: an
+    /// <c>epoch-s</c> field the specification defines as local time.
+    /// </summary>
+    LocalEpochSeconds,
+
+    /// <summary>
+    /// <c>DateTime</c> of kind <c>Unspecified</c> from microseconds since 2000-01-01T00:00:00 of the node's wall clock: an
+    /// <c>epoch-us</c> field the specification defines as local time.
+    /// </summary>
+    LocalEpochMicroseconds
 }
 
 /// <summary>

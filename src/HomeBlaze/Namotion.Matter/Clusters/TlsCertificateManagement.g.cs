@@ -92,7 +92,7 @@ public static class TlsCertificateManagement
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TlsCertStruct Read(MatterValue value) => new()
         {
             Caid = MatterFields.Required(value, 0, "caid").GetUInt16(),
@@ -123,18 +123,18 @@ public static class TlsCertificateManagement
     {
         public required ushort Ccdid { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public byte[]? ClientCertificate { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<byte[]?> ClientCertificate { get; init; }
 
         public IReadOnlyList<byte[]>? IntermediateCertificates { get; init; }
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TlsClientCertificateDetailStruct Read(MatterValue value) => new()
         {
             Ccdid = MatterFields.Required(value, 0, "ccdid").GetUInt16(),
-            ClientCertificate = MatterFields.Optional(value, 1, "clientCertificate") is { IsNull: false } field1 ? field1.GetBytes() : null,
+            ClientCertificate = value.TryGetField(1, "clientCertificate", out var field1) ? new Optional<byte[]?>(field1.IsNull ? null : field1.GetBytes()) : default,
             IntermediateCertificates = MatterFields.Optional(value, 2, "intermediateCertificates") is { IsNull: false } field2 ? field2.GetList(static item => item.GetBytes()) : null,
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
@@ -144,10 +144,17 @@ public static class TlsCertificateManagement
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "ccdid");
             writer.WriteUInt64(Ccdid);
-            if (ClientCertificate is { } field1)
+            if (ClientCertificate.IsPresent)
             {
                 writer.WriteFieldName(1, "clientCertificate");
-                writer.WriteBytes(field1);
+                if (ClientCertificate.Value is { } field1)
+                {
+                    writer.WriteBytes(field1);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (IntermediateCertificates is { } field2)
             {
@@ -198,7 +205,7 @@ public static class TlsCertificateManagement
     {
         public required ushort Caid { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ProvisionRootCertificateResponse Read(MatterValue value) => new()
         {
             Caid = MatterFields.Required(value, 0, "caid").GetUInt16(),
@@ -231,7 +238,7 @@ public static class TlsCertificateManagement
     {
         public required IReadOnlyList<TlsCertStruct> CertificateDetails { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static FindRootCertificateResponse Read(MatterValue value) => new()
         {
             CertificateDetails = MatterFields.Required(value, 0, "certificateDetails").GetList(TlsCertStruct.Read),
@@ -257,7 +264,7 @@ public static class TlsCertificateManagement
     {
         public required ushort Caid { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LookupRootCertificateResponse Read(MatterValue value) => new()
         {
             Caid = MatterFields.Required(value, 0, "caid").GetUInt16(),
@@ -312,7 +319,7 @@ public static class TlsCertificateManagement
 
         public required byte[] NonceSignature { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ClientCsrResponse Read(MatterValue value) => new()
         {
             Ccdid = MatterFields.Required(value, 0, "ccdid").GetUInt16(),
@@ -374,7 +381,7 @@ public static class TlsCertificateManagement
     {
         public required IReadOnlyList<TlsClientCertificateDetailStruct> CertificateDetails { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static FindClientCertificateResponse Read(MatterValue value) => new()
         {
             CertificateDetails = MatterFields.Required(value, 0, "certificateDetails").GetList(TlsClientCertificateDetailStruct.Read),
@@ -400,7 +407,7 @@ public static class TlsCertificateManagement
     {
         public required ushort Ccdid { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LookupClientCertificateResponse Read(MatterValue value) => new()
         {
             Ccdid = MatterFields.Required(value, 0, "ccdid").GetUInt16(),

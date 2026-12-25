@@ -3,7 +3,7 @@ using Namotion.Matter.Generator.Model;
 namespace Namotion.Matter.Generator.Parsing;
 
 /// <summary>Creates the resolved definitions of a class plan.</summary>
-internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, PayloadPlanner payloads)
+internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, PayloadPlanner payloads, LocalTimeResolver localTimes)
 {
     public ClusterDefinition CreateClass(ClassPlan plan)
     {
@@ -29,7 +29,7 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
     {
         var path = $"{plan.Name}.{attribute.Name}";
         return new AttributeDefinition(attribute.Id, names.GetIdentifier(path, attribute.Name), attribute.Name,
-            types.Resolve(plan, attribute.Type, attribute.EntryType, path), attribute.IsNullable, attribute.IsWritable, attribute.Conformance);
+            localTimes.Apply(path, types.Resolve(plan, attribute.Type, attribute.EntryType, path)), attribute.IsNullable, attribute.IsWritable, attribute.Conformance);
     }
 
     // The records of the commands and events whose payload this class declares; derived clusters reuse them.
@@ -91,7 +91,7 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
             {
                 var fieldPath = $"{path}.{field.Name}";
                 return new FieldDefinition(field.Id, names.GetIdentifier(fieldPath, field.Name), field.Name, names.GetWireName(field.Name),
-                    types.Resolve(scope, field.Type, field.EntryType, fieldPath), field.IsNullable, !field.Conformance.IsAlwaysMandatory, field.Conformance);
+                    localTimes.Apply(fieldPath, types.Resolve(scope, field.Type, field.EntryType, fieldPath)), field.IsNullable, !field.Conformance.IsAlwaysMandatory, field.Conformance);
             })
             .ToArray();
 

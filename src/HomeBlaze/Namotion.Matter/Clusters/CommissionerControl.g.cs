@@ -115,7 +115,7 @@ public static class CommissionerControl
 
         public required byte[] Salt { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ReverseOpenCommissioningWindowResponse Read(MatterValue value) => new()
         {
             CommissioningTimeout = MatterFields.Required(value, 0, "commissioningTimeout").GetUInt16(),
@@ -137,7 +137,7 @@ public static class CommissionerControl
 
         public required byte FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CommissioningRequestResultEvent Read(MatterValue value) => new()
         {
             RequestId = MatterFields.Required(value, 0, "requestId").GetUInt64(),

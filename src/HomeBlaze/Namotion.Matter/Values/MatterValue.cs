@@ -6,7 +6,7 @@ namespace Namotion.Matter.Values;
 /// <summary>
 /// An attribute value, event payload or command response received from a node. The default value is null.
 /// A getter that does not match <see cref="Kind"/> throws <see cref="InvalidOperationException"/>; a number getter whose
-/// type cannot hold the number, a time getter for a time outside <see cref="DateTimeOffset"/>, and
+/// type cannot hold the number, a time getter for a time outside <see cref="DateTimeOffset"/> or <see cref="DateTime"/>, and
 /// <see cref="GetBytes"/> for text that is not valid base64, throw <see cref="FormatException"/>.
 /// </summary>
 /// <remarks>
@@ -74,6 +74,18 @@ public readonly struct MatterValue : IEquatable<MatterValue>
 
     /// <summary>Gets a point in time of the <c>posix-ms</c> type, which counts milliseconds since 1970-01-01T00:00:00Z.</summary>
     public DateTimeOffset GetPosixMilliseconds() => MatterTime.FromPosixMilliseconds(_element.GetInt64());
+
+    /// <summary>
+    /// Gets a local wall-clock time of the <c>epoch-s</c> type, which counts seconds since 2000-01-01T00:00:00 of the
+    /// node's local time, as a <see cref="DateTime"/> of kind <see cref="DateTimeKind.Unspecified"/>.
+    /// </summary>
+    public DateTime GetLocalEpochSeconds() => MatterTime.FromLocalEpochSeconds(_element.GetInt64());
+
+    /// <summary>
+    /// Gets a local wall-clock time of the <c>epoch-us</c> type, which counts microseconds since 2000-01-01T00:00:00 of the
+    /// node's local time, as a <see cref="DateTime"/> of kind <see cref="DateTimeKind.Unspecified"/>.
+    /// </summary>
+    public DateTime GetLocalEpochMicroseconds() => MatterTime.FromLocalEpochMicroseconds(_element.GetInt64());
 
     /// <summary>Gets the value as a character string.</summary>
     public string GetString() => _element.GetString() ?? throw new InvalidOperationException("The value is null.");

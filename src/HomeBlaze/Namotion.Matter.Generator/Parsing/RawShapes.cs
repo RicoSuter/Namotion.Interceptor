@@ -25,7 +25,7 @@ internal static class RawShapes
     public static bool HaveSameShape(RawDataType left, RawDataType right) => (left, right) switch
     {
         (RawEnum a, RawEnum b) => Members(a).SequenceEqual(Members(b)),
-        (RawBitmap a, RawBitmap b) => Members(a).SequenceEqual(Members(b)),
+        (RawBitmap a, RawBitmap b) => a.Base == b.Base && Members(a).SequenceEqual(Members(b)),
         (RawStruct a, RawStruct b) => a.IsFabricScoped == b.IsFabricScoped && HaveSameShape(a.Fields, b.Fields),
         _ => false
     };

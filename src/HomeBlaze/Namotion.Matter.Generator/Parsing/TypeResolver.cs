@@ -3,8 +3,8 @@ using Namotion.Matter.Generator.Model;
 namespace Namotion.Matter.Generator.Parsing;
 
 /// <summary>
-/// Resolves type names in the scope of a class: its own and its bases' declarations, then the globals, then the one
-/// other cluster that declares the name.
+/// Resolves type names, declared types and typedefs alike, in the scope of a class: its own and its bases'
+/// declarations, then the globals, then the one other cluster that declares the name.
 /// </summary>
 internal sealed class TypeResolver(ClassPlanner planner, NameResolver names)
 {
@@ -46,12 +46,12 @@ internal sealed class TypeResolver(ClassPlanner planner, NameResolver names)
             return Resolve(FindQualifier(typeName[..dot], typeName, path), typeName[(dot + 1)..], null, path);
         }
 
-        if (FindTypedef(scope, typeName) is { } underlying)
+        var (owner, dataType) = Find(scope, typeName, path);
+        if (dataType is RawNumber number)
         {
-            return Resolve(scope, underlying, null, path);
+            return Resolve(owner, number.Type, null, path);
         }
 
-        var (owner, dataType) = FindDeclared(scope, typeName, path);
         var kind = dataType switch
         {
             RawEnum => TypeKind.Enum,
@@ -66,29 +66,25 @@ internal sealed class TypeResolver(ClassPlanner planner, NameResolver names)
         => planner.Plans.FirstOrDefault(candidate => candidate.SpecificationName == clusterName)
             ?? throw new InvalidDataException($"{path}: the cluster '{clusterName}' of the type '{typeName}' does not exist.");
 
-    private (ClassPlan Owner, RawDataType DataType) FindDeclared(ClassPlan scope, string name, string path)
+    private (ClassPlan Owner, RawDataType DataType) Find(ClassPlan scope, string name, string path)
     {
-        if (FindInChain(scope, name) is { } local)
+        foreach (var plan in scope.SelfAndBases().Append(planner.Globals))
         {
-            return local;
+            if (Lookup(plan, name) is { } dataType)
+            {
+                return (plan, dataType);
+            }
         }
 
-        if (planner.Globals.Declared.TryGetValue(name, out var global))
-        {
-            return (planner.Globals, global);
-        }
-
-        var owners = planner.Plans.Where(plan => plan.Declared.ContainsKey(name)).ToArray();
+        var owners = planner.Plans.Where(plan => Lookup(plan, name) is not null).ToArray();
         return owners switch
         {
-            [var owner] => (owner, owner.Declared[name]),
+            [var owner] => (owner, Lookup(owner, name)!),
             [] => throw new InvalidDataException($"{path}: the type '{name}' does not exist."),
             _ => throw new InvalidDataException($"{path}: the type '{name}' is declared by several clusters: {string.Join(", ", owners.Select(owner => owner.Name))}.")
         };
     }
 
-    private string? FindTypedef(ClassPlan scope, string name)
-        => scope.SelfAndBases().Append(planner.Globals).Concat(planner.Plans)
-            .Select(plan => plan.Typedefs.GetValueOrDefault(name))
-            .FirstOrDefault(type => type is not null);
+    private static RawDataType? Lookup(ClassPlan plan, string name)
+        => plan.Declared.TryGetValue(name, out var declared) ? declared : plan.Typedefs.GetValueOrDefault(name);
 }

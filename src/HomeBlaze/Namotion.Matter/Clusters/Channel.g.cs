@@ -91,7 +91,7 @@ public static class Channel
 
         public ChannelTypeEnum? Type { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ChannelInfoStruct Read(MatterValue value) => new()
         {
             MajorNumber = MatterFields.Required(value, 0, "majorNumber").GetUInt16(),
@@ -141,31 +141,45 @@ public static class Channel
 
     public sealed class ChannelPagingStruct : IMatterPayload
     {
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public PageTokenStruct? PreviousToken { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<PageTokenStruct?> PreviousToken { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public PageTokenStruct? NextToken { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<PageTokenStruct?> NextToken { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ChannelPagingStruct Read(MatterValue value) => new()
         {
-            PreviousToken = MatterFields.Optional(value, 0, "previousToken") is { IsNull: false } field0 ? PageTokenStruct.Read(field0) : null,
-            NextToken = MatterFields.Optional(value, 1, "nextToken") is { IsNull: false } field1 ? PageTokenStruct.Read(field1) : null,
+            PreviousToken = value.TryGetField(0, "previousToken", out var field0) ? new Optional<PageTokenStruct?>(field0.IsNull ? null : PageTokenStruct.Read(field0)) : default,
+            NextToken = value.TryGetField(1, "nextToken", out var field1) ? new Optional<PageTokenStruct?>(field1.IsNull ? null : PageTokenStruct.Read(field1)) : default,
         };
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
-            if (PreviousToken is { } field0)
+            if (PreviousToken.IsPresent)
             {
                 writer.WriteFieldName(0, "previousToken");
-                field0.Write(writer);
+                if (PreviousToken.Value is { } field0)
+                {
+                    field0.Write(writer);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (NextToken is { } field1)
+            if (NextToken.IsPresent)
             {
                 writer.WriteFieldName(1, "nextToken");
-                field1.Write(writer);
+                if (NextToken.Value is { } field1)
+                {
+                    field1.Write(writer);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             writer.WriteEndStruct();
         }
@@ -189,7 +203,7 @@ public static class Channel
 
         public required LineupInfoTypeEnum LineupInfoType { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LineupInfoStruct Read(MatterValue value) => new()
         {
             OperatorName = MatterFields.Required(value, 0, "operatorName").GetString(),
@@ -232,7 +246,7 @@ public static class Channel
 
         public string? Before { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PageTokenStruct Read(MatterValue value) => new()
         {
             Limit = MatterFields.Optional(value, 0, "limit") is { IsNull: false } field0 ? field0.GetUInt16() : null,
@@ -268,7 +282,7 @@ public static class Channel
 
         public required string Role { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ProgramCastStruct Read(MatterValue value) => new()
         {
             Name = MatterFields.Required(value, 0, "name").GetString(),
@@ -292,7 +306,7 @@ public static class Channel
 
         public string? SubCategory { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ProgramCategoryStruct Read(MatterValue value) => new()
         {
             Category = MatterFields.Required(value, 0, "category").GetString(),
@@ -345,8 +359,8 @@ public static class Channel
 
         public RecordingFlagBitmap? RecordingFlag { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public SeriesInfoStruct? SeriesInfo { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<SeriesInfoStruct?> SeriesInfo { get; init; }
 
         public IReadOnlyList<ProgramCategoryStruct>? CategoryList { get; init; }
 
@@ -354,7 +368,7 @@ public static class Channel
 
         public IReadOnlyList<ContentLauncher.AdditionalInfoStruct>? ExternalIdList { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ProgramStruct Read(MatterValue value) => new()
         {
             Identifier = MatterFields.Required(value, 0, "identifier").GetString(),
@@ -372,7 +386,7 @@ public static class Channel
             ReleaseDate = MatterFields.Optional(value, 12, "releaseDate") is { IsNull: false } field12 ? field12.GetString() : null,
             ParentalGuidanceText = MatterFields.Optional(value, 13, "parentalGuidanceText") is { IsNull: false } field13 ? field13.GetString() : null,
             RecordingFlag = MatterFields.Optional(value, 14, "recordingFlag") is { IsNull: false } field14 ? (RecordingFlagBitmap)field14.GetUInt64() : null,
-            SeriesInfo = MatterFields.Optional(value, 15, "seriesInfo") is { IsNull: false } field15 ? SeriesInfoStruct.Read(field15) : null,
+            SeriesInfo = value.TryGetField(15, "seriesInfo", out var field15) ? new Optional<SeriesInfoStruct?>(field15.IsNull ? null : SeriesInfoStruct.Read(field15)) : default,
             CategoryList = MatterFields.Optional(value, 16, "categoryList") is { IsNull: false } field16 ? field16.GetList(ProgramCategoryStruct.Read) : null,
             CastList = MatterFields.Optional(value, 17, "castList") is { IsNull: false } field17 ? field17.GetList(ProgramCastStruct.Read) : null,
             ExternalIdList = MatterFields.Optional(value, 18, "externalIdList") is { IsNull: false } field18 ? field18.GetList(ContentLauncher.AdditionalInfoStruct.Read) : null,
@@ -451,10 +465,17 @@ public static class Channel
                 writer.WriteFieldName(14, "recordingFlag");
                 writer.WriteUInt64((ulong)field14);
             }
-            if (SeriesInfo is { } field15)
+            if (SeriesInfo.IsPresent)
             {
                 writer.WriteFieldName(15, "seriesInfo");
-                field15.Write(writer);
+                if (SeriesInfo.Value is { } field15)
+                {
+                    field15.Write(writer);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (CategoryList is { } field16)
             {
@@ -489,7 +510,7 @@ public static class Channel
 
         public required string Episode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SeriesInfoStruct Read(MatterValue value) => new()
         {
             Season = MatterFields.Required(value, 0, "season").GetString(),
@@ -535,7 +556,7 @@ public static class Channel
 
         public string? Data { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ChangeChannelResponse Read(MatterValue value) => new()
         {
             Status = (StatusEnum)MatterFields.Required(value, 0, "status").GetInt32(),
@@ -584,11 +605,11 @@ public static class Channel
 
         public IReadOnlyList<ChannelInfoStruct>? ChannelList { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public PageTokenStruct? PageToken { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<PageTokenStruct?> PageToken { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public RecordingFlagBitmap? RecordingFlag { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<RecordingFlagBitmap?> RecordingFlag { get; init; }
 
         public IReadOnlyList<ContentLauncher.AdditionalInfoStruct>? ExternalIdList { get; init; }
 
@@ -606,15 +627,29 @@ public static class Channel
                 writer.WriteFieldName(2, "channelList");
                 MatterFields.WriteList(writer, field2);
             }
-            if (PageToken is { } field3)
+            if (PageToken.IsPresent)
             {
                 writer.WriteFieldName(3, "pageToken");
-                field3.Write(writer);
+                if (PageToken.Value is { } field3)
+                {
+                    field3.Write(writer);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (RecordingFlag is { } field5)
+            if (RecordingFlag.IsPresent)
             {
                 writer.WriteFieldName(5, "recordingFlag");
-                writer.WriteUInt64((ulong)field5);
+                if (RecordingFlag.Value is { } field5)
+                {
+                    writer.WriteUInt64((ulong)field5);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (ExternalIdList is { } field6)
             {
@@ -637,7 +672,7 @@ public static class Channel
 
         public required IReadOnlyList<ProgramStruct> ProgramList { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ProgramGuideResponse Read(MatterValue value) => new()
         {
             Paging = ChannelPagingStruct.Read(MatterFields.Required(value, 0, "paging")),

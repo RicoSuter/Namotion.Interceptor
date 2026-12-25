@@ -51,7 +51,7 @@ public static class ApplicationBasic
 
         public required string ApplicationId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ApplicationStruct Read(MatterValue value) => new()
         {
             CatalogVendorId = MatterFields.Required(value, 0, "catalogVendorId").GetUInt16(),

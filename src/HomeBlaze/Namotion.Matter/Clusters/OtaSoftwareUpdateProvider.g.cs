@@ -142,7 +142,7 @@ public static class OtaSoftwareUpdateProvider
 
         public byte[]? MetadataForRequestor { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static QueryImageResponse Read(MatterValue value) => new()
         {
             Status = (StatusEnum)MatterFields.Required(value, 0, "status").GetInt32(),
@@ -181,7 +181,7 @@ public static class OtaSoftwareUpdateProvider
 
         public required uint DelayedActionTime { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ApplyUpdateResponse Read(MatterValue value) => new()
         {
             Action = (ApplyUpdateActionEnum)MatterFields.Required(value, 0, "action").GetInt32(),

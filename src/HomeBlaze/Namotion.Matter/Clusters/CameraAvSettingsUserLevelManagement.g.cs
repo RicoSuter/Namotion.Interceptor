@@ -94,7 +94,7 @@ public static class CameraAvSettingsUserLevelManagement
 
         public required Globals.ViewportStruct Viewport { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DptzStruct Read(MatterValue value) => new()
         {
             VideoStreamId = MatterFields.Required(value, 0, "videoStreamId").GetUInt16(),
@@ -120,7 +120,7 @@ public static class CameraAvSettingsUserLevelManagement
 
         public required MptzStruct Settings { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MptzPresetStruct Read(MatterValue value) => new()
         {
             PresetId = MatterFields.Required(value, 0, "presetId").GetByte(),
@@ -149,7 +149,7 @@ public static class CameraAvSettingsUserLevelManagement
 
         public byte? Zoom { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MptzStruct Read(MatterValue value) => new()
         {
             Pan = MatterFields.Optional(value, 0, "pan") is { IsNull: false } field0 ? field0.GetInt16() : null,

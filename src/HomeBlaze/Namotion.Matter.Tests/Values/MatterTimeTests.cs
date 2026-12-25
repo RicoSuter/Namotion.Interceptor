@@ -25,4 +25,51 @@ public class MatterTimeTests
         // Assert
         Assert.Equal(849_182_400_000_001, microseconds);
     }
+
+    [Fact]
+    public void WhenConvertingLocalTime_ThenWallClockIsCountedFromTheMatterEpochWithoutTimeZoneConversion()
+    {
+        // Act
+        var unspecified = MatterTime.ToLocalEpochSeconds(new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Unspecified));
+        var local = MatterTime.ToLocalEpochSeconds(new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Local));
+        var microseconds = MatterTime.ToLocalEpochMicroseconds(new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Unspecified).AddTicks(10));
+
+        // Assert
+        Assert.Equal(849_182_400, unspecified);
+        Assert.Equal(849_182_400, local);
+        Assert.Equal(849_182_400_000_001, microseconds);
+    }
+
+    [Fact]
+    public void WhenReadingLocalTime_ThenKindIsUnspecified()
+    {
+        // Act
+        var seconds = MatterTime.FromLocalEpochSeconds(849_182_400);
+        var microseconds = MatterTime.FromLocalEpochMicroseconds(849_182_400_000_001);
+
+        // Assert
+        Assert.Equal(new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Unspecified), seconds);
+        Assert.Equal(DateTimeKind.Unspecified, seconds.Kind);
+        Assert.Equal(new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Unspecified).AddTicks(10), microseconds);
+        Assert.Equal(DateTimeKind.Unspecified, microseconds.Kind);
+    }
+
+    [Fact]
+    public void WhenLocalTimeIsUtc_ThenConvertingThrowsArgumentException()
+    {
+        // Arrange
+        var utc = new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Utc);
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => MatterTime.ToLocalEpochSeconds(utc));
+        Assert.Throws<ArgumentException>(() => MatterTime.ToLocalEpochMicroseconds(utc));
+    }
+
+    [Fact]
+    public void WhenLocalTimeIsOutsideDateTime_ThenReadingThrowsFormatException()
+    {
+        // Act & Assert
+        Assert.Throws<FormatException>(() => MatterTime.FromLocalEpochSeconds(long.MaxValue));
+        Assert.Throws<FormatException>(() => MatterTime.FromLocalEpochMicroseconds(long.MinValue));
+    }
 }

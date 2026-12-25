@@ -84,7 +84,7 @@ public static class PushAvStreamTransport
 
         public required ushort AudioStreamId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AudioStreamStruct Read(MatterValue value) => new()
         {
             AudioStreamName = MatterFields.Required(value, 0, "audioStreamName").GetString(),
@@ -116,7 +116,7 @@ public static class PushAvStreamTransport
 
         public bool? MetadataEnabled { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CmafContainerOptionsStruct Read(MatterValue value) => new()
         {
             CmafInterface = (CmafInterfaceEnum)MatterFields.Required(value, 0, "cmafInterface").GetInt32(),
@@ -173,7 +173,7 @@ public static class PushAvStreamTransport
 
         public CmafContainerOptionsStruct? CmafContainerOptions { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ContainerOptionsStruct Read(MatterValue value) => new()
         {
             ContainerType = (ContainerFormatEnum)MatterFields.Required(value, 0, "containerType").GetInt32(),
@@ -221,7 +221,7 @@ public static class PushAvStreamTransport
 
         public required IngestMethodsEnum IngestMethod { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SupportedFormatStruct Read(MatterValue value) => new()
         {
             ContainerFormat = (ContainerFormatEnum)MatterFields.Required(value, 0, "containerFormat").GetInt32(),
@@ -249,7 +249,7 @@ public static class PushAvStreamTransport
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TransportConfigurationStruct Read(MatterValue value) => new()
         {
             ConnectionId = MatterFields.Required(value, 0, "connectionId").GetUInt16(),
@@ -289,7 +289,7 @@ public static class PushAvStreamTransport
 
         public required ushort BlindDuration { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TransportMotionTriggerTimeControlStruct Read(MatterValue value) => new()
         {
             InitialDuration = MatterFields.Required(value, 0, "initialDuration").GetUInt16(),
@@ -317,11 +317,11 @@ public static class PushAvStreamTransport
     {
         public required Globals.StreamUsageEnum StreamUsage { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public ushort? VideoStreamId { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ushort?> VideoStreamId { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public ushort? AudioStreamId { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ushort?> AudioStreamId { get; init; }
 
         public required ushort TlsEndpointId { get; init; }
 
@@ -339,12 +339,12 @@ public static class PushAvStreamTransport
 
         public IReadOnlyList<AudioStreamStruct>? AudioStreams { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TransportOptionsStruct Read(MatterValue value) => new()
         {
             StreamUsage = (Globals.StreamUsageEnum)MatterFields.Required(value, 0, "streamUsage").GetInt32(),
-            VideoStreamId = MatterFields.Optional(value, 1, "videoStreamId") is { IsNull: false } field1 ? field1.GetUInt16() : null,
-            AudioStreamId = MatterFields.Optional(value, 2, "audioStreamId") is { IsNull: false } field2 ? field2.GetUInt16() : null,
+            VideoStreamId = value.TryGetField(1, "videoStreamId", out var field1) ? new Optional<ushort?>(field1.IsNull ? null : field1.GetUInt16()) : default,
+            AudioStreamId = value.TryGetField(2, "audioStreamId", out var field2) ? new Optional<ushort?>(field2.IsNull ? null : field2.GetUInt16()) : default,
             TlsEndpointId = MatterFields.Required(value, 3, "tlsEndpointId").GetUInt16(),
             Url = MatterFields.Required(value, 4, "url").GetString(),
             TriggerOptions = TransportTriggerOptionsStruct.Read(MatterFields.Required(value, 5, "triggerOptions")),
@@ -360,15 +360,29 @@ public static class PushAvStreamTransport
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "streamUsage");
             writer.WriteUInt64((ulong)StreamUsage);
-            if (VideoStreamId is { } field1)
+            if (VideoStreamId.IsPresent)
             {
                 writer.WriteFieldName(1, "videoStreamId");
-                writer.WriteUInt64(field1);
+                if (VideoStreamId.Value is { } field1)
+                {
+                    writer.WriteUInt64(field1);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (AudioStreamId is { } field2)
+            if (AudioStreamId.IsPresent)
             {
                 writer.WriteFieldName(2, "audioStreamId");
-                writer.WriteUInt64(field2);
+                if (AudioStreamId.Value is { } field2)
+                {
+                    writer.WriteUInt64(field2);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             writer.WriteFieldName(3, "tlsEndpointId");
             writer.WriteUInt64(TlsEndpointId);
@@ -409,22 +423,22 @@ public static class PushAvStreamTransport
     {
         public required TransportTriggerTypeEnum TriggerType { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public IReadOnlyList<TransportZoneOptionsStruct>? MotionZones { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<IReadOnlyList<TransportZoneOptionsStruct>?> MotionZones { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public byte? MotionSensitivity { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<byte?> MotionSensitivity { get; init; }
 
         public TransportMotionTriggerTimeControlStruct? MotionTimeControl { get; init; }
 
         public ushort? MaxPreRollLen { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TransportTriggerOptionsStruct Read(MatterValue value) => new()
         {
             TriggerType = (TransportTriggerTypeEnum)MatterFields.Required(value, 0, "triggerType").GetInt32(),
-            MotionZones = MatterFields.Optional(value, 1, "motionZones") is { IsNull: false } field1 ? field1.GetList(TransportZoneOptionsStruct.Read) : null,
-            MotionSensitivity = MatterFields.Optional(value, 2, "motionSensitivity") is { IsNull: false } field2 ? field2.GetByte() : null,
+            MotionZones = value.TryGetField(1, "motionZones", out var field1) ? new Optional<IReadOnlyList<TransportZoneOptionsStruct>?>(field1.IsNull ? null : field1.GetList(TransportZoneOptionsStruct.Read)) : default,
+            MotionSensitivity = value.TryGetField(2, "motionSensitivity", out var field2) ? new Optional<byte?>(field2.IsNull ? null : field2.GetByte()) : default,
             MotionTimeControl = MatterFields.Optional(value, 3, "motionTimeControl") is { IsNull: false } field3 ? TransportMotionTriggerTimeControlStruct.Read(field3) : null,
             MaxPreRollLen = MatterFields.Optional(value, 4, "maxPreRollLen") is { IsNull: false } field4 ? field4.GetUInt16() : null,
         };
@@ -434,15 +448,29 @@ public static class PushAvStreamTransport
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "triggerType");
             writer.WriteUInt64((ulong)TriggerType);
-            if (MotionZones is { } field1)
+            if (MotionZones.IsPresent)
             {
                 writer.WriteFieldName(1, "motionZones");
-                MatterFields.WriteList(writer, field1);
+                if (MotionZones.Value is { } field1)
+                {
+                    MatterFields.WriteList(writer, field1);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (MotionSensitivity is { } field2)
+            if (MotionSensitivity.IsPresent)
             {
                 writer.WriteFieldName(2, "motionSensitivity");
-                writer.WriteUInt64(field2);
+                if (MotionSensitivity.Value is { } field2)
+                {
+                    writer.WriteUInt64(field2);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (MotionTimeControl is { } field3)
             {
@@ -471,7 +499,7 @@ public static class PushAvStreamTransport
 
         public byte? Sensitivity { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TransportZoneOptionsStruct Read(MatterValue value) => new()
         {
             Zone = MatterFields.Optional(value, 0, "zone") is { IsNull: false } field0 ? field0.GetUInt16() : null,
@@ -513,7 +541,7 @@ public static class PushAvStreamTransport
 
         public required ushort VideoStreamId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static VideoStreamStruct Read(MatterValue value) => new()
         {
             VideoStreamName = MatterFields.Required(value, 0, "videoStreamName").GetString(),
@@ -550,7 +578,7 @@ public static class PushAvStreamTransport
     {
         public required TransportConfigurationStruct TransportConfiguration { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AllocatePushTransportResponse Read(MatterValue value) => new()
         {
             TransportConfiguration = TransportConfigurationStruct.Read(MatterFields.Required(value, 0, "transportConfiguration")),
@@ -672,7 +700,7 @@ public static class PushAvStreamTransport
     {
         public required IReadOnlyList<TransportConfigurationStruct> TransportConfigurations { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static FindTransportResponse Read(MatterValue value) => new()
         {
             TransportConfigurations = MatterFields.Required(value, 0, "transportConfigurations").GetList(TransportConfigurationStruct.Read),
@@ -692,7 +720,7 @@ public static class PushAvStreamTransport
 
         public ulong? CmafSessionNumber { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PushTransportBeginEvent Read(MatterValue value) => new()
         {
             ConnectionId = MatterFields.Required(value, 0, "connectionId").GetUInt16(),
@@ -712,7 +740,7 @@ public static class PushAvStreamTransport
 
         public ulong? CmafSessionNumber { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PushTransportEndEvent Read(MatterValue value) => new()
         {
             ConnectionId = MatterFields.Required(value, 0, "connectionId").GetUInt16(),

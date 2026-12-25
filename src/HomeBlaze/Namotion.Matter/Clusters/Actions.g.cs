@@ -110,7 +110,7 @@ public static class Actions
 
         public required ActionStateEnum State { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ActionStruct Read(MatterValue value) => new()
         {
             ActionId = MatterFields.Required(value, 0, "actionId").GetUInt16(),
@@ -178,7 +178,7 @@ public static class Actions
 
         public required IReadOnlyList<ushort> Endpoints { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static EndpointListStruct Read(MatterValue value) => new()
         {
             EndpointListId = MatterFields.Required(value, 0, "endpointListId").GetUInt16(),
@@ -495,7 +495,7 @@ public static class Actions
 
         public required ActionStateEnum NewState { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static StateChangedEvent Read(MatterValue value) => new()
         {
             ActionId = MatterFields.Required(value, 0, "actionId").GetUInt16(),
@@ -515,7 +515,7 @@ public static class Actions
 
         public required ActionErrorEnum Error { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ActionFailedEvent Read(MatterValue value) => new()
         {
             ActionId = MatterFields.Required(value, 0, "actionId").GetUInt16(),

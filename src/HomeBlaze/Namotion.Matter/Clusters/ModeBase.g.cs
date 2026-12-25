@@ -39,7 +39,7 @@ public static class ModeBase
 
         public string? StatusText { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ChangeToModeResponse Read(MatterValue value) => new()
         {
             Status = (ModeChangeStatus)MatterFields.Required(value, 0, "status").GetInt32(),

@@ -109,7 +109,7 @@ public static class Groupcast
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MembershipStruct Read(MatterValue value) => new()
         {
             GroupId = MatterFields.Required(value, 0, "groupId").GetUInt16(),
@@ -247,7 +247,7 @@ public static class Groupcast
 
         public required IReadOnlyList<ushort> Endpoints { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LeaveGroupResponse Read(MatterValue value) => new()
         {
             GroupId = MatterFields.Required(value, 0, "groupId").GetUInt16(),
@@ -340,7 +340,7 @@ public static class Groupcast
 
         public required byte FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GroupcastTestingEvent Read(MatterValue value) => new()
         {
             SourceIpAddress = MatterFields.Optional(value, 0, "sourceIpAddress") is { IsNull: false } field0 ? field0.GetBytes() : null,

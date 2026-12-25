@@ -279,7 +279,7 @@ public static class Thermostat
 
         public required byte StatusCode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AttributeStatusStruct Read(MatterValue value) => new()
         {
             AttributeId = MatterFields.Required(value, 0, "attributeId").GetUInt32(),
@@ -341,8 +341,8 @@ public static class Thermostat
 
         public required PresetScenarioEnum PresetScenario { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public string? Name { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<string?> Name { get; init; }
 
         public short? CoolingSetpoint { get; init; }
 
@@ -350,12 +350,12 @@ public static class Thermostat
 
         public required bool? BuiltIn { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PresetStruct Read(MatterValue value) => new()
         {
             PresetHandle = MatterFields.Optional(value, 0, "presetHandle") is { IsNull: false } field0 ? field0.GetBytes() : null,
             PresetScenario = (PresetScenarioEnum)MatterFields.Required(value, 1, "presetScenario").GetInt32(),
-            Name = MatterFields.Optional(value, 2, "name") is { IsNull: false } field2 ? field2.GetString() : null,
+            Name = value.TryGetField(2, "name", out var field2) ? new Optional<string?>(field2.IsNull ? null : field2.GetString()) : default,
             CoolingSetpoint = MatterFields.Optional(value, 3, "coolingSetpoint") is { IsNull: false } field3 ? field3.GetInt16() : null,
             HeatingSetpoint = MatterFields.Optional(value, 4, "heatingSetpoint") is { IsNull: false } field4 ? field4.GetInt16() : null,
             BuiltIn = MatterFields.Optional(value, 5, "builtIn") is { IsNull: false } field5 ? field5.GetBoolean() : null,
@@ -375,10 +375,17 @@ public static class Thermostat
             }
             writer.WriteFieldName(1, "presetScenario");
             writer.WriteUInt64((ulong)PresetScenario);
-            if (Name is { } field2)
+            if (Name.IsPresent)
             {
                 writer.WriteFieldName(2, "name");
-                writer.WriteString(field2);
+                if (Name.Value is { } field2)
+                {
+                    writer.WriteString(field2);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (CoolingSetpoint is { } field3)
             {
@@ -418,7 +425,7 @@ public static class Thermostat
 
         public required PresetTypeFeaturesBitmap PresetTypeFeatures { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PresetTypeStruct Read(MatterValue value) => new()
         {
             PresetScenario = (PresetScenarioEnum)MatterFields.Required(value, 0, "presetScenario").GetInt32(),
@@ -508,7 +515,7 @@ public static class Thermostat
 
         public required bool? BuiltIn { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ScheduleStruct Read(MatterValue value) => new()
         {
             ScheduleHandle = MatterFields.Optional(value, 0, "scheduleHandle") is { IsNull: false } field0 ? field0.GetBytes() : null,
@@ -572,7 +579,7 @@ public static class Thermostat
 
         public short? HeatingSetpoint { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ScheduleTransitionStruct Read(MatterValue value) => new()
         {
             DayOfWeek = (ScheduleDayOfWeekBitmap)MatterFields.Required(value, 0, "dayOfWeek").GetUInt64(),
@@ -631,7 +638,7 @@ public static class Thermostat
 
         public required ScheduleTypeFeaturesBitmap ScheduleTypeFeatures { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ScheduleTypeStruct Read(MatterValue value) => new()
         {
             SystemMode = (SystemModeEnum)MatterFields.Required(value, 0, "systemMode").GetInt32(),
@@ -726,7 +733,7 @@ public static class Thermostat
 
         public required DateTimeOffset ExpirationTime { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ThermostatSuggestionStruct Read(MatterValue value) => new()
         {
             UniqueId = MatterFields.Required(value, 0, "uniqueId").GetByte(),
@@ -758,7 +765,7 @@ public static class Thermostat
 
         public required short? CoolSetpoint { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static WeeklyScheduleTransitionStruct Read(MatterValue value) => new()
         {
             TransitionTime = MatterFields.Required(value, 0, "transitionTime").GetUInt16(),
@@ -816,7 +823,7 @@ public static class Thermostat
     {
         public required byte UniqueId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AddThermostatSuggestionResponse Read(MatterValue value) => new()
         {
             UniqueId = MatterFields.Required(value, 0, "uniqueId").GetByte(),
@@ -910,7 +917,7 @@ public static class Thermostat
 
         public ushort? Timeout { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AtomicResponse Read(MatterValue value) => new()
         {
             StatusCode = MatterFields.Required(value, 0, "statusCode").GetByte(),
@@ -956,7 +963,7 @@ public static class Thermostat
 
         public required SystemModeEnum CurrentSystemMode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SystemModeChangeEvent Read(MatterValue value) => new()
         {
             PreviousSystemMode = MatterFields.Optional(value, 0, "previousSystemMode") is { IsNull: false } field0 ? (SystemModeEnum)field0.GetInt32() : null,
@@ -969,7 +976,7 @@ public static class Thermostat
     {
         public required short? CurrentLocalTemperature { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LocalTemperatureChangeEvent Read(MatterValue value) => new()
         {
             CurrentLocalTemperature = MatterFields.Optional(value, 0, "currentLocalTemperature") is { IsNull: false } field0 ? field0.GetInt16() : null,
@@ -983,7 +990,7 @@ public static class Thermostat
 
         public required OccupancyBitmap CurrentOccupancy { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OccupancyChangeEvent Read(MatterValue value) => new()
         {
             PreviousOccupancy = MatterFields.Optional(value, 0, "previousOccupancy") is { IsNull: false } field0 ? (OccupancyBitmap)field0.GetUInt64() : null,
@@ -1002,7 +1009,7 @@ public static class Thermostat
 
         public required short CurrentSetpoint { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SetpointChangeEvent Read(MatterValue value) => new()
         {
             SystemMode = (SystemModeEnum)MatterFields.Required(value, 0, "systemMode").GetInt32(),
@@ -1019,7 +1026,7 @@ public static class Thermostat
 
         public required RelayStateBitmap CurrentRunningState { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RunningStateChangeEvent Read(MatterValue value) => new()
         {
             PreviousRunningState = MatterFields.Optional(value, 0, "previousRunningState") is { IsNull: false } field0 ? (RelayStateBitmap)field0.GetUInt64() : null,
@@ -1034,7 +1041,7 @@ public static class Thermostat
 
         public required ThermostatRunningModeEnum CurrentRunningMode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RunningModeChangeEvent Read(MatterValue value) => new()
         {
             PreviousRunningMode = MatterFields.Optional(value, 0, "previousRunningMode") is { IsNull: false } field0 ? (ThermostatRunningModeEnum)field0.GetInt32() : null,
@@ -1045,14 +1052,15 @@ public static class Thermostat
     /// <summary>The payload of the ActiveScheduleChange event.</summary>
     public sealed class ActiveScheduleChangeEvent
     {
-        public byte[]? PreviousScheduleHandle { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<byte[]?> PreviousScheduleHandle { get; init; }
 
         public required byte[]? CurrentScheduleHandle { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ActiveScheduleChangeEvent Read(MatterValue value) => new()
         {
-            PreviousScheduleHandle = MatterFields.Optional(value, 0, "previousScheduleHandle") is { IsNull: false } field0 ? field0.GetBytes() : null,
+            PreviousScheduleHandle = value.TryGetField(0, "previousScheduleHandle", out var field0) ? new Optional<byte[]?>(field0.IsNull ? null : field0.GetBytes()) : default,
             CurrentScheduleHandle = MatterFields.Optional(value, 1, "currentScheduleHandle") is { IsNull: false } field1 ? field1.GetBytes() : null,
         };
     }
@@ -1060,14 +1068,15 @@ public static class Thermostat
     /// <summary>The payload of the ActivePresetChange event.</summary>
     public sealed class ActivePresetChangeEvent
     {
-        public byte[]? PreviousPresetHandle { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<byte[]?> PreviousPresetHandle { get; init; }
 
         public required byte[]? CurrentPresetHandle { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ActivePresetChangeEvent Read(MatterValue value) => new()
         {
-            PreviousPresetHandle = MatterFields.Optional(value, 0, "previousPresetHandle") is { IsNull: false } field0 ? field0.GetBytes() : null,
+            PreviousPresetHandle = value.TryGetField(0, "previousPresetHandle", out var field0) ? new Optional<byte[]?>(field0.IsNull ? null : field0.GetBytes()) : default,
             CurrentPresetHandle = MatterFields.Optional(value, 1, "currentPresetHandle") is { IsNull: false } field1 ? field1.GetBytes() : null,
         };
     }

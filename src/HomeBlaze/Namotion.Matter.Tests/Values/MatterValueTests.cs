@@ -214,6 +214,18 @@ public class MatterValueTests
     }
 
     [Fact]
+    public void WhenReadingLocalEpochTime_ThenWallClockTimeOfUnspecifiedKindIsReturned()
+    {
+        // Act
+        var seconds = Parse("849182400").GetLocalEpochSeconds();
+        var microseconds = Parse("849182400000001").GetLocalEpochMicroseconds();
+
+        // Assert
+        Assert.Equal((new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Unspecified), DateTimeKind.Unspecified), (seconds, seconds.Kind));
+        Assert.Equal((new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Unspecified).AddTicks(10), DateTimeKind.Unspecified), (microseconds, microseconds.Kind));
+    }
+
+    [Fact]
     public void WhenTimeIsOutsideDateTimeOffset_ThenGetterThrowsFormatException()
     {
         // Act & Assert

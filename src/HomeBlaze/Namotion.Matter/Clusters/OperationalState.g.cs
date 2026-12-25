@@ -83,7 +83,7 @@ public static class OperationalState
 
         public string? ErrorStateDetails { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ErrorStateStruct Read(MatterValue value) => new()
         {
             ErrorStateId = (ErrorStateEnum)MatterFields.Required(value, 0, "errorStateId").GetInt32(),
@@ -124,7 +124,7 @@ public static class OperationalState
 
         public string? OperationalStateLabel { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationalStateStruct Read(MatterValue value) => new()
         {
             OperationalStateId = (OperationalStateEnum)MatterFields.Required(value, 0, "operationalStateId").GetInt32(),
@@ -150,7 +150,7 @@ public static class OperationalState
     {
         public required ErrorStateStruct CommandResponseState { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationalCommandResponse Read(MatterValue value) => new()
         {
             CommandResponseState = ErrorStateStruct.Read(MatterFields.Required(value, 0, "commandResponseState")),
@@ -162,7 +162,7 @@ public static class OperationalState
     {
         public required ErrorStateStruct ErrorState { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationalErrorEvent Read(MatterValue value) => new()
         {
             ErrorState = ErrorStateStruct.Read(MatterFields.Required(value, 0, "errorState")),
@@ -174,16 +174,18 @@ public static class OperationalState
     {
         public required byte CompletionErrorCode { get; init; }
 
-        public uint? TotalOperationalTime { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<uint?> TotalOperationalTime { get; init; }
 
-        public uint? PausedTime { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<uint?> PausedTime { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationCompletionEvent Read(MatterValue value) => new()
         {
             CompletionErrorCode = MatterFields.Required(value, 0, "completionErrorCode").GetByte(),
-            TotalOperationalTime = MatterFields.Optional(value, 1, "totalOperationalTime") is { IsNull: false } field1 ? field1.GetUInt32() : null,
-            PausedTime = MatterFields.Optional(value, 2, "pausedTime") is { IsNull: false } field2 ? field2.GetUInt32() : null,
+            TotalOperationalTime = value.TryGetField(1, "totalOperationalTime", out var field1) ? new Optional<uint?>(field1.IsNull ? null : field1.GetUInt32()) : default,
+            PausedTime = value.TryGetField(2, "pausedTime", out var field2) ? new Optional<uint?>(field2.IsNull ? null : field2.GetUInt32()) : default,
         };
     }
 }

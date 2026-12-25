@@ -110,7 +110,7 @@ public static class RvcOperationalState
 
         public string? ErrorStateDetails { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ErrorStateStruct Read(MatterValue value) => new()
         {
             ErrorStateId = (ErrorStateEnum)MatterFields.Required(value, 0, "errorStateId").GetInt32(),
@@ -143,7 +143,7 @@ public static class RvcOperationalState
 
         public string? OperationalStateLabel { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationalStateStruct Read(MatterValue value) => new()
         {
             OperationalStateId = (OperationalStateEnum)MatterFields.Required(value, 0, "operationalStateId").GetInt32(),
@@ -169,7 +169,7 @@ public static class RvcOperationalState
     {
         public required ErrorStateStruct CommandResponseState { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationalCommandResponse Read(MatterValue value) => new()
         {
             CommandResponseState = ErrorStateStruct.Read(MatterFields.Required(value, 0, "commandResponseState")),
@@ -181,7 +181,7 @@ public static class RvcOperationalState
     {
         public required ErrorStateStruct ErrorState { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationalErrorEvent Read(MatterValue value) => new()
         {
             ErrorState = ErrorStateStruct.Read(MatterFields.Required(value, 0, "errorState")),

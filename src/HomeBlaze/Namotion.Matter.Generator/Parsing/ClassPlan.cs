@@ -24,7 +24,7 @@ internal sealed class ClassPlan(string name, string specificationName, uint? id,
     public OrderedDictionary<string, RawDataType> Declared { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Gets the numeric type definitions of this class, by specification name.</summary>
-    public Dictionary<string, string> Typedefs { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, RawNumber> Typedefs { get; } = new(StringComparer.Ordinal);
 
     public IEnumerable<ClassPlan> SelfAndBases()
     {

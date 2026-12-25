@@ -69,11 +69,11 @@ public static class WebRtcTransportProvider
 
         public required ushort OriginatingEndpointId { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public ushort? VideoStreamId { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ushort?> VideoStreamId { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public ushort? AudioStreamId { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ushort?> AudioStreamId { get; init; }
 
         public IReadOnlyList<WebRtcTransportDefinitions.IceServerStruct>? IceServers { get; init; }
 
@@ -92,15 +92,29 @@ public static class WebRtcTransportProvider
             writer.WriteUInt64((ulong)StreamUsage);
             writer.WriteFieldName(1, "originatingEndpointId");
             writer.WriteUInt64(OriginatingEndpointId);
-            if (VideoStreamId is { } field2)
+            if (VideoStreamId.IsPresent)
             {
                 writer.WriteFieldName(2, "videoStreamId");
-                writer.WriteUInt64(field2);
+                if (VideoStreamId.Value is { } field2)
+                {
+                    writer.WriteUInt64(field2);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (AudioStreamId is { } field3)
+            if (AudioStreamId.IsPresent)
             {
                 writer.WriteFieldName(3, "audioStreamId");
-                writer.WriteUInt64(field3);
+                if (AudioStreamId.Value is { } field3)
+                {
+                    writer.WriteUInt64(field3);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (IceServers is { } field4)
             {
@@ -148,17 +162,19 @@ public static class WebRtcTransportProvider
 
         public required bool DeferredOffer { get; init; }
 
-        public ushort? VideoStreamId { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ushort?> VideoStreamId { get; init; }
 
-        public ushort? AudioStreamId { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ushort?> AudioStreamId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SolicitOfferResponse Read(MatterValue value) => new()
         {
             WebRtcSessionId = MatterFields.Required(value, 0, "webRtcSessionId").GetUInt16(),
             DeferredOffer = MatterFields.Required(value, 1, "deferredOffer").GetBoolean(),
-            VideoStreamId = MatterFields.Optional(value, 2, "videoStreamId") is { IsNull: false } field2 ? field2.GetUInt16() : null,
-            AudioStreamId = MatterFields.Optional(value, 3, "audioStreamId") is { IsNull: false } field3 ? field3.GetUInt16() : null,
+            VideoStreamId = value.TryGetField(2, "videoStreamId", out var field2) ? new Optional<ushort?>(field2.IsNull ? null : field2.GetUInt16()) : default,
+            AudioStreamId = value.TryGetField(3, "audioStreamId", out var field3) ? new Optional<ushort?>(field3.IsNull ? null : field3.GetUInt16()) : default,
         };
     }
 
@@ -173,11 +189,11 @@ public static class WebRtcTransportProvider
 
         public ushort? OriginatingEndpointId { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public ushort? VideoStreamId { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ushort?> VideoStreamId { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public ushort? AudioStreamId { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ushort?> AudioStreamId { get; init; }
 
         public IReadOnlyList<WebRtcTransportDefinitions.IceServerStruct>? IceServers { get; init; }
 
@@ -213,15 +229,29 @@ public static class WebRtcTransportProvider
                 writer.WriteFieldName(3, "originatingEndpointId");
                 writer.WriteUInt64(field3);
             }
-            if (VideoStreamId is { } field4)
+            if (VideoStreamId.IsPresent)
             {
                 writer.WriteFieldName(4, "videoStreamId");
-                writer.WriteUInt64(field4);
+                if (VideoStreamId.Value is { } field4)
+                {
+                    writer.WriteUInt64(field4);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (AudioStreamId is { } field5)
+            if (AudioStreamId.IsPresent)
             {
                 writer.WriteFieldName(5, "audioStreamId");
-                writer.WriteUInt64(field5);
+                if (AudioStreamId.Value is { } field5)
+                {
+                    writer.WriteUInt64(field5);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (IceServers is { } field6)
             {
@@ -267,16 +297,18 @@ public static class WebRtcTransportProvider
     {
         public required ushort WebRtcSessionId { get; init; }
 
-        public ushort? VideoStreamId { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ushort?> VideoStreamId { get; init; }
 
-        public ushort? AudioStreamId { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ushort?> AudioStreamId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ProvideOfferResponse Read(MatterValue value) => new()
         {
             WebRtcSessionId = MatterFields.Required(value, 0, "webRtcSessionId").GetUInt16(),
-            VideoStreamId = MatterFields.Optional(value, 1, "videoStreamId") is { IsNull: false } field1 ? field1.GetUInt16() : null,
-            AudioStreamId = MatterFields.Optional(value, 2, "audioStreamId") is { IsNull: false } field2 ? field2.GetUInt16() : null,
+            VideoStreamId = value.TryGetField(1, "videoStreamId", out var field1) ? new Optional<ushort?>(field1.IsNull ? null : field1.GetUInt16()) : default,
+            AudioStreamId = value.TryGetField(2, "audioStreamId", out var field2) ? new Optional<ushort?>(field2.IsNull ? null : field2.GetUInt16()) : default,
         };
     }
 

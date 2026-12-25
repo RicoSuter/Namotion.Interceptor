@@ -74,7 +74,7 @@ public static class AmbientContextSensing
     {
         public IReadOnlyList<Globals.SemanticTagStruct>? AmbientContextSensed { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AmbientContextTypeStruct Read(MatterValue value) => new()
         {
             AmbientContextSensed = MatterFields.Optional(value, 0, "ambientContextSensed") is { IsNull: false } field0 ? field0.GetList(Globals.SemanticTagStruct.Read) : null,
@@ -100,7 +100,7 @@ public static class AmbientContextSensing
 
         public ushort? HoldTimeDefault { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static HoldTimeLimitsStruct Read(MatterValue value) => new()
         {
             HoldTimeMin = MatterFields.Optional(value, 0, "holdTimeMin") is { IsNull: false } field0 ? field0.GetUInt16() : null,
@@ -136,7 +136,7 @@ public static class AmbientContextSensing
 
         public ushort? ObjectCountThreshold { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ObjectCountConfigStruct Read(MatterValue value) => new()
         {
             CountingObject = MatterFields.Optional(value, 0, "countingObject") is { IsNull: false } field0 ? Globals.SemanticTagStruct.Read(field0) : null,
@@ -174,7 +174,7 @@ public static class AmbientContextSensing
 
         public byte? Confidence { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PredictedActivityStruct Read(MatterValue value) => new()
         {
             StartTimestamp = MatterFields.Optional(value, 0, "startTimestamp") is { IsNull: false } field0 ? field0.GetEpochSeconds() : null,
@@ -231,7 +231,7 @@ public static class AmbientContextSensing
 
         public ushort? ObjectCount { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AmbientContextDetectStartedEvent Read(MatterValue value) => new()
         {
             AmbientContextDetected = MatterFields.Optional(value, 0, "ambientContextDetected") is { IsNull: false } field0 ? AmbientContextTypeStruct.Read(field0) : null,
@@ -247,7 +247,7 @@ public static class AmbientContextSensing
 
         public ulong? EventStartTimeSys { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AmbientContextDetectEndedEvent Read(MatterValue value) => new()
         {
             EventStartTimePos = MatterFields.Optional(value, 0, "eventStartTimePos") is { IsNull: false } field0 ? field0.GetPosixMilliseconds() : null,

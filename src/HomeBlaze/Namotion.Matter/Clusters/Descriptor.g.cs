@@ -47,7 +47,7 @@ public static class Descriptor
 
         public required ushort Revision { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DeviceTypeStruct Read(MatterValue value) => new()
         {
             DeviceType = MatterFields.Required(value, 0, "deviceType").GetUInt32(),

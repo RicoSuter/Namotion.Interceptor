@@ -6,11 +6,31 @@ namespace Namotion.Matter.Generator.Parsing;
 /// </summary>
 internal sealed class NameResolver(GeneratorOverrides overrides, IReadOnlyDictionary<string, string> propertyNames)
 {
+    private readonly HashSet<string> _matchedPaths = new(StringComparer.Ordinal);
+
     public string GetIdentifier(string path, string name)
-        => overrides.Identifiers.TryGetValue(path, out var identifier) ? identifier : MatterNames.ToIdentifier(GetWireName(name));
+    {
+        if (overrides.Identifiers.TryGetValue(path, out var identifier))
+        {
+            _matchedPaths.Add(path);
+            return identifier;
+        }
+
+        return MatterNames.ToIdentifier(GetWireName(name));
+    }
 
     public string GetIdentifier(string name) => MatterNames.ToIdentifier(GetWireName(name));
 
     public string GetWireName(string name)
         => propertyNames.TryGetValue(name, out var propertyName) ? propertyName : MatterNames.ToPropertyName(name);
+
+    /// <exception cref="InvalidDataException">An identifier override names no element of the data model.</exception>
+    public void EnsureEveryOverrideMatched()
+    {
+        var unmatched = overrides.Identifiers.Keys.Where(path => !_matchedPaths.Contains(path)).Order(StringComparer.Ordinal).ToArray();
+        if (unmatched.Length > 0)
+        {
+            throw new InvalidDataException($"The identifier overrides {string.Join(", ", unmatched.Select(path => $"'{path}'"))} match no element of the data model.");
+        }
+    }
 }

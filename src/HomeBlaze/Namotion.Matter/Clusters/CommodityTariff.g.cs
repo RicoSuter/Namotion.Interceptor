@@ -112,7 +112,7 @@ public static class CommodityTariff
 
         public required AuxiliaryLoadSettingEnum RequiredState { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AuxiliaryLoadSwitchSettingsStruct Read(MatterValue value) => new()
         {
             Number = MatterFields.Required(value, 0, "number").GetByte(),
@@ -134,7 +134,7 @@ public static class CommodityTariff
     {
         public required IReadOnlyList<AuxiliaryLoadSwitchSettingsStruct> SwitchStates { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AuxiliaryLoadSwitchesSettingsStruct Read(MatterValue value) => new()
         {
             SwitchStates = MatterFields.Required(value, 0, "switchStates").GetList(AuxiliaryLoadSwitchSettingsStruct.Read),
@@ -162,7 +162,7 @@ public static class CommodityTariff
 
         public required IReadOnlyList<uint> DayPatternIds { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CalendarPeriodStruct Read(MatterValue value) => new()
         {
             StartDate = MatterFields.Optional(value, 0, "startDate") is { IsNull: false } field0 ? field0.GetEpochSeconds() : null,
@@ -213,7 +213,7 @@ public static class CommodityTariff
 
         public DayEntryRandomizationTypeEnum? RandomizationType { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DayEntryStruct Read(MatterValue value) => new()
         {
             DayEntryId = MatterFields.Required(value, 0, "dayEntryId").GetUInt32(),
@@ -269,7 +269,7 @@ public static class CommodityTariff
 
         public required IReadOnlyList<uint> DayEntryIds { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DayPatternStruct Read(MatterValue value) => new()
         {
             DayPatternId = MatterFields.Required(value, 0, "dayPatternId").GetUInt32(),
@@ -303,7 +303,7 @@ public static class CommodityTariff
 
         public required IReadOnlyList<uint> DayEntryIds { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DayStruct Read(MatterValue value) => new()
         {
             Date = MatterFields.Required(value, 0, "date").GetEpochSeconds(),
@@ -351,7 +351,7 @@ public static class CommodityTariff
 
         public required ushort PeakPeriod { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PeakPeriodStruct Read(MatterValue value) => new()
         {
             Severity = (PeakPeriodSeverityEnum)MatterFields.Required(value, 0, "severity").GetInt32(),
@@ -373,8 +373,8 @@ public static class CommodityTariff
     {
         public required uint TariffComponentId { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public TariffPriceStruct? Price { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<TariffPriceStruct?> Price { get; init; }
 
         public bool? FriendlyCredit { get; init; }
 
@@ -386,22 +386,22 @@ public static class CommodityTariff
 
         public required long? Threshold { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public string? Label { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<string?> Label { get; init; }
 
         public bool? Predicted { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TariffComponentStruct Read(MatterValue value) => new()
         {
             TariffComponentId = MatterFields.Required(value, 0, "tariffComponentId").GetUInt32(),
-            Price = MatterFields.Optional(value, 1, "price") is { IsNull: false } field1 ? TariffPriceStruct.Read(field1) : null,
+            Price = value.TryGetField(1, "price", out var field1) ? new Optional<TariffPriceStruct?>(field1.IsNull ? null : TariffPriceStruct.Read(field1)) : default,
             FriendlyCredit = MatterFields.Optional(value, 2, "friendlyCredit") is { IsNull: false } field2 ? field2.GetBoolean() : null,
             AuxiliaryLoad = MatterFields.Optional(value, 3, "auxiliaryLoad") is { IsNull: false } field3 ? AuxiliaryLoadSwitchSettingsStruct.Read(field3) : null,
             PeakPeriod = MatterFields.Optional(value, 4, "peakPeriod") is { IsNull: false } field4 ? PeakPeriodStruct.Read(field4) : null,
             PowerThreshold = MatterFields.Optional(value, 5, "powerThreshold") is { IsNull: false } field5 ? Globals.PowerThresholdStruct.Read(field5) : null,
             Threshold = MatterFields.Optional(value, 6, "threshold") is { IsNull: false } field6 ? field6.GetInt64() : null,
-            Label = MatterFields.Optional(value, 7, "label") is { IsNull: false } field7 ? field7.GetString() : null,
+            Label = value.TryGetField(7, "label", out var field7) ? new Optional<string?>(field7.IsNull ? null : field7.GetString()) : default,
             Predicted = MatterFields.Optional(value, 8, "predicted") is { IsNull: false } field8 ? field8.GetBoolean() : null,
         };
 
@@ -410,10 +410,17 @@ public static class CommodityTariff
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "tariffComponentId");
             writer.WriteUInt64(TariffComponentId);
-            if (Price is { } field1)
+            if (Price.IsPresent)
             {
                 writer.WriteFieldName(1, "price");
-                field1.Write(writer);
+                if (Price.Value is { } field1)
+                {
+                    field1.Write(writer);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (FriendlyCredit is { } field2)
             {
@@ -444,10 +451,17 @@ public static class CommodityTariff
             {
                 writer.WriteNull();
             }
-            if (Label is { } field7)
+            if (Label.IsPresent)
             {
                 writer.WriteFieldName(7, "label");
-                writer.WriteString(field7);
+                if (Label.Value is { } field7)
+                {
+                    writer.WriteString(field7);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (Predicted is { } field8)
             {
@@ -464,17 +478,17 @@ public static class CommodityTariff
 
         public required string? ProviderName { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public Globals.CurrencyStruct? Currency { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<Globals.CurrencyStruct?> Currency { get; init; }
 
         public required BlockModeEnum? BlockMode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TariffInformationStruct Read(MatterValue value) => new()
         {
             TariffLabel = MatterFields.Optional(value, 0, "tariffLabel") is { IsNull: false } field0 ? field0.GetString() : null,
             ProviderName = MatterFields.Optional(value, 1, "providerName") is { IsNull: false } field1 ? field1.GetString() : null,
-            Currency = MatterFields.Optional(value, 2, "currency") is { IsNull: false } field2 ? Globals.CurrencyStruct.Read(field2) : null,
+            Currency = value.TryGetField(2, "currency", out var field2) ? new Optional<Globals.CurrencyStruct?>(field2.IsNull ? null : Globals.CurrencyStruct.Read(field2)) : default,
             BlockMode = MatterFields.Optional(value, 3, "blockMode") is { IsNull: false } field3 ? (BlockModeEnum)field3.GetInt32() : null,
         };
 
@@ -499,10 +513,17 @@ public static class CommodityTariff
             {
                 writer.WriteNull();
             }
-            if (Currency is { } field2)
+            if (Currency.IsPresent)
             {
                 writer.WriteFieldName(2, "currency");
-                field2.Write(writer);
+                if (Currency.Value is { } field2)
+                {
+                    field2.Write(writer);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             writer.WriteFieldName(3, "blockMode");
             if (BlockMode is { } field3)
@@ -525,7 +546,7 @@ public static class CommodityTariff
 
         public required IReadOnlyList<uint> TariffComponentIds { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TariffPeriodStruct Read(MatterValue value) => new()
         {
             Label = MatterFields.Optional(value, 0, "label") is { IsNull: false } field0 ? field0.GetString() : null,
@@ -571,7 +592,7 @@ public static class CommodityTariff
 
         public short? PriceLevel { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TariffPriceStruct Read(MatterValue value) => new()
         {
             PriceType = (Globals.TariffPriceTypeEnum)MatterFields.Required(value, 0, "priceType").GetInt32(),
@@ -621,7 +642,7 @@ public static class CommodityTariff
 
         public required TariffComponentStruct TariffComponent { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GetTariffComponentResponse Read(MatterValue value) => new()
         {
             Label = MatterFields.Optional(value, 0, "label") is { IsNull: false } field0 ? field0.GetString() : null,
@@ -649,7 +670,7 @@ public static class CommodityTariff
     {
         public required DayEntryStruct DayEntry { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GetDayEntryResponse Read(MatterValue value) => new()
         {
             DayEntry = DayEntryStruct.Read(MatterFields.Required(value, 0, "dayEntry")),

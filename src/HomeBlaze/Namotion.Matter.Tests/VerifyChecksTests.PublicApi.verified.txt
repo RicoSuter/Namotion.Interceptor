@@ -247,6 +247,8 @@ namespace Namotion.Matter.Values
         public int GetInt32() { }
         public long GetInt64() { }
         public System.Collections.Generic.IReadOnlyList<T> GetList<T>(System.Func<Namotion.Matter.Values.MatterValue, T> readItem) { }
+        public System.DateTime GetLocalEpochMicroseconds() { }
+        public System.DateTime GetLocalEpochSeconds() { }
         public System.DateTimeOffset GetPosixMilliseconds() { }
         public sbyte GetSByte() { }
         public float GetSingle() { }
@@ -267,5 +269,18 @@ namespace Namotion.Matter.Values
         String = 3,
         List = 4,
         Struct = 5,
+    }
+    public readonly struct Optional<T> : System.IEquatable<Namotion.Matter.Values.Optional<T>>
+    {
+        public Optional(T value) { }
+        public bool IsPresent { get; }
+        public T Value { get; }
+        public bool Equals(Namotion.Matter.Values.Optional<T> other) { }
+        public override bool Equals(object? obj) { }
+        public override int GetHashCode() { }
+        public override string ToString() { }
+        public static Namotion.Matter.Values.Optional<T> op_Implicit(T value) { }
+        public static bool operator !=(Namotion.Matter.Values.Optional<T> left, Namotion.Matter.Values.Optional<T> right) { }
+        public static bool operator ==(Namotion.Matter.Values.Optional<T> left, Namotion.Matter.Values.Optional<T> right) { }
     }
 }

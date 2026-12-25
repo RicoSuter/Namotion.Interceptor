@@ -97,7 +97,7 @@ public static class GeneralCommissioning
 
         public required ushort MaxCumulativeFailsafeSeconds { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static BasicCommissioningInfo Read(MatterValue value) => new()
         {
             FailSafeExpiryLengthSeconds = MatterFields.Required(value, 0, "failSafeExpiryLengthSeconds").GetUInt16(),
@@ -166,7 +166,7 @@ public static class GeneralCommissioning
 
         public required string DebugText { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ArmFailSafeResponse Read(MatterValue value) => new()
         {
             ErrorCode = (CommissioningErrorEnum)MatterFields.Required(value, 0, "errorCode").GetInt32(),
@@ -203,7 +203,7 @@ public static class GeneralCommissioning
 
         public required string DebugText { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SetRegulatoryConfigResponse Read(MatterValue value) => new()
         {
             ErrorCode = (CommissioningErrorEnum)MatterFields.Required(value, 0, "errorCode").GetInt32(),
@@ -218,7 +218,7 @@ public static class GeneralCommissioning
 
         public required string DebugText { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CommissioningCompleteResponse Read(MatterValue value) => new()
         {
             ErrorCode = (CommissioningErrorEnum)MatterFields.Required(value, 0, "errorCode").GetInt32(),
@@ -249,7 +249,7 @@ public static class GeneralCommissioning
     {
         public required CommissioningErrorEnum ErrorCode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SetTcAcknowledgementsResponse Read(MatterValue value) => new()
         {
             ErrorCode = (CommissioningErrorEnum)MatterFields.Required(value, 0, "errorCode").GetInt32(),

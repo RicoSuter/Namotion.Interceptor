@@ -62,49 +62,77 @@ public static class ElectricalEnergyMeasurement
 
     public sealed class CumulativeEnergyResetStruct : IMatterPayload
     {
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public DateTimeOffset? ImportedResetTimestamp { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<DateTimeOffset?> ImportedResetTimestamp { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public DateTimeOffset? ExportedResetTimestamp { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<DateTimeOffset?> ExportedResetTimestamp { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public ulong? ImportedResetSystime { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ulong?> ImportedResetSystime { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public ulong? ExportedResetSystime { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ulong?> ExportedResetSystime { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CumulativeEnergyResetStruct Read(MatterValue value) => new()
         {
-            ImportedResetTimestamp = MatterFields.Optional(value, 0, "importedResetTimestamp") is { IsNull: false } field0 ? field0.GetEpochSeconds() : null,
-            ExportedResetTimestamp = MatterFields.Optional(value, 1, "exportedResetTimestamp") is { IsNull: false } field1 ? field1.GetEpochSeconds() : null,
-            ImportedResetSystime = MatterFields.Optional(value, 2, "importedResetSystime") is { IsNull: false } field2 ? field2.GetUInt64() : null,
-            ExportedResetSystime = MatterFields.Optional(value, 3, "exportedResetSystime") is { IsNull: false } field3 ? field3.GetUInt64() : null,
+            ImportedResetTimestamp = value.TryGetField(0, "importedResetTimestamp", out var field0) ? new Optional<DateTimeOffset?>(field0.IsNull ? null : field0.GetEpochSeconds()) : default,
+            ExportedResetTimestamp = value.TryGetField(1, "exportedResetTimestamp", out var field1) ? new Optional<DateTimeOffset?>(field1.IsNull ? null : field1.GetEpochSeconds()) : default,
+            ImportedResetSystime = value.TryGetField(2, "importedResetSystime", out var field2) ? new Optional<ulong?>(field2.IsNull ? null : field2.GetUInt64()) : default,
+            ExportedResetSystime = value.TryGetField(3, "exportedResetSystime", out var field3) ? new Optional<ulong?>(field3.IsNull ? null : field3.GetUInt64()) : default,
         };
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
-            if (ImportedResetTimestamp is { } field0)
+            if (ImportedResetTimestamp.IsPresent)
             {
                 writer.WriteFieldName(0, "importedResetTimestamp");
-                writer.WriteInt64(MatterTime.ToEpochSeconds(field0));
+                if (ImportedResetTimestamp.Value is { } field0)
+                {
+                    writer.WriteInt64(MatterTime.ToEpochSeconds(field0));
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (ExportedResetTimestamp is { } field1)
+            if (ExportedResetTimestamp.IsPresent)
             {
                 writer.WriteFieldName(1, "exportedResetTimestamp");
-                writer.WriteInt64(MatterTime.ToEpochSeconds(field1));
+                if (ExportedResetTimestamp.Value is { } field1)
+                {
+                    writer.WriteInt64(MatterTime.ToEpochSeconds(field1));
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (ImportedResetSystime is { } field2)
+            if (ImportedResetSystime.IsPresent)
             {
                 writer.WriteFieldName(2, "importedResetSystime");
-                writer.WriteUInt64(field2);
+                if (ImportedResetSystime.Value is { } field2)
+                {
+                    writer.WriteUInt64(field2);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (ExportedResetSystime is { } field3)
+            if (ExportedResetSystime.IsPresent)
             {
                 writer.WriteFieldName(3, "exportedResetSystime");
-                writer.WriteUInt64(field3);
+                if (ExportedResetSystime.Value is { } field3)
+                {
+                    writer.WriteUInt64(field3);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             writer.WriteEndStruct();
         }
@@ -126,7 +154,7 @@ public static class ElectricalEnergyMeasurement
 
         public long? ReactiveEnergy { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static EnergyMeasurementStruct Read(MatterValue value) => new()
         {
             Energy = MatterFields.Required(value, 0, "energy").GetInt64(),
@@ -184,7 +212,7 @@ public static class ElectricalEnergyMeasurement
 
         public EnergyMeasurementStruct? EnergyExported { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CumulativeEnergyMeasuredEvent Read(MatterValue value) => new()
         {
             EnergyImported = MatterFields.Optional(value, 0, "energyImported") is { IsNull: false } field0 ? EnergyMeasurementStruct.Read(field0) : null,
@@ -199,7 +227,7 @@ public static class ElectricalEnergyMeasurement
 
         public EnergyMeasurementStruct? EnergyExported { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PeriodicEnergyMeasuredEvent Read(MatterValue value) => new()
         {
             EnergyImported = MatterFields.Optional(value, 0, "energyImported") is { IsNull: false } field0 ? EnergyMeasurementStruct.Read(field0) : null,

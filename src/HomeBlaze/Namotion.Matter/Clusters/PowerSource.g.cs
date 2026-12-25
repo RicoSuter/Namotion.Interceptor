@@ -305,7 +305,7 @@ public static class PowerSource
 
         public required IReadOnlyList<WiredFaultEnum> Previous { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static WiredFaultChangeEvent Read(MatterValue value) => new()
         {
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (WiredFaultEnum)item.GetInt32()),
@@ -320,7 +320,7 @@ public static class PowerSource
 
         public required IReadOnlyList<BatFaultEnum> Previous { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static BatFaultChangeEvent Read(MatterValue value) => new()
         {
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (BatFaultEnum)item.GetInt32()),
@@ -335,7 +335,7 @@ public static class PowerSource
 
         public required IReadOnlyList<BatChargeFaultEnum> Previous { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static BatChargeFaultChangeEvent Read(MatterValue value) => new()
         {
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (BatChargeFaultEnum)item.GetInt32()),

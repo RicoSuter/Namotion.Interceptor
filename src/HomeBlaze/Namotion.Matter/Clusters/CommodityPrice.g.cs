@@ -76,7 +76,7 @@ public static class CommodityPrice
 
         public uint? TariffComponentId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CommodityPriceComponentStruct Read(MatterValue value) => new()
         {
             Price = MatterFields.Required(value, 0, "price").GetInt64(),
@@ -127,7 +127,7 @@ public static class CommodityPrice
 
         public IReadOnlyList<CommodityPriceComponentStruct>? Components { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CommodityPriceStruct Read(MatterValue value) => new()
         {
             PeriodStart = MatterFields.Required(value, 0, "periodStart").GetEpochSeconds(),
@@ -195,7 +195,7 @@ public static class CommodityPrice
     {
         public required CommodityPriceStruct? CurrentPrice { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GetDetailedPriceResponse Read(MatterValue value) => new()
         {
             CurrentPrice = MatterFields.Optional(value, 0, "currentPrice") is { IsNull: false } field0 ? CommodityPriceStruct.Read(field0) : null,
@@ -221,7 +221,7 @@ public static class CommodityPrice
     {
         public required IReadOnlyList<CommodityPriceStruct> PriceForecast { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GetDetailedForecastResponse Read(MatterValue value) => new()
         {
             PriceForecast = MatterFields.Required(value, 0, "priceForecast").GetList(CommodityPriceStruct.Read),
@@ -233,7 +233,7 @@ public static class CommodityPrice
     {
         public required CommodityPriceStruct? CurrentPrice { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PriceChangeEvent Read(MatterValue value) => new()
         {
             CurrentPrice = MatterFields.Optional(value, 0, "currentPrice") is { IsNull: false } field0 ? CommodityPriceStruct.Read(field0) : null,

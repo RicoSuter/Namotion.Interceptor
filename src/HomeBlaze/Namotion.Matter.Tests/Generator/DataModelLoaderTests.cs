@@ -324,6 +324,109 @@ public class DataModelLoaderTests
     }
 
     [Fact]
+    public void WhenIdentifierOverrideMatchesNoElement_ThenLoadingThrows()
+    {
+        // Arrange
+        var overrides = new GeneratorOverrides { Identifiers = new Dictionary<string, string> { ["Test.ModeEnum.Missing"] = "Other" } };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([TestCluster], overrides));
+        Assert.Contains("'Test.ModeEnum.Missing' match no element", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenFieldAndAttributeAreListedAsLocalTime_ThenTheyGetTheLocalTimePrimitives()
+    {
+        // Arrange
+        var cluster = TestCluster.Replace("{\"id\": 2, \"name\": \"Hidden\", \"type\": \"uint8\", \"conformance\": \"disallowed\"}",
+            "{\"id\": 2, \"name\": \"LocalTime\", \"type\": \"epoch-us\", \"nullable\": true, \"conformance\": \"mandatory\"}", StringComparison.Ordinal);
+        var overrides = new GeneratorOverrides { LocalTimes = ["Test.Changed.Time", "Test.LocalTime"] };
+
+        // Act
+        var test = Assert.Single(Load([cluster], overrides).Clusters);
+
+        // Assert
+        Assert.Equal(PrimitiveType.LocalEpochSeconds, test.Events.Single().Fields[0].Type.Primitive);
+        Assert.Equal(PrimitiveType.LocalEpochMicroseconds, test.Attributes.Single(attribute => attribute.Name == "LocalTime").Type.Primitive);
+        var record = test.DataTypes.OfType<StructDefinition>().Single(structType => structType.Name == "ChangedEvent");
+        Assert.Equal(PrimitiveType.LocalEpochSeconds, record.Fields[0].Type.Primitive);
+    }
+
+    [Fact]
+    public void WhenLocalTimeMatchesNoField_ThenLoadingThrows()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([TestCluster], new GeneratorOverrides { LocalTimes = ["Test.Changed.Missing"] }));
+        Assert.Contains("'Test.Changed.Missing' match no attribute or field", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenLocalTimeIsNotEpochTime_ThenLoadingThrows()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([TestCluster], new GeneratorOverrides { LocalTimes = ["Test.MoveTo.Level"] }));
+        Assert.Contains("Test.MoveTo.Level is listed as a local time but its type 'uint8'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenClusterDeclaresDatatypeNameTwice_ThenLoadingThrows()
+    {
+        // Arrange
+        var cluster = TestCluster.Replace("\"datatypes\": [", "\"datatypes\": [{\"name\": \"ModeEnum\", \"kind\": \"alias\", \"base\": \"uint8\"},", StringComparison.Ordinal);
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([cluster]));
+        Assert.Contains("Test: the datatype name 'ModeEnum' occurs more than once", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenTypedefIsDeclaredByTheOwnClusterAndAnother_ThenTheOwnTypedefIsUsed()
+    {
+        // Act
+        var model = Load([TypedefCluster(1, "First", "uint8"), TypedefCluster(2, "Second", "uint16")]);
+
+        // Assert
+        Assert.Equal([PrimitiveType.UInt8, PrimitiveType.UInt16], model.Clusters.Select(cluster => cluster.Attributes.Single().Type.Primitive));
+    }
+
+    [Fact]
+    public void WhenTypedefIsDeclaredOnlyBySeveralOtherClusters_ThenLoadingThrows()
+    {
+        // Arrange
+        const string user = """
+            {"id": 3, "name": "User", "revision": 1, "attributes": [{"id": 0, "name": "Value", "type": "LevelType", "conformance": "mandatory"}]}
+            """;
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([TypedefCluster(1, "First", "uint8"), TypedefCluster(2, "Second", "uint16"), user]));
+        Assert.Contains("User.Value: the type 'LevelType' is declared by several clusters: First, Second", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenBitmapIsMap64_ThenUnderlyingTypeIsUInt64AlsoWithOnlyLowBits()
+    {
+        // Arrange
+        var cluster = TestCluster.Replace("\"base\": \"map8\"", "\"base\": \"map64\"", StringComparison.Ordinal);
+
+        // Act
+        var bitmap = Assert.Single(Load([cluster]).Clusters).DataTypes.OfType<BitmapDefinition>().Single();
+
+        // Assert
+        Assert.Equal(PrimitiveType.UInt64, bitmap.Underlying);
+    }
+
+    [Fact]
+    public void WhenBitIsOutsideTheWidthOfTheBitmap_ThenLoadingThrows()
+    {
+        // Arrange
+        var cluster = TestCluster.Replace("{\"from\": 1, \"to\": 2, \"name\": \"Speed\"", "{\"from\": 1, \"to\": 8, \"name\": \"Speed\"", StringComparison.Ordinal);
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([cluster]));
+        Assert.Contains("Test.OptionsBitmap.Speed: the bits 1 to 8 do not fit the 8 bits of map8", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void WhenTypeDoesNotExist_ThenLoadingThrowsWithThePath()
     {
         // Arrange
@@ -371,6 +474,12 @@ public class DataModelLoaderTests
         Assert.Equal([(0u, "AddGroup"), (0u, "AddGroupResponse"), (1u, "ViewGroup"), (1u, "ViewGroupResponse")],
             groups.Commands.Where(command => command.Id <= 1).Select(command => (command.Id, command.Name)));
     }
+
+    private static string TypedefCluster(int id, string name, string underlying) => $$"""
+        {"id": {{id}}, "name": "{{name}}", "revision": 1,
+         "attributes": [{"id": 0, "name": "Value", "type": "LevelType", "conformance": "mandatory"}],
+         "datatypes": [{"name": "LevelType", "kind": "alias", "base": "{{underlying}}"}]}
+        """;
 
     internal static DataModelSource Source(IEnumerable<string> clusters) => DataModelSource.Parse($$"""{"specification": "test", "clusters": [{{string.Join(',', clusters)}}]}""");
 

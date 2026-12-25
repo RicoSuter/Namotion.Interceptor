@@ -64,7 +64,7 @@ internal sealed class MatterJsModelReader
         {
             "enum" => new RawEnum(name, Array(element, "items")
                 .Select(item => new RawEnumItem(item.GetProperty("value").GetUInt64(), Name(item), ReadConformance(item))).ToArray()),
-            "bitmap" => new RawBitmap(name, Array(element, "bits")
+            "bitmap" => new RawBitmap(name, OptionalString(element, "base"), Array(element, "bits")
                 .Select(bit => new RawBitfield(bit.GetProperty("from").GetInt32(), bit.GetProperty("to").GetInt32(), Name(bit), ReadConformance(bit))).ToArray()),
             "struct" => new RawStruct(name, Flag(element, "fabricScoped"), ReadFields(element)),
             "alias" => new RawNumber(name, element.GetProperty("base").GetString()!),

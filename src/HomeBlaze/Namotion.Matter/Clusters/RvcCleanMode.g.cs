@@ -82,7 +82,7 @@ public static class RvcCleanMode
 
         public required ModeTag Value { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ModeTagStruct Read(MatterValue value) => new()
         {
             MfgCode = MatterFields.Optional(value, 0, "mfgCode") is { IsNull: false } field0 ? field0.GetUInt16() : null,
@@ -111,7 +111,7 @@ public static class RvcCleanMode
 
         public required IReadOnlyList<ModeTagStruct> ModeTags { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ModeOptionStruct Read(MatterValue value) => new()
         {
             Label = MatterFields.Required(value, 0, "label").GetString(),
@@ -139,7 +139,7 @@ public static class RvcCleanMode
 
         public string? StatusText { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ChangeToModeResponse Read(MatterValue value) => new()
         {
             Status = (ModeChangeStatus)MatterFields.Required(value, 0, "status").GetInt32(),

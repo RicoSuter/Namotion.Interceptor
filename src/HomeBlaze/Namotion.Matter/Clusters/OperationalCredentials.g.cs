@@ -110,7 +110,7 @@ public static class OperationalCredentials
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static FabricDescriptorStruct Read(MatterValue value) => new()
         {
             RootPublicKey = MatterFields.Required(value, 1, "rootPublicKey").GetBytes(),
@@ -159,7 +159,7 @@ public static class OperationalCredentials
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static NocStruct Read(MatterValue value) => new()
         {
             Noc = MatterFields.Required(value, 1, "noc").GetBytes(),
@@ -231,7 +231,7 @@ public static class OperationalCredentials
 
         public required byte[] AttestationSignature { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AttestationResponse Read(MatterValue value) => new()
         {
             AttestationElements = MatterFields.Required(value, 0, "attestationElements").GetBytes(),
@@ -258,7 +258,7 @@ public static class OperationalCredentials
     {
         public required byte[] Certificate { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CertificateChainResponse Read(MatterValue value) => new()
         {
             Certificate = MatterFields.Required(value, 0, "certificate").GetBytes(),
@@ -293,7 +293,7 @@ public static class OperationalCredentials
 
         public required byte[] AttestationSignature { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CsrResponse Read(MatterValue value) => new()
         {
             NocsrElements = MatterFields.Required(value, 0, "nocsrElements").GetBytes(),
@@ -364,7 +364,7 @@ public static class OperationalCredentials
 
         public string? DebugText { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static NocResponse Read(MatterValue value) => new()
         {
             StatusCode = (NodeOperationalCertStatusEnum)MatterFields.Required(value, 0, "statusCode").GetInt32(),
@@ -473,7 +473,7 @@ public static class OperationalCredentials
 
         public required byte[] Signature { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SignVidVerificationResponse Read(MatterValue value) => new()
         {
             FabricIndex = MatterFields.Required(value, 0, "fabricIndex").GetByte(),

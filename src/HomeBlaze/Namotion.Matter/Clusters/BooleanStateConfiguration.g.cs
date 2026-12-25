@@ -126,7 +126,7 @@ public static class BooleanStateConfiguration
 
         public AlarmModeBitmap? AlarmsSuppressed { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AlarmsStateChangedEvent Read(MatterValue value) => new()
         {
             AlarmsActive = (AlarmModeBitmap)MatterFields.Required(value, 0, "alarmsActive").GetUInt64(),
@@ -139,7 +139,7 @@ public static class BooleanStateConfiguration
     {
         public required SensorFaultBitmap SensorFault { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SensorFaultEvent Read(MatterValue value) => new()
         {
             SensorFault = (SensorFaultBitmap)MatterFields.Required(value, 0, "sensorFault").GetUInt64(),

@@ -68,7 +68,7 @@ public static class ContentAppObserver
 
         public string? EncodingHint { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ContentAppMessageResponse Read(MatterValue value) => new()
         {
             Status = (StatusEnum)MatterFields.Required(value, 0, "status").GetInt32(),

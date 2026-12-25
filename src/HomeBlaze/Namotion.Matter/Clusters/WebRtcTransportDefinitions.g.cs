@@ -18,7 +18,7 @@ public static class WebRtcTransportDefinitions
 
         public required ushort? SdpmLineIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static IceCandidateStruct Read(MatterValue value) => new()
         {
             Candidate = MatterFields.Required(value, 0, "candidate").GetString(),
@@ -63,7 +63,7 @@ public static class WebRtcTransportDefinitions
 
         public ushort? Caid { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static IceServerStruct Read(MatterValue value) => new()
         {
             Urls = MatterFields.Required(value, 0, "urls").GetList(static item => item.GetString()),
@@ -128,11 +128,11 @@ public static class WebRtcTransportDefinitions
 
         public required Globals.StreamUsageEnum StreamUsage { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public ushort? VideoStreamId { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ushort?> VideoStreamId { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public ushort? AudioStreamId { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ushort?> AudioStreamId { get; init; }
 
         public required bool MetadataEnabled { get; init; }
 
@@ -142,15 +142,15 @@ public static class WebRtcTransportDefinitions
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static WebRtcSessionStruct Read(MatterValue value) => new()
         {
             Id = MatterFields.Required(value, 0, "id").GetUInt16(),
             PeerNodeId = MatterFields.Required(value, 1, "peerNodeId").GetUInt64(),
             PeerEndpointId = MatterFields.Required(value, 2, "peerEndpointId").GetUInt16(),
             StreamUsage = (Globals.StreamUsageEnum)MatterFields.Required(value, 3, "streamUsage").GetInt32(),
-            VideoStreamId = MatterFields.Optional(value, 4, "videoStreamId") is { IsNull: false } field4 ? field4.GetUInt16() : null,
-            AudioStreamId = MatterFields.Optional(value, 5, "audioStreamId") is { IsNull: false } field5 ? field5.GetUInt16() : null,
+            VideoStreamId = value.TryGetField(4, "videoStreamId", out var field4) ? new Optional<ushort?>(field4.IsNull ? null : field4.GetUInt16()) : default,
+            AudioStreamId = value.TryGetField(5, "audioStreamId", out var field5) ? new Optional<ushort?>(field5.IsNull ? null : field5.GetUInt16()) : default,
             MetadataEnabled = MatterFields.Required(value, 6, "metadataEnabled").GetBoolean(),
             VideoStreams = MatterFields.Optional(value, 7, "videoStreams") is { IsNull: false } field7 ? field7.GetList(static item => item.GetUInt16()) : null,
             AudioStreams = MatterFields.Optional(value, 8, "audioStreams") is { IsNull: false } field8 ? field8.GetList(static item => item.GetUInt16()) : null,
@@ -168,15 +168,29 @@ public static class WebRtcTransportDefinitions
             writer.WriteUInt64(PeerEndpointId);
             writer.WriteFieldName(3, "streamUsage");
             writer.WriteUInt64((ulong)StreamUsage);
-            if (VideoStreamId is { } field4)
+            if (VideoStreamId.IsPresent)
             {
                 writer.WriteFieldName(4, "videoStreamId");
-                writer.WriteUInt64(field4);
+                if (VideoStreamId.Value is { } field4)
+                {
+                    writer.WriteUInt64(field4);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (AudioStreamId is { } field5)
+            if (AudioStreamId.IsPresent)
             {
                 writer.WriteFieldName(5, "audioStreamId");
-                writer.WriteUInt64(field5);
+                if (AudioStreamId.Value is { } field5)
+                {
+                    writer.WriteUInt64(field5);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             writer.WriteFieldName(6, "metadataEnabled");
             writer.WriteBoolean(MetadataEnabled);

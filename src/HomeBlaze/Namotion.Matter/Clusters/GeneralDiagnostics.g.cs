@@ -110,7 +110,7 @@ public static class GeneralDiagnostics
 
         public required uint TotalInteractionModelMessagesReceived { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DeviceLoadStruct Read(MatterValue value) => new()
         {
             CurrentSubscriptions = MatterFields.Required(value, 0, "currentSubscriptions").GetUInt16(),
@@ -187,7 +187,7 @@ public static class GeneralDiagnostics
 
         public required InterfaceTypeEnum Type { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static NetworkInterface Read(MatterValue value) => new()
         {
             Name = MatterFields.Required(value, 0, "name").GetString(),
@@ -283,7 +283,7 @@ public static class GeneralDiagnostics
 
         public required DateTimeOffset? PosixTimeMs { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TimeSnapshotResponse Read(MatterValue value) => new()
         {
             SystemTimeMs = MatterFields.Required(value, 0, "systemTimeMs").GetUInt64(),
@@ -318,7 +318,7 @@ public static class GeneralDiagnostics
     {
         public required byte[] Payload { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PayloadTestResponse Read(MatterValue value) => new()
         {
             Payload = MatterFields.Required(value, 0, "payload").GetBytes(),
@@ -332,7 +332,7 @@ public static class GeneralDiagnostics
 
         public required IReadOnlyList<HardwareFaultEnum> Previous { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static HardwareFaultChangeEvent Read(MatterValue value) => new()
         {
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (HardwareFaultEnum)item.GetInt32()),
@@ -347,7 +347,7 @@ public static class GeneralDiagnostics
 
         public required IReadOnlyList<RadioFaultEnum> Previous { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RadioFaultChangeEvent Read(MatterValue value) => new()
         {
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (RadioFaultEnum)item.GetInt32()),
@@ -362,7 +362,7 @@ public static class GeneralDiagnostics
 
         public required IReadOnlyList<NetworkFaultEnum> Previous { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static NetworkFaultChangeEvent Read(MatterValue value) => new()
         {
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (NetworkFaultEnum)item.GetInt32()),
@@ -375,7 +375,7 @@ public static class GeneralDiagnostics
     {
         public required BootReasonEnum BootReason { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static BootReasonEvent Read(MatterValue value) => new()
         {
             BootReason = (BootReasonEnum)MatterFields.Required(value, 0, "bootReason").GetInt32(),

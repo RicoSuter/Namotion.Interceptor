@@ -65,7 +65,7 @@ public static class MediaInput
 
         public required string Description { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static InputInfoStruct Read(MatterValue value) => new()
         {
             Index = MatterFields.Required(value, 0, "index").GetByte(),

@@ -131,7 +131,7 @@ public static class DeviceEnergyManagement
 
         public sbyte? LoadControl { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ConstraintsStruct Read(MatterValue value) => new()
         {
             StartTime = MatterFields.Required(value, 0, "startTime").GetEpochSeconds(),
@@ -177,7 +177,7 @@ public static class DeviceEnergyManagement
 
         public ushort? Currency { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CostStruct Read(MatterValue value) => new()
         {
             CostType = (CostTypeEnum)MatterFields.Required(value, 0, "costType").GetInt32(),
@@ -250,8 +250,8 @@ public static class DeviceEnergyManagement
 
         public required DateTimeOffset EndTime { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public DateTimeOffset? EarliestStartTime { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<DateTimeOffset?> EarliestStartTime { get; init; }
 
         public DateTimeOffset? LatestEndTime { get; init; }
 
@@ -261,14 +261,14 @@ public static class DeviceEnergyManagement
 
         public required ForecastUpdateReasonEnum ForecastUpdateReason { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ForecastStruct Read(MatterValue value) => new()
         {
             ForecastId = MatterFields.Required(value, 0, "forecastId").GetUInt32(),
             ActiveSlotNumber = MatterFields.Optional(value, 1, "activeSlotNumber") is { IsNull: false } field1 ? field1.GetUInt16() : null,
             StartTime = MatterFields.Required(value, 2, "startTime").GetEpochSeconds(),
             EndTime = MatterFields.Required(value, 3, "endTime").GetEpochSeconds(),
-            EarliestStartTime = MatterFields.Optional(value, 4, "earliestStartTime") is { IsNull: false } field4 ? field4.GetEpochSeconds() : null,
+            EarliestStartTime = value.TryGetField(4, "earliestStartTime", out var field4) ? new Optional<DateTimeOffset?>(field4.IsNull ? null : field4.GetEpochSeconds()) : default,
             LatestEndTime = MatterFields.Optional(value, 5, "latestEndTime") is { IsNull: false } field5 ? field5.GetEpochSeconds() : null,
             IsPausable = MatterFields.Required(value, 6, "isPausable").GetBoolean(),
             Slots = MatterFields.Required(value, 7, "slots").GetList(SlotStruct.Read),
@@ -293,10 +293,17 @@ public static class DeviceEnergyManagement
             writer.WriteInt64(MatterTime.ToEpochSeconds(StartTime));
             writer.WriteFieldName(3, "endTime");
             writer.WriteInt64(MatterTime.ToEpochSeconds(EndTime));
-            if (EarliestStartTime is { } field4)
+            if (EarliestStartTime.IsPresent)
             {
                 writer.WriteFieldName(4, "earliestStartTime");
-                writer.WriteInt64(MatterTime.ToEpochSeconds(field4));
+                if (EarliestStartTime.Value is { } field4)
+                {
+                    writer.WriteInt64(MatterTime.ToEpochSeconds(field4));
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (LatestEndTime is { } field5)
             {
@@ -334,7 +341,7 @@ public static class DeviceEnergyManagement
 
         public required PowerAdjustReasonEnum Cause { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PowerAdjustCapabilityStruct Read(MatterValue value) => new()
         {
             PowerAdjustCapability = MatterFields.Optional(value, 0, "powerAdjustCapability") is { IsNull: false } field0 ? field0.GetList(PowerAdjustStruct.Read) : null,
@@ -376,7 +383,7 @@ public static class DeviceEnergyManagement
 
         public required uint MaxDuration { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PowerAdjustStruct Read(MatterValue value) => new()
         {
             MinPower = MatterFields.Required(value, 0, "minPower").GetInt64(),
@@ -408,7 +415,7 @@ public static class DeviceEnergyManagement
 
         public required uint Duration { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SlotAdjustmentStruct Read(MatterValue value) => new()
         {
             SlotIndex = MatterFields.Required(value, 0, "slotIndex").GetByte(),
@@ -470,7 +477,7 @@ public static class DeviceEnergyManagement
 
         public uint? MaxDurationAdjustment { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SlotStruct Read(MatterValue value) => new()
         {
             MinDuration = MatterFields.Required(value, 0, "minDuration").GetUInt32(),
@@ -682,7 +689,7 @@ public static class DeviceEnergyManagement
 
         public required long EnergyUse { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PowerAdjustEndEvent Read(MatterValue value) => new()
         {
             Cause = (CauseEnum)MatterFields.Required(value, 0, "cause").GetInt32(),
@@ -696,7 +703,7 @@ public static class DeviceEnergyManagement
     {
         public required CauseEnum Cause { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ResumedEvent Read(MatterValue value) => new()
         {
             Cause = (CauseEnum)MatterFields.Required(value, 0, "cause").GetInt32(),

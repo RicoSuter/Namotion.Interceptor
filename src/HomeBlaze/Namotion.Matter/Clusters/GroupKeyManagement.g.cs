@@ -79,7 +79,7 @@ public static class GroupKeyManagement
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GroupInfoMapStruct Read(MatterValue value) => new()
         {
             GroupId = MatterFields.Required(value, 1, "groupId").GetUInt16(),
@@ -122,7 +122,7 @@ public static class GroupKeyManagement
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GroupKeyMapStruct Read(MatterValue value) => new()
         {
             GroupId = MatterFields.Required(value, 1, "groupId").GetUInt16(),
@@ -180,7 +180,7 @@ public static class GroupKeyManagement
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GroupKeySetStruct Read(MatterValue value) => new()
         {
             GroupKeySetId = MatterFields.Required(value, 0, "groupKeySetId").GetUInt16(),
@@ -276,7 +276,7 @@ public static class GroupKeyManagement
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GroupcastAdoptionStruct Read(MatterValue value) => new()
         {
             GroupcastAdopted = MatterFields.Required(value, 0, "groupcastAdopted").GetBoolean(),
@@ -330,7 +330,7 @@ public static class GroupKeyManagement
     {
         public required GroupKeySetStruct GroupKeySet { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static KeySetReadResponse Read(MatterValue value) => new()
         {
             GroupKeySet = GroupKeySetStruct.Read(MatterFields.Required(value, 0, "groupKeySet")),
@@ -356,7 +356,7 @@ public static class GroupKeyManagement
     {
         public required IReadOnlyList<ushort> GroupKeySetIds { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static KeySetReadAllIndicesResponse Read(MatterValue value) => new()
         {
             GroupKeySetIds = MatterFields.Required(value, 0, "groupKeySetIds").GetList(static item => item.GetUInt16()),

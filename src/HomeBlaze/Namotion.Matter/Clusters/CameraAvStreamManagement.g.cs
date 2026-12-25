@@ -195,7 +195,7 @@ public static class CameraAvStreamManagement
 
         public byte[]? UserDefined { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AvMetadataStruct Read(MatterValue value) => new()
         {
             UtcTime = MatterFields.Optional(value, 1, "utcTime") is { IsNull: false } field1 ? field1.GetEpochMicroseconds() : null,
@@ -250,7 +250,7 @@ public static class CameraAvStreamManagement
 
         public required IReadOnlyList<byte> SupportedBitDepths { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AudioCapabilitiesStruct Read(MatterValue value) => new()
         {
             MaxNumberOfChannels = MatterFields.Required(value, 0, "maxNumberOfChannels").GetByte(),
@@ -313,7 +313,7 @@ public static class CameraAvStreamManagement
 
         public required byte ReferenceCount { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AudioStreamStruct Read(MatterValue value) => new()
         {
             AudioStreamId = MatterFields.Required(value, 0, "audioStreamId").GetUInt16(),
@@ -363,7 +363,7 @@ public static class CameraAvStreamManagement
 
         public required uint MinBitRate { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RateDistortionTradeOffPointsStruct Read(MatterValue value) => new()
         {
             Codec = (VideoCodecEnum)MatterFields.Required(value, 0, "codec").GetInt32(),
@@ -396,7 +396,7 @@ public static class CameraAvStreamManagement
 
         public bool? RequiresHardwareEncoder { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SnapshotCapabilitiesStruct Read(MatterValue value) => new()
         {
             Resolution = VideoResolutionStruct.Read(MatterFields.Required(value, 0, "resolution")),
@@ -450,7 +450,7 @@ public static class CameraAvStreamManagement
 
         public bool? OsdEnabled { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SnapshotStreamStruct Read(MatterValue value) => new()
         {
             SnapshotStreamId = MatterFields.Required(value, 0, "snapshotStreamId").GetUInt16(),
@@ -529,7 +529,7 @@ public static class CameraAvStreamManagement
 
         public required ushort Height { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static VideoResolutionStruct Read(MatterValue value) => new()
         {
             Width = MatterFields.Required(value, 0, "width").GetUInt16(),
@@ -557,7 +557,7 @@ public static class CameraAvStreamManagement
 
         public ushort? MaxHdrfps { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static VideoSensorParamsStruct Read(MatterValue value) => new()
         {
             SensorWidth = MatterFields.Required(value, 0, "sensorWidth").GetUInt16(),
@@ -612,7 +612,7 @@ public static class CameraAvStreamManagement
 
         public required byte ReferenceCount { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static VideoStreamStruct Read(MatterValue value) => new()
         {
             VideoStreamId = MatterFields.Required(value, 0, "videoStreamId").GetUInt16(),
@@ -708,7 +708,7 @@ public static class CameraAvStreamManagement
     {
         public required ushort AudioStreamId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AudioStreamAllocateResponse Read(MatterValue value) => new()
         {
             AudioStreamId = MatterFields.Required(value, 0, "audioStreamId").GetUInt16(),
@@ -794,7 +794,7 @@ public static class CameraAvStreamManagement
     {
         public required ushort VideoStreamId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static VideoStreamAllocateResponse Read(MatterValue value) => new()
         {
             VideoStreamId = MatterFields.Required(value, 0, "videoStreamId").GetUInt16(),
@@ -892,7 +892,7 @@ public static class CameraAvStreamManagement
     {
         public required ushort SnapshotStreamId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SnapshotStreamAllocateResponse Read(MatterValue value) => new()
         {
             SnapshotStreamId = MatterFields.Required(value, 0, "snapshotStreamId").GetUInt16(),
@@ -994,7 +994,7 @@ public static class CameraAvStreamManagement
 
         public required VideoResolutionStruct Resolution { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CaptureSnapshotResponse Read(MatterValue value) => new()
         {
             Data = MatterFields.Required(value, 0, "data").GetBytes(),

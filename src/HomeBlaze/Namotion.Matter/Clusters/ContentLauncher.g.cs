@@ -66,7 +66,7 @@ public static class ContentLauncher
 
         public required string Value { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AdditionalInfoStruct Read(MatterValue value) => new()
         {
             Name = MatterFields.Required(value, 0, "name").GetString(),
@@ -98,7 +98,7 @@ public static class ContentLauncher
 
         public StyleInformationStruct? Watermark { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static BrandingInformationStruct Read(MatterValue value) => new()
         {
             ProviderName = MatterFields.Required(value, 0, "providerName").GetString(),
@@ -147,7 +147,7 @@ public static class ContentLauncher
     {
         public required IReadOnlyList<ParameterStruct> ParameterList { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ContentSearchStruct Read(MatterValue value) => new()
         {
             ParameterList = MatterFields.Required(value, 0, "parameterList").GetList(ParameterStruct.Read),
@@ -170,7 +170,7 @@ public static class ContentLauncher
 
         public required MetricTypeEnum Metric { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DimensionStruct Read(MatterValue value) => new()
         {
             Width = MatterFields.Required(value, 0, "width").GetDouble(),
@@ -226,7 +226,7 @@ public static class ContentLauncher
 
         public IReadOnlyList<AdditionalInfoStruct>? ExternalIdList { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ParameterStruct Read(MatterValue value) => new()
         {
             Type = (ParameterEnum)MatterFields.Required(value, 0, "type").GetInt32(),
@@ -252,40 +252,61 @@ public static class ContentLauncher
 
     public sealed class PlaybackPreferencesStruct : IMatterPayload
     {
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public ulong? PlaybackPosition { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<ulong?> PlaybackPosition { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public TrackPreferenceStruct? TextTrack { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<TrackPreferenceStruct?> TextTrack { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public IReadOnlyList<TrackPreferenceStruct>? AudioTracks { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<IReadOnlyList<TrackPreferenceStruct>?> AudioTracks { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PlaybackPreferencesStruct Read(MatterValue value) => new()
         {
-            PlaybackPosition = MatterFields.Optional(value, 0, "playbackPosition") is { IsNull: false } field0 ? field0.GetUInt64() : null,
-            TextTrack = MatterFields.Optional(value, 1, "textTrack") is { IsNull: false } field1 ? TrackPreferenceStruct.Read(field1) : null,
-            AudioTracks = MatterFields.Optional(value, 2, "audioTracks") is { IsNull: false } field2 ? field2.GetList(TrackPreferenceStruct.Read) : null,
+            PlaybackPosition = value.TryGetField(0, "playbackPosition", out var field0) ? new Optional<ulong?>(field0.IsNull ? null : field0.GetUInt64()) : default,
+            TextTrack = value.TryGetField(1, "textTrack", out var field1) ? new Optional<TrackPreferenceStruct?>(field1.IsNull ? null : TrackPreferenceStruct.Read(field1)) : default,
+            AudioTracks = value.TryGetField(2, "audioTracks", out var field2) ? new Optional<IReadOnlyList<TrackPreferenceStruct>?>(field2.IsNull ? null : field2.GetList(TrackPreferenceStruct.Read)) : default,
         };
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
-            if (PlaybackPosition is { } field0)
+            if (PlaybackPosition.IsPresent)
             {
                 writer.WriteFieldName(0, "playbackPosition");
-                writer.WriteUInt64(field0);
+                if (PlaybackPosition.Value is { } field0)
+                {
+                    writer.WriteUInt64(field0);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (TextTrack is { } field1)
+            if (TextTrack.IsPresent)
             {
                 writer.WriteFieldName(1, "textTrack");
-                field1.Write(writer);
+                if (TextTrack.Value is { } field1)
+                {
+                    field1.Write(writer);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (AudioTracks is { } field2)
+            if (AudioTracks.IsPresent)
             {
                 writer.WriteFieldName(2, "audioTracks");
-                MatterFields.WriteList(writer, field2);
+                if (AudioTracks.Value is { } field2)
+                {
+                    MatterFields.WriteList(writer, field2);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             writer.WriteEndStruct();
         }
@@ -308,7 +329,7 @@ public static class ContentLauncher
 
         public DimensionStruct? Size { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static StyleInformationStruct Read(MatterValue value) => new()
         {
             ImageUrl = MatterFields.Optional(value, 0, "imageUrl") is { IsNull: false } field0 ? field0.GetString() : null,
@@ -349,18 +370,18 @@ public static class ContentLauncher
     {
         public required string LanguageCode { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public IReadOnlyList<MediaPlayback.CharacteristicEnum>? Characteristics { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<IReadOnlyList<MediaPlayback.CharacteristicEnum>?> Characteristics { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public byte? AudioOutputIndex { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<byte?> AudioOutputIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TrackPreferenceStruct Read(MatterValue value) => new()
         {
             LanguageCode = MatterFields.Required(value, 0, "languageCode").GetString(),
-            Characteristics = MatterFields.Optional(value, 1, "characteristics") is { IsNull: false } field1 ? field1.GetList(static item => (MediaPlayback.CharacteristicEnum)item.GetInt32()) : null,
-            AudioOutputIndex = MatterFields.Optional(value, 2, "audioOutputIndex") is { IsNull: false } field2 ? field2.GetByte() : null,
+            Characteristics = value.TryGetField(1, "characteristics", out var field1) ? new Optional<IReadOnlyList<MediaPlayback.CharacteristicEnum>?>(field1.IsNull ? null : field1.GetList(static item => (MediaPlayback.CharacteristicEnum)item.GetInt32())) : default,
+            AudioOutputIndex = value.TryGetField(2, "audioOutputIndex", out var field2) ? new Optional<byte?>(field2.IsNull ? null : field2.GetByte()) : default,
         };
 
         public void Write(IMatterValueWriter writer)
@@ -368,20 +389,34 @@ public static class ContentLauncher
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "languageCode");
             writer.WriteString(LanguageCode);
-            if (Characteristics is { } field1)
+            if (Characteristics.IsPresent)
             {
                 writer.WriteFieldName(1, "characteristics");
-                writer.WriteStartList();
-                for (var index = 0; index < field1.Count; index++)
+                if (Characteristics.Value is { } field1)
                 {
-                    writer.WriteUInt64((ulong)field1[index]);
+                    writer.WriteStartList();
+                    for (var index = 0; index < field1.Count; index++)
+                    {
+                        writer.WriteUInt64((ulong)field1[index]);
+                    }
+                    writer.WriteEndList();
                 }
-                writer.WriteEndList();
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (AudioOutputIndex is { } field2)
+            if (AudioOutputIndex.IsPresent)
             {
                 writer.WriteFieldName(2, "audioOutputIndex");
-                writer.WriteUInt64(field2);
+                if (AudioOutputIndex.Value is { } field2)
+                {
+                    writer.WriteUInt64(field2);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             writer.WriteEndStruct();
         }
@@ -468,7 +503,7 @@ public static class ContentLauncher
 
         public string? Data { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LauncherResponse Read(MatterValue value) => new()
         {
             Status = (StatusEnum)MatterFields.Required(value, 0, "status").GetInt32(),

@@ -26,7 +26,7 @@ internal sealed record RawEnum(string Name, IReadOnlyList<RawEnumItem> Items) : 
 
 internal sealed record RawEnumItem(ulong Value, string Name, Conformance Conformance);
 
-internal sealed record RawBitmap(string Name, IReadOnlyList<RawBitfield> Bitfields) : RawDataType(Name);
+internal sealed record RawBitmap(string Name, string? Base, IReadOnlyList<RawBitfield> Bitfields) : RawDataType(Name);
 
 internal sealed record RawBitfield(int FromBit, int ToBit, string Name, Conformance Conformance);
 

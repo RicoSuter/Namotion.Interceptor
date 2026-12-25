@@ -141,7 +141,7 @@ public static class ContentControl
 
         public required string ApplicationId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AppInfoStruct Read(MatterValue value) => new()
         {
             CatalogVendorId = MatterFields.Required(value, 0, "catalogVendorId").GetUInt16(),
@@ -169,7 +169,7 @@ public static class ContentControl
 
         public string? Identifier { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static BlockChannelStruct Read(MatterValue value) => new()
         {
             BlockChannelIndex = MatterFields.Optional(value, 0, "blockChannelIndex") is { IsNull: false } field0 ? field0.GetUInt16() : null,
@@ -221,7 +221,7 @@ public static class ContentControl
 
         public string? RatingNameDesc { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RatingNameStruct Read(MatterValue value) => new()
         {
             RatingName = MatterFields.Required(value, 0, "ratingName").GetString(),
@@ -266,7 +266,7 @@ public static class ContentControl
 
         public required byte EndMinute { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TimePeriodStruct Read(MatterValue value) => new()
         {
             StartHour = MatterFields.Required(value, 0, "startHour").GetByte(),
@@ -298,7 +298,7 @@ public static class ContentControl
 
         public required IReadOnlyList<TimePeriodStruct> TimePeriod { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TimeWindowStruct Read(MatterValue value) => new()
         {
             TimeWindowIndex = MatterFields.Optional(value, 0, "timeWindowIndex") is { IsNull: false } field0 ? field0.GetUInt16() : null,
@@ -349,7 +349,7 @@ public static class ContentControl
     {
         public required string PinCode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ResetPinResponse Read(MatterValue value) => new()
         {
             PinCode = MatterFields.Required(value, 0, "pinCode").GetString(),

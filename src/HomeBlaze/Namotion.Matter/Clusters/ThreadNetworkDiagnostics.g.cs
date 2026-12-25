@@ -223,7 +223,7 @@ public static class ThreadNetworkDiagnostics
 
         public required bool IsChild { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static NeighborTableStruct Read(MatterValue value) => new()
         {
             ExtAddress = MatterFields.Required(value, 0, "extAddress").GetUInt64(),
@@ -325,7 +325,7 @@ public static class ThreadNetworkDiagnostics
 
         public required bool ChannelMaskPresent { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationalDatasetComponents Read(MatterValue value) => new()
         {
             ActiveTimestampPresent = MatterFields.Required(value, 0, "activeTimestampPresent").GetBoolean(),
@@ -395,7 +395,7 @@ public static class ThreadNetworkDiagnostics
 
         public required bool LinkEstablished { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RouteTableStruct Read(MatterValue value) => new()
         {
             ExtAddress = MatterFields.Required(value, 0, "extAddress").GetUInt64(),
@@ -454,7 +454,7 @@ public static class ThreadNetworkDiagnostics
 
         public required ushort Flags { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SecurityPolicy Read(MatterValue value) => new()
         {
             RotationTime = MatterFields.Required(value, 0, "rotationTime").GetUInt16(),
@@ -477,7 +477,7 @@ public static class ThreadNetworkDiagnostics
     {
         public required ConnectionStatusEnum ConnectionStatus { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ConnectionStatusEvent Read(MatterValue value) => new()
         {
             ConnectionStatus = (ConnectionStatusEnum)MatterFields.Required(value, 0, "connectionStatus").GetInt32(),
@@ -491,7 +491,7 @@ public static class ThreadNetworkDiagnostics
 
         public required IReadOnlyList<NetworkFaultEnum> Previous { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static NetworkFaultChangeEvent Read(MatterValue value) => new()
         {
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (NetworkFaultEnum)item.GetInt32()),

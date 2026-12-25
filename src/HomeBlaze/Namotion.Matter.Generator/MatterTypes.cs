@@ -99,7 +99,9 @@ public static class MatterTypes
         [PrimitiveType.Bytes] = ("byte[]", "{0}.GetBytes()", "writer.WriteBytes({0});"),
         [PrimitiveType.EpochSeconds] = ("DateTimeOffset", "{0}.GetEpochSeconds()", "writer.WriteInt64(MatterTime.ToEpochSeconds({0}));"),
         [PrimitiveType.EpochMicroseconds] = ("DateTimeOffset", "{0}.GetEpochMicroseconds()", "writer.WriteInt64(MatterTime.ToEpochMicroseconds({0}));"),
-        [PrimitiveType.PosixMilliseconds] = ("DateTimeOffset", "{0}.GetPosixMilliseconds()", "writer.WriteInt64({0}.ToUnixTimeMilliseconds());")
+        [PrimitiveType.PosixMilliseconds] = ("DateTimeOffset", "{0}.GetPosixMilliseconds()", "writer.WriteInt64({0}.ToUnixTimeMilliseconds());"),
+        [PrimitiveType.LocalEpochSeconds] = ("DateTime", "{0}.GetLocalEpochSeconds()", "writer.WriteInt64(MatterTime.ToLocalEpochSeconds({0}));"),
+        [PrimitiveType.LocalEpochMicroseconds] = ("DateTime", "{0}.GetLocalEpochMicroseconds()", "writer.WriteInt64(MatterTime.ToLocalEpochMicroseconds({0}));")
     };
 
     /// <summary>Gets the primitive of a base data type name, or <see cref="PrimitiveType.None"/> for any other name.</summary>
@@ -113,9 +115,20 @@ public static class MatterTypes
         _ => type.Owner == currentClass ? type.Name : $"{type.Owner}.{type.Name}"
     };
 
-    /// <summary>Gets the C# type of a value, nullable when the value can be null or absent.</summary>
-    public static string GetValueTypeName(TypeReference type, bool isNullable, string currentClass)
-        => isNullable ? GetTypeName(type, currentClass) + "?" : GetTypeName(type, currentClass);
+    /// <summary>
+    /// Gets the C# type of a field: <c>Optional&lt;T?&gt;</c> when it is both optional and nullable, so that absent and
+    /// null differ, <c>T?</c> when it is optional or nullable, and <c>T</c> otherwise.
+    /// </summary>
+    public static string GetFieldTypeName(FieldDefinition field, string currentClass)
+    {
+        var typeName = GetTypeName(field.Type, currentClass);
+        return field switch
+        {
+            { IsOptional: true, IsNullable: true } => $"Optional<{typeName}?>",
+            { IsOptional: true } or { IsNullable: true } => typeName + "?",
+            _ => typeName
+        };
+    }
 
     /// <summary>Gets an expression that reads a non-null value of <paramref name="type"/> from the <c>MatterValue</c> expression <paramref name="value"/>.</summary>
     public static string GetReadExpression(TypeReference type, string value, string currentClass) => type.Kind switch

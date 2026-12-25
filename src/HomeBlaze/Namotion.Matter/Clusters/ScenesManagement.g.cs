@@ -108,7 +108,7 @@ public static class ScenesManagement
 
         public long? ValueSigned64 { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AttributeValuePairStruct Read(MatterValue value) => new()
         {
             AttributeId = MatterFields.Required(value, 0, "attributeId").GetUInt32(),
@@ -183,7 +183,7 @@ public static class ScenesManagement
 
         public required IReadOnlyList<AttributeValuePairStruct> AttributeValueList { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ExtensionFieldSetStruct Read(MatterValue value) => new()
         {
             ClusterId = MatterFields.Required(value, 0, "clusterId").GetUInt32(),
@@ -213,7 +213,7 @@ public static class ScenesManagement
 
         public required IReadOnlyList<ExtensionFieldSetStruct> ExtensionFields { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LogicalSceneTable Read(MatterValue value) => new()
         {
             SceneGroupId = MatterFields.Required(value, 0, "sceneGroupId").GetUInt16(),
@@ -257,7 +257,7 @@ public static class ScenesManagement
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SceneInfoStruct Read(MatterValue value) => new()
         {
             SceneCount = MatterFields.Required(value, 0, "sceneCount").GetByte(),
@@ -329,7 +329,7 @@ public static class ScenesManagement
 
         public required byte SceneId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AddSceneResponse Read(MatterValue value) => new()
         {
             Status = MatterFields.Required(value, 0, "status").GetByte(),
@@ -371,7 +371,7 @@ public static class ScenesManagement
 
         public IReadOnlyList<ExtensionFieldSetStruct>? ExtensionFieldSetStructs { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ViewSceneResponse Read(MatterValue value) => new()
         {
             Status = MatterFields.Required(value, 0, "status").GetByte(),
@@ -410,7 +410,7 @@ public static class ScenesManagement
 
         public required byte SceneId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RemoveSceneResponse Read(MatterValue value) => new()
         {
             Status = MatterFields.Required(value, 0, "status").GetByte(),
@@ -440,7 +440,7 @@ public static class ScenesManagement
 
         public required ushort GroupId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RemoveAllScenesResponse Read(MatterValue value) => new()
         {
             Status = MatterFields.Required(value, 0, "status").GetByte(),
@@ -475,7 +475,7 @@ public static class ScenesManagement
 
         public required byte SceneId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static StoreSceneResponse Read(MatterValue value) => new()
         {
             Status = MatterFields.Required(value, 0, "status").GetByte(),
@@ -491,8 +491,8 @@ public static class ScenesManagement
 
         public required byte SceneId { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public uint? TransitionTime { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<uint?> TransitionTime { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
@@ -501,10 +501,17 @@ public static class ScenesManagement
             writer.WriteUInt64(GroupId);
             writer.WriteFieldName(1, "sceneId");
             writer.WriteUInt64(SceneId);
-            if (TransitionTime is { } field2)
+            if (TransitionTime.IsPresent)
             {
                 writer.WriteFieldName(2, "transitionTime");
-                writer.WriteUInt64(field2);
+                if (TransitionTime.Value is { } field2)
+                {
+                    writer.WriteUInt64(field2);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             writer.WriteEndStruct();
         }
@@ -535,7 +542,7 @@ public static class ScenesManagement
 
         public IReadOnlyList<byte>? SceneList { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GetSceneMembershipResponse Read(MatterValue value) => new()
         {
             Status = MatterFields.Required(value, 0, "status").GetByte(),
@@ -584,7 +591,7 @@ public static class ScenesManagement
 
         public required byte SceneIdentifierFrom { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CopySceneResponse Read(MatterValue value) => new()
         {
             Status = MatterFields.Required(value, 0, "status").GetByte(),

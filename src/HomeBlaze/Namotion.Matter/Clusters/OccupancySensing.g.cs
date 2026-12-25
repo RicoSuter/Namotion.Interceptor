@@ -88,7 +88,7 @@ public static class OccupancySensing
 
         public required ushort HoldTimeDefault { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static HoldTimeLimitsStruct Read(MatterValue value) => new()
         {
             HoldTimeMin = MatterFields.Required(value, 0, "holdTimeMin").GetUInt16(),
@@ -136,7 +136,7 @@ public static class OccupancySensing
     {
         public required OccupancyBitmap Occupancy { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OccupancyChangedEvent Read(MatterValue value) => new()
         {
             Occupancy = (OccupancyBitmap)MatterFields.Required(value, 0, "occupancy").GetUInt64(),

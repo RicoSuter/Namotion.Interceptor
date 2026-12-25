@@ -92,7 +92,7 @@ public static class ZoneManagement
 
         public required ushort Y { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TwoDCartesianVertexStruct Read(MatterValue value) => new()
         {
             X = MatterFields.Required(value, 0, "x").GetUInt16(),
@@ -120,7 +120,7 @@ public static class ZoneManagement
 
         public string? Color { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TwoDCartesianZoneStruct Read(MatterValue value) => new()
         {
             Name = MatterFields.Required(value, 0, "name").GetString(),
@@ -168,7 +168,7 @@ public static class ZoneManagement
 
         public TwoDCartesianZoneStruct? TwoDCartesianZone { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ZoneInformationStruct Read(MatterValue value) => new()
         {
             ZoneId = MatterFields.Required(value, 0, "zoneId").GetUInt16(),
@@ -215,7 +215,7 @@ public static class ZoneManagement
 
         public byte? Sensitivity { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ZoneTriggerControlStruct Read(MatterValue value) => new()
         {
             ZoneId = MatterFields.Required(value, 0, "zoneId").GetUInt16(),
@@ -279,7 +279,7 @@ public static class ZoneManagement
     {
         public required ushort ZoneId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CreateTwoDCartesianZoneResponse Read(MatterValue value) => new()
         {
             ZoneId = MatterFields.Required(value, 0, "zoneId").GetUInt16(),
@@ -353,7 +353,7 @@ public static class ZoneManagement
 
         public required ZoneEventTriggeredReasonEnum Reason { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ZoneTriggeredEvent Read(MatterValue value) => new()
         {
             Zone = MatterFields.Required(value, 0, "zone").GetUInt16(),
@@ -368,7 +368,7 @@ public static class ZoneManagement
 
         public required ZoneEventStoppedReasonEnum Reason { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ZoneStoppedEvent Read(MatterValue value) => new()
         {
             Zone = MatterFields.Required(value, 0, "zone").GetUInt16(),

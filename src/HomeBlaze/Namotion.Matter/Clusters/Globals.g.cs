@@ -43,7 +43,7 @@ public static class Globals
 
         public ulong? FixedTypical { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MeasurementAccuracyRangeStruct Read(MatterValue value) => new()
         {
             RangeMin = MatterFields.Required(value, 0, "rangeMin").GetInt64(),
@@ -109,7 +109,7 @@ public static class Globals
 
         public required IReadOnlyList<MeasurementAccuracyRangeStruct> AccuracyRanges { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MeasurementAccuracyStruct Read(MatterValue value) => new()
         {
             MeasurementType = (MeasurementTypeEnum)MatterFields.Required(value, 0, "measurementType").GetInt32(),
@@ -173,7 +173,7 @@ public static class Globals
 
         public required PowerThresholdSourceEnum? PowerThresholdSource { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static PowerThresholdStruct Read(MatterValue value) => new()
         {
             PowerThreshold = MatterFields.Optional(value, 0, "powerThreshold") is { IsNull: false } field0 ? field0.GetInt64() : null,
@@ -248,7 +248,7 @@ public static class Globals
 
         public required ushort Y2 { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ViewportStruct Read(MatterValue value) => new()
         {
             X1 = MatterFields.Required(value, 0, "x1").GetUInt16(),
@@ -278,7 +278,7 @@ public static class Globals
 
         public required byte DecimalPoints { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CurrencyStruct Read(MatterValue value) => new()
         {
             Currency = MatterFields.Required(value, 0, "currency").GetUInt16(),
@@ -304,7 +304,7 @@ public static class Globals
 
         public required byte? AreaType { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LocationDescriptorStruct Read(MatterValue value) => new()
         {
             LocationName = MatterFields.Required(value, 0, "locationName").GetString(),
@@ -347,16 +347,16 @@ public static class Globals
 
         public required byte Tag { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public string? Label { get; init; }
+        /// <remarks>The default leaves the field out; a present null is null on the wire.</remarks>
+        public Optional<string?> Label { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SemanticTagStruct Read(MatterValue value) => new()
         {
             MfgCode = MatterFields.Optional(value, 0, "mfgCode") is { IsNull: false } field0 ? field0.GetUInt16() : null,
             NamespaceId = MatterFields.Required(value, 1, "namespaceId").GetByte(),
             Tag = MatterFields.Required(value, 2, "tag").GetByte(),
-            Label = MatterFields.Optional(value, 3, "label") is { IsNull: false } field3 ? field3.GetString() : null,
+            Label = value.TryGetField(3, "label", out var field3) ? new Optional<string?>(field3.IsNull ? null : field3.GetString()) : default,
         };
 
         public void Write(IMatterValueWriter writer)
@@ -375,10 +375,17 @@ public static class Globals
             writer.WriteUInt64(NamespaceId);
             writer.WriteFieldName(2, "tag");
             writer.WriteUInt64(Tag);
-            if (Label is { } field3)
+            if (Label.IsPresent)
             {
                 writer.WriteFieldName(3, "label");
-                writer.WriteString(field3);
+                if (Label.Value is { } field3)
+                {
+                    writer.WriteString(field3);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             writer.WriteEndStruct();
         }

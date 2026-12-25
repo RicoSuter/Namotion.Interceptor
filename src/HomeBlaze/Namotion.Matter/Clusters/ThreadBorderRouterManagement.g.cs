@@ -71,7 +71,7 @@ public static class ThreadBorderRouterManagement
     {
         public required byte[] Dataset { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DatasetResponse Read(MatterValue value) => new()
         {
             Dataset = MatterFields.Required(value, 0, "dataset").GetBytes(),

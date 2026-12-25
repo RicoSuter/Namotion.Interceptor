@@ -11,7 +11,8 @@ internal static class DataModelBuilder
         var names = new NameResolver(overrides, raw.PropertyNames);
         var planner = new ClassPlanner(raw.Clusters, raw.GlobalTypes, names);
         var types = new TypeResolver(planner, names);
-        var factory = new DefinitionFactory(types, names, new PayloadPlanner(types, names, raw.SharedCommandPayloads));
+        var localTimes = new LocalTimeResolver(overrides);
+        var factory = new DefinitionFactory(types, names, new PayloadPlanner(types, names, raw.SharedCommandPayloads), localTimes);
 
         var classes = planner.Plans.Select(factory.CreateClass).ToList();
         var globals = factory.CreateClass(planner.Globals) with
@@ -34,6 +35,8 @@ internal static class DataModelBuilder
                 .Select(deviceType => new DeviceTypeDefinition(deviceType.Id, names.GetIdentifier($"DeviceTypes.{deviceType.Name}", deviceType.Name), deviceType.Name, deviceType.Revision))
                 .ToArray());
 
+        names.EnsureEveryOverrideMatched();
+        localTimes.EnsureEveryEntryMatched();
         ModelValidator.Validate(model);
         return model;
     }
