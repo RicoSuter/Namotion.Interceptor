@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Devices.Matter.Runtime;
 using Namotion.Interceptor.Testing;
@@ -125,25 +126,31 @@ public class MatterEventTests
     }
 
     [Fact]
-    public async Task WhenClusterObserverThrows_ThenTheErrorIsLoggedAndLaterEventsArePublished()
+    public async Task WhenClusterObserverThrows_ThenItIsLoggedAndEveryObserverStillGetsEveryEvent()
     {
         // Arrange
         var logger = new RecordingLogger<MatterController>();
         var node = new MatterNodeBuilder(2).Endpoint(1, 0, [DeviceTypes.GenericSwitch], Switch.Id).Build();
         await using var session = await MatterTestSession.StartAsync(logger, node);
         var cluster = (IObservable<SwitchInitialPressEvent>)session.Controller.Nodes[2].Devices[1].Clusters[Switch.Id];
+        var throwingCalls = 0;
+        using var throwing = cluster.Subscribe(_ =>
+        {
+            throwingCalls++;
+            throw new InvalidOperationException("observer");
+        });
         var received = new List<SwitchInitialPressEvent>();
-        using var throwing = cluster.Subscribe(_ => throw new InvalidOperationException("observer"));
+        using var recording = cluster.Subscribe(received.Add);
 
         // Act
         await session.SendAndWaitAsync("node_event", CreateInitialPress(eventNumber: 1, timestamp: 1764460800000));
-        using var recording = cluster.Subscribe(received.Add);
         await session.SendAndWaitAsync("node_event", CreateInitialPress(eventNumber: 2, timestamp: 1764460800000));
 
         // Assert
         Assert.True(session.Controller.IsConnected);
-        Assert.Equal(2UL, Assert.Single(received).EventNumber);
-        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error && entry.Exception?.Message == "observer");
+        Assert.Equal([1UL, 2UL], received.Select(matterEvent => matterEvent.EventNumber));
+        Assert.Equal(2, throwingCalls);
+        Assert.Equal(2, logger.Entries.Count(entry => entry.Level == LogLevel.Error && entry.Exception?.Message == "observer"));
     }
 
     [Fact]
@@ -164,6 +171,23 @@ public class MatterEventTests
         var lateCompleted = false;
         using var lateSubscription = cluster.Subscribe(_ => { }, () => lateCompleted = true);
         Assert.True(lateCompleted);
+    }
+
+    [Fact]
+    public void WhenSubscriptionIsDisposed_ThenTheObserverGetsNoMoreEvents()
+    {
+        // Arrange
+        var subject = new MatterEventSubject<int>();
+        var received = new List<int>();
+        var subscription = subject.Subscribe(received.Add);
+        subject.Publish(1, NullLogger.Instance);
+
+        // Act
+        subscription.Dispose();
+        subject.Publish(2, NullLogger.Instance);
+
+        // Assert
+        Assert.Equal([1], received);
     }
 
     private static JsonObject CreateInitialPress(int eventNumber, long timestamp) => new()

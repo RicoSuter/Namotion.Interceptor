@@ -1,4 +1,3 @@
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Inputs;
 using Microsoft.Extensions.Logging;
@@ -17,7 +16,7 @@ namespace Namotion.Devices.Matter.Devices;
 [InterceptorSubject]
 public partial class MatterButton : MatterDevice, IButtonDevice, IObservable<ButtonEvent>
 {
-    private readonly Subject<ButtonEvent> _buttonEvents = new();
+    private readonly MatterEventSubject<ButtonEvent> _buttonEvents = new();
 
     internal MatterButton(MatterNode node, MatterDevice? parent, ushort endpoint, IReadOnlyList<uint> deviceTypes)
         : base(node, parent, endpoint, deviceTypes)
@@ -49,7 +48,7 @@ public partial class MatterButton : MatterDevice, IButtonDevice, IObservable<But
             ButtonState = buttonState;
         }
 
-        MatterEventPublisher.Publish(_buttonEvents, new ButtonEvent
+        _buttonEvents.Publish(new ButtonEvent
         {
             Timestamp = matterEvent.Timestamp,
             DeviceId = matterEvent.DeviceId,
@@ -69,7 +68,7 @@ public partial class MatterButton : MatterDevice, IButtonDevice, IObservable<But
     internal override void CompleteEvents(ILogger logger)
     {
         base.CompleteEvents(logger);
-        MatterEventPublisher.Complete(_buttonEvents, logger);
+        _buttonEvents.Complete(logger);
     }
 
     private ButtonState? ToButtonState(MatterEvent matterEvent) => matterEvent switch

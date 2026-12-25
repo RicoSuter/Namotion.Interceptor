@@ -96,7 +96,7 @@ public class MatterButtonTests
     }
 
     [Fact]
-    public async Task WhenButtonObserverThrows_ThenTheErrorIsLoggedAndLaterEventsAreApplied()
+    public async Task WhenButtonObserverThrows_ThenItIsLoggedAndEveryObserverStillGetsEveryEvent()
     {
         // Arrange
         var logger = new RecordingLogger<MatterController>();
@@ -105,7 +105,14 @@ public class MatterButtonTests
             .Attribute(1, Switch.Id, Globals.Attributes.FeatureMap, 0b1110)
             .Build());
         var button = (MatterButton)session.Controller.Nodes[2].Devices[1];
-        using var subscription = button.Subscribe(new ButtonObserver(_ => throw new InvalidOperationException("observer")));
+        var throwingCalls = 0;
+        using var throwing = button.Subscribe(new ButtonObserver(_ =>
+        {
+            throwingCalls++;
+            throw new InvalidOperationException("observer");
+        }));
+        var states = new List<ButtonState>();
+        using var recording = Record(button, states);
 
         // Act
         await SendSwitchEventAsync(session, Switch.Events.InitialPress, 1, new JsonObject { ["newPosition"] = 1 });
@@ -113,8 +120,12 @@ public class MatterButtonTests
 
         // Assert
         Assert.True(session.Controller.IsConnected);
+        Assert.Equal([ButtonState.Down, ButtonState.Release], states);
+        Assert.Equal(2, throwingCalls);
         Assert.Equal(ButtonState.None, button.ButtonState);
-        Assert.Equal(2, logger.Entries.Count(entry => entry.Level == LogLevel.Error && entry.Exception?.Message == "observer"));
+        var errors = logger.Entries.Where(entry => entry.Level == LogLevel.Error && entry.Exception?.Message == "observer").ToArray();
+        Assert.Equal(2, errors.Length);
+        Assert.All(errors, error => Assert.Contains(typeof(ButtonObserver).FullName!, error.Message, StringComparison.Ordinal));
     }
 
     [Fact]
