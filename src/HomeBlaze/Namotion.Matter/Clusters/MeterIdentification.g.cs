@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The MeterIdentification cluster (0x0B06).</summary>

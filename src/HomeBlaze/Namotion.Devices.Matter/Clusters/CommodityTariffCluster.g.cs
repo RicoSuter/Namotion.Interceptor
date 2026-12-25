@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.CommodityTariff;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -77,7 +77,7 @@ public partial class CommodityTariffCluster : MatterCluster
     public partial IReadOnlyList<Definition.TariffComponentStruct>? NextTariffComponents { get; internal set; }
 
     /// <summary>DefaultRandomizationOffset (0x0011), or null when not reported.</summary>
-    public partial short? DefaultRandomizationOffset { get; internal set; }
+    public partial TimeSpan? DefaultRandomizationOffset { get; internal set; }
 
     /// <summary>DefaultRandomizationType (0x0012), or null when not reported.</summary>
     public partial Definition.DayEntryRandomizationTypeEnum? DefaultRandomizationType { get; internal set; }
@@ -163,7 +163,7 @@ public partial class CommodityTariffCluster : MatterCluster
                 NextTariffComponents = value.IsNull ? null : value.GetList(Definition.TariffComponentStruct.Read);
                 break;
             case 0x0011:
-                DefaultRandomizationOffset = value.IsNull ? null : value.GetInt16();
+                DefaultRandomizationOffset = value.IsNull ? null : TimeSpan.FromSeconds(value.GetInt16());
                 break;
             case 0x0012:
                 DefaultRandomizationType = value.IsNull ? null : (Definition.DayEntryRandomizationTypeEnum)value.GetInt32();

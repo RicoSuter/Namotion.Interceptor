@@ -1,3 +1,4 @@
+using Namotion.Devices.Matter.Runtime;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
@@ -18,7 +19,7 @@ internal sealed class ThreadBorderRouterConnection : IDisposable
     private readonly string? _socketPath;
     private readonly HttpClient _httpClient;
 
-    /// <param name="url">A URL that <see cref="MatterController.TryGetThreadBorderRouterUrl"/> accepted.</param>
+    /// <param name="url">A URL that <see cref="MatterServerUrl.TryParseThreadBorderRouter"/> accepted.</param>
     /// <param name="timeProvider">The clock of <see cref="RequestTimeout"/>.</param>
     public ThreadBorderRouterConnection(Uri url, TimeProvider timeProvider)
     {
@@ -111,7 +112,7 @@ internal sealed class ThreadBorderRouterConnection : IDisposable
     /// <summary>Gets why a request failed, in words that cannot quote an answer.</summary>
     internal static string GetReason(HttpRequestException exception, string? socketPath)
     {
-        if (socketPath is not null && UnixSockets.IsMissing(exception, socketPath))
+        if (socketPath is not null && UnixSockets.IsMissing(exception))
         {
             return $"the socket {socketPath} does not exist";
         }

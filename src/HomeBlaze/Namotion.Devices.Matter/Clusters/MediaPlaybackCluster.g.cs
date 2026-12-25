@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.MediaPlayback;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -177,9 +178,14 @@ public partial class MediaPlaybackCluster : MatterCluster, IObservable<MediaPlay
         => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Seek, Definition.CommandNames.Seek, request, cancellationToken));
 
     /// <summary>Invokes the ActivateAudioTrack command (0x000C).</summary>
+    /// <remarks>A null <paramref name="audioOutputIndex"/> is sent as null; the overload that takes the request sets each field absent or null explicitly.</remarks>
     [Operation(Title = "Activate audio track")]
     public Task ActivateAudioTrackAsync(string trackId, int? audioOutputIndex, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ActivateAudioTrack, Definition.CommandNames.ActivateAudioTrack, new Definition.ActivateAudioTrackRequest { TrackId = trackId, AudioOutputIndex = ToUInt8(audioOutputIndex, nameof(audioOutputIndex)) }, cancellationToken);
+
+    /// <summary>Invokes the ActivateAudioTrack command (0x000C).</summary>
+    public Task ActivateAudioTrackAsync(Definition.ActivateAudioTrackRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.ActivateAudioTrack, Definition.CommandNames.ActivateAudioTrack, request, cancellationToken);
 
     /// <summary>Invokes the ActivateTextTrack command (0x000D).</summary>
     [Operation(Title = "Activate text track")]

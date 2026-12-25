@@ -1,5 +1,6 @@
 using System.Globalization;
 using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Model.Types;
 
 namespace Namotion.Matter.Generator;
 
@@ -52,7 +53,12 @@ public static class MatterTypes
         ["posix-ms"] = PrimitiveType.PosixMilliseconds,
         ["systime-ms"] = PrimitiveType.UInt64,
         ["systime-us"] = PrimitiveType.UInt64,
-        ["elapsed-s"] = PrimitiveType.UInt32,
+        ["elapsed-s"] = PrimitiveType.ElapsedSeconds,
+        // Not Matter types: the replacements of a type override for a count of seconds that keeps its integer type.
+        ["elapsed-s16"] = PrimitiveType.ElapsedSeconds16,
+        ["elapsed-s8"] = PrimitiveType.ElapsedSeconds8,
+        ["offset-s16"] = PrimitiveType.OffsetSeconds16,
+        ["offset-s32"] = PrimitiveType.OffsetSeconds32,
         ["status"] = PrimitiveType.UInt8,
         ["priority"] = PrimitiveType.UInt8,
         ["fabric-idx"] = PrimitiveType.UInt8,
@@ -99,7 +105,14 @@ public static class MatterTypes
         [PrimitiveType.Bytes] = ("byte[]", "{0}.GetBytes()", "writer.WriteBytes({0});"),
         [PrimitiveType.EpochSeconds] = ("DateTimeOffset", "{0}.GetEpochSeconds()", "writer.WriteInt64(MatterTime.ToEpochSeconds({0}));"),
         [PrimitiveType.EpochMicroseconds] = ("DateTimeOffset", "{0}.GetEpochMicroseconds()", "writer.WriteInt64(MatterTime.ToEpochMicroseconds({0}));"),
-        [PrimitiveType.PosixMilliseconds] = ("DateTimeOffset", "{0}.GetPosixMilliseconds()", "writer.WriteInt64({0}.ToUnixTimeMilliseconds());")
+        [PrimitiveType.PosixMilliseconds] = ("DateTimeOffset", "{0}.GetPosixMilliseconds()", "writer.WriteInt64(MatterTime.ToPosixMilliseconds({0}));"),
+        [PrimitiveType.LocalEpochSeconds] = ("DateTime", "{0}.GetLocalEpochSeconds()", "writer.WriteInt64(MatterTime.ToLocalEpochSeconds({0}));"),
+        [PrimitiveType.LocalEpochMicroseconds] = ("DateTime", "{0}.GetLocalEpochMicroseconds()", "writer.WriteInt64(MatterTime.ToLocalEpochMicroseconds({0}));"),
+        [PrimitiveType.ElapsedSeconds] = ("TimeSpan", "{0}.GetElapsedSeconds()", "writer.WriteInt64(MatterTime.ToSeconds({0}, 0, uint.MaxValue));"),
+        [PrimitiveType.ElapsedSeconds16] = ("TimeSpan", "TimeSpan.FromSeconds({0}.GetUInt16())", "writer.WriteInt64(MatterTime.ToSeconds({0}, 0, ushort.MaxValue));"),
+        [PrimitiveType.ElapsedSeconds8] = ("TimeSpan", "TimeSpan.FromSeconds({0}.GetByte())", "writer.WriteInt64(MatterTime.ToSeconds({0}, 0, byte.MaxValue));"),
+        [PrimitiveType.OffsetSeconds16] = ("TimeSpan", "TimeSpan.FromSeconds({0}.GetInt16())", "writer.WriteInt64(MatterTime.ToSeconds({0}, short.MinValue, short.MaxValue));"),
+        [PrimitiveType.OffsetSeconds32] = ("TimeSpan", "TimeSpan.FromSeconds({0}.GetInt32())", "writer.WriteInt64(MatterTime.ToSeconds({0}, int.MinValue, int.MaxValue));")
     };
 
     /// <summary>Gets the primitive of a base data type name, or <see cref="PrimitiveType.None"/> for any other name.</summary>
@@ -117,9 +130,20 @@ public static class MatterTypes
         _ => type.Owner == currentClass ? type.Name : $"{type.Owner}.{type.Name}"
     };
 
-    /// <summary>Gets the C# type of a value, nullable when the value can be null or absent.</summary>
-    public static string GetValueTypeName(TypeReference type, bool isNullable, string currentClass)
-        => isNullable ? GetTypeName(type, currentClass) + "?" : GetTypeName(type, currentClass);
+    /// <summary>
+    /// Gets the C# type of a field: <c>Optional&lt;T?&gt;</c> when it is both optional and nullable, so that absent and
+    /// null differ, <c>T?</c> when it is optional or nullable, and <c>T</c> otherwise.
+    /// </summary>
+    public static string GetFieldTypeName(FieldDefinition field, string currentClass)
+    {
+        var typeName = GetTypeName(field.Type, currentClass);
+        return field switch
+        {
+            { IsOptional: true, IsNullable: true } => $"Optional<{typeName}?>",
+            { IsOptional: true } or { IsNullable: true } => typeName + "?",
+            _ => typeName
+        };
+    }
 
     /// <summary>
     /// Gets an expression that reads a non-null value of <paramref name="type"/> from the <c>MatterValue</c> expression
@@ -129,7 +153,9 @@ public static class MatterTypes
     {
         TypeKind.Primitive => string.Format(CultureInfo.InvariantCulture, Mappings[type.Primitive].Read, value),
         TypeKind.Enum => $"({GetTypeName(type, currentClass, qualifyOwner)}){value}.GetInt32()",
-        TypeKind.Bitmap => $"({GetTypeName(type, currentClass, qualifyOwner)}){value}.GetUInt64()",
+        TypeKind.Bitmap => type.Primitive == PrimitiveType.UInt64
+            ? $"({GetTypeName(type, currentClass, qualifyOwner)}){value}.GetUInt64()"
+            : $"({GetTypeName(type, currentClass, qualifyOwner)}){value}.GetUInt32()",
         TypeKind.Struct => $"{GetTypeName(type, currentClass, qualifyOwner)}.Read({value})",
         _ when type.EntryType!.Kind == TypeKind.Struct => $"{value}.GetList({GetTypeName(type.EntryType, currentClass, qualifyOwner)}.Read)",
         _ => $"{value}.GetList(static item => {GetReadExpression(type.EntryType, "item", currentClass, qualifyOwner)})"

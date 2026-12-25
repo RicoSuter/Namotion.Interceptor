@@ -19,15 +19,14 @@
 
   <ItemGroup>
     <Compile Include="..\HomeBlaze.AI.ClaudeCli.Tests\ExecutableScripts.cs" Link="ExecutableScripts.cs" />
-    <!-- The fake matterjs-server of the protocol tests and the node builder of the device tests, for the Matter page. -->
-    <Compile Include="..\Namotion.Matter.Tests\Server\FakeMatterServer*.cs" LinkBase="Matter" />
-    <Compile Include="..\Namotion.Devices.Matter.Tests\MatterNodeBuilder.cs" LinkBase="Matter" />
+    <!-- The fake border router of the device tests, for the Matter page. -->
     <Compile Include="..\Namotion.Devices.Matter.Tests\FakeThreadBorderRouter.cs" LinkBase="Matter" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\HomeBlaze\HomeBlaze.csproj" />
     <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
+    <ProjectReference Include="..\Namotion.Matter.Testing\Namotion.Matter.Testing.csproj" />
     <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\MyCompany.SamplePlugin1.HomeBlaze\MyCompany.SamplePlugin1.HomeBlaze.csproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>

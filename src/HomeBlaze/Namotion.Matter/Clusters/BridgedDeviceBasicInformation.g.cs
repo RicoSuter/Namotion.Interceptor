@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The BridgedDeviceBasicInformation cluster (0x0039).</summary>
@@ -114,7 +116,7 @@ public static class BridgedDeviceBasicInformation
     {
         public required uint PromisedActiveDuration { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ActiveChangedEvent Read(MatterValue value) => new()
         {
             PromisedActiveDuration = MatterFields.Required(value, 0, "promisedActiveDuration").GetUInt32(),

@@ -31,6 +31,8 @@ public static class ParameterConverter
         typeof(TimeSpan)
     ];
 
+    private const string DurationHint = "For example 60s, 5m, 1h30m or 00:05:00";
+
     private static readonly JsonSerializerOptions ObjectSerializerOptions = new()
     {
         TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
@@ -275,7 +277,29 @@ public static class ParameterConverter
     }
 
     /// <summary>
-    /// Tries to convert a string input to the target type.
+    /// Gets the hint shown with the input of a type, or null when the type needs none: a duration names its formats.
+    /// </summary>
+    public static string? GetInputHint(Type targetType) =>
+        (Nullable.GetUnderlyingType(targetType) ?? targetType) == typeof(TimeSpan) ? DurationHint : null;
+
+    /// <summary>Gets the message for an input that <see cref="TryConvert(string?, Type, out object?)"/> cannot convert to the target type.</summary>
+    public static string GetInvalidInputMessage(string? input, Type targetType)
+    {
+        var actualType = Nullable.GetUnderlyingType(targetType) ?? targetType;
+        if (actualType != typeof(TimeSpan))
+        {
+            return $"Invalid value for {actualType.Name}";
+        }
+
+        return double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out _)
+            ? "Add a unit, for example 60s"
+            : $"Invalid duration. {DurationHint}";
+    }
+
+    /// <summary>
+    /// Tries to convert a string input to the target type. A duration (<see cref="TimeSpan"/>) takes units as
+    /// automations write it, such as <c>60s</c> or <c>1h30m</c> (see <see cref="AutomationDuration"/>), or colons, such
+    /// as <c>00:05:00</c>; a number without a unit is no duration.
     /// </summary>
     public static bool TryConvert(string? input, Type targetType, out object? value)
     {
@@ -338,7 +362,7 @@ public static class ParameterConverter
 
             if (actualType == typeof(TimeSpan))
             {
-                if (TimeSpan.TryParse(input, CultureInfo.InvariantCulture, out var timeSpanValue))
+                if (TryParseDuration(input, out var timeSpanValue))
                 {
                     value = timeSpanValue;
                     return true;
@@ -444,6 +468,11 @@ public static class ParameterConverter
     // A number that names no member, such as 7 for an enum of three members, formats as that number; a combination of
     // flags formats as the names of its members.
     private static bool NamesMembers(object value) => value.ToString() is { Length: > 0 } text && !char.IsAsciiDigit(text[0]) && text[0] != '-';
+
+    // A text without a colon, such as "60", would read as days.
+    private static bool TryParseDuration(string input, out TimeSpan duration) =>
+        AutomationDuration.TryParse(input, out duration) ||
+        (input.Contains(':', StringComparison.Ordinal) && TimeSpan.TryParse(input, CultureInfo.InvariantCulture, out duration));
 
     private static bool IsNumber(Type type) => !type.IsEnum && Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal;
 

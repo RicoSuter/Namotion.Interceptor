@@ -1,11 +1,13 @@
 using System.Globalization;
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.Matter.Runtime;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 
 namespace Namotion.Devices.Matter;
 
@@ -20,11 +22,14 @@ public abstract partial class MatterCluster : ITitleProvider
 
     private static readonly IReadOnlyDictionary<AttributePath, MatterValue> EmptySnapshot = new Dictionary<AttributePath, MatterValue>();
 
+    // Replaces the events of a removed cluster, so that a later subscriber completes at once.
+    private static readonly MatterEventSubject<MatterEvent> CompletedEvents = MatterEventSubject<MatterEvent>.CreateCompleted();
+
     // The owner, kept in a field: a tracked property would attach the node under its own cluster.
     private readonly MatterNode _node;
 
-    // Created on the first subscription; published to by the event consumer only.
-    private Subject<MatterEvent>? _events;
+    // Created on the first subscription; published to and completed by the event consumer only.
+    private MatterEventSubject<MatterEvent>? _events;
 
     private protected MatterCluster(MatterNode node, ushort endpoint)
     {
@@ -59,8 +64,8 @@ public abstract partial class MatterCluster : ITitleProvider
     /// <summary>Gets the ID that events of this cluster carry as <c>DeviceId</c>: the node ID in hex and the endpoint number.</summary>
     private protected string DeviceId => string.Create(CultureInfo.InvariantCulture, $"{_node.NodeId:X16}/{EndpointNumber}");
 
-    /// <summary>Gets the Matter events of this cluster, published after the cluster applied them.</summary>
-    private protected IObservable<MatterEvent> Events => LazyInitializer.EnsureInitialized(ref _events);
+    /// <summary>Gets the Matter events of this cluster, published after the cluster applied them; every observer gets every event.</summary>
+    private protected MatterEventSubject<MatterEvent> Events => LazyInitializer.EnsureInitialized(ref _events);
 
     /// <summary>Gets whether the feature bit is set in <see cref="FeatureMap"/>; false while the map is not reported.</summary>
     public bool HasFeature(uint feature) => FeatureMap is { } map && (map & feature) != 0;
@@ -83,17 +88,30 @@ public abstract partial class MatterCluster : ITitleProvider
     /// <summary>Sets every value to null.</summary>
     internal void Clear() => ApplySnapshot(EmptySnapshot, NullLogger.Instance);
 
-    /// <summary>Creates the record of a Matter event and publishes it; returns it, or null for an event without a generated record.</summary>
+    /// <summary>
+    /// Creates the record of a Matter event and publishes it, logging an observer that throws; returns it, or null for an
+    /// event without a generated record.
+    /// </summary>
     /// <exception cref="FormatException">The event payload does not have the event's fields.</exception>
-    internal MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    internal MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp, ILogger logger)
     {
         var matterEvent = CreateEvent(nodeEvent, timestamp);
         if (matterEvent is not null)
         {
-            Volatile.Read(ref _events)?.OnNext(matterEvent);
+            Volatile.Read(ref _events)?.Publish(matterEvent, logger);
         }
 
         return matterEvent;
+    }
+
+    /// <summary>Completes the events once the cluster is removed, so that its observers do not wait on a cluster that receives none.</summary>
+    internal void CompleteEvents(ILogger logger)
+    {
+        var events = Interlocked.Exchange(ref _events, CompletedEvents);
+        if (!ReferenceEquals(events, CompletedEvents))
+        {
+            events?.Complete(logger);
+        }
     }
 
     /// <summary>Creates the record of a Matter event, or returns null for an unknown event.</summary>

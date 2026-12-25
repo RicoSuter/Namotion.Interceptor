@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The Groups cluster (0x0004).</summary>
@@ -100,7 +102,7 @@ public static class Groups
 
         public required ushort GroupId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AddGroupResponse Read(MatterValue value) => new()
         {
             Status = MatterFields.Required(value, 0, "status").GetByte(),
@@ -131,7 +133,7 @@ public static class Groups
 
         public required string GroupName { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ViewGroupResponse Read(MatterValue value) => new()
         {
             Status = MatterFields.Required(value, 0, "status").GetByte(),
@@ -166,7 +168,7 @@ public static class Groups
 
         public required IReadOnlyList<ushort> GroupList { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GetGroupMembershipResponse Read(MatterValue value) => new()
         {
             Capacity = MatterFields.Optional(value, 0, "capacity") is { IsNull: false } field0 ? field0.GetByte() : null,
@@ -195,7 +197,7 @@ public static class Groups
 
         public required ushort GroupId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RemoveGroupResponse Read(MatterValue value) => new()
         {
             Status = MatterFields.Required(value, 0, "status").GetByte(),

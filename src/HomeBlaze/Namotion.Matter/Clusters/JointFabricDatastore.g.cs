@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The JointFabricDatastore cluster (0x0752).</summary>
@@ -127,7 +129,7 @@ public static class JointFabricDatastore
 
         public required DatastoreStatusEntryStruct StatusEntry { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DatastoreAclEntryStruct Read(MatterValue value) => new()
         {
             NodeId = MatterFields.Required(value, 0, "nodeId").GetUInt64(),
@@ -176,7 +178,7 @@ public static class JointFabricDatastore
 
         public required IReadOnlyList<DatastoreAccessControlTargetStruct>? Targets { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DatastoreAccessControlEntryStruct Read(MatterValue value) => new()
         {
             Privilege = (DatastoreAccessControlEntryPrivilegeEnum)MatterFields.Required(value, 1, "privilege").GetInt32(),
@@ -227,7 +229,7 @@ public static class JointFabricDatastore
 
         public required uint? DeviceType { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DatastoreAccessControlTargetStruct Read(MatterValue value) => new()
         {
             Cluster = MatterFields.Optional(value, 0, "cluster") is { IsNull: false } field0 ? field0.GetUInt32() : null,
@@ -279,7 +281,7 @@ public static class JointFabricDatastore
 
         public required byte[] Icac { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DatastoreAdministratorInformationEntryStruct Read(MatterValue value) => new()
         {
             NodeId = MatterFields.Required(value, 0, "nodeId").GetUInt64(),
@@ -313,7 +315,7 @@ public static class JointFabricDatastore
 
         public uint? Cluster { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DatastoreBindingTargetStruct Read(MatterValue value) => new()
         {
             Node = MatterFields.Optional(value, 1, "node") is { IsNull: false } field1 ? field1.GetUInt64() : null,
@@ -361,7 +363,7 @@ public static class JointFabricDatastore
 
         public required DatastoreStatusEntryStruct StatusEntry { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DatastoreEndpointBindingEntryStruct Read(MatterValue value) => new()
         {
             NodeId = MatterFields.Required(value, 0, "nodeId").GetUInt64(),
@@ -396,7 +398,7 @@ public static class JointFabricDatastore
 
         public required string FriendlyName { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DatastoreEndpointEntryStruct Read(MatterValue value) => new()
         {
             EndpointId = MatterFields.Required(value, 0, "endpointId").GetUInt16(),
@@ -427,7 +429,7 @@ public static class JointFabricDatastore
 
         public required DatastoreStatusEntryStruct StatusEntry { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DatastoreEndpointGroupIdEntryStruct Read(MatterValue value) => new()
         {
             NodeId = MatterFields.Required(value, 0, "nodeId").GetUInt64(),
@@ -465,7 +467,7 @@ public static class JointFabricDatastore
 
         public required DatastoreAccessControlEntryPrivilegeEnum GroupPermission { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DatastoreGroupInformationEntryStruct Read(MatterValue value) => new()
         {
             GroupId = MatterFields.Required(value, 0, "groupId").GetUInt64(),
@@ -547,7 +549,7 @@ public static class JointFabricDatastore
 
         public DatastoreGroupKeyMulticastPolicyEnum? GroupKeyMulticastPolicy { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DatastoreGroupKeySetStruct Read(MatterValue value) => new()
         {
             GroupKeySetId = MatterFields.Required(value, 0, "groupKeySetId").GetUInt16(),
@@ -639,7 +641,7 @@ public static class JointFabricDatastore
 
         public required DatastoreStatusEntryStruct CommissioningStatusEntry { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DatastoreNodeInformationEntryStruct Read(MatterValue value) => new()
         {
             NodeId = MatterFields.Required(value, 0, "nodeId").GetUInt64(),
@@ -668,7 +670,7 @@ public static class JointFabricDatastore
 
         public required DatastoreStatusEntryStruct StatusEntry { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DatastoreNodeKeySetEntryStruct Read(MatterValue value) => new()
         {
             NodeId = MatterFields.Required(value, 0, "nodeId").GetUInt64(),
@@ -705,7 +707,7 @@ public static class JointFabricDatastore
 
         public required byte FailureCode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DatastoreStatusEntryStruct Read(MatterValue value) => new()
         {
             State = (DatastoreStateEnum)MatterFields.Required(value, 0, "state").GetInt32(),

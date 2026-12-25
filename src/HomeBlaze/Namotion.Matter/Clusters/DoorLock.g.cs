@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The DoorLock cluster (0x0101).</summary>
@@ -91,7 +93,7 @@ public static class DoorLock
         public const uint Language = 0x0021;
         /// <summary>LedSettingEnum, writable.</summary>
         public const uint LedSettings = 0x0022;
-        /// <summary>uint32, writable.</summary>
+        /// <summary>uint32 seconds, writable.</summary>
         public const uint AutoRelockTime = 0x0023;
         /// <summary>SoundVolumeEnum, writable.</summary>
         public const uint SoundVolume = 0x0024;
@@ -113,7 +115,7 @@ public static class DoorLock
         public const uint LocalProgrammingFeatures = 0x002C;
         /// <summary>uint8, writable.</summary>
         public const uint WrongCodeEntryLimit = 0x0030;
-        /// <summary>uint8, writable.</summary>
+        /// <summary>uint8 seconds, writable.</summary>
         public const uint UserCodeTemporaryDisableTime = 0x0031;
         /// <summary>bool, writable.</summary>
         public const uint SendPinOverTheAir = 0x0032;
@@ -302,7 +304,7 @@ public static class DoorLock
 
         public required ushort CredentialIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CredentialStruct Read(MatterValue value) => new()
         {
             CredentialType = (CredentialTypeEnum)MatterFields.Required(value, 0, "credentialType").GetInt32(),
@@ -553,7 +555,7 @@ public static class DoorLock
     /// <summary>The payload of the UnlockWithTimeout command.</summary>
     public sealed class UnlockWithTimeoutRequest : IMatterPayload
     {
-        public required ushort Timeout { get; init; }
+        public required TimeSpan Timeout { get; init; }
 
         public byte[]? PinCode { get; init; }
 
@@ -561,7 +563,7 @@ public static class DoorLock
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "timeout");
-            writer.WriteUInt64(Timeout);
+            writer.WriteInt64(MatterTime.ToSeconds(Timeout, 0, ushort.MaxValue));
             if (PinCode is { } field1)
             {
                 writer.WriteFieldName(1, "pinCode");
@@ -646,13 +648,13 @@ public static class DoorLock
 
         public byte? EndMinute { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GetWeekDayScheduleResponse Read(MatterValue value) => new()
         {
             WeekDayIndex = MatterFields.Required(value, 0, "weekDayIndex").GetByte(),
             UserIndex = MatterFields.Required(value, 1, "userIndex").GetUInt16(),
             Status = MatterFields.Required(value, 2, "status").GetByte(),
-            DaysMask = MatterFields.Optional(value, 3, "daysMask") is { IsNull: false } field3 ? (DaysMaskBitmap)field3.GetUInt64() : null,
+            DaysMask = MatterFields.Optional(value, 3, "daysMask") is { IsNull: false } field3 ? (DaysMaskBitmap)field3.GetUInt32() : null,
             StartHour = MatterFields.Optional(value, 4, "startHour") is { IsNull: false } field4 ? field4.GetByte() : null,
             StartMinute = MatterFields.Optional(value, 5, "startMinute") is { IsNull: false } field5 ? field5.GetByte() : null,
             EndHour = MatterFields.Optional(value, 6, "endHour") is { IsNull: false } field6 ? field6.GetByte() : null,
@@ -685,9 +687,9 @@ public static class DoorLock
 
         public required ushort UserIndex { get; init; }
 
-        public required DateTimeOffset LocalStartTime { get; init; }
+        public required DateTime LocalStartTime { get; init; }
 
-        public required DateTimeOffset LocalEndTime { get; init; }
+        public required DateTime LocalEndTime { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
@@ -697,9 +699,9 @@ public static class DoorLock
             writer.WriteFieldName(1, "userIndex");
             writer.WriteUInt64(UserIndex);
             writer.WriteFieldName(2, "localStartTime");
-            writer.WriteInt64(MatterTime.ToEpochSeconds(LocalStartTime));
+            writer.WriteInt64(MatterTime.ToLocalEpochSeconds(LocalStartTime));
             writer.WriteFieldName(3, "localEndTime");
-            writer.WriteInt64(MatterTime.ToEpochSeconds(LocalEndTime));
+            writer.WriteInt64(MatterTime.ToLocalEpochSeconds(LocalEndTime));
             writer.WriteEndStruct();
         }
     }
@@ -731,18 +733,18 @@ public static class DoorLock
 
         public required byte Status { get; init; }
 
-        public DateTimeOffset? LocalStartTime { get; init; }
+        public DateTime? LocalStartTime { get; init; }
 
-        public DateTimeOffset? LocalEndTime { get; init; }
+        public DateTime? LocalEndTime { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GetYearDayScheduleResponse Read(MatterValue value) => new()
         {
             YearDayIndex = MatterFields.Required(value, 0, "yearDayIndex").GetByte(),
             UserIndex = MatterFields.Required(value, 1, "userIndex").GetUInt16(),
             Status = MatterFields.Required(value, 2, "status").GetByte(),
-            LocalStartTime = MatterFields.Optional(value, 3, "localStartTime") is { IsNull: false } field3 ? field3.GetEpochSeconds() : null,
-            LocalEndTime = MatterFields.Optional(value, 4, "localEndTime") is { IsNull: false } field4 ? field4.GetEpochSeconds() : null,
+            LocalStartTime = MatterFields.Optional(value, 3, "localStartTime") is { IsNull: false } field3 ? field3.GetLocalEpochSeconds() : null,
+            LocalEndTime = MatterFields.Optional(value, 4, "localEndTime") is { IsNull: false } field4 ? field4.GetLocalEpochSeconds() : null,
         };
     }
 
@@ -769,9 +771,9 @@ public static class DoorLock
     {
         public required byte HolidayIndex { get; init; }
 
-        public required DateTimeOffset LocalStartTime { get; init; }
+        public required DateTime LocalStartTime { get; init; }
 
-        public required DateTimeOffset LocalEndTime { get; init; }
+        public required DateTime LocalEndTime { get; init; }
 
         public required OperatingModeEnum OperatingMode { get; init; }
 
@@ -781,9 +783,9 @@ public static class DoorLock
             writer.WriteFieldName(0, "holidayIndex");
             writer.WriteUInt64(HolidayIndex);
             writer.WriteFieldName(1, "localStartTime");
-            writer.WriteInt64(MatterTime.ToEpochSeconds(LocalStartTime));
+            writer.WriteInt64(MatterTime.ToLocalEpochSeconds(LocalStartTime));
             writer.WriteFieldName(2, "localEndTime");
-            writer.WriteInt64(MatterTime.ToEpochSeconds(LocalEndTime));
+            writer.WriteInt64(MatterTime.ToLocalEpochSeconds(LocalEndTime));
             writer.WriteFieldName(3, "operatingMode");
             writer.WriteUInt64((ulong)OperatingMode);
             writer.WriteEndStruct();
@@ -811,20 +813,23 @@ public static class DoorLock
 
         public required byte Status { get; init; }
 
-        public DateTimeOffset? LocalStartTime { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<DateTime?> LocalStartTime { get; init; }
 
-        public DateTimeOffset? LocalEndTime { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<DateTime?> LocalEndTime { get; init; }
 
-        public OperatingModeEnum? OperatingMode { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<OperatingModeEnum?> OperatingMode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GetHolidayScheduleResponse Read(MatterValue value) => new()
         {
             HolidayIndex = MatterFields.Required(value, 0, "holidayIndex").GetByte(),
             Status = MatterFields.Required(value, 1, "status").GetByte(),
-            LocalStartTime = MatterFields.Optional(value, 2, "localStartTime") is { IsNull: false } field2 ? field2.GetEpochSeconds() : null,
-            LocalEndTime = MatterFields.Optional(value, 3, "localEndTime") is { IsNull: false } field3 ? field3.GetEpochSeconds() : null,
-            OperatingMode = MatterFields.Optional(value, 4, "operatingMode") is { IsNull: false } field4 ? (OperatingModeEnum)field4.GetInt32() : null,
+            LocalStartTime = value.TryGetField(2, "localStartTime", out var field2) ? new Optional<DateTime?>(field2.IsNull ? null : field2.GetLocalEpochSeconds()) : default,
+            LocalEndTime = value.TryGetField(3, "localEndTime", out var field3) ? new Optional<DateTime?>(field3.IsNull ? null : field3.GetLocalEpochSeconds()) : default,
+            OperatingMode = value.TryGetField(4, "operatingMode", out var field4) ? new Optional<OperatingModeEnum?>(field4.IsNull ? null : (OperatingModeEnum)field4.GetInt32()) : default,
         };
     }
 
@@ -952,7 +957,7 @@ public static class DoorLock
 
         public required ushort? NextUserIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GetUserResponse Read(MatterValue value) => new()
         {
             UserIndex = MatterFields.Required(value, 0, "userIndex").GetUInt16(),
@@ -1044,14 +1049,15 @@ public static class DoorLock
 
         public required ushort? UserIndex { get; init; }
 
-        public ushort? NextCredentialIndex { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<ushort?> NextCredentialIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SetCredentialResponse Read(MatterValue value) => new()
         {
             Status = MatterFields.Required(value, 0, "status").GetByte(),
             UserIndex = MatterFields.Optional(value, 1, "userIndex") is { IsNull: false } field1 ? field1.GetUInt16() : null,
-            NextCredentialIndex = MatterFields.Optional(value, 2, "nextCredentialIndex") is { IsNull: false } field2 ? field2.GetUInt16() : null,
+            NextCredentialIndex = value.TryGetField(2, "nextCredentialIndex", out var field2) ? new Optional<ushort?>(field2.IsNull ? null : field2.GetUInt16()) : default,
         };
     }
 
@@ -1080,19 +1086,21 @@ public static class DoorLock
 
         public required byte? LastModifiedFabricIndex { get; init; }
 
-        public ushort? NextCredentialIndex { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<ushort?> NextCredentialIndex { get; init; }
 
-        public byte[]? CredentialData { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<byte[]?> CredentialData { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GetCredentialStatusResponse Read(MatterValue value) => new()
         {
             CredentialExists = MatterFields.Required(value, 0, "credentialExists").GetBoolean(),
             UserIndex = MatterFields.Optional(value, 1, "userIndex") is { IsNull: false } field1 ? field1.GetUInt16() : null,
             CreatorFabricIndex = MatterFields.Optional(value, 2, "creatorFabricIndex") is { IsNull: false } field2 ? field2.GetByte() : null,
             LastModifiedFabricIndex = MatterFields.Optional(value, 3, "lastModifiedFabricIndex") is { IsNull: false } field3 ? field3.GetByte() : null,
-            NextCredentialIndex = MatterFields.Optional(value, 4, "nextCredentialIndex") is { IsNull: false } field4 ? field4.GetUInt16() : null,
-            CredentialData = MatterFields.Optional(value, 5, "credentialData") is { IsNull: false } field5 ? field5.GetBytes() : null,
+            NextCredentialIndex = value.TryGetField(4, "nextCredentialIndex", out var field4) ? new Optional<ushort?>(field4.IsNull ? null : field4.GetUInt16()) : default,
+            CredentialData = value.TryGetField(5, "credentialData", out var field5) ? new Optional<byte[]?>(field5.IsNull ? null : field5.GetBytes()) : default,
         };
     }
 
@@ -1168,7 +1176,7 @@ public static class DoorLock
     {
         public required AlarmCodeEnum AlarmCode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DoorLockAlarmEvent Read(MatterValue value) => new()
         {
             AlarmCode = (AlarmCodeEnum)MatterFields.Required(value, 0, "alarmCode").GetInt32(),
@@ -1180,7 +1188,7 @@ public static class DoorLock
     {
         public required DoorStateEnum DoorState { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DoorStateChangeEvent Read(MatterValue value) => new()
         {
             DoorState = (DoorStateEnum)MatterFields.Required(value, 0, "doorState").GetInt32(),
@@ -1200,9 +1208,10 @@ public static class DoorLock
 
         public required ulong? SourceNode { get; init; }
 
-        public IReadOnlyList<CredentialStruct>? Credentials { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<IReadOnlyList<CredentialStruct>?> Credentials { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LockOperationEvent Read(MatterValue value) => new()
         {
             LockOperationType = (LockOperationTypeEnum)MatterFields.Required(value, 0, "lockOperationType").GetInt32(),
@@ -1210,7 +1219,7 @@ public static class DoorLock
             UserIndex = MatterFields.Optional(value, 2, "userIndex") is { IsNull: false } field2 ? field2.GetUInt16() : null,
             FabricIndex = MatterFields.Optional(value, 3, "fabricIndex") is { IsNull: false } field3 ? field3.GetByte() : null,
             SourceNode = MatterFields.Optional(value, 4, "sourceNode") is { IsNull: false } field4 ? field4.GetUInt64() : null,
-            Credentials = MatterFields.Optional(value, 5, "credentials") is { IsNull: false } field5 ? field5.GetList(CredentialStruct.Read) : null,
+            Credentials = value.TryGetField(5, "credentials", out var field5) ? new Optional<IReadOnlyList<CredentialStruct>?>(field5.IsNull ? null : field5.GetList(CredentialStruct.Read)) : default,
         };
     }
 
@@ -1229,9 +1238,10 @@ public static class DoorLock
 
         public required ulong? SourceNode { get; init; }
 
-        public IReadOnlyList<CredentialStruct>? Credentials { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/> when the node leaves the field out; a present null when it sends null.</remarks>
+        public Optional<IReadOnlyList<CredentialStruct>?> Credentials { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LockOperationErrorEvent Read(MatterValue value) => new()
         {
             LockOperationType = (LockOperationTypeEnum)MatterFields.Required(value, 0, "lockOperationType").GetInt32(),
@@ -1240,7 +1250,7 @@ public static class DoorLock
             UserIndex = MatterFields.Optional(value, 3, "userIndex") is { IsNull: false } field3 ? field3.GetUInt16() : null,
             FabricIndex = MatterFields.Optional(value, 4, "fabricIndex") is { IsNull: false } field4 ? field4.GetByte() : null,
             SourceNode = MatterFields.Optional(value, 5, "sourceNode") is { IsNull: false } field5 ? field5.GetUInt64() : null,
-            Credentials = MatterFields.Optional(value, 6, "credentials") is { IsNull: false } field6 ? field6.GetList(CredentialStruct.Read) : null,
+            Credentials = value.TryGetField(6, "credentials", out var field6) ? new Optional<IReadOnlyList<CredentialStruct>?>(field6.IsNull ? null : field6.GetList(CredentialStruct.Read)) : default,
         };
     }
 
@@ -1261,7 +1271,7 @@ public static class DoorLock
 
         public required ushort? DataIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LockUserChangeEvent Read(MatterValue value) => new()
         {
             LockDataType = (LockDataTypeEnum)MatterFields.Required(value, 0, "lockDataType").GetInt32(),

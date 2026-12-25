@@ -1,5 +1,5 @@
-using System.Text;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Components.Abstractions.Navigation;
 using Namotion.Interceptor;
 
 namespace Namotion.Devices.Matter.HomeBlaze;
@@ -19,18 +19,7 @@ internal static class MatterLinks
 
     /// <summary>Gets the subject browser at a subject, or null while the subject has no path.</summary>
     public static string? GetBrowserUrl(IInterceptorSubject subject)
-    {
-        if (subject.Context.TryGetService<ISubjectPathResolver>()?.GetPath(subject, PathStyle.Route) is not { } routePath)
-        {
-            return null;
-        }
-
-        var url = new StringBuilder("/browser");
-        foreach (var segment in routePath.Split('/', StringSplitOptions.RemoveEmptyEntries))
-        {
-            url.Append('/').Append(Uri.EscapeDataString(segment));
-        }
-
-        return url.ToString();
-    }
+        => subject.Context.TryGetService<ISubjectPathResolver>()?.GetPath(subject, PathStyle.Route) is { } routePath
+            ? BrowserUrls.FromRoutePath(routePath)
+            : null;
 }

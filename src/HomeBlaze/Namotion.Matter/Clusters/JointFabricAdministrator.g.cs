@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The JointFabricAdministrator cluster (0x0753).</summary>
@@ -89,7 +91,7 @@ public static class JointFabricAdministrator
 
         public byte[]? Icaccsr { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static IcaccsrResponse Read(MatterValue value) => new()
         {
             StatusCode = (IcaccsrResponseStatusCodeEnum)MatterFields.Required(value, 0, "statusCode").GetInt32(),
@@ -116,7 +118,7 @@ public static class JointFabricAdministrator
     {
         public required IcacResponseStatusEnum StatusCode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static IcacResponse Read(MatterValue value) => new()
         {
             StatusCode = (IcacResponseStatusEnum)MatterFields.Required(value, 0, "statusCode").GetInt32(),
@@ -126,7 +128,7 @@ public static class JointFabricAdministrator
     /// <summary>The payload of the OpenJointCommissioningWindow command.</summary>
     public sealed class OpenJointCommissioningWindowRequest : IMatterPayload
     {
-        public required ushort CommissioningTimeout { get; init; }
+        public required TimeSpan CommissioningTimeout { get; init; }
 
         public required byte[] PakePasscodeVerifier { get; init; }
 
@@ -140,7 +142,7 @@ public static class JointFabricAdministrator
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "commissioningTimeout");
-            writer.WriteUInt64(CommissioningTimeout);
+            writer.WriteInt64(MatterTime.ToSeconds(CommissioningTimeout, 0, ushort.MaxValue));
             writer.WriteFieldName(1, "pakePasscodeVerifier");
             writer.WriteBytes(PakePasscodeVerifier);
             writer.WriteFieldName(2, "discriminator");
@@ -158,7 +160,7 @@ public static class JointFabricAdministrator
     {
         public required TransferAnchorResponseStatusEnum StatusCode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static TransferAnchorResponse Read(MatterValue value) => new()
         {
             StatusCode = (TransferAnchorResponseStatusEnum)MatterFields.Required(value, 0, "statusCode").GetInt32(),

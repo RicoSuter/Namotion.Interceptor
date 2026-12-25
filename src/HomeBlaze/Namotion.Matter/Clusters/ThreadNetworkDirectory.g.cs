@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The ThreadNetworkDirectory cluster (0x0453).</summary>
@@ -57,7 +59,7 @@ public static class ThreadNetworkDirectory
 
         public required ulong ActiveTimestamp { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ThreadNetworkStruct Read(MatterValue value) => new()
         {
             ExtendedPanId = MatterFields.Required(value, 0, "extendedPanId").GetBytes(),
@@ -128,7 +130,7 @@ public static class ThreadNetworkDirectory
     {
         public required byte[] OperationalDataset { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationalDatasetResponse Read(MatterValue value) => new()
         {
             OperationalDataset = MatterFields.Required(value, 0, "operationalDataset").GetBytes(),

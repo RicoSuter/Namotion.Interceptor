@@ -1,5 +1,6 @@
 using System.Globalization;
 using Namotion.Matter.Generator.Model;
+using Namotion.Matter.Generator.Model.Types;
 
 namespace Namotion.Matter.Generator;
 
@@ -25,7 +26,7 @@ public static class ClusterCodeWriter
     /// <summary>Writes the file of one generated class.</summary>
     public static string WriteClass(string version, ClusterDefinition cluster)
     {
-        var writer = StartFile(version);
+        var writer = StartFile(version, usesValues: true);
         writer.Summary(GetClassSummary(cluster));
         writer.Line($"public static class {cluster.Name}");
         writer.Open();
@@ -69,7 +70,7 @@ public static class ClusterCodeWriter
 
     private static string WriteDeviceTypes(DataModelDefinition model)
     {
-        var writer = StartFile(model.Version);
+        var writer = StartFile(model.Version, usesValues: false);
         writer.Summary("The device type IDs.");
         writer.Line("public static class DeviceTypes");
         writer.Open();
@@ -85,10 +86,16 @@ public static class ClusterCodeWriter
         return writer.ToString();
     }
 
-    private static CodeWriter StartFile(string version)
+    private static CodeWriter StartFile(string version, bool usesValues)
     {
         var writer = new CodeWriter();
         writer.Header("Namotion.Matter.Generator", version);
+        if (usesValues)
+        {
+            writer.Line("using Namotion.Matter.Values;");
+            writer.Line();
+        }
+
         writer.Line($"namespace {Namespace};");
         writer.Line();
         return writer;
@@ -236,7 +243,8 @@ public static class ClusterCodeWriter
             }
             else
             {
-                var mask = (1ul << (bitfield.ToBit - bitfield.FromBit + 1)) - 1;
+                var width = bitfield.ToBit - bitfield.FromBit + 1;
+                var mask = width == 64 ? ulong.MaxValue : (1ul << width) - 1;
                 writer.Summary($"Bits {from} to {bitfield.ToBit.ToString(CultureInfo.InvariantCulture)}, a value rather than a flag: {bitfield.SpecificationName}");
                 writer.Line($"{bitfield.Name} = 0x{mask.ToString("X", CultureInfo.InvariantCulture)}{suffix} << {from},");
             }
@@ -278,30 +286,39 @@ public static class ClusterCodeWriter
     // A mandatory field is required, also when its value can be null; an optional field can be left unset.
     private static void WriteProperties(CodeWriter writer, string currentClass, StructDefinition structType)
     {
-        var isWritten = structType.Kind is StructKind.Struct or StructKind.Request;
+        var remarks = structType.Kind switch
+        {
+            StructKind.Struct => "/// <remarks><see cref=\"Optional{T}.Absent\"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>",
+            StructKind.Request => "/// <remarks><see cref=\"Optional{T}.Absent\"/>, the default, leaves the field out; a present null writes null.</remarks>",
+            _ => "/// <remarks><see cref=\"Optional{T}.Absent\"/> when the node leaves the field out; a present null when it sends null.</remarks>"
+        };
         foreach (var field in structType.Fields)
         {
-            if (isWritten && field.IsOptional && field.IsNullable)
+            if (field is { IsOptional: true, IsNullable: true })
             {
-                writer.Line("/// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>");
+                writer.Line(remarks);
             }
 
-            var typeName = MatterTypes.GetValueTypeName(field.Type, field.IsNullable || field.IsOptional, currentClass);
-            writer.Line($"public {(field.IsOptional ? "" : "required ")}{typeName} {field.Name} {{ get; init; }}");
+            writer.Line($"public {(field.IsOptional ? "" : "required ")}{MatterTypes.GetFieldTypeName(field, currentClass)} {field.Name} {{ get; init; }}");
             writer.Line();
         }
     }
 
     private static void WriteRead(CodeWriter writer, string currentClass, StructDefinition structType)
     {
-        writer.Summary("Reads the value; a missing mandatory field throws FormatException.");
+        writer.Summary("Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.");
         writer.Line($"public static {structType.Name} Read(MatterValue value) => new()");
         writer.Open();
         foreach (var field in structType.Fields)
         {
             var tag = field.Id.ToString(CultureInfo.InvariantCulture);
             var name = CodeWriter.Literal(field.WireName);
-            if (field.IsNullable || field.IsOptional)
+            if (field is { IsOptional: true, IsNullable: true })
+            {
+                var local = $"field{tag}";
+                writer.Line($"{field.Name} = value.TryGetField({tag}, {name}, out var {local}) ? new {MatterTypes.GetFieldTypeName(field, currentClass)}({local}.IsNull ? null : {MatterTypes.GetReadExpression(field.Type, local, currentClass)}) : default,");
+            }
+            else if (field.IsNullable || field.IsOptional)
             {
                 var local = $"field{tag}";
                 writer.Line($"{field.Name} = MatterFields.Optional(value, {tag}, {name}) is {{ IsNull: false }} {local} ? {MatterTypes.GetReadExpression(field.Type, local, currentClass)} : null,");
@@ -329,12 +346,22 @@ public static class ClusterCodeWriter
         writer.Close();
     }
 
-    // An absent optional field is left out; a null mandatory field is written as null.
+    // An absent optional field is left out; a null mandatory field, or a present null optional one, is written as null.
     private static void WriteField(CodeWriter writer, string currentClass, FieldDefinition field)
     {
         var tag = field.Id.ToString(CultureInfo.InvariantCulture);
         var fieldName = $"writer.WriteFieldName({tag}, {CodeWriter.Literal(field.WireName)});";
         var local = $"field{tag}";
+        if (field is { IsOptional: true, IsNullable: true })
+        {
+            writer.Line($"if ({field.Name}.IsPresent)");
+            writer.Open();
+            writer.Line(fieldName);
+            WriteNullable(writer, currentClass, field, $"{field.Name}.Value", local);
+            writer.Close();
+            return;
+        }
+
         if (!field.IsOptional)
         {
             writer.Line(fieldName);
@@ -343,25 +370,31 @@ public static class ClusterCodeWriter
         if (!field.IsOptional && !field.IsNullable)
         {
             WriteStatements(writer, field.Type, field.Name, currentClass);
-            return;
         }
-
-        writer.Line($"if ({field.Name} is {{ }} {local})");
-        writer.Open();
-        if (field.IsOptional)
+        else if (field.IsNullable)
         {
-            writer.Line(fieldName);
+            WriteNullable(writer, currentClass, field, field.Name, local);
         }
-
-        WriteStatements(writer, field.Type, local, currentClass);
-        writer.Close();
-        if (!field.IsOptional)
+        else
         {
-            writer.Line("else");
+            writer.Line($"if ({field.Name} is {{ }} {local})");
             writer.Open();
-            writer.Line("writer.WriteNull();");
+            writer.Line(fieldName);
+            WriteStatements(writer, field.Type, local, currentClass);
             writer.Close();
         }
+    }
+
+    private static void WriteNullable(CodeWriter writer, string currentClass, FieldDefinition field, string value, string local)
+    {
+        writer.Line($"if ({value} is {{ }} {local})");
+        writer.Open();
+        WriteStatements(writer, field.Type, local, currentClass);
+        writer.Close();
+        writer.Line("else");
+        writer.Open();
+        writer.Line("writer.WriteNull();");
+        writer.Close();
     }
 
     private static void WriteStatements(CodeWriter writer, TypeReference type, string value, string currentClass)
@@ -386,9 +419,21 @@ public static class ClusterCodeWriter
 
     private static string Describe(TypeReference type, string currentClass) => type.Kind switch
     {
-        TypeKind.Primitive => type.Name,
+        TypeKind.Primitive => DescribePrimitive(type),
         TypeKind.List => $"list of {Describe(type.EntryType!, currentClass)}",
         _ => MatterTypes.GetTypeName(type, currentClass)
+    };
+
+    // An overridden count of seconds names its Matter integer type, since the replacement type names are not Matter types.
+    private static string DescribePrimitive(TypeReference type) => type.Primitive switch
+    {
+        PrimitiveType.LocalEpochSeconds or PrimitiveType.LocalEpochMicroseconds => $"{type.Name} local time",
+        PrimitiveType.ElapsedSeconds => "uint32 seconds",
+        PrimitiveType.ElapsedSeconds16 => "uint16 seconds",
+        PrimitiveType.ElapsedSeconds8 => "uint8 seconds",
+        PrimitiveType.OffsetSeconds16 => "int16 seconds",
+        PrimitiveType.OffsetSeconds32 => "int32 seconds",
+        _ => type.Name
     };
 
     private static string GetConformanceSuffix(Conformance conformance) => conformance.Kind switch

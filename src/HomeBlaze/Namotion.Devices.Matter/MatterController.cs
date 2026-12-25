@@ -7,6 +7,8 @@ using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Networking;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.Matter.Commissioning;
+using Namotion.Devices.Matter.Runtime;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
 
@@ -44,26 +46,27 @@ public partial class MatterController : BackgroundService,
 
     private readonly ILogger<MatterController> _logger;
     private readonly MatterEventApplier _applier;
+    private readonly MatterCommissioning _commissioning;
     private readonly Lock _sessionLock = new();
-    private readonly Lock _threadDatasetLock = new();
 
     // Released by ApplyConfigurationAsync, so a retry wait or a configuration error ends early.
-    private readonly SemaphoreSlim _configurationChanged = new(0, 1);
+    private readonly MatterConfigurationSignal _configurationChanged = new();
 
-    // Replaced under _sessionLock, at the start and by each apply. Both loops read it, never the URL properties.
+    // Replaced under _sessionLock, at the start and by an apply that changes a URL. Both loops read it, never the URL properties.
     private volatile MatterSession _session = new(DefaultServerUrl, null, new CancellationTokenSource());
 
     public MatterController(ILogger<MatterController> logger)
     {
         _logger = logger;
         _applier = new MatterEventApplier(this, logger);
-        ThreadBorderRouterMonitor = new ThreadBorderRouterMonitor(this, logger);
+        _commissioning = new MatterCommissioning(logger);
+        ThreadBorderRouter = new ThreadBorderRouterCoordinator(this, logger);
         ServerUrl = DefaultServerUrl;
         RetryInterval = TimeSpan.FromSeconds(DefaultRetryIntervalSeconds);
         Nodes = [];
     }
 
-    /// <summary>Gets or sets the server URL: <c>unix:///path/to/socket</c> or <c>ws://host:5580/ws</c>.</summary>
+    /// <summary>Gets or sets the server URL: <c>unix:///path/to/socket</c>, except on Windows, or <c>ws://host:5580/ws</c> (<c>wss://</c> for TLS).</summary>
     [Configuration]
     public partial string ServerUrl { get; set; }
 
@@ -72,9 +75,9 @@ public partial class MatterController : BackgroundService,
     public partial TimeSpan RetryInterval { get; set; }
 
     /// <summary>
-    /// Gets or sets the REST API of the OpenThread Border Router, <c>unix:///path/to/socket</c> or <c>http://host:8081</c>,
-    /// or null for none. The controller then creates the border router's network when there is none and passes its
-    /// dataset to the server, so the dataset cannot be set by hand.
+    /// Gets or sets the REST API of the OpenThread Border Router, <c>unix:///path/to/socket</c> (except on Windows) or
+    /// <c>http://host:8081</c>, or null for none. The controller then creates the border router's network when there is
+    /// none and passes its dataset to the server, so the dataset cannot be set by hand.
     /// </summary>
     [Configuration]
     public partial string? ThreadBorderRouterUrl { get; set; }
@@ -87,6 +90,7 @@ public partial class MatterController : BackgroundService,
     [State]
     public partial bool IsConnected { get; internal set; }
 
+    // Always set after StatusMessage, so that a reader that sees a status also sees its message.
     /// <inheritdoc />
     [State]
     public partial ServiceStatus Status { get; internal set; }
@@ -95,19 +99,19 @@ public partial class MatterController : BackgroundService,
     [State]
     public partial string? StatusMessage { get; internal set; }
 
-    /// <summary>Gets the server and Matter SDK version, or null while not connected.</summary>
+    /// <summary>Gets the server and Matter SDK version, or null before the first connection and after a lost one.</summary>
     [State(Position = 400)]
     public partial string? ServerVersion { get; internal set; }
 
-    /// <summary>Gets whether the server can commission over Bluetooth, or null while not connected.</summary>
+    /// <summary>Gets whether the server can commission over Bluetooth, or null before the first connection and after a lost one.</summary>
     [State(Position = 401)]
     public partial bool? IsBluetoothEnabled { get; internal set; }
 
-    /// <summary>Gets whether Wi-Fi credentials for commissioning are set, or null while not connected.</summary>
+    /// <summary>Gets whether Wi-Fi credentials for commissioning are set, or null before the first connection and after a lost one.</summary>
     [State(Position = 402)]
     public partial bool? AreWifiCredentialsSet { get; internal set; }
 
-    /// <summary>Gets whether a Thread dataset for commissioning is set, or null while not connected.</summary>
+    /// <summary>Gets whether a Thread dataset for commissioning is set, or null before the first connection and after a lost one.</summary>
     [State(Position = 403)]
     public partial bool? IsThreadDatasetSet { get; internal set; }
 
@@ -141,8 +145,8 @@ public partial class MatterController : BackgroundService,
     public string? IconColor => IsConnected ? "Success" : null;
 
     /// <summary>
-    /// Gets why a <see cref="ServerUrl"/> cannot be used, or null when it can: a <c>ws://</c> or <c>wss://</c> URL, or a
-    /// socket by its absolute path, <c>unix:///path/to/socket</c>.
+    /// Gets why a <see cref="ServerUrl"/> cannot be used, or null when it can: a <c>ws://</c> or <c>wss://</c> URL, or,
+    /// except on Windows, where matterjs-server does not run, a socket by its absolute path, <c>unix:///path/to/socket</c>.
     /// </summary>
     public static string? GetServerUrlError(string? serverUrl)
     {
@@ -151,29 +155,11 @@ public partial class MatterController : BackgroundService,
     }
 
     /// <summary>
-    /// Gets why a <see cref="ThreadBorderRouterUrl"/> cannot be used, or null when it can or is empty: a socket by its
-    /// absolute path, <c>unix:///path/to/socket</c> or <c>unix:///C:/path/to/socket</c>, or an <c>http://</c> or
-    /// <c>https://</c> address without a path, user, query or fragment.
+    /// Gets why a <see cref="ThreadBorderRouterUrl"/> cannot be used, or null when it can or is empty: an <c>http://</c>
+    /// or <c>https://</c> address without a path, user, query or fragment, or, except on Windows, where the border router
+    /// does not run, a socket by its absolute path, <c>unix:///path/to/socket</c>.
     /// </summary>
-    public static string? GetThreadBorderRouterUrlError(string? url)
-        => string.IsNullOrWhiteSpace(url) || TryGetThreadBorderRouterUrl(url, out _)
-            ? null
-            : "Enter a unix:///path, http://host:port or https://host URL, or leave it empty.";
-
-    /// <summary>Parses a <see cref="ThreadBorderRouterUrl"/>; returns false when it cannot be used, see <see cref="GetThreadBorderRouterUrlError"/>.</summary>
-    internal static bool TryGetThreadBorderRouterUrl(string? text, [NotNullWhen(true)] out Uri? url)
-    {
-        if (Uri.TryCreate(text, UriKind.Absolute, out url) && url is { UserInfo: "", Query: "", Fragment: "" } &&
-            (MatterServerUrl.IsSocket(url) || IsHttpAddress(url)))
-        {
-            return true;
-        }
-
-        url = null;
-        return false;
-    }
-
-    private static bool IsHttpAddress(Uri url) => url.Scheme is "http" or "https" && url.AbsolutePath == "/";
+    public static string? GetThreadBorderRouterUrlError(string? url) => MatterServerUrl.GetThreadBorderRouterError(url);
 
     /// <summary>Commissions a device with its QR code payload (<c>MT:...</c>) or manual pairing code; the node then appears in <see cref="Nodes"/>.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, the device cannot be commissioned yet, or commissioning failed.</exception>
@@ -190,37 +176,29 @@ public partial class MatterController : BackgroundService,
     }
 
     /// <summary>
-    /// Commissions a device; the node then appears in <see cref="Nodes"/>. Canceling only stops waiting. With a border
-    /// router, a device that is not found on the network gets the dataset of HomeBlaze's Thread entry.
+    /// Commissions a device; the node then appears in <see cref="Nodes"/>. Canceling only stops waiting: the server keeps
+    /// commissioning, and while it does, a commissioning that fails says that the previous commissioning is still running.
+    /// With a border router, a device that is not found on the network gets the dataset of HomeBlaze's Thread entry.
     /// </summary>
     /// <returns>The node ID of the commissioned device.</returns>
+    /// <exception cref="OperationCanceledException">The wait was canceled, also before the request was sent.</exception>
+    /// <exception cref="ArgumentException">The code is empty.</exception>
     /// <exception cref="InvalidOperationException">
     /// The controller is not connected, its connection ended, the border router's dataset was not passed to the server
     /// yet, or commissioning failed; the message says why in plain words.
     /// </exception>
     public async Task<ulong> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        return await _commissioning.RunAsync(SendCommissioningAsync(code, networkOnly), cancellationToken);
+    }
+
+    // Without the caller's cancellation, so that a canceled request is tracked until the server ends the commissioning.
+    private async Task<ulong> SendCommissioningAsync(string code, bool networkOnly)
+    {
         var session = _session;
-        string? threadDatasetId = null;
-        try
-        {
-            return (await RequestAsync(session, connection =>
-            {
-                threadDatasetId = GetThreadDatasetId(session, connection, networkOnly);
-                return connection.CommissionAsync(code, networkOnly, threadDatasetId, cancellationToken);
-            }, " The device can still appear in the list.")).NodeId;
-        }
-        catch (MatterException exception) when (threadDatasetId is not null && exception.ErrorCode == MatterErrorCode.InvalidArguments &&
-            exception.Message.Contains("thread_dataset_id", StringComparison.Ordinal))
-        {
-            // Another client removed the entry; the check writes it again.
-            ThreadBorderRouterMonitor.RequestCheck();
-            throw new InvalidOperationException("HomeBlaze's Thread entry is no longer on the Matter server. Try again in a moment.", exception);
-        }
-        catch (MatterException exception)
-        {
-            throw CreateCommissioningException(exception);
-        }
+        return (await RequestAsync(session, connection => ThreadBorderRouter.CommissionAsync(session, connection, code, networkOnly, CancellationToken.None),
+            " The device can still appear in the list.")).NodeId;
     }
 
     /// <summary>Decodes a QR code payload or manual pairing code without contacting the device and plans its commissioning.</summary>
@@ -230,9 +208,8 @@ public partial class MatterController : BackgroundService,
         try
         {
             var session = _session;
-            return await RequestAsync(session, async connection => MatterCommissioning.Plan(
-                await connection.ParseOnboardingPayloadAsync(code, cancellationToken), connection.ServerInfo,
-                HasThreadDataset(session, connection), session.ThreadBorderRouterUrl is null ? null : GetThreadEntryProblem(session, connection)));
+            return await RequestAsync(session, async connection =>
+                ThreadBorderRouter.Plan(session, connection, await connection.ParseOnboardingPayloadAsync(code, cancellationToken)));
         }
         catch (MatterException exception)
         {
@@ -252,21 +229,19 @@ public partial class MatterController : BackgroundService,
             ? throw new InvalidOperationException("The Thread dataset comes from the border router. Remove its URL to set one by hand.")
             : RequestAsync(connection => connection.SetThreadDatasetAsync(dataset, cancellationToken: cancellationToken));
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Applies the configuration: a changed <see cref="ServerUrl"/> or <see cref="ThreadBorderRouterUrl"/> drops the
+    /// current connection and connects with the new URLs; any other change, or none, keeps a running connection. Either
+    /// way a retry wait ends, so a save after a lost connection connects again at once; a save while connected makes the
+    /// next retry after a loss start at once.
+    /// </summary>
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
-        ReplaceSession();
+        ReplaceSessionIfChanged();
 
         // After the session was replaced, so that a loop that wakes up uses the new one.
-        ThreadBorderRouterMonitor.RequestCheck();
-        try
-        {
-            _configurationChanged.Release();
-        }
-        catch (SemaphoreFullException)
-        {
-            // A change is already signaled and not yet consumed, which covers this one.
-        }
+        ThreadBorderRouter.RequestCheck();
+        _configurationChanged.Release();
 
         return Task.CompletedTask;
     }
@@ -315,46 +290,35 @@ public partial class MatterController : BackgroundService,
     private IMatterController GetConnection(MatterSession session)
         => session.Connection ?? throw new InvalidOperationException("The Matter controller is not connected. " + (StatusMessage ?? "It is connecting."));
 
-    /// <summary>Gets the checks of the Thread border router.</summary>
-    internal ThreadBorderRouterMonitor ThreadBorderRouterMonitor { get; }
+    /// <summary>Gets the coordination of the Thread border router with commissioning.</summary>
+    internal ThreadBorderRouterCoordinator ThreadBorderRouter { get; }
 
     /// <summary>Gets the session of the configuration that was applied last.</summary>
     internal MatterSession Session => _session;
 
+    /// <summary>Gets the applier of the server's events.</summary>
+    internal MatterEventApplier Applier => _applier;
+
+    /// <summary>Publishes the connection of a session once its snapshot is about to be applied.</summary>
+    internal void SetConnected(MatterSession session, IMatterController connection)
+    {
+        session.Connection = connection;
+        IsConnected = true;
+        ApplyServerInfo(connection.ServerInfo);
+    }
+
     internal void SetRunning()
     {
         Status = ServiceStatus.Running;
-        ThreadBorderRouterMonitor.RequestCheck();
+        ThreadBorderRouter.RequestCheck();
     }
 
-    /// <summary>
-    /// Shows whether commissioning has a Thread dataset: with a border router, HomeBlaze's entry on the server of the
-    /// current connection, otherwise the server's default entry.
-    /// </summary>
-    internal void ShowThreadDatasetSet()
+    internal void ApplyServerInfo(MatterServerInfo? serverInfo)
     {
-        // The Thread checks and the connection loop both call this. Reading and writing under one lock makes the last
-        // call show the latest value, instead of an earlier call overwriting it. The property's handlers run under the
-        // lock, so they must not wait for the other writer.
-        lock (_threadDatasetLock)
-        {
-            var session = _session;
-            IsThreadDatasetSet = session.Connection is { } connection ? HasThreadDataset(session, connection) : null;
-        }
-    }
-
-    /// <summary>Clears the state of the Thread border router.</summary>
-    internal void ClearThreadBorderRouter() => ApplyThreadBorderRouter(null, null, null, null);
-
-    internal void ApplyThreadBorderRouter(ThreadBorderRouterState? state, string? networkName, string? firmware, string? problem)
-    {
-        ShowThreadDatasetSet();
-        ThreadNetworkName = networkName;
-        ThreadFirmware = firmware;
-        ThreadProblem = problem;
-
-        // Last, so that whoever sees a new state sees the rest of the result too.
-        ThreadState = state;
+        ServerVersion = serverInfo?.SdkVersion;
+        IsBluetoothEnabled = serverInfo?.BluetoothEnabled;
+        AreWifiCredentialsSet = serverInfo?.WifiCredentialsSet;
+        ThreadBorderRouter.ShowThreadDatasetSet();
     }
 
     /// <inheritdoc />
@@ -364,7 +328,7 @@ public partial class MatterController : BackgroundService,
 
         // The checks report their own errors and end only with this token.
         using var checkCancellation = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        var threadBorderRouter = ThreadBorderRouterMonitor.RunAsync(checkCancellation.Token);
+        var threadBorderRouter = ThreadBorderRouter.RunAsync(checkCancellation.Token);
         try
         {
             await RunConnectionsAsync(stoppingToken);
@@ -376,50 +340,27 @@ public partial class MatterController : BackgroundService,
         }
     }
 
-    private bool HasThreadDataset(MatterSession session, IMatterController connection)
-        => session.ThreadBorderRouterUrl is null
-            ? connection.ServerInfo.ThreadCredentialsSet
-            : ThreadBorderRouterMonitor.GetDatasetId(connection) is not null;
-
-    /// <summary>
-    /// Gets the Thread entry to commission with: none without a border router, on the network only, or while the
-    /// server's default entry is empty, because then no Thread network can be joined by mistake.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">HomeBlaze's entry is not on this server, but its default entry holds a dataset.</exception>
-    private string? GetThreadDatasetId(MatterSession session, IMatterController connection, bool networkOnly)
+    /// <summary>Starts a session with the current URLs when one of them differs from the current session's.</summary>
+    private void ReplaceSessionIfChanged()
     {
-        if (networkOnly || session.ThreadBorderRouterUrl is null)
+        MatterSession previous;
+        lock (_sessionLock)
         {
-            return null;
+            previous = _session;
+            if (previous.ServerUrl == ServerUrl && previous.ThreadBorderRouterUrl == MatterSession.Normalize(ThreadBorderRouterUrl))
+            {
+                return;
+            }
+
+            _session = new MatterSession(ServerUrl, ThreadBorderRouterUrl, new CancellationTokenSource());
         }
 
-        if (GetThreadEntryProblem(session, connection) is not { } problem)
-        {
-            return ThreadBorderRouterMonitor.GetDatasetId(connection);
-        }
-
-        // Without an entry the server sends its default one, which can belong to another network.
-        return connection.ServerInfo.ThreadCredentialsSet ? throw new InvalidOperationException(problem) : null;
-    }
-
-    /// <summary>Gets why HomeBlaze's Thread entry is not on the server of this connection, or null when it is.</summary>
-    private string? GetThreadEntryProblem(MatterSession session, IMatterController connection)
-    {
-        if (session.Connection == connection && ThreadBorderRouterMonitor.GetDatasetId(connection) is not null)
-        {
-            return null;
-        }
-
-        const string Consequence = "so a device added over Bluetooth cannot join it";
-        return ThreadProblem is { } problem
-            ? $"The Thread network of the border router is not on the Matter server, {Consequence}: {problem}"
-            : $"The Thread network of the border router has not been passed to the Matter server yet, {Consequence}. Wait until the Matter page shows the Thread network as passed to the Matter server.";
+        previous.Replace();
     }
 
     /// <summary>
     /// Starts a session with the current URLs and ends the previous one. The URLs are read and the session is replaced
-    /// in one step, so the last of several calls decides. A property that is changed while they are read takes part in
-    /// the new session or not, so every change must be followed by an apply.
+    /// in one step, so the last of several calls decides.
     /// </summary>
     private void ReplaceSession()
     {
@@ -443,8 +384,8 @@ public partial class MatterController : BackgroundService,
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
         {
             _logger.LogError(exception, "The Matter controller stopped connecting because of an unexpected error.");
-            Status = ServiceStatus.Error;
             StatusMessage = $"The Matter controller stopped connecting because of an unexpected error ({exception.GetType().Name}). Restart HomeBlaze.";
+            Status = ServiceStatus.Error;
         }
     }
 
@@ -452,14 +393,14 @@ public partial class MatterController : BackgroundService,
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            var session = _session;
+            var session = ReadSession();
             if (!MatterServerUrl.TryParse(session.ServerUrl, out var serverUrl, out var serverUrlError))
             {
                 // Logged once: the wait ends only with a configuration change or stopping.
                 _logger.LogWarning("'{ServerUrl}' is not a valid server URL. {Reason}", session.ServerUrl, serverUrlError);
-                Status = ServiceStatus.Error;
                 StatusMessage = $"'{session.ServerUrl}' is not a valid server URL. {serverUrlError}";
-                await WaitAsync(delay: null, stoppingToken);
+                Status = ServiceStatus.Error;
+                await _configurationChanged.WaitAsync(delay: null, stoppingToken);
                 continue;
             }
 
@@ -477,14 +418,21 @@ public partial class MatterController : BackgroundService,
             }
             finally
             {
-                _applier.Disconnect();
+                _applier.EndConnection(isStopping: stoppingToken.IsCancellationRequested);
             }
 
-            await WaitAsync(GetEffectiveRetryInterval(), stoppingToken);
+            await _configurationChanged.WaitAsync(GetEffectiveRetryInterval(), stoppingToken);
         }
 
-        Status = ServiceStatus.Stopped;
         StatusMessage = null;
+        Status = ServiceStatus.Stopped;
+    }
+
+    /// <summary>Gets the session to connect with; a configuration change signaled before is covered by it.</summary>
+    private MatterSession ReadSession()
+    {
+        _configurationChanged.Consume();
+        return _session;
     }
 
     private async Task RunConnectionAsync(MatterSession session, Uri serverUrl, CancellationToken stoppingToken)
@@ -493,36 +441,14 @@ public partial class MatterController : BackgroundService,
         using var connectionCancellation = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, session.Replaced);
         try
         {
-            Status = ServiceStatus.Starting;
             StatusMessage = null;
+            Status = ServiceStatus.Starting;
             await _applier.RunAsync(session, serverUrl, connectionCancellation.Token);
         }
         catch (OperationCanceledException) when (session.Replaced.IsCancellationRequested && !stoppingToken.IsCancellationRequested)
         {
-            // The configuration was applied again: connect with the new session.
+            // A URL changed: connect again with the new session.
             StatusMessage = null;
-        }
-    }
-
-    /// <summary>Waits for the delay, a configuration change or stopping, whichever comes first.</summary>
-    /// <param name="delay">The longest wait, or null to wait only for a configuration change or stopping.</param>
-    /// <param name="stoppingToken">The token that stops the controller.</param>
-    private async Task WaitAsync(TimeSpan? delay, CancellationToken stoppingToken)
-    {
-        try
-        {
-            if (delay is { } timeout)
-            {
-                await _configurationChanged.WaitAsync(timeout, stoppingToken);
-            }
-            else
-            {
-                await _configurationChanged.WaitAsync(stoppingToken);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Stopping: the loop checks the token.
         }
     }
 
@@ -533,8 +459,8 @@ public partial class MatterController : BackgroundService,
         var cause = exception.GetBaseException();
         _logger.LogWarning(exception is WebSocketException ? null : exception, "The connection to the Matter server {Outcome}: {Message}{Cause}",
             IsConnected ? "was lost" : "failed", exception.Message, ReferenceEquals(cause, exception) ? "" : $" ({cause.Message})");
-        Status = ServiceStatus.Error;
         StatusMessage = exception.Message;
+        Status = ServiceStatus.Error;
     }
 
     /// <summary>
@@ -546,24 +472,9 @@ public partial class MatterController : BackgroundService,
             ? "The connection to the Matter server was closed."
             : "The connection to the Matter server was lost.") + consequence, exception);
 
-    /// <summary>
-    /// Logs the server's technical error, a user error without the stack trace, and returns the exception that explains
-    /// it in plain words.
-    /// </summary>
+    /// <summary>Logs the server's technical error and returns the exception that explains it in plain words.</summary>
     private InvalidOperationException CreateCommissioningException(MatterException exception)
-    {
-        var message = MatterCommissioning.GetFailureMessage(exception, out var isUserError);
-        if (isUserError)
-        {
-            _logger.LogInformation("Commissioning a Matter device failed: {Reason} The Matter server reported: {Details}", message, exception.Message);
-        }
-        else
-        {
-            _logger.LogWarning(exception, "Commissioning a Matter device failed.");
-        }
-
-        return new InvalidOperationException(message, exception);
-    }
+        => new(_commissioning.LogFailure(exception), exception);
 
     private TimeSpan GetEffectiveRetryInterval()
     {

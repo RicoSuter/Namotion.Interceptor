@@ -5,7 +5,7 @@ using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
-using Namotion.Matter.Tests.Server;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests;
 
@@ -27,7 +27,7 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
         Controller = controller;
         Logger = logger;
         Time = new ThreadBorderRouterTimeProvider();
-        controller.ThreadBorderRouterMonitor.TimeProvider = Time;
+        controller.ThreadBorderRouter.Monitor.TimeProvider = Time;
         server.ServerInfo!["thread_credentials_set"] = false;
         server.Handler = Handle;
     }
@@ -266,7 +266,7 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
             }
         }
 
-        return new JsonObject { ["node_id"] = 9, ["available"] = true, ["attributes"] = new JsonObject() };
+        return new JsonObject { ["node_id"] = 9, ["available"] = true, ["attributes"] = new JsonObject(), ["endpoint_parents"] = new JsonObject() };
     }
 
     private JsonObject GetCredentials()

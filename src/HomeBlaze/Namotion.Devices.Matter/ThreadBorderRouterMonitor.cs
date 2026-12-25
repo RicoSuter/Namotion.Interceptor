@@ -1,3 +1,4 @@
+using Namotion.Devices.Matter.Runtime;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Threading.Channels;
@@ -11,7 +12,7 @@ namespace Namotion.Devices.Matter;
 /// neither it nor the Matter server has one, and passes its dataset to the Matter server. It writes to the border
 /// router only to create that network and to turn it on once. Each check uses one <see cref="MatterSession"/>.
 /// </summary>
-internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILogger logger)
+internal sealed class ThreadBorderRouterMonitor(MatterController controller, ThreadBorderRouterCoordinator coordinator, ILogger logger)
 {
     /// <summary>How long to wait between two checks, also after a failed one.</summary>
     public static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(30);
@@ -55,7 +56,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
                 {
                     _loggedProblem = null;
                     _datasetSync.Reset();
-                    controller.ClearThreadBorderRouter();
+                    coordinator.Clear();
 
                     // Only now, so that a clear that failed is tried again.
                     url = session.ThreadBorderRouterUrl;
@@ -76,7 +77,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
 
         try
         {
-            controller.ClearThreadBorderRouter();
+            coordinator.Clear();
         }
         catch (Exception exception)
         {
@@ -109,9 +110,9 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
 
     private async Task CheckAsync(MatterSession session, string urlText, CancellationToken cancellationToken)
     {
-        if (!MatterController.TryGetThreadBorderRouterUrl(urlText, out var url))
+        if (!MatterServerUrl.TryParseThreadBorderRouter(urlText, out var url))
         {
-            throw new ThreadBorderRouterException($"The URL of the Thread border router is not valid. {MatterController.GetThreadBorderRouterUrlError(urlText)}");
+            throw new ThreadBorderRouterException($"The URL of the Thread border router is not valid. {MatterServerUrl.GetThreadBorderRouterError(urlText)}");
         }
 
         using var client = new ThreadBorderRouterClient(url, TimeProvider);
@@ -134,7 +135,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
         // Nothing of a check that was canceled by now may be shown.
         cancellationToken.ThrowIfCancellationRequested();
         var problem = serverProblem ?? stateProblem ?? firmwareProblem;
-        controller.ApplyThreadBorderRouter(state, dataset?.NetworkName, firmware, problem);
+        coordinator.Apply(state, dataset?.NetworkName, firmware, problem);
         LogProblem(problem);
     }
 
@@ -205,7 +206,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
 
     private void ShowProblem(string problem)
     {
-        controller.ApplyThreadBorderRouter(null, null, null, problem);
+        coordinator.Apply(null, null, null, problem);
         LogProblem(problem);
     }
 

@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Namotion.Matter.Server;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests;
 
@@ -126,7 +126,7 @@ public sealed class FakeThreadBorderRouter : IAsyncDisposable
         router._application.Run(router.HandleAsync);
         await router._application.StartAsync();
         router.Url = router._socketPath is not null
-            ? MatterSocketUrl.FromPath(router._socketPath).ToString()
+            ? UnixSocketUrl.FromPath(router._socketPath).ToString()
             : router._application.Services.GetRequiredService<IServer>().Features.GetRequiredFeature<IServerAddressesFeature>().Addresses.Single();
         return router;
     }

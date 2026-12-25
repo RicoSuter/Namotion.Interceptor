@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The ElectricalGridConditions cluster (0x00A0).</summary>
@@ -54,7 +56,7 @@ public static class ElectricalGridConditions
 
         public required ThreeLevelEnum LocalCarbonLevel { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ElectricalGridConditionsStruct Read(MatterValue value) => new()
         {
             PeriodStart = MatterFields.Required(value, 0, "periodStart").GetEpochSeconds(),
@@ -103,7 +105,7 @@ public static class ElectricalGridConditions
     {
         public required ElectricalGridConditionsStruct? CurrentConditions { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static CurrentConditionsChangedEvent Read(MatterValue value) => new()
         {
             CurrentConditions = MatterFields.Optional(value, 0, "currentConditions") is { IsNull: false } field0 ? ElectricalGridConditionsStruct.Read(field0) : null,

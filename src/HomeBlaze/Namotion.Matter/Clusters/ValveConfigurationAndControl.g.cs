@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The ValveConfigurationAndControl cluster (0x0081).</summary>
@@ -27,13 +29,13 @@ public static class ValveConfigurationAndControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>elapsed-s, nullable.</summary>
+        /// <summary>uint32 seconds, nullable.</summary>
         public const uint OpenDuration = 0x0000;
-        /// <summary>elapsed-s, nullable, writable.</summary>
+        /// <summary>uint32 seconds, nullable, writable.</summary>
         public const uint DefaultOpenDuration = 0x0001;
         /// <summary>epoch-us, nullable.</summary>
         public const uint AutoCloseTime = 0x0002;
-        /// <summary>elapsed-s, nullable.</summary>
+        /// <summary>uint32 seconds, nullable.</summary>
         public const uint RemainingDuration = 0x0003;
         /// <summary>ValveStateEnum, nullable.</summary>
         public const uint CurrentState = 0x0004;
@@ -102,18 +104,25 @@ public static class ValveConfigurationAndControl
     /// <summary>The payload of the Open command.</summary>
     public sealed class OpenRequest : IMatterPayload
     {
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public uint? OpenDuration { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, leaves the field out; a present null writes null.</remarks>
+        public Optional<TimeSpan?> OpenDuration { get; init; }
 
         public byte? TargetLevel { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
-            if (OpenDuration is { } field0)
+            if (OpenDuration.IsPresent)
             {
                 writer.WriteFieldName(0, "openDuration");
-                writer.WriteUInt64(field0);
+                if (OpenDuration.Value is { } field0)
+                {
+                    writer.WriteInt64(MatterTime.ToSeconds(field0, 0, uint.MaxValue));
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (TargetLevel is { } field1)
             {
@@ -131,7 +140,7 @@ public static class ValveConfigurationAndControl
 
         public byte? ValveLevel { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ValveStateChangedEvent Read(MatterValue value) => new()
         {
             ValveState = (ValveStateEnum)MatterFields.Required(value, 0, "valveState").GetInt32(),
@@ -144,10 +153,10 @@ public static class ValveConfigurationAndControl
     {
         public required ValveFaultBitmap ValveFault { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ValveFaultEvent Read(MatterValue value) => new()
         {
-            ValveFault = (ValveFaultBitmap)MatterFields.Required(value, 0, "valveFault").GetUInt64(),
+            ValveFault = (ValveFaultBitmap)MatterFields.Required(value, 0, "valveFault").GetUInt32(),
         };
     }
 }

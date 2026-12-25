@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The RefrigeratorAlarm cluster (0x0057).</summary>
@@ -78,13 +80,13 @@ public static class RefrigeratorAlarm
 
         public required AlarmBitmap Mask { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static NotifyEvent Read(MatterValue value) => new()
         {
-            Active = (AlarmBitmap)MatterFields.Required(value, 0, "active").GetUInt64(),
-            Inactive = (AlarmBitmap)MatterFields.Required(value, 1, "inactive").GetUInt64(),
-            State = (AlarmBitmap)MatterFields.Required(value, 2, "state").GetUInt64(),
-            Mask = (AlarmBitmap)MatterFields.Required(value, 3, "mask").GetUInt64(),
+            Active = (AlarmBitmap)MatterFields.Required(value, 0, "active").GetUInt32(),
+            Inactive = (AlarmBitmap)MatterFields.Required(value, 1, "inactive").GetUInt32(),
+            State = (AlarmBitmap)MatterFields.Required(value, 2, "state").GetUInt32(),
+            Mask = (AlarmBitmap)MatterFields.Required(value, 3, "mask").GetUInt32(),
         };
     }
 }

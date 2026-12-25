@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The ElectricalPowerMeasurement cluster (0x0090).</summary>
@@ -86,7 +88,7 @@ public static class ElectricalPowerMeasurement
 
         public required long? Measurement { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static HarmonicMeasurementStruct Read(MatterValue value) => new()
         {
             Order = MatterFields.Required(value, 0, "order").GetByte(),
@@ -135,7 +137,7 @@ public static class ElectricalPowerMeasurement
 
         public ulong? MaxSystime { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MeasurementRangeStruct Read(MatterValue value) => new()
         {
             MeasurementType = (Globals.MeasurementTypeEnum)MatterFields.Required(value, 0, "measurementType").GetInt32(),
@@ -216,7 +218,7 @@ public static class ElectricalPowerMeasurement
     {
         public required IReadOnlyList<MeasurementRangeStruct> Ranges { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MeasurementPeriodRangesEvent Read(MatterValue value) => new()
         {
             Ranges = MatterFields.Required(value, 0, "ranges").GetList(MeasurementRangeStruct.Read),

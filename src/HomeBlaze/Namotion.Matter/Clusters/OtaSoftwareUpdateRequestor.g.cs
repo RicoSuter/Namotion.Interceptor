@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The OtaSoftwareUpdateRequestor cluster (0x002A).</summary>
@@ -75,7 +77,7 @@ public static class OtaSoftwareUpdateRequestor
 
         public byte? FabricIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ProviderLocation Read(MatterValue value) => new()
         {
             ProviderNodeId = MatterFields.Required(value, 1, "providerNodeId").GetUInt64(),
@@ -156,7 +158,7 @@ public static class OtaSoftwareUpdateRequestor
 
         public required uint? TargetSoftwareVersion { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static StateTransitionEvent Read(MatterValue value) => new()
         {
             PreviousState = (UpdateStateEnum)MatterFields.Required(value, 0, "previousState").GetInt32(),
@@ -173,7 +175,7 @@ public static class OtaSoftwareUpdateRequestor
 
         public required ushort ProductId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static VersionAppliedEvent Read(MatterValue value) => new()
         {
             SoftwareVersion = MatterFields.Required(value, 0, "softwareVersion").GetUInt32(),
@@ -192,7 +194,7 @@ public static class OtaSoftwareUpdateRequestor
 
         public required long? PlatformCode { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static DownloadErrorEvent Read(MatterValue value) => new()
         {
             SoftwareVersion = MatterFields.Required(value, 0, "softwareVersion").GetUInt32(),

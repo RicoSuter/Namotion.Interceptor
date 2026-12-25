@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The OzoneConcentrationMeasurement cluster (0x0415).</summary>
@@ -43,11 +45,11 @@ public static class OzoneConcentrationMeasurement
         public const uint MaxMeasuredValue = 0x0002;
         /// <summary>single, nullable.</summary>
         public const uint PeakMeasuredValue = 0x0003;
-        /// <summary>elapsed-s.</summary>
+        /// <summary>uint32 seconds.</summary>
         public const uint PeakMeasuredValueWindow = 0x0004;
         /// <summary>single, nullable.</summary>
         public const uint AverageMeasuredValue = 0x0005;
-        /// <summary>elapsed-s.</summary>
+        /// <summary>uint32 seconds.</summary>
         public const uint AverageMeasuredValueWindow = 0x0006;
         /// <summary>single.</summary>
         public const uint Uncertainty = 0x0007;

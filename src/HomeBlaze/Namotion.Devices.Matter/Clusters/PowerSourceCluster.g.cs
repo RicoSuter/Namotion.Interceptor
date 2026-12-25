@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.PowerSource;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -66,7 +67,7 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
     public partial byte? BatPercentRemaining { get; internal set; }
 
     /// <summary>BatTimeRemaining (0x000D), or null when not reported.</summary>
-    public partial uint? BatTimeRemaining { get; internal set; }
+    public partial TimeSpan? BatTimeRemaining { get; internal set; }
 
     /// <summary>BatChargeLevel (0x000E), or null when not reported.</summary>
     public partial Definition.BatChargeLevelEnum? BatChargeLevel { get; internal set; }
@@ -108,7 +109,7 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
     public partial Definition.BatChargeStateEnum? BatChargeState { get; internal set; }
 
     /// <summary>BatTimeToFullCharge (0x001B), or null when not reported.</summary>
-    public partial uint? BatTimeToFullCharge { get; internal set; }
+    public partial TimeSpan? BatTimeToFullCharge { get; internal set; }
 
     /// <summary>BatFunctionalWhileCharging (0x001C), or null when not reported.</summary>
     public partial bool? BatFunctionalWhileCharging { get; internal set; }
@@ -204,7 +205,7 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
                 BatPercentRemaining = value.IsNull ? null : value.GetByte();
                 break;
             case 0x000D:
-                BatTimeRemaining = value.IsNull ? null : value.GetUInt32();
+                BatTimeRemaining = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x000E:
                 BatChargeLevel = value.IsNull ? null : (Definition.BatChargeLevelEnum)value.GetInt32();
@@ -246,7 +247,7 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
                 BatChargeState = value.IsNull ? null : (Definition.BatChargeStateEnum)value.GetInt32();
                 break;
             case 0x001B:
-                BatTimeToFullCharge = value.IsNull ? null : value.GetUInt32();
+                BatTimeToFullCharge = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x001C:
                 BatFunctionalWhileCharging = value.IsNull ? null : value.GetBoolean();

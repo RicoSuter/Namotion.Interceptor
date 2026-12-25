@@ -1,7 +1,11 @@
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Time.Testing;
+using Namotion.Interceptor.Testing;
 using Namotion.Matter.Clusters;
+using Namotion.Matter.Events;
 using Namotion.Matter.Server;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Matter.Tests.Server;
 
@@ -71,6 +75,111 @@ public class MatterServerControllerEventTests
 
         Assert.Equal(0, node.EndpointParents[1]);
         Assert.Equal(1, node.EndpointParents[2]);
+    }
+
+    [Fact]
+    public async Task WhenStartingToListenTwice_ThenSecondCallThrowsInvalidOperationException()
+    {
+        // Arrange
+        await using var session = await StartListeningAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.StartListeningAsync());
+    }
+
+    [Fact]
+    public async Task WhenStartingToListenTimesOut_ThenConnectionIsClosed()
+    {
+        // Arrange
+        var timeProvider = new FakeTimeProvider();
+        var options = new MatterServerOptions { TimeProvider = timeProvider };
+        await using var session = await FakeMatterServer.StartAndConnectAsync(options);
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        var listening = session.Controller.StartListeningAsync();
+        await session.WaitForEarlierSendsAsync();
+
+        // Act
+        timeProvider.Advance(options.RequestTimeout);
+
+        // Assert
+        var timeout = await Assert.ThrowsAsync<TimeoutException>(() => listening.WaitAsync(TestTimeouts.Default));
+        var closeError = await Assert.ThrowsAsync<WebSocketException>(() => session.Controller.Events.WaitForCompletionAsync());
+        Assert.Same(timeout, closeError.InnerException);
+        var later = await Assert.ThrowsAsync<WebSocketException>(() => session.Controller.RemoveNodeAsync(1));
+        Assert.Same(closeError, later.InnerException);
+    }
+
+    [Fact]
+    public async Task WhenStartingToListenConcurrently_ThenOnlyOneRequestIsSent()
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "start_listening" ? new JsonArray() : null;
+
+        // Act
+        var calls = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Task.Run(() => Record.ExceptionAsync(() => session.Controller.StartListeningAsync()))));
+
+        // Assert
+        Assert.Single(calls, exception => exception is null);
+        Assert.Single(calls, exception => exception is InvalidOperationException);
+        var commands = new List<string>();
+        var marker = session.Controller.SetThreadDatasetAsync("0e080000000000010000");
+        while (commands.LastOrDefault() != "set_thread_dataset")
+        {
+            commands.Add((await session.Server.Requests.Reader.ReadWithTimeoutAsync())["command"]!.GetValue<string>());
+        }
+
+        Assert.Equal(["start_listening", "set_thread_dataset"], commands);
+        await marker;
+    }
+
+    [Fact]
+    public async Task WhenStartingToListenAgainAfterAFailedCall_ThenInvalidOperationExceptionIsThrown()
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+        session.Server.Handler = _ => throw new FakeMatterServerErrorException(new JsonObject { ["error_code"] = 0, ["details"] = "failed" });
+        await Assert.ThrowsAsync<MatterException>(() => session.Controller.StartListeningAsync());
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.StartListeningAsync());
+    }
+
+    [Fact]
+    public async Task WhenServerSendsBinaryMessageWhileRequestIsPending_ThenRequestFails()
+    {
+        // Arrange
+        await using var session = await StartListeningAsync();
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        var request = session.Controller.RemoveNodeAsync(1);
+        await session.Server.ReadRequestAsync("remove_node");
+
+        // Act
+        await session.Server.SendRawAsync("{}", WebSocketMessageType.Binary);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<WebSocketException>(() => request.WaitAsync(TestTimeouts.Default));
+        Assert.IsType<InvalidDataException>(exception.InnerException);
+    }
+
+    [Fact]
+    public async Task WhenStartingToListenIsCanceled_ThenConnectionIsClosed()
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        using var cancellation = new CancellationTokenSource();
+        var listening = session.Controller.StartListeningAsync(cancellation.Token);
+        await session.Server.ReadRequestAsync("start_listening");
+
+        // Act
+        await cancellation.CancelAsync();
+
+        // Assert
+        var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => listening.WaitAsync(TestTimeouts.Default));
+        Assert.Equal(cancellation.Token, canceled.CancellationToken);
+        var closeError = await Assert.ThrowsAsync<WebSocketException>(() => session.Controller.Events.WaitForCompletionAsync());
+        Assert.Same(canceled, closeError.InnerException);
     }
 
     [Fact]
@@ -172,6 +281,21 @@ public class MatterServerControllerEventTests
         Assert.Same(closeError, second.InnerException);
     }
 
+    [Fact]
+    public async Task WhenServerSendsBinaryMessage_ThenConnectionFails()
+    {
+        // Arrange
+        await using var session = await StartListeningAsync();
+
+        // Act
+        await session.Server.SendRawAsync("{\"event\":\"node_removed\",\"data\":8}", WebSocketMessageType.Binary);
+
+        // Assert
+        await Assert.ThrowsAsync<InvalidDataException>(() => session.Controller.Events.WaitForCompletionAsync());
+        var exception = await Assert.ThrowsAsync<WebSocketException>(() => session.Controller.RemoveNodeAsync(1));
+        Assert.IsType<InvalidDataException>(exception.InnerException);
+    }
+
     [Theory]
     [InlineData(1024, 0)]
     [InlineData(1024, 1)]
@@ -221,6 +345,26 @@ public class MatterServerControllerEventTests
             Assert.Equal(label, updated.Node.Attributes[new AttributePath(1, 40, 5)].GetString());
             Assert.Equal("Test Vendor", updated.Node.Attributes[new AttributePath(0, 40, 1)].GetString());
         }
+    }
+
+    [Fact]
+    public async Task WhenNodeHasNoEndpointParents_ThenItCannotBeReadButAnEmptyObjectCan()
+    {
+        // Arrange
+        await using var session = await StartListeningAsync();
+        var withoutParents = CreateNode(7);
+        withoutParents.Remove("endpoint_parents");
+        var withEmptyParents = CreateNode(8);
+        withEmptyParents["endpoint_parents"] = new JsonObject();
+
+        // Act
+        await session.Server.SendEventAsync("node_added", withoutParents);
+        await session.Server.SendEventAsync("node_added", withEmptyParents);
+
+        // Assert
+        var added = Assert.IsType<MatterNodeAddedEvent>(await session.Controller.Events.ReadWithTimeoutAsync());
+        Assert.Equal(8UL, added.Node.NodeId);
+        Assert.Empty(added.Node.EndpointParents);
     }
 
     [Fact]

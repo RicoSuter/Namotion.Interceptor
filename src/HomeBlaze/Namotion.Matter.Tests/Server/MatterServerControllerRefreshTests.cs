@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using Namotion.Interceptor.Testing;
+using Namotion.Matter.Events;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Matter.Tests.Server;
 
@@ -20,7 +22,7 @@ public class MatterServerControllerRefreshTests
         await session.Server.SendEventAsync("attribute_updated", new JsonArray(5, "1/6/0", true));
         await session.Server.AnswerAsync(request, new JsonObject
         {
-            ["node_id"] = 5, ["available"] = true, ["attributes"] = new JsonObject { ["1/6/0"] = false }
+            ["node_id"] = 5, ["available"] = true, ["attributes"] = new JsonObject { ["1/6/0"] = false }, ["endpoint_parents"] = new JsonObject { ["1"] = 0 }
         });
         await session.Server.SendEventAsync("attribute_updated", new JsonArray(5, "1/6/0", true));
         await refresh;
@@ -50,6 +52,17 @@ public class MatterServerControllerRefreshTests
         await Assert.ThrowsAsync<MatterException>(() => session.Controller.RefreshNodeAsync(5));
 
         // Assert
-        Assert.Empty(await session.Controller.StartListeningAsync());
+        await session.Controller.SetThreadDatasetAsync("0e080000000000010000");
+        Assert.False(session.Controller.Events.Completion.IsCompleted);
+    }
+
+    [Fact]
+    public async Task WhenNodeIsRefreshedBeforeListening_ThenInvalidOperationExceptionIsThrown()
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.RefreshNodeAsync(5));
     }
 }

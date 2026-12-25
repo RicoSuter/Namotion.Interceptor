@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.Identify;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -26,7 +26,7 @@ public partial class IdentifyCluster : MatterCluster
     public override string Title => "Identify";
 
     /// <summary>IdentifyTime (0x0000), or null when not reported.</summary>
-    public partial ushort? IdentifyTime { get; internal set; }
+    public partial TimeSpan? IdentifyTime { get; internal set; }
 
     /// <summary>IdentifyType (0x0001), or null when not reported.</summary>
     public partial Definition.IdentifyTypeEnum? IdentifyType { get; internal set; }
@@ -44,7 +44,7 @@ public partial class IdentifyCluster : MatterCluster
         switch (attributeId)
         {
             case 0x0000:
-                IdentifyTime = value.IsNull ? null : value.GetUInt16();
+                IdentifyTime = value.IsNull ? null : TimeSpan.FromSeconds(value.GetUInt16());
                 break;
             case 0x0001:
                 IdentifyType = value.IsNull ? null : (Definition.IdentifyTypeEnum)value.GetInt32();
@@ -57,8 +57,11 @@ public partial class IdentifyCluster : MatterCluster
 
     /// <summary>Invokes the Identify command (0x0000).</summary>
     [Operation(Title = "Identify")]
-    public Task IdentifyAsync(int identifyTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Identify, Definition.CommandNames.Identify, new Definition.IdentifyRequest { IdentifyTime = ToUInt16(identifyTime, nameof(identifyTime)) }, cancellationToken);
+    public Task IdentifyAsync(TimeSpan identifyTime, CancellationToken cancellationToken = default)
+    {
+        _ = MatterTime.ToSeconds(identifyTime, 0, ushort.MaxValue, nameof(identifyTime));
+        return InvokeAsync(Definition.Commands.Identify, Definition.CommandNames.Identify, new Definition.IdentifyRequest { IdentifyTime = identifyTime }, cancellationToken);
+    }
 
     /// <summary>Invokes the TriggerEffect command (0x0040).</summary>
     [Operation(Title = "Trigger effect")]
@@ -66,6 +69,6 @@ public partial class IdentifyCluster : MatterCluster
         => InvokeAsync(Definition.Commands.TriggerEffect, Definition.CommandNames.TriggerEffect, new Definition.TriggerEffectRequest { EffectIdentifier = effectIdentifier, EffectVariant = effectVariant }, cancellationToken);
 
     /// <summary>Writes the IdentifyTime attribute (0x0000); the new value arrives as an attribute update.</summary>
-    public Task SetIdentifyTimeAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0000, (ulong?)value, cancellationToken);
+    public Task SetIdentifyTimeAsync(TimeSpan value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0000, MatterPayload.Create(writer => writer.WriteInt64(MatterTime.ToSeconds(value, 0, ushort.MaxValue))), cancellationToken);
 }

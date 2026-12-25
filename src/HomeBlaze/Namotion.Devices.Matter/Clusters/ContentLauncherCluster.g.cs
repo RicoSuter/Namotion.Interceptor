@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.ContentLauncher;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -47,7 +47,7 @@ public partial class ContentLauncherCluster : MatterCluster
                 AcceptHeader = value.IsNull ? null : value.GetList(static item => item.GetString());
                 break;
             case 0x0001:
-                SupportedStreamingProtocols = value.IsNull ? null : (Definition.SupportedProtocolsBitmap)value.GetUInt64();
+                SupportedStreamingProtocols = value.IsNull ? null : (Definition.SupportedProtocolsBitmap)value.GetUInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);

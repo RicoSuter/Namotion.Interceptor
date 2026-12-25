@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The NetworkCommissioning cluster (0x0031).</summary>
@@ -33,9 +35,9 @@ public static class NetworkCommissioning
         public const uint MaxNetworks = 0x0000;
         /// <summary>List of NetworkInfoStruct.</summary>
         public const uint Networks = 0x0001;
-        /// <summary>uint8.</summary>
+        /// <summary>uint8 seconds.</summary>
         public const uint ScanMaxTimeSeconds = 0x0002;
-        /// <summary>uint8.</summary>
+        /// <summary>uint8 seconds.</summary>
         public const uint ConnectMaxTimeSeconds = 0x0003;
         /// <summary>bool, writable.</summary>
         public const uint InterfaceEnabled = 0x0004;
@@ -113,7 +115,7 @@ public static class NetworkCommissioning
 
         public required bool Connected { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static NetworkInfoStruct Read(MatterValue value) => new()
         {
             NetworkId = MatterFields.Required(value, 0, "networkId").GetBytes(),
@@ -159,7 +161,7 @@ public static class NetworkCommissioning
 
         public required byte Lqi { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ThreadInterfaceScanResultStruct Read(MatterValue value) => new()
         {
             PanId = MatterFields.Required(value, 0, "panId").GetUInt16(),
@@ -219,10 +221,10 @@ public static class NetworkCommissioning
 
         public sbyte? Rssi { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static WiFiInterfaceScanResultStruct Read(MatterValue value) => new()
         {
-            Security = (WiFiSecurityBitmap)MatterFields.Required(value, 0, "security").GetUInt64(),
+            Security = (WiFiSecurityBitmap)MatterFields.Required(value, 0, "security").GetUInt32(),
             Ssid = MatterFields.Required(value, 1, "ssid").GetBytes(),
             Bssid = MatterFields.Required(value, 2, "bssid").GetBytes(),
             Channel = MatterFields.Required(value, 3, "channel").GetUInt16(),
@@ -268,18 +270,25 @@ public static class NetworkCommissioning
     /// <summary>The payload of the ScanNetworks command.</summary>
     public sealed class ScanNetworksRequest : IMatterPayload
     {
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public byte[]? Ssid { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, leaves the field out; a present null writes null.</remarks>
+        public Optional<byte[]?> Ssid { get; init; }
 
         public ulong? Breadcrumb { get; init; }
 
         public void Write(IMatterValueWriter writer)
         {
             writer.WriteStartStruct();
-            if (Ssid is { } field0)
+            if (Ssid.IsPresent)
             {
                 writer.WriteFieldName(0, "ssid");
-                writer.WriteBytes(field0);
+                if (Ssid.Value is { } field0)
+                {
+                    writer.WriteBytes(field0);
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             if (Breadcrumb is { } field1)
             {
@@ -301,7 +310,7 @@ public static class NetworkCommissioning
 
         public IReadOnlyList<ThreadInterfaceScanResultStruct>? ThreadScanResults { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ScanNetworksResponse Read(MatterValue value) => new()
         {
             NetworkingStatus = (NetworkCommissioningStatusEnum)MatterFields.Required(value, 0, "networkingStatus").GetInt32(),
@@ -387,7 +396,7 @@ public static class NetworkCommissioning
 
         public byte? NetworkIndex { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static NetworkConfigResponse Read(MatterValue value) => new()
         {
             NetworkingStatus = (NetworkCommissioningStatusEnum)MatterFields.Required(value, 0, "networkingStatus").GetInt32(),
@@ -426,7 +435,7 @@ public static class NetworkCommissioning
 
         public required int? ErrorValue { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ConnectNetworkResponse Read(MatterValue value) => new()
         {
             NetworkingStatus = (NetworkCommissioningStatusEnum)MatterFields.Required(value, 0, "networkingStatus").GetInt32(),

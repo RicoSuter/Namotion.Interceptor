@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The ServiceArea cluster (0x0150).</summary>
@@ -71,7 +73,7 @@ public static class ServiceArea
 
         public required LandmarkInfoStruct? LandmarkInfo { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AreaInfoStruct Read(MatterValue value) => new()
         {
             LocationInfo = MatterFields.Optional(value, 0, "locationInfo") is { IsNull: false } field0 ? Globals.LocationDescriptorStruct.Read(field0) : null,
@@ -111,7 +113,7 @@ public static class ServiceArea
 
         public required AreaInfoStruct AreaInfo { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static AreaStruct Read(MatterValue value) => new()
         {
             AreaId = MatterFields.Required(value, 0, "areaId").GetUInt32(),
@@ -145,7 +147,7 @@ public static class ServiceArea
 
         public required byte? RelativePositionTag { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LandmarkInfoStruct Read(MatterValue value) => new()
         {
             LandmarkTag = MatterFields.Required(value, 0, "landmarkTag").GetByte(),
@@ -176,7 +178,7 @@ public static class ServiceArea
 
         public required string Name { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static MapStruct Read(MatterValue value) => new()
         {
             MapId = MatterFields.Required(value, 0, "mapId").GetUInt32(),
@@ -208,19 +210,19 @@ public static class ServiceArea
 
         public required OperationalStatusEnum Status { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public uint? TotalOperationalTime { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
+        public Optional<TimeSpan?> TotalOperationalTime { get; init; }
 
-        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
-        public uint? EstimatedTime { get; init; }
+        /// <remarks><see cref="Optional{T}.Absent"/>, the default, when the field is left out, on read and write; a present null is null on the wire.</remarks>
+        public Optional<TimeSpan?> EstimatedTime { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ProgressStruct Read(MatterValue value) => new()
         {
             AreaId = MatterFields.Required(value, 0, "areaId").GetUInt32(),
             Status = (OperationalStatusEnum)MatterFields.Required(value, 1, "status").GetInt32(),
-            TotalOperationalTime = MatterFields.Optional(value, 2, "totalOperationalTime") is { IsNull: false } field2 ? field2.GetUInt32() : null,
-            EstimatedTime = MatterFields.Optional(value, 3, "estimatedTime") is { IsNull: false } field3 ? field3.GetUInt32() : null,
+            TotalOperationalTime = value.TryGetField(2, "totalOperationalTime", out var field2) ? new Optional<TimeSpan?>(field2.IsNull ? null : field2.GetElapsedSeconds()) : default,
+            EstimatedTime = value.TryGetField(3, "estimatedTime", out var field3) ? new Optional<TimeSpan?>(field3.IsNull ? null : field3.GetElapsedSeconds()) : default,
         };
 
         public void Write(IMatterValueWriter writer)
@@ -230,15 +232,29 @@ public static class ServiceArea
             writer.WriteUInt64(AreaId);
             writer.WriteFieldName(1, "status");
             writer.WriteUInt64((ulong)Status);
-            if (TotalOperationalTime is { } field2)
+            if (TotalOperationalTime.IsPresent)
             {
                 writer.WriteFieldName(2, "totalOperationalTime");
-                writer.WriteUInt64(field2);
+                if (TotalOperationalTime.Value is { } field2)
+                {
+                    writer.WriteInt64(MatterTime.ToSeconds(field2, 0, uint.MaxValue));
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
-            if (EstimatedTime is { } field3)
+            if (EstimatedTime.IsPresent)
             {
                 writer.WriteFieldName(3, "estimatedTime");
-                writer.WriteUInt64(field3);
+                if (EstimatedTime.Value is { } field3)
+                {
+                    writer.WriteInt64(MatterTime.ToSeconds(field3, 0, uint.MaxValue));
+                }
+                else
+                {
+                    writer.WriteNull();
+                }
             }
             writer.WriteEndStruct();
         }
@@ -286,7 +302,7 @@ public static class ServiceArea
 
         public required string StatusText { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SelectAreasResponse Read(MatterValue value) => new()
         {
             Status = (SelectAreasStatus)MatterFields.Required(value, 0, "status").GetInt32(),
@@ -315,7 +331,7 @@ public static class ServiceArea
 
         public required string StatusText { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SkipAreaResponse Read(MatterValue value) => new()
         {
             Status = (SkipAreaStatus)MatterFields.Required(value, 0, "status").GetInt32(),

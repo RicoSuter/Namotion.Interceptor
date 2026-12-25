@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The Chime cluster (0x0556).</summary>
@@ -51,7 +53,7 @@ public static class Chime
 
         public required string Name { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ChimeSoundStruct Read(MatterValue value) => new()
         {
             ChimeId = MatterFields.Required(value, 0, "chimeId").GetByte(),
@@ -91,7 +93,7 @@ public static class Chime
     {
         public required byte ChimeId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ChimeStartedPlayingEvent Read(MatterValue value) => new()
         {
             ChimeId = MatterFields.Required(value, 0, "chimeId").GetByte(),

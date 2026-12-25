@@ -49,7 +49,7 @@ using Namotion.Devices.Ecowitt.HomeBlaze;
 using Namotion.Devices.Luxtronik;
 using Namotion.Devices.Luxtronik.HomeBlaze;
 using Namotion.Devices.Matter;
-using Namotion.Devices.Matter.HomeBlaze;
+using Namotion.Devices.Matter.HomeBlaze.Controller;
 using Namotion.Devices.Philips.Hue;
 using Namotion.Devices.Philips.Hue.HomeBlaze;
 using Namotion.Devices.ZWave;

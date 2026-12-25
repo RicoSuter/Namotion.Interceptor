@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The AccountLogin cluster (0x050E).</summary>
@@ -62,7 +64,7 @@ public static class AccountLogin
     {
         public required string SetupPin { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static GetSetupPinResponse Read(MatterValue value) => new()
         {
             SetupPin = MatterFields.Required(value, 0, "setupPin").GetString(),
@@ -116,7 +118,7 @@ public static class AccountLogin
     {
         public ulong? Node { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LoggedOutEvent Read(MatterValue value) => new()
         {
             Node = MatterFields.Optional(value, 0, "node") is { IsNull: false } field0 ? field0.GetUInt64() : null,

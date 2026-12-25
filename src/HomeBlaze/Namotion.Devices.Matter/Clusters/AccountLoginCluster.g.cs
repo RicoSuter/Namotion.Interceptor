@@ -6,7 +6,8 @@
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Events;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.AccountLogin;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -58,7 +59,6 @@ public partial class AccountLoginCluster : MatterCluster, IObservable<AccountLog
         => Definition.GetSetupPinResponse.Read(await InvokeAsync(Definition.Commands.GetSetupPin, Definition.CommandNames.GetSetupPin, new Definition.GetSetupPinRequest { TempAccountIdentifier = tempAccountIdentifier }, cancellationToken, isTimed: true));
 
     /// <summary>Invokes the Login command (0x0002).</summary>
-    [Operation(Title = "Login")]
     public Task LoginAsync(string tempAccountIdentifier, string setupPin, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Login, Definition.CommandNames.Login, new Definition.LoginRequest { TempAccountIdentifier = tempAccountIdentifier, SetupPin = setupPin }, cancellationToken, isTimed: true);
 
@@ -67,7 +67,6 @@ public partial class AccountLoginCluster : MatterCluster, IObservable<AccountLog
         => InvokeAsync(Definition.Commands.Login, Definition.CommandNames.Login, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the Logout command (0x0003).</summary>
-    [Operation(Title = "Logout")]
     public Task LogoutAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Logout, Definition.CommandNames.Logout, new Definition.LogoutRequest {  }, cancellationToken, isTimed: true);
 

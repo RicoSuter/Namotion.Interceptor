@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The ThreadNetworkDiagnostics cluster (0x0035).</summary>
@@ -195,7 +197,7 @@ public static class ThreadNetworkDiagnostics
     {
         public required ulong ExtAddress { get; init; }
 
-        public required uint Age { get; init; }
+        public required TimeSpan Age { get; init; }
 
         public required ushort Rloc16 { get; init; }
 
@@ -221,11 +223,11 @@ public static class ThreadNetworkDiagnostics
 
         public required bool IsChild { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static NeighborTableStruct Read(MatterValue value) => new()
         {
             ExtAddress = MatterFields.Required(value, 0, "extAddress").GetUInt64(),
-            Age = MatterFields.Required(value, 1, "age").GetUInt32(),
+            Age = MatterFields.Required(value, 1, "age").GetElapsedSeconds(),
             Rloc16 = MatterFields.Required(value, 2, "rloc16").GetUInt16(),
             LinkFrameCounter = MatterFields.Required(value, 3, "linkFrameCounter").GetUInt32(),
             MleFrameCounter = MatterFields.Required(value, 4, "mleFrameCounter").GetUInt32(),
@@ -246,7 +248,7 @@ public static class ThreadNetworkDiagnostics
             writer.WriteFieldName(0, "extAddress");
             writer.WriteUInt64(ExtAddress);
             writer.WriteFieldName(1, "age");
-            writer.WriteUInt64(Age);
+            writer.WriteInt64(MatterTime.ToSeconds(Age, 0, uint.MaxValue));
             writer.WriteFieldName(2, "rloc16");
             writer.WriteUInt64(Rloc16);
             writer.WriteFieldName(3, "linkFrameCounter");
@@ -323,7 +325,7 @@ public static class ThreadNetworkDiagnostics
 
         public required bool ChannelMaskPresent { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static OperationalDatasetComponents Read(MatterValue value) => new()
         {
             ActiveTimestampPresent = MatterFields.Required(value, 0, "activeTimestampPresent").GetBoolean(),
@@ -387,13 +389,13 @@ public static class ThreadNetworkDiagnostics
 
         public required byte LqiOut { get; init; }
 
-        public required byte Age { get; init; }
+        public required TimeSpan Age { get; init; }
 
         public required bool Allocated { get; init; }
 
         public required bool LinkEstablished { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static RouteTableStruct Read(MatterValue value) => new()
         {
             ExtAddress = MatterFields.Required(value, 0, "extAddress").GetUInt64(),
@@ -403,7 +405,7 @@ public static class ThreadNetworkDiagnostics
             PathCost = MatterFields.Required(value, 4, "pathCost").GetByte(),
             LqiIn = MatterFields.Required(value, 5, "lqiIn").GetByte(),
             LqiOut = MatterFields.Required(value, 6, "lqiOut").GetByte(),
-            Age = MatterFields.Required(value, 7, "age").GetByte(),
+            Age = TimeSpan.FromSeconds(MatterFields.Required(value, 7, "age").GetByte()),
             Allocated = MatterFields.Required(value, 8, "allocated").GetBoolean(),
             LinkEstablished = MatterFields.Required(value, 9, "linkEstablished").GetBoolean(),
         };
@@ -426,7 +428,7 @@ public static class ThreadNetworkDiagnostics
             writer.WriteFieldName(6, "lqiOut");
             writer.WriteUInt64(LqiOut);
             writer.WriteFieldName(7, "age");
-            writer.WriteUInt64(Age);
+            writer.WriteInt64(MatterTime.ToSeconds(Age, 0, byte.MaxValue));
             writer.WriteFieldName(8, "allocated");
             writer.WriteBoolean(Allocated);
             writer.WriteFieldName(9, "linkEstablished");
@@ -452,7 +454,7 @@ public static class ThreadNetworkDiagnostics
 
         public required ushort Flags { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static SecurityPolicy Read(MatterValue value) => new()
         {
             RotationTime = MatterFields.Required(value, 0, "rotationTime").GetUInt16(),
@@ -475,7 +477,7 @@ public static class ThreadNetworkDiagnostics
     {
         public required ConnectionStatusEnum ConnectionStatus { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ConnectionStatusEvent Read(MatterValue value) => new()
         {
             ConnectionStatus = (ConnectionStatusEnum)MatterFields.Required(value, 0, "connectionStatus").GetInt32(),
@@ -489,7 +491,7 @@ public static class ThreadNetworkDiagnostics
 
         public required IReadOnlyList<NetworkFaultEnum> Previous { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static NetworkFaultChangeEvent Read(MatterValue value) => new()
         {
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (NetworkFaultEnum)item.GetInt32()),

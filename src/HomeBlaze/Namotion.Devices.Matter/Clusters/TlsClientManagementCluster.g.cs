@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.TlsClientManagement;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -64,7 +64,6 @@ public partial class TlsClientManagementCluster : MatterCluster
         => Definition.FindEndpointResponse.Read(await InvokeAsync(Definition.Commands.FindEndpoint, Definition.CommandNames.FindEndpoint, new Definition.FindEndpointRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, cancellationToken));
 
     /// <summary>Invokes the RemoveEndpoint command (0x0004).</summary>
-    [Operation(Title = "Remove endpoint")]
     public Task RemoveEndpointAsync(int endpointId, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.RemoveEndpoint, Definition.CommandNames.RemoveEndpoint, new Definition.RemoveEndpointRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, cancellationToken);
 }

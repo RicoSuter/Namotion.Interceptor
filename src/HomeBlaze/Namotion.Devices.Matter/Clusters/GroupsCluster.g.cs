@@ -5,7 +5,7 @@
 
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
-using Namotion.Matter;
+using Namotion.Matter.Values;
 using Definition = global::Namotion.Matter.Clusters.Groups;
 
 namespace Namotion.Devices.Matter.Clusters;
@@ -40,7 +40,7 @@ public partial class GroupsCluster : MatterCluster
         switch (attributeId)
         {
             case 0x0000:
-                NameSupport = value.IsNull ? null : (Definition.NameSupportBitmap)value.GetUInt64();
+                NameSupport = value.IsNull ? null : (Definition.NameSupportBitmap)value.GetUInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);

@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Namotion.Devices.Matter.Tests" />
+    <InternalsVisibleTo Include="Namotion.Devices.Matter.HomeBlaze.Tests" />
   </ItemGroup>
 
   <ItemGroup>

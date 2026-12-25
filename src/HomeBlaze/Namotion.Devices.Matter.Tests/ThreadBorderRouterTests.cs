@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Server;
+using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests;
 
@@ -100,8 +101,9 @@ public class ThreadBorderRouterTests
         await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
         await AsyncTestHelpers.WaitUntilAsync(() => session.SentDatasets.Count == 1);
 
-        // Act: applying the configuration connects again
-        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+        // Act: a restart connects again
+        await session.Controller.StopAsync(CancellationToken.None);
+        await session.Controller.StartAsync(CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => session.SentDatasets.Count > 1);
 
         // Assert
@@ -320,7 +322,7 @@ public class ThreadBorderRouterTests
         // Arrange: a missing socket in the temporary folder, whose name stays short because macOS limits socket paths to
         // 104 bytes and its temporary folder is long; or a closed port
         var url = useMissingSocket
-            ? MatterSocketUrl.FromPath(Path.Combine(Path.GetTempPath(), $"nobr-{Guid.NewGuid():N}"[..13] + ".sock")).ToString()
+            ? UnixSocketUrl.FromPath(Path.Combine(Path.GetTempPath(), $"nobr-{Guid.NewGuid():N}"[..13] + ".sock")).ToString()
             : "http://127.0.0.1:1";
 
         // Act

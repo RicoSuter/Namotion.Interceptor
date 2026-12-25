@@ -3,6 +3,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Networking;
 using Namotion.Devices.Matter.Clusters;
+using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
 using Namotion.Matter.Clusters;
@@ -21,6 +22,10 @@ public partial class MatterNode : IDeviceInfo, IConnectionState, ITitleProvider,
 
     // Every device and part by endpoint; replaced by the reconciliation, read by the event consumer on the same thread.
     private Dictionary<ushort, MatterDevice> _endpoints = [];
+
+    // The number of the last event applied and the identity of the device it came from, used by the event consumer only.
+    private ulong? _lastEventNumber;
+    private string? _identity;
 
     internal MatterNode(MatterController controller, ulong nodeId)
     {
@@ -84,7 +89,62 @@ public partial class MatterNode : IDeviceInfo, IConnectionState, ITitleProvider,
     internal MatterCluster? FindCluster(ushort endpoint, uint clusterId)
         => endpoint == 0 ? Clusters.GetValueOrDefault(clusterId) : FindDevice(endpoint)?.Clusters.GetValueOrDefault(clusterId);
 
+    /// <summary>Gets every device and part by endpoint.</summary>
+    internal IReadOnlyDictionary<ushort, MatterDevice> Endpoints => _endpoints;
+
     internal void SetEndpointIndex(Dictionary<ushort, MatterDevice> devices) => _endpoints = devices;
+
+    /// <summary>
+    /// Gets whether an event is newer than the last one applied, and records it; matter.js resubscribes from the last
+    /// event number it stored, so after a server restart that did not store it, events can arrive again.
+    /// </summary>
+    internal bool TryAcceptEvent(ulong eventNumber)
+    {
+        if (eventNumber <= _lastEventNumber)
+        {
+            return false;
+        }
+
+        _lastEventNumber = eventNumber;
+        return true;
+    }
+
+    /// <summary>Forgets the last event number once the node ID is commissioned again, whose device numbers its events anew.</summary>
+    internal void ResetEventNumber() => _lastEventNumber = null;
+
+    /// <summary>
+    /// Records the identity of the device behind the node ID and forgets the last event number when it changed, such as
+    /// after the server's storage was wiped and another device got the node ID; a null identity, which the node does not
+    /// report yet, changes nothing.
+    /// </summary>
+    internal void UpdateIdentity(string? identity)
+    {
+        if (identity is null)
+        {
+            return;
+        }
+
+        if (_identity is not null && _identity != identity)
+        {
+            _lastEventNumber = null;
+        }
+
+        _identity = identity;
+    }
+
+    /// <summary>Completes the events of the node's clusters, devices and parts once it is removed.</summary>
+    internal void CompleteEvents(ILogger logger)
+    {
+        foreach (var cluster in Clusters.Values)
+        {
+            cluster.CompleteEvents(logger);
+        }
+
+        foreach (var device in _endpoints.Values)
+        {
+            device.CompleteEvents(logger);
+        }
+    }
 
     /// <summary>Gets the controller that sends the node's requests.</summary>
     internal MatterController Controller => _controller;

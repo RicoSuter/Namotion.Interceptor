@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The ApplicationLauncher cluster (0x050C).</summary>
@@ -59,7 +61,7 @@ public static class ApplicationLauncher
 
         public ushort? Endpoint { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ApplicationEpStruct Read(MatterValue value) => new()
         {
             Application = ApplicationStruct.Read(MatterFields.Required(value, 0, "application")),
@@ -86,7 +88,7 @@ public static class ApplicationLauncher
 
         public required string ApplicationId { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ApplicationStruct Read(MatterValue value) => new()
         {
             CatalogVendorId = MatterFields.Required(value, 0, "catalogVendorId").GetUInt16(),
@@ -179,7 +181,7 @@ public static class ApplicationLauncher
 
         public byte[]? Data { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static LauncherResponse Read(MatterValue value) => new()
         {
             Status = (StatusEnum)MatterFields.Required(value, 0, "status").GetInt32(),

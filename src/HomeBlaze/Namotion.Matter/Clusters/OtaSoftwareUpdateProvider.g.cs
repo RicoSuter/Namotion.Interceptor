@@ -3,6 +3,8 @@
 // </auto-generated>
 #nullable enable
 
+using Namotion.Matter.Values;
+
 namespace Namotion.Matter.Clusters;
 
 /// <summary>The OtaSoftwareUpdateProvider cluster (0x0029).</summary>
@@ -126,7 +128,7 @@ public static class OtaSoftwareUpdateProvider
     {
         public required StatusEnum Status { get; init; }
 
-        public uint? DelayedActionTime { get; init; }
+        public TimeSpan? DelayedActionTime { get; init; }
 
         public string? ImageUri { get; init; }
 
@@ -140,11 +142,11 @@ public static class OtaSoftwareUpdateProvider
 
         public byte[]? MetadataForRequestor { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static QueryImageResponse Read(MatterValue value) => new()
         {
             Status = (StatusEnum)MatterFields.Required(value, 0, "status").GetInt32(),
-            DelayedActionTime = MatterFields.Optional(value, 1, "delayedActionTime") is { IsNull: false } field1 ? field1.GetUInt32() : null,
+            DelayedActionTime = MatterFields.Optional(value, 1, "delayedActionTime") is { IsNull: false } field1 ? field1.GetElapsedSeconds() : null,
             ImageUri = MatterFields.Optional(value, 2, "imageUri") is { IsNull: false } field2 ? field2.GetString() : null,
             SoftwareVersion = MatterFields.Optional(value, 3, "softwareVersion") is { IsNull: false } field3 ? field3.GetUInt32() : null,
             SoftwareVersionString = MatterFields.Optional(value, 4, "softwareVersionString") is { IsNull: false } field4 ? field4.GetString() : null,
@@ -177,13 +179,13 @@ public static class OtaSoftwareUpdateProvider
     {
         public required ApplyUpdateActionEnum Action { get; init; }
 
-        public required uint DelayedActionTime { get; init; }
+        public required TimeSpan DelayedActionTime { get; init; }
 
-        /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
         public static ApplyUpdateResponse Read(MatterValue value) => new()
         {
             Action = (ApplyUpdateActionEnum)MatterFields.Required(value, 0, "action").GetInt32(),
-            DelayedActionTime = MatterFields.Required(value, 1, "delayedActionTime").GetUInt32(),
+            DelayedActionTime = MatterFields.Required(value, 1, "delayedActionTime").GetElapsedSeconds(),
         };
     }
 
