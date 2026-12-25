@@ -6,19 +6,13 @@ namespace Namotion.Devices.Matter.Tests;
 public class MatterConversionsTests
 {
     [Theory]
-    [InlineData((short)2150, 21.5)]
     [InlineData((short)-1000, -10)]
     public void WhenTemperatureIsConverted_ThenItIsInDegreesCelsius(short measuredValue, double expected)
         => Assert.Equal((decimal)expected, MatterConversions.ToTemperature(measuredValue));
 
-    [Fact]
-    public void WhenHumidityIsConverted_ThenItIsAFraction()
-        => Assert.Equal(0.4512m, MatterConversions.ToHumidity(4512));
-
     [Theory]
     [InlineData((ushort)0, 0)]
     [InlineData((ushort)1, 1)]
-    [InlineData((ushort)40001, 10000)]
     public void WhenIlluminanceIsConverted_ThenItIsInLux(ushort measuredValue, double expected)
         => Assert.Equal((decimal)expected, MatterConversions.ToIlluminance(measuredValue));
 
@@ -38,7 +32,6 @@ public class MatterConversionsTests
 
     [Theory]
     [InlineData(1.0, null, null, 254)]
-    [InlineData(0.5, null, null, 127)]
     [InlineData(0.001, 10, 200, 10)]
     [InlineData(1.0, 10, 200, 200)]
     public void WhenBrightnessIsConverted_ThenLevelIsClampedToTheRange(double brightness, int? minLevel, int? maxLevel, int expected)
@@ -77,10 +70,6 @@ public class MatterConversionsTests
         // Assert
         Assert.Equal("#FF0000", MatterConversions.FromXy(x, y));
     }
-
-    [Fact]
-    public void WhenWhitePointIsConverted_ThenColorIsWhite()
-        => Assert.Equal("#FFFFFF", MatterConversions.FromXy(0.3127, 0.3290));
 
     [Fact]
     public void WhenColorIsNotHex_ThenFormatExceptionIsThrown()

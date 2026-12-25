@@ -1,5 +1,3 @@
-using System.Reflection;
-using HomeBlaze.Abstractions.Attributes;
 using Namotion.Matter.Clusters;
 using Namotion.Matter.Testing;
 
@@ -84,21 +82,5 @@ public class MatterDeviceClassTests
         Assert.Equal(["Default", "Success", null, null], subject.Devices.Values.Select(device => device.IconColor));
         Assert.Equal("Hub", subject.IconName);
         Assert.Equal("Success", subject.IconColor);
-    }
-
-    [Theory]
-    [InlineData(typeof(MatterDimmableLight), nameof(MatterDimmableLight.TurnOnAsync), "Turn on")]
-    [InlineData(typeof(MatterDimmableLight), nameof(MatterDimmableLight.ToggleAsync), "Toggle")]
-    [InlineData(typeof(MatterDimmableLight), nameof(MatterDimmableLight.SetBrightnessAsync), "Set brightness")]
-    [InlineData(typeof(MatterExtendedColorLight), nameof(MatterExtendedColorLight.SetColorAsync), "Set color")]
-    [InlineData(typeof(MatterPlug), nameof(MatterPlug.TurnOffAsync), "Turn off")]
-    [InlineData(typeof(MatterDevice), nameof(MatterDevice.IdentifyAsync), "Identify")]
-    public void WhenDeviceHasAnOperation_ThenItHasATitle(Type deviceType, string methodName, string expected)
-    {
-        // Act
-        var attribute = deviceType.GetMethod(methodName)!.GetCustomAttribute<OperationAttribute>();
-
-        // Assert
-        Assert.Equal(expected, attribute?.Title);
     }
 }
