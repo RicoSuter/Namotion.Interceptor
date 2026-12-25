@@ -145,13 +145,30 @@ services:
         iptables_path="$$(command -v iptables)" || fail "it has no iptables command."
         ln -sf /bin/false "$$iptables_path" || fail "its iptables command cannot be replaced."
         ! iptables -w -L -n > /dev/null 2>&1 || fail "iptables still works after its replacement."
-        ip6tables -w -L FORWARD -n > /dev/null 2>&1 || fail "ip6tables does not work, which the Thread filter needs."
-        # The scripts must call IPv4 rules only through the iptables name and must go on when it fails.
-        scripts=(/etc/s6-overlay/s6-rc.d/otbr-agent/run /etc/s6-overlay/s6-rc.d/otbr-agent/finish)
+        if ! ip6tables -w -L FORWARD -n > /dev/null 2>&1; then
+          echo "ip6tables does not work on this host, which the Thread filter of the border router needs: the host needs IPv6 and nf_tables, and the service the NET_ADMIN capability. See 'Troubleshooting' in the Matter documentation." >&2
+          exit 1
+        fi
+        # The scripts must call IPv4 rules only through the iptables name, must go on when it fails, and must keep the
+        # Thread filter in ip6tables, which the nftables backend replaces; the backend is picked as the run script does.
+        run_script=/etc/s6-overlay/s6-rc.d/otbr-agent/run
+        scripts=("$$run_script" /etc/s6-overlay/s6-rc.d/otbr-agent/finish)
         for script in "$${scripts[@]}"; do
           [ -f "$$script" ] || fail "$$script is missing."
         done
-        ! grep -Eq 'iptables-|xtables-|^[[:space:]]*set[[:space:]]+-[[:alpha:]]*e|errexit' "$${scripts[@]}" || fail "its otbr-agent scripts call another IPv4 command or stop at a failing command."
+        ! grep -Eq 'iptables-|xtables-' "$${scripts[@]}" || fail "its otbr-agent scripts call another IPv4 command than iptables."
+        errexit='^#!.*[[:space:]]-[[:alpha:]]*e|(^|[;&|(`[:space:]])set([[:space:]]+[^[:space:];&|]+)*[[:space:]]+-[[:alpha:]]*e|errexit'
+        ! grep -Eq "$$errexit" "$${scripts[@]}" || fail "its otbr-agent scripts may use set -e or errexit and stop at a failing iptables."
+        nftables_marker=/usr/share/otbr/nftables-backend
+        grep -qF "$$nftables_marker" "$$run_script" || fail "its run script no longer reads $$nftables_marker, so the firewall backend is unknown."
+        nftables="$${OTBR_NFTABLES:-}"
+        if [ -z "$$nftables" ]; then
+          nftables=0
+          if [ -r "$$nftables_marker" ] && grep -qx '1' "$$nftables_marker"; then
+            nftables=1
+          fi
+        fi
+        [ "$$nftables" != 1 ] || fail "it uses the nftables firewall backend, which drops the Thread filter in ip6tables."
         exec /init
 
   seq:

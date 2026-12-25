@@ -21,9 +21,10 @@ namespace Namotion.Matter.Testing;
 /// and with <c>If-None-Match: *</c> only when there is none, else 412. The keys of its networks are random.
 /// </summary>
 /// <remarks>
-/// A request to create a network must hold exactly <c>networkName</c>, <c>panId</c> and <c>channel</c>, else 400: the
-/// real border router reads these case-sensitive keys and silently ignores any other, which would create a network
-/// with values the client did not ask for.
+/// A request to create a network must hold exactly <c>networkName</c>, <c>panId</c> and <c>channel</c>, else 400, also
+/// for a body that is not JSON. The real border router reads its dataset keys case-sensitively, takes null as leaving a
+/// value out and silently ignores a key it does not know, so a misspelled key would create a network with a value the
+/// client did not ask for.
 /// </remarks>
 public sealed class FakeThreadBorderRouter : IAsyncDisposable
 {
@@ -210,7 +211,17 @@ public sealed class FakeThreadBorderRouter : IAsyncDisposable
 
     private static (string NetworkName, ushort PanId, int Channel)? ReadNetwork(string body)
     {
-        if (JsonNode.Parse(body) is not JsonObject { Count: 3 } values
+        JsonNode? node;
+        try
+        {
+            node = JsonNode.Parse(body);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        if (node is not JsonObject { Count: 3 } values
             || !TryRead(values, "networkName", JsonValueKind.String, out string? networkName)
             || !TryRead(values, "panId", JsonValueKind.Number, out ushort panId)
             || !TryRead(values, "channel", JsonValueKind.Number, out byte channel))
