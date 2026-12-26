@@ -33,6 +33,12 @@ The server uses host networking, which Matter needs for IPv6 link-local addresse
 
 `data/Matter/Server` holds the fabric's keys, which control every commissioned device. Back it up with the rest of the [data folder](../administration/installation.md#data-folder) and keep every copy as safe as the installation itself. Without the keys, every device has to be reset and added again.
 
+### Bluetooth
+
+New Wi-Fi and Thread devices are commissioned over Bluetooth, which needs a Bluetooth adapter on the server's host with BlueZ, the Linux Bluetooth service, running. To turn it on, uncomment the three lines of the Bluetooth block at the end of the `matter-server` service in the compose file and run `docker compose --profile matter up -d` again. The server uses the host's first BlueZ adapter.
+
+The block mounts the host's D-Bus, through which the server reaches BlueZ, and turns AppArmor off for this container: on hosts with AppArmor, such as Ubuntu, Docker's default profile blocks every D-Bus message from a container. Docker's other protections stay: a read-only file system, user 1000 without capabilities, and seccomp. D-Bus treats the container as host user 1000, which is why Bluetooth is off by default.
+
 ### Controller
 
 Create a **Matter controller** (group Integrations). There is one per installation.
@@ -59,7 +65,7 @@ On the Matter page, enter the device's QR code payload (`MT:...`, the text of th
 The controller's **Commission device** operation does the same from the subject browser, and agents can run it with a code you give them.
 
 - A device that is already on your network, such as a device shared from Apple Home, Google Home or Alexa, or a bridge, is found on the network. In the other ecosystem, choose the option that turns on pairing mode or shares the device with another controller, and use the code it shows.
-- A new Wi-Fi or Thread device is commissioned over Bluetooth, which needs a Bluetooth adapter on the server and the Wi-Fi credentials or the Thread dataset that the server hands to the device. When a QR code names only Bluetooth and the server has no Bluetooth adapter, the panel says so and does not start. When the server has an adapter but neither Wi-Fi credentials nor a Thread dataset, the panel says so, offers to set them and does not start; with either one set, commissioning starts.
+- A new Wi-Fi or Thread device is commissioned over Bluetooth, which needs [Bluetooth](#bluetooth) on the server and the Wi-Fi credentials or the Thread dataset that the server hands to the device. When a QR code names only Bluetooth and the server has no Bluetooth adapter, the panel says so and does not start. When the server has an adapter but neither Wi-Fi credentials nor a Thread dataset, the panel says so, offers to set them and does not start; with either one set, commissioning starts.
 - A QR code that names neither Bluetooth nor the network, such as one that names only the device's own Wi-Fi access point, which the server does not use, is searched on the network only.
 - A manual code does not say how the device can be found, so the server tries Bluetooth when it has an adapter.
 
@@ -103,6 +109,7 @@ A device that was reset, or that belonged to another installation, is added like
 ## Troubleshooting
 
 - **"The socket ... does not exist. Start the Matter server (compose profile "matter")."**: the server is not running. Start the profile with `docker compose --profile matter up -d` and check `docker compose --profile matter logs matter-server`.
+- **Bluetooth does not work**, the controller shows no Bluetooth, or the server log shows `write EPIPE`: check that the whole [Bluetooth](#bluetooth) block is uncommented, including `security_opt`, that the host has an adapter (`bluetoothctl list`) that is powered on and not blocked (`bluetoothctl power on`, `rfkill unblock bluetooth`), and that BlueZ runs (`systemctl status bluetooth`).
 - **"The Matter server has schema version ..."**: the server is older than matterjs-server 1.6; update the image.
 - **"No device found. Is it in pairing mode and on the same network?"**, or **"... close to the Matter server's Bluetooth adapter?"** after a Bluetooth search: a device closes its pairing mode after some minutes, and many open it again when powered off and on, such as by taking the battery out and putting it back. Otherwise IPv6 or mDNS does not reach the device, so check that the server runs with host networking on the same network, or move the device closer to the Bluetooth adapter.
 - **A bridged device shows no values**: the bridge reports it unreachable; check the device in the bridge's own app.
