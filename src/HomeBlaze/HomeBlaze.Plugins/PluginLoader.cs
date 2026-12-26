@@ -30,6 +30,8 @@ public class PluginLoader : IDisposable
         _staticAssets = staticAssets;
     }
 
+    public string? CacheDirectory => _config?.CacheDirectory;
+
     public NuGetPluginLoader? Loader => _loader;
 
     public NuGetPluginLoadResult? LoadResult { get; private set; }
@@ -42,6 +44,15 @@ public class PluginLoader : IDisposable
         {
             _logger.LogInformation("No plugin configuration found. Skipping plugin loading.");
             return null;
+        }
+
+        if (_config.CacheDirectory != null)
+        {
+            var localFeedDirectories = _config.Feeds
+                .Select(feed => feed.Url)
+                .Where(url => Path.IsPathRooted(url));
+            PluginCacheMarker.ThrowIfFeedFolder(_config.CacheDirectory, localFeedDirectories);
+            PluginCacheMarker.ClearIfRequested(_config.CacheDirectory, _logger);
         }
 
         var options = _config.ToLoaderOptions(HostDependencyResolver.FromDepsJson());
