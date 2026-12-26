@@ -35,9 +35,13 @@ The server uses host networking, which Matter needs for IPv6 link-local addresse
 
 ### Bluetooth
 
-New Wi-Fi and Thread devices are commissioned over Bluetooth, which needs a Bluetooth adapter on the server's host with BlueZ, the Linux Bluetooth service, running. To turn it on, uncomment the three lines of the Bluetooth block at the end of the `matter-server` service in the compose file and run `docker compose --profile matter up -d` again. The server uses the host's first BlueZ adapter.
+New Wi-Fi and Thread devices are commissioned over Bluetooth, which needs a Bluetooth adapter on the server's host with BlueZ, the Linux Bluetooth service, running; on a host without BlueZ, such as Ubuntu Server, install it with `sudo apt install bluez`. To turn Bluetooth on:
 
-The block mounts the host's D-Bus, through which the server reaches BlueZ, and turns AppArmor off for this container: on hosts with AppArmor, such as Ubuntu, Docker's default profile blocks every D-Bus message from a container. Docker's other protections stay: a read-only file system, user 1000 without capabilities, and seccomp. D-Bus treats the container as host user 1000, which is why Bluetooth is off by default.
+1. In the compose file, uncomment the three lines of the Bluetooth block at the end of the `matter-server` service: remove `# `, the hash and the space, at the start of each line, so that the indentation YAML needs stays.
+2. Run `docker compose --profile matter up -d`.
+3. Check that the controller shows **Bluetooth: on**.
+
+The server uses the host's first BlueZ adapter. The block mounts the host's D-Bus, through which the server reaches BlueZ, and turns AppArmor off for this container: on hosts with AppArmor, such as Ubuntu, Docker's default profile blocks every D-Bus message from a container. The other protections stay: a read-only file system, a non-root user and seccomp. D-Bus treats the container as host user 1000, which is why Bluetooth is off by default. Rootless Docker and Podman run the container as another host user, so D-Bus needs a uid mapping that keeps user 1000.
 
 ### Controller
 
@@ -101,7 +105,7 @@ Never run the old and the new host at the same time with the same `data/Matter/S
 
 ## Removing the Matter integration
 
-1. While the server is connected, remove each device with its node's Delete button. A device that cannot be reached stays on the fabric; reset it to factory settings before adding it elsewhere.
+1. While the server is connected, remove each device with **Remove** on the Matter page or its node's Delete button. A device that cannot be reached stays on the fabric; reset it to factory settings before adding it elsewhere.
 2. Delete the Matter controller.
 3. Run `docker compose --profile matter rm -sf matter-server matter-server-init`, and remove `matter` from `COMPOSE_PROFILES` in `.env` if it is listed there.
 4. When you no longer need it, delete the server's data with `sudo rm -rf data/Matter`. **This cannot be undone**: without the [fabric's keys](#matter-server), every device has to be reset and added again.
@@ -109,7 +113,7 @@ Never run the old and the new host at the same time with the same `data/Matter/S
 ## Troubleshooting
 
 - **"The socket ... does not exist. Start the Matter server (compose profile "matter")."**: the server is not running. Start the profile with `docker compose --profile matter up -d` and check `docker compose --profile matter logs matter-server`. When that log is empty, the init service failed and kept the server from starting: check `docker compose --profile matter logs matter-server-init`.
-- **Bluetooth does not work**, the controller shows no Bluetooth, or the server log shows `write EPIPE`: check that the whole [Bluetooth](#bluetooth) block is uncommented, including `security_opt`, that the host has an adapter (`bluetoothctl list`) that is powered on and not blocked (`bluetoothctl power on`, `rfkill unblock bluetooth`), and that BlueZ runs (`systemctl status bluetooth`).
+- **Bluetooth does not work**, the controller shows **Bluetooth: off**, or the server log shows `write EPIPE`: check that the whole [Bluetooth](#bluetooth) block is uncommented, including `security_opt`, that the host has an adapter (`bluetoothctl list`) that is powered on and not blocked (`bluetoothctl power on`, `sudo rfkill unblock bluetooth`), and that BlueZ runs (`systemctl status bluetooth`).
 - **"The Matter server has schema version ..."**: the server is older than matterjs-server 1.6; update the image.
 - **"No device found. Is it in pairing mode and on the same network?"**, or **"No device found. Is it in pairing mode, and on the same network or close to the Matter server's Bluetooth adapter?"** after a search that also used Bluetooth: a device closes its pairing mode after some minutes, and many open it again when powered off and on, such as by taking the battery out and putting it back. Otherwise IPv6 or mDNS does not reach the device, so check that the server runs with [host networking](#matter-server) on the same network, or move the device closer to the Bluetooth adapter.
 - **A bridged device shows no values**: the bridge reports it unreachable; check the device in the bridge's own app.
