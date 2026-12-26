@@ -177,4 +177,4 @@ sudo systemctl restart NetworkManager
 2. Run `dotnet run --project src/HomeBlaze/HomeBlaze`
 3. Open http://localhost:5192
 
-HomeBlaze then uses the development data folder `src/HomeBlaze/HomeBlaze/Data`, which contains demo devices, sample plugins and this documentation. To run HomeBlaze together with Seq, see [Aspire](../development/aspire.md).
+HomeBlaze then uses the development data folder `src/HomeBlaze/HomeBlaze/Data`, which contains demo devices, sample plugins and this documentation. Started this way, it signs every visitor in as `admin`, which is meant for development only, see [Automatic Sign-In](configuration.md#automatic-sign-in). To run HomeBlaze together with Seq, see [Aspire](../development/aspire.md).

@@ -40,6 +40,27 @@ Risky connector work also needs the [Connector Tester](docs/connector-tester.md)
 - `dotnet run --project src/Namotion.Interceptor.SampleConsole` - Run console sample
 - `dotnet run --project src/Extensions/Namotion.Interceptor.SampleBlazor` - Run Blazor sample
 
+### Running HomeBlaze for a Test
+Both ways sign every visitor in as `admin`, also on an empty data folder, and open `/mcp` without a key, see [Automatic Sign-In](src/HomeBlaze/HomeBlaze/Data/Files/Docs/administration/configuration.md#automatic-sign-in). Never do this with a real installation or its data folder. Use a free port and your own data folder `<data>`, an absolute path outside the repository, which the first start creates and fills from the seed directory.
+
+From source, where the launch profile sets the automatic sign-in and Development enables `/mcp`:
+
+```bash
+HomeBlaze__RootConfigFile=<data>/Root.json HomeBlaze__SeedDirectory=Seed dotnet run --project src/HomeBlaze/HomeBlaze -- --urls http://localhost:<port>
+```
+
+As a Release build that other devices in the network open, started in its own folder, where nothing is set for you:
+
+```bash
+dotnet publish src/HomeBlaze/HomeBlaze -c Release -o <publish>
+cd <publish>
+Authentication__AutoSignIn=admin McpServer__Enabled=true HomeBlaze__RootConfigFile=<data>/Root.json HomeBlaze__SeedDirectory=Seed ./HomeBlaze --urls http://<ip>:<port>
+```
+
+- Open it as `localhost` or by IP address, not by host name: any other name shows the sign-in dialog.
+- To see the sign-in dialog, sign out, or start without the setting. From source, add `--Authentication:AutoSignIn=` after `--urls ...`, as the launch profile overrides an environment variable. On a data folder that already started with the setting nobody knows the password of `admin`, so run it once with `--reset-admin` first, or use a new folder.
+- A browser keeps one session per host whatever the port, so opening a second instance on the same host signs the first one out.
+
 ### Performance Testing
 - `pwsh scripts/benchmark.ps1 -Filter "*RegistryBenchmark*" -LaunchCount 3` - Compare against a base branch (`-Filter` takes several patterns)
 - `pwsh scripts/benchmark.ps1 -Filter "*RegistryBenchmark*" -LocalOnly` - Absolute numbers for the current tree

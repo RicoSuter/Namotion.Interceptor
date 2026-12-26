@@ -132,6 +132,37 @@ public class AdminSeedingTests
     }
 
     [Fact]
+    public async Task WhenTheEmptyPasswordIsReplaced_ThenAdminHasAPasswordAndNeedNotChangeIt()
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync(claimsAdministrator: false);
+
+        // Act
+        await graph.ReplaceEmptyPasswordAsync();
+
+        // Assert
+        var admin = (await graph.UserManager.FindByNameAsync("admin"))!;
+        Assert.NotNull(admin.PasswordHash);
+        Assert.False(admin.AllowsEmptyPassword);
+        Assert.False(admin.MustChangePassword);
+        Assert.True(graph.Database.IsAvailable);
+    }
+
+    [Fact]
+    public async Task WhenTheEmptyPasswordCannotBeReplaced_ThenItThrowsAndTheDatabaseIsUnavailable()
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync(claimsAdministrator: false);
+        graph.FailUserUpdatesWhen = user => user.UserName == "admin";
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<Exception>(graph.ReplaceEmptyPasswordAsync);
+        Assert.False(graph.Database.IsAvailable);
+        Assert.Equal(AdminSeeding.SeedingFailedReason, graph.Database.UnavailableReason);
+        Assert.Null((await graph.UserManager.FindByNameAsync("admin"))!.PasswordHash);
+    }
+
+    [Fact]
     public async Task WhenTheDatabaseIsUnavailable_ThenNothingIsSeeded()
     {
         // Arrange

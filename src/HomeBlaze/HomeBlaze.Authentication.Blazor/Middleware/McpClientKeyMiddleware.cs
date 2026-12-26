@@ -1,6 +1,7 @@
 using HomeBlaze.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 
 namespace HomeBlaze.Authentication.Blazor.Middleware;
 
@@ -14,9 +15,11 @@ namespace HomeBlaze.Authentication.Blazor.Middleware;
 /// as the key is not known before. Runs before authentication and authorization, so that these answers depend neither on
 /// the session nor on the roles of <see cref="BuiltInUsers.AnonymousName"/>.
 /// </remarks>
-internal sealed class McpClientKeyMiddleware(RequestDelegate next, UserStore userStore, PathString mcpPath)
+internal sealed class McpClientKeyMiddleware(RequestDelegate next, UserStore userStore, IOptions<AuthenticationOptions> options, PathString mcpPath)
 {
-    private const string BearerPrefix = "Bearer ";
+    private const string BearerScheme = "Bearer";
+
+    private const string BearerPrefix = BearerScheme + " ";
 
     private const string NoKeyMessage =
         $"This MCP endpoint is closed until it has a key. An administrator creates the key with the operation \"Create Key\" on the user \"{BuiltInUsers.McpName}\".";
@@ -35,8 +38,7 @@ internal sealed class McpClientKeyMiddleware(RequestDelegate next, UserStore use
         }
 
         var authorization = context.Request.Headers.Authorization.ToString();
-        if (authorization.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase) &&
-            userStore.Verify(authorization[BearerPrefix.Length..].Trim()))
+        if (HasKey(authorization) || IsAcceptedWithoutKey(context.Request, authorization))
         {
             return context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null
                 ? next(context)
@@ -44,7 +46,7 @@ internal sealed class McpClientKeyMiddleware(RequestDelegate next, UserStore use
         }
 
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-        context.Response.Headers.WWWAuthenticate = "Bearer";
+        context.Response.Headers.WWWAuthenticate = BearerScheme;
         if (userStore.HasMcpKey)
         {
             return Task.CompletedTask;
@@ -53,6 +55,21 @@ internal sealed class McpClientKeyMiddleware(RequestDelegate next, UserStore use
         context.Response.ContentType = "text/plain; charset=utf-8";
         return context.Response.WriteAsync(NoKeyMessage, context.RequestAborted);
     }
+
+    private bool HasKey(string authorization) =>
+        authorization.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase) &&
+        userStore.Verify(authorization[BearerPrefix.Length..].Trim());
+
+    // A client whose configuration takes the key from a variable that is not set sends the scheme alone.
+    private static bool IsWithoutKey(string authorization) =>
+        string.IsNullOrWhiteSpace(authorization) || string.Equals(authorization.Trim(), BearerScheme, StringComparison.OrdinalIgnoreCase);
+
+    // A key that is sent must be right, and a setting that names no person, such as "false" or a mistyped name, opens nothing.
+    private bool IsAcceptedWithoutKey(HttpRequest request, string authorization) =>
+        options.Value.AutoSignIn is { } userName &&
+        userStore.IsActivePerson(userName) &&
+        IsWithoutKey(authorization) &&
+        RequestHosts.IsLocalhostOrAddress(request);
 
     // Must not be passed on: the fallback policy would redirect the client to the app. A client that opens the optional
     // event stream with GET stops only on 405, so it would take the page for the stream and open it again and again.

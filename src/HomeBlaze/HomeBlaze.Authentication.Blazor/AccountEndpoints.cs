@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace HomeBlaze.Authentication.Blazor;
 
@@ -50,7 +51,9 @@ public static class AccountEndpoints
     /// <item><c>POST</c> <see cref="DisplayNamePath"/> for a signed-in person (<c>displayName</c>, <c>returnUrl</c>), which
     /// redirects to the safe return URL, or to the root with 401 when the session is refused before the endpoint.</item>
     /// <item><c>POST</c> <see cref="LogoutPath"/>, which signs the person out and redirects to the root; a request that is
-    /// not signed in, such as one whose session expired, is redirected without a token.</item>
+    /// not signed in, such as one whose session expired, is redirected without a token. With
+    /// <see cref="AuthenticationOptions.AutoSignIn"/>, both keep the browser from being signed in automatically until it is
+    /// closed.</item>
     /// <item><c>GET</c> <see cref="KeepAlivePath"/>, which answers 204 to every request, signed in or not, never
     /// cached.</item>
     /// </list>
@@ -123,21 +126,26 @@ public static class AccountEndpoints
             : Error(result.Error ?? "The display name could not be set.");
     }
 
-    private static async Task<IResult> LogoutAsync(HttpContext context, IAntiforgery antiforgery, SignInManager<ApplicationUser> signInManager)
+    private static async Task<IResult> LogoutAsync(
+        HttpContext context, IAntiforgery antiforgery, SignInManager<ApplicationUser> signInManager, IOptions<AuthenticationOptions> options)
     {
-        var redirect = Results.LocalRedirect("~/");
-        if (context.User.Identity?.IsAuthenticated != true)
+        if (context.User.Identity?.IsAuthenticated == true)
         {
-            return redirect;
+            if (!await antiforgery.IsRequestValidAsync(context))
+            {
+                return Results.BadRequest();
+            }
+
+            await signInManager.SignOutAsync();
         }
 
-        if (!await antiforgery.IsRequestValidAsync(context))
+        // Also when the session ended before, as the page it leads to would otherwise sign the person in again.
+        if (options.Value.AutoSignIn is not null)
         {
-            return Results.BadRequest();
+            AutoSignInMiddleware.KeepSignedOut(context);
         }
 
-        await signInManager.SignOutAsync();
-        return redirect;
+        return Results.LocalRedirect("~/");
     }
 
     private static IResult KeepAlive(HttpContext context)
