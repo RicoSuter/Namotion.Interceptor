@@ -39,6 +39,12 @@ public partial class MatterController : BackgroundService,
     // Kept apart from the scheme, which Sonar S1075 would otherwise report as a hard-coded URI.
     private const string DefaultSocketPath = "/data/Matter/Server/matter.sock";
 
+    /// <summary>The <see cref="ThreadBorderRouterUrl"/> of the compose profile's border router: the socket in its storage folder.</summary>
+    public const string ComposeThreadBorderRouterUrl = "unix://" + ComposeThreadBorderRouterSocketPath;
+
+    // Kept apart from the scheme, as DefaultSocketPath.
+    private const string ComposeThreadBorderRouterSocketPath = "/data/Matter/Thread/otbr.sock";
+
     /// <summary>The default <see cref="RetryInterval"/>, in seconds.</summary>
     public const int DefaultRetryIntervalSeconds = 30;
 

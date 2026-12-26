@@ -237,19 +237,22 @@ public class MatterControllerPageTests
         // Arrange
         await using var stored = await _fixture.AddStoredSubjectAsync<MatterController>(_ => { });
         var page = await SubjectBrowserPage.OpenAsync(_fixture, stored.Name);
-        await page.Locator("#scrollContainer [data-testid='edit-subject-button']").Last.ClickAsync();
+        var editButton = page.Locator("#scrollContainer [data-testid='edit-subject-button']").Last;
+        await Assertions.Expect(editButton).ToBeVisibleAsync();
+        await editButton.ClickAsync();
         var dialog = page.GetByRole(AriaRole.Dialog);
+        // The form shows the controller's server URL once it handles input.
+        await Assertions.Expect(dialog.GetByTestId("matter-edit-server-url")).ToHaveValueAsync(MatterController.DefaultServerUrl);
         var url = dialog.GetByTestId("matter-edit-thread-border-router-url");
-        await Assertions.Expect(url).ToHaveValueAsync("");
 
         // Act
         await dialog.GetByTestId("matter-edit-thread-border-router-compose").ClickAsync();
-        await Assertions.Expect(url).ToHaveValueAsync("unix:///data/Matter/Thread/otbr.sock");
+        await Assertions.Expect(url).ToHaveValueAsync(MatterController.ComposeThreadBorderRouterUrl);
         await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
         await Assertions.Expect(dialog).ToHaveCountAsync(0);
 
         // Assert
-        Assert.Equal("unix:///data/Matter/Thread/otbr.sock", stored.Subject.ThreadBorderRouterUrl);
+        Assert.Equal(MatterController.ComposeThreadBorderRouterUrl, stored.Subject.ThreadBorderRouterUrl);
     }
 
     [Fact]

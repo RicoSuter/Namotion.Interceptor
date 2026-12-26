@@ -177,6 +177,7 @@ namespace Namotion.Devices.Matter
     [System.ComponentModel.DisplayName("Matter controller")]
     public class MatterController : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Devices.IHubDevice, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
+        public const string ComposeThreadBorderRouterUrl = "unix:///data/Matter/Thread/otbr.sock";
         public const int DefaultRetryIntervalSeconds = 30;
         public const string DefaultServerUrl = "unix:///data/Matter/Server/matter.sock";
         public MatterController(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.Matter.MatterController> logger) { }
