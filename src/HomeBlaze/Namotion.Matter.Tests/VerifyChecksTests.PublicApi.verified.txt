@@ -230,31 +230,52 @@ namespace Namotion.Matter.Values
         public static Namotion.Matter.Values.IMatterPayload Empty { get; }
         public static Namotion.Matter.Values.IMatterPayload Create(System.Action<Namotion.Matter.Values.IMatterValueWriter> write) { }
     }
+    public static class MatterTime
+    {
+        public static System.TimeSpan FromElapsedSeconds(uint seconds) { }
+        public static System.DateTimeOffset FromEpochMicroseconds(long microseconds) { }
+        public static System.DateTimeOffset FromEpochSeconds(long seconds) { }
+        public static System.DateTime FromLocalEpochMicroseconds(long microseconds) { }
+        public static System.DateTime FromLocalEpochSeconds(long seconds) { }
+        public static System.DateTimeOffset FromPosixMilliseconds(long milliseconds) { }
+        public static long ToEpochMicroseconds(System.DateTimeOffset value) { }
+        public static long ToEpochSeconds(System.DateTimeOffset value) { }
+        public static long ToLocalEpochMicroseconds(System.DateTime value) { }
+        public static long ToLocalEpochSeconds(System.DateTime value) { }
+        public static long ToPosixMilliseconds(System.DateTimeOffset value) { }
+        public static long ToSeconds(System.TimeSpan value, long minSeconds, long maxSeconds) { }
+    }
     public readonly struct MatterValue : System.IEquatable<Namotion.Matter.Values.MatterValue>
     {
         public bool IsNull { get; }
         public Namotion.Matter.Values.MatterValueKind Kind { get; }
-        public Namotion.Matter.Values.MatterValue.ListEnumerator EnumerateList() { }
         public bool Equals(Namotion.Matter.Values.MatterValue other) { }
         public override bool Equals(object? obj) { }
         public bool GetBoolean() { }
+        public byte GetByte() { }
         public byte[] GetBytes() { }
         public double GetDouble() { }
+        public System.TimeSpan GetElapsedSeconds() { }
+        public System.DateTimeOffset GetEpochMicroseconds() { }
+        public System.DateTimeOffset GetEpochSeconds() { }
         public override int GetHashCode() { }
+        public short GetInt16() { }
+        public int GetInt32() { }
         public long GetInt64() { }
-        public int GetListLength() { }
+        public System.Collections.Generic.IReadOnlyList<T> GetList<T>(System.Func<Namotion.Matter.Values.MatterValue, T> readItem) { }
+        public System.DateTime GetLocalEpochMicroseconds() { }
+        public System.DateTime GetLocalEpochSeconds() { }
+        public System.DateTimeOffset GetPosixMilliseconds() { }
+        public sbyte GetSByte() { }
+        public float GetSingle() { }
         public string GetString() { }
+        public ushort GetUInt16() { }
+        public uint GetUInt32() { }
         public ulong GetUInt64() { }
         public override string ToString() { }
         public bool TryGetField(uint tag, string name, out Namotion.Matter.Values.MatterValue value) { }
         public static bool operator !=(Namotion.Matter.Values.MatterValue left, Namotion.Matter.Values.MatterValue right) { }
         public static bool operator ==(Namotion.Matter.Values.MatterValue left, Namotion.Matter.Values.MatterValue right) { }
-        public struct ListEnumerator
-        {
-            public Namotion.Matter.Values.MatterValue Current { get; }
-            public Namotion.Matter.Values.MatterValue.ListEnumerator GetEnumerator() { }
-            public bool MoveNext() { }
-        }
     }
     public enum MatterValueKind
     {
@@ -264,5 +285,19 @@ namespace Namotion.Matter.Values
         String = 3,
         List = 4,
         Struct = 5,
+    }
+    public readonly struct Optional<T> : System.IEquatable<Namotion.Matter.Values.Optional<T>>
+    {
+        public Optional(T value) { }
+        public bool IsPresent { get; }
+        public T Value { get; }
+        public static Namotion.Matter.Values.Optional<T> Absent { get; }
+        public bool Equals(Namotion.Matter.Values.Optional<T> other) { }
+        public override bool Equals(object? obj) { }
+        public override int GetHashCode() { }
+        public override string ToString() { }
+        public static Namotion.Matter.Values.Optional<T> op_Implicit(T value) { }
+        public static bool operator !=(Namotion.Matter.Values.Optional<T> left, Namotion.Matter.Values.Optional<T> right) { }
+        public static bool operator ==(Namotion.Matter.Values.Optional<T> left, Namotion.Matter.Values.Optional<T> right) { }
     }
 }

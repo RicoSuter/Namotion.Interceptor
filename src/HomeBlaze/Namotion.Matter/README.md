@@ -66,7 +66,7 @@ Node IDs of groups (0xFFFFFFFFFFFF0000 and above) are not supported: a method ta
 
 ## Values
 
-Received values are `MatterValue`: check `Kind` (`Null`, `Boolean`, `Number`, `String`, `List` or `Struct`), then read with `GetBoolean`, `GetInt64`, `GetUInt64`, `GetDouble`, `GetString`, `GetBytes`, `GetListLength`, `EnumerateList` or `TryGetField`. Structs in attribute values are keyed by field tag and structs in event data and command responses by field name, so `TryGetField(tag, name, out value)` takes both. `==` and `Equals` compare values by content; `GetHashCode` only hashes the kind, so a value is a poor dictionary key.
+Received values are `MatterValue`: check `Kind` (`Null`, `Boolean`, `Number`, `String`, `List` or `Struct`), then read with `GetBoolean`, `GetInt64`, `GetUInt64`, `GetDouble`, `GetString`, `GetBytes`, `GetList` or `TryGetField`. Structs in attribute values are keyed by field tag and structs in event data and command responses by field name, so `TryGetField(tag, name, out value)` takes both. `==` and `Equals` compare values by content; `GetHashCode` only hashes the kind, so a value is a poor dictionary key.
 
 Sent values implement `IMatterPayload`, which writes itself to an `IMatterValueWriter`. `MatterPayload.Empty` is the payload of a command without fields and `MatterPayload.Create` wraps a delegate. A payload writes exactly one value, names each struct field, closes every struct and list it opens with the matching end and nests at most 64 levels; a malformed payload throws `ArgumentException` before anything is sent:
 
@@ -82,7 +82,48 @@ await controller.InvokeAsync(nodeId, new CommandPath(endpoint, 8, 4), "moveToLev
 }));
 ```
 
-Command and field names are lower camel case, as matter.js spells them. `InvokeAsync` returns the command response, or a null `MatterValue` for a command without response. Attributes are written with `WriteAttributeAsync(nodeId, path, payload)`. matterjs-server keys the struct fields of a written attribute value by tag and those of a command payload by name, which is why `WriteFieldName` takes both. An entry of a fabric-scoped list, such as the access control list, leaves out its `FabricIndex` field (tag 254) or names the controller's own fabric; otherwise the server refuses the whole write.
+Command and field names are lower camel case, as matter.js spells them; the generated cluster types below carry them. `InvokeAsync` returns the command response, or a null `MatterValue` for a command without response. Attributes are written with `WriteAttributeAsync(nodeId, path, payload)`. matterjs-server keys the struct fields of a written attribute value by tag and those of a command payload by name, which is why `WriteFieldName` takes both. An entry of a fabric-scoped list, such as the access control list, leaves out its `FabricIndex` field (tag 254) or names the controller's own fabric; otherwise the server refuses the whole write.
+
+## Cluster Types
+
+`Namotion.Matter.Clusters` holds one static class per cluster of the Matter 1.6.1 data model, generated from the model of matter.js, the library matterjs-server runs. Each class has the cluster `Id`, the `Revision` it was generated from, a `[Flags]` `Feature` enum of the FeatureMap bits, `Attributes`, `Commands` and `Events` with the IDs, `CommandNames` with the wire names of the commands (the requests the server takes and the responses nodes send), and the cluster's enums, bitmaps, structs and payload classes:
+
+```csharp
+await controller.InvokeAsync(
+    nodeId,
+    new CommandPath(endpoint, LevelControl.Id, LevelControl.Commands.MoveToLevelWithOnOff),
+    LevelControl.CommandNames.MoveToLevelWithOnOff,
+    new LevelControl.MoveToLevelRequest { Level = 128, TransitionTime = 10, OptionsMask = 0, OptionsOverride = 0 });
+
+var deviceTypes = node.Attributes[new AttributePath(1, Descriptor.Id, Descriptor.Attributes.DeviceTypeList)]
+    .GetList(Descriptor.DeviceTypeStruct.Read);
+```
+
+- Structs have `Read(MatterValue)` and `Write(IMatterValueWriter)`. Command payloads (`...Request`) only write, command responses (such as `Groups.AddGroupResponse`, which shares command ID 0 with `Groups.AddGroup`) and event payloads (`...Event`) only read. A command or event without fields has no payload class; send `MatterPayload.Empty`.
+- A field that is always present is a `required` property. A field that is either optional or nullable is a `T?`: writing leaves an unset optional field out and writes null for a nullable mandatory one. A field that is both optional and nullable is an `Optional<T?>` (`Namotion.Matter.Values`), so that absent and null differ: `Optional<T>.Absent`, also the default, leaves the field out and a present null writes null, so `new ValveConfigurationAndControl.OpenRequest { OpenDuration = null }` opens the valve indefinitely while `OpenDuration = Optional<TimeSpan?>.Absent` takes the default duration. Write `Absent` rather than `default` where the target type is not spelled out: in `useDefault ? default : duration` with a `TimeSpan?` duration, `default` is a null `TimeSpan?` and becomes a present null. Reading gives `Absent` for a field the value leaves out; matterjs-server leaves an absent field out of its JSON and sends null only for a null value. The `FabricIndex` field of a fabric-scoped struct is optional, because the node fills it in.
+- Reading throws `FormatException` for a mandatory field that cannot be null and is missing or null, and for a number its type cannot hold (such as 300 for a `byte`, or a bitmap value above its `uint`). It throws `InvalidOperationException` for a scalar or list field whose value has another JSON kind, such as text where a number or list belongs. A value that is not a struct where a struct belongs reads as a struct without fields: it throws `FormatException` when the struct has a mandatory field that cannot be null, and otherwise reads with every field null or absent. A missing mandatory nullable field reads as null without throwing, as does a missing optional field. Reading keeps enum values the class does not name.
+- Values keep the specification's units (0.01 °C for `temperature`, 1/100 % for `percent100ths`). Integers map to the C# type of their size, octet strings to `byte[]`, lists to `IReadOnlyList<T>`, and the time points `epoch-s`, `epoch-us` (counted from the Matter epoch, 2000-01-01T00:00:00Z) and `posix-ms` (counted from the Unix epoch) to `DateTimeOffset`. A time the specification defines as local wall-clock time (the `localTimes` of `src/HomeBlaze/Namotion.Matter.Generator/overrides.json`) counts from 2000-01-01T00:00:00 of the node's clock and maps to a `DateTime` of kind `Unspecified` (`MatterValue.GetLocalEpochSeconds` and `GetLocalEpochMicroseconds`). Writing one takes the `DateTime` as it is, without time zone conversion, and throws `ArgumentException` for kind `Utc` or `Local`. Durations map to `TimeSpan`: `elapsed-s` and the integers whose specification text defines a count of whole seconds, such as `ValveConfigurationAndControl.OpenRequest.OpenDuration` and the `Offset` of Time Synchronization's `TimeZoneStruct` (the `types` of `overrides.json`, which also corrects a few declared types, such as `PushAvStreamTransport.TransportOptionsStruct.ExpiryTime`, a time-to-live the model types as `epoch-s`). Overridden attributes, such as `OccupancySensing.HoldTime`, have the overridden type only in the generator's model, for code generated from it; the cluster classes expose attribute IDs, whose summary names the Matter type and unit ("uint16 seconds"), and a raw attribute value reads with `TimeSpan.FromSeconds` and the getter of that integer type, or `GetElapsedSeconds` for a 32-bit count. `MatterTime` holds the conversions the generated types use. Writing a time or duration throws `ArgumentOutOfRangeException` for a value outside the wire type (a time before 2000-01-01, or before 1970-01-01 for `posix-ms`, an `epoch-s` after 2136, a duration outside the field's integer range) and `ArgumentException` for a fraction of the wire unit (a second, microsecond or millisecond), instead of rounding. Some `epoch-s` fields use 0 to mean "none" or "now", which reads as 2000-01-01T00:00:00Z, such as `ServiceArea.EstimatedEndTime`, Energy EVSE's `ChargingEnabledUntil` and `DischargingEnabledUntil`, `CommodityTariff.StartDate` and the `StartTime` of Media Playback's `StateChanged` event. Named enums are `int`-based; bitmaps are `[Flags]` enums of `uint`, or of `ulong` for a `map64`, where a member spanning several bits is a mask.
+- Clusters that derive from a base cluster (the `...Mode` clusters from Mode Base, RVC and Oven Operational State from Operational State, the ten `...ConcentrationMeasurement` clusters, the `...Monitoring` clusters) reuse the types of the base class, such as `ConcentrationMeasurement.MeasurementUnitEnum`. A derived cluster declares its own type where it changes it, such as `RvcOperationalState.ErrorStateEnum` and the structs that use it.
+- `Globals` holds the IDs of the global attributes (`FeatureMap`, `ClusterRevision`, `AttributeList`, `AcceptedCommandList`, `GeneratedCommandList`) and the global types clusters use. `DeviceTypes` holds the device type IDs.
+- C# names are matter.js's names with an upper case first letter (`IcdManagement`, `ErrorStateId`); a name starting with a digit gets an underscore (`_12Hr`).
+
+### Regenerating
+
+`Namotion.Matter.Generator` generates the types from `src/HomeBlaze/Namotion.Matter.Generator/DataModel/matterjs-model.json`, an export of matter.js's `@matter/model` package, and the output is checked in. Generating needs only .NET:
+
+```bash
+dotnet run --project src/HomeBlaze/Namotion.Matter.Generator -- src/HomeBlaze/Namotion.Matter/Clusters
+```
+
+The export comes from the matter.js version the integration tests run, which `src/HomeBlaze/Namotion.Matter.Testing/Integration/node/package.json` pins together with matterjs-server. To move to a new matterjs-server, update both packages there and refresh the export with Node:
+
+```bash
+npm install --save-exact --prefix src/HomeBlaze/Namotion.Matter.Testing/Integration/node matter-server@<version> @matter/main@<version it uses>
+node src/HomeBlaze/Namotion.Matter.Testing/Integration/node/export-model.mjs src/HomeBlaze/Namotion.Matter.Generator/DataModel/matterjs-model.json
+dotnet run --project src/HomeBlaze/Namotion.Matter.Generator -- src/HomeBlaze/Namotion.Matter/Clusters
+```
+
+Then update the version in `DataModel/NOTICE`, review the diff of the export and of the generated files, and run the unit and integration tests. [Namotion.Matter.Generator](../Namotion.Matter.Generator/README.md) describes the tests that guard the export and the generated files, why the types come from matter.js, and how to switch to another source.
 
 ## Commissioning
 

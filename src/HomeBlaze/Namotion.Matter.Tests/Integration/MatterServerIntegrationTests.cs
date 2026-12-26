@@ -1,4 +1,5 @@
 using Namotion.Interceptor.Testing;
+using Namotion.Matter.Clusters;
 using Namotion.Matter.Events;
 using Namotion.Matter.Server;
 using Namotion.Matter.Server.Protocol;
@@ -59,14 +60,10 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
         Assert.Equal(fixture.LightPasscode, payload.SetupPinCode);
         Assert.Equal((byte)(fixture.LightDiscriminator >> 8), payload.ShortDiscriminator);
         Assert.Equal("Namotion", node.Attributes[new AttributePath(0, 40, 1)].GetString());
-        var deviceTypes = node.Attributes[new AttributePath(1, 29, 0)];
-        var hasOnOffLight = false;
-        foreach (var deviceType in deviceTypes.EnumerateList())
-        {
-            hasOnOffLight |= deviceType.TryGetField(0, "deviceType", out var id) && id.GetUInt64() == 0x0100;
-        }
-
-        Assert.True(hasOnOffLight, $"Device types: {deviceTypes}");
+        var deviceTypes = node.Attributes[new AttributePath(1, Descriptor.Id, Descriptor.Attributes.DeviceTypeList)];
+        Assert.True(
+            deviceTypes.GetList(Descriptor.DeviceTypeStruct.Read).Any(deviceType => deviceType.DeviceType == DeviceTypes.OnOffLight),
+            $"Device types: {deviceTypes}");
 
         // Act: an unknown command name
         var unknownCommand = await Assert.ThrowsAsync<MatterException>(() => controller.InvokeAsync(node.NodeId, new CommandPath(1, 6, 2), "noSuchCommand"));
@@ -84,6 +81,17 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
         // Assert
         await WaitForAttributeAsync(controller, node.NodeId, LightOnOff, value => value.GetBoolean() != wasOn);
 
+        // Act & Assert: generated payloads, switching off and on in the order that changes the state each time
+        foreach (var turnOn in wasOn ? [true, false] : (bool[])[false, true])
+        {
+            await (turnOn
+                ? controller.InvokeAsync(node.NodeId, new CommandPath(1, OnOff.Id, OnOff.Commands.OnWithTimedOff), OnOff.CommandNames.OnWithTimedOff,
+                    new OnOff.OnWithTimedOffRequest { OnOffControl = 0, OnTime = 600, OffWaitTime = 0 })
+                : controller.InvokeAsync(node.NodeId, new CommandPath(1, OnOff.Id, OnOff.Commands.OffWithEffect), OnOff.CommandNames.OffWithEffect,
+                    new OnOff.OffWithEffectRequest { EffectIdentifier = OnOff.EffectIdentifierEnum.DelayedAllOff, EffectVariant = 1 }));
+            await WaitForAttributeAsync(controller, node.NodeId, LightOnOff, value => value.GetBoolean() == turnOn);
+        }
+
         // Act: write a writable attribute
         var writeError = await Record.ExceptionAsync(() =>
             controller.WriteAttributeAsync(node.NodeId, LightOnTime, MatterPayload.Create(writer => writer.WriteUInt64(10))));
@@ -91,110 +99,41 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
         // Assert
         Assert.Null(writeError);
 
-        // Act: write a struct attribute, whose fields are keyed by tag: the access control list with one more entry
+        // Act: write a struct attribute, whose fields are keyed by tag: the access control list with one more entry. The
+        // entries read back carry the controller's own fabric index; the added one leaves it to the server.
         var accessControlList = node.Attributes.TryGetValue(AccessControlList, out var currentList)
             ? currentList
             : await WaitForAttributeAsync(controller, node.NodeId, AccessControlList, _ => true);
+        var entries = accessControlList.GetList(AccessControl.AccessControlEntryStruct.Read);
+        var addedEntry = new AccessControl.AccessControlEntryStruct
+        {
+            Privilege = AccessControl.AccessControlEntryPrivilegeEnum.View,
+            AuthMode = AccessControl.AccessControlEntryAuthModeEnum.Case,
+            Subjects = [AddedSubject],
+            Targets = null
+        };
         await controller.WriteAttributeAsync(node.NodeId, AccessControlList, MatterPayload.Create(writer =>
         {
             writer.WriteStartList();
-            foreach (var entry in accessControlList.EnumerateList())
+            foreach (var entry in entries.Append(addedEntry))
             {
-                WriteAccessControlEntry(writer, entry);
+                entry.Write(writer);
             }
 
-            WriteAccessControlEntry(writer, privilege: 1, authMode: 2, subject: AddedSubject);
             writer.WriteEndList();
         }));
 
         // Assert
         var updatedList = await WaitForAttributeAsync(controller, node.NodeId, AccessControlList,
-            value => value.GetListLength() == accessControlList.GetListLength() + 1);
-        Assert.True(HasViewEntryForAddedSubject(updatedList), $"Access control list: {updatedList}");
+            value => value.GetList(AccessControl.AccessControlEntryStruct.Read).Count == entries.Count + 1);
+        Assert.Contains(updatedList.GetList(AccessControl.AccessControlEntryStruct.Read), entry =>
+            entry is { Privilege: AccessControl.AccessControlEntryPrivilegeEnum.View, Subjects: [AddedSubject], FabricIndex: not null });
 
         // Act: remove
         await controller.RemoveNodeAsync(node.NodeId);
 
         // Assert
         await WaitForEventAsync(controller, controllerEvent => controllerEvent is MatterNodeRemovedEvent removed && removed.NodeId == node.NodeId);
-    }
-
-    private static bool HasViewEntryForAddedSubject(MatterValue accessControlList)
-    {
-        foreach (var entry in accessControlList.EnumerateList())
-        {
-            if (entry.TryGetField(1, "privilege", out var privilege) && privilege.GetUInt64() == 1 &&
-                entry.TryGetField(3, "subjects", out var subjects) && IsOnlyAddedSubject(subjects))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool IsOnlyAddedSubject(MatterValue subjects)
-    {
-        var count = 0;
-        var hasAddedSubject = false;
-        foreach (var subject in subjects.EnumerateList())
-        {
-            count++;
-            hasAddedSubject |= subject.GetUInt64() == AddedSubject;
-        }
-
-        return count == 1 && hasAddedSubject;
-    }
-
-    /// <summary>Writes an access control entry the device reported, keyed by tag; the fabric index is left to the server.</summary>
-    private static void WriteAccessControlEntry(IMatterValueWriter writer, MatterValue entry)
-    {
-        Assert.True(entry.TryGetField(1, "privilege", out var privilege));
-        Assert.True(entry.TryGetField(2, "authMode", out var authMode));
-        Assert.True(entry.TryGetField(3, "subjects", out var subjects));
-        Assert.True(entry.TryGetField(4, "targets", out var targets));
-        Assert.True(targets.IsNull, $"Only entries without targets are copied: {entry}");
-
-        writer.WriteStartStruct();
-        writer.WriteFieldName(1, "privilege");
-        writer.WriteUInt64(privilege.GetUInt64());
-        writer.WriteFieldName(2, "authMode");
-        writer.WriteUInt64(authMode.GetUInt64());
-        writer.WriteFieldName(3, "subjects");
-        if (subjects.IsNull)
-        {
-            writer.WriteNull();
-        }
-        else
-        {
-            writer.WriteStartList();
-            foreach (var subject in subjects.EnumerateList())
-            {
-                writer.WriteUInt64(subject.GetUInt64());
-            }
-
-            writer.WriteEndList();
-        }
-
-        writer.WriteFieldName(4, "targets");
-        writer.WriteNull();
-        writer.WriteEndStruct();
-    }
-
-    private static void WriteAccessControlEntry(IMatterValueWriter writer, ulong privilege, ulong authMode, ulong subject)
-    {
-        writer.WriteStartStruct();
-        writer.WriteFieldName(1, "privilege");
-        writer.WriteUInt64(privilege);
-        writer.WriteFieldName(2, "authMode");
-        writer.WriteUInt64(authMode);
-        writer.WriteFieldName(3, "subjects");
-        writer.WriteStartList();
-        writer.WriteUInt64(subject);
-        writer.WriteEndList();
-        writer.WriteFieldName(4, "targets");
-        writer.WriteNull();
-        writer.WriteEndStruct();
     }
 
     /// <summary>Waits for a value of the attribute, from an attribute change or from a node update that carries it.</summary>

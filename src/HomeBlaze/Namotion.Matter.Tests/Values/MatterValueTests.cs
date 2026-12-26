@@ -1,12 +1,11 @@
-using System.Text.Json;
+using System.Globalization;
 using Namotion.Matter.Values;
+using static Namotion.Matter.Tests.MatterJson;
 
 namespace Namotion.Matter.Tests.Values;
 
 public class MatterValueTests
 {
-    private static MatterValue Parse(string json) => new(JsonDocument.Parse(json).RootElement.Clone());
-
     [Theory]
     [InlineData("null", MatterValueKind.Null)]
     [InlineData("true", MatterValueKind.Boolean)]
@@ -97,24 +96,6 @@ public class MatterValueTests
     }
 
     [Fact]
-    public void WhenEnumeratingList_ThenItemsAreReturnedInOrder()
-    {
-        // Arrange
-        var value = Parse("[31,40,29]");
-
-        // Act
-        var items = new List<long>();
-        foreach (var item in value.EnumerateList())
-        {
-            items.Add(item.GetInt64());
-        }
-
-        // Assert
-        Assert.Equal([31, 40, 29], items);
-        Assert.Equal(3, value.GetListLength());
-    }
-
-    [Fact]
     public void WhenOctetStringIsBase64_ThenBytesAreDecoded()
     {
         // Act
@@ -172,5 +153,107 @@ public class MatterValueTests
         // Act & Assert
         Assert.Equal(default, Parse("null"));
         Assert.NotEqual(default, Parse("0"));
+    }
+
+    [Fact]
+    public void WhenReadingSizedIntegers_ThenValuesAreConverted()
+    {
+        // Act
+        var value = Parse("200");
+
+        // Assert
+        Assert.Equal((byte)200, value.GetByte());
+        Assert.Equal((ushort)200, value.GetUInt16());
+        Assert.Equal(200u, value.GetUInt32());
+        Assert.Equal((short)200, value.GetInt16());
+        Assert.Equal(200, value.GetInt32());
+        Assert.Equal(200f, value.GetSingle());
+    }
+
+    [Fact]
+    public void WhenNumberDoesNotFitSizedInteger_ThenGetterThrowsFormatException()
+    {
+        // Act & Assert
+        Assert.Throws<FormatException>(() => Parse("300").GetByte());
+        Assert.Throws<FormatException>(() => Parse("200").GetSByte());
+    }
+
+    [Theory]
+    [InlineData("0", "2000-01-01T00:00:00Z")]
+    [InlineData("849182400", "2026-11-28T12:00:00Z")]
+    [InlineData("-946684800", "1970-01-01T00:00:00Z")]
+    public void WhenReadingEpochSeconds_ThenTheyCountFromTheMatterEpoch(string json, string expected)
+    {
+        // Act
+        var time = Parse(json).GetEpochSeconds();
+
+        // Assert
+        Assert.Equal(DateTimeOffset.Parse(expected, CultureInfo.InvariantCulture), time);
+    }
+
+    [Theory]
+    [InlineData("0", "2000-01-01T00:00:00Z")]
+    [InlineData("849182400000001", "2026-11-28T12:00:00.000001Z")]
+    public void WhenReadingEpochMicroseconds_ThenTheyCountFromTheMatterEpoch(string json, string expected)
+    {
+        // Act
+        var time = Parse(json).GetEpochMicroseconds();
+
+        // Assert
+        Assert.Equal(DateTimeOffset.Parse(expected, CultureInfo.InvariantCulture), time);
+    }
+
+    [Fact]
+    public void WhenReadingPosixMilliseconds_ThenTheyCountFromTheUnixEpoch()
+    {
+        // Act
+        var time = Parse("1795867200001").GetPosixMilliseconds();
+
+        // Assert
+        Assert.Equal(new DateTimeOffset(2026, 11, 28, 12, 0, 0, 1, TimeSpan.Zero), time);
+    }
+
+    [Fact]
+    public void WhenReadingElapsedSeconds_ThenDurationIsReturned()
+    {
+        // Act
+        var duration = Parse("3600").GetElapsedSeconds();
+
+        // Assert
+        Assert.Equal(TimeSpan.FromHours(1), duration);
+        Assert.Throws<FormatException>(() => Parse("-1").GetElapsedSeconds());
+    }
+
+    [Fact]
+    public void WhenReadingLocalEpochTime_ThenWallClockTimeOfUnspecifiedKindIsReturned()
+    {
+        // Act
+        var seconds = Parse("849182400").GetLocalEpochSeconds();
+        var microseconds = Parse("849182400000001").GetLocalEpochMicroseconds();
+
+        // Assert
+        Assert.Equal((new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Unspecified), DateTimeKind.Unspecified), (seconds, seconds.Kind));
+        Assert.Equal((new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Unspecified).AddTicks(10), DateTimeKind.Unspecified), (microseconds, microseconds.Kind));
+    }
+
+    [Fact]
+    public void WhenTimeIsOutsideDateTimeOffset_ThenGetterThrowsFormatException()
+    {
+        // Act & Assert
+        Assert.Throws<FormatException>(() => Parse("9223372036854775807").GetEpochSeconds());
+        Assert.Throws<FormatException>(() => Parse("9223372036854775807").GetEpochMicroseconds());
+        Assert.Throws<FormatException>(() => Parse("9223372036854775807").GetPosixMilliseconds());
+    }
+
+    [Fact]
+    public void WhenReadingList_ThenEachItemIsRead()
+    {
+        // Act
+        var items = Parse("[1,2,3]").GetList(static item => item.GetByte());
+        var empty = Parse("[]").GetList(static item => item.GetByte());
+
+        // Assert
+        Assert.Equal([(byte)1, 2, 3], items);
+        Assert.Empty(empty);
     }
 }
