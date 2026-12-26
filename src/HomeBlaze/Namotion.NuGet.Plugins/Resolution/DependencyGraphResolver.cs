@@ -8,7 +8,7 @@ namespace Namotion.NuGet.Plugins.Resolution;
 /// <summary>
 /// Resolves the full transitive dependency tree for a package.
 /// </summary>
-public class DependencyGraphResolver
+internal class DependencyGraphResolver
 {
     private readonly IDependencyInfoProvider _provider;
     private readonly ILogger _logger;
