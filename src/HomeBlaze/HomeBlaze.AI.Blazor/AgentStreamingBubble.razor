@@ -6,13 +6,13 @@
 @* Laid out like the final reply, with the progress overlaid on the bottom padding, so the reply replaces it
    without a jump. *@
 <div class="py-2 my-2 relative" style="max-width: min(100%, 56rem);" data-testid="agent-streaming">
-    <AgentMarkdown>
+    <CompactMarkdown Class="mud-typography-body1">
         @foreach (var segmentHtml in _stableSegments)
         {
             @segmentHtml
         }
         @_tailHtml
-    </AgentMarkdown>
+    </CompactMarkdown>
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" Rounded="true" Size="Size.Small" Style="position: absolute; left: 0; right: 0; bottom: 0;" />
 </div>
 

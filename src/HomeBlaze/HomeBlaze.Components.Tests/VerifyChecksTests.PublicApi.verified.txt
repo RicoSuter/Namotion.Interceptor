@@ -1855,6 +1855,8 @@ namespace HomeBlaze.Components.Inputs
     {
         public ExpressionField() { }
         [Microsoft.AspNetCore.Components.Parameter]
+        public string? ErrorText { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
         public System.Collections.Immutable.ImmutableArray<string> Fields { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]
         public System.Func<string, System.Collections.Immutable.ImmutableArray<string>>? Hints { get; set; }
@@ -1997,6 +1999,18 @@ namespace HomeBlaze.Components.Inputs
         public string? SelectedPath { get; set; }
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
         protected override void OnInitialized() { }
+    }
+}
+namespace HomeBlaze.Components.Markdown
+{
+    public class CompactMarkdown : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public CompactMarkdown() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment? ChildContent { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Class { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
     }
 }
 namespace HomeBlaze.Components.Metadata

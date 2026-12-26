@@ -108,6 +108,44 @@ public class SubjectPathResolverPathsVersionTests : SubjectPathResolverTestBase
     }
 
     [Fact]
+    public void WhenTheNextParentOfAnAncestorThatAPathFollowsMoves_ThenPathsVersionChangesAndThePathFollowsIt()
+    {
+        // Arrange
+        var (cycleEntry, sharedInCycle, _, root) = CreateCycleMovedUnderAnotherParent();
+        Assert.Equal("/Children[B]/Child", Resolver.GetPath(cycleEntry, PathStyle.Canonical));
+        var before = Resolver.PathsVersion;
+
+        // Act
+        root.Children = new Dictionary<string, TestContainer> { ["C"] = sharedInCycle };
+
+        // Assert
+        Assert.NotEqual(before, Resolver.PathsVersion);
+        Assert.Equal("/Children[C]/Child", Resolver.GetPath(cycleEntry, PathStyle.Canonical));
+    }
+
+    [Fact]
+    public void WhenAnAncestorInACycleGainsAParentFromTheRoot_ThenPathsVersionChangesAndTheSubjectGetsAPath()
+    {
+        // Arrange: the leaf is below two subjects that hold each other only.
+        var first = new TestContainer(Context) { Name = "First" };
+        var second = new TestContainer(Context) { Name = "Second", Child = first };
+        var leaf = new TestContainer(Context) { Name = "Leaf" };
+        first.Child = second;
+        first.Children = new Dictionary<string, TestContainer> { ["Leaf"] = leaf };
+        var root = new TestContainer(Context) { Name = "Root" };
+        RootManager.Root = root;
+        Assert.Null(Resolver.GetPath(leaf, PathStyle.Canonical));
+        var before = Resolver.PathsVersion;
+
+        // Act
+        root.Children = new Dictionary<string, TestContainer> { ["Second"] = second };
+
+        // Assert
+        Assert.NotEqual(before, Resolver.PathsVersion);
+        Assert.Equal("/Children[Second]/Child/Children[Leaf]", Resolver.GetPath(leaf, PathStyle.Canonical));
+    }
+
+    [Fact]
     public void WhenAPropertyIsAddedToASubjectAtRunTime_ThenPathsVersionChanges()
     {
         // Arrange

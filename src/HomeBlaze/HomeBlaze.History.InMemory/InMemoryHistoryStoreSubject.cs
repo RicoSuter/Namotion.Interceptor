@@ -157,6 +157,9 @@ public partial class InMemoryHistoryStoreSubject :
         _engine?.CoverageRanges ?? ImmutableArray<HistoryCoverage>.Empty;
 
     /// <inheritdoc />
+    public bool IsRecording => ExecuteTask is { } run ? !run.IsCompleted : IsEnabled;
+
+    /// <inheritdoc />
     public IReadOnlySet<string> SupportedAggregations => InMemoryHistoryStore.AllAggregations;
 
     /// <inheritdoc />

@@ -339,21 +339,12 @@ public class ChangeMergerTests
                 property, ChangeOrigin.Local, DateTimeOffset.UtcNow, null, 0, index, revision);
         }
 
-        // Warm up: the JIT, the property index capacity, the pooled buffer and the sticky written-out
-        // mark are all one-time costs that would otherwise land inside the measurement.
-        for (var warmup = 0; warmup < AllocationWarmupRounds; warmup++)
-        {
-            merger.Merge(changes, ChangeDeliveryRule.SourceValuesMayBeStale);
-            merger.Reset();
-        }
-
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var merged = merger.Merge(changes, ChangeDeliveryRule.SourceValuesMayBeStale);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var (allocated, survivorCount) = MeasureMergeAllocations(
+            merger, changes, ChangeDeliveryRule.SourceValuesMayBeStale);
 
         // Assert
-        Assert.Equal(changes.Length, merged.Length);
+        Assert.Equal(changes.Length, survivorCount);
         Assert.Equal(0, allocated);
     }
 
@@ -574,28 +565,46 @@ public class ChangeMergerTests
         using var merger = new ChangeMerger();
         var changes = CreateWideBatch(changeCount: 4096, distinctProperties: 8);
 
-        for (var warmup = 0; warmup < AllocationWarmupRounds; warmup++)
-        {
-            merger.Merge(changes);
-            merger.Reset();
-        }
-
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        merger.Merge(changes);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
-        merger.Reset();
+        var (allocated, survivorCount) = MeasureMergeAllocations(merger, changes, deliveryRule: null);
 
         // Assert
+        Assert.Equal(8, survivorCount);
         Assert.Equal(0, allocated);
     }
 
-    // Deep enough that the measured call runs fully promoted code. Tier-0 has runtime work billed to
-    // the calling thread, and a five round warmup left the single measured call still in tier-0, which
-    // is what made these tests report a few thousand stray bytes under CI load. The count is kept
-    // congruent to the old one modulo the buffer's four batch trim cycle, so the measured call still
-    // lands off a re-rent exactly as it did at five rounds.
+    // One-time costs (the property index capacity, the pooled buffer, the sticky written-out mark) land
+    // in the warmup. A batch that leaves the buffer oversized returns it on every fourth reset and rents
+    // it again on the next merge, which allocates when the pool was trimmed. The warmup count is one above
+    // a multiple of four and three rounds follow it, so no measured merge is the one after a trim.
     private const int AllocationWarmupRounds = 101;
+    private const int AllocationMeasuredRounds = 3;
+
+    // A background GC started by a parallel test discards the unused rest of this thread's allocation
+    // context (up to 8 KB) without taking it off the thread's counter, so a round can report bytes nobody
+    // allocated. The rounds allocate nothing that would refill the context, so this happens in one round
+    // at most, while an allocation of the merge shows in every round.
+    private static (long Allocated, int SurvivorCount) MeasureMergeAllocations(
+        ChangeMerger merger, SubjectPropertyChange[] changes, ChangeDeliveryRule? deliveryRule)
+    {
+        for (var warmup = 0; warmup < AllocationWarmupRounds; warmup++)
+        {
+            merger.Merge(changes, deliveryRule);
+            merger.Reset();
+        }
+
+        var allocated = long.MaxValue;
+        var survivorCount = 0;
+        for (var round = 0; round < AllocationMeasuredRounds && allocated > 0; round++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            survivorCount = merger.Merge(changes, deliveryRule).Length;
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            merger.Reset();
+        }
+
+        return (allocated, survivorCount);
+    }
 
     private const int PropertyIndexMaximum = 1024;
 
