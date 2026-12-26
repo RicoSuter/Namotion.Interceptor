@@ -30,11 +30,31 @@ internal static class MatterThreadText
         => state is ThreadBorderRouterState.Leader or ThreadBorderRouterState.Router or ThreadBorderRouterState.Child;
 
     /// <summary>Gets the state in plain words; without a state, a problem means that the border router cannot be used.</summary>
-    internal static string GetState(ThreadBorderRouterState? state, string? networkName, string? problem) => state switch
+    internal static string GetState(ThreadBorderRouterState? state, string? networkName, string? problem)
+        => IsConnected(state) ? "connected" : GetThreadState(state, networkName) ?? GetBorderRouterState(true, state, problem);
+
+    /// <summary>Gets whether the border router answers, in plain words; it is checked only while the Matter server is connected.</summary>
+    public static string GetBorderRouterState(MatterController controller)
+        => GetBorderRouterState(controller.IsConnected, controller.ThreadState, controller.ThreadProblem);
+
+    internal static string GetBorderRouterState(bool isMatterServerConnected, ThreadBorderRouterState? state, string? problem) => state switch
     {
-        _ when IsConnected(state) => "connected",
+        _ when !isMatterServerConnected => "unknown",
+        not null => "connected",
+        _ => problem is null ? "checking" : "not available"
+    };
+
+    /// <summary>Gets the state of the border router's Thread network in plain words, or null while it is not known.</summary>
+    public static string? GetThreadState(MatterController controller)
+        => controller.IsConnected ? GetThreadState(controller.ThreadState, controller.ThreadNetworkName) : null;
+
+    internal static string? GetThreadState(ThreadBorderRouterState? state, string? networkName) => state switch
+    {
+        ThreadBorderRouterState.Leader => "on (leader)",
+        ThreadBorderRouterState.Router => "on (router)",
+        ThreadBorderRouterState.Child => "on (child)",
         ThreadBorderRouterState.Detached => "connecting",
         ThreadBorderRouterState.Disabled => networkName is null ? "no network" : "off",
-        _ => problem is null ? "checking" : "not available"
+        _ => null
     };
 }
