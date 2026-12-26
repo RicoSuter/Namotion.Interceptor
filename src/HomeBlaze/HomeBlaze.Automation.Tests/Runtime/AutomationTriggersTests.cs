@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Automation.Tests.Testing;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -23,8 +24,8 @@ public class AutomationTriggersTests
         var triggers = new AutomationTriggers(
             queue,
             () => registry.StructureVersion,
-            new PropertyTriggerEngine(graph.Resolver, time, NullLogger.Instance, () => "Storm", _ => { }, routes),
-            new EventTriggerEngine(graph.Resolver, queue, NullLogger.Instance, () => "Storm", routes));
+            new PropertyTriggerEngine(graph.Resolver, FixedPermissions.Unrestricted, time, NullLogger.Instance, () => "Storm", _ => { }, routes),
+            new EventTriggerEngine(graph.Resolver, FixedPermissions.Unrestricted, queue, NullLogger.Instance, () => "Storm", routes));
         var rule = Compile("retract", On("Retract", When("/Weather/Gust > 8"), Invoke("/Blinds/Close")));
         rule.IsActivated = true;
         triggers.Activate([rule], [rule]);

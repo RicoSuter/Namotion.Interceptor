@@ -61,7 +61,7 @@
                         }
                         else
                         {
-                            <SubjectPathField Label="Property" Value="@row.Path" ErrorText="@pathError"
+                            <SubjectPathField Label="Property" Value="@row.Path" ErrorText="@pathError" CanSelectProperty="@CanSelectProperty"
                                               ValueChanged="@(value => SetRowAsync(key, row with { Path = value ?? string.Empty }))" />
                         }
                     </div>
@@ -170,6 +170,9 @@
 
     /// <summary>The variables the host declares for its expressions; default stands for <c>value</c> and <c>subject</c>.</summary>
     [Parameter] public ImmutableArray<string> Variables { get; set; }
+
+    /// <summary>Decides whether the property picker of a row lets the user select a property, every property when null.</summary>
+    [Parameter] public Func<RegisteredSubjectProperty, bool>? CanSelectProperty { get; set; }
 
     /// <summary>The <c>data-testid</c> of the field, and the prefix of the test ids of its parts.</summary>
     [Parameter] public string TestId { get; set; } = "expression-field";

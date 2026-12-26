@@ -226,6 +226,7 @@ Only a full administrator creates an HTTP subject, changes its sources and entri
 
 - **A source and the Fetch button read any address that the server can reach**, also `localhost`, the internal network and cloud metadata endpoints such as `169.254.169.254`, which browsers on your network may not reach. Fetch shows the whole answer to the full administrator, and everyone whose roles allow it reads the values of the entries. Give administration, and access to the configuration files on the server, only to people who may see what the server sees.
 - **A URL, and a token in it, is stored and shown as plain text** in the configuration file, in the editor and wherever the configuration of the subject is shown. A URL is no secret, so everyone whose roles may read the configuration of the subject can read it, as with the built-in role [`reader`](authorization.md#built-in-roles): people, agents, `/mcp` clients and, when `anonymous` has such a role, visitors who are not signed in. Use a URL with a token only when all of them may see it.
+- **Expressions, also those of the items of a dictionary, and bindings** read and write with the limits of a virtual subject, whatever the roles of the viewers of the subject, see [Paths](virtual-subjects.md#paths) and [Errors](virtual-subjects.md#errors).
 - **URLs never appear in messages and logs.** They name the source instead, so that a token in a URL does not leak through the status or the log.
 
 ## Limitations

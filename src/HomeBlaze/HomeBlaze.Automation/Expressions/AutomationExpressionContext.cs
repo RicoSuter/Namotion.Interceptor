@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
+using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor.Expressions;
 
 namespace HomeBlaze.Automation.Expressions;
@@ -13,13 +14,16 @@ internal readonly struct AutomationExpressionContext(AutomationEvaluation evalua
 {
     public ExpressionValue ResolvePath(string path)
     {
-        if (evaluation.Resolver.ResolveProperty(path, evaluation.Rule) is not { } property || !evaluation.Permissions.CanRead(property))
+        if (evaluation.Resolver.ResolveProperty(path, evaluation.Rule, evaluation.Permissions) is not { } property)
         {
             evaluation.AddMissingPath(path);
             return ExpressionValue.Missing;
         }
 
-        var value = evaluation.Values is { } values ? values.GetValue(property) : property.GetValue();
+        // Through the permissions, so that an order of a container names only the children they read.
+        var value = evaluation.Values is { } values
+            ? ChildOrdering.FilterOrder(property, values.GetValue(property), evaluation.Permissions)
+            : evaluation.Permissions.GetValue(property);
         if (value is null)
         {
             evaluation.AddMissingPath(path);
@@ -61,7 +65,7 @@ internal readonly struct AutomationExpressionContext(AutomationEvaluation evalua
 
         return memberPath is null
             ? EventPayloadReader.Read(captured.Payload)
-            : EventPayloadReader.Read(captured.Payload, memberPath, evaluation.Resolver);
+            : EventPayloadReader.Read(captured.Payload, memberPath, evaluation.Resolver, evaluation.Permissions);
     }
 
     private ExpressionValue ResolveSource(string? memberPath)
@@ -73,6 +77,6 @@ internal readonly struct AutomationExpressionContext(AutomationEvaluation evalua
 
         return memberPath is null
             ? ExpressionValue.FromValue(captured.Source)
-            : evaluation.Resolver.ReadFrom(memberPath, captured.Source);
+            : evaluation.Resolver.ReadFrom(memberPath, captured.Source, evaluation.Permissions);
     }
 }

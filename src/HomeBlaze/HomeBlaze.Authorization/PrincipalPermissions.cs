@@ -9,7 +9,7 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// What a principal may see and do, decided with the policy of its roles, kind and administrator setting from one
-/// authorization snapshot: people, visitors, agents and the <c>/mcp</c> client. Only a
+/// authorization snapshot: people, visitors, agents, the <c>/mcp</c> client and automations. Only a
 /// <see cref="PrincipalKind.Person"/> is a full administrator; the system rules reserve administration for administrators
 /// and refuse agents to non-human principals and visitors. Its answers never change; the answers about
 /// subjects and members it remembers follow <see cref="AuthorizationService.GraphVersion"/>. Thread-safe.
@@ -54,6 +54,19 @@ public sealed class PrincipalPermissions : IUserPermissions
         ArgumentNullException.ThrowIfNull(authorizationService);
 
         return authorizationService.GetPrincipal(roles, kind, isAdministrator).GetPermissions(authorizationService);
+    }
+
+    /// <summary>
+    /// Gets the permissions to read what trusted configuration names, such as the conditions of automations: read and
+    /// history on every member, opt-in members included, that the system rules of <see cref="PrincipalKind.NonHuman"/> do
+    /// not deny, whatever any role allows, from the current snapshot; never a write, a call or administration. No role
+    /// name gives them, and every caller gets the same instance until the roles or the authorization change.
+    /// </summary>
+    public static PrincipalPermissions CreateUnattendedReader(AuthorizationService authorizationService)
+    {
+        ArgumentNullException.ThrowIfNull(authorizationService);
+
+        return authorizationService.GetSnapshot().Principals.GetUnattendedReader().GetPermissions(authorizationService);
     }
 
     /// <inheritdoc />

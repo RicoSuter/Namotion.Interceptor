@@ -1,4 +1,3 @@
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Services;
 using Microsoft.Extensions.Logging;
@@ -127,9 +126,9 @@ internal sealed class RuleRunner(ActionExecutor executor, SubjectPathResolver re
         host.ChangeState(change.TargetState) is { } error ? ActionResult.Failure(error) : ActionResult.Success(ActionExecutor.DescribeChangeState(change));
 
     private ActionScope CreateScope(RunRequest request, IRuleRunHost host) =>
-        new(host.Automation, request.Rule.Rule, CreateEvaluation(request), request.Rule.AllowsEvent);
+        new(request.Rule.Rule, CreateEvaluation(request), request.Rule.AllowsEvent, host.Roles);
 
     // A new evaluation for Only if and per action, so that each reads now when it is evaluated.
     private AutomationEvaluation CreateEvaluation(RunRequest request) =>
-        new(resolver, request.Rule.Rule, timeProvider.GetUtcNow(), timeProvider.LocalTimeZone, FixedPermissions.Unrestricted, request.Event);
+        new(resolver, request.Rule.Rule, timeProvider.GetUtcNow(), timeProvider.LocalTimeZone, executor.ReadPermissions, request.Event);
 }

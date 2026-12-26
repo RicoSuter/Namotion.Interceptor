@@ -1,9 +1,12 @@
+using HomeBlaze.Authorization;
 using HomeBlaze.Services;
 using HomeBlaze.Virtual.Blazor.Editing;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Validation;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Tracking;
 
 namespace HomeBlaze.Virtual.Blazor.Tests.Editing;
 
@@ -14,7 +17,7 @@ public class HttpSubjectDraftTests
 
     public HttpSubjectDraftTests()
     {
-        _subject = new HttpSubject(_resolver, NullLogger<HttpSubject>.Instance);
+        _subject = new HttpSubject(_resolver, new AuthorizationService(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry(), () => null), NullLogger<HttpSubject>.Instance);
     }
 
     private static VirtualProperty Json(string query, string source, VirtualAggregate? aggregate = null) =>

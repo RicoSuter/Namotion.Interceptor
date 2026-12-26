@@ -3,6 +3,7 @@ using HomeBlaze.Components.Inputs;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Virtual.Blazor.Tests;
@@ -11,10 +12,12 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
 {
     private readonly EditorTestContext _context = new();
     private readonly VirtualSubject _subject;
+    private readonly TestMeter _meter;
 
     public VirtualSubjectEditComponentTests()
     {
-        _subject = new VirtualSubject(_context.Resolver, NullLogger<VirtualSubject>.Instance);
+        _meter = _context.Meter;
+        _subject = new VirtualSubject(_context.Resolver, _context.Authorization, NullLogger<VirtualSubject>.Instance);
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -228,7 +231,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenABindingIsSelected_ThenItsPathPickerOffersTheTargetsABindingCanWrite()
+    public async Task WhenABindingIsSelected_ThenItsPathPickerOffersOnlyTheTargetsABindingCanWriteAndTheReaderCanRead()
     {
         // Arrange
         _subject.Properties = new Dictionary<string, VirtualProperty>
@@ -242,7 +245,41 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         await editor.SelectEntryAsync("Target");
 
         // Assert
-        Assert.Equal<Func<RegisteredSubjectProperty, bool>?>(VirtualExpression.CanBind, editor.FindComponent<SubjectPathField>().Instance.CanSelectProperty);
+        var canSelect = editor.FindComponent<SubjectPathField>().Instance.CanSelectProperty!;
+        var power = _meter.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestMeter.Power))!;
+        var host = _meter.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestMeter.Host))!;
+        _meter.Agent = new TestAgent();
+        var note = _meter.Agent.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestAgent.Note))!;
+        Assert.True(canSelect(power));
+        Assert.False(VirtualExpression.CanBind(host));
+        Assert.False(canSelect(host));
+        Assert.True(VirtualExpression.CanBind(note));
+        Assert.False(canSelect(note));
+    }
+
+    [Fact]
+    public async Task WhenAnExpressionIsSelected_ThenItsPathPickerOffersOnlyTheValuePropertiesTheReaderCanRead()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Value"] = new() { Expression = "/Power", DataType = VirtualDataType.Number }
+        };
+        var editor = Render();
+
+        // Act
+        await editor.ShowTabAsync("properties");
+        await editor.SelectEntryAsync("Value");
+
+        // Assert
+        var canSelect = editor.FindComponent<ExpressionField>().Instance.CanSelectProperty!;
+        var registered = _meter.TryGetRegisteredSubject()!;
+        var power = registered.TryGetProperty(nameof(TestMeter.Power))!;
+        var restart = registered.TryGetProperty(nameof(TestMeter.Restart))!;
+        var attribute = power.AddAttribute("Unit", typeof(string), _ => "W", null);
+        Assert.True(canSelect(power));
+        Assert.False(canSelect(restart));
+        Assert.False(canSelect(attribute));
     }
 
     [Fact]

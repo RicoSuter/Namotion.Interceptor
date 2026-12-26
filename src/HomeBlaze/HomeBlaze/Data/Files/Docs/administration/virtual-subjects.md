@@ -85,6 +85,7 @@ Expressions use the syntax of [page expressions](pages.md#live-expressions) with
 
 - **A bare word after a comparison operator is text**, as in page expressions, so compare with a property of the same subject as `./Limit`. Put spaces around `/` when dividing, as in `Power / Limit`.
 - **Some values cannot be read**: a secret, a property excluded from expressions, and a value whose type holds a secret member, such as a record with a secret property. They are no value.
+- **Roles do not limit the reads.** Virtual subjects read every value whatever the roles of their viewers, the roles and the display names of users included, but never what the [system rules](authorization.md#system-rules) hide from automations, such as the private details and the account state of users like their email, and agents, and a binding reads the same way. Such a value is missing.
 - **A property that appears later**, such as one of a device that loads later or one added at run time, is picked up automatically.
 
 ## State and helpers
@@ -109,6 +110,7 @@ An entry that is not valid is left out, and the others apply. The status of the 
 A binding cannot write a configuration property, such as the host of a device, as only the configuration of its subject sets it: the editor does not offer one, and a write is rejected, while reading still works. Use an expression to show a configuration value. A write to a binding is also rejected when:
 
 - the target is missing, has no public setter or holds subjects;
+- the subject may not read the target, see [Paths](#paths), or the target belongs to the authorization, a role or a user;
 - the value does not convert to the type of the target. A whole-number property rejects a value with a fraction instead of rounding it, and an enumeration takes a name only: a number or a name it does not define is rejected;
 - the binding writes itself through other bindings, such as two bindings that point at each other.
 

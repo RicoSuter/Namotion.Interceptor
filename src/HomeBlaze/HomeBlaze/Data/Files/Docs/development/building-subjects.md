@@ -525,7 +525,7 @@ public partial class Motor
 | `Position` | Sort position in operations list | `1`, `2`, `3` |
 | `RequiresConfirmation` | Show confirmation dialog before executing | `true` |
 | `RequiresUserInterface` | Only a person at a user interface can complete the operation, for example because it opens a dialog | `true` |
-| `RequiresAdministration` | The operation changes what the application is or who may use it, such as creating subjects or managing users. Only a full administrator runs it, and agents and MCP clients never do. Inherited like confirmation | `true` |
+| `RequiresAdministration` | The operation changes what the application is or who may use it, such as creating subjects or managing users. Only a full administrator runs it, and agents, automations and MCP clients never do. Inherited like confirmation | `true` |
 | `Purpose` | What the operation is for. `OperationPurpose.Delete` makes it the subject's Delete button in the browser and `OperationPurpose.Edit` its Edit button instead of an operation button | `OperationPurpose.Delete` |
 
 **Key points:**

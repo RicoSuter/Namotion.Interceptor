@@ -28,7 +28,7 @@ namespace HomeBlaze.Virtual
     [System.ComponentModel.DisplayName("HTTP subject")]
     public class HttpSubject : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Tracking.Lifecycle.ILifecycleHandler, System.ComponentModel.INotifyPropertyChanged
     {
-        public HttpSubject(HomeBlaze.Services.SubjectPathResolver pathResolver, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Virtual.HttpSubject> logger, System.TimeProvider? timeProvider = null) { }
+        public HttpSubject(HomeBlaze.Services.SubjectPathResolver pathResolver, HomeBlaze.Authorization.AuthorizationService authorizationService, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Virtual.HttpSubject> logger, System.TimeProvider? timeProvider = null) { }
         [Namotion.Interceptor.Attributes.Derived]
         public string? IconColor { get; }
         public string? IconName { get; }
@@ -63,7 +63,7 @@ namespace HomeBlaze.Virtual
     [System.ComponentModel.DisplayName("Virtual subject")]
     public class VirtualSubject : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.IVirtualSubject, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Tracking.Lifecycle.ILifecycleHandler, System.ComponentModel.INotifyPropertyChanged
     {
-        public VirtualSubject(HomeBlaze.Services.SubjectPathResolver pathResolver, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Virtual.VirtualSubject> logger) { }
+        public VirtualSubject(HomeBlaze.Services.SubjectPathResolver pathResolver, HomeBlaze.Authorization.AuthorizationService authorizationService, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Virtual.VirtualSubject> logger) { }
         [Namotion.Interceptor.Attributes.Derived]
         public string? IconColor { get; }
         public string? IconName { get; }
@@ -167,8 +167,8 @@ namespace HomeBlaze.Virtual.Runtime
     public static class VirtualExpression
     {
         public static bool CanBind(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
-        public static Namotion.Interceptor.Expressions.ExpressionValue Evaluate(Namotion.Interceptor.Expressions.ParsedExpression expression, HomeBlaze.Services.SubjectPathResolver resolver, Namotion.Interceptor.IInterceptorSubject scope) { }
-        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveProperty(HomeBlaze.Services.SubjectPathResolver resolver, string path, Namotion.Interceptor.IInterceptorSubject scope) { }
+        public static Namotion.Interceptor.Expressions.ExpressionValue Evaluate(Namotion.Interceptor.Expressions.ParsedExpression expression, HomeBlaze.Services.SubjectPathResolver resolver, Namotion.Interceptor.IInterceptorSubject scope, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveProperty(HomeBlaze.Services.SubjectPathResolver resolver, string path, Namotion.Interceptor.IInterceptorSubject scope, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
         public static bool TryParse(string text, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.Interceptor.Expressions.ParsedExpression? expression, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? error) { }
     }
 }

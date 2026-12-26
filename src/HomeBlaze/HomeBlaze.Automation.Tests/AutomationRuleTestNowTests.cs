@@ -106,19 +106,22 @@ public class AutomationRuleTestNowTests
     }
 
     [Fact]
-    public async Task WhenTheAuthorizerThrows_ThenTheTestShowsTheFailureInsteadOfThrowing()
+    public async Task WhenTheRolesRefuseAnAction_ThenTheTestShowsTheRefusal()
     {
         // Arrange
-        await using var host = await AutomationTestHost.StartAsync(
-            automation => automation.Rules = Keyed(("retract", On("Retract", When("/Weather/Gust > 8"), Invoke("/Blinds/Close")))),
-            authorizer: new ThrowingAuthorizer());
+        await using var host = await AutomationTestHost.StartAsync(automation =>
+        {
+            automation.Roles = [];
+            automation.Rules = Keyed(("retract", On("Retract", When("/Weather/Gust > 8"), Invoke("/Blinds/Close"))));
+        });
 
         // Act
         var result = host.Rule("retract").TestNow(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(result.Error);
-        Assert.Equal(["/Blinds/Close: the authorization failed: The policy store is offline"], result.Actions.ToArray());
+        var action = Assert.Single(result.Actions);
+        Assert.StartsWith("/Blinds/Close: the roles of the automation cannot be used", action);
     }
 
     [Fact]
@@ -171,6 +174,20 @@ public class AutomationRuleTestNowTests
         Assert.Equal(["/Weather/Gust"], result.Triggers[0].MissingPaths.ToArray());
         Assert.Equal("/Notifier/SendNotification(notification.Message: \"Gust \")", result.Actions[1]);
         Assert.DoesNotContain(result.Actions, action => action.Contains("12345", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhenTheCallerMayNotReadTheEventSource_ThenTestNowReportsItAsMissing()
+    {
+        // Arrange
+        await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(("retract", Retract())));
+        var permissions = new TestUserPermissions { NotReadable = { host.Button } };
+
+        // Act
+        var result = host.Rule("retract").TestNow(permissions);
+
+        // Assert
+        Assert.Equal("No subject at /Button", result.Triggers[1].Note);
     }
 
     [Fact]

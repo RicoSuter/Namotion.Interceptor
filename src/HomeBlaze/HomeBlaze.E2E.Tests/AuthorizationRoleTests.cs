@@ -123,7 +123,7 @@ public class AuthorizationRoleTests
 
             // Act: rename the role the agent uses with the operation of the role, whose dialog says that its users follow.
             var rolePane = await OpenPaneAsync($"Authorization/{RoleName}");
-            await RunOperationAsync(rolePane, "Rename", RenamedRoleName, "The roles, users and agents that name it are given the new name as well.");
+            await RunOperationAsync(rolePane, "Rename", RenamedRoleName, "The roles, users, agents and automations that name it are given the new name as well.");
 
             // Assert
             await AsyncTestHelpers.WaitUntilAsync(
@@ -162,7 +162,7 @@ public class AuthorizationRoleTests
             // Assert: the role store refuses to delete a role in use.
             var refusal = rolePane.Page.GetByRole(AriaRole.Dialog);
             await Assertions.Expect(refusal).ToContainTextAsync("Delete failed with an error.");
-            await Assertions.Expect(refusal).ToContainTextAsync($"The role '{RenamedRoleName}' is used by users or agents; remove it from them first.");
+            await Assertions.Expect(refusal).ToContainTextAsync($"The role '{RenamedRoleName}' is used by users, agents or automations; remove it from them first.");
             await refusal.GetByRole(AriaRole.Button, new() { Name = "OK", Exact = true }).ClickAsync();
             Assert.NotNull(roleStore.GetConcurrencyStamp(RenamedRoleName));
 
@@ -291,7 +291,7 @@ public class AuthorizationRoleTests
         await deleteButton.ClickAsync();
         var confirmation = pane.Page.GetByRole(AriaRole.Dialog);
         await Assertions.Expect(confirmation).ToContainTextAsync($"Delete '{name}'?");
-        await Assertions.Expect(confirmation).ToContainTextAsync("Refused while users or agents hold it");
+        await Assertions.Expect(confirmation).ToContainTextAsync("Refused while users, agents or automations hold it");
         await confirmation.GetByRole(AriaRole.Button, new() { Name = "Delete", Exact = true }).ClickAsync();
     }
 

@@ -32,7 +32,7 @@
             <MudAlert Severity="Severity.Error" Dense="true" Class="mb-2" data-testid="role-edit-save-error">@saveError</MudAlert>
         }
         <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="role-edit-used-by">
-            Used by @checks.UsedByAgents @(checks.UsedByAgents == 1 ? "agent" : "agents")
+            Used by @checks.UsedBy @(checks.UsedBy == 1 ? "agent or automation" : "agents and automations")
         </MudText>
 
         @* Kept alive, so that switching tabs keeps the text typed into a rule and the subject chosen for the preview. A tab
@@ -525,7 +525,7 @@
 
     // What the edited role would have once saved: its preview, with the error that makes it unusable, and the warning about
     // its paths, which is null when there is an error; and the number of agents that name it.
-    private sealed record RoleChecks(AuthorizationResult Preview, string? Warning, int UsedByAgents);
+    private sealed record RoleChecks(AuthorizationResult Preview, string? Warning, int UsedBy);
 
     // A rule by reference, so that a card keeps its typed text when another card is removed.
     private sealed class RuleEntry(PermissionRule rule)

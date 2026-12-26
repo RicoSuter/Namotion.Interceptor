@@ -36,6 +36,10 @@ public partial class TestButton : IObservable<TestPressEvent>, IObservable<TestT
 [InterceptorSubject]
 public partial class TestRefusingEventSource : IObservable<TestPressEvent>
 {
+    // A subject without a readable member is not readable, so a source without one would never be subscribed.
+    [State]
+    public partial string? Name { get; set; }
+
     public IDisposable Subscribe(IObserver<TestPressEvent> observer) => throw new ObjectDisposedException("events");
 }
 
@@ -43,6 +47,9 @@ public partial class TestRefusingEventSource : IObservable<TestPressEvent>
 [InterceptorSubject]
 public partial class TestFailingUnsubscribeEventSource : IObservable<TestPressEvent>
 {
+    [State]
+    public partial string? Name { get; set; }
+
     private readonly EventStream<TestPressEvent> _presses = new();
 
     public void Press() =>
@@ -66,6 +73,9 @@ public partial class TestFailingUnsubscribeEventSource : IObservable<TestPressEv
 [InterceptorSubject]
 public partial class TestLeakingEventSource : IObservable<TestPressEvent>
 {
+    [State]
+    public partial string? Name { get; set; }
+
     private readonly EventStream<TestPressEvent> _presses = new();
 
     public void Press() =>

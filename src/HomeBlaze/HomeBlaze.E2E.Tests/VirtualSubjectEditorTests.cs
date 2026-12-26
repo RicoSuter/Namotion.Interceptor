@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
 using HomeBlaze.Virtual;
@@ -56,7 +57,7 @@ public class VirtualSubjectEditorTests
             var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
             var root = _fixture.ServerServices.GetRequiredService<RootManager>().Root!;
             await AsyncTestHelpers.WaitUntilAsync(
-                () => VirtualExpression.ResolveProperty(resolver, $"/{name}/Double", root)?.GetValue() is decimal value && value == motor.Subject.TargetSpeed * 2m,
+                () => VirtualExpression.ResolveProperty(resolver, $"/{name}/Double", root, UnattendedReadPermissions.For(_fixture.ServerServices.GetRequiredService<AuthorizationService>()))?.GetValue() is decimal value && value == motor.Subject.TargetSpeed * 2m,
                 timeout: TimeSpan.FromSeconds(30),
                 message: "The virtual property did not compute from the motor");
         }

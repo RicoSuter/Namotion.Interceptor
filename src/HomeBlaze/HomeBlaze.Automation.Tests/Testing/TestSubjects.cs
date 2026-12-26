@@ -1,8 +1,11 @@
+using System.Collections.Immutable;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Sensors;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
+using HomeBlaze.Authorization;
+using HomeBlaze.Storage.Abstractions.Metadata;
 using Namotion.Interceptor.Registry.Attributes;
 
 namespace HomeBlaze.Automation.Tests.Testing;
@@ -166,6 +169,38 @@ public partial class TestFolder
         children.Remove(name);
         Children = children;
     }
+}
+
+/// <summary>A container with an order of its children, as storage folders have.</summary>
+[InterceptorSubject]
+public partial class TestOrderedFolder : IMetadataContainer
+{
+    public TestOrderedFolder()
+    {
+        Children = new Dictionary<string, IInterceptorSubject>();
+    }
+
+    [InlinePaths]
+    public partial Dictionary<string, IInterceptorSubject> Children { get; set; }
+
+    [State]
+    public partial ImmutableArray<string> ChildOrder { get; set; }
+}
+
+/// <summary>An agent, which the system rules hide from automations.</summary>
+[InterceptorSubject]
+public partial class TestAgent : IAgentPrincipal
+{
+    public TestAgent()
+    {
+        Roles = [];
+    }
+
+    [Configuration]
+    public partial string[] Roles { get; set; }
+
+    [State]
+    public partial string? Status { get; set; }
 }
 
 /// <summary>A holder whose operation replaces its sensor, a structural change on the route of a rule that reads the sensor.</summary>

@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Security;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
 using HomeBlaze.Virtual.Model;
@@ -19,7 +20,9 @@ internal sealed class VirtualBinding(string path, VirtualDataType dataType, IInt
     {
         try
         {
-            var value = VirtualExpression.ResolveProperty(runtime.Resolver, path, scope)?.GetValue();
+            // Through the permissions, as an expression reads, so that an order of a container names only the children they read.
+            var property = VirtualExpression.ResolveProperty(runtime.Resolver, path, scope, runtime.Permissions);
+            var value = property is null ? null : runtime.Permissions.GetValue(property);
             // As in an expression, a value that holds a secret member is no value.
             return value is null || SecretValueTypes.HoldsSecret(value) ? null : VirtualValueConverter.ToDataType(value, dataType);
         }
@@ -32,8 +35,8 @@ internal sealed class VirtualBinding(string path, VirtualDataType dataType, IInt
 
     /// <summary>Writes the value to the target, converted to its type.</summary>
     /// <exception cref="InvalidOperationException">
-    /// The target is missing, is a configuration property, cannot be written or does not take the value, or the binding
-    /// writes itself through other bindings.
+    /// The target is missing, is a configuration property, cannot be written, is not readable with the permissions of the
+    /// runtime or belongs to access control, or does not take the value, or the binding writes itself through other bindings.
     /// </exception>
     public void Write(IInterceptorSubject subject, object? value)
     {
@@ -56,8 +59,13 @@ internal sealed class VirtualBinding(string path, VirtualDataType dataType, IInt
 
     private void WriteTarget(object? value)
     {
-        var target = VirtualExpression.ResolveProperty(runtime.Resolver, path, scope)
+        var target = VirtualExpression.ResolveProperty(runtime.Resolver, path, scope, runtime.Permissions)
             ?? throw new InvalidOperationException($"The path {path} leads to no readable property.");
+        if (target.Parent.Subject is IHiddenFromConnectors)
+        {
+            throw new InvalidOperationException($"The property at {path} belongs to access control, which a binding cannot write.");
+        }
+
         if (target.IsConfigurationProperty())
         {
             throw new InvalidOperationException($"The property at {path} is configuration, which a binding cannot write.");

@@ -1,16 +1,21 @@
 using AngleSharp.Dom;
 using Bunit;
+using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Inputs;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Lifecycle;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Virtual.Blazor.Tests;
 
@@ -31,13 +36,28 @@ internal sealed class EditorTestContext : IAsyncDisposable
         _context.Services.AddSingleton(TimeProvider.System);
         _context.Services.AddScoped<PreviewTicker>();
         _context.Services.AddScoped<ITimeZoneDisplay, TimeZoneDisplayService>();
-        Resolver = new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null);
+        var graphContext = InterceptorSubjectContext.Create()
+            .WithFullPropertyTracking()
+            .WithRegistry()
+            .WithParents()
+            .WithLifecycle()
+            .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer(), handler => handler is PropertyAttributeInitializer)
+            .WithService<ILifecycleHandler>(() => new MethodPropertyInitializer(), handler => handler is MethodPropertyInitializer);
+        Resolver = new SubjectPathResolver(graphContext, () => null);
+        // The root gives the reader a policy; without one it denies every member.
+        Meter = new TestMeter(graphContext);
+        Authorization = new AuthorizationService(graphContext, () => Meter);
         _context.Services.AddSingleton(Resolver);
+        _context.Services.AddSingleton(Authorization);
         _context.Services.AddSingleton<IUserPermissions>(Permissions);
         _popovers = _context.Render<MudPopoverProvider>();
     }
 
     public SubjectPathResolver Resolver { get; }
+
+    public AuthorizationService Authorization { get; }
+
+    public TestMeter Meter { get; }
 
     public TestUserPermissions Permissions { get; } = new();
 

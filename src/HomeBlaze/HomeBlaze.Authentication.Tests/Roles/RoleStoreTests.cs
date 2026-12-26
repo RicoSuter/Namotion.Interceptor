@@ -437,7 +437,7 @@ public class RoleStoreTests
 
         // Assert
         Assert.False(result.Succeeded);
-        Assert.Contains("used by users or agents", result.Error);
+        Assert.Contains("used by users, agents or automations", result.Error);
         Assert.Equal(["family"], await graph.GetStoredRoleNamesAsync());
         Assert.True(graph.Authorization.Roles.ContainsKey("family"));
     }

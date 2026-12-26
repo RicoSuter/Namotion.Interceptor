@@ -1,4 +1,6 @@
 using System.Collections.Frozen;
+using HomeBlaze.Authorization;
+using HomeBlaze.Automation.Expressions;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -32,12 +34,13 @@ internal sealed class AutomationTriggers
     {
         var registry = ((IInterceptorSubject)automation).Context.TryGetService<ISubjectRegistry>();
         var resolver = automation.PathResolver;
+        var permissions = UnattendedReadPermissions.For(automation.AuthorizationService);
         var timeProvider = automation.TimeProvider;
         return new AutomationTriggers(
             queue,
             () => registry?.StructureVersion ?? -1,
-            new PropertyTriggerEngine(resolver, timeProvider, logger, getAutomationName, publishWatched, routes),
-            new EventTriggerEngine(resolver, queue, logger, getAutomationName, routes));
+            new PropertyTriggerEngine(resolver, permissions, timeProvider, logger, getAutomationName, publishWatched, routes),
+            new EventTriggerEngine(resolver, permissions, queue, logger, getAutomationName, routes));
     }
 
     /// <summary>
