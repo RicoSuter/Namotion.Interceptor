@@ -8,25 +8,22 @@ namespace Namotion.NuGet.Plugins.Resolution;
 /// <summary>
 /// Resolves the full transitive dependency tree for a package.
 /// </summary>
-public class DependencyGraphResolver
+internal class DependencyGraphResolver
 {
     private readonly IDependencyInfoProvider _provider;
     private readonly ILogger _logger;
     private readonly HostDependencyResolver? _hostDependencies;
-    private readonly Func<string, bool>? _isHostPackage;
     private readonly TrustedPlatformAssemblies? _trustedPlatformAssemblies;
 
     internal DependencyGraphResolver(
         IDependencyInfoProvider provider,
         HostDependencyResolver? hostDependencies = null,
-        Func<string, bool>? isHostPackage = null,
         TrustedPlatformAssemblies? trustedPlatformAssemblies = null,
         ILogger? logger = null)
     {
         _provider = provider;
         _logger = logger ?? NullLogger.Instance;
         _hostDependencies = hostDependencies;
-        _isHostPackage = isHostPackage;
         _trustedPlatformAssemblies = trustedPlatformAssemblies;
     }
 
@@ -37,16 +34,14 @@ public class DependencyGraphResolver
     /// </summary>
     /// <param name="feeds">The NuGet feeds to query for package metadata.</param>
     /// <param name="hostDependencies">Optional host dependency resolver for skipping already-provided packages.</param>
-    /// <param name="isHostPackage">Optional predicate that determines whether a package should be treated as host-provided.</param>
     /// <param name="includePrerelease">Whether to include pre-release package versions when resolving dependencies.</param>
     /// <param name="logger">An optional logger for diagnostic output.</param>
     public DependencyGraphResolver(
         IReadOnlyList<NuGetFeed> feeds,
         HostDependencyResolver? hostDependencies = null,
-        Func<string, bool>? isHostPackage = null,
         bool includePrerelease = false,
         ILogger? logger = null)
-        : this(new NuGetDependencyInfoProvider(feeds, includePrerelease, logger), hostDependencies, isHostPackage, TrustedPlatformAssemblies.Current, logger)
+        : this(new NuGetDependencyInfoProvider(feeds, includePrerelease, logger), hostDependencies, TrustedPlatformAssemblies.Current, logger)
     {
     }
 
@@ -180,13 +175,6 @@ public class DependencyGraphResolver
             if (_hostDependencies != null && _hostDependencies.Contains(dependencyId))
             {
                 _logger.LogDebug("Skipping host dependency {PackageId} during resolution.", dependencyId);
-                continue;
-            }
-
-            // Skip dependencies matching the host package predicate
-            if (_isHostPackage?.Invoke(dependencyId) == true)
-            {
-                _logger.LogDebug("Skipping host package {PackageId} during resolution (matched IsHostPackage predicate).", dependencyId);
                 continue;
             }
 
