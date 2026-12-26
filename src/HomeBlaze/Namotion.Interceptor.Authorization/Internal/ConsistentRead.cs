@@ -57,7 +57,7 @@ internal struct ConsistentRead
     {
         if (_attempts < Limits.MaxConsistencyAttempts)
         {
-            _spinner.SpinOnce(sleep1Threshold: -1);
+            _spinner.SpinOnce(Limits.ConsistencyAttemptsWithoutSleep);
         }
     }
 }

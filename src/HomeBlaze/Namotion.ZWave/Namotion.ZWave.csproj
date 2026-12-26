@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <!-- LibraryImport for the serial port on Linux and macOS in Transport/Unix. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Namotion.ZWave.Tests" />
     <!-- The device library's tests compile the SDK's simulated controller, which uses internal Serial API types. -->

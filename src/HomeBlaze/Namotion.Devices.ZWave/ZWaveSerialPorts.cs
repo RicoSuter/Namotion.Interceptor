@@ -14,8 +14,8 @@ public static class ZWaveSerialPorts
 
     /// <summary>
     /// Gets the serial ports: on Linux the stable <c>/dev/serial/by-id/...</c> paths first, which survive replugging, then
-    /// the other ports without the legacy <c>/dev/ttyS*</c> ports; on Windows the COM ports. Ports are sorted by their number,
-    /// so COM3 comes before COM10. Empty when none can be read.
+    /// the ports without such a path and without the legacy <c>/dev/ttyS*</c> ports; on Windows the COM ports. Ports are
+    /// sorted by their number, so COM3 comes before COM10. Empty when none can be read.
     /// Lists the ports only and opens none.
     /// </summary>
     public static ImmutableArray<string> GetPortNames()
@@ -43,15 +43,29 @@ public static class ZWaveSerialPorts
             portNames = [];
         }
 
-        return Order(byIdPaths, portNames);
+        return Order([.. byIdPaths.Select(path => (path, FindTarget(path)))], portNames);
     }
 
-    internal static ImmutableArray<string> Order(IEnumerable<string> byIdPaths, IEnumerable<string> portNames) =>
+    /// <summary>Orders the ports, without those that are the target of a stable path; a target is null when it is not known.</summary>
+    internal static ImmutableArray<string> Order(IReadOnlyCollection<(string Path, string? Target)> byIdLinks, IEnumerable<string> portNames) =>
     [
-        .. byIdPaths.Order(StringComparer.Ordinal),
+        .. byIdLinks.Select(link => link.Path).Order(StringComparer.Ordinal),
         .. portNames
             .Where(portName => !portName.StartsWith(LegacySerialPortPrefix, StringComparison.Ordinal))
-            .Distinct(StringComparer.Ordinal)
+            .Except(byIdLinks.Select(link => link.Target).OfType<string>(), StringComparer.Ordinal)
             .Order(PortNameComparer)
     ];
+
+    /// <summary>Gets the full path of the port a link leads to, or null when it cannot be resolved, such as when the stick was just unplugged.</summary>
+    internal static string? FindTarget(string link)
+    {
+        try
+        {
+            return File.ResolveLinkTarget(link, returnFinalTarget: true)?.FullName;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 }
