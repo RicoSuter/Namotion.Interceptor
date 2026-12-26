@@ -277,10 +277,10 @@ public class MatterMeterTests
         var measurement = new ElectricalEnergyMeasurement.EnergyMeasurementStruct { Energy = 1500 };
 
         // Act
-        var wattHours = MatterElectricalMeter.ToWattHours(measurement);
+        var wattHours = MatterConversions.ToWattHours(measurement);
 
         // Assert
         Assert.Equal(1.5m, wattHours);
-        Assert.Null(MatterElectricalMeter.ToWattHours(null));
+        Assert.Null(MatterConversions.ToWattHours(null));
     }
 }

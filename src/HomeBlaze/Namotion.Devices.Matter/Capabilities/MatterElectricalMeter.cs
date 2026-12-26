@@ -47,8 +47,4 @@ public abstract partial class MatterElectricalMeter : IElectricalVoltageSensor, 
     /// <summary>Gets whether the meter shows exactly these clusters.</summary>
     internal bool Shows(ElectricalPowerMeasurementCluster? powerMeasurement, ElectricalEnergyMeasurementCluster? energyMeasurement)
         => ReferenceEquals(PowerMeasurement, powerMeasurement) && ReferenceEquals(EnergyMeasurement, energyMeasurement);
-
-    /// <summary>Converts an energy measurement, whose struct field is in mWh like every struct field, to Wh.</summary>
-    internal static decimal? ToWattHours(ElectricalEnergyMeasurement.EnergyMeasurementStruct? measurement)
-        => measurement is null ? null : measurement.Energy / 1000m;
 }

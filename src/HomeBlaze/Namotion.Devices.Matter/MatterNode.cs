@@ -6,6 +6,7 @@ using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Networking;
 using Namotion.Devices.Matter.Capabilities;
 using Namotion.Devices.Matter.Clusters;
+using Namotion.Devices.Matter.Devices;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
@@ -99,7 +100,7 @@ public partial class MatterNode : IDeviceInfo, ISoftwareState, IConnectionState,
     [Derived]
     [State(Unit = StateUnit.DecibelMilliwatt, Position = 865)]
     [Category("Network")]
-    public int? SignalStrength => MatterSignalStrength.FromNeighborTable(ThreadNetworkDiagnostics?.NeighborTable);
+    public int? SignalStrength => MatterConversions.ToSignalStrength(ThreadNetworkDiagnostics?.NeighborTable);
 
     internal BasicInformationCluster? BasicInformation => Clusters.GetValueOrDefault(Namotion.Matter.Clusters.BasicInformation.Id) as BasicInformationCluster;
 

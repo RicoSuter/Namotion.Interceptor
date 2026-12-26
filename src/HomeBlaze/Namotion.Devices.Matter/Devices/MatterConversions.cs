@@ -209,6 +209,44 @@ internal static class MatterConversions
 
     private static int ToByte(double channel) => (int)Math.Round(Math.Clamp(channel, 0, 1) * 255);
 
+    /// <summary>Converts an energy measurement, whose struct field is in mWh like every struct field, to Wh.</summary>
+    public static decimal? ToWattHours(ElectricalEnergyMeasurement.EnergyMeasurementStruct? measurement)
+        => measurement is null ? null : measurement.Energy / 1000m;
+
+    /// <summary>
+    /// Gets the strongest RSSI in dBm among the neighbors that are not children of the node: for a minimal or sleepy end
+    /// device the link to its parent, for a router or a full end device the strongest link to a neighbor router. A
+    /// neighbor counts with its average RSSI, else its last RSSI; null when no such neighbor reports one.
+    /// </summary>
+    public static int? ToSignalStrength(IReadOnlyList<ThreadNetworkDiagnostics.NeighborTableStruct>? neighbors)
+    {
+        if (neighbors is null)
+        {
+            return null;
+        }
+
+        int? strongest = null;
+        for (var i = 0; i < neighbors.Count; i++)
+        {
+            var neighbor = neighbors[i];
+            if (neighbor.IsChild)
+            {
+                continue;
+            }
+
+            var rssi = Measured(neighbor.AverageRssi) ?? Measured(neighbor.LastRssi);
+            if (rssi is not null && (strongest is null || rssi > strongest))
+            {
+                strongest = rssi;
+            }
+        }
+
+        return strongest;
+    }
+
+    // An RSSI is never positive; OpenThread reports 127 for a value it has not measured.
+    private static sbyte? Measured(sbyte? rssi) => rssi <= 0 ? rssi : null;
+
     private static double Compand(double linear) => linear <= 0.0031308 ? 12.92 * linear : 1.055 * Math.Pow(linear, 1 / 2.4) - 0.055;
 
     private static double Expand(double companded) => companded <= 0.04045 ? companded / 12.92 : Math.Pow((companded + 0.055) / 1.055, 2.4);

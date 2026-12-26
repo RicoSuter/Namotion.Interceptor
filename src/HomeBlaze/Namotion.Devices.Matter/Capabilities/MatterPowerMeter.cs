@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions.Sensors;
 using Namotion.Devices.Matter.Clusters;
+using Namotion.Devices.Matter.Devices;
 using Namotion.Interceptor.Attributes;
 
 namespace Namotion.Devices.Matter.Capabilities;
@@ -22,9 +23,9 @@ public partial class MatterPowerMeter : MatterElectricalMeter, IPowerMeter
 
     /// <inheritdoc />
     [Derived]
-    public decimal? TotalImportedEnergy => ToWattHours(EnergyMeasurement?.CumulativeEnergyImported);
+    public decimal? TotalImportedEnergy => MatterConversions.ToWattHours(EnergyMeasurement?.CumulativeEnergyImported);
 
     /// <inheritdoc />
     [Derived]
-    public decimal? TotalExportedEnergy => ToWattHours(EnergyMeasurement?.CumulativeEnergyExported);
+    public decimal? TotalExportedEnergy => MatterConversions.ToWattHours(EnergyMeasurement?.CumulativeEnergyExported);
 }

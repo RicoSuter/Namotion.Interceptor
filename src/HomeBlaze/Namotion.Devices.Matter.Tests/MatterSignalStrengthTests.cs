@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using System.Text.Json.Nodes;
+using Namotion.Devices.Matter.Devices;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Change;
@@ -20,7 +21,7 @@ public class MatterSignalStrengthTests
         var neighbors = new[] { CreateNeighbor(averageRssi: -70, lastRssi: null) };
 
         // Act
-        var signalStrength = MatterSignalStrength.FromNeighborTable(neighbors);
+        var signalStrength = MatterConversions.ToSignalStrength(neighbors);
 
         // Assert
         Assert.Equal(-70, signalStrength);
@@ -39,7 +40,7 @@ public class MatterSignalStrengthTests
         };
 
         // Act
-        var signalStrength = MatterSignalStrength.FromNeighborTable(neighbors);
+        var signalStrength = MatterConversions.ToSignalStrength(neighbors);
 
         // Assert
         Assert.Equal(-65, signalStrength);
@@ -52,7 +53,7 @@ public class MatterSignalStrengthTests
         var neighbors = new[] { CreateNeighbor(averageRssi: null, lastRssi: -71) };
 
         // Act
-        var signalStrength = MatterSignalStrength.FromNeighborTable(neighbors);
+        var signalStrength = MatterConversions.ToSignalStrength(neighbors);
 
         // Assert
         Assert.Equal(-71, signalStrength);
@@ -69,7 +70,7 @@ public class MatterSignalStrengthTests
         var neighbors = new[] { CreateNeighbor((sbyte?)averageRssi, (sbyte?)lastRssi) };
 
         // Act
-        var signalStrength = MatterSignalStrength.FromNeighborTable(neighbors);
+        var signalStrength = MatterConversions.ToSignalStrength(neighbors);
 
         // Assert
         Assert.Equal(expected, signalStrength);
@@ -86,7 +87,7 @@ public class MatterSignalStrengthTests
         };
 
         // Act
-        var signalStrength = MatterSignalStrength.FromNeighborTable(neighbors);
+        var signalStrength = MatterConversions.ToSignalStrength(neighbors);
 
         // Assert
         Assert.Null(signalStrength);
@@ -96,7 +97,7 @@ public class MatterSignalStrengthTests
     public void WhenNeighborTableIsEmpty_ThenSignalStrengthIsNull()
     {
         // Act
-        var signalStrength = MatterSignalStrength.FromNeighborTable([]);
+        var signalStrength = MatterConversions.ToSignalStrength([]);
 
         // Assert
         Assert.Null(signalStrength);

@@ -135,6 +135,7 @@ public partial class MatterThermostat : MatterDevice, IThermostat
     /// <exception cref="ArgumentOutOfRangeException">The temperature is outside the range of the wire type.</exception>
     /// <exception cref="ArgumentException">The temperature is not a multiple of 0.01.</exception>
     private static void CheckSetpoint(decimal temperature)
+        // 100m and the short range mirror the "temperature" semantic unit of the generator's states.json.
         => MatterUnits.ToWire(temperature, 100m, short.MinValue, short.MaxValue, nameof(temperature));
 
     /// <exception cref="InvalidOperationException">The device is not connected.</exception>
