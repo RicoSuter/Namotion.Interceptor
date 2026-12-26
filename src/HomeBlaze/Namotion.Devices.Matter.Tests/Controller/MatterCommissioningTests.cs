@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Namotion.Devices.Matter.Commissioning;
+using Namotion.Interceptor.Testing;
 using Namotion.Matter;
 using Namotion.Matter.Testing;
 
@@ -134,7 +135,30 @@ public class MatterCommissioningTests
     }
 
     [Fact]
-    public async Task WhenBluetoothSearchFindsNoDevice_ThenTheMessageNamesTheBluetoothAdapter()
+    public async Task WhenServerWithoutBluetoothFindsNoDevice_ThenTheMessageNamesOnlyTheNetwork()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        var serverInfo = FakeMatterServer.CreateServerInfo(schemaVersion: 15, minSupportedSchemaVersion: 11);
+        serverInfo["bluetooth_enabled"] = false;
+        await session.Server.SendEventAsync("server_info_updated", serverInfo);
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.IsBluetoothEnabled == false);
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "commission_with_code"
+            ? throw new FakeMatterServerErrorException(new JsonObject
+            {
+                ["error_code"] = 1, ["details"] = "No device discovered", ["reason"] = "not-discovered"
+            })
+            : null;
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.CommissionAsync("34970112332", networkOnly: false, CancellationToken.None));
+
+        // Assert
+        Assert.Equal("No device found. Is it in pairing mode and on the same network?", exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenBluetoothSearchFindsNoDevice_ThenTheMessageAlsoNamesTheBluetoothAdapter()
     {
         // Arrange
         await using var session = await MatterTestSession.StartAsync();
@@ -152,6 +176,6 @@ public class MatterCommissioningTests
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.CommissionDeviceAsync("34970112332", CancellationToken.None));
 
         // Assert
-        Assert.Equal("No device found. Is it in pairing mode and close to the Matter server's Bluetooth adapter?", exception.Message);
+        Assert.Equal("No device found. Is it in pairing mode, and on the same network or close to the Matter server's Bluetooth adapter?", exception.Message);
     }
 }

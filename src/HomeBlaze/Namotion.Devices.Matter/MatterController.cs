@@ -145,13 +145,18 @@ public partial class MatterController : BackgroundService,
     /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, or commissioning failed; the message says why in plain words.</exception>
     public async Task CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
     {
+        var searchedBluetooth = false;
         try
         {
-            await RequestAsync(connection => connection.CommissionAsync(code, networkOnly, cancellationToken), " The device can still appear in the list.");
+            await RequestAsync(connection =>
+            {
+                searchedBluetooth = !networkOnly && connection.ServerInfo.BluetoothEnabled;
+                return connection.CommissionAsync(code, networkOnly, cancellationToken);
+            }, " The device can still appear in the list.");
         }
         catch (MatterException exception)
         {
-            throw CreateCommissioningException(exception, searchedBluetooth: !networkOnly && IsBluetoothEnabled == true);
+            throw CreateCommissioningException(exception, searchedBluetooth);
         }
     }
 
