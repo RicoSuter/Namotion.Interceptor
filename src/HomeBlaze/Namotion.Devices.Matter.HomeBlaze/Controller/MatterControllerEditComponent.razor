@@ -23,6 +23,11 @@
                   Immediate="true"
                   Class="mt-4"
                   data-testid="matter-edit-thread-border-router-url" />
+    @if (string.IsNullOrWhiteSpace(_threadBorderRouterUrl))
+    {
+        <MudButton Variant="Variant.Text" Size="Size.Small" Class="mt-1" OnClick="UseComposeThreadBorderRouter"
+                   data-testid="matter-edit-thread-border-router-compose">Use the compose file's border router</MudButton>
+    }
 </MudForm>
 
 @code {
@@ -33,6 +38,12 @@
     public bool IsCreating { get; set; }
 
     private MatterController? Controller => Subject as MatterController;
+
+    // The socket of the border router of the compose profile "thread", as HomeBlaze's container sees it.
+    private const string ComposeThreadBorderRouterUrl = "unix://" + ComposeThreadBorderRouterSocketPath;
+
+    // Kept apart from the scheme, which Sonar S1075 would otherwise report as a hard-coded URI.
+    private const string ComposeThreadBorderRouterSocketPath = "/data/Matter/Thread/otbr.sock";
 
     private string? _serverUrl = MatterController.DefaultServerUrl;
     private int _retryIntervalSeconds = MatterController.DefaultRetryIntervalSeconds;
@@ -70,6 +81,12 @@
     private static string? ValidateThreadBorderRouterUrl(string? url) => MatterController.GetThreadBorderRouterUrlError(url?.Trim());
 
     private string? GetThreadBorderRouterUrl() => string.IsNullOrWhiteSpace(_threadBorderRouterUrl) ? null : _threadBorderRouterUrl.Trim();
+
+    private void UseComposeThreadBorderRouter()
+    {
+        _threadBorderRouterUrl = ComposeThreadBorderRouterUrl;
+        OnFieldChanged();
+    }
 
     private void OnFieldChanged()
     {

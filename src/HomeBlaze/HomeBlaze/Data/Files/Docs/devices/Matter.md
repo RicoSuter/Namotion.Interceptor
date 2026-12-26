@@ -100,7 +100,7 @@ echo "THREAD_RADIO=/dev/serial/by-id/usb-Nabu_Casa_ZBT-2_XXXX-if00" >> .env
 docker compose --profile matter --profile thread up -d
 ```
 
-`data/Matter/Thread` holds the network's keys and the socket of the REST API, so only root may open it; the service creates it and makes root its owner with mode 700 at each start. If `.env` sets `COMPOSE_PROFILES`, add `matter,thread` to it and run `docker compose up -d` instead, since `--profile` replaces that list. Then set the controller's **Thread border router URL** to `unix:///data/Matter/Thread/otbr.sock`.
+`data/Matter/Thread` holds the network's keys and the socket of the REST API, so only root may open it; the service creates it and makes root its owner with mode 700 at each start. If `.env` sets `COMPOSE_PROFILES`, add `matter,thread` to it and run `docker compose up -d` instead, since `--profile` replaces that list. Then, in the controller's settings, select **Use the compose file's border router** below **Thread border router URL**, which sets it to `unix:///data/Matter/Thread/otbr.sock`, and save.
 
 The border router connects the Thread network to the host's LAN interface of the default route, the name after `dev` in the output of `ip route show default`, and `docker compose --profile thread logs thread` names it after `Infra link selected`. On a host with more than one network, set another one in `.env`, such as `THREAD_INTERFACE=eth1`.
 

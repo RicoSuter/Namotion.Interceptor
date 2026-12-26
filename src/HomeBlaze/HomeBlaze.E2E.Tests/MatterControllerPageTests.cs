@@ -232,6 +232,27 @@ public class MatterControllerPageTests
     }
 
     [Fact]
+    public async Task WhenTheComposeBorderRouterIsChosenInTheSettings_ThenItsSocketIsSaved()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<MatterController>(_ => { });
+        var page = await SubjectBrowserPage.OpenAsync(_fixture, stored.Name);
+        await page.Locator("#scrollContainer [data-testid='edit-subject-button']").Last.ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog);
+        var url = dialog.GetByTestId("matter-edit-thread-border-router-url");
+        await Assertions.Expect(url).ToHaveValueAsync("");
+
+        // Act
+        await dialog.GetByTestId("matter-edit-thread-border-router-compose").ClickAsync();
+        await Assertions.Expect(url).ToHaveValueAsync("unix:///data/Matter/Thread/otbr.sock");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0);
+
+        // Assert
+        Assert.Equal("unix:///data/Matter/Thread/otbr.sock", stored.Subject.ThreadBorderRouterUrl);
+    }
+
+    [Fact]
     public async Task WhenTheBorderRouterIsUnreachable_ThenThePageShowsWhatToCheck()
     {
         // Arrange
