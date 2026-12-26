@@ -169,7 +169,7 @@ All three mechanisms are additive -- a package is host-shared if *any* source de
 
 The `IsHostPackage` predicate on `NuGetPluginLoaderOptions` determines which plugin dependencies should be treated as host assemblies rather than loaded into isolated plugin contexts.
 
-Packages for which the predicate returns `true` are downloaded from the configured feeds and loaded into the default `AssemblyLoadContext`, making them available to both the host and all plugins.
+Packages for which the predicate returns `true` are resolved and downloaded from the configured feeds like any other dependency and loaded into the default `AssemblyLoadContext`, making them available to both the host and all plugins. A package the host already provides, listed in `HostDependencies` or part of the shared framework, keeps the rules of those and is not downloaded. See [External host packages](#external-host-packages) for the version that loads.
 
 ```csharp
 var options = new NuGetPluginLoaderOptions
@@ -358,7 +358,7 @@ Disposing the `NuGetPluginLoader` itself unloads all plugins and removes the def
 - Plugin-private (Isolated) assemblies live in collectible `AssemblyLoadContext` instances and are fully unloadable. Reloading plugins with different private dependencies works without process restart.
 
 **What requires a process restart:**
-- External host assemblies (loaded into the default `AssemblyLoadContext` via `IsHostPackage`, assembly attributes, or plugin.json) cannot be unloaded. They accumulate across reload cycles. If a new plugin set requires a different version of an external host package, a process restart is needed.
+- External host assemblies (loaded into the default `AssemblyLoadContext` via `IsHostPackage`, assembly attributes, or plugin.json) cannot be unloaded. They accumulate across reload cycles. A plugin loaded later that requires a version range of an external host package excluding the loaded version fails, see [Version Validation Rules](#version-validation-rules); a process restart is needed to load it.
 
 **Host assemblies from deps.json** are already loaded before the plugin system starts and are not affected by plugin lifecycle.
 
@@ -371,7 +371,8 @@ The loader distinguishes between two levels of failure:
 All failures are isolated to the affected plugin while other plugins continue loading normally:
 
 - **Version conflicts with host dependencies** -- see [Version Validation Rules](#version-validation-rules); reported in `NuGetPluginLoadResult.Failures` with a `NuGetPluginHostConflict` per package in `Conflicts`
-- **Incompatible version ranges for shared host packages** -- see [Version Validation Rules](#version-validation-rules); reported in `NuGetPluginLoadResult.Failures` with a `NuGetPluginRangeConflict` in `Conflicts`
+- **Incompatible version ranges for shared host packages** -- see [Version Validation Rules](#version-validation-rules); reported in `NuGetPluginLoadResult.Failures` with a `NuGetPluginRangeConflict` in `Conflicts` when the plugins' ranges have no common subset, or a `NuGetPluginHostConflict` per range that excludes the version already loaded
+- **No available version of a shared host package in the range all plugins accept, or its download fails** -- reported in `NuGetPluginLoadResult.Failures` for every plugin that requires it
 - **Package not found or download error** -- reported in `NuGetPluginLoadResult.Failures`
 - **Dependency resolution failure** -- reported in `NuGetPluginLoadResult.Failures`
 - **Load context or plugin creation error**: reported in `NuGetPluginLoadResult.Failures`
@@ -446,6 +447,7 @@ The check reads the metadata of every assembly of a plugin and loads all its typ
 - **No plugin-to-plugin direct dependencies** -- plugins cannot reference types from other plugins. Use `IsHostPackage` to share contracts via host-loaded packages, or use assembly attributes / plugin.json for automatic discovery.
 - **No plugin signing or trust verification** -- packages are loaded without signature validation.
 - **Host assemblies are permanent** -- external host packages loaded into the default `AssemblyLoadContext` cannot be unloaded by the .NET runtime. They accumulate across plugin reload cycles; a process restart clears them.
+- **Dependencies of external host packages** -- the dependencies of an external host package are classified like any other dependency. One that the host does not provide and that is not host-shared itself loads only into the plugin contexts, where the shared assembly in the default context cannot resolve it. Declare such a dependency host-shared as well.
 - **`FromAssemblies()` version accuracy** -- the `HostDependencyResolver.FromAssemblies()` fallback uses assembly versions (e.g., `9.0.0.0`) which may diverge from NuGet package versions (e.g., `9.0.5`). An assembly version that lags the package's minor version makes the version check reject a compatible plugin. Prefer `FromDepsJson()` when available.
 - **Framework reference assemblies** -- framework assemblies (e.g., `System.Text.Json` from the shared runtime) are not listed in `deps.json` as NuGet packages. The loader detects the packages of the running shared framework, see [Shared framework packages](#shared-framework-packages), which also covers self-contained, single-file and AOT-published applications.
 - **Assembly version vs. NuGet version** -- third-party packages may have assembly versions that diverge from their NuGet package versions (e.g., assembly version `4.0.0.0` for NuGet version `13.0.3`). The version validation uses NuGet versions from `deps.json`, but runtime assembly binding uses assembly versions. This can cause `FileLoadException` at runtime for third-party host packages that bump their assembly version on every release, even when the NuGet version validation passes. Microsoft packages handle this correctly via unification.
@@ -453,6 +455,7 @@ The check reads the metadata of every assembly of a plugin and loads all its typ
 ## Thread Safety
 
 - `LoadPluginsAsync` is not thread-safe and must not be called concurrently on the same loader instance.
+- The loaded versions of external host packages are shared by all loaders in the process. When calls on different loaders load the same package concurrently, the version registered first loads, and the plugins of the other call whose ranges exclude it fail.
 - Package extraction is safe when loaders or processes share a cache directory. A concurrent or interrupted extraction never leaves a partially extracted package in the cache.
 - `GetTypes<T>()` and `LoadedPlugins` are safe to call from any thread after loading completes.
 
@@ -476,9 +479,9 @@ flowchart TD
     A -.- A1["Recursively resolve transitive\ndependency trees via NuGet API\n(skips known host dependencies\nand shared framework packages)"]
     B -.- B1["Categorize each dependency\nas host, entry, or isolated"]
     C -.- C1["Check the required versions\nof deps.json host packages\nagainst the host"]
-    D -.- D1["Download packages not\nalready in local cache"]
-    D2 -.- D2a["Scan assembly attributes,\nplugin.json, and IsHostPackage\npredicate for host-shared packages,\nthen check their required ranges\nacross plugins"]
-    E -.- E1["Load external host packages\ninto the default AssemblyLoadContext"]
+    D -.- D1["Download packages not\nalready in local cache,\nexcept predicate-matched ones"]
+    D2 -.- D2a["Scan assembly attributes,\nplugin.json, and IsHostPackage\npredicate for host-shared packages,\nthen check their required ranges\nagainst loaded versions and\nacross plugins"]
+    E -.- E1["Load external host packages\ninto the default AssemblyLoadContext\nin a version all plugins accept"]
     F -.- F1["Create isolated AssemblyLoadContext\nper plugin, load assemblies,\noptionally verify references"]
 ```
 
@@ -497,10 +500,9 @@ During transitive dependency resolution, the resolver skips dependencies that ar
 | Condition | Action |
 |---|---|
 | Package exists in `HostDependencyResolver` (from `DependencyContext`) | Skipped -- not resolved, not downloaded |
-| `IsHostPackage` predicate returns `true` | Skipped -- not resolved, not downloaded |
 | Package id equals the name of an assembly of the running shared framework, see [Shared framework packages](#shared-framework-packages) | Skipped -- not resolved, not downloaded; see [Version Validation Rules](#version-validation-rules) |
 
-This means the resolved dependency tree only contains the plugin itself and its genuinely private dependencies.
+This means the resolved dependency tree only contains the plugin itself, its private dependencies and the external host packages it requires, see [External host packages](#external-host-packages).
 
 #### Post-resolution classification
 
@@ -525,12 +527,14 @@ During Phase 7, before loading each assembly into the plugin's isolated context,
 The distinction between priority 2, 3, and 4 matters at runtime:
 
 - **deps.json host packages** (priority 2) are already loaded in the host process. They and their transitive dependencies are skipped during resolution and not downloaded; only the minimum version the plugin requires of the package itself is checked against the host's version.
-- **Predicate-matched host packages** (priority 3) are *not* in the host process. They are skipped during dependency resolution (not resolved, not downloaded as transitive dependencies). When encountered during classification, they are marked as Host and their assemblies are loaded into the default `AssemblyLoadContext` via a `Resolving` event hook. These are called "external host packages".
-- **Discovered host-shared packages** (priority 4) behave identically to predicate-matched packages at load time. The only difference is how they were discovered (via assembly attribute or plugin.json rather than the `IsHostPackage` predicate).
+- **Predicate-matched host packages** (priority 3) are *not* in the host process. They are resolved like any other dependency, marked as Host, and their assemblies are loaded into the default `AssemblyLoadContext` via a `Resolving` event hook. These are called "external host packages". Phase 4 does not download them; Phase 6 downloads the version that loads.
+- **Discovered host-shared packages** (priority 4) behave identically to predicate-matched packages at load time. The only difference is how they were discovered (via assembly attribute or plugin.json rather than the `IsHostPackage` predicate), so Phase 4 downloads the versions the plugins resolved to scan them.
 
-When multiple plugins depend on the same external host package, their version ranges must have a common subset, see [Version Validation Rules](#version-validation-rules).
+The ranges plugins require of an external host package are checked against the version already loaded and across plugins, see [Version Validation Rules](#version-validation-rules).
 
-When loading external host packages (Phase 6), if multiple plugins resolve the same external host package to different versions (but within a compatible range), the highest resolved version is loaded. This is deterministic regardless of plugin enumeration order.
+The default context holds one version of each external host package, which every plugin that requires it uses, and `NuGetPluginDependency.Version` reports. Phase 6 loads the version that an earlier `LoadPluginsAsync` call loaded, on this or another loader in the process. Otherwise it loads the highest version within the common range of all plugins that one of them resolved, or, when none did, the highest version within that range that the feeds provide. This is deterministic regardless of plugin enumeration order.
+
+The process remembers the loaded version while a loader that loaded it is not disposed. Once an assembly of the package is loaded into the default context, it stays loaded, so its version stays remembered for the rest of the process; only a package whose assemblies were never loaded is forgotten when its loaders are disposed.
 
 #### Host-shared discovery flow
 
@@ -588,7 +592,7 @@ The loader also registers a `Resolving` handler on `AssemblyLoadContext.Default`
 Loaded into the default `AssemblyLoadContext`. This category includes:
 
 - **DependencyContext host packages** -- assemblies already present in the host process (NuGet packages and project references from the host's `DependencyContext`). They and their transitive dependencies are skipped during resolution and not downloaded; only the version the plugin requires of the package itself is checked.
-- **External host packages** -- packages matching the `IsHostPackage` predicate or discovered as host-shared via assembly attributes and plugin.json. Downloaded from NuGet and loaded into the default context on demand via the `Resolving` hook. Their transitive dependencies are also skipped during resolution.
+- **External host packages** -- packages matching the `IsHostPackage` predicate or discovered as host-shared via assembly attributes and plugin.json. Downloaded from NuGet and loaded into the default context on demand via the `Resolving` hook, in one version, see [External host packages](#external-host-packages). Their transitive dependencies are resolved and classified like any other dependency.
 - **Framework assemblies** -- assemblies from the .NET shared framework (e.g., `Microsoft.AspNetCore.Components`, `System.Text.Json`) that appear in the Trusted Platform Assemblies (TPA) list outside the application's directory. These are detected automatically without explicit configuration, regardless of whether they have been loaded into the process yet: during resolution by package id (see [Shared framework packages](#shared-framework-packages)) and at load time by assembly name.
 
 Host assemblies are shared across the host application and all plugins. This ensures that when a plugin implements a host-defined interface (e.g., `ISensorDevice`), the type identity is the same across all contexts.
@@ -625,7 +629,7 @@ The loader checks versions in three places. Each plugin's requirements are the v
 
 - **Shared framework packages** are checked during resolution by the same rule against the framework assembly's version, see [Shared framework packages](#shared-framework-packages) for its fallback for self-contained, single-file and AOT applications. A violation fails the plugin with a dependency resolution failure that names both versions. A package in `HostDependencies` that the framework also provides is checked by the deps.json rule against its `HostDependencies` version.
 
-- **External host packages** (priority 3 and 4) do not exist in the host yet, so they are not checked against it. After the host-shared discovery (Phase 5), the loader collects the version ranges that all plugins require of each of them. The loader computes the common subset of these ranges with `VersionRange.CommonSubSet()`. When a package has none (e.g., one plugin needs `>= 2.0.0` and another `< 2.0.0`), every plugin that requires it fails with a `NuGetPluginRangeConflict`, including one whose own dependencies require disjoint ranges. Only the plugins of the same `LoadPluginsAsync` call are checked against each other.
+- **External host packages** (priority 3 and 4) are not in the host's dependency map, so they are not checked against it. After the host-shared discovery (Phase 5), the loader collects the version ranges that all plugins require of each of them. When an earlier `LoadPluginsAsync` call, on this or another loader, loaded the package, the loaded version cannot change: a plugin with a range that excludes it fails with a `NuGetPluginHostConflict` per such range, whose `HostVersion` is the loaded version, and a plugin whose ranges include it reuses it. The loader computes the common subset of the other plugins' ranges with `VersionRange.CommonSubSet()`. When a package has none (e.g., one plugin needs `>= 2.0.0` and another `< 2.0.0`), every plugin that requires it fails with a `NuGetPluginRangeConflict`, including one whose own dependencies require disjoint ranges. When no available version lies in the common subset, every plugin that requires the package fails.
 
 > **Why the minimum major and minor:** An older requirement binds to the host's newer assembly, and a transitive library's lower bound is often a floor well below the host's version. A newer minor may use APIs the host's version lacks. A plugin built against an older major can still use an API the host's newer major removed; [Reference Verification](#reference-verification) catches that at load time when `VerifyReferences` is on.
 

@@ -21,6 +21,7 @@ public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
         // Arrange
         TestPackageWriter.Write(_feedDirectory, FirstPluginName, "1.0.0", null, (SharedPackageName, "[1.0.0, 2.0.0)"));
         TestPackageWriter.Write(_feedDirectory, SecondPluginName, "1.0.0", null, (SharedPackageName, "[2.0.0, )"));
+        WriteSharedPackages();
         using var loader = new NuGetPluginLoader(CreateOptions(isHostPackage: name => name == SharedPackageName));
 
         // Act
@@ -33,11 +34,13 @@ public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenPluginsRequireOverlappingRangesOfAPredicateHostPackage_ThenBothLoad()
+    public async Task WhenPluginsRequireOverlappingRangesOfAPredicateHostPackage_ThenBothLoadTheVersionInTheCommonRange()
     {
         // Arrange
         TestPackageWriter.Write(_feedDirectory, FirstPluginName, "1.0.0", null, (SharedPackageName, "[1.0.0, 2.0.0)"));
         TestPackageWriter.Write(_feedDirectory, SecondPluginName, "1.0.0", null, (SharedPackageName, "[1.5.0, )"));
+        WriteSharedPackages();
+        TestPackageWriter.Write(_feedDirectory, SharedPackageName, "1.6.0", null);
         using var loader = new NuGetPluginLoader(CreateOptions(isHostPackage: name => name == SharedPackageName));
 
         // Act
@@ -48,6 +51,31 @@ public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
         // Assert
         Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
         Assert.Equal(2, result.LoadedPlugins.Count);
+        Assert.All(result.LoadedPlugins, plugin =>
+            Assert.Equal("1.6.0", Assert.Single(plugin.Dependencies, dependency => dependency.PackageName == SharedPackageName).Version));
+    }
+
+    [Fact]
+    public async Task WhenNoAvailableVersionLiesInTheCommonRangeOfAHostPackage_ThenBothFail()
+    {
+        // Arrange -- the first plugin resolves 1.0.0 and the second 2.0.0, both outside [1.5.0, 2.0.0)
+        TestPackageWriter.Write(_feedDirectory, FirstPluginName, "1.0.0", null, (SharedPackageName, "[1.0.0, 2.0.0)"));
+        TestPackageWriter.Write(_feedDirectory, SecondPluginName, "1.0.0", null, (SharedPackageName, "[1.5.0, )"));
+        WriteSharedPackages();
+        using var loader = new NuGetPluginLoader(CreateOptions(isHostPackage: name => name == SharedPackageName));
+
+        // Act
+        var result = await loader.LoadPluginsAsync(
+            [new NuGetPluginReference(FirstPluginName, "1.0.0"), new NuGetPluginReference(SecondPluginName, "1.0.0")],
+            CancellationToken.None);
+
+        // Assert
+        Assert.Empty(result.LoadedPlugins);
+        Assert.Equal([FirstPluginName, SecondPluginName], result.Failures.Select(failure => failure.PackageName).Order());
+        Assert.All(result.Failures, failure => Assert.Equal(
+            $"No version of the host-shared package '{SharedPackageName}' within [1.5.0, 2.0.0), " +
+            "the range all plugins that require it accept, is available.",
+            failure.Reason));
     }
 
     [Fact]
@@ -58,8 +86,7 @@ public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
         TestPackageWriter.AddFile(_feedDirectory, FirstPluginName, "1.0.0", "plugin.json",
             $$"""{ "hostDependencies": ["{{SharedPackageName}}"] }""");
         TestPackageWriter.Write(_feedDirectory, SecondPluginName, "1.0.0", null, (SharedPackageName, "[2.0.0, )"));
-        TestPackageWriter.Write(_feedDirectory, SharedPackageName, "1.0.0", null);
-        TestPackageWriter.Write(_feedDirectory, SharedPackageName, "2.0.0", null);
+        WriteSharedPackages();
         using var loader = new NuGetPluginLoader(CreateOptions(isHostPackage: null));
 
         // Act
@@ -78,6 +105,7 @@ public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
         TestPackageWriter.Write(_feedDirectory, FirstPluginName, "1.0.0", null, ("SharedCheckLibraryA", "1.0.0"), ("SharedCheckLibraryB", "1.0.0"));
         TestPackageWriter.Write(_feedDirectory, "SharedCheckLibraryA", "1.0.0", null, (SharedPackageName, "[1.0.0, 2.0.0)"));
         TestPackageWriter.Write(_feedDirectory, "SharedCheckLibraryB", "1.0.0", null, (SharedPackageName, "[2.0.0, )"));
+        WriteSharedPackages();
         using var loader = new NuGetPluginLoader(CreateOptions(isHostPackage: name => name == SharedPackageName));
 
         // Act
@@ -112,6 +140,15 @@ public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
             var conflict = Assert.IsType<NuGetPluginRangeConflict>(Assert.Single(failure.Conflicts!));
             Assert.Equal(SharedPackageName, conflict.PackageName);
         });
+    }
+
+    /// <summary>
+    /// Writes the shared package without an assembly, so no test loads it into the default context.
+    /// </summary>
+    private void WriteSharedPackages()
+    {
+        TestPackageWriter.Write(_feedDirectory, SharedPackageName, "1.0.0", null);
+        TestPackageWriter.Write(_feedDirectory, SharedPackageName, "2.0.0", null);
     }
 
     private NuGetPluginLoaderOptions CreateOptions(Func<string, bool>? isHostPackage)

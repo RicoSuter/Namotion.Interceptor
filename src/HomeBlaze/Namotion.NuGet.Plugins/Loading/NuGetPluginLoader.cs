@@ -94,7 +94,7 @@ public class NuGetPluginLoader : IDisposable
             pluginList.Select(plugin => plugin.PackageName));
 
         var graphResolver = new DependencyGraphResolver(
-            _options.Feeds, hostResolver, _options.IsHostPackage, _options.IncludePrerelease, _logger);
+            _options.Feeds, hostResolver, _options.IncludePrerelease, _logger);
 
         var pluginGraphs = await ResolvePluginGraphsAsync(
             pluginList, classifier, graphResolver, failures, cancellationToken);
@@ -104,17 +104,17 @@ public class NuGetPluginLoader : IDisposable
         RemoveFailedPlugins(pluginGraphs, hostFailures);
 
         var failureCountBeforeDownload = failures.Count;
-        await DownloadPackagesAsync(pluginGraphs, failures, hostResolver, cancellationToken);
+        await DownloadPackagesAsync(pluginGraphs, failures, cancellationToken);
         RemoveFailedPlugins(pluginGraphs, failures.Skip(failureCountBeforeDownload));
 
         var pluginManifests = DiscoverHostSharedPackages(
             pluginGraphs, failures, pluginList, hostResolver);
 
-        var sharedPackageFailures = ValidateExternalHostPackages(pluginGraphs, hostResolver);
+        var (sharedPackageFailures, commonRanges) = ValidateExternalHostPackages(pluginGraphs, hostResolver);
         failures.AddRange(sharedPackageFailures);
         RemoveFailedPlugins(pluginGraphs, sharedPackageFailures);
 
-        LoadHostPackages(pluginGraphs, hostResolver);
+        await LoadHostPackagesAsync(pluginGraphs, commonRanges, graphResolver, failures, cancellationToken);
 
         var loadedPlugins = LoadPluginAssemblies(
             pluginGraphs, failures, pluginManifests);
@@ -207,10 +207,12 @@ public class NuGetPluginLoader : IDisposable
     }
 
     /// <summary>
-    /// Checks that the version ranges all plugins require of each external host package have a common subset.
-    /// Returns a failure for every plugin that requires a conflicting package, also when the ranges are all its own.
+    /// Checks the version ranges plugins require of each external host package. A plugin fails when one of them excludes
+    /// the version an earlier call loaded. The ranges of the other plugins must have a common subset; otherwise
+    /// every plugin that requires the package fails, also when the ranges are all its own.
+    /// Returns the failures and the common range of each package.
     /// </summary>
-    private List<NuGetPluginFailure> ValidateExternalHostPackages(
+    private (List<NuGetPluginFailure> Failures, Dictionary<string, VersionRange> CommonRanges) ValidateExternalHostPackages(
         List<ResolvedPluginGraph> pluginGraphs,
         HostDependencyResolver hostResolver)
     {
@@ -219,33 +221,35 @@ public class NuGetPluginLoader : IDisposable
         var requirements = new Dictionary<string, List<(string PluginName, VersionRange Range)>>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in pluginGraphs)
         {
-            foreach (var (packageName, ranges) in entry.Requirements)
-            {
-                if (!IsExternalHostRequirement(packageName, entry.Classifications, hostResolver))
-                {
-                    continue;
-                }
+            var externalPackageNames = entry.Requirements.Keys
+                .Where(packageName => IsExternalHostPackage(packageName, entry.Classifications, hostResolver))
+                .ToList();
 
+            var loadedVersionConflicts = externalPackageNames
+                .SelectMany(packageName => _hostAssemblyRegistry.GetVersion(packageName) is { } loadedVersion
+                    ? FindLoadedVersionConflicts(entry, packageName, loadedVersion)
+                    : [])
+                .ToList();
+
+            if (loadedVersionConflicts.Count > 0)
+            {
+                failures.Add(CreateSharedPackageFailure(entry.Request.PackageName, loadedVersionConflicts));
+                continue;
+            }
+
+            foreach (var packageName in externalPackageNames)
+            {
                 if (!requirements.TryGetValue(packageName, out var pluginRanges))
                 {
                     pluginRanges = [];
                     requirements[packageName] = pluginRanges;
                 }
 
-                pluginRanges.AddRange(ranges.Select(range => (entry.Request.PackageName, range)));
+                pluginRanges.AddRange(entry.Requirements[packageName].Select(range => (entry.Request.PackageName, range)));
             }
         }
 
-        if (requirements.Count == 0)
-        {
-            return failures;
-        }
-
         var hostVersionResult = HostPackageVersionResolver.ResolveVersions(requirements);
-        if (hostVersionResult.Success)
-        {
-            return failures;
-        }
 
         var conflictingPluginNames = hostVersionResult.Conflicts
             .SelectMany(conflict => conflict.PluginRanges.Select(range => range.PluginName))
@@ -256,47 +260,46 @@ public class NuGetPluginLoader : IDisposable
             var pluginConflicts = hostVersionResult.Conflicts
                 .Where(conflict =>
                     conflict.PluginRanges.Any(range => range.PluginName.Equals(pluginName, StringComparison.OrdinalIgnoreCase)))
-                .ToList();
+                .ToList<NuGetPluginConflict>();
 
-            var conflictDescriptions = pluginConflicts.Select(conflict =>
-                $"{conflict.PackageName}: incompatible ranges from {string.Join(", ", conflict.PluginRanges.Select(r => $"'{r.PluginName}' ({r.VersionRange})"))}");
-
-            failures.Add(new NuGetPluginFailure(
-                pluginName,
-                $"Host-shared package version conflicts: {string.Join("; ", conflictDescriptions)}",
-                Conflicts: pluginConflicts));
+            failures.Add(CreateSharedPackageFailure(pluginName, pluginConflicts));
         }
 
-        return failures;
+        return (failures, hostVersionResult.ResolvedRanges);
     }
 
     /// <summary>
-    /// Whether a required package is an external host package: one the <see cref="NuGetPluginLoaderOptions.IsHostPackage"/>
-    /// predicate matches, which resolution skips, or a resolved one classified as host after the host-shared discovery.
+    /// Returns a conflict for each range a plugin requires of an external host package that excludes the loaded version.
     /// </summary>
-    private bool IsExternalHostRequirement(
-        string packageName,
-        Dictionary<string, NuGetDependencyClassification> classifications,
-        HostDependencyResolver hostResolver)
+    private static List<NuGetPluginConflict> FindLoadedVersionConflicts(
+        ResolvedPluginGraph entry, string packageName, NuGetVersion loadedVersion)
     {
-        if (hostResolver.Contains(packageName))
-        {
-            return false;
-        }
+        return entry.Requirements[packageName]
+            .Where(range => !range.Satisfies(loadedVersion))
+            .Select(NuGetPluginConflict (range) => new NuGetPluginHostConflict(
+                packageName, range.ToNormalizedString(), loadedVersion.ToNormalizedString(), entry.Request.PackageName))
+            .ToList();
+    }
 
-        return classifications.TryGetValue(packageName, out var classification)
-            ? classification == NuGetDependencyClassification.Host
-            : _options.IsHostPackage?.Invoke(packageName) == true;
+    private static NuGetPluginFailure CreateSharedPackageFailure(string pluginName, List<NuGetPluginConflict> conflicts)
+    {
+        var conflictDescriptions = conflicts.Select(conflict => conflict is NuGetPluginHostConflict hostConflict
+            ? $"{hostConflict.PackageName}: '{hostConflict.PluginName}' requires {hostConflict.RequiredVersion} but {hostConflict.HostVersion} is already loaded"
+            : $"{conflict.PackageName}: incompatible ranges from {string.Join(", ", ((NuGetPluginRangeConflict)conflict).PluginRanges.Select(r => $"'{r.PluginName}' ({r.VersionRange})"))}");
+
+        return new NuGetPluginFailure(
+            pluginName,
+            $"Host-shared package version conflicts: {string.Join("; ", conflictDescriptions)}",
+            Conflicts: conflicts);
     }
 
     /// <summary>
-    /// Downloads all required packages that are not already cached. Host packages already
-    /// present in the host resolver are skipped.
+    /// Downloads all required packages that are not already cached. Packages classified as host are skipped:
+    /// the host contains them, or <see cref="LoadHostPackagesAsync"/> downloads the version that loads.
     /// </summary>
     private async Task DownloadPackagesAsync(
         List<ResolvedPluginGraph> pluginGraphs,
         List<NuGetPluginFailure> failures,
-        HostDependencyResolver hostResolver,
         CancellationToken cancellationToken)
     {
         foreach (var entry in pluginGraphs)
@@ -307,24 +310,10 @@ public class NuGetPluginLoader : IDisposable
                 {
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    var classification = entry.Classifications[packageName];
-                    if (classification == NuGetDependencyClassification.Host &&
-                        hostResolver.Contains(packageName))
+                    if (entry.Classifications[packageName] != NuGetDependencyClassification.Host)
                     {
-                        // Already in host, skip download
-                        continue;
+                        await GetAssemblyPathsAsync(packageName, version, cancellationToken);
                     }
-
-                    var versionString = version.ToNormalizedString();
-                    if (_extractor.GetCachedPackagePath(packageName, versionString) != null)
-                    {
-                        continue; // Already cached
-                    }
-
-                    await using var download = await _repository.DownloadPackageAsync(
-                        packageName, versionString, cancellationToken);
-
-                    _extractor.ExtractAndGetAssemblyPaths(packageName, versionString, download.Stream);
                 }
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -413,42 +402,118 @@ public class NuGetPluginLoader : IDisposable
     }
 
     /// <summary>
-    /// Loads external host packages (not already in the host resolver) into the default
-    /// assembly load context so they are available to all plugins.
+    /// Registers each external host package for the default assembly load context, so all plugins share it, in the
+    /// version an earlier call loaded, or else the highest version within the common range that a plugin resolved
+    /// or, when none did, that the feeds provide. Every plugin that requires the package is set to that version.
     /// </summary>
-    private void LoadHostPackages(
+    private async Task LoadHostPackagesAsync(
         List<ResolvedPluginGraph> pluginGraphs,
-        HostDependencyResolver hostResolver)
+        Dictionary<string, VersionRange> commonRanges,
+        DependencyGraphResolver graphResolver,
+        List<NuGetPluginFailure> failures,
+        CancellationToken cancellationToken)
     {
-        // First pass: collect the highest version per external host package across all plugins
-        var bestVersions = new Dictionary<string, (NuGetVersion Version, string VersionString)>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in pluginGraphs)
+        foreach (var (packageName, commonRange) in commonRanges)
         {
-            foreach (var (packageName, version) in entry.FlatDependencies)
+            var dependents = pluginGraphs.Where(entry => entry.Requirements.ContainsKey(packageName)).ToList();
+
+            NuGetVersion? version;
+            try
             {
-                if (IsExternalHostPackage(packageName, entry.Classifications, hostResolver))
+                version = _hostAssemblyRegistry.GetVersion(packageName)
+                    ?? dependents.Select(entry => entry.FlatDependencies[packageName]).Where(commonRange.Satisfies).Max()
+                    ?? await graphResolver.ResolveVersionAsync(packageName, commonRange, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                _logger.LogError(exception, "Failed to resolve the host-shared package '{Package}'.", packageName);
+                FailAll($"Dependency resolution failed: {exception.Message}", exception);
+                continue;
+            }
+
+            if (version is null)
+            {
+                FailAll($"No version of the host-shared package '{packageName}' within {commonRange.ToNormalizedString()}, " +
+                    "the range all plugins that require it accept, is available.");
+                continue;
+            }
+
+            while (true)
+            {
+                // Only a version that is already registered can conflict; one from the common range satisfies every plugin.
+                foreach (var entry in dependents.ToList())
                 {
-                    if (!bestVersions.TryGetValue(packageName, out var existing) || version > existing.Version)
+                    var conflicts = FindLoadedVersionConflicts(entry, packageName, version);
+                    if (conflicts.Count > 0)
                     {
-                        bestVersions[packageName] = (version, version.ToNormalizedString());
+                        Fail(entry, CreateSharedPackageFailure(entry.Request.PackageName, conflicts));
                     }
                 }
+
+                if (dependents.Count == 0)
+                {
+                    break;
+                }
+
+                IReadOnlyList<string> assemblyPaths;
+                try
+                {
+                    assemblyPaths = await GetAssemblyPathsAsync(packageName, version, cancellationToken);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    _logger.LogError(exception, "Failed to download the host-shared package '{Package}'.", packageName);
+                    FailAll($"Download failed: {exception.Message}", exception);
+                    break;
+                }
+
+                var registeredVersion = _hostAssemblyRegistry.AddPackage(packageName, version, assemblyPaths);
+                if (registeredVersion == version)
+                {
+                    break;
+                }
+
+                // Another loader registered a different version since the version was selected.
+                version = registeredVersion;
             }
-        }
 
-        // Second pass: load assemblies from the highest-versioned package
-        foreach (var (packageName, (_, versionString)) in bestVersions)
-        {
-            var cachedPath = _extractor.GetCachedPackagePath(packageName, versionString);
-            if (cachedPath == null) continue;
-
-            var paths = _extractor.GetAssemblyPaths(cachedPath);
-            foreach (var path in paths)
+            foreach (var entry in dependents)
             {
-                var assemblyName = Path.GetFileNameWithoutExtension(path);
-                _hostAssemblyRegistry.AddAssemblyPath(assemblyName, path);
+                entry.FlatDependencies[packageName] = version;
+            }
+
+            void FailAll(string reason, Exception? exception = null)
+            {
+                foreach (var entry in dependents.ToList())
+                {
+                    Fail(entry, new NuGetPluginFailure(entry.Request.PackageName, reason, Exception: exception));
+                }
+            }
+
+            void Fail(ResolvedPluginGraph entry, NuGetPluginFailure failure)
+            {
+                failures.Add(failure);
+                pluginGraphs.Remove(entry);
+                dependents.Remove(entry);
             }
         }
+    }
+
+    /// <summary>
+    /// Downloads and extracts a package unless it is cached, and returns its assembly paths.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> GetAssemblyPathsAsync(
+        string packageName, NuGetVersion version, CancellationToken cancellationToken)
+    {
+        var versionString = version.ToNormalizedString();
+        var cachedPath = _extractor.GetCachedPackagePath(packageName, versionString);
+        if (cachedPath != null)
+        {
+            return _extractor.GetAssemblyPaths(cachedPath);
+        }
+
+        await using var download = await _repository.DownloadPackageAsync(packageName, versionString, cancellationToken);
+        return _extractor.ExtractAndGetAssemblyPaths(packageName, versionString, download.Stream);
     }
 
     /// <summary>
