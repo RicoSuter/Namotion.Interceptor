@@ -63,5 +63,13 @@ public static class Descriptor
             writer.WriteUInt64(Revision);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "DeviceType", DeviceType);
+            MatterText.AppendField(text, "Revision", Revision);
+            return text.Append('}').ToString();
+        }
     }
 }

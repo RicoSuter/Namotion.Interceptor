@@ -32,5 +32,13 @@ public static class Label
             writer.WriteString(Value);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Label", Label);
+            MatterText.AppendField(text, "Value", Value);
+            return text.Append('}').ToString();
+        }
     }
 }

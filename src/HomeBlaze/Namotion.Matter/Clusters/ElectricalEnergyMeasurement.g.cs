@@ -136,6 +136,16 @@ public static class ElectricalEnergyMeasurement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (ImportedResetTimestamp.IsPresent) MatterText.AppendField(text, "ImportedResetTimestamp", ImportedResetTimestamp.Value);
+            if (ExportedResetTimestamp.IsPresent) MatterText.AppendField(text, "ExportedResetTimestamp", ExportedResetTimestamp.Value);
+            if (ImportedResetSystime.IsPresent) MatterText.AppendField(text, "ImportedResetSystime", ImportedResetSystime.Value);
+            if (ExportedResetSystime.IsPresent) MatterText.AppendField(text, "ExportedResetSystime", ExportedResetSystime.Value);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class EnergyMeasurementStruct : IMatterPayload
@@ -203,6 +213,19 @@ public static class ElectricalEnergyMeasurement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Energy", Energy);
+            if (StartTimestamp is not null) MatterText.AppendField(text, "StartTimestamp", StartTimestamp);
+            if (EndTimestamp is not null) MatterText.AppendField(text, "EndTimestamp", EndTimestamp);
+            if (StartSystime is not null) MatterText.AppendField(text, "StartSystime", StartSystime);
+            if (EndSystime is not null) MatterText.AppendField(text, "EndSystime", EndSystime);
+            if (ApparentEnergy is not null) MatterText.AppendField(text, "ApparentEnergy", ApparentEnergy);
+            if (ReactiveEnergy is not null) MatterText.AppendField(text, "ReactiveEnergy", ReactiveEnergy);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the CumulativeEnergyMeasured event.</summary>
@@ -218,6 +241,14 @@ public static class ElectricalEnergyMeasurement
             EnergyImported = MatterFields.Optional(value, 0, "energyImported") is { IsNull: false } field0 ? EnergyMeasurementStruct.Read(field0) : null,
             EnergyExported = MatterFields.Optional(value, 1, "energyExported") is { IsNull: false } field1 ? EnergyMeasurementStruct.Read(field1) : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (EnergyImported is not null) MatterText.AppendField(text, "EnergyImported", EnergyImported);
+            if (EnergyExported is not null) MatterText.AppendField(text, "EnergyExported", EnergyExported);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the PeriodicEnergyMeasured event.</summary>
@@ -233,5 +264,13 @@ public static class ElectricalEnergyMeasurement
             EnergyImported = MatterFields.Optional(value, 0, "energyImported") is { IsNull: false } field0 ? EnergyMeasurementStruct.Read(field0) : null,
             EnergyExported = MatterFields.Optional(value, 1, "energyExported") is { IsNull: false } field1 ? EnergyMeasurementStruct.Read(field1) : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (EnergyImported is not null) MatterText.AppendField(text, "EnergyImported", EnergyImported);
+            if (EnergyExported is not null) MatterText.AppendField(text, "EnergyExported", EnergyExported);
+            return text.Append('}').ToString();
+        }
     }
 }

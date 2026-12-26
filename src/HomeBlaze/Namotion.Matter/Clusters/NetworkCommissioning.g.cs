@@ -131,6 +131,14 @@ public static class NetworkCommissioning
             writer.WriteBoolean(Connected);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NetworkId", NetworkId);
+            MatterText.AppendField(text, "Connected", Connected);
+            return text.Append('}').ToString();
+        }
     }
 
     [Flags]
@@ -195,6 +203,20 @@ public static class NetworkCommissioning
             writer.WriteUInt64(Lqi);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PanId", PanId);
+            MatterText.AppendField(text, "ExtendedPanId", ExtendedPanId);
+            MatterText.AppendField(text, "NetworkName", NetworkName);
+            MatterText.AppendField(text, "Channel", Channel);
+            MatterText.AppendField(text, "Version", Version);
+            MatterText.AppendField(text, "ExtendedAddress", ExtendedAddress);
+            MatterText.AppendField(text, "Rssi", Rssi);
+            MatterText.AppendField(text, "Lqi", Lqi);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum WiFiBandEnum
@@ -254,6 +276,18 @@ public static class NetworkCommissioning
                 writer.WriteInt64(field5);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Security", Security);
+            MatterText.AppendField(text, "Ssid", Ssid);
+            MatterText.AppendField(text, "Bssid", Bssid);
+            MatterText.AppendField(text, "Channel", Channel);
+            if (WiFiBand is not null) MatterText.AppendField(text, "WiFiBand", WiFiBand);
+            if (Rssi is not null) MatterText.AppendField(text, "Rssi", Rssi);
+            return text.Append('}').ToString();
         }
     }
 
@@ -318,6 +352,16 @@ public static class NetworkCommissioning
             WiFiScanResults = MatterFields.Optional(value, 2, "wiFiScanResults") is { IsNull: false } field2 ? field2.GetList(WiFiInterfaceScanResultStruct.Read) : null,
             ThreadScanResults = MatterFields.Optional(value, 3, "threadScanResults") is { IsNull: false } field3 ? field3.GetList(ThreadInterfaceScanResultStruct.Read) : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NetworkingStatus", NetworkingStatus);
+            if (DebugText is not null) MatterText.AppendField(text, "DebugText", DebugText);
+            if (WiFiScanResults is not null) MatterText.AppendField(text, "WiFiScanResults", WiFiScanResults);
+            if (ThreadScanResults is not null) MatterText.AppendField(text, "ThreadScanResults", ThreadScanResults);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AddOrUpdateWiFiNetwork command.</summary>
@@ -403,6 +447,15 @@ public static class NetworkCommissioning
             DebugText = MatterFields.Optional(value, 1, "debugText") is { IsNull: false } field1 ? field1.GetString() : null,
             NetworkIndex = MatterFields.Optional(value, 2, "networkIndex") is { IsNull: false } field2 ? field2.GetByte() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NetworkingStatus", NetworkingStatus);
+            if (DebugText is not null) MatterText.AppendField(text, "DebugText", DebugText);
+            if (NetworkIndex is not null) MatterText.AppendField(text, "NetworkIndex", NetworkIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ConnectNetwork command.</summary>
@@ -442,6 +495,15 @@ public static class NetworkCommissioning
             DebugText = MatterFields.Optional(value, 1, "debugText") is { IsNull: false } field1 ? field1.GetString() : null,
             ErrorValue = MatterFields.Optional(value, 2, "errorValue") is { IsNull: false } field2 ? field2.GetInt32() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NetworkingStatus", NetworkingStatus);
+            if (DebugText is not null) MatterText.AppendField(text, "DebugText", DebugText);
+            MatterText.AppendField(text, "ErrorValue", ErrorValue);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ReorderNetwork command.</summary>

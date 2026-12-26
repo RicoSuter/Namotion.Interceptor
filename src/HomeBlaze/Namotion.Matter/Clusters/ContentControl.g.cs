@@ -157,6 +157,14 @@ public static class ContentControl
             writer.WriteString(ApplicationId);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CatalogVendorId", CatalogVendorId);
+            MatterText.AppendField(text, "ApplicationId", ApplicationId);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class BlockChannelStruct : IMatterPayload
@@ -201,6 +209,16 @@ public static class ContentControl
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "BlockChannelIndex", BlockChannelIndex);
+            MatterText.AppendField(text, "MajorNumber", MajorNumber);
+            MatterText.AppendField(text, "MinorNumber", MinorNumber);
+            if (Identifier is not null) MatterText.AppendField(text, "Identifier", Identifier);
+            return text.Append('}').ToString();
+        }
     }
 
     [Flags]
@@ -239,6 +257,14 @@ public static class ContentControl
                 writer.WriteString(field1);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "RatingName", RatingName);
+            if (RatingNameDesc is not null) MatterText.AppendField(text, "RatingNameDesc", RatingNameDesc);
+            return text.Append('}').ToString();
         }
     }
 
@@ -288,6 +314,16 @@ public static class ContentControl
             writer.WriteUInt64(EndMinute);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "StartHour", StartHour);
+            MatterText.AppendField(text, "StartMinute", StartMinute);
+            MatterText.AppendField(text, "EndHour", EndHour);
+            MatterText.AppendField(text, "EndMinute", EndMinute);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class TimeWindowStruct : IMatterPayload
@@ -324,6 +360,15 @@ public static class ContentControl
             MatterFields.WriteList(writer, TimePeriod);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "TimeWindowIndex", TimeWindowIndex);
+            MatterText.AppendField(text, "DayOfWeek", DayOfWeek);
+            MatterText.AppendField(text, "TimePeriod", TimePeriod);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the UpdatePin command.</summary>
@@ -354,6 +399,13 @@ public static class ContentControl
         {
             PinCode = MatterFields.Required(value, 0, "pinCode").GetString(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PinCode", PinCode);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AddBonusTime command.</summary>

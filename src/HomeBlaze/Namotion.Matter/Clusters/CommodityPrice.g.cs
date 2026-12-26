@@ -104,6 +104,16 @@ public static class CommodityPrice
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Price", Price);
+            MatterText.AppendField(text, "Source", Source);
+            if (Description is not null) MatterText.AppendField(text, "Description", Description);
+            if (TariffComponentId is not null) MatterText.AppendField(text, "TariffComponentId", TariffComponentId);
+            return text.Append('}').ToString();
+        }
     }
 
     [Flags]
@@ -174,6 +184,18 @@ public static class CommodityPrice
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PeriodStart", PeriodStart);
+            MatterText.AppendField(text, "PeriodEnd", PeriodEnd);
+            if (Price is not null) MatterText.AppendField(text, "Price", Price);
+            if (PriceLevel is not null) MatterText.AppendField(text, "PriceLevel", PriceLevel);
+            if (Description is not null) MatterText.AppendField(text, "Description", Description);
+            if (Components is not null) MatterText.AppendField(text, "Components", Components);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the GetDetailedPriceRequest command.</summary>
@@ -200,6 +222,13 @@ public static class CommodityPrice
         {
             CurrentPrice = MatterFields.Optional(value, 0, "currentPrice") is { IsNull: false } field0 ? CommodityPriceStruct.Read(field0) : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CurrentPrice", CurrentPrice);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the GetDetailedForecastRequest command.</summary>
@@ -226,6 +255,13 @@ public static class CommodityPrice
         {
             PriceForecast = MatterFields.Required(value, 0, "priceForecast").GetList(CommodityPriceStruct.Read),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PriceForecast", PriceForecast);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the PriceChange event.</summary>
@@ -238,5 +274,12 @@ public static class CommodityPrice
         {
             CurrentPrice = MatterFields.Optional(value, 0, "currentPrice") is { IsNull: false } field0 ? CommodityPriceStruct.Read(field0) : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CurrentPrice", CurrentPrice);
+            return text.Append('}').ToString();
+        }
     }
 }

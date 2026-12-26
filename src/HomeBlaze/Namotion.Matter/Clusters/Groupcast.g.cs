@@ -151,6 +151,18 @@ public static class Groupcast
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "GroupId", GroupId);
+            if (Endpoints is not null) MatterText.AppendField(text, "Endpoints", Endpoints);
+            MatterText.AppendField(text, "KeySetId", KeySetId);
+            if (HasAuxiliaryAcl is not null) MatterText.AppendField(text, "HasAuxiliaryAcl", HasAuxiliaryAcl);
+            MatterText.AppendField(text, "McastAddrPolicy", McastAddrPolicy);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum MulticastAddrPolicyEnum
@@ -253,6 +265,14 @@ public static class Groupcast
             GroupId = MatterFields.Required(value, 0, "groupId").GetUInt16(),
             Endpoints = MatterFields.Required(value, 1, "endpoints").GetList(static item => item.GetUInt16()),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "GroupId", GroupId);
+            MatterText.AppendField(text, "Endpoints", Endpoints);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the UpdateGroupKey command.</summary>
@@ -353,5 +373,20 @@ public static class Groupcast
             GroupcastTestResult = (GroupcastTestResultEnum)MatterFields.Required(value, 7, "groupcastTestResult").GetInt32(),
             FabricIndex = MatterFields.Required(value, 254, "fabricIndex").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (SourceIpAddress is not null) MatterText.AppendField(text, "SourceIpAddress", SourceIpAddress);
+            if (DestinationIpAddress is not null) MatterText.AppendField(text, "DestinationIpAddress", DestinationIpAddress);
+            if (GroupId is not null) MatterText.AppendField(text, "GroupId", GroupId);
+            if (EndpointId is not null) MatterText.AppendField(text, "EndpointId", EndpointId);
+            if (ClusterId is not null) MatterText.AppendField(text, "ClusterId", ClusterId);
+            if (ElementId is not null) MatterText.AppendField(text, "ElementId", ElementId);
+            if (AccessAllowed is not null) MatterText.AppendField(text, "AccessAllowed", AccessAllowed);
+            MatterText.AppendField(text, "GroupcastTestResult", GroupcastTestResult);
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 }

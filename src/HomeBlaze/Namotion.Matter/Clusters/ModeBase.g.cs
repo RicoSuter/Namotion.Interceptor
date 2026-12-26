@@ -45,5 +45,13 @@ public static class ModeBase
             Status = (ModeChangeStatus)MatterFields.Required(value, 0, "status").GetInt32(),
             StatusText = MatterFields.Optional(value, 1, "statusText") is { IsNull: false } field1 ? field1.GetString() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            if (StatusText is not null) MatterText.AppendField(text, "StatusText", StatusText);
+            return text.Append('}').ToString();
+        }
     }
 }

@@ -82,6 +82,14 @@ public static class ContentLauncher
             writer.WriteString(Value);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Name", Name);
+            MatterText.AppendField(text, "Value", Value);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class BrandingInformationStruct : IMatterPayload
@@ -141,6 +149,18 @@ public static class ContentLauncher
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ProviderName", ProviderName);
+            if (Background is not null) MatterText.AppendField(text, "Background", Background);
+            if (Logo is not null) MatterText.AppendField(text, "Logo", Logo);
+            if (ProgressBar is not null) MatterText.AppendField(text, "ProgressBar", ProgressBar);
+            if (Splash is not null) MatterText.AppendField(text, "Splash", Splash);
+            if (Watermark is not null) MatterText.AppendField(text, "Watermark", Watermark);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class ContentSearchStruct : IMatterPayload
@@ -159,6 +179,13 @@ public static class ContentLauncher
             writer.WriteFieldName(0, "parameterList");
             MatterFields.WriteList(writer, ParameterList);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ParameterList", ParameterList);
+            return text.Append('}').ToString();
         }
     }
 
@@ -188,6 +215,15 @@ public static class ContentLauncher
             writer.WriteFieldName(2, "metric");
             writer.WriteUInt64((ulong)Metric);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Width", Width);
+            MatterText.AppendField(text, "Height", Height);
+            MatterText.AppendField(text, "Metric", Metric);
+            return text.Append('}').ToString();
         }
     }
 
@@ -247,6 +283,15 @@ public static class ContentLauncher
                 MatterFields.WriteList(writer, field2);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Type", Type);
+            MatterText.AppendField(text, "Value", Value);
+            if (ExternalIdList is not null) MatterText.AppendField(text, "ExternalIdList", ExternalIdList);
+            return text.Append('}').ToString();
         }
     }
 
@@ -310,6 +355,15 @@ public static class ContentLauncher
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (PlaybackPosition.IsPresent) MatterText.AppendField(text, "PlaybackPosition", PlaybackPosition.Value);
+            if (TextTrack.IsPresent) MatterText.AppendField(text, "TextTrack", TextTrack.Value);
+            if (AudioTracks.IsPresent) MatterText.AppendField(text, "AudioTracks", AudioTracks.Value);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum StatusEnum
@@ -356,6 +410,15 @@ public static class ContentLauncher
                 field2.Write(writer);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (ImageUrl is not null) MatterText.AppendField(text, "ImageUrl", ImageUrl);
+            if (Color is not null) MatterText.AppendField(text, "Color", Color);
+            if (Size is not null) MatterText.AppendField(text, "Size", Size);
+            return text.Append('}').ToString();
         }
     }
 
@@ -419,6 +482,15 @@ public static class ContentLauncher
                 }
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "LanguageCode", LanguageCode);
+            if (Characteristics.IsPresent) MatterText.AppendField(text, "Characteristics", Characteristics.Value);
+            if (AudioOutputIndex.IsPresent) MatterText.AppendField(text, "AudioOutputIndex", AudioOutputIndex.Value);
+            return text.Append('}').ToString();
         }
     }
 
@@ -509,5 +581,13 @@ public static class ContentLauncher
             Status = (StatusEnum)MatterFields.Required(value, 0, "status").GetInt32(),
             Data = MatterFields.Optional(value, 1, "data") is { IsNull: false } field1 ? field1.GetString() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            if (Data is not null) MatterText.AppendField(text, "Data", Data);
+            return text.Append('}').ToString();
+        }
     }
 }

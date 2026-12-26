@@ -280,6 +280,13 @@ public static class ClusterCodeWriter
             WriteWrite(writer, currentClass, structType);
         }
 
+        // A request payload gets no text: the caller built it, and some carry secrets, such as a PIN.
+        if (isRead)
+        {
+            writer.Line();
+            WriteToString(writer, structType);
+        }
+
         writer.Close();
     }
 
@@ -343,6 +350,27 @@ public static class ClusterCodeWriter
         }
 
         writer.Line("writer.WriteEndStruct();");
+        writer.Close();
+    }
+
+    // An absent optional field is left out, as on the wire; a null mandatory field, or a present null optional one, shows as null.
+    private static void WriteToString(CodeWriter writer, StructDefinition structType)
+    {
+        writer.Line("public override string ToString()");
+        writer.Open();
+        writer.Line("var text = new System.Text.StringBuilder(\"{\");");
+        foreach (var field in structType.Fields)
+        {
+            var append = $"MatterText.AppendField(text, {CodeWriter.Literal(field.Name)}, {field.Name}";
+            writer.Line(field switch
+            {
+                { IsOptional: true, IsNullable: true } => $"if ({field.Name}.IsPresent) {append}.Value);",
+                { IsOptional: true } => $"if ({field.Name} is not null) {append});",
+                _ => $"{append});"
+            });
+        }
+
+        writer.Line("return text.Append('}').ToString();");
         writer.Close();
     }
 

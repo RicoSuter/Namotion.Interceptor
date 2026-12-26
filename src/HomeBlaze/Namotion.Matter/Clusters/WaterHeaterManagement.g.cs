@@ -131,6 +131,18 @@ public static class WaterHeaterManagement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Duration", Duration);
+            if (OneShot is not null) MatterText.AppendField(text, "OneShot", OneShot);
+            if (EmergencyBoost is not null) MatterText.AppendField(text, "EmergencyBoost", EmergencyBoost);
+            if (TemporarySetpoint is not null) MatterText.AppendField(text, "TemporarySetpoint", TemporarySetpoint);
+            if (TargetPercentage is not null) MatterText.AppendField(text, "TargetPercentage", TargetPercentage);
+            if (TargetReheat is not null) MatterText.AppendField(text, "TargetReheat", TargetReheat);
+            return text.Append('}').ToString();
+        }
     }
 
     [Flags]
@@ -167,5 +179,12 @@ public static class WaterHeaterManagement
         {
             BoostInfo = WaterHeaterBoostInfoStruct.Read(MatterFields.Required(value, 0, "boostInfo")),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "BoostInfo", BoostInfo);
+            return text.Append('}').ToString();
+        }
     }
 }

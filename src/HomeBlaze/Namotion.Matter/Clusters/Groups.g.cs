@@ -108,6 +108,14 @@ public static class Groups
             Status = MatterFields.Required(value, 0, "status").GetByte(),
             GroupId = MatterFields.Required(value, 1, "groupId").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            MatterText.AppendField(text, "GroupId", GroupId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ViewGroup command.</summary>
@@ -140,6 +148,15 @@ public static class Groups
             GroupId = MatterFields.Required(value, 1, "groupId").GetUInt16(),
             GroupName = MatterFields.Required(value, 2, "groupName").GetString(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            MatterText.AppendField(text, "GroupId", GroupId);
+            MatterText.AppendField(text, "GroupName", GroupName);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the GetGroupMembership command.</summary>
@@ -174,6 +191,14 @@ public static class Groups
             Capacity = MatterFields.Optional(value, 0, "capacity") is { IsNull: false } field0 ? field0.GetByte() : null,
             GroupList = MatterFields.Required(value, 1, "groupList").GetList(static item => item.GetUInt16()),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Capacity", Capacity);
+            MatterText.AppendField(text, "GroupList", GroupList);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the RemoveGroup command.</summary>
@@ -203,6 +228,14 @@ public static class Groups
             Status = MatterFields.Required(value, 0, "status").GetByte(),
             GroupId = MatterFields.Required(value, 1, "groupId").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            MatterText.AppendField(text, "GroupId", GroupId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AddGroupIfIdentifying command.</summary>

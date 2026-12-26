@@ -141,6 +141,15 @@ public static class ClosureDimension
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (Position.IsPresent) MatterText.AppendField(text, "Position", Position.Value);
+            if (Latch.IsPresent) MatterText.AppendField(text, "Latch", Latch.Value);
+            if (Speed is not null) MatterText.AppendField(text, "Speed", Speed);
+            return text.Append('}').ToString();
+        }
     }
 
     [Flags]
@@ -195,6 +204,14 @@ public static class ClosureDimension
             writer.WriteFieldName(1, "max");
             writer.WriteUInt64(Max);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Min", Min);
+            MatterText.AppendField(text, "Max", Max);
+            return text.Append('}').ToString();
         }
     }
 
@@ -256,6 +273,14 @@ public static class ClosureDimension
             writer.WriteFieldName(1, "max");
             writer.WriteInt64(Max);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Min", Min);
+            MatterText.AppendField(text, "Max", Max);
+            return text.Append('}').ToString();
         }
     }
 

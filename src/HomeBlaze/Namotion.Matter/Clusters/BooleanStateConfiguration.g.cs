@@ -132,6 +132,14 @@ public static class BooleanStateConfiguration
             AlarmsActive = (AlarmModeBitmap)MatterFields.Required(value, 0, "alarmsActive").GetUInt32(),
             AlarmsSuppressed = MatterFields.Optional(value, 1, "alarmsSuppressed") is { IsNull: false } field1 ? (AlarmModeBitmap)field1.GetUInt32() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AlarmsActive", AlarmsActive);
+            if (AlarmsSuppressed is not null) MatterText.AppendField(text, "AlarmsSuppressed", AlarmsSuppressed);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the SensorFault event.</summary>
@@ -144,5 +152,12 @@ public static class BooleanStateConfiguration
         {
             SensorFault = (SensorFaultBitmap)MatterFields.Required(value, 0, "sensorFault").GetUInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SensorFault", SensorFault);
+            return text.Append('}').ToString();
+        }
     }
 }

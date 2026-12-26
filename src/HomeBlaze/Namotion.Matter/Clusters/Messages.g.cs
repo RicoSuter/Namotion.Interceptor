@@ -115,6 +115,14 @@ public static class Messages
             writer.WriteString(Label);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "MessageResponseId", MessageResponseId);
+            MatterText.AppendField(text, "Label", Label);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class MessageStruct : IMatterPayload
@@ -188,6 +196,20 @@ public static class Messages
                 writer.WriteUInt64(field254);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "MessageId", MessageId);
+            MatterText.AppendField(text, "Priority", Priority);
+            MatterText.AppendField(text, "MessageControl", MessageControl);
+            MatterText.AppendField(text, "StartTime", StartTime);
+            MatterText.AppendField(text, "Duration", Duration);
+            MatterText.AppendField(text, "MessageText", MessageText);
+            if (Responses is not null) MatterText.AppendField(text, "Responses", Responses);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
         }
     }
 
@@ -278,6 +300,14 @@ public static class Messages
             MessageId = MatterFields.Required(value, 0, "messageId").GetBytes(),
             FabricIndex = MatterFields.Required(value, 254, "fabricIndex").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "MessageId", MessageId);
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the MessagePresented event.</summary>
@@ -293,6 +323,14 @@ public static class Messages
             MessageId = MatterFields.Required(value, 0, "messageId").GetBytes(),
             FabricIndex = MatterFields.Required(value, 254, "fabricIndex").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "MessageId", MessageId);
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the MessageComplete event.</summary>
@@ -319,5 +357,16 @@ public static class Messages
             FutureMessagesPreference = MatterFields.Optional(value, 3, "futureMessagesPreference") is { IsNull: false } field3 ? (FutureMessagePreferenceEnum)field3.GetInt32() : null,
             FabricIndex = MatterFields.Required(value, 254, "fabricIndex").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "MessageId", MessageId);
+            if (ResponseId.IsPresent) MatterText.AppendField(text, "ResponseId", ResponseId.Value);
+            if (Reply.IsPresent) MatterText.AppendField(text, "Reply", Reply.Value);
+            MatterText.AppendField(text, "FutureMessagesPreference", FutureMessagesPreference);
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 }

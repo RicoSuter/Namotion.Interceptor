@@ -108,6 +108,14 @@ public static class ZoneManagement
             writer.WriteUInt64(Y);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "X", X);
+            MatterText.AppendField(text, "Y", Y);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class TwoDCartesianZoneStruct : IMatterPayload
@@ -144,6 +152,16 @@ public static class ZoneManagement
                 writer.WriteString(field3);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Name", Name);
+            MatterText.AppendField(text, "Use", Use);
+            MatterText.AppendField(text, "Vertices", Vertices);
+            if (Color is not null) MatterText.AppendField(text, "Color", Color);
+            return text.Append('}').ToString();
         }
     }
 
@@ -192,6 +210,16 @@ public static class ZoneManagement
                 field3.Write(writer);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ZoneId", ZoneId);
+            MatterText.AppendField(text, "ZoneType", ZoneType);
+            MatterText.AppendField(text, "ZoneSource", ZoneSource);
+            if (TwoDCartesianZone is not null) MatterText.AppendField(text, "TwoDCartesianZone", TwoDCartesianZone);
+            return text.Append('}').ToString();
         }
     }
 
@@ -246,6 +274,18 @@ public static class ZoneManagement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ZoneId", ZoneId);
+            MatterText.AppendField(text, "InitialDuration", InitialDuration);
+            MatterText.AppendField(text, "AugmentationDuration", AugmentationDuration);
+            MatterText.AppendField(text, "MaxDuration", MaxDuration);
+            MatterText.AppendField(text, "BlindDuration", BlindDuration);
+            if (Sensitivity is not null) MatterText.AppendField(text, "Sensitivity", Sensitivity);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum ZoneTypeEnum
@@ -284,6 +324,13 @@ public static class ZoneManagement
         {
             ZoneId = MatterFields.Required(value, 0, "zoneId").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ZoneId", ZoneId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the UpdateTwoDCartesianZone command.</summary>
@@ -359,6 +406,14 @@ public static class ZoneManagement
             Zone = MatterFields.Required(value, 0, "zone").GetUInt16(),
             Reason = (ZoneEventTriggeredReasonEnum)MatterFields.Required(value, 1, "reason").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Zone", Zone);
+            MatterText.AppendField(text, "Reason", Reason);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ZoneStopped event.</summary>
@@ -374,5 +429,13 @@ public static class ZoneManagement
             Zone = MatterFields.Required(value, 0, "zone").GetUInt16(),
             Reason = (ZoneEventStoppedReasonEnum)MatterFields.Required(value, 1, "reason").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Zone", Zone);
+            MatterText.AppendField(text, "Reason", Reason);
+            return text.Append('}').ToString();
+        }
     }
 }

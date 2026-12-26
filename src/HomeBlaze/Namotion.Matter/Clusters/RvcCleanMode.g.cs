@@ -101,6 +101,14 @@ public static class RvcCleanMode
             writer.WriteUInt64((ulong)Value);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (MfgCode is not null) MatterText.AppendField(text, "MfgCode", MfgCode);
+            MatterText.AppendField(text, "Value", Value);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class ModeOptionStruct : IMatterPayload
@@ -130,6 +138,15 @@ public static class RvcCleanMode
             MatterFields.WriteList(writer, ModeTags);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Label", Label);
+            MatterText.AppendField(text, "Mode", Mode);
+            MatterText.AppendField(text, "ModeTags", ModeTags);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ChangeToModeResponse command.</summary>
@@ -145,5 +162,13 @@ public static class RvcCleanMode
             Status = (ModeChangeStatus)MatterFields.Required(value, 0, "status").GetInt32(),
             StatusText = MatterFields.Optional(value, 1, "statusText") is { IsNull: false } field1 ? field1.GetString() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            if (StatusText is not null) MatterText.AppendField(text, "StatusText", StatusText);
+            return text.Append('}').ToString();
+        }
     }
 }

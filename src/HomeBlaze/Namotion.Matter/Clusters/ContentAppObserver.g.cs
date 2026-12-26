@@ -75,5 +75,14 @@ public static class ContentAppObserver
             Data = MatterFields.Optional(value, 1, "data") is { IsNull: false } field1 ? field1.GetString() : null,
             EncodingHint = MatterFields.Optional(value, 2, "encodingHint") is { IsNull: false } field2 ? field2.GetString() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            if (Data is not null) MatterText.AppendField(text, "Data", Data);
+            if (EncodingHint is not null) MatterText.AppendField(text, "EncodingHint", EncodingHint);
+            return text.Append('}').ToString();
+        }
     }
 }

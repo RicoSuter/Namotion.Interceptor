@@ -121,5 +121,12 @@ public static class BridgedDeviceBasicInformation
         {
             PromisedActiveDuration = MatterFields.Required(value, 0, "promisedActiveDuration").GetUInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PromisedActiveDuration", PromisedActiveDuration);
+            return text.Append('}').ToString();
+        }
     }
 }

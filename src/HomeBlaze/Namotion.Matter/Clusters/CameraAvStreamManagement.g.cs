@@ -238,6 +238,16 @@ public static class CameraAvStreamManagement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "UtcTime", UtcTime);
+            if (MotionZonesActive is not null) MatterText.AppendField(text, "MotionZonesActive", MotionZonesActive);
+            if (BlackAndWhiteActive is not null) MatterText.AppendField(text, "BlackAndWhiteActive", BlackAndWhiteActive);
+            if (UserDefined is not null) MatterText.AppendField(text, "UserDefined", UserDefined);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class AudioCapabilitiesStruct : IMatterPayload
@@ -286,6 +296,16 @@ public static class CameraAvStreamManagement
             }
             writer.WriteEndList();
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "MaxNumberOfChannels", MaxNumberOfChannels);
+            MatterText.AppendField(text, "SupportedCodecs", SupportedCodecs);
+            MatterText.AppendField(text, "SupportedSampleRates", SupportedSampleRates);
+            MatterText.AppendField(text, "SupportedBitDepths", SupportedBitDepths);
+            return text.Append('}').ToString();
         }
     }
 
@@ -347,6 +367,20 @@ public static class CameraAvStreamManagement
             writer.WriteUInt64(ReferenceCount);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AudioStreamId", AudioStreamId);
+            MatterText.AppendField(text, "StreamUsage", StreamUsage);
+            MatterText.AppendField(text, "AudioCodec", AudioCodec);
+            MatterText.AppendField(text, "ChannelCount", ChannelCount);
+            MatterText.AppendField(text, "SampleRate", SampleRate);
+            MatterText.AppendField(text, "BitRate", BitRate);
+            MatterText.AppendField(text, "BitDepth", BitDepth);
+            MatterText.AppendField(text, "ReferenceCount", ReferenceCount);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum ImageCodecEnum
@@ -381,6 +415,15 @@ public static class CameraAvStreamManagement
             writer.WriteFieldName(2, "minBitRate");
             writer.WriteUInt64(MinBitRate);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Codec", Codec);
+            MatterText.AppendField(text, "Resolution", Resolution);
+            MatterText.AppendField(text, "MinBitRate", MinBitRate);
+            return text.Append('}').ToString();
         }
     }
 
@@ -423,6 +466,17 @@ public static class CameraAvStreamManagement
                 writer.WriteBoolean(field4);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Resolution", Resolution);
+            MatterText.AppendField(text, "MaxFrameRate", MaxFrameRate);
+            MatterText.AppendField(text, "ImageCodec", ImageCodec);
+            MatterText.AppendField(text, "RequiresEncodedPixels", RequiresEncodedPixels);
+            if (RequiresHardwareEncoder is not null) MatterText.AppendField(text, "RequiresHardwareEncoder", RequiresHardwareEncoder);
+            return text.Append('}').ToString();
         }
     }
 
@@ -499,6 +553,23 @@ public static class CameraAvStreamManagement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SnapshotStreamId", SnapshotStreamId);
+            MatterText.AppendField(text, "ImageCodec", ImageCodec);
+            MatterText.AppendField(text, "FrameRate", FrameRate);
+            MatterText.AppendField(text, "MinResolution", MinResolution);
+            MatterText.AppendField(text, "MaxResolution", MaxResolution);
+            MatterText.AppendField(text, "Quality", Quality);
+            MatterText.AppendField(text, "ReferenceCount", ReferenceCount);
+            MatterText.AppendField(text, "EncodedPixels", EncodedPixels);
+            MatterText.AppendField(text, "HardwareEncoder", HardwareEncoder);
+            if (WatermarkEnabled is not null) MatterText.AppendField(text, "WatermarkEnabled", WatermarkEnabled);
+            if (OsdEnabled is not null) MatterText.AppendField(text, "OsdEnabled", OsdEnabled);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum TriStateAutoEnum
@@ -545,6 +616,14 @@ public static class CameraAvStreamManagement
             writer.WriteUInt64(Height);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Width", Width);
+            MatterText.AppendField(text, "Height", Height);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class VideoSensorParamsStruct : IMatterPayload
@@ -581,6 +660,16 @@ public static class CameraAvStreamManagement
                 writer.WriteUInt64(field3);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SensorWidth", SensorWidth);
+            MatterText.AppendField(text, "SensorHeight", SensorHeight);
+            MatterText.AppendField(text, "MaxFps", MaxFps);
+            if (MaxHdrfps is not null) MatterText.AppendField(text, "MaxHdrfps", MaxHdrfps);
+            return text.Append('}').ToString();
         }
     }
 
@@ -667,6 +756,25 @@ public static class CameraAvStreamManagement
             writer.WriteUInt64(ReferenceCount);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "VideoStreamId", VideoStreamId);
+            MatterText.AppendField(text, "StreamUsage", StreamUsage);
+            MatterText.AppendField(text, "VideoCodec", VideoCodec);
+            MatterText.AppendField(text, "MinFrameRate", MinFrameRate);
+            MatterText.AppendField(text, "MaxFrameRate", MaxFrameRate);
+            MatterText.AppendField(text, "MinResolution", MinResolution);
+            MatterText.AppendField(text, "MaxResolution", MaxResolution);
+            MatterText.AppendField(text, "MinBitRate", MinBitRate);
+            MatterText.AppendField(text, "MaxBitRate", MaxBitRate);
+            MatterText.AppendField(text, "KeyFrameInterval", KeyFrameInterval);
+            if (WatermarkEnabled is not null) MatterText.AppendField(text, "WatermarkEnabled", WatermarkEnabled);
+            if (OsdEnabled is not null) MatterText.AppendField(text, "OsdEnabled", OsdEnabled);
+            MatterText.AppendField(text, "ReferenceCount", ReferenceCount);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AudioStreamAllocate command.</summary>
@@ -713,6 +821,13 @@ public static class CameraAvStreamManagement
         {
             AudioStreamId = MatterFields.Required(value, 0, "audioStreamId").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AudioStreamId", AudioStreamId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AudioStreamDeallocate command.</summary>
@@ -799,6 +914,13 @@ public static class CameraAvStreamManagement
         {
             VideoStreamId = MatterFields.Required(value, 0, "videoStreamId").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "VideoStreamId", VideoStreamId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the VideoStreamModify command.</summary>
@@ -897,6 +1019,13 @@ public static class CameraAvStreamManagement
         {
             SnapshotStreamId = MatterFields.Required(value, 0, "snapshotStreamId").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SnapshotStreamId", SnapshotStreamId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the SnapshotStreamModify command.</summary>
@@ -1001,5 +1130,14 @@ public static class CameraAvStreamManagement
             ImageCodec = (ImageCodecEnum)MatterFields.Required(value, 1, "imageCodec").GetInt32(),
             Resolution = VideoResolutionStruct.Read(MatterFields.Required(value, 2, "resolution")),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Data", Data);
+            MatterText.AppendField(text, "ImageCodec", ImageCodec);
+            MatterText.AppendField(text, "Resolution", Resolution);
+            return text.Append('}').ToString();
+        }
     }
 }

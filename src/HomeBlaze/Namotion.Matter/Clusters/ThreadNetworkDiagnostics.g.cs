@@ -289,6 +289,26 @@ public static class ThreadNetworkDiagnostics
             writer.WriteBoolean(IsChild);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ExtAddress", ExtAddress);
+            MatterText.AppendField(text, "Age", Age);
+            MatterText.AppendField(text, "Rloc16", Rloc16);
+            MatterText.AppendField(text, "LinkFrameCounter", LinkFrameCounter);
+            MatterText.AppendField(text, "MleFrameCounter", MleFrameCounter);
+            MatterText.AppendField(text, "Lqi", Lqi);
+            MatterText.AppendField(text, "AverageRssi", AverageRssi);
+            MatterText.AppendField(text, "LastRssi", LastRssi);
+            MatterText.AppendField(text, "FrameErrorRate", FrameErrorRate);
+            MatterText.AppendField(text, "MessageErrorRate", MessageErrorRate);
+            MatterText.AppendField(text, "RxOnWhenIdle", RxOnWhenIdle);
+            MatterText.AppendField(text, "FullThreadDevice", FullThreadDevice);
+            MatterText.AppendField(text, "FullNetworkData", FullNetworkData);
+            MatterText.AppendField(text, "IsChild", IsChild);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum NetworkFaultEnum
@@ -371,6 +391,24 @@ public static class ThreadNetworkDiagnostics
             writer.WriteBoolean(ChannelMaskPresent);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ActiveTimestampPresent", ActiveTimestampPresent);
+            MatterText.AppendField(text, "PendingTimestampPresent", PendingTimestampPresent);
+            MatterText.AppendField(text, "MasterKeyPresent", MasterKeyPresent);
+            MatterText.AppendField(text, "NetworkNamePresent", NetworkNamePresent);
+            MatterText.AppendField(text, "ExtendedPanIdPresent", ExtendedPanIdPresent);
+            MatterText.AppendField(text, "MeshLocalPrefixPresent", MeshLocalPrefixPresent);
+            MatterText.AppendField(text, "DelayPresent", DelayPresent);
+            MatterText.AppendField(text, "PanIdPresent", PanIdPresent);
+            MatterText.AppendField(text, "ChannelPresent", ChannelPresent);
+            MatterText.AppendField(text, "PskcPresent", PskcPresent);
+            MatterText.AppendField(text, "SecurityPolicyPresent", SecurityPolicyPresent);
+            MatterText.AppendField(text, "ChannelMaskPresent", ChannelMaskPresent);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class RouteTableStruct : IMatterPayload
@@ -435,6 +473,22 @@ public static class ThreadNetworkDiagnostics
             writer.WriteBoolean(LinkEstablished);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ExtAddress", ExtAddress);
+            MatterText.AppendField(text, "Rloc16", Rloc16);
+            MatterText.AppendField(text, "RouterId", RouterId);
+            MatterText.AppendField(text, "NextHop", NextHop);
+            MatterText.AppendField(text, "PathCost", PathCost);
+            MatterText.AppendField(text, "LqiIn", LqiIn);
+            MatterText.AppendField(text, "LqiOut", LqiOut);
+            MatterText.AppendField(text, "Age", Age);
+            MatterText.AppendField(text, "Allocated", Allocated);
+            MatterText.AppendField(text, "LinkEstablished", LinkEstablished);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum RoutingRoleEnum
@@ -470,6 +524,14 @@ public static class ThreadNetworkDiagnostics
             writer.WriteUInt64(Flags);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "RotationTime", RotationTime);
+            MatterText.AppendField(text, "Flags", Flags);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ConnectionStatus event.</summary>
@@ -482,6 +544,13 @@ public static class ThreadNetworkDiagnostics
         {
             ConnectionStatus = (ConnectionStatusEnum)MatterFields.Required(value, 0, "connectionStatus").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ConnectionStatus", ConnectionStatus);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the NetworkFaultChange event.</summary>
@@ -497,5 +566,13 @@ public static class ThreadNetworkDiagnostics
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (NetworkFaultEnum)item.GetInt32()),
             Previous = MatterFields.Required(value, 1, "previous").GetList(static item => (NetworkFaultEnum)item.GetInt32()),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Current", Current);
+            MatterText.AppendField(text, "Previous", Previous);
+            return text.Append('}').ToString();
+        }
     }
 }

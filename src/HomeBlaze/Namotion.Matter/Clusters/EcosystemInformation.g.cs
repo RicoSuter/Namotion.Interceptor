@@ -47,6 +47,14 @@ public static class EcosystemInformation
             writer.WriteUInt64(Revision);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "DeviceType", DeviceType);
+            MatterText.AppendField(text, "Revision", Revision);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class EcosystemDeviceStruct : IMatterPayload
@@ -121,6 +129,20 @@ public static class EcosystemInformation
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (DeviceName is not null) MatterText.AppendField(text, "DeviceName", DeviceName);
+            if (DeviceNameLastEdit is not null) MatterText.AppendField(text, "DeviceNameLastEdit", DeviceNameLastEdit);
+            if (BridgedEndpoint is not null) MatterText.AppendField(text, "BridgedEndpoint", BridgedEndpoint);
+            if (OriginalEndpoint is not null) MatterText.AppendField(text, "OriginalEndpoint", OriginalEndpoint);
+            MatterText.AppendField(text, "DeviceTypes", DeviceTypes);
+            MatterText.AppendField(text, "UniqueLocationIds", UniqueLocationIds);
+            MatterText.AppendField(text, "UniqueLocationIdsLastEdit", UniqueLocationIdsLastEdit);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class EcosystemLocationStruct : IMatterPayload
@@ -157,6 +179,16 @@ public static class EcosystemInformation
                 writer.WriteUInt64(field254);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "UniqueLocationId", UniqueLocationId);
+            MatterText.AppendField(text, "LocationDescriptor", LocationDescriptor);
+            MatterText.AppendField(text, "LocationDescriptorLastEdit", LocationDescriptorLastEdit);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
         }
     }
 }

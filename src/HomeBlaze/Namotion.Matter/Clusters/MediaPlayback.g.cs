@@ -172,6 +172,14 @@ public static class MediaPlayback
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "UpdatedAt", UpdatedAt);
+            MatterText.AppendField(text, "Position", Position);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum PlaybackStateEnum
@@ -246,6 +254,15 @@ public static class MediaPlayback
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "LanguageCode", LanguageCode);
+            if (Characteristics.IsPresent) MatterText.AppendField(text, "Characteristics", Characteristics.Value);
+            if (DisplayName.IsPresent) MatterText.AppendField(text, "DisplayName", DisplayName.Value);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class TrackStruct : IMatterPayload
@@ -269,6 +286,14 @@ public static class MediaPlayback
             writer.WriteFieldName(1, "trackAttributes");
             TrackAttributes.Write(writer);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Id", Id);
+            MatterText.AppendField(text, "TrackAttributes", TrackAttributes);
+            return text.Append('}').ToString();
         }
     }
 
@@ -347,6 +372,14 @@ public static class MediaPlayback
             Status = (StatusEnum)MatterFields.Required(value, 0, "status").GetInt32(),
             Data = MatterFields.Optional(value, 1, "data") is { IsNull: false } field1 ? field1.GetString() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            if (Data is not null) MatterText.AppendField(text, "Data", Data);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the Seek command.</summary>
@@ -440,5 +473,20 @@ public static class MediaPlayback
             Data = MatterFields.Optional(value, 7, "data") is { IsNull: false } field7 ? field7.GetBytes() : null,
             AudioAdvanceUnmuted = MatterFields.Optional(value, 8, "audioAdvanceUnmuted") is { IsNull: false } field8 ? field8.GetBoolean() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CurrentState", CurrentState);
+            if (StartTime is not null) MatterText.AppendField(text, "StartTime", StartTime);
+            if (Duration is not null) MatterText.AppendField(text, "Duration", Duration);
+            if (SampledPosition is not null) MatterText.AppendField(text, "SampledPosition", SampledPosition);
+            if (PlaybackSpeed is not null) MatterText.AppendField(text, "PlaybackSpeed", PlaybackSpeed);
+            if (SeekRangeEnd is not null) MatterText.AppendField(text, "SeekRangeEnd", SeekRangeEnd);
+            if (SeekRangeStart is not null) MatterText.AppendField(text, "SeekRangeStart", SeekRangeStart);
+            if (Data is not null) MatterText.AppendField(text, "Data", Data);
+            if (AudioAdvanceUnmuted is not null) MatterText.AppendField(text, "AudioAdvanceUnmuted", AudioAdvanceUnmuted);
+            return text.Append('}').ToString();
+        }
     }
 }

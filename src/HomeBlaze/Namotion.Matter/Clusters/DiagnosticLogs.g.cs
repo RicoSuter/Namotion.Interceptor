@@ -98,5 +98,15 @@ public static class DiagnosticLogs
             UtcTimeStamp = MatterFields.Optional(value, 2, "utcTimeStamp") is { IsNull: false } field2 ? field2.GetEpochMicroseconds() : null,
             TimeSinceBoot = MatterFields.Optional(value, 3, "timeSinceBoot") is { IsNull: false } field3 ? field3.GetUInt64() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            MatterText.AppendField(text, "LogContent", LogContent);
+            if (UtcTimeStamp is not null) MatterText.AppendField(text, "UtcTimeStamp", UtcTimeStamp);
+            if (TimeSinceBoot is not null) MatterText.AppendField(text, "TimeSinceBoot", TimeSinceBoot);
+            return text.Append('}').ToString();
+        }
     }
 }
