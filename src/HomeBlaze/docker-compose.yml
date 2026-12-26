@@ -112,7 +112,7 @@ services:
 
   thread:
     # Opt-in Thread border router for the Matter controller; read the Matter documentation before using it.
-    # Needs a Thread USB stick, THREAD_RADIO and THREAD_INTERFACE in .env, and: sudo install -d -m 700 data/Matter/Thread
+    # Needs a Thread USB stick, THREAD_RADIO and THREAD_INTERFACE in .env.
     # Never unplug or plug in a USB serial stick while it runs.
     image: openthread/border-router:v2026.12.0@sha256:4798f4c0ddc8f80160e2fec36d3594e0910fe4f6d6e869ef3164b77acc2b0b3c
     profiles: [thread]
@@ -128,10 +128,9 @@ services:
       # The stick's /dev/serial/by-id/... path; without it, Docker reports this missing device and does not start the service.
       - ${THREAD_RADIO:-/dev/homeblaze-thread-needs-THREAD_RADIO}:/dev/thread-radio
     volumes:
-      - type: bind  # the network's keys and the socket of the REST API, which has no login and returns the keys; homeblaze reaches it as /data/Matter/Thread/otbr.sock
-        source: ./data/Matter/Thread
-        target: /data
-        bind: { create_host_path: false }  # keep: a missing folder fails the start instead of being created
+      # The network's keys and the socket of the REST API, which has no login and returns the keys; homeblaze reaches it
+      # as /data/Matter/Thread/otbr.sock. Docker creates a missing folder, and the entrypoint allows only root in it.
+      - ./data/Matter/Thread:/data
     environment:
       OT_RCP_DEVICE: spinel+hdlc+uart:///dev/thread-radio?uart-baudrate=460800
       OT_INFRA_IF: ${THREAD_INTERFACE:-}    # the LAN interface of the host, such as eth0
