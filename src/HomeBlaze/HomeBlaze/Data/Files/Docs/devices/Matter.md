@@ -312,6 +312,8 @@ A battery and an electricity meter can belong to any device type, so they are ch
 
 While the device is not connected, their values are empty and they stay. A child is replaced when its clusters or the kind of meter change. Endpoints that are not devices, such as the aggregator of a bridge, have no battery or meter.
 
+### Buttons
+
 A `MatterButton` turns the events of the Switch cluster into its `ButtonState`:
 
 | Switch event | `ButtonState` |
@@ -325,7 +327,7 @@ A `MatterButton` turns the events of the Switch cluster into its `ButtonState`:
 
 Once a `Release` or `LongRelease` is published, `ButtonState` returns to `None`, as with the other button devices: the button is no longer pressed. While the device is not connected, `ButtonState` is empty, but its presses are still published; once the device is connected again, it is `None`.
 
-#### Thermostat
+### Thermostat
 
 A `MatterThermostat` maps its Thermostat cluster, whose temperatures the cluster already converts to °C:
 
