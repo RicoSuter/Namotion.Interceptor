@@ -20,6 +20,15 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
         }
         """;
 
+    private const string HostPackageName = "VerifierHostPackage";
+
+    private const string HostPackageSource = """
+        namespace VerifierHostPackage
+        {
+            public static class Marker { }
+        }
+        """;
+
     private readonly ReferenceVerificationFixture _fixture;
     private readonly string _feedDirectory;
     private readonly string _cacheDirectory;
@@ -94,6 +103,47 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
         Assert.Equal(ThinPluginName, failure.PackageName);
         Assert.Contains("Removed", failure.Reason);
         Assert.Empty(result.LoadedPlugins);
+    }
+
+    [Fact]
+    public async Task WhenAPluginIsLoaded_ThenPackageDirectoriesPointToTheUnpackedPackages()
+    {
+        // Arrange
+        // The plugin's manifest declares the package a host dependency, so it loads into the default context.
+        Pack(HostPackageName, "1.0.0", _fixture.CompileAssembly(HostPackageName, HostPackageSource));
+        var thinPluginPath = _fixture.CompileAssembly(ThinPluginName, ThinPluginSource, _fixture.PluginPath);
+        Pack(ThinPluginName, "1.0.0", thinPluginPath,
+            (ReferenceVerificationFixture.PluginAssemblyName, "1.0.0"),
+            (HostPackageName, "1.0.0"));
+        using (var archive = ZipFile.Open(Path.Combine(_feedDirectory, $"{ThinPluginName}.1.0.0.nupkg"), ZipArchiveMode.Update))
+        using (var writer = new StreamWriter(archive.CreateEntry("plugin.json").Open()))
+        {
+            writer.Write($$"""{ "schemaVersion": 1, "hostDependencies": ["{{HostPackageName}}"] }""");
+        }
+
+        using var loader = new NuGetPluginLoader(CreateOptions(verifyReferences: false));
+
+        // Act
+        var result = await loader.LoadPluginsAsync(
+            [new NuGetPluginReference(ThinPluginName, "1.0.0")],
+            CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
+        var plugin = Assert.Single(result.LoadedPlugins);
+        Assert.True(HoldsNuspec(plugin.PackageDirectory, ThinPluginName));
+
+        var privateDependency = Assert.Single(plugin.Dependencies, dependency => dependency.PackageName == ReferenceVerificationFixture.PluginAssemblyName);
+        Assert.Equal(NuGetDependencyClassification.Isolated, privateDependency.Classification);
+        Assert.True(HoldsNuspec(privateDependency.PackageDirectory, ReferenceVerificationFixture.PluginAssemblyName));
+
+        var hostDependency = Assert.Single(plugin.Dependencies, dependency => dependency.PackageName == HostPackageName);
+        Assert.Equal(NuGetDependencyClassification.Host, hostDependency.Classification);
+        Assert.Null(hostDependency.PackageDirectory);
+
+        static bool HoldsNuspec(string? directory, string packageName) =>
+            directory is not null && Directory.EnumerateFiles(directory, "*.nuspec").Any(file =>
+                string.Equals(Path.GetFileName(file), packageName + ".nuspec", StringComparison.OrdinalIgnoreCase));
     }
 
     private NuGetPluginLoaderOptions CreateOptions(bool verifyReferences)
