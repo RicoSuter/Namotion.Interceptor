@@ -307,6 +307,10 @@ namespace Namotion.Devices.Matter
         public string? ProductCode { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? SerialNumber { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=865, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DecibelMilliwatt)]
+        [Namotion.Interceptor.Attributes.Derived]
+        [System.ComponentModel.Category("Network")]
+        public int? SignalStrength { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }

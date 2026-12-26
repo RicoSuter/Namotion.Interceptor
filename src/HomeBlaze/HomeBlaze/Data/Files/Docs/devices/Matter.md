@@ -186,7 +186,7 @@ Matter controller                         /Devices/Matter
          └─ Parts[endpoint]               child endpoints, such as the sensors of a multi-sensor
 ```
 
-A node shows the manufacturer, model, product code, serial number and hardware revision (`HardwareRevision`) of the device and whether it is connected. A bridge such as the Hue Bridge is one node whose devices are the bridged devices. Keys are Matter IDs, so paths stay stable: `/Devices/Matter/Nodes[1]/Devices[3]` is endpoint 3 of node 1.
+A node shows the manufacturer, model, product code, serial number and hardware revision (`HardwareRevision`) of the device and whether it is connected. A Thread node also shows its signal strength (`SignalStrength`) in dBm: for a minimal or sleepy end device the link to its parent, for a router or a full end device the strongest link to a neighbor router, using the average the device measured, else the last value. It updates whenever the device reports its neighbor table, and is empty when the table lists no such link, while it is not reported and for Wi-Fi and Ethernet nodes. A bridge such as the Hue Bridge is one node whose devices are the bridged devices. Keys are Matter IDs, so paths stay stable: `/Devices/Matter/Nodes[1]/Devices[3]` is endpoint 3 of node 1.
 
 | Class | Matter device types | Interfaces |
 |---|---|---|

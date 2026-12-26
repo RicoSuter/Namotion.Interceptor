@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Devices;
@@ -74,7 +75,20 @@ public partial class MatterNode : IDeviceInfo, IConnectionState, ITitleProvider,
     [Derived]
     public string? HardwareRevision => BasicInformation?.HardwareVersionString;
 
+    /// <summary>
+    /// Gets the Thread signal strength in dBm from the neighbor table the node reports: for a minimal or sleepy end device
+    /// the link to its parent, for a router or a full end device the strongest link to a neighbor router; null for a
+    /// node on another network, while the table is not reported or when it lists no such neighbor.
+    /// </summary>
+    [Derived]
+    [State(Unit = StateUnit.DecibelMilliwatt, Position = 865)]
+    [Category("Network")]
+    public int? SignalStrength => MatterSignalStrength.FromNeighborTable(ThreadNetworkDiagnostics?.NeighborTable);
+
     internal BasicInformationCluster? BasicInformation => Clusters.GetValueOrDefault(Namotion.Matter.Clusters.BasicInformation.Id) as BasicInformationCluster;
+
+    private ThreadNetworkDiagnosticsCluster? ThreadNetworkDiagnostics
+        => Clusters.GetValueOrDefault(Namotion.Matter.Clusters.ThreadNetworkDiagnostics.Id) as ThreadNetworkDiagnosticsCluster;
 
     /// <summary>Decommissions the node and removes it from the controller.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected, or its connection ended.</exception>
