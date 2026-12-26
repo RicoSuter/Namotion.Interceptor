@@ -513,7 +513,7 @@ public class NuGetPluginLoader : IDisposable
 
             // Only a version another loader registered from another cache is not cached yet.
             var assemblyPaths = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
-            string? failedPackageName = null;
+            var downloadFailed = false;
             foreach (var (packageName, version) in selectedVersions)
             {
                 try
@@ -524,12 +524,12 @@ public class NuGetPluginLoader : IDisposable
                 {
                     _logger.LogError(exception, "Failed to download the host-shared package '{Package}'.", packageName);
                     FailDependents(pluginGraphs, packageName, failures, $"Download failed: {exception.Message}", exception);
-                    failedPackageName = packageName;
+                    downloadFailed = true;
                     break;
                 }
             }
 
-            if (failedPackageName is not null)
+            if (downloadFailed)
             {
                 continue;
             }
@@ -549,9 +549,9 @@ public class NuGetPluginLoader : IDisposable
 
     /// <summary>
     /// Selects one version of each external host package of the remaining plugins: the one an earlier call loaded, or
-    /// else the highest version that one of these plugins resolved within the common range of all of them. When a
-    /// package has no such version, the plugins that require it fail and the selection starts over without them, so
-    /// no failed plugin narrows the range of another package.
+    /// else the highest version that one of these plugins resolved within the common range of all of them. The plugins
+    /// that require any package without such a version fail, and the selection starts over without them, so no failed
+    /// plugin narrows the range of another package.
     /// </summary>
     private Dictionary<string, NuGetVersion> SelectHostPackageVersions(
         List<ResolvedPluginGraph> pluginGraphs,
@@ -560,7 +560,8 @@ public class NuGetPluginLoader : IDisposable
     {
         while (true)
         {
-            Dictionary<string, NuGetVersion>? selectedVersions = new(StringComparer.OrdinalIgnoreCase);
+            var selectedVersions = new Dictionary<string, NuGetVersion>(StringComparer.OrdinalIgnoreCase);
+            var unavailablePackages = new List<(string PackageName, VersionRange CommonRange)>();
             var packageNames = pluginGraphs
                 .SelectMany(entry => GetExternalHostPackageNames(entry, hostResolver))
                 .Distinct(StringComparer.OrdinalIgnoreCase);
@@ -574,19 +575,25 @@ public class NuGetPluginLoader : IDisposable
 
                 if (version is null)
                 {
-                    FailDependents(pluginGraphs, packageName, failures,
-                        $"No version of the host-shared package '{packageName}' within {commonRange.ToNormalizedString()}, " +
-                        "the range all plugins that require it accept, is available.");
-                    selectedVersions = null;
-                    break;
+                    unavailablePackages.Add((packageName, commonRange));
                 }
-
-                selectedVersions[packageName] = version;
+                else
+                {
+                    selectedVersions[packageName] = version;
+                }
             }
 
-            if (selectedVersions is not null)
+            if (unavailablePackages.Count == 0)
             {
                 return selectedVersions;
+            }
+
+            // All packages of a round fail their dependents together, so the failed plugins do not depend on order.
+            foreach (var (packageName, commonRange) in unavailablePackages)
+            {
+                FailDependents(pluginGraphs, packageName, failures,
+                    $"No version of the host-shared package '{packageName}' within {commonRange.ToNormalizedString()}, " +
+                    "the range all plugins that require it accept, is available.");
             }
         }
     }
@@ -785,7 +792,6 @@ public class NuGetPluginLoader : IDisposable
                     // Dispose sets the flag before it clears the list under this lock, so no plugin is added after.
                     if (_disposed)
                     {
-                        loadContext = null;
                         loadedPlugin.Dispose();
                         throw new ObjectDisposedException(GetType().FullName);
                     }
@@ -798,7 +804,7 @@ public class NuGetPluginLoader : IDisposable
                 _logger.LogInformation("Plugin '{Plugin}' v{Version} loaded with {Count} assemblies.",
                     entry.Request.PackageName, pluginVersion, assemblies.Count);
             }
-            catch (Exception exception) when (exception is not (OperationCanceledException or ObjectDisposedException))
+            catch (Exception exception) when (exception is not OperationCanceledException && !(exception is ObjectDisposedException && _disposed))
             {
                 loadContext?.Unload();
                 _logger.LogError(exception, "Failed to load plugin '{Plugin}'.", entry.Request.PackageName);
