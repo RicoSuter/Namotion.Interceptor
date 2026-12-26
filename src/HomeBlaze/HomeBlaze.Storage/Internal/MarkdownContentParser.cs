@@ -626,19 +626,6 @@ public sealed partial class MarkdownContentParser
     /// <summary>Gets the type that a widget block names with its full name, or null when there is none.</summary>
     internal Type? FindType(string fullName) => _typeProvider.Types.FirstOrDefault(candidate => candidate.FullName == fullName);
 
-    /// <summary>Gets whether the path resolves to a subject from <paramref name="from"/> the way a page resolves it.</summary>
-    internal bool ResolvesToSubject(string path, IInterceptorSubject from)
-    {
-        try
-        {
-            return _pathResolver.ResolveScopedSubject(path, PathStyle.Canonical, from) is not null;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            return false;
-        }
-    }
-
     private static string FormatUsedTwice(string name) => $"The name '{name}' is used twice on this page.";
 
     /// <summary>

@@ -46,6 +46,17 @@ public class BuiltInRolesTests
         // Assert
         Assert.Equal(["reader", "operator"], names);
         Assert.False(BuiltInRoles.IsBuiltIn("everything"));
+        Assert.False(BuiltInRoles.IsBuiltIn("agent"));
+    }
+
+    [Fact]
+    public void WhenTheActionsAreListed_ThenTheyAreReadWriteExecuteAndHistory()
+    {
+        // Act
+        var names = AuthorizationActions.All.Select(action => action.Name);
+
+        // Assert
+        Assert.Equal(["read", "write", "execute", "history"], names);
     }
 
     [Fact]

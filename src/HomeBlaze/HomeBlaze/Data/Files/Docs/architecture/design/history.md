@@ -394,7 +394,7 @@ A `[Historizable]` value that is neither a number nor a state, such as a `GeoCoo
 | `to` | no | now | ISO 8601, read like `from` |
 | `bucket` | no | null (raw) | a fixed size such as `5m`, `30s`, `1h`, `7d` (epoch-aligned), or `day`, `week`, `month`, `year` (local periods in `time_zone`; weeks start Monday) |
 | `time_zone` | no | server local zone | IANA id such as `Europe/Zurich`, for every query; blank counts as absent |
-| `aggregation` | no | `Last` | case-insensitive match against `HistoryAggregations`; `Delta` needs a bucket (else the call returns "Delta needs a bucket.") and only serves properties whose State attribute has `IsCumulative`, otherwise that path carries an error, and a path that does not resolve carries its own "Property not found" error |
+| `aggregation` | no | `Last` | case-insensitive match against `HistoryAggregations`; `Delta` needs a bucket (else the call returns "Delta needs a bucket.") and only serves properties whose State attribute has `IsCumulative`, otherwise that path carries an error; a path that does not resolve to a readable property carries `Path not found: <path>` for every aggregation, and one whose property the access policy does not allow history on carries `History is not available: ...` |
 | `max_points` | no | 10000 raw, 1000 bucketed | maximum points per path; can only lower the default |
 | `coverage` | no | `summary` | `summary` or `ranges`; `ranges` also lists the covered ranges |
 
@@ -409,7 +409,7 @@ One zone governs the whole call: it reads `from` and `to` when they carry no off
 
 Calendar bucket points carry their period in the zone instead of a timestamp: `2026-03-29` for a day, the ISO 8601 week `2026-W13` (numbered in its ISO week-numbering year), `2026-03` for a month and `2026` for a year. Days are 23 or 25 hours long across daylight saving changes; a skipped local midnight starts the day at the transition.
 
-Unknown or non-servable aggregations return a structured error with the `available` set; empty results and unknown paths are not errors, except that `Delta` and `Integral` on a path that does not resolve return a per-path error, because they need the property to check that it is cumulative or to read its unit. `Delta` and `Integral` without a bucket are refused, because raw samples would read as increases or energy. Aggregation input is normalized case-insensitively at the MCP boundary. Internal identifiers use ordinal comparison.
+Unknown or non-servable aggregations return a structured error with the `available` set; empty results are not errors, but a path that does not resolve to a readable property returns a per-path `Path not found: <path>` error for every aggregation, and one whose property the access policy does not allow history on returns a per-path `History is not available: ...` error. `Delta` and `Integral` without a bucket are refused, because raw samples would read as increases or energy. Aggregation input is normalized case-insensitively at the MCP boundary. Internal identifiers use ordinal comparison.
 
 ## Planned TimescaleDB tier
 
