@@ -713,7 +713,7 @@ public class ZWaveLinkDiagnosticsTests
         var link = hub.Devices[20].Link!;
         await WaitForLinkToMatchNodeAsync(hub, 20);
         var before = ReadCounts(link);
-        simulator.Nodes[20].MissedAcknowledgements = 10;
+        simulator.Nodes[20].MissedAcknowledgements = 3;
 
         // Act
         await Assert.ThrowsAnyAsync<Exception>(() => component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default));
@@ -779,6 +779,8 @@ public class ZWaveLinkDiagnosticsTests
         var wrongChecksum = (ushort)(Crc16.Compute(encapsulated) ^ 0xFFFF);
 
         // Act
+        // A good command first, so the received count rises by two and the receive error count by one.
+        simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On });
         simulator.Stick.SendFrame(FrameType.Request, FunctionId.ApplicationCommandHandler,
             [0x00, 20, (byte)(encapsulated.Length + 2), .. encapsulated, (byte)(wrongChecksum >> 8), (byte)wrongChecksum]);
 
@@ -788,7 +790,7 @@ public class ZWaveLinkDiagnosticsTests
         var after = ReadCounts(link);
         var statistics = hub.Controller!.Nodes[20].LinkStatistics!.Value;
         Assert.Equal(before.ReceiveError + 1, after.ReceiveError);
-        Assert.Equal(before.Received + 1, after.Received);
+        Assert.Equal(before.Received + 2, after.Received);
         Assert.Equal(before.CommandFailure, after.CommandFailure);
         Assert.Equal(before.ResponseTimeout, after.ResponseTimeout);
         Assert.Equal(before.TransmitFailure, after.TransmitFailure);
