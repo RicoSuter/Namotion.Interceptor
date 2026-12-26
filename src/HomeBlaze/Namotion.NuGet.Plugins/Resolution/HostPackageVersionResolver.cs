@@ -15,11 +15,6 @@ internal static class HostPackageVersionResolver
 
         foreach (var (packageName, pluginRanges) in requirements)
         {
-            if (pluginRanges.Count == 0)
-            {
-                continue;
-            }
-
             var combined = pluginRanges[0].Range;
             for (int i = 1; i < pluginRanges.Count; i++)
             {

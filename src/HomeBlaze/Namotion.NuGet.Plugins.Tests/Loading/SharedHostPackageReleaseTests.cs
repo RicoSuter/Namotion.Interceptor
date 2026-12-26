@@ -27,14 +27,14 @@ public sealed class SharedHostPackageReleaseTests : IDisposable
         TestPackageWriter.Write(_feedDirectory, "SharedReleaseCorruptPlugin", "1.0.0", corruptAssemblyPath, (FirstPackageName, "[1.0.0, 2.0.0)"));
         TestPackageWriter.Write(_feedDirectory, "SharedReleaseLaterPlugin", "1.0.0", null, (FirstPackageName, "[2.0.0, )"));
         using var loader = new NuGetPluginLoader(CreateOptions(_cacheDirectory, verifyReferences: true));
-        var firstResult = await loader.LoadPluginsAsync([new NuGetPluginReference("SharedReleaseCorruptPlugin", "1.0.0")], CancellationToken.None);
+        var firstResult = await loader.LoadAsync("SharedReleaseCorruptPlugin");
         Assert.Equal("SharedReleaseCorruptPlugin", Assert.Single(firstResult.Failures).PackageName);
 
         // Act
-        var result = await loader.LoadPluginsAsync([new NuGetPluginReference("SharedReleaseLaterPlugin", "1.0.0")], CancellationToken.None);
+        var result = await loader.LoadAsync("SharedReleaseLaterPlugin");
 
         // Assert
-        Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
+        result.AssertSuccess();
     }
 
     [Fact]
@@ -48,16 +48,14 @@ public sealed class SharedHostPackageReleaseTests : IDisposable
         TestPackageWriter.Write(_feedDirectory, "SharedReleasePluginZ", "1.0.0", null, (SecondPackageName, "[1.5.0, )"));
         TestPackageWriter.Write(_feedDirectory, "SharedReleaseLaterPlugin", "1.0.0", null, (FirstPackageName, "[2.0.0, )"));
         using var loader = new NuGetPluginLoader(CreateOptions(_cacheDirectory, verifyReferences: false));
-        var firstResult = await loader.LoadPluginsAsync(
-            [new NuGetPluginReference("SharedReleasePluginX", "1.0.0"), new NuGetPluginReference("SharedReleasePluginZ", "1.0.0")],
-            CancellationToken.None);
+        var firstResult = await loader.LoadAsync("SharedReleasePluginX", "SharedReleasePluginZ");
         Assert.Equal(2, firstResult.Failures.Count);
 
         // Act
-        var result = await loader.LoadPluginsAsync([new NuGetPluginReference("SharedReleaseLaterPlugin", "1.0.0")], CancellationToken.None);
+        var result = await loader.LoadAsync("SharedReleaseLaterPlugin");
 
         // Assert
-        Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
+        result.AssertSuccess();
     }
 
     [Fact]
@@ -68,14 +66,14 @@ public sealed class SharedHostPackageReleaseTests : IDisposable
         TestPackageWriter.Write(_feedDirectory, "SharedReleaseUnloadedPlugin", "1.0.0", null, (FirstPackageName, "[1.0.0, 2.0.0)"));
         TestPackageWriter.Write(_feedDirectory, "SharedReleaseLaterPlugin", "1.0.0", null, (FirstPackageName, "[2.0.0, )"));
         using var loader = new NuGetPluginLoader(CreateOptions(_cacheDirectory, verifyReferences: false));
-        var firstResult = await loader.LoadPluginsAsync([new NuGetPluginReference("SharedReleaseUnloadedPlugin", "1.0.0")], CancellationToken.None);
+        var firstResult = await loader.LoadAsync("SharedReleaseUnloadedPlugin");
         Assert.True(loader.UnloadPlugin(Assert.Single(firstResult.LoadedPlugins)));
 
         // Act
-        var result = await loader.LoadPluginsAsync([new NuGetPluginReference("SharedReleaseLaterPlugin", "1.0.0")], CancellationToken.None);
+        var result = await loader.LoadAsync("SharedReleaseLaterPlugin");
 
         // Assert
-        Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
+        result.AssertSuccess();
     }
 
     [Fact]
@@ -88,13 +86,13 @@ public sealed class SharedHostPackageReleaseTests : IDisposable
         TestPackageWriter.Write(secondFeedDirectory, FirstPackageName, "2.0.0", null);
         TestPackageWriter.Write(secondFeedDirectory, "SharedReleaseSecondLoaderPlugin", "1.0.0", null, (FirstPackageName, "[1.0.0, )"));
         using var firstLoader = new NuGetPluginLoader(CreateOptions(Path.Combine(_cacheDirectory, "first"), verifyReferences: false));
-        var firstResult = await firstLoader.LoadPluginsAsync([new NuGetPluginReference("SharedReleaseFirstLoaderPlugin", "1.0.0")], CancellationToken.None);
-        Assert.True(firstResult.Success, string.Join(", ", firstResult.Failures.Select(failure => failure.Reason)));
+        var firstResult = await firstLoader.LoadAsync("SharedReleaseFirstLoaderPlugin");
+        firstResult.AssertSuccess();
         using var secondLoader = new NuGetPluginLoader(
             CreateOptions(Path.Combine(_cacheDirectory, "second"), verifyReferences: false, secondFeedDirectory));
 
         // Act
-        var result = await secondLoader.LoadPluginsAsync([new NuGetPluginReference("SharedReleaseSecondLoaderPlugin", "1.0.0")], CancellationToken.None);
+        var result = await secondLoader.LoadAsync("SharedReleaseSecondLoaderPlugin");
 
         // Assert
         Assert.Empty(result.LoadedPlugins);
@@ -124,8 +122,8 @@ public sealed class SharedHostPackageReleaseTests : IDisposable
 
             // Act
             var results = await Task.WhenAll(
-                Task.Run(() => firstLoader.LoadPluginsAsync([new NuGetPluginReference(firstPluginName, "1.0.0")], CancellationToken.None)),
-                Task.Run(() => secondLoader.LoadPluginsAsync([new NuGetPluginReference(secondPluginName, "1.0.0")], CancellationToken.None)));
+                Task.Run(() => firstLoader.LoadAsync(firstPluginName)),
+                Task.Run(() => secondLoader.LoadAsync(secondPluginName)));
 
             // Assert
             Assert.Single(results, result => result.Success);

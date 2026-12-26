@@ -117,11 +117,10 @@ public class NuGetPluginLoader : IDisposable
         failures.AddRange(dependencyFailures);
         RemoveFailedPlugins(pluginGraphs, dependencyFailures);
 
-        // From validation to the release, the registered shared versions are read, set and taken back for plugins
-        // that fail, so calls with external host packages run these phases one at a time across all loaders and end
-        // as some serial order would. Loading the plugin assemblies stays inside, because a version is only settled
-        // once the plugins that need it have loaded. A call without external host packages reads and sets nothing
-        // shared; its releases only drop this loader's own registrations, which equals releasing before another call.
+        // Calls with external host packages read, set and take back the registered versions from validation to the
+        // release one at a time across all loaders, so they end as some serial order would. Loading the plugin
+        // assemblies stays inside, because a version is only settled once its plugins have loaded. A call without
+        // them only drops this loader's own registrations, which equals releasing before another call.
         var usesSharedPackages = pluginGraphs.Any(entry => GetExternalHostPackageNames(entry, hostResolver).Any());
         if (usesSharedPackages)
         {
@@ -507,13 +506,14 @@ public class NuGetPluginLoader : IDisposable
         List<NuGetPluginFailure> failures,
         CancellationToken cancellationToken)
     {
-        while (true)
+        Dictionary<string, NuGetVersion> selectedVersions;
+        var assemblyPaths = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
+        do
         {
-            var selectedVersions = SelectHostPackageVersions(pluginGraphs, hostResolver, failures);
+            selectedVersions = SelectHostPackageVersions(pluginGraphs, hostResolver, failures);
+            assemblyPaths.Clear();
 
             // Only a version another loader registered from another cache is not cached yet.
-            var assemblyPaths = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
-            var downloadFailed = false;
             foreach (var (packageName, version) in selectedVersions)
             {
                 try
@@ -524,26 +524,18 @@ public class NuGetPluginLoader : IDisposable
                 {
                     _logger.LogError(exception, "Failed to download the host-shared package '{Package}'.", packageName);
                     FailDependents(pluginGraphs, packageName, failures, $"Download failed: {exception.Message}", exception);
-                    downloadFailed = true;
-                    break;
                 }
             }
+        }
+        while (assemblyPaths.Count < selectedVersions.Count);
 
-            if (downloadFailed)
+        foreach (var (packageName, version) in selectedVersions)
+        {
+            _hostAssemblyRegistry.AddPackage(packageName, version, assemblyPaths[packageName]);
+            foreach (var entry in pluginGraphs.Where(entry => entry.Requirements.ContainsKey(packageName)))
             {
-                continue;
+                entry.FlatDependencies[packageName] = version;
             }
-
-            foreach (var (packageName, version) in selectedVersions)
-            {
-                _hostAssemblyRegistry.AddPackage(packageName, version, assemblyPaths[packageName]);
-                foreach (var entry in pluginGraphs.Where(entry => entry.Requirements.ContainsKey(packageName)))
-                {
-                    entry.FlatDependencies[packageName] = version;
-                }
-            }
-
-            return;
         }
     }
 
