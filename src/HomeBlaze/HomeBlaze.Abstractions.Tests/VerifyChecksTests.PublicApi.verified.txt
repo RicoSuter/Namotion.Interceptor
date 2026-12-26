@@ -610,6 +610,14 @@ namespace HomeBlaze.Abstractions.Devices.Vehicles
         decimal? TotalDrivenDistance { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Estimates the usable capacity of the battery of a vehicle.")]
+    public interface IVehicleBatteryCapacityState
+    {
+        [HomeBlaze.Abstractions.Attributes.State(IsEstimated=true, Position=345, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.WattHour)]
+        [System.ComponentModel.Category("Charging")]
+        decimal? EstimatedBatteryCapacity { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Starts and stops the charging of a vehicle and sets its charge limit.")]
     public interface IVehicleChargingController
     {
