@@ -79,6 +79,31 @@ public sealed class SharedHostPackageReleaseTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenTheVersionAnotherLoaderLoadedIsMissingInTheFeeds_ThenThePluginFailsWithTheDownloadFailure()
+    {
+        // Arrange -- the second loader has its own cache and a feed that only holds 2.0.0 of the shared package
+        var secondFeedDirectory = Directory.CreateDirectory(Path.Combine(_cacheDirectory, "secondFeed")).FullName;
+        TestPackageWriter.Write(_feedDirectory, FirstPackageName, "1.0.0", null);
+        TestPackageWriter.Write(_feedDirectory, "SharedReleaseFirstLoaderPlugin", "1.0.0", null, (FirstPackageName, "[1.0.0, )"));
+        TestPackageWriter.Write(secondFeedDirectory, FirstPackageName, "2.0.0", null);
+        TestPackageWriter.Write(secondFeedDirectory, "SharedReleaseSecondLoaderPlugin", "1.0.0", null, (FirstPackageName, "[1.0.0, )"));
+        using var firstLoader = new NuGetPluginLoader(CreateOptions(Path.Combine(_cacheDirectory, "first"), verifyReferences: false));
+        var firstResult = await firstLoader.LoadPluginsAsync([new NuGetPluginReference("SharedReleaseFirstLoaderPlugin", "1.0.0")], CancellationToken.None);
+        Assert.True(firstResult.Success, string.Join(", ", firstResult.Failures.Select(failure => failure.Reason)));
+        using var secondLoader = new NuGetPluginLoader(
+            CreateOptions(Path.Combine(_cacheDirectory, "second"), verifyReferences: false, secondFeedDirectory));
+
+        // Act
+        var result = await secondLoader.LoadPluginsAsync([new NuGetPluginReference("SharedReleaseSecondLoaderPlugin", "1.0.0")], CancellationToken.None);
+
+        // Assert
+        Assert.Empty(result.LoadedPlugins);
+        var failure = Assert.Single(result.Failures);
+        Assert.Equal("SharedReleaseSecondLoaderPlugin", failure.PackageName);
+        Assert.StartsWith("Download failed: ", failure.Reason);
+    }
+
+    [Fact]
     public async Task WhenTwoLoadersLoadPluginsWithCrossedRangesConcurrently_ThenOneLoadsAndTheOtherFails()
     {
         for (var iteration = 0; iteration < 20; iteration++)
@@ -122,11 +147,11 @@ public sealed class SharedHostPackageReleaseTests : IDisposable
         TestPackageWriter.Write(_feedDirectory, packageName, "2.0.0", null);
     }
 
-    private NuGetPluginLoaderOptions CreateOptions(string cacheDirectory, bool verifyReferences)
+    private NuGetPluginLoaderOptions CreateOptions(string cacheDirectory, bool verifyReferences, string? feedDirectory = null)
     {
         return new NuGetPluginLoaderOptions
         {
-            Feeds = [new NuGetFeed("local", _feedDirectory)],
+            Feeds = [new NuGetFeed("local", feedDirectory ?? _feedDirectory)],
             CacheDirectory = cacheDirectory,
             IsHostPackage = name => name.StartsWith("SharedRelease", StringComparison.Ordinal) && !name.Contains("Plugin"),
             VerifyReferences = verifyReferences,
