@@ -141,10 +141,11 @@ services:
       - -c
       - |
         set -e
-        # Without THREAD_INTERFACE, the interface of the default route; the image's run script reads the exported variable.
+        # Without THREAD_INTERFACE, the interface of the IPv4 default route, else of the IPv6 one; the image's run script reads it.
         if [ -z "$$OT_INFRA_IF" ]; then
-          OT_INFRA_IF="$$(ip route show default | awk '{ for (i = 1; i < NF; i++) if ($$i == "dev") { print $$(i + 1); exit } }')"
+          OT_INFRA_IF="$$({ ip route show default; ip -6 route show default; } | awk '{ for (i = 1; i < NF; i++) if ($$i == "dev") { print $$(i + 1); exit } }')"
         fi
+        export OT_INFRA_IF
         if [ -z "$$OT_INFRA_IF" ] || [ ! -e "/sys/class/net/$$OT_INFRA_IF" ]; then
           echo "Set THREAD_INTERFACE in .env to the LAN interface of this host, as 'ip route show default' shows it." >&2
           exit 1

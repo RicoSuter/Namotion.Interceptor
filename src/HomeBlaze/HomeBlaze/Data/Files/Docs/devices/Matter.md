@@ -119,7 +119,7 @@ docker compose --profile thread exec thread ot-ctl networkname
 
 The last command prints the network's name. Then, in the controller's settings, select **Use the compose file's border router** below **Thread border router URL**, which sets it to `unix:///data/Matter/Thread/otbr.sock`, and save.
 
-The border router connects the Thread network to the host's LAN interface of the default route, the name after `dev` in the output of `ip route show default`, and `docker compose --profile thread logs thread` names it after `Infra link selected`. On a host with more than one network, set another one in `.env`, such as `THREAD_INTERFACE=eth1`.
+The border router connects the Thread network to the host's LAN interface of the default route, the name after `dev` in the output of `ip route show default` (or of `ip -6 route show default` on a host without IPv4), and `docker compose --profile thread logs thread` names it after `Infra link selected`. When that is not the LAN, such as on a host with more than one network or with a VPN interface like `wg0` or `tun0` as its default route, set the LAN interface in `.env`, such as `THREAD_INTERFACE=eth1`.
 
 HomeBlaze checks the border router while it is connected to the Matter server: when it connects, when the settings are saved and every 30 seconds. Saving a changed **Thread border router URL** or `ServerUrl` connects to the Matter server again, so both always belong together; a save that changes neither keeps the connection. A URL that is changed but not saved, for example by an agent, has no effect until it is saved, also not when the controller connects again after a lost connection. While the Matter server is not connected, the border router is not checked and the page shows its state as unknown.
 
