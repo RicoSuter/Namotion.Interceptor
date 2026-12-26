@@ -1,6 +1,6 @@
 using System.IO.Compression;
 using System.Runtime.Loader;
-using Microsoft.Extensions.Hosting;
+using System.Text.Json;
 using Namotion.NuGet.Plugins.Configuration;
 using Namotion.NuGet.Plugins.Loading;
 using Xunit;
@@ -37,7 +37,7 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
         {
             public static class Entry
             {
-                public static System.Type HostedServiceType => typeof(Microsoft.Extensions.Hosting.IHostedService);
+                public static System.Type SerializerType => typeof(System.Text.Json.JsonSerializer);
             }
         }
         """;
@@ -163,7 +163,7 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
     public async Task WhenAPluginDependsOnAPackageOfTheSharedFramework_ThenItLoadsWithoutTheFeedHoldingThePackage()
     {
         // Arrange
-        var frameworkAssembly = typeof(IHostedService).Assembly;
+        var frameworkAssembly = typeof(JsonSerializer).Assembly;
         var pluginPath = _fixture.CompileAssembly(FrameworkPluginName, FrameworkPluginSource,
             Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, "System.Runtime.dll"),
             frameworkAssembly.Location);
@@ -181,7 +181,7 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
         Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
         var plugin = Assert.Single(result.LoadedPlugins);
         var entryType = Assert.Single(plugin.Assemblies).GetType("VerifierFrameworkPlugin.Entry")!;
-        Assert.Same(typeof(IHostedService), entryType.GetProperty("HostedServiceType")!.GetValue(null));
+        Assert.Same(typeof(JsonSerializer), entryType.GetProperty("SerializerType")!.GetValue(null));
     }
 
     private NuGetPluginLoaderOptions CreateOptions(bool verifyReferences)
