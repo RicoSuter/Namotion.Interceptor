@@ -1,4 +1,6 @@
+using HomeBlaze.Plugins.StaticAssets;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
 namespace HomeBlaze.Plugins;
@@ -17,10 +19,12 @@ public static class PluginsServiceCollectionExtensions
             config = PluginConfiguration.LoadFrom(pluginConfigPath, AppContext.BaseDirectory);
         }
 
+        services.TryAddSingleton<PluginStaticAssets>();
         services.AddSingleton(serviceProvider =>
             new PluginLoader(
                 config,
-                serviceProvider.GetRequiredService<ILoggerFactory>()));
+                serviceProvider.GetRequiredService<ILoggerFactory>(),
+                serviceProvider.GetRequiredService<PluginStaticAssets>()));
 
         return services;
     }

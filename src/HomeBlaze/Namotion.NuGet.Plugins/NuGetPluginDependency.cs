@@ -19,4 +19,9 @@ public record NuGetPluginDependency
     /// Gets how this dependency was classified (Host, Entry, or Isolated).
     /// </summary>
     public required NuGetDependencyClassification Classification { get; init; }
+
+    /// <summary>
+    /// Gets the folder the dependency package was unpacked to, or null for a host dependency.
+    /// </summary>
+    public string? PackageDirectory { get; init; }
 }

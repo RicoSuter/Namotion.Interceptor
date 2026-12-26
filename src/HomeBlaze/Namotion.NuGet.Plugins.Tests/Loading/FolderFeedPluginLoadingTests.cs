@@ -41,6 +41,38 @@ public class FolderFeedPluginLoadingTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenLoadingFromFolderFeed_ThenPackageDirectoriesPointToTheUnpackedPackages()
+    {
+        // Arrange
+        var pluginsFolder = FindPluginsFolder();
+        var options = CreateOptions(pluginsFolder);
+
+        using var loader = new NuGetPluginLoader(options);
+
+        // Act
+        var result = await loader.LoadPluginsAsync(
+            [new NuGetPluginReference("MyCompany.SamplePlugin1.HomeBlaze", "1.0.0")],
+            CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
+        var plugin = Assert.Single(result.LoadedPlugins);
+        Assert.True(HoldsNuspec(plugin.PackageDirectory, "MyCompany.SamplePlugin1.HomeBlaze"));
+
+        var isolatedDependency = Assert.Single(plugin.Dependencies, dependency => dependency.PackageName == "MyCompany.SamplePlugin1");
+        Assert.Equal(NuGetDependencyClassification.Isolated, isolatedDependency.Classification);
+        Assert.True(HoldsNuspec(isolatedDependency.PackageDirectory, "MyCompany.SamplePlugin1"));
+
+        var hostDependencies = plugin.Dependencies.Where(dependency => dependency.Classification == NuGetDependencyClassification.Host).ToList();
+        Assert.NotEmpty(hostDependencies);
+        Assert.All(hostDependencies, dependency => Assert.Null(dependency.PackageDirectory));
+
+        static bool HoldsNuspec(string? directory, string packageName) =>
+            directory is not null && Directory.EnumerateFiles(directory, "*.nuspec").Any(file =>
+                string.Equals(Path.GetFileName(file), packageName + ".nuspec", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public async Task WhenLoadingFromFolderFeed_ThenCanDiscoverSampleDeviceType()
     {
         // Arrange

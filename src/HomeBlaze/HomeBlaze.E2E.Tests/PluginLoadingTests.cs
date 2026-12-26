@@ -56,6 +56,76 @@ public class PluginLoadingTests
         await Assertions.Expect(hostDependencies).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
     }
 
+    [Fact]
+    public async Task WhenAPluginWidgetIsShown_ThenItsScopedStyleApplies()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+
+        // Act
+        await OpenPluginWidgetPageAsync(page);
+
+        // Assert
+        await Assertions.Expect(page.Locator(".sample-plugin-badge"))
+            .ToHaveCSSAsync("color", "rgb(0, 150, 136)", new() { Timeout = ElementVisibilityTimeout });
+    }
+
+    [Fact]
+    public async Task WhenAPluginWidgetIsShown_ThenItsScriptRan()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+
+        // Act
+        await OpenPluginWidgetPageAsync(page);
+
+        // Assert
+        await Assertions.Expect(page.Locator(".sample-plugin-badge"))
+            .ToHaveAttributeAsync("data-script-loaded", "true", new() { Timeout = ElementVisibilityTimeout });
+    }
+
+    [Fact]
+    public async Task WhenAPluginScriptIsRequested_ThenThePluginEndpointServesIt()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+
+        // Act
+        var response = await page.APIRequest.GetAsync(
+            $"{_fixture.ServerAddress}_content/MyCompany.SamplePlugin1.HomeBlaze/SampleDevice1Widget.razor.js",
+            new() { Headers = new Dictionary<string, string> { ["Accept-Encoding"] = "identity" } });
+
+        // Assert
+        // The static assets of the host send a strong ETag; only the plugin endpoint sends a weak one.
+        Assert.Equal(200, response.Status);
+        Assert.StartsWith("W/", response.Headers["etag"]);
+        Assert.Contains("markLoaded", await response.TextAsync());
+    }
+
+    [Fact]
+    public async Task WhenAPageLoads_ThenThePluginStyleSheetIsLinked()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+
+        // Act
+        await page.GotoAsync(_fixture.ServerAddress);
+        await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
+
+        // Assert
+        // Waits, since the head content is rendered again once the page turns interactive.
+        await Assertions.Expect(page.Locator(
+                "head link[rel=stylesheet][href^='_content/MyCompany.SamplePlugin1.HomeBlaze/'][href$='.bundle.scp.css']"))
+            .ToHaveCountAsync(1, new() { Timeout = ElementVisibilityTimeout });
+    }
+
+    private async Task OpenPluginWidgetPageAsync(IPage page)
+    {
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/PluginSamples/Widgets.md");
+        await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
+        await page.WaitUntilInteractiveAsync();
+    }
+
     private async Task NavigateToPluginsAsync(IPage page)
     {
         await page.GotoAsync(_fixture.ServerAddress);
@@ -68,8 +138,8 @@ public class PluginLoadingTests
         await browserLink.ClickAsync();
         await _fixture.WaitForUrlAsync(page, url => url.Contains("/browser"), PageLoadTimeout);
 
-        // Click on the Plugins entry in the root subject tree
-        var pluginsEntry = page.GetByText("Plugins").First;
+        // Click on the Plugins entry in the root subject tree; exact, so that the PluginSamples folder does not match
+        var pluginsEntry = page.GetByText("Plugins", new() { Exact = true }).First;
         await Assertions.Expect(pluginsEntry).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
         await pluginsEntry.ClickAsync();
 

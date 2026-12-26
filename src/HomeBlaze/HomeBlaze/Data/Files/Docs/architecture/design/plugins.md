@@ -173,6 +173,17 @@ The sample plugins demonstrate the recommended headless/UI separation pattern an
 
 All projects produce `.nupkg` files on build via `GeneratePackageOnBuild`. Listing `MyCompany.SamplePlugin1.HomeBlaze` in `Plugins.json` transitively pulls in `MyCompany.SamplePlugin1` and `MyCompany.Abstractions`. The development `Data/Files/Plugins.json` loads both sample plugins from a local folder feed pointing to the `Plugins` directory. Because both plugins share `MyCompany.Abstractions` in the default context, type identity is preserved -- `IMyDevice` is the same type across all plugins.
 
+### Static Files
+
+A plugin's styles and scripts are served from its loaded package at `_content/{package}/{path}`, the URL the same files have when the Razor class library is referenced at build time. A component therefore works unchanged in both loading modes, for example a JavaScript module imported with `import("./_content/MyCompany.SamplePlugin1.HomeBlaze/SampleDevice1Widget.razor.js")`.
+
+- **What is served**: only the files in the `staticwebassets` folder of the plugin package itself (`PluginStaticAssets`). Files of its isolated dependencies are not served, and a warning is logged when such a dependency has any. A path that is rooted, holds a backslash, has a segment starting with a dot or leaves the folder is answered with 404.
+- **Host files win**: `MapStaticAssets` maps the files of the host with literal routes, which take precedence over the plugin route `_content/{package}/{**path}`, so a plugin cannot replace a file of the host.
+- **Scoped styles**: the page head links the scoped style bundle (`*.bundle.scp.css`) of every loaded plugin package, after the style sheets of the host. `PluginStyleSheets` renders the links through `HeadContent` when a page loads, so a plugin that is loaded or removed later is styled after the next reload. A page or component that renders its own `HeadContent` hides the links while it is shown, because the head shows only the most recently rendered one.
+- **Caching**: the files are not fingerprinted. They are served with `Cache-Control: no-cache`, a weak ETag and `Last-Modified`, so the browser revalidates them and gets the current files on the next page load. Every response has `X-Content-Type-Options: nosniff`.
+
+The Razor SDK packs the files of `wwwroot`, the scoped style bundle and the `.razor.js` modules into the `staticwebassets` folder of the package, taking them from the static web assets manifest that the build writes. `dotnet pack --no-build` reads the manifest of the configuration it packs, which is Release by default, while a plain `dotnet build` writes only the Debug one, so it fails or packs the files of an older Release build. Pass the same `-c` to both commands, or let `dotnet pack` build. A project with `GeneratePackageOnBuild`, such as the sample plugins, packs through `dotnet build` instead, because its `dotnet pack` does not build.
+
 ### Plugin Updates
 
 Plugins support unload and reload but not hot-reload. In practice, HomeBlaze restarts to pick up plugin changes. The update cycle is: unload the plugin group, update the version in `Plugins.json`, reload via `LoadPluginsAsync`.

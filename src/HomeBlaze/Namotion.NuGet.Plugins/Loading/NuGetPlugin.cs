@@ -22,7 +22,8 @@ public class NuGetPlugin : IDisposable
         NuGetPackageMetadata? metadata = null,
         XDocument? nuspec = null,
         JsonElement? pluginManifest = null,
-        IReadOnlyList<NuGetPluginDependency>? dependencies = null)
+        IReadOnlyList<NuGetPluginDependency>? dependencies = null,
+        string? packageDirectory = null)
     {
         PackageName = packageName;
         PackageVersion = packageVersion;
@@ -31,6 +32,7 @@ public class NuGetPlugin : IDisposable
         Nuspec = nuspec;
         PluginManifest = pluginManifest;
         Dependencies = dependencies ?? [];
+        PackageDirectory = packageDirectory;
         _loadContext = loadContext;
     }
 
@@ -70,6 +72,11 @@ public class NuGetPlugin : IDisposable
     /// Gets the parsed plugin.json manifest, if present in the package.
     /// </summary>
     public JsonElement? PluginManifest { get; }
+
+    /// <summary>
+    /// Gets the folder the plugin package was unpacked to, or null if it is not available.
+    /// </summary>
+    public string? PackageDirectory { get; }
 
     /// <summary>
     /// Gets the classified dependencies for this plugin.
