@@ -88,18 +88,24 @@ public class DependencyGraphResolver
     }
 
     /// <summary>
-    /// Flattens the skipped host dependencies of the tree into a dictionary of package name -> highest required minimum version.
+    /// Collects the version ranges the tree requires of each package, including the packages resolution skips.
+    /// A node whose version is not the one in <paramref name="flatDependencies"/> was replaced by an upgrade,
+    /// so its own requirements are left out; those of its children are not.
     /// </summary>
-    internal Dictionary<string, NuGetVersion> FlattenHostRequirements(DependencyNode root)
+    internal Dictionary<string, List<VersionRange>> FlattenRequirements(
+        DependencyNode root, Dictionary<string, NuGetVersion> flatDependencies)
     {
-        var result = new Dictionary<string, NuGetVersion>(StringComparer.OrdinalIgnoreCase);
-        FlattenHostRequirementsRecursive(root, result);
+        var result = new Dictionary<string, List<VersionRange>>(StringComparer.OrdinalIgnoreCase);
+        FlattenRequirementsRecursive(root, flatDependencies, result);
         return result;
     }
 
     private static void FlattenRecursive(DependencyNode node, Dictionary<string, NuGetVersion> result)
     {
-        AddIfHigher(result, node.PackageName, node.Version);
+        if (!result.TryGetValue(node.PackageName, out var existing) || node.Version > existing)
+        {
+            result[node.PackageName] = node.Version;
+        }
 
         foreach (var dependency in node.Dependencies)
         {
@@ -107,24 +113,29 @@ public class DependencyGraphResolver
         }
     }
 
-    private static void FlattenHostRequirementsRecursive(DependencyNode node, Dictionary<string, NuGetVersion> result)
+    private static void FlattenRequirementsRecursive(
+        DependencyNode node,
+        Dictionary<string, NuGetVersion> flatDependencies,
+        Dictionary<string, List<VersionRange>> result)
     {
-        foreach (var (packageName, minimumVersion) in node.HostRequirements)
+        if (flatDependencies[node.PackageName] == node.Version)
         {
-            AddIfHigher(result, packageName, minimumVersion);
+            foreach (var (packageId, versionRange) in node.Requirements)
+            {
+                if (!result.TryGetValue(packageId, out var ranges))
+                {
+                    ranges = [];
+                    result[packageId] = ranges;
+                }
+
+                ranges.Add(versionRange);
+            }
         }
 
+        // A child first visited under a replaced node gets no second node, so its requirements count.
         foreach (var dependency in node.Dependencies)
         {
-            FlattenHostRequirementsRecursive(dependency, result);
-        }
-    }
-
-    private static void AddIfHigher(Dictionary<string, NuGetVersion> result, string packageName, NuGetVersion version)
-    {
-        if (!result.TryGetValue(packageName, out var existing) || version > existing)
-        {
-            result[packageName] = version;
+            FlattenRequirementsRecursive(dependency, flatDependencies, result);
         }
     }
 
@@ -135,6 +146,7 @@ public class DependencyGraphResolver
     {
         var dependencies = await _provider.GetDependenciesAsync(
             node.PackageName, node.Version.ToNormalizedString(), cancellationToken);
+        node.Requirements = dependencies;
 
         foreach (var (dependencyId, versionRange) in dependencies)
         {
@@ -167,11 +179,6 @@ public class DependencyGraphResolver
             // Skip dependencies already provided by the host
             if (_hostDependencies != null && _hostDependencies.Contains(dependencyId))
             {
-                if (versionRange.MinVersion != null)
-                {
-                    node.HostRequirements.Add((dependencyId, versionRange.MinVersion));
-                }
-
                 _logger.LogDebug("Skipping host dependency {PackageId} during resolution.", dependencyId);
                 continue;
             }
@@ -205,13 +212,11 @@ public class DependencyGraphResolver
         }
     }
 
-    // Compares only major and minor: a framework assembly's version carries no patch,
-    // and an older required version binds to the newer assembly.
     private static void ThrowIfNewerThanAvailable(string packageId, VersionRange versionRange, Version availableVersion)
     {
         var requiredVersion = versionRange.MinVersion;
         if (requiredVersion != null &&
-            (requiredVersion.Major, requiredVersion.Minor).CompareTo((availableVersion.Major, availableVersion.Minor)) > 0)
+            !NuGetVersionCompatibility.IsCompatible(requiredVersion, new NuGetVersion(availableVersion.Major, availableVersion.Minor, 0)))
         {
             throw new InvalidOperationException(
                 $"The package '{packageId}' is required in version {requiredVersion.ToNormalizedString()}, " +

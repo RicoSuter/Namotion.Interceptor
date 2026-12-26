@@ -43,8 +43,8 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
         _cacheDirectory = fixture.CreateDirectory();
 
         // Version 2 of the host is a package the plugin depends on, so it only ever loads into the plugin's context.
-        Pack(ReferenceVerificationFixture.HostAssemblyName, "2.0.0", _fixture.HostVersion2Path);
-        Pack(ReferenceVerificationFixture.PluginAssemblyName, "1.0.0", _fixture.PluginPath,
+        TestPackageWriter.Write(_feedDirectory, ReferenceVerificationFixture.HostAssemblyName, "2.0.0", _fixture.HostVersion2Path);
+        TestPackageWriter.Write(_feedDirectory, ReferenceVerificationFixture.PluginAssemblyName, "1.0.0", _fixture.PluginPath,
             (ReferenceVerificationFixture.HostAssemblyName, "2.0.0"));
     }
 
@@ -92,7 +92,7 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
     {
         // Arrange
         var thinPluginPath = _fixture.CompileAssembly(ThinPluginName, ThinPluginSource, _fixture.PluginPath);
-        Pack(ThinPluginName, "1.0.0", thinPluginPath, (ReferenceVerificationFixture.PluginAssemblyName, "1.0.0"));
+        TestPackageWriter.Write(_feedDirectory, ThinPluginName, "1.0.0", thinPluginPath, (ReferenceVerificationFixture.PluginAssemblyName, "1.0.0"));
 
         using var loader = new NuGetPluginLoader(CreateOptions(verifyReferences: true));
 
@@ -116,7 +116,7 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
         var pluginPath = _fixture.CompileAssembly(FrameworkPluginName, FrameworkPluginSource,
             Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, "System.Runtime.dll"),
             frameworkAssembly.Location);
-        Pack(FrameworkPluginName, "1.0.0", pluginPath,
+        TestPackageWriter.Write(_feedDirectory, FrameworkPluginName, "1.0.0", pluginPath,
             (frameworkAssembly.GetName().Name!, $"{frameworkAssembly.GetName().Version!.Major}.0.0"));
 
         using var loader = new NuGetPluginLoader(CreateOptions(verifyReferences: true));
@@ -141,10 +141,5 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
             CacheDirectory = _cacheDirectory,
             VerifyReferences = verifyReferences,
         };
-    }
-
-    private void Pack(string packageName, string version, string assemblyPath, params (string PackageName, string Version)[] dependencies)
-    {
-        TestPackageWriter.Write(_feedDirectory, packageName, version, assemblyPath, dependencies);
     }
 }

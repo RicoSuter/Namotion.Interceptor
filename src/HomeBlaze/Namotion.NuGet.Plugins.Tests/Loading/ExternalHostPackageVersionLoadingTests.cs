@@ -1,0 +1,109 @@
+using Namotion.NuGet.Plugins.Configuration;
+using Namotion.NuGet.Plugins.Loading;
+using Xunit;
+
+namespace Namotion.NuGet.Plugins.Tests.Loading;
+
+public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
+{
+    private const string FirstPluginName = "SharedCheckPluginA";
+
+    private const string SecondPluginName = "SharedCheckPluginB";
+
+    private const string SharedPackageName = "SharedCheckContracts";
+
+    private readonly string _feedDirectory = CreateDirectory();
+    private readonly string _cacheDirectory = CreateDirectory();
+
+    [Fact]
+    public async Task WhenPluginsRequireDisjointRangesOfAPredicateHostPackage_ThenBothFailWithTheConflict()
+    {
+        // Arrange
+        TestPackageWriter.Write(_feedDirectory, FirstPluginName, "1.0.0", null, (SharedPackageName, "[1.0.0, 2.0.0)"));
+        TestPackageWriter.Write(_feedDirectory, SecondPluginName, "1.0.0", null, (SharedPackageName, "[2.0.0, )"));
+        using var loader = new NuGetPluginLoader(CreateOptions(isHostPackage: name => name == SharedPackageName));
+
+        // Act
+        var result = await loader.LoadPluginsAsync(
+            [new NuGetPluginReference(FirstPluginName, "1.0.0"), new NuGetPluginReference(SecondPluginName, "1.0.0")],
+            CancellationToken.None);
+
+        // Assert
+        AssertBothFailWithTheRangeConflict(result);
+    }
+
+    [Fact]
+    public async Task WhenPluginsRequireOverlappingRangesOfAPredicateHostPackage_ThenBothLoad()
+    {
+        // Arrange
+        TestPackageWriter.Write(_feedDirectory, FirstPluginName, "1.0.0", null, (SharedPackageName, "[1.0.0, 2.0.0)"));
+        TestPackageWriter.Write(_feedDirectory, SecondPluginName, "1.0.0", null, (SharedPackageName, "[1.5.0, )"));
+        using var loader = new NuGetPluginLoader(CreateOptions(isHostPackage: name => name == SharedPackageName));
+
+        // Act
+        var result = await loader.LoadPluginsAsync(
+            [new NuGetPluginReference(FirstPluginName, "1.0.0"), new NuGetPluginReference(SecondPluginName, "1.0.0")],
+            CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
+        Assert.Equal(2, result.LoadedPlugins.Count);
+    }
+
+    [Fact]
+    public async Task WhenPluginsRequireDisjointRangesOfAPackageAManifestDeclaresShared_ThenBothFailWithTheConflict()
+    {
+        // Arrange
+        TestPackageWriter.Write(_feedDirectory, FirstPluginName, "1.0.0", null, (SharedPackageName, "[1.0.0, 2.0.0)"));
+        TestPackageWriter.AddFile(_feedDirectory, FirstPluginName, "1.0.0", "plugin.json",
+            $$"""{ "hostDependencies": ["{{SharedPackageName}}"] }""");
+        TestPackageWriter.Write(_feedDirectory, SecondPluginName, "1.0.0", null, (SharedPackageName, "[2.0.0, )"));
+        TestPackageWriter.Write(_feedDirectory, SharedPackageName, "1.0.0", null);
+        TestPackageWriter.Write(_feedDirectory, SharedPackageName, "2.0.0", null);
+        using var loader = new NuGetPluginLoader(CreateOptions(isHostPackage: null));
+
+        // Act
+        var result = await loader.LoadPluginsAsync(
+            [new NuGetPluginReference(FirstPluginName, "1.0.0"), new NuGetPluginReference(SecondPluginName, "1.0.0")],
+            CancellationToken.None);
+
+        // Assert
+        AssertBothFailWithTheRangeConflict(result);
+    }
+
+    public void Dispose()
+    {
+        Directory.Delete(_feedDirectory, recursive: true);
+        Directory.Delete(_cacheDirectory, recursive: true);
+    }
+
+    private static void AssertBothFailWithTheRangeConflict(NuGetPluginLoadResult result)
+    {
+        Assert.Empty(result.LoadedPlugins);
+        Assert.Equal([FirstPluginName, SecondPluginName], result.Failures.Select(failure => failure.PackageName).Order());
+        Assert.All(result.Failures, failure =>
+        {
+            Assert.Equal(
+                $"Cross-plugin host version conflicts: {SharedPackageName}: incompatible ranges from " +
+                $"'{FirstPluginName}' ([1.0.0, 2.0.0)), '{SecondPluginName}' ([2.0.0, ))",
+                failure.Reason);
+            var conflict = Assert.IsType<NuGetPluginRangeConflict>(Assert.Single(failure.Conflicts!));
+            Assert.Equal(SharedPackageName, conflict.PackageName);
+        });
+    }
+
+    private NuGetPluginLoaderOptions CreateOptions(Func<string, bool>? isHostPackage)
+    {
+        return new NuGetPluginLoaderOptions
+        {
+            Feeds = [new NuGetFeed("local", _feedDirectory)],
+            CacheDirectory = _cacheDirectory,
+            IsHostPackage = isHostPackage,
+        };
+    }
+
+    private static string CreateDirectory()
+    {
+        return Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "SharedCheck_" + Guid.NewGuid().ToString("N"))).FullName;
+    }
+}

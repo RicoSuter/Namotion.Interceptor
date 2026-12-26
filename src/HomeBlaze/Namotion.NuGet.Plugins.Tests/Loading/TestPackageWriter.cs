@@ -46,4 +46,14 @@ internal static class TestPackageWriter
             archive.CreateEntryFromFile(assemblyPath, $"lib/net10.0/{Path.GetFileName(assemblyPath)}");
         }
     }
+
+    /// <summary>
+    /// Adds a file to a package that <see cref="Write"/> wrote.
+    /// </summary>
+    public static void AddFile(string feedDirectory, string packageName, string version, string entryName, string content)
+    {
+        using var archive = ZipFile.Open(Path.Combine(feedDirectory, $"{packageName}.{version}.nupkg"), ZipArchiveMode.Update);
+        using var writer = new StreamWriter(archive.CreateEntry(entryName).Open());
+        writer.Write(content);
+    }
 }

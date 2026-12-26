@@ -185,46 +185,51 @@ public class DependencyGraphResolverTests
     }
 
     [Fact]
-    public async Task WhenSeveralPackagesDependOnAHostDependency_ThenTheHighestMinimumVersionIsRequired()
+    public async Task WhenSeveralPackagesDependOnAHostDependency_ThenTheRangesOfAllAreRequired()
     {
-        // Arrange -- A and C depend on B (host) with different minimum versions
+        // Arrange -- A and C depend on B (host) with different ranges
         var hostResolver = HostDependencyResolver.FromAssemblies(
             ("B", new Version(1, 0, 0)));
         var provider = new FakeDependencyInfoProvider(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
         {
-            ["A/1.0.0"] = new("A", "1.0.0", [("B", "[1.0.0, )"), ("C", "[1.0.0, )")]),
-            ["C/1.0.0"] = new("C", "1.0.0", [("B", "[1.2.0, )")])
+            ["A/1.0.0"] = new("A", "1.0.0", [("B", "[1.2.0, )"), ("C", "[1.0.0, )")]),
+            ["C/1.0.0"] = new("C", "1.0.0", [("B", "(, 2.0.0]")])
         });
         var resolver = new DependencyGraphResolver(provider, hostResolver);
 
         // Act
         var graph = await resolver.ResolveAsync("A", "1.0.0", CancellationToken.None);
-        var hostRequirements = resolver.FlattenHostRequirements(graph);
+        var requirements = resolver.FlattenRequirements(graph, resolver.FlattenDependencies(graph));
 
         // Assert
-        var requirement = Assert.Single(hostRequirements);
-        Assert.Equal("B", requirement.Key);
-        Assert.Equal(NuGetVersion.Parse("1.2.0"), requirement.Value);
+        Assert.Equal([VersionRange.Parse("[1.2.0, )"), VersionRange.Parse("(, 2.0.0]")], requirements["B"]);
+        Assert.Equal([VersionRange.Parse("[1.0.0, )")], requirements["C"]);
     }
 
     [Fact]
-    public async Task WhenAHostDependencyRangeHasNoLowerBound_ThenNoVersionIsRequired()
+    public async Task WhenAPackageIsUpgraded_ThenTheRequirementsOfItsReplacedVersionAreLeftOut()
     {
-        // Arrange
+        // Arrange -- B 1.0 is replaced by B 2.0, which C requires; only B 1.0 requires H 9.2 and D
         var hostResolver = HostDependencyResolver.FromAssemblies(
-            ("B", new Version(1, 0, 0)));
+            ("H", new Version(9, 1, 0)));
         var provider = new FakeDependencyInfoProvider(new Dictionary<string, (string Name, string Version, (string Id, string VersionRange)[] Deps)>
         {
-            ["A/1.0.0"] = new("A", "1.0.0", [("B", "(, 2.0.0]")])
+            ["A/1.0.0"] = new("A", "1.0.0", [("B", "[1.0.0, 2.0.0)"), ("C", "[1.0.0, )")]),
+            ["B/1.0.0"] = new("B", "1.0.0", [("H", "[9.2.0, )"), ("D", "[1.0.0, )")]),
+            ["B/2.0.0"] = new("B", "2.0.0", [("H", "[9.0.0, )"), ("D", "[1.0.0, )")]),
+            ["C/1.0.0"] = new("C", "1.0.0", [("B", "[2.0.0, )")]),
+            ["D/1.0.0"] = new("D", "1.0.0", [("H", "[9.1.0, )")])
         });
         var resolver = new DependencyGraphResolver(provider, hostResolver);
 
         // Act
         var graph = await resolver.ResolveAsync("A", "1.0.0", CancellationToken.None);
-        var hostRequirements = resolver.FlattenHostRequirements(graph);
+        var flat = resolver.FlattenDependencies(graph);
+        var requirements = resolver.FlattenRequirements(graph, flat);
 
-        // Assert
-        Assert.Empty(hostRequirements);
+        // Assert -- D was first visited under B 1.0, so its requirement still counts
+        Assert.Equal(NuGetVersion.Parse("2.0.0"), flat["B"]);
+        Assert.Equal([VersionRange.Parse("[9.0.0, )"), VersionRange.Parse("[9.1.0, )")], requirements["H"].OrderBy(range => range.MinVersion));
     }
 
     [Fact]

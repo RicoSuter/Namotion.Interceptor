@@ -4,7 +4,7 @@ namespace Namotion.NuGet.Plugins;
 
 /// <summary>
 /// Validates semantic version compatibility between plugin requirements and host availability.
-/// Rules: major must match exactly, plugin minor &lt;= host minor, patch ignored.
+/// Rule: the available major and minor must be at least the required major and minor; patch ignored.
 /// </summary>
 public static class NuGetVersionCompatibility
 {
@@ -13,17 +13,7 @@ public static class NuGetVersionCompatibility
     /// </summary>
     public static bool IsCompatible(global::NuGet.Versioning.NuGetVersion required, global::NuGet.Versioning.NuGetVersion available)
     {
-        if (required.Major != available.Major)
-        {
-            return false;
-        }
-
-        if (required.Minor > available.Minor)
-        {
-            return false;
-        }
-
-        return true;
+        return (required.Major, required.Minor).CompareTo((available.Major, available.Minor)) <= 0;
     }
 
     /// <summary>
