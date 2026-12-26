@@ -115,7 +115,7 @@ public class MatterCommissioningTests
     }
 
     [Theory]
-    [InlineData(MatterCommissioningFailureReason.NotDiscovered, "No device found. Is it in pairing mode and on the same network?")]
+    [InlineData(MatterCommissioningFailureReason.NotDiscovered, "No device found. Is it in pairing mode and close to the Matter server's Bluetooth adapter or on the same network?")]
     [InlineData(MatterCommissioningFailureReason.PasscodeMismatch, "The device rejected the pairing code.")]
     [InlineData(MatterCommissioningFailureReason.InvalidPayload, "The pairing code is not valid.")]
     [InlineData(MatterCommissioningFailureReason.AttestationRejected, "The device's certificates were not accepted.")]

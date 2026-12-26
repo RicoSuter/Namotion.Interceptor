@@ -47,7 +47,7 @@ internal static class MatterCommissioning
             : exception.CommissioningFailureReason switch
             {
                 MatterCommissioningFailureReason.InvalidPayload => InvalidCodeMessage,
-                MatterCommissioningFailureReason.NotDiscovered => "No device found. Is it in pairing mode and on the same network?",
+                MatterCommissioningFailureReason.NotDiscovered => "No device found. Is it in pairing mode and close to the Matter server's Bluetooth adapter or on the same network?",
                 MatterCommissioningFailureReason.PasscodeMismatch => "The device rejected the pairing code.",
                 MatterCommissioningFailureReason.AttestationRejected => "The device's certificates were not accepted.",
                 MatterCommissioningFailureReason.Timeout => "The device did not respond in time.",

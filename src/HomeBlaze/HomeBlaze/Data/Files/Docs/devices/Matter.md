@@ -81,7 +81,7 @@ Never run the old and the new host at the same time with the same `data/Matter/S
 
 ## Adding Devices
 
-Run the controller's **Commission device** operation with the device's QR code payload (`MT:...`, the text of the QR code) or its 11- or 21-digit manual pairing code. The device then appears under `Nodes`. Commissioning can take a few minutes; the server gives up by itself when it finds no device, by default after 3 minutes.
+Run the controller's **Commission device** operation with the device's QR code payload (`MT:...`, the text of the QR code) or its 11- or 21-digit manual pairing code. The device then appears under `Nodes`. Commissioning can take a few minutes; the server gives up by itself when it finds no device, by default after 3 minutes. A device closes its pairing mode after some minutes; many devices open it again when powered off and on, such as by taking the battery out and putting it back.
 
 - A device that is already on your network, such as a device shared from Apple Home, Google Home or Alexa, or a bridge, is found on the network. In the other ecosystem, choose the option that turns on pairing mode or shares the device with another controller, and use the code it shows.
 - A new Wi-Fi or Thread device is commissioned over Bluetooth, which needs [Bluetooth](#bluetooth) on the server and the Wi-Fi credentials or the Thread dataset that the server hands to the device. When a QR code names only Bluetooth and one of them is missing, the operation says so and does not start.
@@ -89,7 +89,7 @@ Run the controller's **Commission device** operation with the device's QR code p
 - A manual code does not say how the device can be found, so the server tries Bluetooth when it has an adapter.
 - HomeBlaze cannot set Wi-Fi credentials or a Thread dataset yet, so in this version commission devices that are already on the network.
 
-The operation reports a failure in plain words, such as "The pairing code is not valid.", "No device found. Is it in pairing mode and on the same network?" or "The device rejected the pairing code."; the log holds the server's technical error.
+The operation reports a failure in plain words, such as "The pairing code is not valid.", "No device found. Is it in pairing mode and close to the Matter server's Bluetooth adapter or on the same network?" or "The device rejected the pairing code."; the log holds the server's technical error.
 
 ### Philips Hue Bridge
 
@@ -190,7 +190,7 @@ matterjs-server has no authentication: whoever reaches its socket or port contro
 - **"The socket ... does not exist. Start the Matter server (compose profile "matter")."**: the server is not running, or files in `data/Matter/Server` are not owned by user 1000, such as after a copy without `cp -a`, so it cannot create the socket. Start the profile with `docker compose --profile matter up -d`, fix the owner with `sudo chown -R 1000:1000 data/Matter/Server`, and check `docker compose --profile matter logs matter-server`.
 - **`write EPIPE` in the server log during Bluetooth commissioning, or the adapter shows as unknown**: the server cannot reach D-Bus; uncomment the whole [Bluetooth](#bluetooth) block, including `security_opt`.
 - **"The Matter server has schema version ..."**: the server is older than matterjs-server 1.6; update the image.
-- **Device not found during commissioning**: the device is not in pairing mode, or IPv6 or mDNS does not reach it. The server must run with host networking on the same network as the device.
+- **Device not found during commissioning**: the device is not in pairing mode, it is too far from the server's Bluetooth adapter, or IPv6 or mDNS does not reach it. The server must run with host networking on the same network as the device.
 - **A bridged device shows no values**: the bridge reports it unreachable; check the device in the bridge's own app.
 
 ## Design Decisions
