@@ -119,7 +119,8 @@ internal class SharedHostAssemblyRegistry : IDisposable
                 .Where(path => string.Equals(Path.GetFileNameWithoutExtension(path), name, StringComparison.OrdinalIgnoreCase))
                 .ToArray();
 
-            // Set before loading, so a release during the load keeps the version of an assembly that may load.
+            // Means "may have loaded": set before loading, so a release during the load keeps the version, also
+            // when the load then fails.
             package.IsResolved |= paths.Length > 0;
         }
 
