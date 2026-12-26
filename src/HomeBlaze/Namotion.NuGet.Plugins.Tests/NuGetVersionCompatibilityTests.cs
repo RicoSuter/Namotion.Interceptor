@@ -12,6 +12,8 @@ public class NuGetVersionCompatibilityTests
     [InlineData("1.0.0", "1.1.0", true)]   // host has higher minor
     [InlineData("1.0.0", "1.0.5", true)]   // host has higher patch
     [InlineData("1.2.0", "1.3.0", true)]   // host has higher minor
+    [InlineData("1.4.0", "2.0.0", true)]   // host has higher major
+    [InlineData("12.0.3", "13.0.4", true)] // host has higher major, lower minor
     public void WhenHostVersionIsCompatible_ThenReturnsTrue(
         string required, string available, bool expected)
     {
@@ -27,8 +29,8 @@ public class NuGetVersionCompatibilityTests
     }
 
     [Theory]
-    [InlineData("2.0.0", "1.0.0")]   // different major
-    [InlineData("1.0.0", "2.0.0")]   // different major (host higher)
+    [InlineData("2.0.0", "1.0.0")]   // plugin wants higher major
+    [InlineData("2.0.0", "1.9.0")]   // plugin wants higher major, lower minor
     [InlineData("1.4.0", "1.3.0")]   // plugin wants higher minor
     public void WhenHostVersionIsIncompatible_ThenReturnsFalse(string required, string available)
     {
@@ -71,7 +73,7 @@ public class NuGetVersionCompatibilityTests
 
         var pluginDependencies = new Dictionary<string, NuGetVersion>
         {
-            ["LibA"] = NuGetVersion.Parse("2.0.0"),  // major mismatch
+            ["LibA"] = NuGetVersion.Parse("2.0.0"),  // host major too low
             ["LibB"] = NuGetVersion.Parse("2.1.0"),  // host minor too low
         };
 
