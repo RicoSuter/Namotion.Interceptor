@@ -101,19 +101,18 @@ public class NuGetPluginLoader : IDisposable
 
         var hostFailures = ValidateHostCompatibility(pluginGraphs, hostResolver);
         failures.AddRange(hostFailures);
-        pluginGraphs.RemoveAll(graph => hostFailures.Any(failure => failure.PackageName == graph.Request.PackageName));
+        RemoveFailedPlugins(pluginGraphs, hostFailures);
 
         var failureCountBeforeDownload = failures.Count;
         await DownloadPackagesAsync(pluginGraphs, failures, hostResolver, cancellationToken);
-        pluginGraphs.RemoveAll(graph => failures.Skip(failureCountBeforeDownload)
-            .Any(failure => failure.PackageName == graph.Request.PackageName));
+        RemoveFailedPlugins(pluginGraphs, failures.Skip(failureCountBeforeDownload));
 
         var pluginManifests = DiscoverHostSharedPackages(
             pluginGraphs, failures, pluginList, hostResolver);
 
         var sharedPackageFailures = ValidateExternalHostPackages(pluginGraphs, hostResolver);
         failures.AddRange(sharedPackageFailures);
-        pluginGraphs.RemoveAll(graph => sharedPackageFailures.Any(failure => failure.PackageName == graph.Request.PackageName));
+        RemoveFailedPlugins(pluginGraphs, sharedPackageFailures);
 
         LoadHostPackages(pluginGraphs, hostResolver);
 
@@ -121,6 +120,12 @@ public class NuGetPluginLoader : IDisposable
             pluginGraphs, failures, pluginManifests);
 
         return new NuGetPluginLoadResult(loadedPlugins, failures);
+    }
+
+    private static void RemoveFailedPlugins(List<ResolvedPluginGraph> pluginGraphs, IEnumerable<NuGetPluginFailure> failures)
+    {
+        var failedNames = failures.Select(failure => failure.PackageName).ToHashSet(StringComparer.Ordinal);
+        pluginGraphs.RemoveAll(graph => failedNames.Contains(graph.Request.PackageName));
     }
 
     /// <summary>
@@ -203,7 +208,7 @@ public class NuGetPluginLoader : IDisposable
 
     /// <summary>
     /// Checks that the version ranges all plugins require of each external host package have a common subset.
-    /// Returns a failure for every plugin that requires a conflicting package.
+    /// Returns a failure for every plugin that requires a conflicting package, also when the ranges are all its own.
     /// </summary>
     private List<NuGetPluginFailure> ValidateExternalHostPackages(
         List<ResolvedPluginGraph> pluginGraphs,
@@ -242,14 +247,9 @@ public class NuGetPluginLoader : IDisposable
             return failures;
         }
 
-        var conflictingPluginNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var conflict in hostVersionResult.Conflicts)
-        {
-            foreach (var (pluginName, _) in conflict.PluginRanges)
-            {
-                conflictingPluginNames.Add(pluginName);
-            }
-        }
+        var conflictingPluginNames = hostVersionResult.Conflicts
+            .SelectMany(conflict => conflict.PluginRanges.Select(range => range.PluginName))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
 
         foreach (var pluginName in conflictingPluginNames)
         {
@@ -263,7 +263,7 @@ public class NuGetPluginLoader : IDisposable
 
             failures.Add(new NuGetPluginFailure(
                 pluginName,
-                $"Cross-plugin host version conflicts: {string.Join("; ", conflictDescriptions)}",
+                $"Host-shared package version conflicts: {string.Join("; ", conflictDescriptions)}",
                 Conflicts: pluginConflicts));
         }
 
