@@ -76,11 +76,11 @@ public sealed class AuthorizationServiceTests : IDisposable
     public void WhenANameIsUnknown_ThenThePolicyDeniesAllAndTheErrorNamesIt()
     {
         // Act
-        var result = _service.GetPolicy([BuiltInRoles.ReaderName, "Missing"]);
+        var result = _service.GetPolicy([BuiltInRoles.ReaderName, "missing"]);
 
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Contains("'Missing'", result.Error);
+        Assert.Contains("'missing'", result.Error);
     }
 
     [Fact]
@@ -240,6 +240,46 @@ public sealed class AuthorizationServiceTests : IDisposable
         Assert.True(secretRead.IsDeniedBySystem);
         Assert.Null(secretRead.DeniedBy);
         await StatusAssert.EqualAsync(null, () => system.Status);
+    }
+
+    [Theory]
+    [InlineData("light-operator.2")]
+    [InlineData("system")]
+    public void WhenARoleNameFollowsTheNameRule_ThenItHasNoError(string name)
+    {
+        // Act
+        var error = AuthorizationService.GetRoleNameError(name);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("OPERATOR")]
+    [InlineData("System")]
+    [InlineData("a/b")]
+    [InlineData("light operator")]
+    [InlineData("light\u200Boperator")]
+    public void WhenARoleNameBreaksTheNameRule_ThenItsErrorNamesTheRule(string name)
+    {
+        // Act
+        var error = AuthorizationService.GetRoleNameError(name);
+
+        // Assert
+        Assert.NotNull(error);
+        Assert.Equal(NameRules.GetNameError(name, "role name"), error);
+    }
+
+    [Fact]
+    public void WhenARoleNameIsABuiltInName_ThenItIsReserved()
+    {
+        // Act
+        var error = AuthorizationService.GetRoleNameError(BuiltInRoles.OperatorName);
+
+        // Assert
+        Assert.Equal("The name 'operator' is reserved for a built-in role.", error);
     }
 
     [Fact]

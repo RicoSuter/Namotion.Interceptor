@@ -15,6 +15,12 @@ internal sealed class RoleCompiler
 
     private readonly Lazy<AuthorizationDefinition> _definition;
 
+    /// <summary>
+    /// The root of a compile that only checks the roles for errors and discards the policy. Compiling resolves no path,
+    /// so the errors do not depend on the root, and the check works while the root of the graph is not loaded.
+    /// </summary>
+    public static IInterceptorSubject ValidationRoot { get; } = new Role();
+
     public RoleCompiler(ImmutableArray<AuthorizationRole> roles, PathProviderBase pathProvider, IInterceptorSubject root)
     {
         _definition = new Lazy<AuthorizationDefinition>(() =>

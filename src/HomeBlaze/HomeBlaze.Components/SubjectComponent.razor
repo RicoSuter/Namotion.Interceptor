@@ -1,5 +1,6 @@
 @using System.Runtime.CompilerServices
 @using HomeBlaze.Components.Dialogs
+@using HomeBlaze.Components.Editors
 @using Microsoft.JSInterop
 
 @inject SubjectComponentRegistry ComponentRegistry
@@ -303,10 +304,7 @@
     [Parameter]
     public EventCallback<ISubjectComponent?> ComponentInstanceChanged { get; set; }
 
-    // Without an edit component, the edit dialog falls back to the generated properties editor.
-    private bool HasEditComponent =>
-        Subject != null &&
-        (ComponentRegistry.HasComponent(Subject.GetType(), SubjectComponentType.Edit) || Subject.HasConfigurationProperties());
+    private bool HasEditComponent => Subject != null && ComponentRegistry.HasEditDialog(Subject);
 
     // Every block of a page is configurable, also one without configuration properties of its own, and a block of text is
     // selectable as well. The content of a slot, such as the body of a card, and an expression in the text are not. A

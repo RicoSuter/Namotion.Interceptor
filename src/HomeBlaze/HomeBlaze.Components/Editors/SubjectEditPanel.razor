@@ -324,14 +324,14 @@
     }
 
     /// <summary>
-    /// Writes and applies the configuration that contains the subject, see
-    /// <see cref="ConfigurationPersistence.PersistOwnerAsync"/>. Nothing is written for a subject that is part of no
-    /// configuration, such as a file, which its edit component has saved. Warns when the writer wrote nothing,
-    /// in which case the edits are applied but not saved.
+    /// Writes and applies the configuration that contains the subject, or the one the edit component names, see
+    /// <see cref="ISubjectEditComponent.SavedSubject"/> and <see cref="ConfigurationPersistence.PersistOwnerAsync"/>.
+    /// Nothing is written for a subject that is part of no configuration, such as a file, which its edit component has
+    /// saved. Warns when the writer wrote nothing, in which case the edits are applied but not saved.
     /// </summary>
     public async Task PersistAsync(CancellationToken cancellationToken)
     {
-        var subject = Subject;
+        var subject = (_subjectComponent as ISubjectEditComponent)?.SavedSubject ?? Subject;
         if (subject == null) return;
 
         try
