@@ -370,8 +370,8 @@ The loader distinguishes between two levels of failure:
 
 All failures are isolated to the affected plugin while other plugins continue loading normally:
 
-- **Version conflicts with host dependencies** -- a plugin requires a newer major or minor version of a package in `HostDependencies` than the host has; reported in `NuGetPluginLoadResult.Failures` with a `NuGetPluginHostConflict` per package in `Conflicts`
-- **Incompatible version ranges for shared host packages** -- the plugins require version ranges of an external host package without a common subset; reported in `NuGetPluginLoadResult.Failures` for each of them with a `NuGetPluginRangeConflict` in `Conflicts`
+- **Version conflicts with host dependencies** -- see [Version Validation Rules](#version-validation-rules); reported in `NuGetPluginLoadResult.Failures` with a `NuGetPluginHostConflict` per package in `Conflicts`
+- **Incompatible version ranges for shared host packages** -- see [Version Validation Rules](#version-validation-rules); reported in `NuGetPluginLoadResult.Failures` with a `NuGetPluginRangeConflict` in `Conflicts`
 - **Package not found or download error** -- reported in `NuGetPluginLoadResult.Failures`
 - **Dependency resolution failure** -- reported in `NuGetPluginLoadResult.Failures`
 - **Load context or plugin creation error**: reported in `NuGetPluginLoadResult.Failures`
@@ -528,7 +528,7 @@ The distinction between priority 2, 3, and 4 matters at runtime:
 - **Predicate-matched host packages** (priority 3) are *not* in the host process. They are skipped during dependency resolution (not resolved, not downloaded as transitive dependencies). When encountered during classification, they are marked as Host and their assemblies are loaded into the default `AssemblyLoadContext` via a `Resolving` event hook. These are called "external host packages".
 - **Discovered host-shared packages** (priority 4) behave identically to predicate-matched packages at load time. The only difference is how they were discovered (via assembly attribute or plugin.json rather than the `IsHostPackage` predicate).
 
-When multiple plugins depend on the same external host package, the loader computes the common subset of all the version ranges they require using `VersionRange.CommonSubSet()`. If no common subset exists (e.g., Plugin A needs `>= 2.0.0` and Plugin B needs `< 2.0.0`), this is a version conflict that fails every plugin that requires the package.
+When multiple plugins depend on the same external host package, their version ranges must have a common subset, see [Version Validation Rules](#version-validation-rules).
 
 When loading external host packages (Phase 6), if multiple plugins resolve the same external host package to different versions (but within a compatible range), the highest resolved version is loaded. This is deterministic regardless of plugin enumeration order.
 
@@ -625,7 +625,7 @@ The loader checks versions in three places. Each plugin's requirements are the v
 
 - **Shared framework packages** are checked during resolution by the same rule against the framework assembly's version, see [Shared framework packages](#shared-framework-packages) for its fallback for self-contained, single-file and AOT applications. A violation fails the plugin with a dependency resolution failure that names both versions. A package in `HostDependencies` that the framework also provides is checked by the deps.json rule against its `HostDependencies` version.
 
-- **External host packages** (priority 3 and 4) do not exist in the host yet, so they are not checked against it. After the host-shared discovery (Phase 5), the loader collects the version ranges that all plugins require of each of them. When the ranges of a package have no common subset, every plugin that requires it fails with a `NuGetPluginRangeConflict`.
+- **External host packages** (priority 3 and 4) do not exist in the host yet, so they are not checked against it. After the host-shared discovery (Phase 5), the loader collects the version ranges that all plugins require of each of them. The loader computes the common subset of these ranges with `VersionRange.CommonSubSet()`. When a package has none (e.g., one plugin needs `>= 2.0.0` and another `< 2.0.0`), every plugin that requires it fails with a `NuGetPluginRangeConflict`, including one whose own dependencies require disjoint ranges. Only the plugins of the same `LoadPluginsAsync` call are checked against each other.
 
 > **Why the minimum major and minor:** An older requirement binds to the host's newer assembly, and a transitive library's lower bound is often a floor well below the host's version. A newer minor may use APIs the host's version lacks. A plugin built against an older major can still use an API the host's newer major removed; [Reference Verification](#reference-verification) catches that at load time when `VerifyReferences` is on.
 

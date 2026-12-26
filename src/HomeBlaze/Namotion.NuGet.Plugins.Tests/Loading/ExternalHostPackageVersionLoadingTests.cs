@@ -71,6 +71,28 @@ public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
         AssertBothFailWithTheRangeConflict(result);
     }
 
+    [Fact]
+    public async Task WhenOnePluginsOwnDependenciesRequireDisjointRangesOfAHostPackage_ThenItFailsWithTheConflict()
+    {
+        // Arrange
+        TestPackageWriter.Write(_feedDirectory, FirstPluginName, "1.0.0", null, ("SharedCheckLibraryA", "1.0.0"), ("SharedCheckLibraryB", "1.0.0"));
+        TestPackageWriter.Write(_feedDirectory, "SharedCheckLibraryA", "1.0.0", null, (SharedPackageName, "[1.0.0, 2.0.0)"));
+        TestPackageWriter.Write(_feedDirectory, "SharedCheckLibraryB", "1.0.0", null, (SharedPackageName, "[2.0.0, )"));
+        using var loader = new NuGetPluginLoader(CreateOptions(isHostPackage: name => name == SharedPackageName));
+
+        // Act
+        var result = await loader.LoadPluginsAsync([new NuGetPluginReference(FirstPluginName, "1.0.0")], CancellationToken.None);
+
+        // Assert
+        Assert.Empty(result.LoadedPlugins);
+        var failure = Assert.Single(result.Failures);
+        Assert.Equal(FirstPluginName, failure.PackageName);
+        Assert.Equal(
+            $"Host-shared package version conflicts: {SharedPackageName}: incompatible ranges from " +
+            $"'{FirstPluginName}' ([1.0.0, 2.0.0)), '{FirstPluginName}' ([2.0.0, ))",
+            failure.Reason);
+    }
+
     public void Dispose()
     {
         Directory.Delete(_feedDirectory, recursive: true);
@@ -84,7 +106,7 @@ public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
         Assert.All(result.Failures, failure =>
         {
             Assert.Equal(
-                $"Cross-plugin host version conflicts: {SharedPackageName}: incompatible ranges from " +
+                $"Host-shared package version conflicts: {SharedPackageName}: incompatible ranges from " +
                 $"'{FirstPluginName}' ([1.0.0, 2.0.0)), '{SecondPluginName}' ([2.0.0, ))",
                 failure.Reason);
             var conflict = Assert.IsType<NuGetPluginRangeConflict>(Assert.Single(failure.Conflicts!));
