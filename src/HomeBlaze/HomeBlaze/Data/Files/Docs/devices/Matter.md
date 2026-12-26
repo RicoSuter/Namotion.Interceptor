@@ -93,15 +93,16 @@ Read [Effects on the host](#effects-on-the-host) first, because the service uses
 
 **Never unplug or plug in a USB serial stick while the service runs.** The container keeps the device number its stick had at the start and can later open another stick under that number. Stop the service first (`docker compose --profile thread stop thread`), and before you start it again, check with `ls -l /dev/serial/by-id/` that `THREAD_RADIO` is the Thread stick.
 
-Put the stick's path and the host's LAN interface, the name after `dev` in the output of `ip route show default`, into `.env` next to the compose file, and start the service:
+Put the stick's path into `.env` next to the compose file and start the service:
 
 ```bash
 echo "THREAD_RADIO=/dev/serial/by-id/usb-Nabu_Casa_ZBT-2_XXXX-if00" >> .env
-echo "THREAD_INTERFACE=eth0" >> .env
 docker compose --profile matter --profile thread up -d
 ```
 
 `data/Matter/Thread` holds the network's keys and the socket of the REST API, so only root may open it; the service creates it and makes root its owner with mode 700 at each start. If `.env` sets `COMPOSE_PROFILES`, add `matter,thread` to it and run `docker compose up -d` instead, since `--profile` replaces that list. Then set the controller's **Thread border router URL** to `unix:///data/Matter/Thread/otbr.sock`.
+
+The border router connects the Thread network to the host's LAN interface of the default route, the name after `dev` in the output of `ip route show default`, and `docker compose --profile thread logs thread` names it after `Infra link selected`. On a host with more than one network, set another one in `.env`, such as `THREAD_INTERFACE=eth1`.
 
 HomeBlaze checks the border router while it is connected to the Matter server: when it connects, when the settings are saved and every 30 seconds. Saving a changed **Thread border router URL** or `ServerUrl` connects to the Matter server again, so both always belong together; a save that changes neither keeps the connection. A URL that is changed but not saved, for example by an agent, has no effect until it is saved, also not when the controller connects again after a lost connection. While the Matter server is not connected, the border router is not checked and the page shows its state as unknown.
 
@@ -147,7 +148,7 @@ The border router needs the host's network and the `NET_ADMIN` capability, so us
    - `docker compose --profile thread run --rm --entrypoint ipset thread list -n`, which runs only the `ipset` command of the image, prints no `otbr-ingress-*`.
 
    If something remains, which happens only after a forced kill, restart the host, or start the service and stop it normally with `docker compose --profile thread up -d thread` and `docker compose --profile thread stop thread`, then check again.
-5. Remove `THREAD_RADIO` and `THREAD_INTERFACE` from `.env`, and `thread` from `COMPOSE_PROFILES`. Undo any change to forwarding.
+5. Remove `THREAD_RADIO`, and `THREAD_INTERFACE` if set, from `.env`, and `thread` from `COMPOSE_PROFILES`. Undo any change to forwarding.
 6. `data/Matter/Thread` holds the keys of the network. Delete the folder only when you no longer need that network. The Matter server keeps HomeBlaze's entries with their keys in `data/Matter/Server`; to start Matter over, delete only `data/Matter/Server`, never all of `data/Matter`.
 
 ## Adding Devices
@@ -187,7 +188,7 @@ To move the Matter integration to another host together with its devices, move `
 
 1. Stop HomeBlaze, the Matter server and, if it runs, the Thread border router on the old host: `docker compose --profile matter --profile thread stop`.
 2. Copy the whole compose folder, with the compose file, `.env` and `data`, to the new host as root, for example with `sudo rsync -a` or on a USB disk.
-3. With a Thread border router, move the Thread stick to the new host as well, and set `THREAD_RADIO` and `THREAD_INTERFACE` in `.env` for that host (see [Start the border router](#start-the-border-router)).
+3. With a Thread border router, move the Thread stick to the new host as well, and set `THREAD_RADIO` in `.env` for that host, and `THREAD_INTERFACE` if you set it (see [Start the border router](#start-the-border-router)).
 4. On the new host, which must be on the same network as the devices (see [Matter server](#matter-server)), update `COMPOSE_DIR` in `.env` if the folder's path changed, then start with `docker compose --profile matter --profile thread up -d` (without `--profile thread` when there is no border router), or with `docker compose up -d` when `COMPOSE_PROFILES` lists the profiles.
 
 `data/Matter/Thread` holds the Thread network's keys and `data/Matter/Server` the dataset HomeBlaze passed on, so with both folders the border router on the new host runs the same Thread network and the Thread devices rejoin it without being added again. Move both folders together: a new host with only `data/Matter/Server` has a border router without a network, and HomeBlaze then refuses to create one while the Matter server knows the old one (see [Troubleshooting](#troubleshooting)). Place the stick within reach of the Thread devices: they extend each other's range, but at least one of them has to reach the stick.

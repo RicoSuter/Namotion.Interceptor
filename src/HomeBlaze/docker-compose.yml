@@ -112,7 +112,7 @@ services:
 
   thread:
     # Opt-in Thread border router for the Matter controller; read the Matter documentation before using it.
-    # Needs a Thread USB stick, THREAD_RADIO and THREAD_INTERFACE in .env.
+    # Needs a Thread USB stick and THREAD_RADIO in .env.
     # Never unplug or plug in a USB serial stick while it runs.
     image: openthread/border-router:v2026.12.0@sha256:4798f4c0ddc8f80160e2fec36d3594e0910fe4f6d6e869ef3164b77acc2b0b3c
     profiles: [thread]
@@ -133,7 +133,7 @@ services:
       - ./data/Matter/Thread:/data
     environment:
       OT_RCP_DEVICE: spinel+hdlc+uart:///dev/thread-radio?uart-baudrate=460800
-      OT_INFRA_IF: ${THREAD_INTERFACE:-}    # the LAN interface of the host, such as eth0
+      OT_INFRA_IF: ${THREAD_INTERFACE:-}    # the LAN interface of the host, such as eth0; empty for the one of the default route
       OT_REST_LISTEN_ADDR: /data/otbr.sock  # a Unix socket, so no port is opened
       OT_LOG_LEVEL: "5"                     # notice; the image's default 7 also logs debug output
     entrypoint:
@@ -141,6 +141,10 @@ services:
       - -c
       - |
         set -e
+        # Without THREAD_INTERFACE, the interface of the default route; the image's run script reads the exported variable.
+        if [ -z "$$OT_INFRA_IF" ]; then
+          OT_INFRA_IF="$$(ip route show default | awk '{ for (i = 1; i < NF; i++) if ($$i == "dev") { print $$(i + 1); exit } }')"
+        fi
         if [ -z "$$OT_INFRA_IF" ] || [ ! -e "/sys/class/net/$$OT_INFRA_IF" ]; then
           echo "Set THREAD_INTERFACE in .env to the LAN interface of this host, as 'ip route show default' shows it." >&2
           exit 1
