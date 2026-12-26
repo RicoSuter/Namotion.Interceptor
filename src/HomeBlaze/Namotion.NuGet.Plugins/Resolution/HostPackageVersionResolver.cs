@@ -1,19 +1,16 @@
 namespace Namotion.NuGet.Plugins.Resolution;
 
 /// <summary>
-/// Resolves common version ranges when multiple plugins need the same host-classified package.
+/// Checks the version ranges that multiple plugins require of the same host-classified package.
 /// </summary>
 internal static class HostPackageVersionResolver
 {
-    public record VersionResolutionResult(
-        bool Success,
-        Dictionary<string, global::NuGet.Versioning.VersionRange> ResolvedRanges,
-        IReadOnlyList<NuGetPluginRangeConflict> Conflicts);
-
-    public static VersionResolutionResult ResolveVersions(
+    /// <summary>
+    /// Returns a conflict for each package whose ranges have no common subset.
+    /// </summary>
+    public static List<NuGetPluginRangeConflict> FindConflicts(
         Dictionary<string, List<(string PluginName, global::NuGet.Versioning.VersionRange Range)>> requirements)
     {
-        var resolvedRanges = new Dictionary<string, global::NuGet.Versioning.VersionRange>(StringComparer.OrdinalIgnoreCase);
         var conflicts = new List<NuGetPluginRangeConflict>();
 
         foreach (var (packageName, pluginRanges) in requirements)
@@ -24,8 +21,6 @@ internal static class HostPackageVersionResolver
             }
 
             var combined = pluginRanges[0].Range;
-            var allCompatible = true;
-
             for (int i = 1; i < pluginRanges.Count; i++)
             {
                 var common = global::NuGet.Versioning.VersionRange.CommonSubSet(
@@ -35,8 +30,6 @@ internal static class HostPackageVersionResolver
                     common.Equals(global::NuGet.Versioning.VersionRange.None) ||
                     (common.HasLowerBound && common.HasUpperBound && common.MinVersion > common.MaxVersion))
                 {
-                    allCompatible = false;
-
                     conflicts.Add(new NuGetPluginRangeConflict(
                         packageName,
                         pluginRanges
@@ -48,13 +41,8 @@ internal static class HostPackageVersionResolver
 
                 combined = common;
             }
-
-            if (allCompatible)
-            {
-                resolvedRanges[packageName] = combined;
-            }
         }
 
-        return new VersionResolutionResult(conflicts.Count == 0, resolvedRanges, conflicts);
+        return conflicts;
     }
 }
