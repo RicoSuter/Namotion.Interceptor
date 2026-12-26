@@ -61,6 +61,24 @@ public sealed class SharedHostPackageReleaseTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenAPluginIsUnloaded_ThenTheNextCallOnTheLoaderLoadsAnotherVersionOfItsSharedPackage()
+    {
+        // Arrange
+        WriteSharedPackages(FirstPackageName);
+        TestPackageWriter.Write(_feedDirectory, "SharedReleaseUnloadedPlugin", "1.0.0", null, (FirstPackageName, "[1.0.0, 2.0.0)"));
+        TestPackageWriter.Write(_feedDirectory, "SharedReleaseLaterPlugin", "1.0.0", null, (FirstPackageName, "[2.0.0, )"));
+        using var loader = new NuGetPluginLoader(CreateOptions(_cacheDirectory, verifyReferences: false));
+        var firstResult = await loader.LoadPluginsAsync([new NuGetPluginReference("SharedReleaseUnloadedPlugin", "1.0.0")], CancellationToken.None);
+        Assert.True(loader.UnloadPlugin(Assert.Single(firstResult.LoadedPlugins)));
+
+        // Act
+        var result = await loader.LoadPluginsAsync([new NuGetPluginReference("SharedReleaseLaterPlugin", "1.0.0")], CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
+    }
+
+    [Fact]
     public async Task WhenTwoLoadersLoadPluginsWithCrossedRangesConcurrently_ThenOneLoadsAndTheOtherFails()
     {
         for (var iteration = 0; iteration < 20; iteration++)
