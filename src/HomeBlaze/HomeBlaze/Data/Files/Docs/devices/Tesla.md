@@ -102,7 +102,7 @@ All readings are `null` until the vehicle reported them. Percentages are fractio
 |---------|------------|
 | `TeslaAccount` | `IConfigurable`, `IMonitoredService`, `IAuthenticatedSubject`, `ITitleProvider`, `IIconProvider` |
 | `TeslaVehicle` | `IElectricVehicle` (with `IVehicle`), `IDeviceInfo`, `ISoftwareState`, `IConnectionState`, `ILastUpdatedProvider`, `ITitleProvider`, `IIconProvider` |
-| `TeslaChargeState` | `IVehicleChargingState` (with `IChargingState`, `IBatteryState`), `ILastUpdatedProvider`, `ITitleProvider`, `IIconProvider` |
+| `TeslaChargeState` | `IVehicleChargingState` (with `IChargingState`, `IBatteryState`), `IVehicleBatteryCapacityState`, `ILastUpdatedProvider`, `ITitleProvider`, `IIconProvider` |
 | `TeslaClimateState` | `IVehicleClimateState`, `ITitleProvider`, `IIconProvider` |
 | `TeslaVehicleBody` | `IDoorLockState`, `ITitleProvider`, `IIconProvider` |
 | `TeslaMedia` | `IMediaTrackState`, `IVolumeState`, `ITitleProvider`, `IIconProvider` |
