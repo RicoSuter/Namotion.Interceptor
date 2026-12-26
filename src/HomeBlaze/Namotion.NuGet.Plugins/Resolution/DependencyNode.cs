@@ -32,8 +32,7 @@ internal class DependencyNode
     public List<DependencyNode> Dependencies { get; } = [];
 
     /// <summary>
-    /// Gets the dependencies of this package that the host's dependency map provides, which resolution skips,
-    /// with the minimum version this package requires.
+    /// Gets the dependencies this package declares with their version ranges, including those resolution skips.
     /// </summary>
-    public List<(string PackageName, NuGetVersion MinimumVersion)> HostRequirements { get; } = [];
+    public IReadOnlyList<(string PackageId, VersionRange VersionRange)> Requirements { get; set; } = [];
 }
