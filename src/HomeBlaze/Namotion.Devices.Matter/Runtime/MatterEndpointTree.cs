@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using Namotion.Matter;
 using Namotion.Matter.Clusters;
 using NodeData = Namotion.Matter.MatterNode;
@@ -100,8 +101,31 @@ internal static class MatterEndpointTree
         return depth;
     }
 
-    private static IReadOnlyList<uint> ReadDeviceTypes(NodeData node, ushort endpoint)
+    /// <summary>Gets the device type IDs of an endpoint from its Descriptor, or none while it reports no DeviceTypeList.</summary>
+    public static IReadOnlyList<uint> ReadDeviceTypes(NodeData node, ushort endpoint)
         => node.Attributes.TryGetValue(new AttributePath(endpoint, Descriptor.Id, Descriptor.Attributes.DeviceTypeList), out var value) && !value.IsNull
             ? value.GetList(static item => Descriptor.DeviceTypeStruct.Read(item).DeviceType)
             : [];
+
+    /// <summary>
+    /// Gets the FeatureMap of a cluster from the node's snapshot, which keeps it while the node is unavailable, or null
+    /// while it is not reported or cannot be read, which is logged.
+    /// </summary>
+    public static uint? ReadFeatureMap(NodeData node, ushort endpoint, uint clusterId, ILogger logger)
+    {
+        if (!node.Attributes.TryGetValue(new AttributePath(endpoint, clusterId, Globals.Attributes.FeatureMap), out var value) || value.IsNull)
+        {
+            return null;
+        }
+
+        try
+        {
+            return value.GetUInt32();
+        }
+        catch (Exception exception) when (exception is FormatException or InvalidOperationException)
+        {
+            logger.LogWarning(exception, "Ignored the FeatureMap of cluster {ClusterId} on endpoint {Endpoint} of Matter node {NodeId}.", clusterId, endpoint, node.NodeId);
+            return null;
+        }
+    }
 }

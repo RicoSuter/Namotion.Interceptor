@@ -2,6 +2,71 @@
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Namotion.Devices.Matter.HomeBlaze.Tests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Namotion.Devices.Matter.Tests")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace Namotion.Devices.Matter.Capabilities
+{
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class MatterBattery : HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        [Namotion.Interceptor.Attributes.Derived]
+        public decimal? BatteryLevel { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? IconColor { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string IconName { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public bool? IsBatteryLow { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public abstract class MatterElectricalMeter : HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IElectricalCurrentSensor, HomeBlaze.Abstractions.Sensors.IElectricalFrequencySensor, HomeBlaze.Abstractions.Sensors.IElectricalVoltageSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        [Namotion.Interceptor.Attributes.Derived]
+        public decimal? ElectricalCurrent { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public decimal? ElectricalFrequency { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public decimal? ElectricalVoltage { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string IconName { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class MatterPowerMeter : Namotion.Devices.Matter.Capabilities.MatterElectricalMeter, HomeBlaze.Abstractions.Sensors.IPowerMeter, Namotion.Interceptor.IInterceptorSubject
+    {
+        [Namotion.Interceptor.Attributes.Derived]
+        public decimal? MeasuredPower { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public decimal? TotalExportedEnergy { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public decimal? TotalImportedEnergy { get; }
+        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class MatterPowerSensor : Namotion.Devices.Matter.Capabilities.MatterElectricalMeter, HomeBlaze.Abstractions.Sensors.IPowerSensor, Namotion.Interceptor.IInterceptorSubject
+    {
+        [Namotion.Interceptor.Attributes.Derived]
+        public decimal? Power { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public decimal? TotalConsumedEnergy { get; }
+        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+    }
+}
 namespace Namotion.Devices.Matter.Commissioning
 {
     public sealed class MatterCommissioningPlan : System.IEquatable<Namotion.Devices.Matter.Commissioning.MatterCommissioningPlan>
@@ -243,6 +308,8 @@ namespace Namotion.Devices.Matter
     {
         public string? AvailableSoftwareUpdate { get; }
         [HomeBlaze.Abstractions.Attributes.State]
+        public Namotion.Devices.Matter.Capabilities.MatterBattery? Battery { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
         public System.Collections.Generic.Dictionary<uint, Namotion.Devices.Matter.MatterCluster> Clusters { get; }
         public System.Collections.Generic.IReadOnlyList<uint> DeviceTypes { get; }
         public ushort EndpointNumber { get; }
@@ -259,6 +326,8 @@ namespace Namotion.Devices.Matter
         public bool IsConnected { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Manufacturer { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public Namotion.Devices.Matter.Capabilities.MatterElectricalMeter? Meter { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Model { get; }
         [HomeBlaze.Abstractions.Attributes.State]
@@ -292,6 +361,8 @@ namespace Namotion.Devices.Matter
     {
         public string? AvailableSoftwareUpdate { get; }
         [HomeBlaze.Abstractions.Attributes.State]
+        public Namotion.Devices.Matter.Capabilities.MatterBattery? Battery { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
         public System.Collections.Generic.Dictionary<uint, Namotion.Devices.Matter.MatterCluster> Clusters { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public System.Collections.Generic.Dictionary<ushort, Namotion.Devices.Matter.MatterDevice> Devices { get; }
@@ -305,6 +376,8 @@ namespace Namotion.Devices.Matter
         public bool IsConnected { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Manufacturer { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public Namotion.Devices.Matter.Capabilities.MatterElectricalMeter? Meter { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Model { get; }
         public ulong NodeId { get; }

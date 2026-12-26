@@ -31,11 +31,9 @@ public partial class ElectricalEnergyMeasurementCluster : MatterCluster, IObserv
     public partial global::Namotion.Matter.Clusters.Globals.MeasurementAccuracyStruct? Accuracy { get; internal set; }
 
     /// <summary>CumulativeEnergyImported (0x0001), or null when not reported.</summary>
-    [State]
     public partial Definition.EnergyMeasurementStruct? CumulativeEnergyImported { get; internal set; }
 
     /// <summary>CumulativeEnergyExported (0x0002), or null when not reported.</summary>
-    [State]
     public partial Definition.EnergyMeasurementStruct? CumulativeEnergyExported { get; internal set; }
 
     /// <summary>PeriodicEnergyImported (0x0003), or null when not reported.</summary>

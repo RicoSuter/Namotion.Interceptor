@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Networking;
+using Namotion.Devices.Matter.Capabilities;
 using Namotion.Devices.Matter.Clusters;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
@@ -48,6 +49,14 @@ public partial class MatterDevice : IDeviceInfo, ISoftwareState, IConnectionStat
     /// <summary>Gets the parts of the device, child endpoints that are not devices of their own, by endpoint number.</summary>
     [State]
     public partial Dictionary<ushort, MatterDevice> Parts { get; internal set; }
+
+    /// <summary>Gets the battery of a Power Source cluster with the Battery feature on the endpoint, or null.</summary>
+    [State]
+    public partial MatterBattery? Battery { get; internal set; }
+
+    /// <summary>Gets the meter of the electrical measurement clusters of the endpoint, or null.</summary>
+    [State]
+    public partial MatterElectricalMeter? Meter { get; internal set; }
 
     /// <inheritdoc />
     [State]

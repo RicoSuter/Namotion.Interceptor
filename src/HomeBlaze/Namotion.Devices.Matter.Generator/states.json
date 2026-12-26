@@ -76,6 +76,18 @@
     "BridgedDeviceBasicInformation.NodeLabel",
     "BridgedDeviceBasicInformation.SoftwareVersionString",
     "BridgedDeviceBasicInformation.Reachable",
+    // Mapped by MatterBattery (IBatteryState) for every Power Source cluster with the Battery feature, which alone
+    // reports these, and by the meter (MatterPowerMeter or MatterPowerSensor) of every endpoint with the electrical
+    // measurement clusters. The meter's voltage and current are the RMS values where reported, else Voltage and
+    // ActiveCurrent, which therefore stay state (see notHistorized).
+    "PowerSource.BatPercentRemaining",
+    "PowerSource.BatChargeLevel",
+    "ElectricalPowerMeasurement.ActivePower",
+    "ElectricalPowerMeasurement.RmsVoltage",
+    "ElectricalPowerMeasurement.RmsCurrent",
+    "ElectricalPowerMeasurement.Frequency",
+    "ElectricalEnergyMeasurement.CumulativeEnergyImported",
+    "ElectricalEnergyMeasurement.CumulativeEnergyExported",
     // Less precise copies of CurrentPositionLiftPercent100ths and CurrentPositionTiltPercent100ths.
     "WindowCovering.CurrentPositionLiftPercentage",
     "WindowCovering.CurrentPositionTiltPercentage"
@@ -84,6 +96,11 @@
   // State attributes that change too fast to record: secondary values of a power meter, which reports every few
   // seconds, and the remaining time of a transition or a timed on or off, which counts down while it runs.
   "notHistorized": [
+    // Shown and recorded by the meter where the RMS values are not reported. Beside them they stay visible, as they can
+    // differ: ActiveCurrent is the in-phase current, smaller than RmsCurrent at a power factor below 1, and negative on
+    // export.
+    "ElectricalPowerMeasurement.Voltage",
+    "ElectricalPowerMeasurement.ActiveCurrent",
     "ElectricalPowerMeasurement.ReactiveCurrent",
     "ElectricalPowerMeasurement.ApparentCurrent",
     "ElectricalPowerMeasurement.ReactivePower",

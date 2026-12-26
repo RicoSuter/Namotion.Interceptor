@@ -318,8 +318,6 @@ DoorLockCluster.WrongCodeEntryLimit: byte?
 EcosystemInformationCluster.DeviceDirectory: IReadOnlyList<EcosystemDeviceStruct>?
 EcosystemInformationCluster.LocationDirectory: IReadOnlyList<EcosystemLocationStruct>?
 ElectricalEnergyMeasurementCluster.Accuracy: MeasurementAccuracyStruct?
-ElectricalEnergyMeasurementCluster.CumulativeEnergyExported: EnergyMeasurementStruct?
-ElectricalEnergyMeasurementCluster.CumulativeEnergyImported: EnergyMeasurementStruct?
 ElectricalEnergyMeasurementCluster.CumulativeEnergyReset: CumulativeEnergyResetStruct?
 ElectricalEnergyMeasurementCluster.PeriodicEnergyExported: EnergyMeasurementStruct?
 ElectricalEnergyMeasurementCluster.PeriodicEnergyImported: EnergyMeasurementStruct?
@@ -327,11 +325,11 @@ ElectricalGridConditionsCluster.CurrentConditions: ElectricalGridConditionsStruc
 ElectricalGridConditionsCluster.ForecastConditions: IReadOnlyList<ElectricalGridConditionsStruct>?
 ElectricalGridConditionsCluster.LocalGenerationAvailable: bool?, discrete
 ElectricalPowerMeasurementCluster.Accuracy: IReadOnlyList<MeasurementAccuracyStruct>?
-ElectricalPowerMeasurementCluster.ActiveCurrent: decimal?, Ampere, wire / 1000
-ElectricalPowerMeasurementCluster.ActivePower: decimal?, Watt, wire / 1000
+ElectricalPowerMeasurementCluster.ActiveCurrent: decimal?, Ampere, wire / 1000, not historized
+ElectricalPowerMeasurementCluster.ActivePower: decimal?, not state, wire / 1000
 ElectricalPowerMeasurementCluster.ApparentCurrent: decimal?, Ampere, wire / 1000, not historized
 ElectricalPowerMeasurementCluster.ApparentPower: decimal?, VoltAmpere, wire / 1000, not historized
-ElectricalPowerMeasurementCluster.Frequency: decimal?, Hertz, wire / 1000
+ElectricalPowerMeasurementCluster.Frequency: decimal?, not state, wire / 1000
 ElectricalPowerMeasurementCluster.HarmonicCurrents: IReadOnlyList<HarmonicMeasurementStruct>?
 ElectricalPowerMeasurementCluster.HarmonicPhases: IReadOnlyList<HarmonicMeasurementStruct>?
 ElectricalPowerMeasurementCluster.NeutralCurrent: decimal?, Ampere, wire / 1000, not historized
@@ -341,10 +339,10 @@ ElectricalPowerMeasurementCluster.PowerMode: PowerModeEnum?, discrete
 ElectricalPowerMeasurementCluster.Ranges: IReadOnlyList<MeasurementRangeStruct>?
 ElectricalPowerMeasurementCluster.ReactiveCurrent: decimal?, Ampere, wire / 1000, not historized
 ElectricalPowerMeasurementCluster.ReactivePower: decimal?, VoltAmpereReactive, wire / 1000, not historized
-ElectricalPowerMeasurementCluster.RmsCurrent: decimal?, Ampere, wire / 1000
+ElectricalPowerMeasurementCluster.RmsCurrent: decimal?, not state, wire / 1000
 ElectricalPowerMeasurementCluster.RmsPower: decimal?, Watt, wire / 1000, not historized
-ElectricalPowerMeasurementCluster.RmsVoltage: decimal?, Volt, wire / 1000
-ElectricalPowerMeasurementCluster.Voltage: decimal?, Volt, wire / 1000
+ElectricalPowerMeasurementCluster.RmsVoltage: decimal?, not state, wire / 1000
+ElectricalPowerMeasurementCluster.Voltage: decimal?, Volt, wire / 1000, not historized
 EnergyEvseCluster.ApproximateEvEfficiency: ushort?
 EnergyEvseCluster.BatteryCapacity: decimal?, WattHour, wire / 1000
 EnergyEvseCluster.ChargingEnabledUntil: DateTimeOffset?
@@ -578,13 +576,12 @@ PowerSourceCluster.ActiveWiredFaults: IReadOnlyList<WiredFaultEnum>?
 PowerSourceCluster.BatAnsiDesignation: string?
 PowerSourceCluster.BatApprovedChemistry: BatApprovedChemistryEnum?, discrete
 PowerSourceCluster.BatCapacity: decimal?, AmpereHour, wire / 1000
-PowerSourceCluster.BatChargeLevel: BatChargeLevelEnum?, discrete
 PowerSourceCluster.BatChargeState: BatChargeStateEnum?, discrete
 PowerSourceCluster.BatChargingCurrent: decimal?, Ampere, wire / 1000
 PowerSourceCluster.BatCommonDesignation: BatCommonDesignationEnum?, discrete
 PowerSourceCluster.BatFunctionalWhileCharging: bool?, discrete
 PowerSourceCluster.BatIecDesignation: string?
-PowerSourceCluster.BatPercentRemaining: decimal?, Percent, wire / 200
+PowerSourceCluster.BatPercentRemaining: decimal?, not state, wire / 200
 PowerSourceCluster.BatPresent: bool?, discrete
 PowerSourceCluster.BatQuantity: byte?
 PowerSourceCluster.BatReplaceability: BatReplaceabilityEnum?, discrete

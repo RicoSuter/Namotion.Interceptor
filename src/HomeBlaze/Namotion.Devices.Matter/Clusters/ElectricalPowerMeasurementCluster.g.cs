@@ -43,11 +43,11 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
     public partial IReadOnlyList<Definition.MeasurementRangeStruct>? Ranges { get; internal set; }
 
     /// <summary>Voltage (0x0004) in the HomeBlaze unit Volt, or null when not reported.</summary>
-    [State(Unit = StateUnit.Volt)]
+    [State(Unit = StateUnit.Volt, IsHistorized = false)]
     public partial decimal? Voltage { get; internal set; }
 
     /// <summary>ActiveCurrent (0x0005) in the HomeBlaze unit Ampere, or null when not reported.</summary>
-    [State(Unit = StateUnit.Ampere)]
+    [State(Unit = StateUnit.Ampere, IsHistorized = false)]
     public partial decimal? ActiveCurrent { get; internal set; }
 
     /// <summary>ReactiveCurrent (0x0006) in the HomeBlaze unit Ampere, or null when not reported.</summary>
@@ -59,7 +59,6 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
     public partial decimal? ApparentCurrent { get; internal set; }
 
     /// <summary>ActivePower (0x0008) in the HomeBlaze unit Watt, or null when not reported.</summary>
-    [State(Unit = StateUnit.Watt)]
     public partial decimal? ActivePower { get; internal set; }
 
     /// <summary>ReactivePower (0x0009) in the HomeBlaze unit VoltAmpereReactive, or null when not reported.</summary>
@@ -71,11 +70,9 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
     public partial decimal? ApparentPower { get; internal set; }
 
     /// <summary>RmsVoltage (0x000B) in the HomeBlaze unit Volt, or null when not reported.</summary>
-    [State(Unit = StateUnit.Volt)]
     public partial decimal? RmsVoltage { get; internal set; }
 
     /// <summary>RmsCurrent (0x000C) in the HomeBlaze unit Ampere, or null when not reported.</summary>
-    [State(Unit = StateUnit.Ampere)]
     public partial decimal? RmsCurrent { get; internal set; }
 
     /// <summary>RmsPower (0x000D) in the HomeBlaze unit Watt, or null when not reported.</summary>
@@ -83,7 +80,6 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
     public partial decimal? RmsPower { get; internal set; }
 
     /// <summary>Frequency (0x000E) in the HomeBlaze unit Hertz, or null when not reported.</summary>
-    [State(Unit = StateUnit.Hertz)]
     public partial decimal? Frequency { get; internal set; }
 
     /// <summary>HarmonicCurrents (0x000F), or null when not reported.</summary>

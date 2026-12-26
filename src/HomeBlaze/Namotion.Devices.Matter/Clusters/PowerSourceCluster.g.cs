@@ -75,7 +75,6 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
     public partial decimal? BatVoltage { get; internal set; }
 
     /// <summary>BatPercentRemaining (0x000C) in the HomeBlaze unit Percent, or null when not reported.</summary>
-    [State(Unit = StateUnit.Percent)]
     public partial decimal? BatPercentRemaining { get; internal set; }
 
     /// <summary>BatTimeRemaining (0x000D), or null when not reported.</summary>
@@ -83,7 +82,6 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
     public partial TimeSpan? BatTimeRemaining { get; internal set; }
 
     /// <summary>BatChargeLevel (0x000E), or null when not reported.</summary>
-    [State(IsDiscrete = true)]
     public partial Definition.BatChargeLevelEnum? BatChargeLevel { get; internal set; }
 
     /// <summary>BatReplacementNeeded (0x000F), or null when not reported.</summary>
