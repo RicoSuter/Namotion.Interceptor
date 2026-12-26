@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The sample plugins reference ASP.NET Core. Without it in the test host, the loader resolves those packages to their newest release, whose references to the framework do not bind. -->
+    <!-- The sample plugins reference ASP.NET Core. Without it in the test host, the loader resolves those packages to their newest release, which needs a newer base framework than the running one. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
