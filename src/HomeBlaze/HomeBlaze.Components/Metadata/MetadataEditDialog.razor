@@ -10,7 +10,7 @@
 @inject RootManager RootManager
 @inject IMetadataNotesFormat NotesFormat
 
-<MudDialog data-testid="metadata-edit-dialog">
+<MudDialog Class="full-screen-on-phone" data-testid="metadata-edit-dialog">
     <DialogContent>
         @if (PropertyName is null)
         {

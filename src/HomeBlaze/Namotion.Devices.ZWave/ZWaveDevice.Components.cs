@@ -94,6 +94,7 @@ public partial class ZWaveDevice
     {
         var plan = ZWaveComponentPlanner.Plan(_facts);
         _plan = plan;
+        HasCompletedInterview = true;
         foreach (var component in ZWaveComponentSlots.Reconcile(this, plan))
         {
             component.Dispose();

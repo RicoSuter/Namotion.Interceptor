@@ -1,0 +1,12 @@
+@* Frames sanitized Markdown HTML with the styles in CompactMarkdown.razor.css. *@
+<div class="compact-markdown @Class">@ChildContent</div>
+
+@code {
+    /// <summary>The HTML, which the caller must have sanitized.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The CSS classes of the frame, such as a typography; without one, the text looks like the text around it.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+}

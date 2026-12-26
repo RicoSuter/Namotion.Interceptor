@@ -11,7 +11,10 @@ namespace HomeBlaze.Services;
 /// </summary>
 public static class SubjectNavigationExtensions
 {
-    private const string DefaultIconName = "Article";
+    /// <summary>
+    /// The icon name of a subject that provides none.
+    /// </summary>
+    public const string DefaultNavigationIconName = "Article";
 
     /// <summary>
     /// Gets the navigation title of a subject. Fallback chain: page navigation title, <c>navTitle</c> of its metadata,
@@ -28,11 +31,14 @@ public static class SubjectNavigationExtensions
         if (subject is ITitleProvider titleProvider && !string.IsNullOrEmpty(titleProvider.Title))
             return titleProvider.Title;
 
-        if (!string.IsNullOrEmpty(propertyKey))
-            return FormatPropertyKey(propertyKey);
-
-        return subject.GetType().Name;
+        return subject.GetDefaultNavigationTitle(propertyKey);
     }
+
+    /// <summary>
+    /// Gets the navigation title of a subject without reading the subject: the formatted key, else the type name.
+    /// </summary>
+    public static string GetDefaultNavigationTitle(this IInterceptorSubject subject, string? propertyKey = null)
+        => !string.IsNullOrEmpty(propertyKey) ? FormatPropertyKey(propertyKey) : subject.GetType().Name;
 
     /// <summary>
     /// Gets the semantic icon name of a subject in navigation (e.g., "Folder", "Article"), not the MudBlazor icon.
@@ -49,7 +55,7 @@ public static class SubjectNavigationExtensions
         if (subject is IIconProvider iconProvider && !string.IsNullOrEmpty(iconProvider.IconName))
             return iconProvider.IconName;
 
-        return DefaultIconName;
+        return DefaultNavigationIconName;
     }
 
     /// <summary>

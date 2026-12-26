@@ -178,7 +178,7 @@ One `ZWaveController` is one connection. When the connection fails, `Completion`
 
 | Transport | Behavior |
 |---|---|
-| `SerialTransport(portName)` | 115200 baud, 8 data bits, no parity, 1 stop bit. Asserts DTR and RTS where the port has these lines. |
+| `SerialTransport(portName)` | 115200 baud, 8 data bits, no parity, 1 stop bit. Asserts DTR and RTS where the port has these lines. Waiting for data uses no CPU time, and unplugging the stick ends the connection. |
 | `TcpTransport(host, port)` | A connect that does not complete within 10 s fails with a `TimeoutException`, which `ConnectAsync` reports as a `ZWaveConnectionException`. A bridge that stops answering without closing the connection ends it after about a minute, through TCP keepalive and, on Linux, `TCP_USER_TIMEOUT`. |
 | Your own `IZWaveTransport` | `OpenAsync` returns a new stream that the controller owns and disposes. Override `ToString`, as the messages of `ZWaveConnectionException` name the transport by it. |
 
@@ -505,7 +505,7 @@ flowchart TD
     C["Node cache"] -.- I
 ```
 
-- **Transport** (`Transport`) opens a stream to the controller.
+- **Transport** (`Transport`) opens a stream to the controller. On Linux and macOS, the stream of a serial port comes from `Transport/Unix` instead of `System.IO.Ports`, which polls the port every millisecond while it waits for data ([dotnet/runtime#2379](https://github.com/dotnet/runtime/issues/2379)). `SerialPort` still opens and configures the port. The folder can be removed once .NET no longer polls.
 - **Serial API** (`SerialApi`) parses and writes frames, acknowledges every received data frame and writes each frame again up to `MaximumSendAttempts` times when it was not acknowledged, with a growing delay. One transaction runs at a time, including the callback it expects. Queued transactions run in their order, except immediate ones, such as Supervision answers, which go first without preempting the transaction in flight. A SendData whose callback is late is aborted with SendDataAbort after `SendDataAbortTimeout`.
 - **Network** (`Network`) holds the nodes of one connection, the dispatch loop, one send queue per node, the interview, the node cache writer and the network management. The `ZWaveController`, `ZWaveNode` and `ZWaveEndpoint` types are thin facades over it.
 - **Command classes** (`CommandClasses`) holds the generated records and decoder, the encapsulations, the typed APIs and the type registries.

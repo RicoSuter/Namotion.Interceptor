@@ -10,6 +10,7 @@ public partial class ZWaveDevice
     internal void ApplyCommand(ZWaveReceivedCommand received, DateTimeOffset timestamp)
     {
         LastUpdated = timestamp;
+        HasCommunicated = true;
         switch (received.Command)
         {
             case BatteryReport report:
