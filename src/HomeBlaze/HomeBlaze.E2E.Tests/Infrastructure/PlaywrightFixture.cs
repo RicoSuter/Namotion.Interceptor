@@ -176,10 +176,18 @@ public class PlaywrightFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Runs a pass of the storage now. Call it before a test sets the children of a folder or of the root itself.
+    /// Waits until startup has settled and runs a pass of the storage now. Call it before a test sets the children of a
+    /// folder or of the root itself.
     /// </summary>
     public async Task ReconcileStorageAsync()
     {
+        // Plugins load in the background after startup, and the pass for their types drops what a test put into the tree
+        // as well. Loaded plugins are not enough to wait for, because that pass can still be on its way to the worker then.
+        await AsyncTestHelpers.WaitUntilAsync(
+            ServerServices.GetRequiredService<IInterceptorSubjectContext>().IsStartupCompleted,
+            timeout: TimeSpan.FromMinutes(2),
+            message: "The startup of the server did not settle");
+
         // A pass of the storage that finds a change sets the children of a folder anew from its files, which drops what
         // a test put there. A pass now takes in what earlier tests left changed on disk, so that the pass they asked for,
         // which runs seconds later, finds nothing.
