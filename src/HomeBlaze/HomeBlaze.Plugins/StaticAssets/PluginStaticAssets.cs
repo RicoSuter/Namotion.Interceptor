@@ -55,6 +55,7 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
             return NoopHandle.Instance;
         }
 
+        // Mirrors what {App}.styles.css imports for project references: the scoped bundle only.
         var styleSheets = Directory
             .EnumerateFiles(directory, "*.bundle.scp.css", SearchOption.TopDirectoryOnly)
             .Select(file => $"_content/{packageName}/{Path.GetFileName(file)}")
