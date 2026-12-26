@@ -122,16 +122,13 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
     {
         // Arrange
         // The plugin's manifest declares the package a host dependency, so it loads into the default context.
-        Pack(HostPackageName, "1.0.0", _fixture.CompileAssembly(HostPackageName, HostPackageSource));
+        TestPackageWriter.Write(_feedDirectory, HostPackageName, "1.0.0", _fixture.CompileAssembly(HostPackageName, HostPackageSource));
         var thinPluginPath = _fixture.CompileAssembly(ThinPluginName, ThinPluginSource, _fixture.PluginPath);
-        Pack(ThinPluginName, "1.0.0", thinPluginPath,
+        TestPackageWriter.Write(_feedDirectory, ThinPluginName, "1.0.0", thinPluginPath,
             (ReferenceVerificationFixture.PluginAssemblyName, "1.0.0"),
             (HostPackageName, "1.0.0"));
-        using (var archive = ZipFile.Open(Path.Combine(_feedDirectory, $"{ThinPluginName}.1.0.0.nupkg"), ZipArchiveMode.Update))
-        using (var writer = new StreamWriter(archive.CreateEntry("plugin.json").Open()))
-        {
-            writer.Write($$"""{ "schemaVersion": 1, "hostDependencies": ["{{HostPackageName}}"] }""");
-        }
+        TestPackageWriter.AddFile(_feedDirectory, ThinPluginName, "1.0.0", "plugin.json",
+            $$"""{ "schemaVersion": 1, "hostDependencies": ["{{HostPackageName}}"] }""");
 
         using var loader = new NuGetPluginLoader(CreateOptions(verifyReferences: false));
 
