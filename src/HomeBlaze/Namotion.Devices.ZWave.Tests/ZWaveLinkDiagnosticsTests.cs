@@ -702,6 +702,114 @@ public class ZWaveLinkDiagnosticsTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => hub.ReadAllLinkDiagnosticsAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default));
     }
 
+    [Fact]
+    public async Task WhenACommandIsNeverAcknowledged_ThenOnlyTheCommandFailureAndTheTransmitFailuresAreCounted()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var component = await WaitForSwitchAsync(hub, 20, 0);
+        var link = hub.Devices[20].Link!;
+        await WaitForLinkToMatchNodeAsync(hub, 20);
+        var before = ReadCounts(link);
+        simulator.Nodes[20].MissedAcknowledgements = 10;
+
+        // Act
+        await Assert.ThrowsAnyAsync<Exception>(() => component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default));
+
+        // Assert
+        await WaitForLinkToMatchNodeAsync(hub, 20);
+        var after = ReadCounts(link);
+        var statistics = hub.Controller!.Nodes[20].LinkStatistics!.Value;
+        Assert.Equal(before.CommandFailure + 1, after.CommandFailure);
+        Assert.Equal(before.TransmitFailure + 3, after.TransmitFailure);
+        Assert.Equal(before.ResponseTimeout, after.ResponseTimeout);
+        Assert.Equal(before.ReceiveError, after.ReceiveError);
+        Assert.Equal(before.Received, after.Received);
+        Assert.Equal(statistics.CommandFailureCount, after.CommandFailure);
+        Assert.Equal(statistics.TransmitFailureCount, after.TransmitFailure);
+    }
+
+    [Fact]
+    public async Task WhenAGetGetsNoReport_ThenOnlyTheResponseTimeoutIsCounted()
+    {
+        // Arrange
+        var node = SimulatedNodes.BinarySwitch(20);
+        var simulator = new SimulatedController(node);
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        var link = hub.Devices[20].Link!;
+        await WaitForLinkToMatchNodeAsync(hub, 20);
+        var before = ReadCounts(link);
+        var timersBefore = simulator.Time.CountActiveTimers(ReportTimeout);
+        node.DroppedAnswers = 1;
+
+        // Act
+        var get = hub.Controller!.Nodes[20].Endpoints[0].GetAsync<SwitchBinaryReport>(new SwitchBinaryGet());
+        await AsyncTestHelpers.WaitUntilAsync(() => simulator.Time.CountActiveTimers(ReportTimeout) > timersBefore);
+        simulator.Time.Advance(ReportTimeout);
+        var exception = await Record.ExceptionAsync(() => get.WaitAsync(TestTimeouts.Default));
+
+        // Assert
+        Assert.IsType<ZWaveTimeoutException>(exception);
+        await WaitForLinkToMatchNodeAsync(hub, 20);
+        var after = ReadCounts(link);
+        var statistics = hub.Controller.Nodes[20].LinkStatistics!.Value;
+        Assert.Equal(before.ResponseTimeout + 1, after.ResponseTimeout);
+        Assert.Equal(before.CommandFailure, after.CommandFailure);
+        Assert.Equal(before.TransmitFailure, after.TransmitFailure);
+        Assert.Equal(before.ReceiveError, after.ReceiveError);
+        Assert.Equal(statistics.ResponseTimeoutCount, after.ResponseTimeout);
+    }
+
+    [Fact]
+    public async Task WhenACrc16FrameHasAWrongChecksum_ThenTheReceivedAndTheReceiveErrorAreCounted()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        var link = hub.Devices[20].Link!;
+        await WaitForLinkToMatchNodeAsync(hub, 20);
+        var before = ReadCounts(link);
+        byte[] encapsulated = [(byte)ZWaveCommandClassId.Crc16Encap, Crc16Encap.CommandId, (byte)ZWaveCommandClassId.SwitchBinary, SwitchBinaryReport.CommandId, 0xFF];
+        var wrongChecksum = (ushort)(Crc16.Compute(encapsulated) ^ 0xFFFF);
+
+        // Act
+        simulator.Stick.SendFrame(FrameType.Request, FunctionId.ApplicationCommandHandler,
+            [0x00, 20, (byte)(encapsulated.Length + 2), .. encapsulated, (byte)(wrongChecksum >> 8), (byte)wrongChecksum]);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.Controller!.Nodes[20].LinkStatistics!.Value.ReceiveErrorCount == before.ReceiveError + 1);
+        await WaitForLinkToMatchNodeAsync(hub, 20);
+        var after = ReadCounts(link);
+        var statistics = hub.Controller!.Nodes[20].LinkStatistics!.Value;
+        Assert.Equal(before.ReceiveError + 1, after.ReceiveError);
+        Assert.Equal(before.Received + 1, after.Received);
+        Assert.Equal(before.CommandFailure, after.CommandFailure);
+        Assert.Equal(before.ResponseTimeout, after.ResponseTimeout);
+        Assert.Equal(before.TransmitFailure, after.TransmitFailure);
+        Assert.Equal(statistics.ReceiveErrorCount, after.ReceiveError);
+        Assert.Equal(statistics.ReceivedCount, after.Received);
+    }
+
+    private static readonly TimeSpan ReportTimeout = new ZWaveControllerOptions().ReportTimeout;
+
+    private static (long Transmit, long TransmitFailure, long Received, long CommandFailure, long ResponseTimeout, long ReceiveError) ReadCounts(ZWaveLinkDiagnostics link) =>
+        (link.TransmitCount!.Value, link.TransmitFailureCount!.Value, link.ReceivedCount!.Value, link.CommandFailureCount!.Value, link.ResponseTimeoutCount!.Value, link.ReceiveErrorCount!.Value);
+
+    private static (long Transmit, long TransmitFailure, long Received, long CommandFailure, long ResponseTimeout, long ReceiveError) ReadCounts(ZWaveLinkStatistics statistics) =>
+        (statistics.TransmitCount, statistics.TransmitFailureCount, statistics.ReceivedCount, statistics.CommandFailureCount, statistics.ResponseTimeoutCount, statistics.ReceiveErrorCount);
+
+    // Waits until the link shows all counts of the node's connection, which is the only one of the hub in these tests.
+    private static Task WaitForLinkToMatchNodeAsync(ZWaveHub hub, byte nodeId) =>
+        AsyncTestHelpers.WaitUntilAsync(
+            () => ReadCounts(hub.Devices[nodeId].Link!) == ReadCounts(hub.Controller!.Nodes[nodeId].LinkStatistics!.Value),
+            () => $"{ReadCounts(hub.Devices[nodeId].Link!)} {ReadCounts(hub.Controller!.Nodes[nodeId].LinkStatistics!.Value)}");
+
     private static ZWaveLinkDiagnostics CreateLink() => new(TestDevices.CreateHub());
 
     // A hub whose controller has node 1 and the network nodes, with a device for each of the device node IDs, by default all.
