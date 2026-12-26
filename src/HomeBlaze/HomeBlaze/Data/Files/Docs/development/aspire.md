@@ -30,9 +30,13 @@ Stop the AppHost with Ctrl+C in its console. Killing the `dotnet run` process do
 | `homeblaze` | HomeBlaze from source, with the development data folder `src/HomeBlaze/HomeBlaze/Data` | http://localhost:5192 |
 | `seq` | Seq log server, receives the logs and traces of HomeBlaze | URL shown in the dashboard |
 
-The dashboard shows the health of HomeBlaze from its `/health` endpoint. HomeBlaze runs in the `Development` environment, so its MCP server at `/mcp` is enabled, but closed until you create the key of the user `mcp`, see [Anonymous and MCP](../administration/authorization.md#anonymous-and-mcp).
+The dashboard shows the health of HomeBlaze from its `/health` endpoint. HomeBlaze runs in the `Development` environment, so its MCP server at `/mcp` is enabled. The AppHost starts it with its launch profile, which signs every visitor in as `admin` and opens `/mcp` without a key, see [Automatic Sign-In](../administration/configuration.md#automatic-sign-in).
 
-The `.mcp.json` (Claude Code) and `.codex/config.toml` (Codex) of the repository connect to `https://localhost:7298/mcp`, the address of HomeBlaze when you start it directly with its own `https` launch profile, `dotnet run --project src/HomeBlaze/HomeBlaze --launch-profile https`, which is not the `https` profile of the AppHost. They send the key from the environment variable `HOMEBLAZE_MCP_KEY`, so that it is never committed. Create the key, set the variable on your machine to the key alone, without `Bearer`, and restart the client. Set it again after you create a new key or delete the authentication database. Without the variable or with a wrong key, the client cannot connect. Node does not trust the ASP.NET development certificate, so export it once with `dotnet dev-certs https --export-path ~/.aspnet/https/aspnetcore-localhost.pem --format PEM`; both files point `NODE_EXTRA_CA_CERTS` at that file, which keeps certificate checking on.
+The `.mcp.json` (Claude Code) and `.codex/config.toml` (Codex) of the repository connect to `https://localhost:7298/mcp`, the address of HomeBlaze when you start it directly with its own `https` launch profile, `dotnet run --project src/HomeBlaze/HomeBlaze --launch-profile https`, which is not the `https` profile of the AppHost. They send the key from the environment variable `HOMEBLAZE_MCP_KEY`, so that it is never committed. With that launch profile no key is needed: Claude Code connects without the variable, and Codex needs it set to an empty value, because `mcp-remote` sends the name of an unset variable as the key.
+
+Without the automatic sign-in, create the key, set the variable on your machine to the key alone, without `Bearer`, and restart the client. Set it again after you create a new key or delete the authentication database. Without the variable or with a wrong key, the client cannot connect.
+
+Node does not trust the ASP.NET development certificate, so export it once with `dotnet dev-certs https --export-path ~/.aspnet/https/aspnetcore-localhost.pem --format PEM`; both files point `NODE_EXTRA_CA_CERTS` at that file, which keeps certificate checking on.
 
 ## Persistent containers
 

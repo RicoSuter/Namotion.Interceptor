@@ -116,7 +116,8 @@ public static class AuthenticationWebExtensions
 
     /// <summary>
     /// Adds the request pipeline of sign-in: "authentication unavailable" while the database cannot be used, the key
-    /// check of the external MCP endpoint, authentication, the refusal of every other endpoint than the app and the
+    /// check of the external MCP endpoint, authentication, the automatic sign-in of
+    /// <see cref="AuthenticationOptions.AutoSignIn"/> when it is set, the refusal of every other endpoint than the app and the
     /// password, sign-out and keep-alive endpoints while a person must change their password, authorization with the
     /// fallback policy, rate limiting and the origin check of the Blazor hub. Call it after HTTPS redirection and before
     /// antiforgery, map the account endpoints with <see cref="AccountEndpoints.MapHomeBlazeAccountEndpoints"/>, and the
@@ -127,7 +128,9 @@ public static class AuthenticationWebExtensions
     /// The path of the external MCP endpoint, or null when there is none. At and below it, whatever the method and the
     /// session, every request that carries an <c>Origin</c> header, which web pages send, is refused with 403, and any
     /// other without the key of the MCP user as a bearer token with 401, so every one while that user has no key, and the
-    /// answer says how the key is created. With
+    /// answer says how the key is created. While <see cref="AuthenticationOptions.AutoSignIn"/> names an
+    /// active person (<see cref="UserStore.IsActivePerson"/>), a request that names the server as <c>localhost</c> or by an
+    /// IP address and carries no key at all is accepted as with the key. With
     /// the key, a request reaches only an endpoint that allows anonymous access, which the MCP endpoint must do, as it is
     /// not authenticated with the session cookie, and must take only JSON with POST. Any other request gets 404 below the
     /// path, 405 for another method and 415 for another content type. With the session of a person who must change their
@@ -153,6 +156,7 @@ public static class AuthenticationWebExtensions
         }
 
         app.UseAuthentication();
+        app.UseAutoSignIn();
         app.UseMiddleware<MustChangePasswordMiddleware>();
         app.UseAuthorization();
         app.UseRateLimiter();

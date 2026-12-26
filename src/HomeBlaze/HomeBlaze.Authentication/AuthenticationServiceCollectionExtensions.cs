@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Namotion.Interceptor;
 
 namespace HomeBlaze.Authentication;
@@ -69,7 +70,10 @@ public static class AuthenticationServiceCollectionExtensions
             serviceProvider.GetRequiredService<RoleStore>(),
             serviceProvider.GetRequiredService<UserStore>(),
             serviceProvider.GetRequiredService<AuthorizationSubjectBinding>(),
-            serviceProvider.GetRequiredService<ILogger<AuthenticationStartup>>()));
+            serviceProvider.GetRequiredService<ILogger<AuthenticationStartup>>())
+        {
+            AutoSignInUserName = serviceProvider.GetRequiredService<IOptions<AuthenticationOptions>>().Value.AutoSignIn
+        });
         return services;
     }
 }

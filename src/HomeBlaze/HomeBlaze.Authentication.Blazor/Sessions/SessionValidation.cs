@@ -1,9 +1,11 @@
 using System.Security.Claims;
+using HomeBlaze.Authentication.Blazor.Middleware;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace HomeBlaze.Authentication.Blazor.Sessions;
 
@@ -12,7 +14,8 @@ namespace HomeBlaze.Authentication.Blazor.Sessions;
 /// security stamp included, see <see cref="UserStore.IsSessionAllowed"/>, so that an endpoint outside the app does not
 /// serve a session that a removal, a lock, a reset or a password change made through the store ended, and against the
 /// stored security stamp every 5 minutes, see <see cref="SessionStampValidator"/>. A refused session is treated as not
-/// signed in for that request only, and its cookie is kept; when it carries another stamp than the store holds for a
+/// signed in for that request only, and its cookie is kept, as is an automatic session that
+/// <see cref="AuthenticationOptions.AutoSignIn"/> no longer allows; when it carries another stamp than the store holds for a
 /// person, the store reloads that person, see <see cref="UserStore.RequestStampReload"/>. A renewal of the cookie, by
 /// the stamp check or the sliding expiration, is not written for a refused session, nor when the store no longer allows
 /// its session as the response starts.
@@ -39,7 +42,7 @@ internal static class SessionValidation
                 // right after a password change carries the old stamp until the browser stored the new cookie. Until the
                 // database is ready, only the requests that AuthenticationUnavailableMiddleware lets through, such as
                 // static assets and the health endpoints, get here, and the users may not be loaded yet.
-                if (!context.HttpContext.RequestServices.GetRequiredService<AuthenticationDatabase>().IsReady || !IsAllowedByStore(context))
+                if (!context.HttpContext.RequestServices.GetRequiredService<AuthenticationDatabase>().IsReady || IsOutdatedAutoSignIn(context) || !IsAllowedByStore(context))
                 {
                     context.RejectPrincipal();
                     context.HttpContext.Items[RenewedPrincipalKey] = RejectedPrincipal;
@@ -83,6 +86,9 @@ internal static class SessionValidation
             context.HttpContext.Items[RenewedPrincipalKey] = context.Principal;
         }
     }
+
+    private static bool IsOutdatedAutoSignIn(CookieValidatePrincipalContext context) => AutoSignInMiddleware.IsOutdatedSession(
+        context.Properties, context.HttpContext.RequestServices.GetRequiredService<IOptions<AuthenticationOptions>>().Value.AutoSignIn);
 
     // A refused stamp of a person the store knows may be one the store missed, such as after a reload that failed once a
     // password change was committed, so the store reloads the user for the requests to come.

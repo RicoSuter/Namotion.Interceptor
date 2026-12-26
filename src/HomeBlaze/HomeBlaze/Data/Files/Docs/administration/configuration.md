@@ -212,10 +212,22 @@ Controls the authentication database and how HomeBlaze trusts a reverse proxy. U
 | `Authentication:Database` | path | `authentication.db` in the data folder | The SQLite file with the users, their password hashes and the roles. It stays outside the browsable `Files` storage. It is read from `appsettings` because it must be known before anyone can sign in. Use an absolute path |
 | `Authentication:ForwardedHeadersKnownNetworks` | list of CIDR networks | empty | Networks of reverse proxies whose `X-Forwarded-For`, `-Proto` and `-Host` headers are trusted, such as `10.0.0.0/8` |
 | `Authentication:ForwardedHeadersKnownProxies` | list of addresses | empty | Addresses of reverse proxies whose forwarded headers are trusted |
+| `Authentication:AutoSignIn` | user name | not set (off) | Signs every visitor in as this user, only for test instances, see [Automatic Sign-In](#automatic-sign-in) |
 
 Without a trusted network or proxy no forwarded header is applied, because any client could send one to spoof its address, scheme or host. A proxy that terminates TLS must be listed, or the session cookie is not marked secure and the sign-in dialogs show the warning about unencrypted HTTP. An address that is no valid network in CIDR notation stops the start with a message naming the setting. HomeBlaze refuses to start when `ASPNETCORE_FORWARDEDHEADERS_ENABLED` is `true`, because ASP.NET Core would then apply forwarded headers a second time at the start of the pipeline, which lets a client in a listed network choose its address. Remove the variable and list the proxy in `Authentication:ForwardedHeadersKnownNetworks` or `Authentication:ForwardedHeadersKnownProxies` instead. See [Remote Access](authorization.md#remote-access).
 
 Changing `Authentication:Database` to a file that does not exist creates a new database, which is seeded like a first start: `admin` with an empty password and none of the earlier users or roles, because the marker `authentication.db.seeded` belongs to the database file and the new file has none. Move the file instead of pointing the setting at a new one when you want to keep them. See [First Start](authorization.md#first-start) for what the marker guarantees.
+
+### Automatic Sign-In
+
+`Authentication:AutoSignIn` is for test instances, never for a real installation: everyone who reaches the instance is signed in as the user it names, without a password. It is off unless it is set, and every start with it logs a warning. The launch profiles in `HomeBlaze/Properties/launchSettings.json` set it to `admin`, so an instance started from the repository needs no sign-in.
+
+- **Signing in**: opening a page signs the visitor in with an ordinary session, which has the roles of that user and ends with the browser. Nobody is signed in when the user does not exist, is built in, is locked, or must change an initial password, as any visitor could otherwise set a password for them.
+- **Turning it off**: after a restart without the setting, or with another user in it, the automatic sessions of the earlier user are refused. People who signed in with a password stay signed in. What visitors changed stays as well: with the rights of an administrator, anyone could add users, reset passwords or create the key of `mcp`. So do not turn a test instance into a real one without checking its users and that key, or start with a new authentication database.
+- **Address**: open the instance as `localhost` or by its IP address. Under any other host name the sign-in dialog shows as usual, so that a web page that makes its own host name point to the instance (DNS rebinding) is not signed in. A reverse proxy that passes `localhost` or an IP address as the host gets its visitors signed in too.
+- **`admin`**: when the setting names `admin` and `admin` still has the empty password, the start replaces it with a random one that nobody learns, so that nobody can claim the account. A password that was set is kept. To sign in as `admin` by hand later, run [`--reset-admin`](authorization.md#recovery) and start without the setting.
+- **Signing out**: shows the sign-in dialog, and that browser is not signed in automatically again until it is closed. This counts for every instance on the same host, whatever the port; deleting the cookie `HomeBlaze.SignedOut` or using a private window ends it.
+- **`/mcp`**: accepts requests without a key, also under `localhost` or an IP address only. A wrong key and a request with an `Origin` header are refused as usual, and the roles stay those of the user `mcp`. The key stays required while the user of the setting does not exist, is built in, is locked by an administrator or must change an initial password.
 
 ---
 
@@ -237,11 +249,11 @@ Controls the built-in Model Context Protocol server that exposes the knowledge g
 
 There is no read-only setting. What clients of `/mcp` may do is decided by the roles of the built-in user `mcp`, `reader` by default, which reads and runs queries, except the [unfiltered queries](authorization.md#unfiltered-queries) but writes nothing and runs no operation, with the [system rules](authorization.md#system-rules): they cannot read secrets, write configuration, run operations that require confirmation, reach agents, or change the `Authorization` subject, roles and users. They read roles and users only with a role that names the opt-in tag `access-control`, see [Security Auditor](authorization.md#security-auditor), and never the private details or the account state of a user. All clients share these roles; a role per client is not available yet. Change the roles with the operation "Set Roles" of the user `mcp` below the `Authorization` subject. Built-in agents use their own roles instead, which also decide their tools, see [AI Agents](ai-agents.md#tools-and-permissions).
 
-The endpoint is closed until an administrator creates the key of the user `mcp`, which clients must send as a bearer token, in Development as well. Roles and key are described in [Anonymous and MCP](authorization.md#anonymous-and-mcp), and the settings of the clients in [Connecting MCP Clients](authorization.md#connecting-mcp-clients).
+The endpoint is closed until an administrator creates the key of the user `mcp`, which clients must send as a bearer token, in Development as well, unless [Automatic Sign-In](#automatic-sign-in) is on. Roles and key are described in [Anonymous and MCP](authorization.md#anonymous-and-mcp), and the settings of the clients in [Connecting MCP Clients](authorization.md#connecting-mcp-clients).
 
 ### Example: Development override
 
-`appsettings.Development.json` enables the MCP server for local testing, which needs a key as well:
+`appsettings.Development.json` enables the MCP server for local testing, which needs a key as well unless [Automatic Sign-In](#automatic-sign-in) is on:
 
 ```json
 {
@@ -293,6 +305,7 @@ Any setting can be overridden by an environment variable using the ASP.NET Core 
 | `Authentication:Database` | `Authentication__Database` |
 | `Authentication:ForwardedHeadersKnownNetworks` | `Authentication__ForwardedHeadersKnownNetworks__0` (and `__1`, ...) |
 | `Authentication:ForwardedHeadersKnownProxies` | `Authentication__ForwardedHeadersKnownProxies__0` (and `__1`, ...) |
+| `Authentication:AutoSignIn` | `Authentication__AutoSignIn` |
 | `ConnectionStrings:seq` | `ConnectionStrings__seq` |
 | `Logging:LogLevel:Default` | `Logging__LogLevel__Default` |
 
