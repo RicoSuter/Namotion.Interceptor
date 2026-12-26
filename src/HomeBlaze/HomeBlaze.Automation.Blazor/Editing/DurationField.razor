@@ -39,7 +39,7 @@
         }
 
         _shownValue = Value;
-        _text = Value is { } value ? AutomationDuration.Format(value) : null;
+        _text = Value is { } value ? DurationFormat.Format(value) : null;
     }
 
     private Task SetTextAsync(string? text)

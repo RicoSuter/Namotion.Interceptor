@@ -1,7 +1,7 @@
 using System.Text;
 using HomeBlaze.Abstractions;
 
-namespace HomeBlaze.Services.Navigation;
+namespace HomeBlaze.Components.Abstractions.Navigation;
 
 /// <summary>
 /// Builds the URLs of the subject browser.
