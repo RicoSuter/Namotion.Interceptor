@@ -252,6 +252,44 @@ public class SharedHostPackageLoadingTests : IClassFixture<ReferenceVerification
         Assert.Equal("2.1.0", Assert.Single(plugin.Dependencies, dependency => dependency.PackageName == sharedPackageName).Version);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenTwoSharedPackagesHaveNoVersionInTheirCommonRange_ThenEveryPluginOfEitherFailsInEitherOrder(bool firstPackageFirst)
+    {
+        // Arrange -- A resolves 1.0.0 of both packages, C and E resolve 2.0.0, so neither [1.5.0, 2.0.0) holds a resolved version
+        const string firstPackageName = "SharedLoadingUnavailableP";
+        const string secondPackageName = "SharedLoadingUnavailableQ";
+        const string thirdPluginName = "SharedLoadingPluginC";
+        const string fourthPluginName = "SharedLoadingPluginE";
+        foreach (var packageName in new[] { firstPackageName, secondPackageName })
+        {
+            TestPackageWriter.Write(_feedDirectory, packageName, "1.0.0", null);
+            TestPackageWriter.Write(_feedDirectory, packageName, "2.0.0", null);
+        }
+
+        (string, string) firstDependency = (firstPackageName, "[1.0.0, 2.0.0)");
+        (string, string) secondDependency = (secondPackageName, "[1.0.0, 2.0.0)");
+        TestPackageWriter.Write(_feedDirectory, FirstPluginName, "1.0.0", null,
+            firstPackageFirst ? [firstDependency, secondDependency] : [secondDependency, firstDependency]);
+        TestPackageWriter.Write(_feedDirectory, thirdPluginName, "1.0.0", null, (firstPackageName, "[1.5.0, 3.0.0)"));
+        TestPackageWriter.Write(_feedDirectory, fourthPluginName, "1.0.0", null, (secondPackageName, "[1.5.0, 3.0.0)"));
+        using var loader = new NuGetPluginLoader(CreateOptions(firstPackageName, secondPackageName));
+
+        // Act
+        var result = await loader.LoadPluginsAsync(
+            [
+                new NuGetPluginReference(FirstPluginName, "1.0.0"),
+                new NuGetPluginReference(thirdPluginName, "1.0.0"),
+                new NuGetPluginReference(fourthPluginName, "1.0.0"),
+            ],
+            CancellationToken.None);
+
+        // Assert
+        Assert.Empty(result.LoadedPlugins);
+        Assert.Equal([FirstPluginName, thirdPluginName, fourthPluginName], result.Failures.Select(failure => failure.PackageName).Order());
+    }
+
     [Fact]
     public async Task WhenASharedPackageDependsOnAPackageThatIsNotShared_ThenThePluginFailsNamingBoth()
     {
