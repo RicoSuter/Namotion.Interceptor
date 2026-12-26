@@ -2,12 +2,22 @@
 @implements ISubjectEditComponent
 @implements IDisposable
 
+@using HomeBlaze.Authorization.Abstractions
+@using HomeBlaze.Components.Operations
+
 @inject AuthorizationService AuthorizationService
+@inject IUserPermissions Permissions
+@inject IServiceProvider ServiceProvider
+@inject IDialogService DialogService
 @inject SubjectTypeCatalog TypeCatalog
 
 @if (Role is not null)
 {
     var checks = GetChecks();
+    var currentRole = GetCurrentRole();
+    var canSave = currentRole is not null && Permissions.CanInvokeEditOperation(currentRole);
+    var shownSaveError = _saveError ?? (currentRole is null && _name is not null ? GetChangedMessage(_name) : null);
+    var canAdministerRoles = Permissions.CanAdministerRoles(_authorization);
     <div class="role-edit" data-testid="role-edit">
         @if (checks.Preview.Error is { } error)
         {
@@ -16,6 +26,10 @@
         @if (checks.Warning is { } warning)
         {
             <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" data-testid="role-edit-warning">@warning</MudAlert>
+        }
+        @if (shownSaveError is { } saveError)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-2" data-testid="role-edit-save-error">@saveError</MudAlert>
         }
         <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="role-edit-used-by">
             Used by @checks.UsedByAgents @(checks.UsedByAgents == 1 ? "agent" : "agents")
@@ -35,7 +49,7 @@
                         }
                     </TabContent>
                     <ChildContent>
-                        <MudForm>
+                        <MudForm Disabled="@(!canSave)">
                             <MudText Typo="Typo.body2" Class="mb-2">The roles whose rules this role has as well, built-in or custom.</MudText>
                             <div data-testid="role-edit-includes">
                                 <RoleSelector @bind-Selected="_includes" @bind-Selected:after="OnChanged" Excluded="@_excluded"
@@ -48,7 +62,7 @@
                 <MudTabPanel>
                     <TabContent>@RenderTabLabel("Allow", _allow, "allow")</TabContent>
                     <ChildContent>
-                        <MudForm>
+                        <MudForm Disabled="@(!canSave)">
                             <MudText Typo="Typo.body2" Class="mb-2">
                                 What the role grants. A rule applies to a member when each of its selectors matches; an empty selector matches any.
                             </MudText>
@@ -60,7 +74,7 @@
                 <MudTabPanel>
                     <TabContent>@RenderTabLabel("Deny", _deny, "deny")</TabContent>
                     <ChildContent>
-                        <MudForm>
+                        <MudForm Disabled="@(!canSave)">
                             <MudText Typo="Typo.body2" Class="mb-2">What the role takes away again, whichever role granted it.</MudText>
                             @RenderFieldHint()
                             @RenderRules(_deny, "deny")
@@ -70,7 +84,15 @@
                 <MudTabPanel>
                     <TabContent><span data-testid="role-edit-tab-preview">Preview</span></TabContent>
                     <ChildContent>
-                        <RolePreview Result="@checks.Preview" />
+                        @* Only for those who may change the roles, as the preview shows the members of any subject whatever the viewer may read. *@
+                        @if (canAdministerRoles)
+                        {
+                            <RolePreview Result="@checks.Preview" Role="@GetEditedRole()" Authorization="@_authorization" @bind-Kind="_previewKind" />
+                        }
+                        else
+                        {
+                            <MudAlert Severity="Severity.Info" Dense="true" data-testid="role-preview-refusal">@NotFullAdministratorPreviewMessage</MudAlert>
+                        }
                     </ChildContent>
                 </MudTabPanel>
             </ChildContent>
@@ -137,13 +159,18 @@
 </style>
 
 @code {
+    private const string CouldNotSaveMessage = "The role could not be saved.";
+
+    private const string NotFullAdministratorPreviewMessage = "Only a full administrator can preview roles.";
+
     private string? _name;
 
-    // Saving replaces the role, but not the Authorization that holds it.
+    // Saving a role replaces Authorization.Roles, which keeps its subject while the role subjects are replaced.
     private Authorization? _authorization;
 
-    // The role that the next save replaces: the opened one, then the one the last save replaced it by.
+    // The role subject whose rules the editor saves over, which the next save goes through; see GetCurrentRole.
     private Role? _heldRole;
+    private string? _saveError;
     private string[] _excluded = [];
     private IReadOnlyList<string> _includes = [];
     private List<RuleEntry> _allow = [];
@@ -152,7 +179,9 @@
     private AuthorizationRole? _editedRole;
     private bool _isDirty;
     private bool _wasValid = true;
+    private PrincipalKind _previewKind = PrincipalKind.Person;
     private AuthorizationRole? _checkedRole;
+    private PrincipalKind _checkedKind;
     private IReadOnlyList<string>? _checkedRoleNames;
     private RoleChecks _checks = new(default, null, 0);
     private bool _isDisposed;
@@ -171,12 +200,9 @@
 
     public bool IsDirty => _isDirty;
 
-    /// <summary>Gets the <see cref="Authorization"/>, as a save replaces the edited role in it.</summary>
-    public IInterceptorSubject? SavedSubject => _authorization;
-
     /// <summary>
     /// Gets whether every included role is a built-in role or a custom role of the same <see cref="Authorization"/>, every
-    /// rule can be saved and no selector field holds invalid text, which would otherwise be dropped. Several
+    /// rule has an action and no selector field holds invalid text, which would otherwise be dropped. Several
     /// <see cref="Authorization"/> subjects do not make the role invalid, as saving does not refuse it then.
     /// </summary>
     public bool IsValid => !HasUnsavableInclude() && _allow.All(IsValidEntry) && _deny.All(IsValidEntry);
@@ -184,17 +210,19 @@
     private Role? Role => Subject as Role;
 
     /// <summary>
-    /// Gets the role as currently edited, unsaved changes included, named by its key in <see cref="Authorization.Roles"/>
-    /// when it was opened; the same instance until the next change.
+    /// Gets the role as currently edited, unsaved changes included, named by its key in <see cref="Authorization.Roles"/>;
+    /// the same instance until the next change.
     /// </summary>
-    internal AuthorizationRole GetEditedRole() =>
-        _editedRole ??= new AuthorizationRole
+    internal AuthorizationRole GetEditedRole()
+    {
+        return _editedRole ??= new AuthorizationRole
         {
             Name = _name ?? string.Empty,
             Includes = [.. _includes],
             Allow = [.. _allow.Select(entry => entry.Rule)],
             Deny = [.. _deny.Select(entry => entry.Rule)]
         };
+    }
 
     protected override void OnInitialized()
     {
@@ -203,8 +231,10 @@
             return;
         }
 
-        (_authorization, _name) = role.FindParent();
+        // The store replaces every role on a change, so this subject keeps the name and rules it was loaded with, and
+        // its edit operation refuses to save over rules that changed since.
         _heldRole = role;
+        (_authorization, _name) = role.FindParent();
         _excluded = _name is null ? [] : [_name];
         // Normalized as the selector shows it, so saving without a change writes what was shown. Reading the role
         // names also writes the role's status.
@@ -224,15 +254,21 @@
     }
 
     /// <summary>
-    /// Replaces the role by one with the edited includes and rules, see <see cref="Authorization.EditRole"/>, which
-    /// refuses a role that was changed since it was opened or last saved here and one that could not be used. The edits
-    /// are kept then.
+    /// Saves the edited role by invoking the edit operation of the role, see <see cref="Role.EditAsync"/>, when the viewer may.
     /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The role was not saved: it has invalid rules, which the host does not save, or the role changed since it was loaded, in
+    /// which case the reason is shown as well. The edits are kept. The host keeps the dialog open and shows the message.
+    /// </exception>
+    /// <exception cref="ReportedSaveFailureException">
+    /// The viewer may not invoke the edit operation or the store refused it, which the "Not allowed" message box or the error
+    /// dialog has shown. The edits are kept, and the host keeps the dialog open.
+    /// </exception>
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
-        if (_heldRole is not { } role)
+        if (_heldRole is null)
         {
-            return;
+            throw new InvalidOperationException(CouldNotSaveMessage);
         }
 
         // Text typed but not added would be lost, and a rule saved without it applies to more members than intended.
@@ -247,17 +283,67 @@
             throw new InvalidOperationException("The role is invalid and cannot be saved.");
         }
 
-        if (_authorization is null)
+        if (GetCurrentRole() is not { } role)
         {
-            throw new InvalidOperationException("The role is not part of an Authorization subject and cannot be saved.");
+            throw ShowSaveError(GetChangedMessage(_name!));
         }
 
-        // The role this save put in place, not the one held now, which may already come from a later change.
         var editedRole = GetEditedRole();
-        _heldRole = _authorization.EditRole(role, editedRole.Includes, editedRole.Allow, editedRole.Deny, AuthorizationService);
+        var invocation = await OperationInvoker.InvokeAsync(
+            DialogService, ServiceProvider, Permissions, role, nameof(Role.EditAsync), [editedRole.Includes, editedRole.Allow, editedRole.Deny], cancellationToken);
+        if (invocation.Outcome != PermittedOperationOutcome.Completed)
+        {
+            // The invoker has shown the refusal or failure; the throw keeps the dialog open with the edits.
+            throw new ReportedSaveFailureException(CouldNotSaveMessage, invocation.Exception);
+        }
 
+        // The store replaced every role subject. A subject that holds other rules than the saved ones comes from a change
+        // made after this save, which the next save then refuses to overwrite.
+        if (_authorization is not null && _name is not null &&
+            _authorization.Roles.TryGetValue(_name, out var savedRole) &&
+            HasRules(savedRole, editedRole.Includes, editedRole.Allow, editedRole.Deny))
+        {
+            _heldRole = savedRole;
+        }
+
+        _saveError = null;
         _isDirty = false;
         IsDirtyChanged?.Invoke(false);
+    }
+
+    // The store replaces every role subject on any change of a role, which leaves the held one without its edit operation.
+    // The subject that replaced it is saved through while it has the rules the held one has, as after a change of another
+    // role; null when the role changed since or is gone.
+    private Role? GetCurrentRole()
+    {
+        if (_heldRole is not { } heldRole || _name is null || heldRole.FindParent().Authorization is not null)
+        {
+            return _heldRole;
+        }
+
+        if (_authorization is not null && _authorization.Roles.TryGetValue(_name, out var currentRole) &&
+            HasRules(currentRole, heldRole.Includes, heldRole.Allow, heldRole.Deny))
+        {
+            _heldRole = currentRole;
+            return currentRole;
+        }
+
+        return null;
+    }
+
+    private static string GetChangedMessage(string name) => $"The role '{name}' changed since you opened it.";
+
+    private static bool HasRules(Role role, IEnumerable<string> includes, IEnumerable<PermissionRule> allow, IEnumerable<PermissionRule> deny) =>
+        role.Includes.SequenceEqual(includes, StringComparer.Ordinal) &&
+        role.Allow.SequenceEqual(allow) &&
+        role.Deny.SequenceEqual(deny);
+
+    // Shown in the dialog besides the message of the host, which the returned exception carries.
+    private InvalidOperationException ShowSaveError(string error)
+    {
+        _saveError = error;
+        StateHasChanged();
+        return new InvalidOperationException(error);
     }
 
     // Another role saved meanwhile, such as an included one, changes the checks of the same edited role. Raised on the
@@ -280,18 +366,20 @@
             }
         });
 
-    // Checked again for each edited role and after the saved roles changed, so that the checks follow unsaved changes
-    // and the other roles. The agents naming the role are counted again with them, not on every render.
+    // Checked again for each edited role, kind chosen in the tab "Preview" and after the saved roles changed, so that the
+    // checks follow unsaved changes and the other roles and say what the preview shows. The agents naming the role are
+    // counted again with them, not on every render.
     private RoleChecks GetChecks()
     {
         var role = GetEditedRole();
-        if (!ReferenceEquals(role, _checkedRole))
+        if (!ReferenceEquals(role, _checkedRole) || _previewKind != _checkedKind)
         {
             _checkedRole = role;
+            _checkedKind = _previewKind;
 
             // Read before the policy, so that roles compiled in between are checked again.
             _checkedRoleNames = AuthorizationService.GetRoleNames();
-            var result = AuthorizationService.PreviewPolicy(role);
+            var result = AuthorizationService.PreviewPolicy(role, _previewKind);
             _checks = new RoleChecks(
                 result,
                 result.Error is null ? AuthorizationService.GetPathPatternWarnings(role) : null,
@@ -308,8 +396,8 @@
         return !_includes.All(name => roleNames.Contains(name, StringComparer.Ordinal));
     }
 
-    // An include that saving refuses, see Authorization.EditRole: neither a built-in role nor a custom role of the same
-    // Authorization under a valid name.
+    // An include that the role store refuses to save, as the role would then not compile: neither a built-in role nor a
+    // custom role of the same Authorization, which shows the roles of the store, under a valid name.
     private bool HasUnsavableInclude()
     {
         var customRoles = _authorization?.Roles;
@@ -326,7 +414,7 @@
         return false;
     }
 
-    private RenderFragment RenderTabLabel(string title, List<RuleEntry> rules, string section) => __builder =>
+    private static RenderFragment RenderTabLabel(string title, List<RuleEntry> rules, string section) => __builder =>
     {
         <span data-testid="@($"role-edit-tab-{section}")">@title (@rules.Count)</span>
         @if (!rules.TrueForAll(IsValidEntry))
@@ -410,7 +498,7 @@
         ReportValidity();
     }
 
-    private bool IsValidEntry(RuleEntry entry) => !entry.HasInvalidText && RuleCard.IsValid(entry.Rule, AuthorizationService);
+    private static bool IsValidEntry(RuleEntry entry) => !entry.HasInvalidText && !entry.Rule.Actions.IsEmpty;
 
     private void OnChanged()
     {

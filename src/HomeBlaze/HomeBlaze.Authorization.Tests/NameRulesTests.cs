@@ -54,20 +54,30 @@ public class NameRulesTests
     public void WhenANameIsMissing_ThenItIsRequired(string? name)
     {
         // Act
-        var error = NameRules.GetNameError(name, "role name");
+        var error = NameRules.GetNameError(name, "user name");
 
         // Assert
-        Assert.Equal("A role name is required.", error);
+        Assert.Equal("A user name is required.", error);
+    }
+
+    [Fact]
+    public void WhenARoleNameBreaksTheRule_ThenTheRoleNameErrorNamesTheRule()
+    {
+        // Act
+        var error = AuthorizationService.GetRoleNameError("Family");
+
+        // Assert
+        Assert.Equal(InvalidRoleNameError, error);
     }
 
     [Fact]
     public void WhenTheBuiltInNamesAreChecked_ThenEachFollowsTheRule()
     {
         // Arrange
-        string[] names = [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName];
+        string[] names = [BuiltInUsers.AnonymousName, BuiltInUsers.McpName, BuiltInRoles.ReaderName, BuiltInRoles.OperatorName];
 
         // Act & Assert
-        Assert.Equal(["reader", "operator"], names);
+        Assert.Equal(["anonymous", "mcp", "reader", "operator"], names);
         Assert.All(names, name => Assert.Null(NameRules.GetNameError(name, "name")));
     }
 

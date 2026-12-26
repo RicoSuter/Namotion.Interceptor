@@ -66,6 +66,57 @@ internal sealed class NavigationNodeCache
     }
 
     /// <summary>
+    /// Gets the node that shows what <paramref name="source"/> shows, with these flags and <paramref name="children"/>
+    /// instead of its own: a node of the previous tree or of this build, else <paramref name="source"/> itself when they are
+    /// its own.
+    /// </summary>
+    public NavigationNode GetNode(
+        NavigationNode source, bool isFolder, bool hasNavigationBarPages, ImmutableArray<NavigationNode> children)
+    {
+        var item = GetItem(source.Item, isFolder, hasNavigationBarPages);
+        var node = ReferenceEquals(item, source.Item) && children == source.Children ? source : new NavigationNode(item, children);
+        var key = new NodeKey(node);
+        if (_nodesByKey.TryGetValue(key, out var existing))
+        {
+            return existing;
+        }
+
+        _nodesByKey.Add(key, node);
+        return node;
+    }
+
+    /// <summary>Gets <paramref name="source"/> when it has these flags, else a copy with them.</summary>
+    public static NavigationItem GetItem(NavigationItem source, bool isFolder, bool hasNavigationBarPages)
+        => source.IsFolder == isFolder && source.HasNavigationBarPages == hasNavigationBarPages
+            ? source
+            : new NavigationItem
+            {
+                Subject = source.Subject,
+                Title = source.Title,
+                Icon = source.Icon,
+                Path = source.Path,
+                IsPage = source.IsPage,
+                IsFolder = isFolder,
+                HasNavigationBarPages = hasNavigationBarPages,
+                Location = source.Location,
+                Alignment = source.Alignment
+            };
+
+    /// <summary>Whether both items show the same.</summary>
+    public static bool IsShownAlike(NavigationItem item, NavigationItem other)
+        => ReferenceEquals(item, other) || new NodeKey(item, []).Equals(new NodeKey(other, []));
+
+    /// <summary>
+    /// Gets the children of <paramref name="parent"/> when they are <paramref name="nodes"/>: those of the previous tree,
+    /// else <paramref name="source"/> when it holds the same, else new ones.
+    /// </summary>
+    public ImmutableArray<NavigationNode> GetChildren(
+        IInterceptorSubject parent, List<NavigationNode> nodes, ImmutableArray<NavigationNode> source)
+        => _previousChildren.TryGetValue(parent, out var previous) && IsSameSequence(previous, nodes) ? previous
+            : IsSameSequence(source, nodes) ? source
+            : [.. nodes];
+
+    /// <summary>
     /// Gets the children of <paramref name="parent"/>: its children in the previous tree when they are
     /// <paramref name="nodes"/>.
     /// </summary>
@@ -130,7 +181,7 @@ internal sealed class NavigationNodeCache
         {
         }
 
-        private NodeKey(NavigationItem item, ImmutableArray<NavigationNode> children)
+        public NodeKey(NavigationItem item, ImmutableArray<NavigationNode> children)
             : this(item.Subject, item.Title, item.Icon, item.Path, item.IsPage, item.IsFolder,
                 item.HasNavigationBarPages, item.Location, item.Alignment, children)
         {

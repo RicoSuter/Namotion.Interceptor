@@ -14,7 +14,7 @@ The **OPC UA server** subject exposes a part of the subject tree to OPC UA clien
 | `Name` | string | "" | Display name |
 | `ServerUrl` | string | "" | Server endpoint URL, for example `opc.tcp://plc:4840` |
 | `RootPath` | string | null | Folder under Objects to start browsing from, with `/` as the delimiter, for example `Machines/MyMachine` |
-| `Username`, `Password` | string, string (secret) | null | Credentials; anonymous when either is empty |
+| `Username`, `Password` | string, string (secret) | null | Credentials; anonymous when either is empty. The edit dialog does not show the stored password and keeps it only while the server URL is unchanged, so that it is never sent to another server; it can also remove it |
 | `AcceptUntrustedServerCertificates` | bool | false | Accept any server certificate, see [Certificates](#certificates) |
 | `SamplingInterval` | int | null | Default sampling interval in milliseconds; null uses the server default, 0 reports every change immediately |
 | `IsEnabled` | bool | true | Start with HomeBlaze; **Start** and **Stop** set it |
@@ -42,7 +42,7 @@ The client prefers an unsecured endpoint and uses a secured one only when the se
 | `BufferTimeMs` | int | 8 | Time window in milliseconds to batch changes before they are published |
 | `IsEnabled` | bool | true | Start with HomeBlaze; **Start** and **Stop** set it |
 
-The server exposes the state and the child subjects of the subject at `Path` and below it. It never exposes the access control subjects, the `Authorization` subject and its roles, whatever `Path` is: none of their members can be read or written over OPC UA. The `Authorization` subject in a storage folder still shows up as an object without members, named by its key in the folder, such as `Authorization.json`, so an OPC UA client sees that it exists but nothing in it.
+The server exposes the state and the child subjects of the subject at `Path` and below it. It never exposes the access control subjects, the `Authorization` subject, its roles and its users, whatever `Path` is: none of their members can be read or written over OPC UA. The `Authorization` subject in a storage folder still shows up as an object without members, named by its key in the folder, such as `Authorization.json`, so an OPC UA client sees that it exists but nothing in it.
 
 | State | Description |
 |-------|-------------|

@@ -18,8 +18,6 @@ public partial class TestPrincipal : IPrincipal
     [State]
     public partial string? Status { get; set; }
 
-    IReadOnlyCollection<string> IPrincipal.Roles => Roles;
-
     [Operation]
     public Task StopAsync() => Task.CompletedTask;
 }

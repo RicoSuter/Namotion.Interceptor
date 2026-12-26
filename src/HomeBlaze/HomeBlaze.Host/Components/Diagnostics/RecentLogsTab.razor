@@ -3,6 +3,7 @@
 @using Microsoft.Extensions.Logging
 @inject ITimeZoneDisplay TimeZone
 
+@* Shows entries of every subject unfiltered and checks no permission: HostSystemPage renders it only for a viewer who may run its query. *@
 @* Fills the tab panel, so only the body of the table scrolls and its header stays in view. *@
 <div class="d-flex flex-column gap-2 flex-grow-1" style="min-height: 0;">
     <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">

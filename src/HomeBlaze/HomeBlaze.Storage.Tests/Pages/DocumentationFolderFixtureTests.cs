@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,7 +30,7 @@ public class DocumentationFolderFixtureTests
         var page = fixture.FindPage("/administration/paths.md");
 
         // Act
-        var pump = resolver.ResolveScopedSubject("../widgets/Pump", PathStyle.Canonical, page);
+        var pump = resolver.ResolveScopedSubject("../widgets/Pump", PathStyle.Canonical, page, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(fixture.FindSubject("/administration/widgets/Pump"), pump);

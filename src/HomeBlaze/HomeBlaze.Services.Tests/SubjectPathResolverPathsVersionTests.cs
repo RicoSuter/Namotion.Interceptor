@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Tests.Models;
 using Namotion.Interceptor.Registry;
 
@@ -96,7 +97,7 @@ public class SubjectPathResolverPathsVersionTests : SubjectPathResolverTestBase
         var child = new TestContainer(Context) { Name = "Child" };
         var root = new TestContainer(Context) { Name = "Root" };
         RootManager.Root = root;
-        Assert.Null(Resolver.ResolveSubject("/Child", PathStyle.Canonical));
+        Assert.Null(Resolver.ResolveSubject("/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
         var before = Resolver.PathsVersion;
 
         // Act
@@ -104,7 +105,7 @@ public class SubjectPathResolverPathsVersionTests : SubjectPathResolverTestBase
 
         // Assert
         Assert.NotEqual(before, Resolver.PathsVersion);
-        Assert.Same(child, Resolver.ResolveSubject("/Child", PathStyle.Canonical));
+        Assert.Same(child, Resolver.ResolveSubject("/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]

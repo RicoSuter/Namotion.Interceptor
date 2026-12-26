@@ -75,6 +75,10 @@ namespace HomeBlaze.Host.Services.Navigation
     {
         public NavigationTreeService(HomeBlaze.Services.Components.SubjectComponentRegistry componentRegistry, HomeBlaze.Services.SubjectPathResolver pathResolver, System.TimeProvider timeProvider, HomeBlaze.Host.Services.Navigation.NavigationTreeOptions? options = null, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Host.Services.Navigation.NavigationTreeService>? logger = null) { }
         public void Dispose() { }
+    }
+    public sealed class ViewerNavigation
+    {
+        public ViewerNavigation(HomeBlaze.Host.Services.Navigation.NavigationTreeService treeService, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Host.Services.Navigation.ViewerNavigation> logger) { }
         public HomeBlaze.Host.Services.Navigation.NavigationTree GetTree(Namotion.Interceptor.IInterceptorSubject root) { }
     }
 }

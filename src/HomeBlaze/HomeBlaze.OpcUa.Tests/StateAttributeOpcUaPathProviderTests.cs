@@ -78,6 +78,20 @@ public class StateAttributeOpcUaPathProviderTests
         Assert.All(role.Properties, property => Assert.False(_provider.TryGetPropertySegment(property, out _)));
     }
 
+    [Fact]
+    public void WhenPropertyBelongsToUser_ThenHasNoSegment()
+    {
+        // Arrange
+        var root = CreateRoot();
+        var user = new User();
+        root.Children = new Dictionary<string, IInterceptorSubject>(root.Children) { ["user"] = user };
+        var registeredUser = user.TryGetRegisteredSubject()!;
+
+        // Act & Assert
+        Assert.NotEmpty(registeredUser.Properties);
+        Assert.All(registeredUser.Properties, property => Assert.False(_provider.TryGetPropertySegment(property, out _)));
+    }
+
     [Theory]
     [InlineData(nameof(TestRoot.Authorization))]
     [InlineData(nameof(TestRoot.Roles))]

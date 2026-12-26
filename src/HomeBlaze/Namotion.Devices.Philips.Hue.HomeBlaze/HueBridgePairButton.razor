@@ -1,0 +1,91 @@
+@* Gets a new app key from the bridge at HostAddress, once it reports BridgeId, see HueBridgePairing. *@
+@implements IDisposable
+
+<MudButton Variant="Variant.Filled"
+           Color="Color.Primary"
+           OnClick="PairAsync"
+           Disabled="@(_isPairing || string.IsNullOrWhiteSpace(HostAddress) || string.IsNullOrWhiteSpace(BridgeId))"
+           Class="@Class">
+    @if (_isPairing)
+    {
+        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+    }
+    @Label
+</MudButton>
+
+@if (_errorMessage != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mt-2">@_errorMessage</MudAlert>
+}
+
+@code {
+    /// <summary>The host address of the bridge to pair with.</summary>
+    [Parameter]
+    public string? HostAddress { get; set; }
+
+    /// <summary>The ID the bridge at <see cref="HostAddress"/> must report.</summary>
+    [Parameter]
+    public string? BridgeId { get; set; }
+
+    [Parameter]
+    public string Label { get; set; } = "Pair";
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>Called with the new app key, the host address and the bridge ID it was obtained for.</summary>
+    [Parameter]
+    public EventCallback<(string AppKey, string HostAddress, string BridgeId)> OnPaired { get; set; }
+
+    private static readonly TimeSpan PairingTimeout = TimeSpan.FromSeconds(30);
+
+    // Canceled when the dialog closes, so that no pairing outlives it.
+    private readonly CancellationTokenSource _disposeCancellation = new();
+
+    private bool _isPairing;
+    private string? _errorMessage;
+
+    private async Task PairAsync()
+    {
+        // A second click while pairing would register twice.
+        if (_isPairing || string.IsNullOrWhiteSpace(HostAddress) || string.IsNullOrWhiteSpace(BridgeId))
+        {
+            return;
+        }
+
+        // Read once, so that the key is reported for the host and bridge it was obtained from.
+        var hostAddress = HostAddress.Trim();
+        var bridgeId = BridgeId.Trim();
+        _isPairing = true;
+        _errorMessage = null;
+        try
+        {
+            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_disposeCancellation.Token);
+            cancellation.CancelAfter(PairingTimeout);
+            var appKey = await HueBridgePairing.PairAsync(hostAddress, bridgeId, cancellation.Token);
+            await OnPaired.InvokeAsync((appKey, hostAddress, bridgeId));
+        }
+        catch (OperationCanceledException) when (_disposeCancellation.IsCancellationRequested)
+        {
+            // The dialog closed.
+        }
+        catch (OperationCanceledException)
+        {
+            _errorMessage = $"Pairing failed: the bridge did not answer within {PairingTimeout.TotalSeconds:0} seconds.";
+        }
+        catch (Exception exception)
+        {
+            _errorMessage = $"Pairing failed: {exception.Message}";
+        }
+        finally
+        {
+            _isPairing = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposeCancellation.Cancel();
+        _disposeCancellation.Dispose();
+    }
+}

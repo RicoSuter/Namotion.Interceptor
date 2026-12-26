@@ -1,5 +1,6 @@
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(FritzBox))]
 @implements ISubjectEditComponent
+@inject IUserPermissions Permissions
 
 <MudForm>
     <MudTextField @bind-Value="_name"
@@ -26,7 +27,10 @@
 
     <MudTextField @bind-Value="_password"
                   @bind-Value:after="OnFieldChanged"
-                  Label="Password (leave empty to keep the current one)"
+                  Label="@(IsPasswordKept ? "Password (leave empty to keep the current one)" : "Password")"
+                  Required="@(!IsPasswordKept)"
+                  RequiredError="Password is required"
+                  HelperText="@PasswordHelperText"
                   InputType="InputType.Password"
                   UserAttributes="_passwordAttributes"
                   Immediate="true"
@@ -97,7 +101,8 @@
         }
         @if (RouterSubject != null)
         {
-            <MudText>Clients: @RouterSubject.PresentClientCount present of @RouterSubject.ClientCount</MudText>
+            var (shownClients, presentClients) = FritzBoxClientCounts.Count(Permissions, RouterSubject.Clients.Values);
+            <MudText>Clients: @presentClients present of @shownClients</MudText>
         }
     }
 </MudForm>
@@ -130,6 +135,7 @@
     private readonly Dictionary<string, object?> _passwordAttributes = new() { ["autocomplete"] = "new-password" };
 
     public bool IsValid => FritzBoxConnectionCheck.TryNormalizeHostAddress(_hostAddress, out _) &&
+                           (IsPasswordKept || IsPasswordChanged) &&
                            _pollingIntervalSeconds is >= FritzBox.MinimumIntervalSeconds and <= FritzBox.MaximumIntervalSeconds &&
                            _retryIntervalSeconds is >= FritzBox.MinimumIntervalSeconds and <= FritzBox.MaximumIntervalSeconds;
 
@@ -148,6 +154,18 @@
     private bool IsUsernameChanged => Normalize(_username) != Normalize(_originalUsername);
 
     private bool IsPasswordChanged => !string.IsNullOrEmpty(_password);
+
+    private bool HasStoredPassword => !string.IsNullOrEmpty(RouterSubject?.Password);
+
+    // Compared with the live address, which can change while the dialog is open, so that a password goes only to the host shown here.
+    private bool IsLiveHostAddressDifferent =>
+        !HostAddressComparison.AreEqual(NormalizeHostAddress(_hostAddress), NormalizeHostAddress(RouterSubject?.HostAddress));
+
+    // The stored password is kept only for the host it was stored with, so that the dialog does not send it to another host.
+    private bool IsPasswordKept => HasStoredPassword && !IsLiveHostAddressDifferent;
+
+    private string? PasswordHelperText =>
+        HasStoredPassword && !IsPasswordKept ? "Enter the password again: the host address has changed, so saving removes the current one" : null;
 
     private bool IsPublicKeyPinChanged => _publicKeyPin != _originalPublicKeyPin;
 
@@ -242,8 +260,10 @@
                 RouterSubject.Name = _name;
             }
 
-            if (IsHostAddressChanged)
+            if (IsLiveHostAddressDifferent)
             {
+                // Removed before the host changes, so that the stored password is never sent to the new host.
+                RouterSubject.Password = null;
                 RouterSubject.HostAddress = NormalizeHostAddress(_hostAddress);
             }
 

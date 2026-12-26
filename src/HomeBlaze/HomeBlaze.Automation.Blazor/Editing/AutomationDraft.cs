@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.RegularExpressions;
+using HomeBlaze.Authorization.Abstractions;
 
 namespace HomeBlaze.Automation.Blazor.Editing;
 
@@ -67,7 +68,7 @@ public sealed class AutomationDraft
             ? []
             : Rules.SelectMany(rule =>
             {
-                var expressions = new RuleExpressions(automation, rule.Key, rule.AllowsEvent);
+                var expressions = new RuleExpressions(automation, rule.Key, rule.AllowsEvent, FixedPermissions.DenyAll);
                 return rule.Actions.SelectMany((item, index) => ActionInputs.Check(item.Value, automation, rule.Key, expressions)
                     .Select(error => new AutomationValidationError(rule.Key, $"{ActionInputs.Name(item.Value, index)}: {error.Label}: {error.Error}")));
             });

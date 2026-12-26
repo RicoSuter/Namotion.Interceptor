@@ -76,7 +76,7 @@ alignment: Menu
 
 The entries follow the navigation order, like the icons in the bar.
 
-The start page, which Home opens, is the first top bar page in navigation order on the left, else on the right, else in the menu. Without one it is the first sidebar page at the top level of the data folder, and without any page the subject browser.
+The start page, which Home opens, is the first top bar page in navigation order on the left, else on the right, else in the menu. Without one it is the first sidebar page at the top level of the data folder, and without any page the subject browser. Pages that a person may not read are skipped.
 
 ---
 
@@ -135,7 +135,7 @@ A picture can also be a file of the storage. Put the file next to the page, or i
 
 - **Address**: the picture is served under `/files/` with its path in the storage, here `/files/Docs/administration/images/sample-floor-plan.svg`. The `Image` of a [Card](widgets/card.md) takes a relative path in the same way.
 - **What is served**: any file that is not a subject of its own type, such as `.png`, `.jpg`, `.svg` or `.pdf`. Pages (`.md`), JSON files and hidden files, whose name starts with a dot, are never served. A text file is served as UTF-8.
-- **Who can read it**: HomeBlaze has no authorization yet (see [Security](../architecture/design/security.md)), so every served file can be read by anyone who can reach the app. Do not keep secrets in such a file, for example a backup copy of a configuration.
+- **Who can read it**: a file is served only to a person, or a visitor who is not signed in, who may read it, and is otherwise answered with 404, as a missing file is, see [Administration](authorization.md#administration). Do not keep secrets in such a file, for example a backup copy of a configuration.
 - **Names with `%`**: a file, or any file in a folder, whose name contains a literal `%` followed by two hex digits, such as `50%25.png`, cannot be reached, by a picture or a link alike, as for pages.
 - **A changed file**: a picture that is replaced in the storage shows on the next view of the page.
 
@@ -172,6 +172,8 @@ The navigation follows pages that are added, removed or changed while a browser 
 
 - **Sidebar.** The menu updates right after a page is added, removed or changed, including the contents of every expanded folder. A folder appears once it contains a page for the sidebar, at any depth.
 - **Top bar.** The top bar, including the entries of its menu, updates right after a page is added, removed or changed. It shows the pages with `location: AppBar` and the subjects whose metadata sets `location` to `AppBar`, from every folder.
+
+Each person sees only the pages their roles allow them to read, and only the folders that lead to one, see [Authorization](authorization.md). A change of the roles updates open tabs right away.
 
 How the navigation follows changes, how quickly, and what it does not follow is described in [Navigation](../architecture/design/navigation.md).
 
@@ -1007,7 +1009,9 @@ The Markdown tools of [AI agents](ai-agents.md#changing-pages) refuse a change t
 
 The page editor shows the text of the page. It marks the head line of every widget block and of every slot block that creates a subject, together with its `json` block, and it marks every expression. On a phone or tablet the editor is a plain text field without these marks, so only "Create" of the actions below is there.
 
-The page editor saves with "Save" or Ctrl+S (Cmd+S on a Mac), and it asks before unsaved text is discarded. The mode chosen in the menu at the top right of a page stays for the next pages of the browser tab.
+A person who may run the page's **Replace Content** (`execute`, which `operator` allows) and read its `Content`, and may read and run its **Read Raw Content**, changes its text and its [layout blocks](ai-agents.md#editing-page-layout) in the page editor, which then shows secret values as `***` and keeps them unchanged, refuses a change of any other block and has none of the actions below, and a full administrator edits everything, see [Administration](authorization.md#administration).
+
+The page editor saves with "Save" or Ctrl+S (Cmd+S on a Mac), and it asks before unsaved text is discarded, except when you sign out, see [People and Users](authorization.md#people-and-users). The mode chosen in the menu at the top right of a page stays for the next pages of the browser tab.
 
 - **Edit a block**: With the cursor on a marked head line, the toolbar shows a button "Edit" followed by the name of the block, or by its type when it has no name. It opens the edit dialog of the subject. Saving the dialog writes the configuration back into the block and saves the page. Only the head line and the `json` block change, the content of the block stays as it is, and a block without a closing line gets none.
 - **Edit an expression**: With the cursor in an expression, the toolbar shows the button "Edit Expression". It opens a dialog to choose another path, writes the path into the expression and saves the page.

@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Tests.Models;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
@@ -83,12 +84,12 @@ public class SubjectPathResolverCacheTests : SubjectPathResolverTestBase
         RootManager.Root = root;
 
         // Resolve before attachment (caches null)
-        var result1 = Resolver.ResolveSubject("/Child", PathStyle.Canonical);
+        var result1 = Resolver.ResolveSubject("/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
         Assert.Null(result1);
 
         // Act - attach and resolve again
         root.Child = child;
-        var result2 = Resolver.ResolveSubject("/Child", PathStyle.Canonical);
+        var result2 = Resolver.ResolveSubject("/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(child, result2);
@@ -108,8 +109,8 @@ public class SubjectPathResolverCacheTests : SubjectPathResolverTestBase
         key.OnFormat = () => root.Items = new Dictionary<CallbackKey, TestContainer>();
 
         // Act
-        var resolvedDuringDetach = Resolver.ResolveSubject("/Items[a]", PathStyle.Canonical);
-        var resolvedAfterDetach = Resolver.ResolveSubject("/Items[a]", PathStyle.Canonical);
+        var resolvedDuringDetach = Resolver.ResolveSubject("/Items[a]", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
+        var resolvedAfterDetach = Resolver.ResolveSubject("/Items[a]", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(child, resolvedDuringDetach);
@@ -147,7 +148,7 @@ public class SubjectPathResolverCacheTests : SubjectPathResolverTestBase
         var root = new TestContainerWithItemList(Context) { Items = [first, second] };
         RootManager.Root = root;
         var pathBefore = Resolver.GetPath(first, PathStyle.Canonical);
-        var resolvedBefore = Resolver.ResolveSubject("/Items[0]", PathStyle.Canonical);
+        var resolvedBefore = Resolver.ResolveSubject("/Items[0]", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
         var versionBefore = Resolver.PathsVersion;
 
         // Act
@@ -158,7 +159,7 @@ public class SubjectPathResolverCacheTests : SubjectPathResolverTestBase
         Assert.Same(first, resolvedBefore);
         Assert.NotEqual(versionBefore, Resolver.PathsVersion);
         Assert.Equal("/Items[1]", Resolver.GetPath(first, PathStyle.Canonical));
-        Assert.Same(second, Resolver.ResolveSubject("/Items[0]", PathStyle.Canonical));
+        Assert.Same(second, Resolver.ResolveSubject("/Items[0]", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -173,7 +174,7 @@ public class SubjectPathResolverCacheTests : SubjectPathResolverTestBase
         };
         RootManager.Root = root;
         var pathBefore = Resolver.GetPath(child, PathStyle.Canonical);
-        var resolvedBefore = Resolver.ResolveSubject("/Children[Motor]", PathStyle.Canonical);
+        var resolvedBefore = Resolver.ResolveSubject("/Children[Motor]", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Act
         root.Children = new Dictionary<string, TestContainer> { ["Engine"] = child };
@@ -182,8 +183,8 @@ public class SubjectPathResolverCacheTests : SubjectPathResolverTestBase
         Assert.Equal("/Children[Motor]", pathBefore);
         Assert.Same(child, resolvedBefore);
         Assert.Equal("/Children[Engine]", Resolver.GetPath(child, PathStyle.Canonical));
-        Assert.Null(Resolver.ResolveSubject("/Children[Motor]", PathStyle.Canonical));
-        Assert.Same(child, Resolver.ResolveSubject("/Children[Engine]", PathStyle.Canonical));
+        Assert.Null(Resolver.ResolveSubject("/Children[Motor]", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
+        Assert.Same(child, Resolver.ResolveSubject("/Children[Engine]", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -199,7 +200,7 @@ public class SubjectPathResolverCacheTests : SubjectPathResolverTestBase
         };
         RootManager.Root = root;
         var leftPathBefore = Resolver.GetPath(left, PathStyle.Canonical);
-        var resolvedBefore = Resolver.ResolveSubject("/Children[Left]", PathStyle.Canonical);
+        var resolvedBefore = Resolver.ResolveSubject("/Children[Left]", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Act
         root.Children = new Dictionary<string, TestContainer> { ["Left"] = right, ["Right"] = left };
@@ -209,8 +210,8 @@ public class SubjectPathResolverCacheTests : SubjectPathResolverTestBase
         Assert.Same(left, resolvedBefore);
         Assert.Equal("/Children[Right]", Resolver.GetPath(left, PathStyle.Canonical));
         Assert.Equal("/Children[Left]", Resolver.GetPath(right, PathStyle.Canonical));
-        Assert.Same(right, Resolver.ResolveSubject("/Children[Left]", PathStyle.Canonical));
-        Assert.Same(left, Resolver.ResolveSubject("/Children[Right]", PathStyle.Canonical));
+        Assert.Same(right, Resolver.ResolveSubject("/Children[Left]", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
+        Assert.Same(left, Resolver.ResolveSubject("/Children[Right]", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -286,11 +287,11 @@ public class SubjectPathResolverCacheTests : SubjectPathResolverTestBase
             Children = new Dictionary<string, TestContainerWithChildren> { ["Shadowed"] = child }
         };
         RootManager.Root = root;
-        var resolvedBefore = Resolver.ResolveSubject("/Shadowed", PathStyle.Canonical);
+        var resolvedBefore = Resolver.ResolveSubject("/Shadowed", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Act
         root.TryGetRegisteredSubject()!.AddProperty("Shadowed", typeof(TestContainerWithChildren), _ => null, null);
-        var resolvedAfter = Resolver.ResolveSubject("/Shadowed", PathStyle.Canonical);
+        var resolvedAfter = Resolver.ResolveSubject("/Shadowed", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(child, resolvedBefore);

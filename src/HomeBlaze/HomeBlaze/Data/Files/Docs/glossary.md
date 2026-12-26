@@ -60,7 +60,7 @@ Marks a property for display in the UI property panel. Options: `Name`, `Positio
 Marks a computed property that auto-updates when its dependencies change. Must be expression-bodied (`=>`).
 
 ### `[Operation]`
-Marks a method as an executable action from the UI. Options: `Title`, `Description`, `Icon`, `Position`, `RequiresConfirmation`, `RequiresUserInterface`, `Purpose`; `[Browsable(false)]` beside it keeps it out of the lists of user interfaces. An operation with `RequiresConfirmation` asks for confirmation in the UI and cannot be called through MCP, neither by AI agents nor by external clients, see [AI Agents](administration/ai-agents.md#tools-and-permissions). An operation with `RequiresUserInterface`, such as one that opens a dialog, runs only from the UI. An operation with `Purpose = OperationPurpose.Delete` is the subject's Delete button in the browser, see [Building Subjects](development/building-subjects.md).
+Marks a method as an executable action from the UI. Options: `Title`, `Description`, `Icon`, `Position`, `RequiresConfirmation`, `RequiresUserInterface`, `RequiresAdministration`, `Purpose`; `[Browsable(false)]` beside it keeps it out of the lists of user interfaces. An operation with `RequiresConfirmation` asks for confirmation in the UI and cannot be called through MCP, neither by AI agents nor by external clients, see [AI Agents](administration/ai-agents.md#tools-and-permissions). An operation with `RequiresUserInterface`, such as one that opens a dialog, runs only from the UI. An operation with `RequiresAdministration` runs only for a full administrator, never for agents or MCP clients, see [Administration](administration/authorization.md#administration). An operation with `Purpose = OperationPurpose.Delete` is the subject's Delete button in the browser, and one with `Purpose = OperationPurpose.Edit` saves its Edit component, see [Building Subjects](development/building-subjects.md).
 
 ### `[Query]`
 Marks a method as a read-only query (no side effects). Similar to `[Operation]` but semantically non-mutating.
@@ -77,7 +77,7 @@ public partial int TargetSpeed_Minimum { get; set; }
 ```
 
 ### `[Browsable(false)]`
-From `System.ComponentModel`. On a method, keeps it out of the lists of user interfaces while agents still list and call it; on a subject type, marks an internal part that is offered nowhere but still reached by its path. See [Building Subjects: Operations](development/building-subjects.md#operations).
+From `System.ComponentModel`. On a method, keeps it out of the lists of user interfaces, while agents still list and call it and a typed path still runs it; it is no access control, roles decide who may run it; on a subject type, marks an internal part that is offered nowhere but still reached by its path. See [Building Subjects: Operations](development/building-subjects.md#operations).
 
 ---
 
@@ -265,6 +265,24 @@ Discovers and resolves UI components for subject types. See [Building Subjects](
 ### ConfigurableSubjectSerializer
 
 Serializes and deserializes subjects to/from JSON with polymorphic type handling. See [Configurable Subject Serialization](development/configurable-subject.md).
+
+---
+
+## Authorization
+
+The whole model is on one page, [Authorization](administration/authorization.md).
+
+### Role
+A named set of allow and deny rules that select members by path, type and tag. The built-in roles are `reader` and `operator`; custom roles are edited below the `Authorization` subject. See [Custom Roles](administration/authorization.md#custom-roles).
+
+### Administrator
+A setting of a user that lets a signed-in person do everything except what a deny rule or a system rule takes away. No role makes anybody an administrator. See [Administrator](administration/authorization.md#administrator).
+
+### Opt-in Tag
+A tag that keeps its members closed until an allow rule names it: `secret`, `unfiltered`, `agent-chat` and `access-control`. See [Opt-in Tags](administration/authorization.md#opt-in-tags).
+
+### System Rule
+A deny rule that applies on top of every role, selected by the kind of principal. See [System Rules](administration/authorization.md#system-rules).
 
 ---
 

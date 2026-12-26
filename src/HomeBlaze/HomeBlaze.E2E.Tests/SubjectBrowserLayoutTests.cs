@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.E2E.Tests.Models;
 using HomeBlaze.Services;
@@ -397,7 +398,7 @@ public class SubjectBrowserLayoutTests
     {
         // Arrange
         var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
-        var motor = resolver.ResolveSubject("/Demo/Motor", PathStyle.Route)
+        var motor = resolver.ResolveSubject("/Demo/Motor", PathStyle.Route, relativeTo: null, FixedPermissions.Unrestricted)
             ?? throw new InvalidOperationException("The demo motor is missing.");
         var (name, subject) = await _fixture.AddPlainSubjectToRootAsync();
         try

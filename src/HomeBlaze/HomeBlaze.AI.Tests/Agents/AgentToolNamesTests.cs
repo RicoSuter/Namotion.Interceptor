@@ -19,20 +19,19 @@ public class AgentToolNamesTests
             roleName, new AgentTestRoot(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry()), customRoles);
 
     [Theory]
-    [InlineData(new[] { "browse" }, true)]
-    [InlineData(new[] { "browse", "invoke_operation" }, false)]
-    [InlineData(new[] { "browse", "invoke_query" }, true)]
-    [InlineData(new[] { "set_property" }, false)]
-    [InlineData(new[] { "browse", "edit_markdown" }, false)]
-    [InlineData(new[] { "write_markdown" }, false)]
-    [InlineData(new[] { "create_markdown" }, false)]
-    public void WhenCheckingToolNames_ThenStateChangingToolsDisableReadOnly(string[] toolNames, bool expected)
+    [InlineData("browse", false)]
+    [InlineData("invoke_query", false)]
+    [InlineData("invoke_operation", true)]
+    [InlineData("set_property", true)]
+    [InlineData("edit_markdown", true)]
+    [InlineData("write_markdown", true)]
+    public void WhenCheckingATool_ThenOnlyTheWriteToolsChangeState(string toolName, bool expected)
     {
         // Act
-        var isReadOnly = AgentToolNames.IsReadOnly(toolNames);
+        var changesState = AgentToolNames.StateChangingTools.Contains(toolName);
 
         // Assert
-        Assert.Equal(expected, isReadOnly);
+        Assert.Equal(expected, changesState);
     }
 
     [Fact]
@@ -48,7 +47,6 @@ public class AgentToolNamesTests
         Assert.Equal(
             ["browse", "search", "search_markdown", "get_property", "list_types", "list_methods", "invoke_query", "get_property_history", "update_memory"],
             tools);
-        Assert.True(AgentToolNames.IsReadOnly(tools));
         Assert.False(AgentToolNames.HasMarkdownTool(tools));
     }
 
@@ -66,8 +64,6 @@ public class AgentToolNamesTests
             ["browse", "search", "search_markdown", "get_property", "list_types", "list_methods", "invoke_query", "get_property_history",
              "set_property", "invoke_operation", "edit_markdown", "write_markdown", "update_memory"],
             tools);
-        Assert.DoesNotContain(HomeBlazeMarkdownToolProvider.CreateMarkdownToolName, tools);
-        Assert.False(AgentToolNames.IsReadOnly(tools));
         Assert.True(AgentToolNames.HasMarkdownTool(tools));
     }
 

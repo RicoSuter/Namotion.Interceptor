@@ -52,14 +52,14 @@ Tracks the implementation status of building blocks described in [Architecture O
 |---|---|---|
 | MCP server (core tools) | Implemented | `Namotion.Interceptor.Mcp`: `browse`, `search`, `get_property`, `set_property`, `list_types` |
 | MCP server (HomeBlaze extensions) | Implemented | Subject enrichment, type discovery, `list_methods`, `invoke_query`, `invoke_operation` via `McpServerConfiguration` extension points |
-| Built-in agents | Implemented | `LlmAgent` on a provider subject: `ClaudeCliProvider` (Claude subscription through the local CLI), `AnthropicProvider` (API key) or `OpenAiProvider` (OpenAI, Azure or a local OpenAI-compatible server), with triggers, chat, memory and per-agent tool permissions. See [AI Agents](../administration/ai-agents.md) and [AI Integration](design/ai.md) |
+| Built-in agents | Implemented | `LlmAgent` on a provider subject: `ClaudeCliProvider` (Claude subscription through the local CLI), `AnthropicProvider` (API key) or `OpenAiProvider` (OpenAI, Azure or a local OpenAI-compatible server), with triggers, chat, memory, per-agent tool permissions and per-agent roles. See [AI Agents](../administration/ai-agents.md), [Authorization](../administration/authorization.md#agents) and [AI Integration](design/ai.md) |
 
 ## Automation
 
 | Building Block | Status | Notes |
 |---|---|---|
 | Automations | Implemented | `HomeBlaze.Automation` with rules on property conditions and events, named states, dry runs, Test now and a checkpoint, and `HomeBlaze.Automation.Blazor` with the page, the widget and the editor. See [Automations](../administration/automation.md) |
-| Virtual subjects | Implemented | `HomeBlaze.Virtual` with expression and binding properties and `HomeBlaze.Virtual.Blazor` with the editor. See [Virtual Subjects](../administration/virtual-subjects.md) |
+| Virtual and HTTP subjects | Implemented | `HomeBlaze.Virtual` with expression, binding and JSON properties and `HomeBlaze.Virtual.Blazor` with the editor. See [Virtual Subjects](../administration/virtual-subjects.md) and [HTTP Subjects](../administration/http-subjects.md) |
 | Authorization of automations | Planned | Roles and rules for the principal of an automation |
 
 ## Platform

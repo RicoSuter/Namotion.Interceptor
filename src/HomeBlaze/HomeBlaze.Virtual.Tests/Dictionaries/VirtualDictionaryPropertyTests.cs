@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Virtual.Dictionaries;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
@@ -75,7 +76,7 @@ public class VirtualDictionaryPropertyTests
         Assert.DoesNotContain(removed, registry.KnownSubjects.Keys);
         Assert.Null(_graph.Resolver.GetPath(removed, PathStyle.Canonical));
         Assert.Equal("/Device/Channels[1]", _graph.Resolver.GetPath(kept, PathStyle.Canonical));
-        Assert.Same(kept, _graph.Resolver.ResolveSubject("/Device/Channels[1]", PathStyle.Canonical, _graph.Root));
+        Assert.Same(kept, _graph.Resolver.ResolveSubject("/Device/Channels[1]", PathStyle.Canonical, _graph.Root, FixedPermissions.Unrestricted));
     }
 
     [Fact]

@@ -14,7 +14,7 @@ namespace HomeBlaze.E2E.Tests;
 public class OperationEnabledAttributeTests
 {
     [Fact]
-    public void WhenTypeDeclaresAnEnabledAttribute_ThenItNamesAPropertyOrAnOperationOfTheType()
+    public void WhenTypeDeclaresAnEnabledOrDisabledReasonAttribute_ThenItNamesAPropertyOrAnOperationOfTheType()
     {
         // Arrange
         var assemblies = GetApplicationAssemblies();
@@ -34,7 +34,7 @@ public class OperationEnabledAttributeTests
         Assert.Contains(declarations, declaration => declaration.Type == typeof(WallboxCharger));
         // Assert.Empty would cut each entry short.
         Assert.True(unknownTargets.Count == 0,
-            $"Enabled attributes that name no property or operation:{Environment.NewLine}{string.Join(Environment.NewLine, unknownTargets)}");
+            $"Enabled or disabled reason attributes that name no property or operation:{Environment.NewLine}{string.Join(Environment.NewLine, unknownTargets)}");
     }
 
     // Program.cs names a type of every assembly it registers, so each one is a reference of the application.
@@ -66,7 +66,7 @@ public class OperationEnabledAttributeTests
     private static IEnumerable<(Type Type, string Property, string Target)> FindEnabledAttributes(Type type) =>
         type.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Select(property => (Property: property, Attribute: property.GetCustomAttribute<PropertyAttributeAttribute>()))
-            .Where(pair => pair.Attribute?.AttributeName == KnownAttributes.IsEnabled)
+            .Where(pair => pair.Attribute?.AttributeName is KnownAttributes.IsEnabled or KnownAttributes.DisabledReason)
             .Select(pair => (type, pair.Property.Name, pair.Attribute!.PropertyName));
 
     private static HashSet<string> GetTargetNames(Type type)

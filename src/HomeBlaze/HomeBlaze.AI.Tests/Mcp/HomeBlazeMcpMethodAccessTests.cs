@@ -19,6 +19,7 @@ public class HomeBlazeMcpMethodAccessTests
     private const string OperationName = "Restart";
     private const string QueryName = "GetStatus";
     private const string ConfirmedOperationName = "Unlock";
+    private const string UnfilteredQueryName = "GetLogs";
 
     [Fact]
     public async Task WhenAReaderInvokesAnOperation_ThenItIsRefusedWithoutInvoking()
@@ -48,6 +49,51 @@ public class HomeBlazeMcpMethodAccessTests
         Assert.Equal(1, graph.Invocations[QueryName]);
     }
 
+    [Theory]
+    [InlineData(BuiltInRoles.ReaderName, false)]
+    [InlineData(BuiltInRoles.OperatorName, false)]
+    [InlineData(TestRoles.AllowAllName, true)]
+    public async Task WhenARoleInvokesAnUnfilteredQuery_ThenOnlyAllowAllInvokesIt(string roleName, bool expected)
+    {
+        // Arrange
+        var graph = CreateGraph(root => TestAccessPolicies.Create(roleName, root));
+
+        // Act
+        var result = await CallAsync(graph.Tools[HomeBlazeMcpToolProvider.InvokeQueryToolName], new { path = "", method = UnfilteredQueryName });
+
+        // Assert
+        if (expected)
+        {
+            Assert.True(result.GetProperty("success").GetBoolean());
+        }
+        else
+        {
+            Assert.Equal("Method not found: GetLogs", result.GetProperty("error").GetString());
+        }
+
+        Assert.Equal(expected ? 1 : 0, graph.Invocations[UnfilteredQueryName]);
+    }
+
+    [Fact]
+    public async Task WhenARoleAllowsExecutingAnUnfilteredQueryByItsPath_ThenItIsInvoked()
+    {
+        // Arrange
+        var role = new AuthorizationRole
+        {
+            Name = "log-reader",
+            Includes = [BuiltInRoles.ReaderName],
+            Allow = [new PermissionRule { Paths = ["**/" + UnfilteredQueryName], Tags = [MemberTags.Unfiltered], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }]
+        };
+        var graph = CreateGraph(root => TestAccessPolicies.Create(role.Name, root, role));
+
+        // Act
+        var result = await CallAsync(graph.Tools[HomeBlazeMcpToolProvider.InvokeQueryToolName], new { path = "", method = UnfilteredQueryName });
+
+        // Assert
+        Assert.True(result.GetProperty("success").GetBoolean());
+        Assert.Equal(1, graph.Invocations[UnfilteredQueryName]);
+    }
+
     [Fact]
     public async Task WhenAnOperatorInvokesAnOperation_ThenItIsInvoked()
     {
@@ -68,7 +114,7 @@ public class HomeBlazeMcpMethodAccessTests
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoStatus",
+            Name = "no-status",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["**/" + QueryName], Actions = [AuthorizationActions.Execute] }]
         };
@@ -88,7 +134,7 @@ public class HomeBlazeMcpMethodAccessTests
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoRestart",
+            Name = "no-restart",
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = ["**/" + OperationName], Actions = [PermissionAction.Read] }]
         };
@@ -134,7 +180,7 @@ public class HomeBlazeMcpMethodAccessTests
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoUnlock",
+            Name = "no-unlock",
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = ["**/" + ConfirmedOperationName], Actions = [PermissionAction.Read] }]
         };
@@ -157,7 +203,7 @@ public class HomeBlazeMcpMethodAccessTests
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoChild",
+            Name = "no-child",
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = ["**/" + nameof(TestThing.Child)], Actions = [PermissionAction.Read] }]
         };
@@ -174,13 +220,16 @@ public class HomeBlazeMcpMethodAccessTests
 
     private static Graph CreateGraph(Func<IInterceptorSubject, IMcpAccessPolicy> createAccessPolicy)
     {
-        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
-        var invocations = new Dictionary<string, int> { [OperationName] = 0, [QueryName] = 0, [ConfirmedOperationName] = 0 };
+        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
+        var invocations = new Dictionary<string, int> { [OperationName] = 0, [QueryName] = 0, [ConfirmedOperationName] = 0, [UnfilteredQueryName] = 0 };
         AddMethod(room.TryGetRegisteredSubject()!, OperationName, MethodKind.Operation, () => invocations[OperationName]++);
         AddMethod(room.TryGetRegisteredSubject()!, QueryName, MethodKind.Query, () => invocations[QueryName]++);
         AddMethod(
             room.TryGetRegisteredSubject()!, ConfirmedOperationName, MethodKind.Operation, () => invocations[ConfirmedOperationName]++,
             requiresConfirmation: true);
+        AddMethod(
+            room.TryGetRegisteredSubject()!, UnfilteredQueryName, MethodKind.Query, () => invocations[UnfilteredQueryName]++,
+            isUnfiltered: true);
 
         var graph = new Graph(room, invocations);
         room.Child = new TestChildThing { ChildName = "Child" };
@@ -188,12 +237,13 @@ public class HomeBlazeMcpMethodAccessTests
         AddMethod(room.Child.TryGetRegisteredSubject()!, QueryName, MethodKind.Query, () => graph.ChildInvocations++);
 
         graph.Configuration = HomeBlazeMcpConfigurationFactory.Create(
-            HomeBlazeMcpConfigurationFactoryTests.CreateServices(), () => room, isReadOnly: false, createAccessPolicy(room));
+            HomeBlazeMcpConfigurationFactoryTests.CreateServices(), () => room, createAccessPolicy(room));
         graph.Tools = new McpToolFactory(room, graph.Configuration).CreateTools().ToDictionary(tool => tool.Name);
         return graph;
     }
 
-    private static void AddMethod(RegisteredSubject subject, string name, MethodKind kind, Action invoke, bool requiresConfirmation = false) =>
+    private static void AddMethod(
+        RegisteredSubject subject, string name, MethodKind kind, Action invoke, bool requiresConfirmation = false, bool isUnfiltered = false) =>
         subject.AddProperty<MethodMetadata>(name, _ => new MethodMetadata(_ =>
         {
             invoke();
@@ -203,7 +253,8 @@ public class HomeBlazeMcpMethodAccessTests
             Kind = kind,
             Title = name,
             PropertyName = name,
-            RequiresConfirmation = requiresConfirmation
+            RequiresConfirmation = requiresConfirmation,
+            IsUnfiltered = isUnfiltered
         });
 
     private static async Task<JsonElement> CallAsync(McpToolInfo tool, object input) =>

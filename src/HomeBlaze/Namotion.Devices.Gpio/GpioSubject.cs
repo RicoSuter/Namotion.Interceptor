@@ -207,7 +207,7 @@ public partial class GpioSubject : BackgroundService, IConfigurable, IMonitoredS
     /// changes nothing. Saves the configuration when a pin changed, also when a later pin failed.
     /// </summary>
     /// <exception cref="InvalidOperationException">The mode of a pin could not be changed, or the configuration writer stored nothing.</exception>
-    [Operation(Title = "Apply Raspberry Pi Defaults", Description = "Names the pins with a fixed function and applies the power-on pulls of a Raspberry Pi 3, 4, 400, Zero 2 W or Compute Module 3 or 4 to unconfigured pins. Check the defaults before using it on a Raspberry Pi 5.")]
+    [Operation(Title = "Apply Raspberry Pi Defaults", RequiresAdministration = true, Description = "Names the pins with a fixed function and applies the power-on pulls of a Raspberry Pi 3, 4, 400, Zero 2 W or Compute Module 3 or 4 to unconfigured pins. Check the defaults before using it on a Raspberry Pi 5.")]
     public async Task ApplyRaspberryPiDefaultsAsync(CancellationToken cancellationToken)
     {
         var mcp3008 = Mcp3008;

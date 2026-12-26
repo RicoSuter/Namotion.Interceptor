@@ -119,13 +119,14 @@ A value widget shows a dash in place of a value that is not set and for a path t
 A [Slider](slider.md), a [Gauge](gauge.md) and a [Progress](progress.md), and a [Control](control.md) that chooses a slider, show a number within a range. Each end of the range comes from the first of these that gives one:
 
 1. The `Minimum` or `Maximum` argument of the block.
-2. The attribute `Minimum` or `Maximum` of the property, when its value is a number. A type declares them for its properties, see [Range Attributes](../../development/building-subjects.md#range-attributes).
+2. The attribute `Minimum` or `Maximum` of the property, when its value is a number and the [roles](../authorization.md) of the viewer allow to read it. A type declares them for its properties, see [Range Attributes](../../development/building-subjects.md#range-attributes).
 3. For a property with the unit percent, 0 and 1.
 
 Rules for all ranges:
 
 - **No range**: A widget that finds no end of the range of a number shows `Needs a range: set Minimum and Maximum` in its place, see [Value Widget Errors](../page-errors.md#value-widget-errors). Only a number needs a range: a path that leads nowhere, or one to a property that holds no number, shows no message. A `Gauge` then shows an empty ring with the dash of a [missing value](#missing-values) or the value as text, a `Progress` shows the dash, a `Slider` is disabled, and a `Control` chooses a value row.
 - **An empty range**: A `Maximum` that is not above `Minimum` shows `Maximum must be above Minimum` with both ends in place of the widget.
+- **A hidden limit**: An attribute that the roles of the viewer do not allow to read counts as missing. A slider that would take the 0 or 1 of a percent in its place is disabled, with the tooltip `Your roles do not allow this.`, as that range can be wider than the hidden limit and nothing else keeps the written value inside it. Set `Minimum` and `Maximum` on the block to let such a viewer use the slider.
 - **The unit of the property**: `Minimum` and `Maximum` are in the unit of the property, so a percent runs from 0 to 1.
 
 ## Colors
@@ -154,7 +155,7 @@ The control widgets ([Switch](switch.md) and the others of the group Controls in
 - **Live**: A control follows its property, so a change by another viewer or by the device moves it.
 - **Writes**: A value is converted to the type of the property. A value that the type cannot hold, or that the property refuses, shows an error message, and nothing is rolled back.
 - **Runtime values**: A property that is no configuration property, such as `IsPowered`, `Mode` and `Load` of the sample motors, changes in memory only and keeps its value until the subject restarts. The control samples of these pages write only such properties, so they change no file.
-- **Saving**: A write to a configuration property saves the subject that owns the configuration, one second after the last write to it, so a series of arrow keys gives one save. A subject defined on a page saves its block of that page and leaves the rest of the page as it is. A subject of a `*.json` file saves that file.
+- **Saving**: A write to a configuration property, which only a person who may administer it can make, see [Authorization](../authorization.md), saves the subject that owns the configuration, one second after the last write to it, so a series of arrow keys gives one save. A subject defined on a page saves its block of that page and leaves the rest of the page as it is. A subject of a `*.json` file saves that file.
 - **Not saved**: When nothing can save the value, for example for a subject that a device discovered at runtime and that belongs to no file, a warning says that the value is not saved, and the value stays in memory. Such a subject warns at each save.
 - **Devices**: A write to a property that a connector sends to a device can fail later on the device side, without a message on the page.
 - **The text editor**: A page that is open in the Split mode text editor does not take what a control on another open page or tab saved, and saving the editor afterwards overwrites it. The page next to the editor cannot be operated.

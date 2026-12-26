@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
+using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Services.Clients;
 
@@ -20,7 +21,7 @@ public sealed class ClientCircuitService
     private readonly ILogger _logger;
     private readonly Lock _lock = new();
     private ImmutableArray<ClientCircuit> _circuits = [];
-    private Func<ClientCircuit, string, CancellationToken, Task>? _renameHandler;
+    private Func<ClientCircuit, RegisteredSubjectProperty?>? _renameMemberResolver;
 
     public ClientCircuitService(TimeProvider timeProvider, ILogger<ClientCircuitService> logger)
     {
@@ -117,33 +118,32 @@ public sealed class ClientCircuitService
     }
 
     /// <summary>
-    /// Sets what renames the client of a circuit, until the returned registration is disposed.
+    /// Sets what finds the member that holds the operation naming the browser of a circuit, until the returned
+    /// registration is disposed.
     /// </summary>
-    public IDisposable SetRenameHandler(Func<ClientCircuit, string, CancellationToken, Task> handler)
+    public IDisposable SetRenameMemberResolver(Func<ClientCircuit, RegisteredSubjectProperty?> resolver)
     {
         lock (_lock)
         {
-            _renameHandler = handler;
+            _renameMemberResolver = resolver;
         }
 
-        return new RenameHandlerRegistration(this, handler);
+        return new RenameMemberResolverRegistration(this, resolver);
     }
 
     /// <summary>
-    /// Names the client of the circuit.
+    /// Gets the member that holds the operation naming the browser of the circuit, which a caller runs for the viewer
+    /// with <c>UserPermissionsExtensions</c>; null when no installation runs or the installation does not know the circuit yet.
     /// </summary>
-    /// <exception cref="InvalidOperationException">No installation runs that could name it.</exception>
-    public Task RenameAsync(ClientCircuit circuit, string name, CancellationToken cancellationToken)
+    public RegisteredSubjectProperty? TryGetRenameMember(ClientCircuit circuit)
     {
-        Func<ClientCircuit, string, CancellationToken, Task>? handler;
+        Func<ClientCircuit, RegisteredSubjectProperty?>? resolver;
         lock (_lock)
         {
-            handler = _renameHandler;
+            resolver = _renameMemberResolver;
         }
 
-        return handler is null
-            ? throw new InvalidOperationException("No installation runs that could name this browser.")
-            : handler(circuit, name, cancellationToken);
+        return resolver?.Invoke(circuit);
     }
 
     private void RaiseChanged()
@@ -163,19 +163,19 @@ public sealed class ClientCircuitService
         }
     }
 
-    private void ClearRenameHandler(Func<ClientCircuit, string, CancellationToken, Task> handler)
+    private void ClearRenameMemberResolver(Func<ClientCircuit, RegisteredSubjectProperty?> resolver)
     {
         lock (_lock)
         {
-            if (_renameHandler == handler)
+            if (_renameMemberResolver == resolver)
             {
-                _renameHandler = null;
+                _renameMemberResolver = null;
             }
         }
     }
 
-    private sealed class RenameHandlerRegistration(ClientCircuitService service, Func<ClientCircuit, string, CancellationToken, Task> handler) : IDisposable
+    private sealed class RenameMemberResolverRegistration(ClientCircuitService service, Func<ClientCircuit, RegisteredSubjectProperty?> resolver) : IDisposable
     {
-        public void Dispose() => service.ClearRenameHandler(handler);
+        public void Dispose() => service.ClearRenameMemberResolver(resolver);
     }
 }

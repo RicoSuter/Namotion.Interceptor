@@ -1,0 +1,163 @@
+using HomeBlaze.AI.Agents;
+using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Tests.Subjects;
+using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Authorization;
+using Xunit;
+
+namespace HomeBlaze.Authentication.Tests.Roles;
+
+public sealed class RoleStorePrincipalTests : IAsyncLifetime
+{
+    private AuthenticationTestGraph _graph = null!;
+    private RecordingFolder _folder = null!;
+
+    public async Task InitializeAsync()
+    {
+        _graph = await AuthenticationTestGraph.CreateAsync();
+        _folder = new RecordingFolder();
+        _graph.Root.Children = new Dictionary<string, IInterceptorSubject>(_graph.Root.Children) { ["Agents"] = _folder };
+    }
+
+    public async Task DisposeAsync() => await _graph.DisposeAsync();
+
+    [Fact]
+    public async Task WhenARoleIsRenamed_ThenTheAgentsNamingItGetTheNewNameAndTheirConfigurationIsWritten()
+    {
+        // Arrange
+        await SaveRoleAsync("family");
+        var family = CreateAgent("Family helper", ["family", BuiltInRoles.ReaderName]);
+        var other = CreateAgent("Other helper", [BuiltInRoles.OperatorName]);
+        _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Family"] = family, ["Other"] = other };
+
+        // Act
+        var result = await _graph.RoleStore.RenameRoleAsync(null, "family", "household", CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Null(result.Warning);
+        Assert.Equal(["household", BuiltInRoles.ReaderName], family.Roles);
+        Assert.Equal([BuiltInRoles.OperatorName], other.Roles);
+        Assert.Equal([family], _folder.Written);
+        Assert.Empty(_graph.AuthorizationService.GetPrincipalsNaming("family"));
+        Assert.Empty(_graph.AuthorizationService.GetPrincipalsNaming("HOUSEHOLD"));
+        Assert.Equal<IPrincipal>([family], _graph.AuthorizationService.GetPrincipalsNaming("household"));
+    }
+
+    [Fact]
+    public async Task WhenTheConfigurationOfAnAgentIsNotWritten_ThenTheRenameNamesTheAgent()
+    {
+        // Arrange
+        await SaveRoleAsync("family");
+        var family = CreateAgent("Helper", ["family"]);
+        _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Family"] = family };
+        _folder.IsWriting = false;
+
+        // Act
+        var result = await _graph.RoleStore.RenameRoleAsync(null, "family", "household", CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Contains("Helper", result.Warning);
+        Assert.Contains("could not be saved everywhere", result.Warning);
+        Assert.Equal(["household"], family.Roles);
+        Assert.Equal(["household"], await _graph.GetStoredRoleNamesAsync());
+    }
+
+    [Fact]
+    public async Task WhenOnePrincipalCannotBeSaved_ThenTheOthersAreStillRenamedAndSaved()
+    {
+        // Arrange
+        await SaveRoleAsync("family");
+        var agent = CreateAgent("Helper", ["family"]);
+        _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Helper"] = agent };
+        var unsaved = _graph.AddPrincipal(["family"]);
+
+        // Act
+        var result = await _graph.RoleStore.RenameRoleAsync(null, "family", "household", CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Contains(nameof(TestPrincipal), result.Warning);
+        Assert.DoesNotContain("Helper", result.Warning);
+        Assert.Equal(["household"], agent.Roles);
+        Assert.Equal(["household"], unsaved.Roles);
+        Assert.Equal([agent], _folder.Written);
+    }
+
+    [Fact]
+    public async Task WhenWritingAPrincipalThrows_ThenTheRenameIsStillAppliedAndTheErrorIsReported()
+    {
+        // Arrange
+        await SaveRoleAsync("family");
+        var first = new ApplyRecordingPrincipal { Roles = ["family"] };
+        var second = new ApplyRecordingPrincipal { Roles = ["family"] };
+        _folder.Children = new Dictionary<string, IInterceptorSubject> { ["First"] = first, ["Second"] = second };
+        _folder.WriteException = new IOException("The disk is full.");
+
+        // Act
+        var result = await _graph.RoleStore.RenameRoleAsync(null, "family", "household", CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Contains("The disk is full.", result.Warning);
+        Assert.Contains("could not be saved everywhere", result.Warning);
+        Assert.All([first, second], principal =>
+        {
+            Assert.Equal(["household"], principal.Roles);
+            Assert.Equal(["household"], principal.AppliedRoles ?? []);
+        });
+    }
+
+    [Fact]
+    public async Task WhenAnAgentNamesARole_ThenDeletingItIsRefused()
+    {
+        // Arrange
+        await SaveRoleAsync("family");
+        _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Family"] = CreateAgent("Helper", ["family"]) };
+
+        // Act
+        var result = await _graph.RoleStore.DeleteRoleAsync(null, "family", _graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
+
+        // Assert
+        Assert.False(result.Succeeded);
+        Assert.Equal("The role 'family' is used by users or agents; remove it from them first.", result.Error);
+        Assert.Equal(["family"], await _graph.GetStoredRoleNamesAsync());
+    }
+
+    [Fact]
+    public async Task WhenASaveWouldBreakAnAgent_ThenTheRefusalNamesTheAgent()
+    {
+        // Arrange
+        await _graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
+        _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = CreateAgent("Kitchen helper", ["family"]) };
+
+        // Act
+        var result = await _graph.RoleStore.SaveRoleAsync(null, 
+            "family",
+            new AuthorizationRole { Name = "family", Includes = ["missing"] },
+            _graph.RoleStore.GetConcurrencyStamp("family"),
+            CancellationToken.None);
+
+        // Assert
+        Assert.False(result.Succeeded);
+        Assert.Contains("Kitchen helper", result.Error);
+        Assert.Equal([BuiltInRoles.ReaderName], _graph.Authorization.Roles["family"].Includes);
+    }
+
+    private async Task SaveRoleAsync(string name)
+    {
+        var result = await _graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = name }, null, CancellationToken.None);
+        Assert.True(result.Succeeded, result.Error);
+    }
+
+    // The agent keeps the services it is given until a turn runs, so an agent that never starts needs only the
+    // authorization service, which applying its configuration asks.
+    private LlmAgent CreateAgent(string name, string[] roles) =>
+        new(new AgentServices(null!, new AgentTurnTokenRegistry(), null!, TimeProvider.System, _graph.AuthorizationService), NullLogger<LlmAgent>.Instance)
+        {
+            Name = name,
+            Roles = roles
+        };
+}

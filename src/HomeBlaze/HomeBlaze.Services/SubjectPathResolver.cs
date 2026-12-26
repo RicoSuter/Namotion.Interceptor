@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Interceptors;
@@ -31,6 +32,9 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
     /// <summary>The character between the segments of a path, in both <see cref="PathStyle"/> values.</summary>
     public const char Separator = '/';
 
+    // Also ends the walk in a cycle of parents.
+    private const int MaximumRecordedAncestors = 64;
+
     private readonly IInterceptorSubjectContext _context;
     private readonly Func<IInterceptorSubject?> _getRoot;
     private ISubjectRegistry? _registry;
@@ -39,9 +43,9 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
     // GetStructureVersion for the version.
     private readonly ConcurrentDictionary<IInterceptorSubject, (long Version, IReadOnlyList<string> Paths, RecordedRoute? Route)> _canonicalPathsCache = new(ReferenceEqualityComparer.Instance);
 
-    // (path, style) → Subject resolve cache (absolute paths only) and the route of the first caller with a recorder, see
-    // GetStructureVersion for the version.
-    private readonly ConcurrentDictionary<(string Path, PathStyle Style), (long Version, IInterceptorSubject? Subject, RecordedRoute? Route)> _resolveCache = new();
+    // (path, style) → Subject resolve cache (absolute paths only) with the members the path reads through and the route
+    // of the first caller with a recorder, see GetStructureVersion for the version.
+    private readonly ConcurrentDictionary<(string Path, PathStyle Style), (long Version, IInterceptorSubject? Subject, RegisteredSubjectProperty[] Members, RecordedRoute? Route)> _resolveCache = new();
 
     // In a context of its own, so that a change of the version tells only the components that read it and not the
     // observers of the graph's changes, such as connectors and the history. A derived getter depends on the route of
@@ -75,35 +79,25 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
     private ISubjectRegistry? Registry => _registry ??= _context.TryGetService<ISubjectRegistry>();
 
     /// <summary>
-    /// Resolves a subject from a path.
+    /// Resolves a subject from a path for a viewer: null unless the viewer may read every member the path reads through,
+    /// such as a reference, a collection or the member of a parent that <c>..</c> goes up through, and is shown the subject
+    /// that <c>..</c> leads to. Reports the graph route of the resolution to <paramref name="recorder"/> unless it is null,
+    /// also for a result served from the cache.
     /// </summary>
     /// <param name="path">The path to resolve. Prefix determines resolution mode:
     /// "/" = absolute from root, "./" = relative explicit, "../" = parent navigation,
     /// no prefix = relative to relativeTo (falls back to root if null).</param>
     /// <param name="style">Path style (Canonical or Route).</param>
     /// <param name="relativeTo">Base subject for relative paths.</param>
-    /// <returns>The resolved subject, or null if not found.</returns>
-    public IInterceptorSubject? ResolveSubject(
-        string path,
-        PathStyle style,
-        IInterceptorSubject? relativeTo = null) => ResolveSubjectCore(path, style, relativeTo, recorder: null);
-
-    /// <summary>
-    /// Resolves a subject from a path as <see cref="ResolveSubject(string, PathStyle, IInterceptorSubject?)"/> does and
-    /// reports the graph route of the resolution to <paramref name="recorder"/> unless it is null, also for a result served
-    /// from the cache.
-    /// </summary>
+    /// <param name="permissions">The permissions of the viewer; <see cref="FixedPermissions.Unrestricted"/> for a resolution that no viewer sees.</param>
+    /// <param name="recorder">Receives the graph route of the resolution, or null.</param>
+    /// <returns>The resolved subject, or null if not found or not readable through the path.</returns>
     public IInterceptorSubject? ResolveSubject(
         string path,
         PathStyle style,
         IInterceptorSubject? relativeTo,
-        ISubjectPathRecorder? recorder) => ResolveSubjectCore(path, style, relativeTo, recorder);
-
-    private IInterceptorSubject? ResolveSubjectCore(
-        string path,
-        PathStyle style,
-        IInterceptorSubject? relativeTo,
-        ISubjectPathRecorder? recorder)
+        IUserPermissions permissions,
+        ISubjectPathRecorder? recorder = null)
     {
         var root = _getRoot();
         recorder = GetResolutionRecorder(recorder);
@@ -135,8 +129,9 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
                 return null;
             }
 
-            // Looked up first, so that a hit allocates nothing: every render asks for the same paths again. An entry computed
-            // without a recorder has no route to replay.
+            // Looked up first, so that a hit allocates nothing: every render asks for the same paths again. The entry is
+            // computed for no viewer and keeps the members the path reads through, which are checked for the viewer. An
+            // entry computed without a recorder has no route to replay.
             var key = (path, style);
             var registry = Registry;
             var isCached = _resolveCache.TryGetValue(key, out var cached) && (recorder is null || cached.Route is not null);
@@ -152,16 +147,27 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             if (!isCached || cached.Version != version)
             {
                 var buffer = recorder is null ? null : RouteBuffer.Take(isDerived ? _derivedRouteRecorder : null);
-                var resolved = ResolveInternal(registry, root, path[1..], style, buffer);
-                cached = (version, resolved, buffer?.Release(cached.Route));
+                var members = new List<RegisteredSubjectProperty>();
+                var resolved = ResolveInternal(registry, root, path[1..], style, FixedPermissions.Unrestricted, members, buffer);
+                cached = (version, resolved, members.ToArray(), buffer?.Release(cached.Route));
                 _resolveCache[key] = cached;
             }
 
             if (recorder is not null && !isDerived)
                 cached.Route!.Replay(recorder);
 
+            foreach (var member in cached.Members)
+            {
+                if (!CanRead(member, permissions))
+                    return null;
+            }
+
             return cached.Subject;
         }
+
+        // Whether a viewer reaches the start of a relative path is decided by its ancestors, which are not on the route.
+        if (relativeTo is not null && permissions is not FixedPermissions && ReferenceEquals(recorder, _derivedRouteRecorder))
+            RecordAncestors(relativeTo);
 
         // Explicit relative: ./...
         if (path.StartsWith("./"))
@@ -173,7 +179,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
                 return null;
             }
 
-            return ResolveInternal(Registry, baseSubject, path[2..], style, recorder);
+            return ResolveInternal(Registry, baseSubject, path[2..], style, permissions, members: null, recorder);
         }
 
         // Parent navigation: ../... or ".." alone
@@ -203,13 +209,25 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
                 if (parents.Length != 1)
                     return null;
 
+                if (!CanRead(parents[0].Property, permissions))
+                    return null;
+
                 current = parents[0].Property.Subject;
+            }
+
+            // The members below are checked on the way down, which shows each subject they lead to only when this one is shown.
+            if (!permissions.CanRead(current))
+            {
+                // Asked again as CanRead does for a member.
+                _ = PathsVersion;
+                if (!permissions.CanRead(current))
+                    return null;
             }
 
             if (string.IsNullOrEmpty(remaining))
                 return current;
 
-            return ResolveInternal(registry, current, remaining, style, recorder);
+            return ResolveInternal(registry, current, remaining, style, permissions, members: null, recorder);
         }
 
         // No prefix = relative implicit
@@ -221,9 +239,13 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
                 return null;
             }
 
-            return ResolveInternal(Registry, baseSubject, path, style, recorder);
+            return ResolveInternal(Registry, baseSubject, path, style, permissions, members: null, recorder);
         }
     }
+
+    /// <inheritdoc />
+    IInterceptorSubject? ISubjectPathResolver.ResolveSubject(string path, PathStyle style, IInterceptorSubject? relativeTo) =>
+        ResolveSubject(path, style, relativeTo, FixedPermissions.Unrestricted);
 
     /// <inheritdoc />
     public IReadOnlyList<string> GetPaths(
@@ -250,7 +272,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         var registry = Registry;
         var isCached = _canonicalPathsCache.TryGetValue(subject, out var cached) && (recorder is null || cached.Route is not null);
 
-        // For a derived getter, replayed before the version is compared, see ResolveSubjectCore.
+        // For a derived getter, replayed before the version is compared, see ResolveSubject.
         var isDerived = ReferenceEquals(recorder, _derivedRouteRecorder);
         if (isCached && isDerived)
             cached.Route!.Replay(_derivedRouteRecorder);
@@ -364,6 +386,20 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
     public long PathsVersion => _pathsVersion.Value;
 
     /// <summary>
+    /// Whether the permissions read the member. A caller that is refused, such as a derived getter or a render, depends on
+    /// <see cref="PathsVersion"/> from then on, because what ends a refusal, such as other policies, may be nothing it read.
+    /// </summary>
+    public bool CanRead(RegisteredSubjectProperty member, IUserPermissions permissions)
+    {
+        if (permissions.CanRead(member))
+            return true;
+
+        // Asked again after the version was read: a change between the refusal and that read would compute nothing again.
+        _ = PathsVersion;
+        return permissions.CanRead(member);
+    }
+
+    /// <summary>
     /// Converts canonical path to route path by replacing brackets with slashes.
     /// /Items[0]/Name → /Items/0/Name
     /// </summary>
@@ -383,8 +419,15 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         return sb.ToString();
     }
 
-    private static IInterceptorSubject? ResolveInternal(
-        ISubjectRegistry? registry, IInterceptorSubject baseSubject, string path, PathStyle style, ISubjectPathRecorder? recorder)
+    // Each member the path reads through is added to members and refused unless the viewer may read it.
+    private IInterceptorSubject? ResolveInternal(
+        ISubjectRegistry? registry,
+        IInterceptorSubject baseSubject,
+        string path,
+        PathStyle style,
+        IUserPermissions permissions,
+        List<RegisteredSubjectProperty>? members,
+        ISubjectPathRecorder? recorder)
     {
         if (string.IsNullOrEmpty(path))
             return baseSubject;
@@ -453,6 +496,9 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
                         var childSubject = SubjectPathResolverExtensions.FindChildByIndex(childrenProperty, childrenValue, segment);
                         if (childSubject is not null)
                         {
+                            if (!ReadThrough(childrenProperty, permissions, members))
+                                return null;
+
                             current = childSubject;
                             continue;
                         }
@@ -467,6 +513,9 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             // attachment of that subject nor, for a plain property, a change of its value.
             if (!property.Reference.Metadata.IsIntercepted)
                 recorder?.MarkUnbounded();
+
+            if (!ReadThrough(property, permissions, members))
+                return null;
 
             var value = property.GetValue();
             if (value == null)
@@ -501,6 +550,31 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         }
 
         return current;
+    }
+
+    private bool ReadThrough(RegisteredSubjectProperty member, IUserPermissions permissions, List<RegisteredSubjectProperty>? members)
+    {
+        members?.Add(member);
+        return CanRead(member, permissions);
+    }
+
+    // Asking the registry records the graph state of each subject for the running derived getter. Several parents, each
+    // of which may lead to the root, and a chain too long to follow depend on the version. Without this, the value published
+    // before an ancestor moved away would stay with a consumer that checks no permissions, such as a connector.
+    private void RecordAncestors(IInterceptorSubject subject)
+    {
+        for (var depth = 0; depth < MaximumRecordedAncestors; depth++)
+        {
+            if (Registry?.TryGetRegisteredSubject(subject) is not { Parents: { IsEmpty: false } parents })
+                return;
+
+            if (parents.Length > 1)
+                break;
+
+            subject = parents[0].Property.Subject;
+        }
+
+        _derivedRouteRecorder.MarkUnbounded();
     }
 
     private static IReadOnlyList<string> ComputeCanonicalPaths(

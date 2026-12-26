@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Persistence;
 using HomeBlaze.Services;
 using Microsoft.Extensions.Logging;
@@ -52,7 +53,7 @@ internal sealed class CheckpointLocation
     public void DeleteIfOrphaned(Automation automation, ILogger logger)
     {
         if (AutomationPath is null ||
-            automation.PathResolver.ResolveSubject(AutomationPath, PathStyle.Canonical) is Automation other && !ReferenceEquals(other, automation))
+            automation.PathResolver.ResolveSubject(AutomationPath, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted) is Automation other && !ReferenceEquals(other, automation))
         {
             return;
         }

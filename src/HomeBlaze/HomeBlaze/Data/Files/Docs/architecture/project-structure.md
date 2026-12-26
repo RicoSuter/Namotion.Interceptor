@@ -51,6 +51,8 @@ Storage.Abs.   Components.Abs.   Abstractions
              Namotion.Interceptor.*
 ```
 
+`HomeBlaze.Components.Abstractions` uses `HomeBlaze.Authorization.Abstractions` for `PermissionsComponentBase`, and `HomeBlaze.Authorization.Abstractions` uses `HomeBlaze.Abstractions`. `HomeBlaze.Authorization.Abstractions` never references `HomeBlaze.Components.Abstractions`.
+
 ## Project Overview
 
 | Project | SDK | Purpose |
@@ -58,6 +60,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 | `HomeBlaze.Abstractions` | Microsoft.NET.Sdk | Core metadata interfaces (IIconProvider, ITitleProvider) |
 | `HomeBlaze.Storage.Abstractions` | Microsoft.NET.Sdk | Storage contracts and configuration attributes |
 | `HomeBlaze.Components.Abstractions` | Microsoft.NET.Sdk | UI component abstractions and attributes |
+| `HomeBlaze.Authorization.Abstractions` | Microsoft.NET.Sdk | What the viewer may see and do, and the operation gate |
 | `HomeBlaze.Services` | Microsoft.NET.Sdk | Backend domain services (no UI) |
 | `HomeBlaze.Host.Services` | Microsoft.NET.Sdk | UI-agnostic services (no MudBlazor) |
 | `HomeBlaze.Storage` | Microsoft.NET.Sdk | File storage domain logic (no UI) |
@@ -129,10 +132,27 @@ Storage.Abs.   Components.Abs.   Abstractions
 - `[SubjectComponent]` - Component registration attribute
 - `SubjectComponentType` - Component type enum (Page, Edit, Widget)
 - Navigation types (`NavigationLocation`, `AppBarAlignment`)
+- `AccessDeniedTexts` - Texts of a control the viewer may not use
+- `PermissionsComponentBase` - A component outside a widget host that injects the permissions of the viewer and renders again when they change
 
-**Dependencies**: `Namotion.Interceptor`
+**Dependencies**: `HomeBlaze.Authorization.Abstractions`, `Microsoft.AspNetCore.Components`, `Namotion.Interceptor`
 
 **Use when**: Building UI components for subjects.
+
+---
+
+### HomeBlaze.Authorization.Abstractions
+
+**Purpose**: What the person of a circuit may see and do.
+
+**Contents**:
+- `IUserPermissions` - Read, write, invoke, administer and history answers per member, scoped per circuit
+- `FixedPermissions` - `DenyAll` is the default without sign-in, `Unrestricted` the answer for tools without a person
+- `UserPermissionsExtensions` - Answers by subject and method name, and runs an operation only when the viewer may invoke it
+
+**Dependencies**: `HomeBlaze.Abstractions`, `Namotion.Interceptor.Registry`
+
+**Use when**: Building UI components that write properties or run operations.
 
 ---
 
@@ -157,7 +177,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 - **Display Helpers**: Subject titles and whether the browser shows a property as a value (`HomeBlaze.Services.Display`), and the URLs of the subject browser (`HomeBlaze.Services.Navigation`)
 - **Developer Mode**: Toggle developer features (`DeveloperModeService`)
 
-**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.Components.Abstractions`
+**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Authorization.Abstractions`
 
 **Use when**: Building headless applications or APIs.
 
@@ -168,7 +188,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 **Purpose**: UI rendering support without MudBlazor dependency.
 
 **Features**:
-- **Navigation Tree**: The items of the sidebar and the top bar from the subject graph (`NavigationTreeService`)
+- **Navigation Tree**: The items of the sidebar and the top bar from the subject graph (`NavigationTreeService`), filtered for the viewer (`ViewerNavigation`), see [Navigation](design/navigation.md)
 - **Property Panel Layout**: The row layout of the property panel that a browser chose (`PropertyRowLayoutService`) and the grouping of the values and methods of a subject by category (`SubjectMemberGrouping`), in the namespace `HomeBlaze.Host.Services.Display`
 - **Registration**: `AddHomeBlazeHostServices` adds these, the component registry and `MetadataLinkResolver` to the base services
 
@@ -300,7 +320,7 @@ services.AddHomeBlazePlugins(pluginConfigPath);
 | Method | Services |
 |--------|----------|
 | `AddHomeBlazeServices()` | `TypeProvider`, `SubjectTypeRegistry`, `ConfigurableSubjectSerializer`, `SubjectPathResolver`, `RootManager` |
-| `AddHomeBlazeHostServices()` | `SubjectComponentRegistry`, `NavigationTreeService`, `DeveloperModeService` |
+| `AddHomeBlazeHostServices()` | `SubjectComponentRegistry`, `NavigationTreeService`, `ViewerNavigation`, `DeveloperModeService` |
 | `AddHomeBlazeHost()` | MudBlazor services + all above |
 | `AddHomeBlazePlugins(path)` | `PluginLoader` (reads `Files/Plugins.json`, loads NuGet plugins at startup) |
 

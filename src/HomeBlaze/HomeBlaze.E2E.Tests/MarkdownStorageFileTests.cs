@@ -78,13 +78,16 @@ public class MarkdownStorageFileTests
         var page = await _fixture.CreatePageAsync();
         var expected = await File.ReadAllBytesAsync(_fixture.GetDemoPagePath(Path.Combine("images", "sample.png")));
 
+        // Renews the session when the cookies of the fixture are due: the response that renews them forbids every cache.
+        await page.APIRequest.GetAsync($"{_fixture.ServerAddress}{PictureRoute}");
+
         // Act
         var response = await page.APIRequest.GetAsync($"{_fixture.ServerAddress}{PictureRoute}");
 
         // Assert
         Assert.Equal(200, response.Status);
         Assert.Equal("image/png", response.Headers["content-type"]);
-        Assert.Equal("no-cache", response.Headers["cache-control"]);
+        Assert.Equal("private, no-cache", response.Headers["cache-control"]);
         Assert.Equal("nosniff", response.Headers["x-content-type-options"]);
         Assert.Equal("sandbox", response.Headers["content-security-policy"]);
         Assert.StartsWith("W/\"", response.Headers["etag"]);

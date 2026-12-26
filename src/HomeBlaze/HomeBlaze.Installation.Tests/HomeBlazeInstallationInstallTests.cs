@@ -1,4 +1,6 @@
+using System.Reflection;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Installation.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Testing;
@@ -22,6 +24,30 @@ public class HomeBlazeInstallationInstallTests
         Assert.Null(installation.LastUpdateInstall);
         Assert.False(installation.IsInstallingUpdate);
         Assert.False(installation.InstallUpdate_IsEnabled);
+    }
+
+    [Fact]
+    public void WhenInstallUpdateIsDeclared_ThenItRequiresAdministrationAndConfirmation()
+    {
+        // Act
+        var attribute = typeof(HomeBlazeInstallation).GetMethod(nameof(HomeBlazeInstallation.InstallUpdate))!.GetCustomAttribute<OperationAttribute>();
+
+        // Assert
+        Assert.NotNull(attribute);
+        Assert.True(attribute.RequiresAdministration);
+        Assert.True(attribute.RequiresConfirmation);
+    }
+
+    [Fact]
+    public void WhenCheckForUpdatesIsDeclared_ThenItIsAPlainOperation()
+    {
+        // Act
+        var attribute = typeof(HomeBlazeInstallation).GetMethod(nameof(HomeBlazeInstallation.CheckForUpdates))!.GetCustomAttribute<OperationAttribute>();
+
+        // Assert
+        Assert.NotNull(attribute);
+        Assert.False(attribute.RequiresAdministration);
+        Assert.False(attribute.RequiresConfirmation);
     }
 
     [Fact]

@@ -41,6 +41,9 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     /// </summary>
     public const string WaitingStatusMessage = "Waiting for the previous turn to finish";
 
+    /// <summary>The member of <see cref="NewConversationAsync"/>, which operations are registered under without the Async suffix.</summary>
+    public const string NewConversationMemberName = "NewConversation";
+
     /// <summary>The message of the exception thrown when a chat message is sent while the agent is not running.</summary>
     public const string NotRunningText = "The agent is not running.";
 
@@ -135,8 +138,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     [Configuration]
     public partial string[] Roles { get; set; }
 
-    IReadOnlyCollection<string> IPrincipal.Roles => Roles;
-
     /// <summary>
     /// The time a turn may take. Zero or less, or more than <see cref="MaximumTurnTimeout"/> (about 24.8 days), means no
     /// limit; see <see cref="GetEffectiveTurnTimeout"/>.
@@ -168,6 +169,10 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     [State(IsDiscrete = true, Position = 3)]
     public partial bool IsBusy { get; internal set; }
 
+    /// <summary>
+    /// The result of the newest noteworthy background run. Like every member of an agent that is not configuration, it
+    /// carries the opt-in tag <see cref="MemberTags.AgentChat"/>, so only the people who may chat with the agent read it.
+    /// </summary>
     [State("Last Analysis", Position = 4)]
     public partial string? LastAnalysis { get; internal set; }
 
@@ -234,8 +239,8 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     }
 
     /// <summary>
-    /// Raised on the changing thread when the timeline, the memory, <see cref="Status"/>, <see cref="StatusMessage"/>,
-    /// <see cref="IsBusy"/> or the streamed text of the running turn changes. Handlers may run while the agent holds
+    /// Raised on the changing thread when the timeline, the memory, <see cref="Roles"/>, <see cref="Status"/>,
+    /// <see cref="StatusMessage"/>, <see cref="IsBusy"/> or the streamed text of the running turn changes. Handlers may run while the agent holds
     /// its state lock, so they must not block. Exceptions thrown by handlers are logged and swallowed.
     /// </summary>
     public event Action? StateChanged;
@@ -415,6 +420,9 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         newValue = newValue is null ? [] : Array.FindAll(newValue, name => AgentBackendTool.WebTools.Any(tool => tool.Name == name));
 
     partial void OnRolesChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
+
+    // The settings tab shows the roles and whether they can be used.
+    partial void OnRolesChanged(string[] newValue) => RaiseStateChanged();
 
     partial void OnStatusChanged(ServiceStatus newValue) => RaiseStateChanged();
 
@@ -774,6 +782,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             _logger.LogWarning(exception, "A state subscriber of agent {Agent} failed.", Title);
         }
     }
+
 }
 
 internal sealed record AgentStats(int BackgroundRunCount, DateTimeOffset? LastActivityTime);

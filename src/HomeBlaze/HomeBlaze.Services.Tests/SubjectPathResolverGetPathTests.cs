@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Tests.Models;
 using Namotion.Interceptor.Testing;
 
@@ -230,7 +231,7 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
         Assert.Equal("/Child", pathForProperty);
 
         // Resolving /Child should give the property, not the dictionary entry
-        var resolved = Resolver.ResolveSubject("/Child", PathStyle.Canonical);
+        var resolved = Resolver.ResolveSubject("/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
         Assert.Same(childProperty, resolved);
     }
 
@@ -379,8 +380,8 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
         Assert.Equal(["/Children[B]/Child"], cycleEntryPaths);
         Assert.Equal(["/Children[B]"], sharedPaths);
         Assert.Equal("/Children[B]/Child/Children[Leaf]", leafPath);
-        Assert.Same(cycleEntry, Resolver.ResolveSubject(cycleEntryPaths[0], PathStyle.Canonical));
-        Assert.Same(leaf, Resolver.ResolveSubject(leafPath!, PathStyle.Canonical));
+        Assert.Same(cycleEntry, Resolver.ResolveSubject(cycleEntryPaths[0], PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
+        Assert.Same(leaf, Resolver.ResolveSubject(leafPath!, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -403,7 +404,7 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
         // Assert
         Assert.Equal(["/Child"], sharedPaths);
         Assert.Equal("/Child/Child", leafPath);
-        Assert.Same(leaf, Resolver.ResolveSubject(leafPath!, PathStyle.Canonical));
+        Assert.Same(leaf, Resolver.ResolveSubject(leafPath!, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]

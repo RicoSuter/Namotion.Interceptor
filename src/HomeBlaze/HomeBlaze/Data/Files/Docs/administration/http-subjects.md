@@ -222,12 +222,11 @@ A read fails when there is no answer, the server does not answer with a success 
 
 ## Security
 
-HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads only the URLs that you configure, but:
+Only a full administrator creates an HTTP subject, changes its sources and entries and uses its editor, see [Administration](authorization.md#administration). HomeBlaze itself then reads the configured URLs at each interval, whoever is signed in. It reads no other URLs, but:
 
-- **The Fetch button reads any address that the server can reach**, and shows the answer to whoever can edit the subject. Do not give the right to edit subjects to someone who should not see what the server sees on your network.
-- **A URL, and a token in it, is stored and shown as plain text** in the configuration file, in the editor and wherever the configuration of the subject is shown. Use a URL with a token only when everyone who can read the configuration may see the token.
+- **A source and the Fetch button read any address that the server can reach**, also `localhost`, the internal network and cloud metadata endpoints such as `169.254.169.254`, which browsers on your network may not reach. Fetch shows the whole answer to the full administrator, and everyone whose roles allow it reads the values of the entries. Give administration, and access to the configuration files on the server, only to people who may see what the server sees.
+- **A URL, and a token in it, is stored and shown as plain text** in the configuration file, in the editor and wherever the configuration of the subject is shown. A URL is no secret, so everyone whose roles may read the configuration of the subject can read it, as with the built-in role [`reader`](authorization.md#built-in-roles): people, agents, `/mcp` clients and, when `anonymous` has such a role, visitors who are not signed in. Use a URL with a token only when all of them may see it.
 - **URLs never appear in messages and logs.** They name the source instead, so that a token in a URL does not leak through the status or the log.
-- **A source can read any address that the server can reach**, also `localhost`, the internal network and cloud metadata endpoints such as `169.254.169.254`, which browsers on your network may not reach. Whoever can edit the configuration can read JSON from them, so only let trusted users configure sources.
 
 ## Limitations
 
@@ -249,3 +248,4 @@ HomeBlaze has no login and belongs on a trusted network. An HTTP subject reads o
 - Marking problems in the editor's tree builds each row's path and a closure on every render, so the work grows with the rows times the problems on each keystroke.
 - Selecting a problem of a duplicate name in the problems menu opens the first entry with that name.
 - The limits of a read (1 MB answer, 10,000 values per query, 500 items per dictionary) are fixed; make them configurable when a device needs more.
+- Secret placeholders in URLs: a URL such as `http://meter/status?token={MeterToken}` would keep only the token in the secret store, so that the rest of the URL stays readable. Until then a token is readable with the configuration, see [Security](#security).

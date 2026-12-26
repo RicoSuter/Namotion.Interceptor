@@ -1,33 +1,46 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(NukiBridge))]
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
 @if (Subject is NukiBridge bridge)
 {
+    // A value the roles hide is left out, with the icon and the color that follow it, and a device they hide is not counted.
+    var isConnected = Permissions.Read(bridge, static bridge => bridge.IsConnected, (bool?)null);
+    var iconColor = isConnected is null ? null : Permissions.Read(bridge, static bridge => bridge.IconColor, null);
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
-                <MudIcon Icon="@(bridge.IsConnected ? Icons.Material.Filled.Hub : Icons.Material.Outlined.Hub)"
-                         Color="@NukiWidgetColors.FromIconColor(bridge.IconColor)" Class="mr-2" />
-                <MudText Typo="Typo.h6">@bridge.Title</MudText>
+                <MudIcon Icon="@(isConnected == false ? Icons.Material.Outlined.Hub : Icons.Material.Filled.Hub)"
+                         Color="@NukiWidgetColors.FromIconColor(iconColor)" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Permissions.Read(bridge, static bridge => bridge.Title, null) ?? "Nuki Bridge")</MudText>
                 <MudSpacer />
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                         Color="@(bridge.IsConnected ? Color.Success : Color.Error)">
-                    @(bridge.IsConnected ? "Connected" : "Disconnected")
-                </MudChip>
+                @if (isConnected is { } isBridgeConnected)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
+                             Color="@(isBridgeConnected ? Color.Success : Color.Error)">
+                        @(isBridgeConnected ? "Connected" : "Disconnected")
+                    </MudChip>
+                }
             </MudStack>
 
             <MudDivider />
 
             <MudStack Row="true" Spacing="4">
-                <MudStack Spacing="0">
-                    <MudText Typo="Typo.caption">Locks</MudText>
-                    <MudText Typo="Typo.h5">@bridge.Locks.Count</MudText>
-                </MudStack>
-                <MudStack Spacing="0">
-                    <MudText Typo="Typo.caption">Openers</MudText>
-                    <MudText Typo="Typo.h5">@bridge.Openers.Count</MudText>
-                </MudStack>
-                @if (bridge.SoftwareVersion is { } softwareVersion)
+                @if (Permissions.TryReadSubjects(bridge, static bridge => bridge.Locks, out var locks))
+                {
+                    <MudStack Spacing="0">
+                        <MudText Typo="Typo.caption">Locks</MudText>
+                        <MudText Typo="Typo.h5">@locks.Count()</MudText>
+                    </MudStack>
+                }
+                @if (Permissions.TryReadSubjects(bridge, static bridge => bridge.Openers, out var openers))
+                {
+                    <MudStack Spacing="0">
+                        <MudText Typo="Typo.caption">Openers</MudText>
+                        <MudText Typo="Typo.h5">@openers.Count()</MudText>
+                    </MudStack>
+                }
+                @if (Permissions.Read(bridge, static bridge => bridge.SoftwareVersion, null) is { } softwareVersion)
                 {
                     <MudStack Spacing="0">
                         <MudText Typo="Typo.caption">Firmware</MudText>

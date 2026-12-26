@@ -1,8 +1,11 @@
 @attribute [SubjectComponent(SubjectComponentType.Page, typeof(Automation))]
+@inherits PermissionsComponentBase
 @implements ISubjectComponent
-@implements IDisposable
 @using global::HomeBlaze.Components.Dialogs
+@using global::HomeBlaze.Authorization.Abstractions
+@using global::HomeBlaze.Components.Abstractions.Access
 @using global::HomeBlaze.Components.Metadata
+@using global::HomeBlaze.Components.Operations
 @using global::HomeBlaze.Services.Components
 @inject ITimeZoneDisplay TimeZone
 @inject IDialogService DialogService
@@ -10,11 +13,13 @@
 @inject SubjectComponentRegistry ComponentRegistry
 @inject SubjectPathResolver PathResolver
 @inject TimeProvider TimeProvider
+@inject IServiceProvider ServiceProvider
 
 @if (Subject is Automation automation)
 {
     @* Read in the render of the page itself, not in the content of a child component, so that a run renders the page and its runs are read again. *@
     _renderedRunsKey = RecentRuns.GetKey(automation);
+    var canEdit = CanEdit(automation);
     @* Fills the viewport below the app bar, so the header and the tabs stay in view and the tab content scrolls on its own.
        The max height caps it to the pane when the page is shown next to its editor. *@
     <div class="d-flex flex-column gap-2 pt-2 pt-sm-4 pb-2" data-testid="automation-page"
@@ -36,17 +41,21 @@
             <div class="d-flex d-sm-none gap-2">
                 <MudTooltip Text="Reset state">
                     <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Variant="Variant.Outlined" aria-label="Reset state"
-                                   OnClick="@(() => ResetAsync(automation))" Style="width: 44px; height: 44px;" data-testid="automation-reset-icon" />
+                                   OnClick="@(() => ResetAsync(automation))" Disabled="@(!Permissions.CanInvoke(automation, nameof(Automation.ResetState)))"
+                                   Style="width: 44px; height: 44px;" data-testid="automation-reset-icon" />
                 </MudTooltip>
-                <MudTooltip Text="Edit">
+                <MudTooltip Text="@(canEdit ? "Edit" : AccessDeniedTexts.Tooltip)">
                     <MudIconButton Icon="@Icons.Material.Filled.Edit" Variant="Variant.Outlined" Color="Color.Primary" aria-label="Edit"
-                                   OnClick="@(() => EditAsync(automation))" Style="width: 44px; height: 44px;" data-testid="automation-edit-icon" />
+                                   OnClick="@(() => EditAsync(automation))" Disabled="@(!canEdit)"
+                                   Style="width: 44px; height: 44px;" data-testid="automation-edit-icon" />
                 </MudTooltip>
             </div>
             <div class="d-none d-sm-flex gap-2 flex-shrink-0">
                 <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.RestartAlt" OnClick="@(() => ResetAsync(automation))"
+                           Disabled="@(!Permissions.CanInvoke(automation, nameof(Automation.ResetState)))"
                            data-testid="automation-reset">Reset state</MudButton>
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit" OnClick="@(() => EditAsync(automation))"
+                           Disabled="@(!canEdit)" title="@(canEdit ? null : AccessDeniedTexts.Tooltip)"
                            data-testid="automation-edit">Edit</MudButton>
             </div>
         </MudStack>
@@ -60,7 +69,7 @@
                 <ChildContent>
                     <AutomationOverviewTab Automation="automation" Layout="@_layouts.Get(automation)" CurrentDetail="@GetCurrentDetail(automation)"
                                            TestRequested="@(request => TestAsync(automation, request.Key, request.Rule))"
-                                           RuleOpened="@(ruleKey => OpenRuleAsync(automation, ruleKey))"
+                                           RuleOpened="@(ruleKey => OpenRuleAsync(automation, ruleKey))" CanOpenRule="@canEdit"
                                            NotesEditRequested="@(() => EditNotesAsync(automation))" />
                 </ChildContent>
             </MudTabPanel>
@@ -89,7 +98,7 @@
 
     private readonly CancellationTokenSource _disposal = new();
     private readonly StateDiagramLayoutCache _layouts = new();
-    private readonly RunReloadSchedule _reloads = new(ReloadInterval, RetryWindow);
+    private RunReloadSchedule _reloads = new(ReloadInterval, RetryWindow);
     private RecentRunsResult? _recentRuns;
     // Kept here, as the tabs render only the content of the selected tab.
     private string? _selectedRunRuleName;
@@ -99,6 +108,23 @@
 
     [Parameter] public IInterceptorSubject? Subject { get; set; }
 
+    // The runs are filtered by the permissions they were loaded with, so a change of the permissions drops them and the
+    // next render loads them again.
+    protected override void OnPermissionsChanged() => _ = InvokeAsync(() =>
+    {
+        DropRuns();
+        StateHasChanged();
+    });
+
+    // Drops the runs, the pending reads and their schedule, so that the next render loads the runs at once.
+    private void DropRuns()
+    {
+        _recentRuns = null;
+        _loadedRunsKey = null;
+        _loadVersion++;
+        _reloads = new RunReloadSchedule(ReloadInterval, RetryWindow);
+    }
+
     // The page reads the run counts in its render, so a run or a saved configuration renders it again. The runs are read
     // at most once per interval, and once more after it while the history lags behind the counts, for a limited time after
     // the last change of the counts.
@@ -107,14 +133,16 @@
         if (Subject is Automation && _renderedRunsKey != _loadedRunsKey)
         {
             _loadedRunsKey = _renderedRunsKey;
-            if (_reloads.Request(TimeProvider.GetUtcNow()) is { } delay)
+            var reloads = _reloads;
+            if (reloads.Request(TimeProvider.GetUtcNow()) is { } delay)
             {
-                _ = LoadAfterAsync(delay);
+                _ = LoadAfterAsync(reloads, delay);
             }
         }
     }
 
-    private async Task LoadAfterAsync(TimeSpan delay)
+    // A read of a schedule that a change of the permissions replaced does nothing.
+    private async Task LoadAfterAsync(RunReloadSchedule reloads, TimeSpan delay)
     {
         var cancellationToken = _disposal.Token;
         try
@@ -124,16 +152,16 @@
                 await Task.Delay(delay, TimeProvider, cancellationToken);
             }
 
-            if (Subject is not Automation automation || cancellationToken.IsCancellationRequested)
+            if (!ReferenceEquals(reloads, _reloads) || Subject is not Automation automation || cancellationToken.IsCancellationRequested)
             {
                 return;
             }
 
-            _reloads.Start(TimeProvider.GetUtcNow());
+            reloads.Start(TimeProvider.GetUtcNow());
 
             // A load that a newer one superseded leaves the runs alone, so a slow older query cannot replace newer runs.
             var version = ++_loadVersion;
-            var recentRuns = await RecentRuns.LoadAsync(automation, PathResolver, TimeProvider.GetUtcNow(), cancellationToken);
+            var recentRuns = await RecentRuns.LoadAsync(automation, PathResolver, Permissions, TimeProvider.GetUtcNow(), cancellationToken);
             if (version != _loadVersion || cancellationToken.IsCancellationRequested)
             {
                 return;
@@ -142,9 +170,9 @@
             _recentRuns = recentRuns;
             StateHasChanged();
 
-            if (recentRuns.IsBehind && _reloads.Retry(TimeProvider.GetUtcNow()) is { } retryDelay)
+            if (recentRuns.IsBehind && reloads.Retry(TimeProvider.GetUtcNow()) is { } retryDelay)
             {
-                _ = LoadAfterAsync(retryDelay);
+                _ = LoadAfterAsync(reloads, retryDelay);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -157,15 +185,11 @@
     {
         var status = automation.Status;
         var isRunningRules = automation.IsRunningRules;
-        AutomationRuleTestResult result;
-        try
+        // A getter or a text of a device value that the test reads can throw, which comes back as a failure.
+        var invocation = await OperationInvoker.InvokeAsync(
+            DialogService, ServiceProvider, Permissions, rule, nameof(AutomationRule.TestNow), null, _disposal.Token);
+        if (invocation.Result is not AutomationRuleTestResult result)
         {
-            result = rule.TestNow();
-        }
-        catch (Exception exception)
-        {
-            // A getter or a text of a device value that the test reads can throw, which must not end the circuit.
-            Snackbar.Add($"Test now failed: {exception.Message}", Severity.Error);
             return;
         }
 
@@ -182,12 +206,20 @@
         await DialogService.ShowAsync<RuleTestDialog>($"Test now: {rule.Name ?? key}", parameters, options);
     }
 
+    // The editor and its validation errors name the targets of the actions, so it opens only for a viewer who may change
+    // the configuration, as the edit button of the subject browser does; a rule row then opens nothing.
+    private bool CanEdit(Automation automation) => Permissions.CanAdministerConfiguration(automation);
+
     private Task EditAsync(Automation automation) =>
-        SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, automation, $"Edit {automation.Title}");
+        CanEdit(automation)
+            ? SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, automation, $"Edit {automation.Title}")
+            : Task.CompletedTask;
 
     private Task OpenRuleAsync(Automation automation, string ruleKey) =>
-        SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, automation, $"Edit {automation.Title}",
-            new Dictionary<string, object?> { [nameof(AutomationEditComponent.InitialRuleKey)] = ruleKey });
+        CanEdit(automation)
+            ? SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, automation, $"Edit {automation.Title}",
+                new Dictionary<string, object?> { [nameof(AutomationEditComponent.InitialRuleKey)] = ruleKey })
+            : Task.CompletedTask;
 
     private async Task EditNotesAsync(Automation automation)
     {
@@ -217,22 +249,21 @@
             return;
         }
 
-        try
-        {
-            automation.ResetState();
-        }
-        catch (InvalidOperationException exception)
-        {
-            Snackbar.Add(exception.Message, Severity.Error);
-        }
+        await OperationInvoker.InvokeAsync(
+            DialogService, ServiceProvider, Permissions, automation, nameof(Automation.ResetState), null, _disposal.Token);
     }
 
     private string GetCurrentDetail(Automation automation) =>
         automation.StateEnteredAt is { } since ? $"Current, since {AutomationTime.Format(TimeZone, since, TimeProvider.GetUtcNow())}" : "Current";
 
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        _disposal.Cancel();
-        _disposal.Dispose();
+        if (disposing)
+        {
+            _disposal.Cancel();
+            _disposal.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 }

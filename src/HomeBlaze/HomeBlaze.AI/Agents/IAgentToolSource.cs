@@ -10,14 +10,14 @@ namespace HomeBlaze.AI.Agents;
 public interface IAgentToolSource
 {
     /// <summary>
-    /// Creates all graph tools; <paramref name="isReadOnly"/> blocks set_property and operations, and
-    /// <paramref name="accessPolicy"/> decides per member and action what is readable for the tools and what they may change.
+    /// Creates all graph tools; <paramref name="accessPolicy"/> decides per member and action what is readable for the
+    /// tools and what they may change.
     /// </summary>
-    IReadOnlyList<McpToolInfo> CreateTools(bool isReadOnly, IMcpAccessPolicy accessPolicy);
+    IReadOnlyList<McpToolInfo> CreateTools(IMcpAccessPolicy accessPolicy);
 
     /// <summary>
-    /// Creates the check whether the tools of <paramref name="accessPolicy"/> read a property: get_property resolves the
-    /// path of the property back to it.
+    /// Creates the check whether the tools of <paramref name="accessPolicy"/> read a property: the tools list it and its
+    /// subject, and get_property resolves the path of the property back to it.
     /// </summary>
     Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy);
 }

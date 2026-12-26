@@ -6,7 +6,9 @@
 #   dotnet dev-certs https --export-path ~/.aspnet/https/aspnetcore-localhost.pem --format PEM
 [mcp_servers.homeblaze]
 command = "npx"
-args = ["-y", "mcp-remote", "https://localhost:7298/mcp"]
+# mcp-remote replaces the variable in the header itself, and Codex passes only the variables listed here on to it.
+args = ["-y", "mcp-remote", "https://localhost:7298/mcp", "--header", "Authorization:Bearer ${HOMEBLAZE_MCP_KEY}"]
+env_vars = ["HOMEBLAZE_MCP_KEY"]
 
 [mcp_servers.homeblaze.env]
 NODE_EXTRA_CA_CERTS = "${HOME}/.aspnet/https/aspnetcore-localhost.pem"

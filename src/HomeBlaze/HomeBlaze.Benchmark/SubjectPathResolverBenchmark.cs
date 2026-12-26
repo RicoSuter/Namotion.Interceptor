@@ -1,6 +1,7 @@
 using System;
 using BenchmarkDotNet.Attributes;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Benchmark.Models;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Tracking;
@@ -30,7 +31,7 @@ public class SubjectPathResolverBenchmark
     {
         SetupGraph();
         var resolver = _graph.Resolver;
-        _watcher = _graph.CreateWatcher(() => resolver.ResolveSubject(SensorPath, PathStyle.Canonical));
+        _watcher = _graph.CreateWatcher(() => resolver.ResolveSubject(SensorPath, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
     }
 
     [GlobalSetup(Target = nameof(DerivedGetPathFromCache))]
@@ -61,14 +62,14 @@ public class SubjectPathResolverBenchmark
         _sensor = _device.Child!;
         _replacement = new Node { Name = "replacement" };
 
-        if (!ReferenceEquals(_graph.Resolver.ResolveSubject(SensorPath, PathStyle.Canonical), _sensor))
+        if (!ReferenceEquals(_graph.Resolver.ResolveSubject(SensorPath, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted), _sensor))
         {
             throw new InvalidOperationException($"{SensorPath} does not resolve to the sensor.");
         }
     }
 
     [Benchmark]
-    public IInterceptorSubject? ComponentResolveSubjectFromCache() => _graph.Resolver.ResolveSubject(SensorPath, PathStyle.Canonical);
+    public IInterceptorSubject? ComponentResolveSubjectFromCache() => _graph.Resolver.ResolveSubject(SensorPath, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
     [Benchmark]
     public string? ComponentGetPathFromCache() => _graph.Resolver.GetPath(_sensor, PathStyle.Canonical);

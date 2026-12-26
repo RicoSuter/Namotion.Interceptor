@@ -56,6 +56,8 @@ Both intervals accept 5 seconds to 1 hour; a value outside that range is clamped
 }
 ```
 
+When `HostAddress` changes in the edit dialog, it asks for the password again and removes the stored one, see [Secret Configuration](../development/building-subjects.md#secret-configuration).
+
 ## Status
 
 | `Status` | When | `StatusMessage` |
@@ -129,6 +131,8 @@ WLANs are keyed by the band their radio reports: `2.4GHz`, `5GHz` or `6GHz`. Whe
 | `IsInternetAccessBlocked` | | Whether the internet access of the device is blocked on its own (the lock button in the router's device list), regardless of its access profile; empty when the router does not report it |
 | `AccessProfile` | | Name of the access profile (Zugangsprofil) of the device; empty when the router does not report it or the FRITZ!OS version has no host filter service |
 
+The `HostName`, `IpAddress`, `MacAddress` and `IsPresent` of a client are plain values, not secrets, so every role that reads them shows them, `reader` included and so `/mcp` by default. With their history they tell when each phone, and so its owner, is at home. Hide the clients from guests and `/mcp` clients with a rule on the tab "Deny" of their role, such as `guest` or `mcp-reader`, with the types `Namotion.Devices.FritzBox.FritzBoxClient` and the actions `read` and `history`, as for [the location of vehicles](../administration/authorization.md#location-of-vehicles). Add a second rule with the types `Namotion.Devices.FritzBox.FritzBox`, `Namotion.Devices.FritzBox.FritzBoxAccessPoint` and `Namotion.Devices.FritzBox.FritzBoxWlan`, the paths `**/ClientCount` and `**/PresentClientCount` and the same actions: these counts include the hidden clients, and the property panel, history and `/mcp` show them. The widgets of the router and the access points count only the clients the viewer is shown; the client count of a WLAN is the number of stations the router reports and includes every station.
+
 ### FritzBoxAccessPoint
 
 | Property | Unit | Description |
@@ -151,7 +155,7 @@ WLANs are keyed by the band their radio reports: `2.4GHz`, `5GHz` or `6GHz`. Whe
 
 | Subject | Operation | Description |
 |---|---|---|
-| `FritzBoxClient` | `BlockInternetAccess`, `AllowInternetAccess` | Blocks or allows the internet access of the device by the IP address the router currently lists for its MAC address, like the lock button in the router's device list. Both require confirmation in the operations panel and cannot be called by AI agents or over MCP: blocking can cut off a device, also the host HomeBlaze runs on, and allowing lifts a deliberate block. Allowing lifts only the block; the access profile may still deny access. The router applies the change asynchronously, so `HasInternetAccess` may follow only with the next poll. The router refuses it for FRITZ! devices. **Only in debug builds for now:** HomeBlaze has no authentication yet, so anyone who can open it could block or unblock any device. In other builds both operations are disabled and refuse to run. This restriction is removed once HomeBlaze has authentication. |
+| `FritzBoxClient` | `BlockInternetAccess`, `AllowInternetAccess` | Blocks or allows the internet access of the device by the IP address the router currently lists for its MAC address, like the lock button in the router's device list. Both require a full administrator and confirmation in the operations panel, and cannot be called by AI agents or over MCP: blocking can cut off a device, also the host HomeBlaze runs on, and allowing lifts a deliberate block, see [Administration](../administration/authorization.md#administration). Allowing lifts only the block; the access profile may still deny access. The router applies the change asynchronously, so `HasInternetAccess` may follow only with the next poll. The router refuses it for FRITZ! devices. |
 | `FritzBoxGuestWlan` | `TurnOn`, `TurnOff`, `Toggle` | Switches the guest WLAN. `TurnOn` and `Toggle` require confirmation in the operations panel and cannot be called by AI agents or over MCP, `TurnOff` does not; the switch on the dashboard widget acts directly. The main bands cannot be switched, because switching one off can cut off the connection HomeBlaze itself uses. |
 
 Operations that require confirmation cannot be called through MCP, neither by [AI agents](../administration/ai-agents.md#tools-and-permissions) nor by external clients; turning the guest WLAN off stays available to them.
@@ -191,7 +195,6 @@ HomeBlaze connects to the router on TCP port 49000 (description, unauthenticated
 | "Data may be stale (n of 3)" | A poll failed; after three in a row the connection is reset and retried after `RetryInterval`. |
 | Internet values, rates and line speed stay empty | The subject is a FRITZ!Repeater, which offers no internet services, or the user cannot read those services on the router. |
 | "The FRITZ!Box is not connected. Try again when its status is Running." when switching the guest WLAN | The router is not connected right now; the switch works again once `Status` is Running. |
-| "Blocking and allowing internet access is only available in debug builds until HomeBlaze has authentication." | The build is not a debug build; see [Operations](#operations). |
 | "The FRITZ!Box lists no IP address for this device." when blocking or allowing internet access | The router lists the device without an IPv4 address; the host filter addresses devices by it. |
 | "The FRITZ!Box no longer lists this device." when blocking or allowing internet access | The router removed the device from its host list. |
 | "The FRITZ!Box lists the last IP address of this device for another device." when blocking or allowing internet access | The device is absent and the router has given its last address to another device. The host filter addresses devices by IP address, so the command is refused instead of hitting that device; try again when the device is connected. |
