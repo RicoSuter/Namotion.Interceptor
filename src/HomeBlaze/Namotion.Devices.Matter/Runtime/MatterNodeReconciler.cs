@@ -33,7 +33,7 @@ internal static class MatterNodeReconciler
         {
             // Parents come first, so the parent device is already reconciled.
             var parent = devices.GetValueOrDefault(endpointDevice.ParentDevice);
-            var device = ReconcileDevice(subject, parent, endpointDevice, node);
+            var device = ReconcileDevice(subject, parent, endpointDevice, node, logger);
             devices[endpointDevice.Endpoint] = device;
             var previousClusters = device.Clusters;
             device.Clusters = Keep(previousClusters, ReconcileClusters(subject, endpointDevice.Endpoint, clusters[endpointDevice.Endpoint], previousClusters));
@@ -183,11 +183,11 @@ internal static class MatterNodeReconciler
     }
 
     /// <summary>Gets the existing device of an endpoint when its parent and device types are unchanged, else a new device.</summary>
-    private static MatterDevice ReconcileDevice(MatterNode subject, MatterDevice? parent, MatterEndpointDevice endpointDevice, NodeData node)
+    private static MatterDevice ReconcileDevice(MatterNode subject, MatterDevice? parent, MatterEndpointDevice endpointDevice, NodeData node, ILogger logger)
         => subject.FindDevice(endpointDevice.Endpoint) is { } existing &&
            ReferenceEquals(existing.ParentDevice, parent) && existing.DeviceTypes.SequenceEqual(endpointDevice.DeviceTypes)
             ? existing
-            : MatterDeviceFactory.Create(subject, parent, endpointDevice.Endpoint, endpointDevice.DeviceTypes, node.Attributes);
+            : MatterDeviceFactory.Create(subject, parent, endpointDevice.Endpoint, endpointDevice.DeviceTypes, node, logger);
 
     private static Dictionary<uint, MatterCluster> ReconcileClusters(
         MatterNode node, ushort endpoint, IReadOnlyList<uint> clusterIds, Dictionary<uint, MatterCluster> existing)

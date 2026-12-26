@@ -68,13 +68,14 @@ public partial class MatterThermostat : MatterDevice, IThermostat
     [Derived]
     public override string? IconName => "Thermostat";
 
+    // Enabled while the FeatureMap is unknown, such as while not connected, so that the operation reports why it fails.
     [Derived]
     [PropertyAttribute("SetHeatingSetpoint", KnownAttributes.IsEnabled)]
-    public bool SetHeatingSetpoint_IsEnabled => ThermostatCluster?.HasFeature((uint)Thermostat.Feature.Heating) == true;
+    public bool SetHeatingSetpoint_IsEnabled => IsEnabled(Thermostat.Feature.Heating);
 
     [Derived]
     [PropertyAttribute("SetCoolingSetpoint", KnownAttributes.IsEnabled)]
-    public bool SetCoolingSetpoint_IsEnabled => ThermostatCluster?.HasFeature((uint)Thermostat.Feature.Cooling) == true;
+    public bool SetCoolingSetpoint_IsEnabled => IsEnabled(Thermostat.Feature.Cooling);
 
     private ThermostatCluster? ThermostatCluster => GetCluster<ThermostatCluster>(Thermostat.Id);
 
@@ -143,6 +144,9 @@ public partial class MatterThermostat : MatterDevice, IThermostat
         var thermostat = RequireCluster<ThermostatCluster>(Thermostat.Id);
         return thermostat.HasFeature((uint)feature) ? thermostat : throw new NotSupportedException(message);
     }
+
+    private bool IsEnabled(Thermostat.Feature feature)
+        => ThermostatCluster is { } thermostat && (thermostat.FeatureMap is null || thermostat.HasFeature((uint)feature));
 
     /// <summary>Gets whether a thermostat with the Occupancy feature reports that nobody is present.</summary>
     private static bool IsUnoccupied(ThermostatCluster thermostat)

@@ -295,6 +295,8 @@ public class MatterThermostatTests
         Assert.Null(thermostat.HeatingSetpoint);
         Assert.Null(thermostat.ThermostatMode);
         Assert.Null(thermostat.ThermostatRunningState);
+        Assert.True(thermostat.SetHeatingSetpoint_IsEnabled);
+        Assert.True(thermostat.SetCoolingSetpoint_IsEnabled);
         await Assert.ThrowsAsync<InvalidOperationException>(() => thermostat.SetHeatingSetpointAsync(21m, CancellationToken.None));
         await Assert.ThrowsAsync<InvalidOperationException>(() => thermostat.SetCoolingSetpointAsync(26m, CancellationToken.None));
         await Assert.ThrowsAsync<InvalidOperationException>(() => thermostat.SetThermostatModeAsync(ThermostatMode.Off, CancellationToken.None));

@@ -66,6 +66,22 @@ public class MatterDeviceClassTests
     }
 
     [Fact]
+    public async Task WhenGenericSwitchReportsAnUnreadableFeatureMap_ThenItStaysAPlainDevice()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(5)
+            .Endpoint(1, 0, [DeviceTypes.GenericSwitch], Switch.Id)
+            .Attribute(1, Switch.Id, Globals.Attributes.FeatureMap, 4294967296L)
+            .Build();
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(node);
+
+        // Assert
+        Assert.IsType<MatterDevice>(session.Controller.Nodes[5].Devices[1]);
+    }
+
+    [Fact]
     public async Task WhenDevicesAreCreated_ThenEachShowsTheIconOfItsKindAndTheNodeItsConnection()
     {
         // Arrange
