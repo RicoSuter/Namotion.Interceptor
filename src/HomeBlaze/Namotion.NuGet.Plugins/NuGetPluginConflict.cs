@@ -6,7 +6,9 @@ namespace Namotion.NuGet.Plugins;
 public abstract record NuGetPluginConflict(string PackageName);
 
 /// <summary>
-/// A conflict between a plugin's dependency version and the host's loaded version.
+/// A conflict between a plugin's dependency version and the host's loaded version. <see cref="RequiredVersion"/> is the
+/// minimum version for a package in the host's dependency map, and the version range for an external host package
+/// whose version an earlier load call loaded.
 /// </summary>
 public record NuGetPluginHostConflict(
     string PackageName,

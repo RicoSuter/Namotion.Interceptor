@@ -73,14 +73,6 @@ public class DependencyGraphResolver
     }
 
     /// <summary>
-    /// Gets the highest available version of a package within the range, or null when there is none.
-    /// </summary>
-    internal Task<NuGetVersion?> ResolveVersionAsync(string packageName, VersionRange range, CancellationToken cancellationToken)
-    {
-        return _provider.ResolveVersionAsync(packageName, range, cancellationToken);
-    }
-
-    /// <summary>
     /// Flattens the dependency tree into a dictionary of package name -> highest resolved version.
     /// </summary>
     internal Dictionary<string, NuGetVersion> FlattenDependencies(DependencyNode root)
