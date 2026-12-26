@@ -50,7 +50,7 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 
 ### Enforcement
 
-`HomeBlazeMcpConfigurationFactory.Create` takes the access policy and sets it on the `McpServerConfiguration`, so every tool provider, including the one of `HomeBlaze.History.Mcp`, decides with `configuration.IsAllowed`, `TryGetReadableProperty` and `TryGetReadableSubject`. The agent route of the Claude CLI provider serves the turn's tool set, so it is covered.
+`HomeBlazeMcpConfigurationFactory.Create` takes the access policy and sets it on the `McpServerConfiguration`, with `McpServer:ReadOnly` wrapped in `ReadOnlyModeAccessPolicy`, which also denies `write`, so every tool provider, including the one of `HomeBlaze.History.Mcp`, decides with `configuration.AccessPolicy.IsAllowed`, `TryGetReadableProperty` and `TryGetReadableSubject`. The agent route of the Claude CLI provider serves the turn's tool set, so it is covered. Read-only mode leaves out `invoke_operation` and the page tools, and `McpMethodInvoker` refuses every operation in it, page edits through Replace Text and Replace Content included, as they are operations under `execute`.
 
 The action each tool needs and the text it refuses with are in [Actions](../../administration/authorization.md#actions). The mechanisms:
 
@@ -67,7 +67,7 @@ The action each tool needs and the text it refuses with are in [Actions](../../a
 
 - A rule on a derived property applies to that property, even when it is computed from properties the policy does not allow to read.
 - The raw source of a page (`ReadRawContent`) includes the non-secret configuration values of its blocks, whatever the roles allow on their subjects.
-- With a policy, the history of a path that does not resolve is not available.
+- The history of a path that does not resolve is not available.
 - A subject whose only members other than attributes are secrets is empty for every policy and hidden from every agent and `/mcp` client.
 - A started OPC UA server (`HomeBlaze.OpcUa`) is an anonymous read-write gateway over what it exposes and ignores roles. It never exposes the access control subjects (`Authorization` and `Role`, which implement `IHiddenFromConnectors`), but the `Authorization` subject in a storage folder still shows up as an object node without members, because the server has no filter per dictionary entry. Starting it is an `execute` of **Start**, which requires confirmation, so agents and `/mcp` clients cannot start it.
 
