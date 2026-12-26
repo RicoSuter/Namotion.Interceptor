@@ -33,7 +33,7 @@ public class MatterThreadTextTests
     }
 
     [Theory]
-    [InlineData(true, ThreadBorderRouterState.Disabled, null, "connected")]
+    [InlineData(true, ThreadBorderRouterState.Disabled, null, "reachable")]
     [InlineData(true, null, null, "checking")]
     [InlineData(true, null, "It cannot be reached.", "not available")]
     [InlineData(false, ThreadBorderRouterState.Leader, null, "unknown")]

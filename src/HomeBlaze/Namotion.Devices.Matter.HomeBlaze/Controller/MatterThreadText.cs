@@ -40,7 +40,7 @@ internal static class MatterThreadText
     internal static string GetBorderRouterState(bool isMatterServerConnected, ThreadBorderRouterState? state, string? problem) => state switch
     {
         _ when !isMatterServerConnected => "unknown",
-        not null => "connected",
+        not null => "reachable",
         _ => problem is null ? "checking" : "not available"
     };
 

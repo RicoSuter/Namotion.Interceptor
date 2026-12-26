@@ -216,7 +216,7 @@ public class MatterControllerPageTests
             Assert.Equal(router.Dataset, request["args"]!["dataset"]!.GetValue<string>());
             var entryId = request["args"]!["id"]!.GetValue<string>();
             Assert.Matches("^homeblaze-thread-[0-9a-f]{16}$", entryId);
-            await Assertions.Expect(page.GetByTestId("matter-border-router-state")).ToHaveTextAsync("connected");
+            await Assertions.Expect(page.GetByTestId("matter-border-router-state")).ToHaveTextAsync("reachable");
             await Assertions.Expect(page.GetByTestId("matter-border-router-thread")).ToHaveTextAsync("on (leader)");
             await Assertions.Expect(page.GetByTestId("matter-border-router-network")).ToHaveTextAsync(new Regex("^HomeBlaze-[0-9A-F]{4}$"));
             await Assertions.Expect(page.GetByTestId("matter-border-router-firmware")).ToHaveTextAsync(router.Firmware);
