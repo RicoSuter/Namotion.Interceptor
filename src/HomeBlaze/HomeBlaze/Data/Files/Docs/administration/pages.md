@@ -172,6 +172,7 @@ The navigation follows pages that are added, removed or changed while a browser 
 
 - **Sidebar.** The menu updates right after a page is added, removed or changed, including the contents of every expanded folder. A folder appears once it contains a page for the sidebar, at any depth.
 - **Top bar.** The top bar, including the entries of its menu, updates right after a page is added, removed or changed. It shows the pages with `location: AppBar` and the subjects whose metadata sets `location` to `AppBar`, from every folder.
+- **Open page.** A page that is open under `/pages/...` follows a subject that is replaced at its path, such as a placeholder that is upgraded once the plugin of its type has loaded, and shows the new subject without a reload.
 
 How the navigation follows changes, how quickly, and what it does not follow is described in [Navigation](../architecture/design/navigation.md).
 
@@ -967,6 +968,7 @@ A block that cannot be shown is replaced by a red box with the line number of th
 - **A block without a closing line**: For such a block, "everything in it" is everything up to the line that ends it: the next head line with as many colons or fewer, the closing line of a block around it, or the end of the page.
 - **Errors in slots**: An error in a slot block, such as a `Tab`, a `Footer` or an `Item`, is shown in a box that names the line of the slot block. The box replaces the whole widget around it. One case differs: when the colon lines or the head line of the slot block are wrong and the widget has a default slot that takes loose content, like a `Card`, the widget is still shown and the box stands in its content where the block was. A widget without a place for loose content has no place for the box, so it is replaced, with one box for each such block in it. That is every widget without a default slot, like the layouts, and also a `Card` whose body stands in a `Content` block.
 - **Failures of a subject**: When the subject of a block fails while it is created or configured, the box shows the message of that failure, and the log of HomeBlaze has the details.
+- **Types that are not loaded yet**: A block whose type comes from a plugin that is still loading shows `Unknown type` until the type is loaded. Once a plugin provider adds the type, the storage parses the page again and the widget replaces the box. The block stays in the file unchanged. See [Bootstrap Sequence](../architecture/design/plugins.md#bootstrap-sequence).
 
 [Page Errors](page-errors.md) lists every message with its cause and its fix.
 

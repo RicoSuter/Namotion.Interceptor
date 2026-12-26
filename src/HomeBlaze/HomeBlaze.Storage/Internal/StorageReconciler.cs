@@ -181,6 +181,60 @@ internal sealed class StorageReconciler
         _isEveryFileNamedByUnfinishedPass = false;
     }
 
+    /// <summary>
+    /// Runs a pass for types that were added: creates the subject of every <see cref="UnknownSubject"/> that has a type
+    /// name again and replaces it when its type can be created now, and parses again every <see cref="MarkdownFile"/>
+    /// with a block whose type is loaded now. Files that are not listed again are left to the next pass.
+    /// </summary>
+    /// <param name="isTypeLoaded">Tells whether the type with the full name is loaded.</param>
+    /// <param name="cancellationToken">Cancels the pass. It ends at its next storage call or between two files.</param>
+    public async Task UpgradeAsync(Func<string, bool> isTypeLoaded, CancellationToken cancellationToken)
+    {
+        // A copy: an upgraded placeholder replaces its entry.
+        foreach (var entry in _index.Entries.ToArray())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                // Invalid JSON has no type to wait for; a change of the file creates it again.
+                if (entry.Subject is UnknownSubject { TypeName.Length: > 0 })
+                {
+                    var content = await ReadAsync(entry.Path, cancellationToken);
+
+                    // Converted only now, because the secrets of a type are known once it is loaded.
+                    var converted = await ConvertSecretsAsync(
+                        entry.Path, content, StorageHash.Compute(content), entry.Version, cancellationToken);
+                    if (!await ApplyContentAsync(entry, converted.Version, converted.Hash, converted.Text, cancellationToken))
+                    {
+                        entry.Hash = converted.Hash;
+                        entry.Version = converted.Version;
+                    }
+                }
+                else if (entry.Subject is MarkdownFile page && page.UnresolvedSubjectTypeNames.Any(isTypeLoaded))
+                {
+                    var content = await ReadAsync(entry.Path, cancellationToken);
+                    var converted = IsConvertible(entry.Path)
+                        ? await ConvertSecretsAsync(entry.Path, content, StorageHash.Compute(content), entry.Version, cancellationToken)
+                        : new ConvertedContent(content, DecodeText(content), StorageHash.Compute(content), entry.Version);
+
+                    // A load that fails half way has changed the page, which then holds neither content.
+                    entry.Hash = null;
+                    await page.OnFileChangedAsync(converted.Text, cancellationToken);
+                    entry.Hash = converted.Hash;
+                    entry.Version = converted.Version;
+                    _logger?.LogInformation("Reloaded for added types: {Path}", entry.Path);
+                }
+            }
+            catch (Exception exception) when (!IsFailureOfOwnStorage(exception) && !cancellationToken.IsCancellationRequested)
+            {
+                _logger?.LogWarning(exception, "Failed to load for added types: {Path}", entry.Path);
+            }
+        }
+
+        Apply();
+    }
+
     private bool IsFailureOfOwnStorage(Exception exception)
         => exception switch
         {
@@ -492,8 +546,9 @@ internal sealed class StorageReconciler
         return true;
     }
 
+    // A placeholder has the key of the subject that replaces it, so that the replacement takes its place.
     private static string GetChildKey(string path, IInterceptorSubject subject)
-        => subject is IConfigurable && StoragePath.IsJson(path)
+        => subject is IConfigurable or UnknownSubject && StoragePath.IsJson(path)
             ? Path.GetFileNameWithoutExtension(path)
             : StoragePath.GetName(path);
 
@@ -810,9 +865,9 @@ internal sealed class StorageReconciler
     private IInterceptorSubject CreateFromJson(string path, string json, StorageVersion version)
     {
         var subject = _subjectFactory.CreateFromJson(_storage, StoragePath.ToFullPath(path), json);
-        if (subject is JsonFile file)
+        if (subject is JsonFile or UnknownSubject)
         {
-            SetMetadata(file, version);
+            SetMetadata((IStorageFile)subject, version);
         }
 
         return subject;
@@ -864,7 +919,7 @@ internal sealed class StorageReconciler
                 _logger?.LogInformation("Reloaded: {Path}", entry.Path);
             }
         }
-        else if (entry.Subject is IStorageFile file and not JsonFile)
+        else if (entry.Subject is IStorageFile file and not (JsonFile or UnknownSubject))
         {
             // The subject reads the file itself, so its bytes are only hashed here.
             hash = content != null ? StorageHash.Compute(content) : await ComputeHashAsync(entry.Path, cancellationToken);
@@ -896,9 +951,9 @@ internal sealed class StorageReconciler
                 return true;
             }
 
-            if (entry.Subject is JsonFile jsonFile)
+            if (entry.Subject is JsonFile or UnknownSubject)
             {
-                SetMetadata(jsonFile, version);
+                SetMetadata((IStorageFile)entry.Subject, version);
             }
         }
 
@@ -947,6 +1002,14 @@ internal sealed class StorageReconciler
         var subject = CreateFromJson(entry.Path, json, version);
         if (subject is JsonFile && entry.Subject is JsonFile)
         {
+            return false;
+        }
+
+        // A placeholder that stays one takes over the type name and the reason, so that the tree does not change.
+        if (subject is UnknownSubject candidate && entry.Subject is UnknownSubject placeholder)
+        {
+            placeholder.TypeName = candidate.TypeName;
+            placeholder.Reason = candidate.Reason;
             return false;
         }
 

@@ -31,7 +31,7 @@ The builder keeps the structure of its last walk between builds: the root and ev
 - **Reused while the structure is unchanged.** A build walks again unless the root, `PathsVersion` and `StructureVersion` are those read before the last walk, and that structure version was even. Attaching, detaching or moving a subject changes both versions, so the next build walks. A title, location or child order change reuses the structure and builds the tree from it without a walk.
 - **Never torn.** A walk that overlapped a structure change is kept under the versions read before it, which never come again because the structure version only grows, so the next build walks again. A walk that throws leaves no structure behind.
 - **Nothing derived from an intercepted property.** The title, the icon, the location and the alignment of each entry, the child order of each folder and whether a folder has pages in the sidebar, which follows from the locations, are computed again in every build. Those reads run under the recorder, which is what keeps their properties followed: a value kept from an earlier build would not be read, so the build would not follow it, and its next change would go unnoticed.
-- **Types are kept with it.** Whether a type is browsable or has a page component is part of the structure and is not followed. A plugin loaded or unloaded at run time changes it without a structure change, so it must drop the kept structure, not only schedule a build, see [Plugins](plugins.md) item 5.
+- **Types are kept with it.** Whether a type is browsable or has a page component is part of the structure and is not followed. A plugin loaded at run time brings its types with new subjects: each placeholder of a plugin type is replaced by a subject of that type, which is a structure change, so the next build walks. A plugin that only adds a page component for a type already in the graph shows with the next structure change. Unloading a plugin at run time, which is planned, must drop the kept structure, not only schedule a build, see [Plugins](plugins.md) item 5.
 - **Memory.** The structure holds the subjects of its nodes until the next walk, which follows every structure change, so a detached subject is released by the build that shows its removal.
 
 ## Timing
@@ -49,7 +49,7 @@ The title, the icon, the location and the alignment of an entry come from code o
 
 ## Not Followed
 
-- **Types.** Whether a type is browsable or has a page component is fixed after startup, because plugins load only before the application runs. Loading or unloading a plugin at run time would have to mark the tree stale and drop the kept structure, see [Kept Structure](#kept-structure) and [Plugins](plugins.md).
+- **Types.** Whether a type is browsable or has a page component is read only when the structure is walked. Plugin providers load plugins at run time, and the subjects of the new types arrive with a structure change, but a page component that a plugin adds for a type already in the graph shows with the next structure change. Unloading a plugin at run time would have to mark the tree stale and drop the kept structure, see [Kept Structure](#kept-structure) and [Plugins](plugins.md).
 - **State that is not intercepted.** A title or an icon computed from such state shows with the next build for another reason.
 - **Renders without component tracking.** The menu and the top bar update only where Blazor component tracking records their reads, which is in interactive renders. A prerendered page shows the tree of its request.
 

@@ -128,6 +128,37 @@ namespace HomeBlaze.Storage.Files
         public System.Threading.Tasks.Task<string> WriteAsync(string content, System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task<bool> WriteConfigurationAsync(Namotion.Interceptor.IInterceptorSubject subject, System.Threading.CancellationToken cancellationToken) { }
     }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class UnknownSubject : HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Storage.Abstractions.IStorageFile, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public const string TypeNotConfigurableReason = "Type is not configurable from a file.";
+        public const string TypeNotLoadedReason = "Type is not loaded.";
+        public UnknownSubject(HomeBlaze.Storage.Abstractions.IStorageContainer storage, string fullPath, string typeName, string reason) { }
+        [HomeBlaze.Abstractions.Attributes.State("Size", Position=3, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Byte)]
+        public long FileSize { get; set; }
+        public string FullPath { get; }
+        public string IconColor { get; }
+        public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Modified", Position=4)]
+        public System.DateTime LastModified { get; set; }
+        public string Name { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=2)]
+        public string Reason { get; }
+        public HomeBlaze.Storage.Abstractions.IStorageContainer Storage { get; }
+        public string? Title { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Type", Position=1)]
+        public string TypeName { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        public System.Threading.Tasks.Task OnFileChangedAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        public System.Threading.Tasks.Task<System.IO.Stream> ReadAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+        public System.Threading.Tasks.Task WriteAsync(System.IO.Stream content, System.Threading.CancellationToken cancellationToken) { }
+    }
 }
 namespace HomeBlaze.Storage
 {

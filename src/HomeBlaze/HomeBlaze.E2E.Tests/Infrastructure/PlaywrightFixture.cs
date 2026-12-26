@@ -1,12 +1,15 @@
 using System.Text;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.E2E.Tests.Models;
+using HomeBlaze.Plugins;
 using HomeBlaze.Services;
 using HomeBlaze.Storage;
 using HomeBlaze.Storage.Files;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.E2E.Tests.Infrastructure;
@@ -111,6 +114,24 @@ public class PlaywrightFixture : IAsyncLifetime
     }
 
     /// <summary>
+    /// Waits until the plugin provider in the subject tree has loaded every plugin it lists and all of them are running.
+    /// </summary>
+    public async Task WaitForPluginsLoadedAsync()
+    {
+        var root = await ServerServices.GetRequiredService<RootManager>().RootLoaded;
+        var registry = root.Context.GetService<ISubjectRegistry>();
+
+        // Plugins load in the background after startup and may first download dependencies from nuget.org.
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => registry.KnownSubjects.Keys.OfType<NuGetPluginProvider>().FirstOrDefault() is { } provider &&
+                provider.Plugins.Length > 0 &&
+                provider.LoadedPlugins.Count == provider.Plugins.Length &&
+                provider.LoadedPlugins.Values.All(plugin => plugin.Status == ServiceStatus.Running),
+            timeout: TimeSpan.FromMinutes(2),
+            message: "The plugins in the test data were not all loaded and running");
+    }
+
+    /// <summary>
     /// Puts a subject without an edit component under the root, for which the edit dialog and the page editor
     /// show the generated properties editor. The serializer does not know the test-only type, so it cannot be
     /// created through the create dialog, which stores it in a file.
@@ -155,10 +176,18 @@ public class PlaywrightFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Runs a pass of the storage now. Call it before a test sets the children of a folder or of the root itself.
+    /// Waits until startup has settled and runs a pass of the storage now. Call it before a test sets the children of a
+    /// folder or of the root itself.
     /// </summary>
     public async Task ReconcileStorageAsync()
     {
+        // Plugins load in the background after startup, and the pass for their types drops what a test put into the tree
+        // as well. Loaded plugins are not enough to wait for, because that pass can still be on its way to the worker then.
+        await AsyncTestHelpers.WaitUntilAsync(
+            ServerServices.GetRequiredService<IInterceptorSubjectContext>().IsStartupCompleted,
+            timeout: TimeSpan.FromMinutes(2),
+            message: "The startup of the server did not settle");
+
         // A pass of the storage that finds a change sets the children of a folder anew from its files, which drops what
         // a test put there. A pass now takes in what earlier tests left changed on disk, so that the pass they asked for,
         // which runs seconds later, finds nothing.

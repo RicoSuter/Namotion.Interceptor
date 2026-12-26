@@ -34,6 +34,7 @@ namespace HomeBlaze.Storage.Blazor.Files
         protected override System.Threading.Tasks.Task OnAfterRenderAsync(bool firstRender) { }
     }
     [HomeBlaze.Components.Abstractions.Attributes.SubjectComponent(HomeBlaze.Components.Abstractions.Attributes.SubjectComponentType.Edit, typeof(HomeBlaze.Storage.Files.JsonFile?))]
+    [HomeBlaze.Components.Abstractions.Attributes.SubjectComponent(HomeBlaze.Components.Abstractions.Attributes.SubjectComponentType.Edit, typeof(HomeBlaze.Storage.Files.UnknownSubject?))]
     public class JsonFileEditComponent : Microsoft.AspNetCore.Components.ComponentBase, HomeBlaze.Components.Abstractions.ISubjectComponent, HomeBlaze.Components.Abstractions.ISubjectEditComponent
     {
         public JsonFileEditComponent() { }

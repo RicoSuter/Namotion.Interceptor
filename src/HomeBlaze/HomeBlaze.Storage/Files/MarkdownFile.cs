@@ -90,6 +90,12 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     private IReadOnlyDictionary<int, IInterceptorSubject> _blockSubjects => _parseResult.BlockSubjects;
     private IReadOnlyDictionary<string, IInterceptorSubject> _namedSubjects => _parseResult.NamedSubjects;
 
+    /// <summary>
+    /// The full names of the types of blocks that the last parse showed as errors because the type is not loaded. The
+    /// storage parses the page again once one of them is loaded.
+    /// </summary>
+    internal IReadOnlySet<string> UnresolvedSubjectTypeNames => _parseResult.UnresolvedTypeNames;
+
     public IStorageContainer Storage { get; }
     public string FullPath { get; }
     public string Name { get; }

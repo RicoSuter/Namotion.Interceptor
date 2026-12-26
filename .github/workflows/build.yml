@@ -81,6 +81,8 @@ jobs:
               - 'src/HomeBlaze/MyCompany.SamplePlugin*/**'
               - 'src/HomeBlaze/HomeBlaze.Plugins/**'
               - 'src/HomeBlaze/HomeBlaze.Plugins.Tests/**'
+              - 'src/HomeBlaze/HomeBlaze.Services/**'
+              - 'src/HomeBlaze/HomeBlaze.Storage/**'
             opcua:
               - *shared
               - 'src/Namotion.Interceptor.OpcUa*/**'
@@ -313,6 +315,16 @@ jobs:
       - name: Run NuGet plugins integration tests
         run: |
           dotnet test src/HomeBlaze/Namotion.NuGet.Plugins.Tests `
+            --configuration Release `
+            --no-build `
+            --filter "Category=Integration" `
+            --results-directory ./TestResults `
+            --collect:"XPlat Code Coverage" `
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+
+      - name: Run HomeBlaze plugin provider integration tests
+        run: |
+          dotnet test src/HomeBlaze/HomeBlaze.Plugins.Tests `
             --configuration Release `
             --no-build `
             --filter "Category=Integration" `

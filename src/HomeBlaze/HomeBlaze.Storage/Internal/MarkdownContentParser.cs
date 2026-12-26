@@ -386,7 +386,12 @@ public sealed partial class MarkdownContentParser
         try
         {
             var children = await BuildChildrenAsync(segments, existingChildren, state, cancellationToken);
-            return new MarkdownParseResult(children, page, state.BlockSubjects, state.NamedSubjects) { TextBlocks = state.TextBlocks };
+            LogUnresolvedTypes(parent, state.UnresolvedTypeNames);
+            return new MarkdownParseResult(children, page, state.BlockSubjects, state.NamedSubjects)
+            {
+                TextBlocks = state.TextBlocks,
+                UnresolvedTypeNames = state.UnresolvedTypeNames ?? MarkdownParseResult.NoTypeNames
+            };
         }
         catch
         {
@@ -552,6 +557,8 @@ public sealed partial class MarkdownContentParser
         var type = FindType(head.Name);
         if (type is null)
         {
+            // The storage parses the page again once a plugin adds one of these types.
+            state.AddUnresolvedTypeName(head.Name);
             return (null, null, new BlockError(
                 block.Line, $"Unknown type '{head.Name}'. Use the full type name including the namespace."));
         }
@@ -624,7 +631,30 @@ public sealed partial class MarkdownContentParser
     }
 
     /// <summary>Gets the type that a widget block names with its full name, or null when there is none.</summary>
-    internal Type? FindType(string fullName) => _typeProvider.Types.FirstOrDefault(candidate => candidate.FullName == fullName);
+    internal Type? FindType(string fullName) => _typeProvider.TryGetType(fullName, out var type) ? type : null;
+
+    // A type that a plugin adds later is expected to be missing while plugins load, so it only warns once startup has
+    // completed; the storage warns then about the pages that still miss types. Logged once per type and page.
+    private void LogUnresolvedTypes(MarkdownFile parent, HashSet<string>? unresolvedTypeNames)
+    {
+        if (_logger is null || unresolvedTypeNames is null)
+        {
+            return;
+        }
+
+        // The page is not attached yet while its storage loads it, the storage is.
+        var isStartupCompleted = parent.Storage is not IInterceptorSubject storage || storage.Context.IsStartupCompleted();
+        foreach (var typeName in unresolvedTypeNames)
+        {
+            if (!parent.UnresolvedSubjectTypeNames.Contains(typeName))
+            {
+                _logger.Log(
+                    isStartupCompleted ? LogLevel.Warning : LogLevel.Information,
+                    "The blocks of the type {Type} on the page {Path} are shown as errors because the type is not loaded. They appear once the type is loaded.",
+                    typeName, parent.FullPath);
+            }
+        }
+    }
 
     /// <summary>Gets whether the path resolves to a subject from <paramref name="from"/> the way a page resolves it.</summary>
     internal bool ResolvesToSubject(string path, IInterceptorSubject from)
@@ -872,6 +902,11 @@ public sealed partial class MarkdownContentParser
         public void AddCreated(IInterceptorSubject subject) => _created.Add(subject);
 
         public void AddErrorBox() => ErrorBoxCount++;
+
+        /// <summary>The full names of the types of blocks that are not loaded, or null when there is none.</summary>
+        public HashSet<string>? UnresolvedTypeNames { get; private set; }
+
+        public void AddUnresolvedTypeName(string typeName) => (UnresolvedTypeNames ??= new HashSet<string>(StringComparer.Ordinal)).Add(typeName);
 
         /// <summary>The subjects that this parse applied configuration to.</summary>
         public IReadOnlyList<IInterceptorSubject> AppliedSubjects => _appliedSubjects ?? [];

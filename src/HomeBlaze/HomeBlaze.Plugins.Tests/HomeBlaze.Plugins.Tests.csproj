@@ -6,7 +6,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" />
         <PackageReference Include="PublicApiGenerator" />
         <PackageReference Include="Verify.Xunit" />
@@ -23,8 +22,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\HomeBlaze.Plugins\HomeBlaze.Plugins.csproj" />
-        <!-- Writes the plugin manager to Plugins.json in the application. -->
-        <ProjectReference Include="..\HomeBlaze.Services\HomeBlaze.Services.csproj" />
+        <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
         <!-- The sample plugins share these with the host. -->
         <ProjectReference Include="..\HomeBlaze.Components.Abstractions\HomeBlaze.Components.Abstractions.csproj" />
         <!-- Built for their packages in the Plugins folder, which the integration tests use as a feed. -->

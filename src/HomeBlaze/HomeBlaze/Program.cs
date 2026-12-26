@@ -63,16 +63,16 @@ builder.AddServiceDefaults();
 builder.Services.AddHomeBlazeHost();
 builder.Services.AddHomeBlazeStorage();
 
-// Seeding must run before AddHomeBlazePlugins, which reads the plugin configuration during registration.
+// Plugin providers in the subject tree add the static files of their plugins, which the page head and the plugin endpoint read.
+builder.Services.AddSingleton<PluginStaticAssets>();
+
+// Seeding runs before anything reads the data directory.
 var rootConfigurationPath = HomeBlazePaths.GetRootConfigurationPath(builder.Configuration);
 var seedDirectory = builder.Configuration[HomeBlazePaths.SeedDirectoryKey];
 var seededFileCount = DataDirectorySeeder.SeedIfMissing(rootConfigurationPath, seedDirectory);
 
 builder.Services.AddHomeBlazeDataProtection(builder.Configuration);
 
-var pluginConfigPath = HomeBlazePaths.GetPluginConfigurationPath(builder.Configuration);
-
-builder.Services.AddHomeBlazePlugins(pluginConfigPath);
 builder.Services.AddHotKeys2();
 builder.Services.AddScoped<HomeBlaze.Components.Pages.PageEditModeChoice>();
 
@@ -191,21 +191,7 @@ typeProvider
     .AddAssembly(typeof(HomeBlaze.AI.Blazor.AgentPage).Assembly);                               // HomeBlaze.AI.Blazor
 
 // Register HomeBlaze.Plugins subject types
-typeProvider.AddAssembly(typeof(PluginManager).Assembly);
-
-// Load runtime plugins
-var pluginLoader = app.Services.GetRequiredService<PluginLoader>();
-var pluginResult = await pluginLoader.LoadPluginsAsync(CancellationToken.None);
-if (pluginResult != null)
-{
-    foreach (var plugin in pluginResult.LoadedPlugins)
-    {
-        foreach (var assembly in plugin.Assemblies)
-        {
-            typeProvider.AddAssembly(assembly);
-        }
-    }
-}
+typeProvider.AddAssembly(typeof(NuGetPluginProvider).Assembly);
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

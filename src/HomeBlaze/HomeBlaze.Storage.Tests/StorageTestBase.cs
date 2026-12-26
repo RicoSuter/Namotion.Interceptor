@@ -44,6 +44,9 @@ public abstract class StorageTestBase : IAsyncLifetime
     /// <summary>The context of the storage connected last.</summary>
     protected IInterceptorSubjectContext? Context { get; private set; }
 
+    /// <summary>The type provider of the storage created last.</summary>
+    protected TypeProvider? TypeProvider { get; private set; }
+
     /// <summary>The file of a secret store for the storage created next, or null for a storage without one.</summary>
     protected string? SecretsPath { get; set; }
 
@@ -59,16 +62,28 @@ public abstract class StorageTestBase : IAsyncLifetime
     /// <summary>
     /// The storage of <see cref="ConnectAsync"/> before it connects, for tests that start it another way.
     /// </summary>
+    /// <param name="enableFileWatching">Whether the storage watches its directory.</param>
+    /// <param name="configure">Configures the storage before it is returned.</param>
+    /// <param name="logger">The logger of the storage.</param>
+    /// <param name="withSampleTypes">Whether the types of the samples and of the tests are loaded, or only those of the storage.</param>
+    /// <param name="configureServices">Adds services, such as loggers, before the service provider is built.</param>
     protected FluentStorageContainer CreateStorage(
         bool enableFileWatching = false,
         Action<FluentStorageContainer>? configure = null,
-        ILogger<FluentStorageContainer>? logger = null)
+        ILogger<FluentStorageContainer>? logger = null,
+        bool withSampleTypes = true,
+        Action<IServiceCollection>? configureServices = null)
     {
         var typeProvider = new TypeProvider();
         typeProvider.AddAssembly(typeof(FluentStorageContainer).Assembly);
-        typeProvider.AddAssembly(typeof(Samples.Motor).Assembly);
-        typeProvider.AddAssembly(typeof(GatedFile).Assembly);
+        if (withSampleTypes)
+        {
+            typeProvider.AddAssembly(typeof(Samples.Motor).Assembly);
+            typeProvider.AddAssembly(typeof(GatedFile).Assembly);
+        }
+
         var typeRegistry = new SubjectTypeRegistry(typeProvider);
+        TypeProvider = typeProvider;
 
         // The application's context, so that the Children setters run change tracking, registry and lifecycle code.
         var services = new ServiceCollection();
@@ -87,6 +102,7 @@ public abstract class StorageTestBase : IAsyncLifetime
         services.AddSingleton<RootManager>();
         services.AddSingleton(sp => new SubjectPathResolver(context, () => sp.GetRequiredService<RootManager>().Root));
         services.AddSingleton<MarkdownContentParser>();
+        configureServices?.Invoke(services);
         var serviceProvider = services.BuildServiceProvider();
         _serviceProvider = serviceProvider;
         Context = context;

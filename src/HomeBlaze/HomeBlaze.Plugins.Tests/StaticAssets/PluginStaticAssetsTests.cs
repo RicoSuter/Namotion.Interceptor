@@ -119,6 +119,60 @@ public class PluginStaticAssetsTests : IDisposable
         Assert.Empty(registry.StyleSheets);
     }
 
+    [Fact]
+    public void WhenAPackageIsAddedAndRemoved_ThenChangedIsRaisedAfterEachWithTheNewStyleSheets()
+    {
+        // Arrange
+        var registry = CreateRegistry();
+        var packageDirectory = CreatePackage("P", true, "P.bundle.scp.css");
+        var observedStyleSheets = new List<string[]>();
+        registry.Changed += () => observedStyleSheets.Add(registry.StyleSheets.ToArray());
+
+        // Act
+        var handle = registry.Add("P", packageDirectory);
+        handle.Dispose();
+        handle.Dispose();
+
+        // Assert
+        Assert.Equal(2, observedStyleSheets.Count);
+        Assert.Equal(["_content/P/P.bundle.scp.css"], observedStyleSheets[0]);
+        Assert.Empty(observedStyleSheets[1]);
+    }
+
+    [Fact]
+    public void WhenAChangedHandlerThrows_ThenTheRegistrationAndItsRemovalStillComplete()
+    {
+        // Arrange
+        var registry = CreateRegistry();
+        var packageDirectory = CreatePackage("P", true, "P.bundle.scp.css");
+        registry.Changed += () => throw new InvalidOperationException("handler failure");
+
+        // Act
+        var handle = registry.Add("P", packageDirectory);
+        var foundWhileRegistered = registry.TryGetDirectory("P", out _);
+        handle.Dispose();
+
+        // Assert
+        Assert.True(foundWhileRegistered);
+        Assert.False(registry.TryGetDirectory("P", out _));
+        Assert.Empty(registry.StyleSheets);
+    }
+
+    [Fact]
+    public void WhenAPackageWithoutStaticFilesIsAdded_ThenChangedIsNotRaised()
+    {
+        // Arrange
+        var registry = CreateRegistry();
+        var raisedCount = 0;
+        registry.Changed += () => raisedCount++;
+
+        // Act
+        using var handle = registry.Add("P", CreatePackage("P", false));
+
+        // Assert
+        Assert.Equal(0, raisedCount);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root))

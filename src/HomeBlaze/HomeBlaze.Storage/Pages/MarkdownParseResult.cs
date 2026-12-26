@@ -27,4 +27,10 @@ public sealed record MarkdownParseResult(
 
     /// <summary>The text block that each HTML segment of the parse starts, by the segment.</summary>
     internal IReadOnlyDictionary<HtmlSegment, MarkdownTextBlock> TextBlocks { get; init; } = NoTextBlocks;
+
+    /// <summary>A result whose blocks all have a loaded type.</summary>
+    internal static readonly IReadOnlySet<string> NoTypeNames = FrozenSet<string>.Empty;
+
+    /// <summary>The full names of the types of blocks that the parse showed as errors because the type is not loaded.</summary>
+    internal IReadOnlySet<string> UnresolvedTypeNames { get; init; } = NoTypeNames;
 }

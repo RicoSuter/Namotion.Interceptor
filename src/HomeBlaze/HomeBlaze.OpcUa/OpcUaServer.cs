@@ -5,6 +5,7 @@ using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Hosting;
 using Namotion.Interceptor.OpcUa;
@@ -24,17 +25,32 @@ namespace HomeBlaze.OpcUa;
 [InterceptorSubject]
 public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvider, IIconProvider, IServerSubject
 {
+    private const string WaitingForStartupMessage = "Waiting for startup to complete";
+
     private readonly RootManager _rootManager;
     private readonly SubjectPathResolver _pathResolver;
     private readonly ILogger<OpcUaServer> _logger;
 
-    // Taken by UpdateDiagnostics and by the reset in StopServerAsync, so a stopped server is never given diagnostics again.
+    // Serializes creating and removing _serverService. Never held while waiting for startup: a stop must be
+    // able to run meanwhile, also from a storage applying configuration under its own lock.
+    private readonly SemaphoreSlim _serverLock = new(1, 1);
+
+    // Canceled and replaced by every stop, which ends the starts still waiting for startup. A replaced source
+    // is never disposed: a start may still be linking to it.
+    private CancellationTokenSource _startWaitCancellation = new();
+
+    // Taken by UpdateDiagnostics and by the reset in DetachServerAsync, so a stopped server is never given diagnostics again.
     private readonly Lock _diagnosticsLock = new();
 
     // Wakes the loop of ExecuteAsync. Never disposed, because a connector may still signal it during the disposal.
     private readonly SemaphoreSlim _diagnosticsUpdateRequested = new(0, 1);
 
     private IOpcUaSubjectServer? _serverService;
+
+    /// <summary>
+    /// How long a start waits for startup to complete before it builds the address space anyway.
+    /// </summary>
+    internal TimeSpan StartupWaitTimeout { get; set; } = TimeSpan.FromMinutes(5);
 
     /// <summary>
     /// Gets how often the diagnostics without a change signal are read, such as the throughput rates. Only tests replace it.
@@ -228,7 +244,22 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
     public async Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
         await StopServerAsync(cancellationToken);
-        await StartServerAsync(cancellationToken);
+        if (!IsEnabled)
+        {
+            return;
+        }
+
+        if (((IInterceptorSubject)this).Context.IsStartupCompleted())
+        {
+            await StartServerAsync(cancellationToken);
+        }
+        else
+        {
+            // Storages apply configuration under their lock, which a pending placeholder upgrade needs before
+            // startup can complete, so waiting for startup here could deadlock. The stop above also ended the
+            // start ExecuteAsync was waiting with, so this one takes its place.
+            _ = StartServerAsync(CancellationToken.None);
+        }
     }
 
     private void RequestDiagnosticsUpdate()
@@ -274,73 +305,40 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
     {
         try
         {
-            Status = ServiceStatus.Starting;
-            StatusMessage = null;
-
-            if (string.IsNullOrEmpty(Path))
+            if (!await WaitForStartupAsync(cancellationToken))
             {
-                Status = ServiceStatus.Error;
-                StatusMessage = "Path is not configured";
                 return;
             }
 
+            await _serverLock.WaitAsync(cancellationToken);
             try
             {
-                // WaitAsync does not observe the token when the task is already complete, so the
-                // caller's cancellation has to be checked in its own right.
-                cancellationToken.ThrowIfCancellationRequested();
-                await _rootManager.RootLoaded.WaitAsync(cancellationToken);
+                if (_serverService is not null)
+                {
+                    // A concurrent start won; it may have run while this one reported waiting.
+                    Status = ServiceStatus.Running;
+                    StatusMessage = null;
+                    return;
+                }
+
+                if (!IsEnabled)
+                {
+                    Status = ServiceStatus.Stopped;
+                    StatusMessage = null;
+                    return;
+                }
+
+                await CreateServerAsync(cancellationToken);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || _rootManager.RootLoaded.IsCanceled)
+            finally
             {
-                Status = ServiceStatus.Stopped;
-                return;
+                _serverLock.Release();
             }
-
-            // Resolve the target subject from path
-            var targetSubject = _pathResolver.ResolveSubject(Path, PathStyle.Canonical);
-            if (targetSubject == null)
-            {
-                Status = ServiceStatus.Error;
-                StatusMessage = $"Could not resolve subject at path: {Path}";
-                return;
-            }
-
-            // Build configuration with defaults
-            var defaults = new OpcUaServerConfiguration
-            {
-                ValueConverter = new OpcUaValueConverter()
-            };
-
-            var configuration = new OpcUaServerConfiguration
-            {
-                ValueConverter = new OpcUaValueConverter(),
-                Mapper = new OpcUaCompositeMapper(
-                    new OpcUaPathProviderMapper(new StateAttributeOpcUaPathProvider()),
-                    new OpcUaAttributeMapper()),
-                ApplicationName = ApplicationName ?? defaults.ApplicationName,
-                NamespaceUri = NamespaceUri ?? defaults.NamespaceUri,
-                RootName = RootName,
-                BaseAddress = BaseAddress ?? defaults.BaseAddress,
-                CleanCertificateStore = CleanCertificateStore ?? defaults.CleanCertificateStore,
-                BufferTime = BufferTimeMs.HasValue ? TimeSpan.FromMilliseconds(BufferTimeMs.Value) : defaults.BufferTime,
-            };
-
-            // Separate from the client store, so trusting a certificate for one does not trust it for the other.
-            if (OpcUaCertificateStoreLocation.Resolve(this, "Server") is { } certificateStorePath)
-            {
-                configuration.CertificateStoreBasePath = certificateStorePath;
-            }
-
-            _serverService = targetSubject.CreateOpcUaServer(configuration, _logger);
-            _serverService.Diagnostics.Changed += RequestDiagnosticsUpdate;
-            await this.AttachHostedServiceAsync(_serverService, cancellationToken);
-
-            Status = ServiceStatus.Running;
-
-            // The status message follows the diagnostics only while the status is Running, so a signal raised before was ignored.
-            RequestDiagnosticsUpdate();
-            _logger.LogInformation("OPC UA server started for path: {Path}", Path);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            Status = ServiceStatus.Stopped;
+            StatusMessage = null;
         }
         catch (Exception ex)
         {
@@ -350,7 +348,161 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
         }
     }
 
+    /// <summary>
+    /// Waits until the root is loaded and startup completed, or the timeout passed. Returns false when a stop or
+    /// <paramref name="cancellationToken"/> ended the wait.
+    /// </summary>
+    private async Task<bool> WaitForStartupAsync(CancellationToken cancellationToken)
+    {
+        using var waitCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken, Volatile.Read(ref _startWaitCancellation).Token);
+
+        if (_serverService is null)
+        {
+            Status = ServiceStatus.Starting;
+            StatusMessage = WaitingForStartupMessage;
+        }
+
+        try
+        {
+            // WaitAsync does not observe the token when the task is already complete, so the
+            // cancellation has to be checked in its own right.
+            waitCancellation.Token.ThrowIfCancellationRequested();
+            await _rootManager.RootLoaded.WaitAsync(waitCancellation.Token);
+
+            // The address space is built once and does not follow subjects attached later, so wait until
+            // plugin providers loaded their types and storages replaced their placeholders.
+            try
+            {
+                await ((IInterceptorSubject)this).Context
+                    .WaitForStartupAsync(waitCancellation.Token)
+                    .WaitAsync(StartupWaitTimeout, waitCancellation.Token);
+            }
+            catch (TimeoutException)
+            {
+                _logger.LogWarning(
+                    "Startup did not complete within {Timeout}, so the OPC UA server for {Path} starts anyway. " +
+                    "Subjects of plugins that are still loading may be missing; stop and start the server to rebuild its address space.",
+                    StartupWaitTimeout, Path);
+            }
+
+            return true;
+        }
+        catch (OperationCanceledException) when (waitCancellation.IsCancellationRequested || _rootManager.RootLoaded.IsCanceled)
+        {
+            await _serverLock.WaitAsync(CancellationToken.None);
+            try
+            {
+                if (_serverService is null)
+                {
+                    Status = ServiceStatus.Stopped;
+                    StatusMessage = null;
+                }
+            }
+            finally
+            {
+                _serverLock.Release();
+            }
+
+            return false;
+        }
+    }
+
+    // Callers hold _serverLock.
+    private async Task CreateServerAsync(CancellationToken cancellationToken)
+    {
+        Status = ServiceStatus.Starting;
+        StatusMessage = null;
+
+        if (string.IsNullOrEmpty(Path))
+        {
+            Status = ServiceStatus.Error;
+            StatusMessage = "Path is not configured";
+            return;
+        }
+
+        // Resolve the target subject from path
+        var targetSubject = _pathResolver.ResolveSubject(Path, PathStyle.Canonical);
+        if (targetSubject == null)
+        {
+            Status = ServiceStatus.Error;
+            StatusMessage = $"Could not resolve subject at path: {Path}";
+            return;
+        }
+
+        // Build configuration with defaults
+        var defaults = new OpcUaServerConfiguration
+        {
+            ValueConverter = new OpcUaValueConverter()
+        };
+
+        var configuration = new OpcUaServerConfiguration
+        {
+            ValueConverter = new OpcUaValueConverter(),
+            Mapper = new OpcUaCompositeMapper(
+                new OpcUaPathProviderMapper(new StateAttributeOpcUaPathProvider()),
+                new OpcUaAttributeMapper()),
+            ApplicationName = ApplicationName ?? defaults.ApplicationName,
+            NamespaceUri = NamespaceUri ?? defaults.NamespaceUri,
+            RootName = RootName,
+            BaseAddress = BaseAddress ?? defaults.BaseAddress,
+            CleanCertificateStore = CleanCertificateStore ?? defaults.CleanCertificateStore,
+            BufferTime = BufferTimeMs.HasValue ? TimeSpan.FromMilliseconds(BufferTimeMs.Value) : defaults.BufferTime,
+        };
+
+        // Separate from the client store, so trusting a certificate for one does not trust it for the other.
+        if (OpcUaCertificateStoreLocation.Resolve(this, "Server") is { } certificateStorePath)
+        {
+            configuration.CertificateStoreBasePath = certificateStorePath;
+        }
+
+        var serverService = targetSubject.CreateOpcUaServer(configuration, _logger);
+        try
+        {
+            await this.AttachHostedServiceAsync(serverService, cancellationToken);
+        }
+        catch
+        {
+            // A failed or canceled start can leave the service registered with the host, possibly still starting.
+            try
+            {
+                await this.DetachHostedServiceAsync(serverService, CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                _logger.LogWarning(exception, "Failed to detach the OPC UA server that did not start");
+            }
+
+            throw;
+        }
+
+        serverService.Diagnostics.Changed += RequestDiagnosticsUpdate;
+        _serverService = serverService;
+
+        Status = ServiceStatus.Running;
+
+        // The status message follows the diagnostics only while the status is Running, so a signal raised before was ignored.
+        RequestDiagnosticsUpdate();
+        _logger.LogInformation("OPC UA server started for path: {Path}", Path);
+    }
+
     private async Task StopServerAsync(CancellationToken cancellationToken)
+    {
+        await Interlocked.Exchange(ref _startWaitCancellation, new CancellationTokenSource()).CancelAsync();
+
+        await _serverLock.WaitAsync(cancellationToken);
+        try
+        {
+            await DetachServerAsync(cancellationToken);
+        }
+        finally
+        {
+            _serverLock.Release();
+        }
+    }
+
+    // Callers hold _serverLock.
+    private async Task DetachServerAsync(CancellationToken cancellationToken)
     {
         if (_serverService is { } serverService)
         {

@@ -65,7 +65,9 @@ Data/
 ├── AutomationState/     current state and last runs of automations, one checkpoint file each
 ├── DataProtection-Keys/ ASP.NET Core keys that keep antiforgery tokens valid across restarts
 ├── History/Sqlite/      SQLite history
-└── OpcUa/               OPC UA certificates
+├── OpcUa/               OPC UA certificates
+└── Plugins/             local plugin feed, your own plugin packages
+    └── Cache/           downloaded plugin packages
 ```
 
 When running from source, the data folder is `src/HomeBlaze/HomeBlaze/Data`. The container image uses `/data`; see [Installation](installation.md#data-folder).
@@ -81,6 +83,8 @@ The file is plaintext, created with permissions that let only the user HomeBlaze
 `AutomationState/` holds one checkpoint file per automation with its current state and last runs, described in [Automations: The checkpoint](automation.md#the-checkpoint).
 
 `OpcUa/` holds the certificate stores of the OPC UA client and server subjects, `OpcUa/Client/Pki` and `OpcUa/Server/Pki`, described in [OPC UA](opc-ua.md#certificates).
+
+`Plugins/Cache` only holds packages that HomeBlaze downloads again when they are missing, so it can be excluded from backups as long as the configured feeds still serve those package versions. Plugins are configured in plugin provider files such as `Files/Plugins.json`, which can live anywhere in the subject tree. Relative feed folders and a relative cache directory in these files resolve against the data folder. See [Plugin System Design](../architecture/design/plugins.md#configuration) for the fields, and [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin) for a local feed folder below the data folder.
 
 ---
 
@@ -168,28 +172,6 @@ Keys written before the certificate was set stay unencrypted and in use, and key
 
 ---
 
-## PluginConfigurationPath
-
-Path to the runtime plugin manifest (`Plugins.json`). A relative path resolves against the data folder.
-
-| Setting | Default |
-|---------|---------|
-| `PluginConfigurationPath` | `Files/Plugins.json` |
-
-Override example:
-
-```json
-{
-  "PluginConfigurationPath": "/etc/homeblaze/plugins.json"
-}
-```
-
-Relative feed URLs and the cache directory inside `Plugins.json` resolve against the application directory, not the data folder. In a container, use absolute paths below `/data`, as in the example in [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin).
-
-For plugin loading details (build-time vs. runtime, dependency resolution), see [Plugin System Design](../architecture/design/plugins.md).
-
----
-
 ## McpServer
 
 Controls the built-in Model Context Protocol server that exposes the knowledge graph to AI agents.
@@ -259,7 +241,6 @@ Any setting can be overridden by an environment variable using the ASP.NET Core 
 |---------|---------------------|
 | `HomeBlaze:RootConfigFile` | `HomeBlaze__RootConfigFile` |
 | `HomeBlaze:SeedDirectory` | `HomeBlaze__SeedDirectory` |
-| `PluginConfigurationPath` | `PluginConfigurationPath` |
 | `McpServer:Enabled` | `McpServer__Enabled` |
 | `McpServer:ReadOnly` | `McpServer__ReadOnly` |
 | `ConnectionStrings:seq` | `ConnectionStrings__seq` |

@@ -9,7 +9,7 @@ public class HomeBlazePathsTests
     public void WhenRootConfigFileIsNotSet_ThenDefaultsToDataRootJsonInWorkingDirectory()
     {
         // Arrange
-        var configuration = CreateConfiguration(rootConfigFile: null, pluginConfigurationPath: null);
+        var configuration = CreateConfiguration(rootConfigFile: null);
 
         // Act
         var path = HomeBlazePaths.GetRootConfigurationPath(configuration);
@@ -32,7 +32,7 @@ public class HomeBlazePathsTests
     public void WhenRootConfigFileIsEmpty_ThenDefaultsToDataRootJsonInWorkingDirectory()
     {
         // Arrange
-        var configuration = CreateConfiguration(rootConfigFile: "   ", pluginConfigurationPath: null);
+        var configuration = CreateConfiguration(rootConfigFile: "   ");
 
         // Act
         var path = HomeBlazePaths.GetRootConfigurationPath(configuration);
@@ -46,7 +46,7 @@ public class HomeBlazePathsTests
     {
         // Arrange
         var rootFile = Path.Combine(Path.GetTempPath(), "homeblaze-instance", "Root.json");
-        var configuration = CreateConfiguration(rootFile, pluginConfigurationPath: null);
+        var configuration = CreateConfiguration(rootFile);
 
         // Act
         var path = HomeBlazePaths.GetRootConfigurationPath(configuration);
@@ -56,67 +56,11 @@ public class HomeBlazePathsTests
     }
 
     [Fact]
-    public void WhenPluginConfigurationPathIsNotSet_ThenDefaultsToFilesPluginsJsonInDataDirectory()
-    {
-        // Arrange
-        var dataDirectory = Path.Combine(Path.GetTempPath(), "homeblaze-instance");
-        var configuration = CreateConfiguration(Path.Combine(dataDirectory, "Root.json"), pluginConfigurationPath: null);
-
-        // Act
-        var path = HomeBlazePaths.GetPluginConfigurationPath(configuration);
-
-        // Assert
-        Assert.Equal(Path.Combine(dataDirectory, "Files", "Plugins.json"), path);
-    }
-
-    [Fact]
-    public void WhenPluginConfigurationPathIsEmpty_ThenDefaultsToFilesPluginsJsonInDataDirectory()
-    {
-        // Arrange
-        var dataDirectory = Path.Combine(Path.GetTempPath(), "homeblaze-instance");
-        var configuration = CreateConfiguration(Path.Combine(dataDirectory, "Root.json"), pluginConfigurationPath: "   ");
-
-        // Act
-        var path = HomeBlazePaths.GetPluginConfigurationPath(configuration);
-
-        // Assert
-        Assert.Equal(Path.Combine(dataDirectory, "Files", "Plugins.json"), path);
-    }
-
-    [Fact]
-    public void WhenPluginConfigurationPathIsRelative_ThenResolvesAgainstDataDirectory()
-    {
-        // Arrange
-        var dataDirectory = Path.Combine(Path.GetTempPath(), "homeblaze-instance");
-        var configuration = CreateConfiguration(Path.Combine(dataDirectory, "Root.json"), "Other/Plugins.json");
-
-        // Act
-        var path = HomeBlazePaths.GetPluginConfigurationPath(configuration);
-
-        // Assert
-        Assert.Equal(Path.Combine(dataDirectory, "Other", "Plugins.json"), path);
-    }
-
-    [Fact]
-    public void WhenPluginConfigurationPathIsAbsolute_ThenItIsUsedAsIs()
-    {
-        // Arrange
-        var pluginFile = Path.Combine(Path.GetTempPath(), "elsewhere", "Plugins.json");
-        var configuration = CreateConfiguration(rootConfigFile: null, pluginFile);
-
-        // Act
-        var path = HomeBlazePaths.GetPluginConfigurationPath(configuration);
-
-        // Assert
-        Assert.Equal(pluginFile, path);
-    }
-
-    [Fact]
     public void WhenRootConfigFileIsSet_ThenDataProtectionKeysAreNextToIt()
     {
         // Arrange
         var dataDirectory = Path.Combine(Path.GetTempPath(), "homeblaze-instance");
-        var configuration = CreateConfiguration(Path.Combine(dataDirectory, "Root.json"), pluginConfigurationPath: null);
+        var configuration = CreateConfiguration(Path.Combine(dataDirectory, "Root.json"));
 
         // Act
         var path = HomeBlazePaths.GetDataProtectionKeysPath(configuration);
@@ -129,7 +73,7 @@ public class HomeBlazePathsTests
     public void WhenRootConfigFileIsNotSet_ThenDataProtectionKeysAreInDataDirectoryOfWorkingDirectory()
     {
         // Arrange
-        var configuration = CreateConfiguration(rootConfigFile: null, pluginConfigurationPath: null);
+        var configuration = CreateConfiguration(rootConfigFile: null);
 
         // Act
         var path = HomeBlazePaths.GetDataProtectionKeysPath(configuration);
@@ -144,7 +88,7 @@ public class HomeBlazePathsTests
     public void WhenDataProtectionCertificatePathIsNotSet_ThenReturnsNull(string? certificatePath)
     {
         // Arrange
-        var configuration = CreateConfiguration(rootConfigFile: null, pluginConfigurationPath: null, certificatePath);
+        var configuration = CreateConfiguration(rootConfigFile: null, certificatePath);
 
         // Act
         var path = HomeBlazePaths.GetDataProtectionCertificatePath(configuration);
@@ -158,7 +102,7 @@ public class HomeBlazePathsTests
     {
         // Arrange
         var certificateFile = Path.Combine(Path.GetTempPath(), "secrets", "data-protection.pfx");
-        var configuration = CreateConfiguration(rootConfigFile: null, pluginConfigurationPath: null, certificateFile);
+        var configuration = CreateConfiguration(rootConfigFile: null, certificateFile);
 
         // Act
         var path = HomeBlazePaths.GetDataProtectionCertificatePath(configuration);
@@ -172,7 +116,7 @@ public class HomeBlazePathsTests
     {
         // Arrange
         var dataDirectory = Path.Combine(Path.GetTempPath(), "homeblaze-instance");
-        var configuration = CreateConfiguration(Path.Combine(dataDirectory, "Root.json"), pluginConfigurationPath: null, "secrets/data-protection.pfx");
+        var configuration = CreateConfiguration(Path.Combine(dataDirectory, "Root.json"), "secrets/data-protection.pfx");
 
         // Act
         var path = HomeBlazePaths.GetDataProtectionCertificatePath(configuration);
@@ -181,12 +125,11 @@ public class HomeBlazePathsTests
         Assert.Equal(Path.GetFullPath(Path.Combine("secrets", "data-protection.pfx")), path);
     }
 
-    private static IConfiguration CreateConfiguration(string? rootConfigFile, string? pluginConfigurationPath, string? dataProtectionCertificatePath = null)
+    private static IConfiguration CreateConfiguration(string? rootConfigFile, string? dataProtectionCertificatePath = null)
     {
         var configuration = new Mock<IConfiguration>();
         configuration.Setup(instance => instance[HomeBlazePaths.DataProtectionCertificatePathKey]).Returns(dataProtectionCertificatePath);
         configuration.Setup(instance => instance[HomeBlazePaths.RootConfigurationFileKey]).Returns(rootConfigFile);
-        configuration.Setup(instance => instance[HomeBlazePaths.PluginConfigurationPathKey]).Returns(pluginConfigurationPath);
         return configuration.Object;
     }
 }

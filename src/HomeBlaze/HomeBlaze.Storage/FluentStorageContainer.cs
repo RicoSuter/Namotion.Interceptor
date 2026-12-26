@@ -56,6 +56,7 @@ public partial class FluentStorageContainer :
     private readonly IServiceProvider _serviceProvider;
     private readonly ConfigurableSubjectSerializer _serializer;
     private readonly ILogger<FluentStorageContainer>? _logger;
+    private readonly TypeProvider? _typeProvider;
 
     private readonly SemaphoreSlim _connectGate = new(1, 1);
 
@@ -175,6 +176,7 @@ public partial class FluentStorageContainer :
         _serviceProvider = serviceProvider;
         _serializer = serializer;
         _logger = logger;
+        _typeProvider = serviceProvider.GetService<TypeProvider>();
         MetadataStore = new StorageMetadataStore(this, logger);
 
         StorageType = "disk";
@@ -189,21 +191,149 @@ public partial class FluentStorageContainer :
     /// <summary>
     /// Connects to the storage and follows it from then on.
     /// </summary>
-    public override Task StartAsync(CancellationToken cancellationToken)
+    public override async Task StartAsync(CancellationToken cancellationToken)
     {
         lock (_connectionLock)
         {
             _isStopped = false;
         }
 
-        return base.StartAsync(cancellationToken);
+        // Taken before base.StartAsync while the hosted service start still defers startup, so startup cannot
+        // complete in between. Held until the first pass has loaded the files.
+        var startupDeferral = ((IInterceptorSubject)this).Context.DeferStartupCompletion();
+        try
+        {
+            await base.StartAsync(cancellationToken);
+        }
+        catch
+        {
+            startupDeferral.Dispose();
+            throw;
+        }
+
+        // Bound to the ExecuteAsync of this start, so that one of an earlier start that ends late cannot release it.
+        StartupGate.ReleaseWhenCompleted(startupDeferral, ExecuteTask, _logger);
     }
 
-    protected override Task ExecuteAsync(CancellationToken stoppingToken)
-        => ConnectAsync(stoppingToken);
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        await ConnectAsync(stoppingToken);
+
+        var context = ((IInterceptorSubject)this).Context;
+        if (!context.IsStartupCompleted())
+        {
+            // Not awaited: startup waits for this ExecuteAsync to finish.
+            _ = WarnAboutUnresolvedBlockTypesAfterStartupAsync(context, stoppingToken);
+        }
+    }
 
     /// <summary>
-    /// Stops following the storage: neither a file event nor the periodic timer starts a pass any more, so
+    /// Warns about the pages with blocks whose type is still not loaded once startup has completed. Until then the
+    /// parser logs them as information only, because plugins may still add the types.
+    /// </summary>
+    private async Task WarnAboutUnresolvedBlockTypesAfterStartupAsync(IInterceptorSubjectContext context, CancellationToken stoppingToken)
+    {
+        try
+        {
+            await context.WaitForStartupAsync(stoppingToken);
+            if (_connection is not { IsEnded: false } connection)
+            {
+                return;
+            }
+
+            await connection.Worker.RunAsync(_ =>
+            {
+                foreach (var entry in connection.Index.Entries)
+                {
+                    if (entry.Subject is MarkdownFile { UnresolvedSubjectTypeNames.Count: > 0 } page)
+                    {
+                        _logger?.LogWarning(
+                            "Blocks on the page {Path} are shown as errors because their types {Types} are still not loaded after startup completed.",
+                            entry.Path, string.Join(", ", page.UnresolvedSubjectTypeNames));
+                    }
+                }
+
+                return Task.CompletedTask;
+            }, connection.Token);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Stopped before startup completed: nothing to report.
+        }
+        catch (Exception exception)
+        {
+            // Also a failed startup, which the root manager reports itself.
+            _logger?.LogDebug(exception, "Skipped reporting the pages with blocks of types that are not loaded.");
+        }
+    }
+
+    private void SubscribeToTypeChanges()
+    {
+        if (_typeProvider is not null)
+        {
+            // Removed first, so that a start after a stop does not subscribe twice.
+            _typeProvider.TypesChanged -= OnTypesChanged;
+            _typeProvider.TypesChanged += OnTypesChanged;
+        }
+    }
+
+    private void UnsubscribeFromTypeChanges()
+    {
+        if (_typeProvider is not null)
+        {
+            _typeProvider.TypesChanged -= OnTypesChanged;
+        }
+    }
+
+    private void OnTypesChanged(object? sender, EventArgs e)
+    {
+        // Without a connection, the first pass of the next one creates the subjects with the added types.
+        if (_connection is not { IsEnded: false } connection)
+        {
+            return;
+        }
+
+        // Taken here, synchronously, while the provider that added the types still defers startup, so that startup
+        // completes only once the subjects of the added types have replaced their placeholders.
+        var startupDeferral = ((IInterceptorSubject)this).Context.DeferStartupCompletion();
+
+        // Raised on the thread that added the types, which can run an item of this worker, such as the
+        // ApplyConfigurationAsync of a plugin provider: queued from there, the pass would be refused.
+        Task upgrade;
+        using (ExecutionContext.SuppressFlow())
+        {
+            upgrade = Task.Run(() => UpgradeAsync(connection));
+        }
+
+        StartupGate.ReleaseWhenCompleted(startupDeferral, upgrade, _logger);
+    }
+
+    /// <summary>
+    /// Replaces the placeholders whose type can be created now and parses again the pages with blocks of added types,
+    /// see <see cref="StorageReconciler.UpgradeAsync"/>.
+    /// </summary>
+    internal async Task UpgradeAsync(StorageConnection connection)
+    {
+        try
+        {
+            await connection.Worker.RunAsync(
+                token => connection.Reconciler.UpgradeAsync(IsTypeLoaded, token),
+                connection.Token);
+        }
+        catch (Exception exception) when (connection.IsEnded)
+        {
+            _logger?.LogDebug(exception, "A pass for added types ended with its connection");
+        }
+        catch (Exception exception)
+        {
+            _logger?.LogError(exception, "Failed to load the files of added types, a change of a file loads it again");
+        }
+    }
+
+    private bool IsTypeLoaded(string typeName) => _typeProvider is null || _typeProvider.TryGetType(typeName, out _);
+
+    /// <summary>
+    /// Stops following the storage: neither a file event, the periodic timer nor added types start a pass any more, so
     /// the subject tree stays as it is. The connection stays open, so subjects can still be read and saved.
     /// <see cref="StartAsync"/> connects again and follows the storage as before.
     /// </summary>
@@ -214,6 +344,8 @@ public partial class FluentStorageContainer :
     /// </remarks>
     public override Task StopAsync(CancellationToken cancellationToken)
     {
+        UnsubscribeFromTypeChanges();
+
         StorageConnection? connection;
         lock (_connectionLock)
         {
@@ -457,6 +589,7 @@ public partial class FluentStorageContainer :
                 if (!_isStopped)
                 {
                     connection.StartTrigger((namedPaths, allNamed) => ReconcileAsync(connection, namedPaths, allNamed));
+                    SubscribeToTypeChanges();
                 }
 
                 return;
@@ -1238,6 +1371,8 @@ public partial class FluentStorageContainer :
     /// </summary>
     public override void Dispose()
     {
+        UnsubscribeFromTypeChanges();
+
         StorageConnection? connection;
         lock (_connectionLock)
         {

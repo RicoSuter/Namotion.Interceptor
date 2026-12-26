@@ -8,7 +8,7 @@ status: Implemented
 
 ## Overview
 
-HomeBlaze persists several categories of data through a pluggable storage layer. Live state is NOT persisted — it recovers from the source of truth (devices, peers) on restart. Everything else flows through `IStorageContainer`.
+HomeBlaze persists several categories of data through a pluggable storage layer. Live state is NOT persisted: it recovers from the source of truth (devices, peers) on restart. Everything else flows through `IStorageContainer`.
 
 ## What Is Stored
 
@@ -19,7 +19,7 @@ HomeBlaze persists several categories of data through a pluggable storage layer.
 | Documents | PDFs, images, data files linked to subjects | Binary blobs | Yes |
 | Metadata | Titles, icons and order in navigation, notes, links, tags and comments (see [Metadata](metadata.md)) | JSON (separate from subject config) | Yes |
 | Plugin configuration | NuGet feed URLs, package list | JSON | Yes |
-| Property values (live state) | Sensor readings, device status | — | No — recovers from field devices (satellites), peers via WebSocket Welcome snapshot (central/standby) |
+| Property values (live state) | Sensor readings, device status | N/A | No: recovers from field devices (satellites), peers via WebSocket Welcome snapshot (central/standby) |
 | Time-series history | Property change history | Via history sink (see [History](history.md)) | Yes (separate concern) |
 
 ### Recovery on Restart
@@ -29,7 +29,7 @@ Each layer recovers from its source of truth:
 | Instance | Recovers from | Mechanism |
 |----------|--------------|-----------|
 | Satellite | Field devices | Connectors reconnect, read current values |
-| Central UNS | Satellites | Satellites reconnect, send Welcome snapshot with full state. Disconnected satellites are not visible — central only shows live-connected data |
+| Central UNS | Satellites | Satellites reconnect, send Welcome snapshot with full state. Disconnected satellites are not visible. Central only shows live-connected data |
 | Standby | Primary | Reconnects, receives Welcome snapshot |
 
 ## Storage Abstraction [Implemented]
@@ -80,6 +80,7 @@ The subject tree follows the storage through reconcile passes. A pass lists the 
 - Every `reconcileIntervalSeconds`, which covers changes that no event reported. It also runs when file watching is off.
 - 5 seconds after a pass that failed, or sooner when an event arrives. That happens at most three times in a row. After that the next event or the periodic pass tries again. The first pass is retried the same way, also when the caller of the connect cancelled it.
 - At once when the storage answers again after it refused a call of a pass, which is when the last call that was given up has returned. The refused pass did not reach the storage, so it is not one of the three retries, and no timer retries it. An answer that no refused pass waits for starts nothing. A pass whose own call hit the limit is retried like any other pass that failed, so a storage whose calls always outlast the limit gets that pass and its three retries and then waits for the next event or the periodic pass.
+- After `TypeProvider` raised `TypesChanged`, for example because a [plugin provider](plugins.md#plugin-providers) loaded a plugin: a pass of its own that only loads again the files of the `UnknownSubject`s and the markdown pages that have blocks of types that were not loaded, see [Unknown Types](#unknown-types).
 - An event or a request that arrives while a pass runs leads to one more pass after it, never to a second pass next to it.
 
 | Setting | Default | Meaning |
@@ -101,7 +102,7 @@ After a lost event every file counts as named, so the content of every file is c
 - **Exact names.** Paths are compared exactly as the storage reports them, on every platform. A rename is the old path gone and the new one present, which includes a rename that only changes the casing.
 - **Moved JSON subjects keep their instance.** A configurable JSON subject that is in the tree keeps its instance when its file moves to another folder or its folder is renamed: in the same pass, exactly one JSON subject with that content disappears and a new `.json` file with the same content appears in another folder. The subject is neither stopped nor recreated. A rename within the same folder creates a new instance.
 - **Ignored paths.** A path with a segment that starts with a dot (`.DS_Store`, `.idea`, `._*`) or has a temp name (`~` prefix or suffix, `.tmp` suffix, `.tmp.` in the name) never becomes a subject. That includes everything below a folder with such a name. A visible folder that holds only ignored files shows as an empty `VirtualFolder`.
-- **JSON files.** What a `.json` file is follows its content. A file that was first read as plain or invalid JSON becomes its subject once its content describes one, a subject whose file names another type is replaced by a subject of that type, and a subject whose file loses its type becomes a plain JSON file. A type that is not known counts as no type. A subject that keeps its type is updated in place, and a configuration key that its file no longer has gets the value of a new subject of that type, as after a restart. Content that is not valid JSON, such as a file that is still being written, leaves a subject as it is.
+- **JSON files.** What a `.json` file is follows its content. A file that was first read as plain or invalid JSON becomes its subject once its content describes one, a subject whose file names another type is replaced by a subject of that type, and a subject whose file loses its type becomes a plain JSON file. A `$type` that cannot be created gives an `UnknownSubject`, see [Unknown Types](#unknown-types). A subject that keeps its type is updated in place, and a configuration key that its file no longer has gets the value of a new subject of that type, as after a restart. Content that is not valid JSON, such as a file that is still being written, leaves a subject as it is.
 - **Plain files.** A generic file and a plain JSON file hold only size and time, which come from the listing without a call per file. A generic file is never opened.
 - **Subjects that are not placed.** A subject that the storage created and that does not reach the tree is taken out of the context again, which stops it when it is a hosted service: a subject whose key is taken, a subject whose file is gone or became something else before a pass placed it, and the subjects of a pass that ended early when its connection ends or the storage is stopped before a later pass placed them. The same holds for the subjects embedded in a markdown page that does not reach the tree.
 - **Keys.** A subject that is in the tree keeps its key. A file whose key is taken (the subject file `Docs.json` next to a `Docs` folder) is left out with a warning and loaded again in the first pass in which the key is free. The same holds for a folder. Its files are loaded in the pass that places it or in the one after it.
@@ -195,7 +196,8 @@ File subjects are created based on file extension via `FileExtensionAttribute`:
 | Type | Extension | Description |
 |------|-----------|-------------|
 | `MarkdownFile` | `.md` | Markdown with YAML frontmatter, widget blocks (`:: Full.Type.Name`) and live expressions (`{{ path }}`) |
-| `JsonFile` | `.json` | Plain JSON files (non-configurable subjects) |
+| `JsonFile` | `.json` | JSON data without `$type`, including invalid JSON without a `"$type"` marker |
+| `UnknownSubject` | `.json` | Placeholder for a file whose `$type` cannot be created, or invalid JSON that contains `"$type"` (see [Unknown Types](#unknown-types)) |
 | `GenericFile` | Other | Fallback for unknown extensions, metadata only |
 
 **Metadata files** (`.metadata.json` in a folder, `X.metadata.json` beside `X.json`) never become subjects. How the storage indexes, applies and writes them is in [Metadata](metadata.md).
@@ -250,12 +252,27 @@ Page.md                     MarkdownFile
 - **Release.** A subject gets its context when it is created, which also starts its hosted service, and it leaves the context when the property that holds it lets it go. A subject that a parse created and that never reaches the page would therefore run forever: the subject of a block that ends as an error box, the slot values collected for such a block, and everything a parse created before it failed or was cancelled. The content parser records what it creates and hands these subjects to `ConfigurableSubjectSerializer.Release`, which detaches them with everything below them. It gets a new subject through a callback of `Deserialize` before the configuration is set, so that it also knows a subject whose configuration could not be applied. A release that fails is logged and does not stop the others. The checks that need no instance, such as an unknown slot name or content for a type without a default slot, run before the instance is created, so the common mistakes create nothing. A new subject that was already put into a reused subject is not released, because it is on the page through that subject.
 - **Page scope.** `MarkdownFile` implements `IPathScope`. `SubjectPathResolverScopeExtensions` in `HomeBlaze.Services` resolves relative paths and names from the nearest scope above a subject. See [Paths](../../administration/paths.md).
 
+### Unknown Types
+
+A `.json` file becomes:
+
+- the subject of its `$type` when that type can be created,
+- an `UnknownSubject` when its `$type` cannot be created, with a reason: the type is not loaded (for example because the plugin providing it has not loaded yet), the loaded type does not implement `IConfigurable`, or creating the subject failed, with the error,
+- an `UnknownSubject` with an empty type and the parse error as reason when it is not valid JSON but contains `"$type"`,
+- a `JsonFile` otherwise, including invalid JSON without a `"$type"` marker.
+
+An `UnknownSubject` shows a warning icon, the `$type` value and the reason. It keeps the path the real subject would have (the file name without `.json`), so references to that path work once the type arrives. Third-party JSON files that use a `$type` property of their own also show as `UnknownSubject`.
+
+The file of an `UnknownSubject` is never rewritten: it stays exactly as authored until the real subject takes over. Its raw JSON can be edited and the file deleted like any other file. Saving it, or changing it on disk, creates the subject from the file again, which yields the real subject when its type can now be created. When the file still gives a placeholder, the `UnknownSubject` keeps its instance and takes over the new type name and reason, so the tree does not change.
+
+When `TypeProvider` raises `TypesChanged`, for example because a [plugin provider](plugins.md#plugin-providers) added types, each connected storage queues a pass on its worker (see [Following Changes in the Storage](#following-changes-in-the-storage)). The pass reads the file of every `UnknownSubject` that has a type name again and puts the real subject in its place at the same path when its type can now be created, and parses every markdown page again that has a block whose type is loaded now. One with an empty type, from invalid JSON, only changes when its file changes. The storage defers startup completion until this pass has finished, so a subject that waits for startup sees the real subjects, see [Bootstrap Sequence](plugins.md#bootstrap-sequence).
+
 ### Subject Files vs Documents [Implemented]
 
 Files in storage become subjects in the knowledge graph through two different paths:
 
-- **Subject files** — `.json` files with a `$type` discriminator are deserialized into typed subjects (e.g., `Motor`, `OpcUaServer`). The file is the persistence format; the subject is what appears in the graph. Only `[Configuration]` properties are persisted.
-- **Documents** — all other files (Markdown, PDFs, images, plain JSON without `$type`) become document subjects (`MarkdownFile`, `JsonFile`, `GenericFile`, or custom types via `[FileExtension]` plugins). The file content is the document itself, visible as-is in the knowledge graph.
+- **Subject files**: `.json` files with a `$type` discriminator are deserialized into typed subjects (e.g., `Motor`, `OpcUaServer`). The file is the persistence format; the subject is what appears in the graph. Only `[Configuration]` properties are persisted. A file whose `$type` cannot be created yet appears as an `UnknownSubject` until the type is available.
+- **Documents**: all other files (Markdown, PDFs, images, plain JSON without `$type`) become document subjects (`MarkdownFile`, `JsonFile`, `GenericFile`, or custom types via `[FileExtension]` plugins). The file content is the document itself, visible as-is in the knowledge graph.
 
 Documents are browsable in the subject tree, editable in the Blazor UI (Monaco editor for text files), and accessible via MCP tools: `browse` or `search` finds them, and `invoke_query` reads them, for example `ReadEvaluatedContent` of a Markdown page. Markdown files can also be changed through `ReplaceText`, `ReplaceContent` and `CreateMarkdownFile`, which write through the same path as the editor but leave blocks, other than layout blocks for agents with `edit_page_layout`, and other active content to the page editor, see [Changing pages](../../administration/ai-agents.md#changing-pages). JSON and other files have no such operations. Linking documents to other subjects (e.g., "this PDF is the manual for motor CNC-01") is done with the links of metadata, see [Notes, Links and Tags](../../administration/metadata.md#notes-links-and-tags).
 
@@ -265,7 +282,7 @@ Subjects marked with `[Configuration]` properties have their settings persisted 
 
 The `[State]` attribute marks runtime-only properties that are not persisted.
 
-`IConfigurationWriter` forms a chain resolved via the subject's parent hierarchy — the nearest parent that implements `IConfigurationWriter` handles persistence. This allows different storage containers to own different subtrees.
+`IConfigurationWriter` forms a chain resolved via the subject's parent hierarchy: the nearest parent that implements `IConfigurationWriter` handles persistence. This allows different storage containers to own different subtrees.
 
 A storage container stores one subject per JSON file, so a subject nested in that file's configuration through `[Configuration]` properties, such as a cell of a grid layout, is written by rewriting the whole file. A markdown page rewrites the block of the subject instead, see Write-back under [Markdown Pages](#markdown-pages-implemented). A writer returns `false` when it wrote nothing, because it stores no configuration that contains the subject or is not connected, and its caller has to report that instead of success. `RootManager` writes the root configuration file one save at a time, so two saves of the root at once neither fail on the open file nor let the earlier state overwrite the later one.
 
@@ -275,7 +292,7 @@ For single-instance deployments, local filesystem storage is sufficient. For HA 
 
 **Current state:** each node has its own local filesystem. No shared storage is implemented.
 
-**Planned approach:** use `FluentStorageContainer`'s pluggable backends to point HA pairs at shared storage (Azure Blob, S3, or similar). The storage abstraction already supports this — the missing pieces are:
+**Planned approach:** use `FluentStorageContainer`'s pluggable backends to point HA pairs at shared storage (Azure Blob, S3, or similar). The storage abstraction already supports this. The missing pieces are:
 - Ensuring concurrent read/write safety when two nodes share a backend
 - File locking or optimistic concurrency for configuration writes
 - Change notification across nodes (filesystem watcher only works locally; shared backends need a different notification mechanism)
@@ -284,7 +301,7 @@ For single-instance deployments, local filesystem storage is sufficient. For HA 
 
 ### Why This Architecture Is Resilient
 
-The "recover from source of truth" model means most data does NOT need backup for disaster recovery. Live state (property values, device status, derived properties) is never persisted — it is recovered automatically from external devices and peers on restart. This eliminates the largest and most complex category of data from the backup problem.
+The "recover from source of truth" model means most data does NOT need backup for disaster recovery. Live state (property values, device status, derived properties) is never persisted: it is recovered automatically from external devices and peers on restart. This eliminates the largest and most complex category of data from the backup problem.
 
 ### What Needs Backup
 
@@ -294,16 +311,16 @@ The "recover from source of truth" model means most data does NOT need backup fo
 | Knowledge files (Markdown, documents) | No | Operational documentation and runbooks lost |
 | Metadata (`.metadata.json` files) | No | Titles, icons, order, notes, links and tags lost |
 | Plugin configuration | No | Must reconfigure plugin list and feeds |
-| Time-series history | **No — this is the critical one** | Historical data is generated locally and cannot be recovered from devices. Once lost, it is gone |
-| Live state (property values) | **Yes** — recovers from devices/peers | No backup needed |
+| Time-series history | **No: this is the critical one** | Historical data is generated locally and cannot be recovered from devices. Once lost, it is gone |
+| Live state (property values) | **Yes**, recovers from devices/peers | No backup needed |
 | Audit trail (when implemented) | No | Compliance and debugging history lost |
 
 ### What Does NOT Need Backup
 
-- **Property values and device state** — recovered from field devices (satellites) or WebSocket Welcome snapshots (central/standby)
-- **Derived property values** — recomputed automatically from their dependencies
-- **Connector state** — reconnection re-establishes subscriptions and reads current values
-- **In-memory change queues** — transient by design; new changes flow immediately after restart
+- **Property values and device state**: recovered from field devices (satellites) or WebSocket Welcome snapshots (central/standby)
+- **Derived property values**: recomputed automatically from their dependencies
+- **Connector state**: reconnection re-establishes subscriptions and reads current values
+- **In-memory change queues**: transient by design; new changes flow immediately after restart
 
 ### Backup Approaches by Backend
 
@@ -312,7 +329,7 @@ The "recover from source of truth" model means most data does NOT need backup fo
 | Local filesystem | File copy, rsync, or filesystem snapshots | Copy files back, restart instance |
 | Azure Blob / S3 | Provider-native snapshots and versioning | Restore from snapshot, restart instance |
 | PostgreSQL | `pg_dump` or continuous archiving with point-in-time recovery | `pg_restore` to target state, restart instance |
-| GitOps | Already versioned — every change is a commit | `git revert` or `git checkout` to any previous state |
+| GitOps | Already versioned: every change is a commit | `git revert` or `git checkout` to any previous state |
 
 Time-series history has its own backup story, depending on the history sink:
 
@@ -328,7 +345,7 @@ No special DR mechanism is needed beyond restoring persisted files. The architec
 
 1. Restore configuration, knowledge files, and plugin config from backup to new nodes
 2. Restore history sink data from backup (if available)
-3. Start instances — subjects are instantiated from restored configuration
+3. Start instances: subjects are instantiated from restored configuration
 4. Connectors reconnect to field devices and recover current live state automatically
 5. Central receives Welcome snapshots from reconnecting satellites
 6. System is fully operational; only history between last backup and disaster is lost
@@ -340,7 +357,7 @@ The only unrecoverable data loss in a disaster is:
 - **Time-series history** recorded since the last history backup
 - **Audit trail entries** since the last backup (when implemented)
 
-Live state has zero data loss — it recovers to the current device state, not the backup-time state.
+Live state has zero data loss: it recovers to the current device state, not the backup-time state.
 
 ## Key Decisions
 

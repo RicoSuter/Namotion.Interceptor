@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Abstractions;
@@ -51,9 +52,10 @@ internal sealed class FileSubjectFactory
     }
 
     /// <summary>
-    /// Creates the subject of a JSON file from its text: the configurable subject it describes,
-    /// or a <see cref="JsonFile"/> when the text is plain or invalid JSON. Logs the values that cannot be read, see
-    /// <see cref="LogSkippedProperties"/>.
+    /// Creates the subject of a JSON file from its text: the configurable subject it describes, a <see cref="JsonFile"/>
+    /// when the text is plain JSON or invalid JSON without a <c>$type</c>, or an <see cref="UnknownSubject"/> when its
+    /// <c>$type</c> cannot be created or the text is invalid JSON with a <c>$type</c>. Logs the values that cannot be
+    /// read, see <see cref="LogSkippedProperties"/>.
     /// </summary>
     public IInterceptorSubject CreateFromJson(IStorageContainer storage, string path, string json)
     {
@@ -62,6 +64,32 @@ internal sealed class FileSubjectFactory
         // part of the work item that creates the subject, and its calls into the storage would be refused.
         using var suppressedFlow = ExecutionContext.SuppressFlow();
 
+        string? typeName;
+        try
+        {
+            typeName = ReadTypeName(json);
+        }
+        catch (JsonException exception)
+        {
+            // A file with a $type marker is a subject file whose content is corrupt, not plain data, so it stays
+            // visible as a placeholder instead of becoming a plain file. Expected for a file that is still being written.
+            if (!json.Contains("\"$type\"", StringComparison.Ordinal))
+            {
+                _logger?.LogDebug(exception, "Not valid JSON, read as a plain file: {Path}", path);
+                return new JsonFile(storage, path);
+            }
+
+            // Not a warning: the placeholder shows the error, and a file that is still being written would warn on every save.
+            _logger?.LogDebug(exception, "Invalid JSON with a $type marker in: {Path}", path);
+            return new UnknownSubject(storage, path, string.Empty, $"Invalid JSON: {exception.Message}");
+        }
+
+        if (typeName is null)
+        {
+            return new JsonFile(storage, path);
+        }
+
+        string reason;
         try
         {
             var skipped = new List<SkippedConfigurationProperty>();
@@ -72,18 +100,36 @@ internal sealed class FileSubjectFactory
                 LogSkippedProperties(path, skipped);
                 return subject;
             }
-        }
-        catch (JsonException exception)
-        {
-            // Expected, for example for a file that is still being written.
-            _logger?.LogDebug(exception, "Not valid JSON, read as a plain file: {Path}", path);
+
+            reason = _serializer.FindType(typeName) is null
+                ? UnknownSubject.TypeNotLoadedReason
+                : UnknownSubject.TypeNotConfigurableReason;
         }
         catch (Exception exception)
         {
-            _logger?.LogError(exception, "Failed to deserialize JSON subject from: {Path}", path);
+            _logger?.LogError(exception, "Failed to create subject of type {Type} from: {Path}", typeName, path);
+
+            // The message of the constructor rather than an inner cause: only the wrapper of reflection is unwrapped.
+            reason = exception is TargetInvocationException { InnerException: { } inner } ? inner.Message : exception.Message;
         }
 
-        return new JsonFile(storage, path);
+        return new UnknownSubject(storage, path, typeName, reason);
+    }
+
+    /// <summary>Reads the <c>$type</c> of a JSON object, or null when the text is no object or has no such string.</summary>
+    /// <exception cref="JsonException">The text is not valid JSON.</exception>
+    private static string? ReadTypeName(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        if (document.RootElement.ValueKind != JsonValueKind.Object ||
+            !document.RootElement.TryGetProperty(ConfigurableSubjectSerializer.TypeDiscriminatorPropertyName, out var typeElement) ||
+            typeElement.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        var typeName = typeElement.GetString();
+        return string.IsNullOrWhiteSpace(typeName) ? null : typeName;
     }
 
     /// <summary>

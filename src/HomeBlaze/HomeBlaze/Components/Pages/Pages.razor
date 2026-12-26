@@ -6,6 +6,7 @@
 @using HomeBlaze.Components.Abstractions.TimeZones
 @using HomeBlaze.Components.Editors
 @using HomeBlaze.Services.Components
+@using HomeBlaze.Services.Navigation
 @using HomeBlaze.Storage.Abstractions
 @using Microsoft.AspNetCore.Components.Sections
 @using Microsoft.JSInterop
@@ -18,6 +19,7 @@
 
 @inject SubjectComponentRegistry ComponentRegistry
 @inject SubjectPathResolver PathResolver
+@inject NavigationManager NavigationManager
 @inject HotKeys HotKeys
 @inject IJSRuntime JsRuntime
 @inject PageEditModeChoice EditModeChoice
@@ -28,6 +30,7 @@
 
 @* The text of the page editor is lost when the page or the mode changes, so a change asks first. *@
 <NavigationLock OnBeforeInternalNavigation="OnBeforeInternalNavigationAsync" ConfirmExternalNavigation="_isPageEditorDirty" />
+<PathsChangeListener OnPathsChanged="OnPathsChanged" />
 
 @if (_subject == null)
 {
@@ -360,7 +363,8 @@ else
         _subject = null;
         _title = "";
 
-        var path = Path;
+        // From the URL rather than the route parameter, which is already unescaped: the resolver unescapes each segment.
+        var path = UrlPaths.GetEscapedPathBelow(NavigationManager.ToBaseRelativePath(NavigationManager.Uri), "pages");
         if (string.IsNullOrEmpty(path) || Root is null)
             return;
 
@@ -369,6 +373,31 @@ else
         {
             _title = GetTitle(subject);
             _subject = subject;
+        }
+    }
+
+    // A storage replaces a subject at the same path, such as a placeholder once its type is loaded, and a subject can
+    // appear after the page loaded, so the page follows what its path resolves to now.
+    private void OnPathsChanged()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        var previousSubject = _subject;
+        var previousTitle = _title;
+        LoadSubject();
+        if (!ReferenceEquals(previousSubject, _subject))
+        {
+            // A new key, so that the page components do not carry state over from the replaced subject.
+            _componentKey++;
+            SetEditMode(GetStartMode());
+            StateHasChanged();
+        }
+        else if (previousTitle != _title)
+        {
+            StateHasChanged();
         }
     }
 

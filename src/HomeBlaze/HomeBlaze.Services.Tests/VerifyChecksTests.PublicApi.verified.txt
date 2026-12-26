@@ -24,6 +24,7 @@ namespace HomeBlaze.Services
         public HomeBlaze.Abstractions.IConfigurable? Deserialize(string json, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
         public HomeBlaze.Abstractions.IConfigurable? Deserialize(string json, System.Action<Namotion.Interceptor.IInterceptorSubject>? created, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
         public HomeBlaze.Abstractions.IConfigurable? Deserialize(string json, System.Action<Namotion.Interceptor.IInterceptorSubject>? created, System.Action<HomeBlaze.Services.SkippedConfigurationProperty>? skipped, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
+        public System.Type? FindType(string fullName) { }
         public System.Text.Json.JsonElement? GetDefaultConfiguration(System.Type type, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
         public void Release(Namotion.Interceptor.IInterceptorSubject subject) { }
         public void ReleaseSecrets(Namotion.Interceptor.IInterceptorSubject subject) { }
@@ -66,15 +67,12 @@ namespace HomeBlaze.Services
         public const string DataProtectionCertificatePasswordKey = "HomeBlaze:DataProtection:CertificatePassword";
         public const string DataProtectionCertificatePathKey = "HomeBlaze:DataProtection:CertificatePath";
         public const string DataProtectionKeysDirectory = "DataProtection-Keys";
-        public const string PluginConfigurationPathKey = "PluginConfigurationPath";
         public const string RootConfigurationFileKey = "HomeBlaze:RootConfigFile";
         public const string SecretsFile = "Secrets.json";
         public const string SeedDirectoryKey = "HomeBlaze:SeedDirectory";
-        public static readonly string DefaultPluginConfigurationFile;
         public static readonly string DefaultRootConfigurationFile;
         public static string? GetDataProtectionCertificatePath(Microsoft.Extensions.Configuration.IConfiguration configuration) { }
         public static string GetDataProtectionKeysPath(Microsoft.Extensions.Configuration.IConfiguration? configuration) { }
-        public static string GetPluginConfigurationPath(Microsoft.Extensions.Configuration.IConfiguration configuration) { }
         public static string GetRootConfigurationPath(Microsoft.Extensions.Configuration.IConfiguration? configuration) { }
         public static string GetSecretsPath(Microsoft.Extensions.Configuration.IConfiguration? configuration) { }
     }
@@ -150,6 +148,21 @@ namespace HomeBlaze.Services
         public string Json { get; init; }
         public string PropertyName { get; init; }
         public System.Type PropertyType { get; init; }
+    }
+    public sealed class StartupGate : Namotion.Interceptor.Tracking.IStartupCompletion
+    {
+        public StartupGate() { }
+        public System.Threading.Tasks.Task Completed { get; }
+        public void CompleteRootLoad() { }
+        public System.IDisposable Defer() { }
+        public void FailRootLoad(System.Exception exception) { }
+        public static void ReleaseWhenCompleted(System.IDisposable deferral, System.Threading.Tasks.Task? task, Microsoft.Extensions.Logging.ILogger? logger = null) { }
+    }
+    public static class StartupGateExtensions
+    {
+        public static System.IDisposable DeferStartupCompletion(this Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        public static bool IsStartupCompleted(this Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        public static System.Threading.Tasks.Task WaitForStartupAsync(this Namotion.Interceptor.IInterceptorSubjectContext context, System.Threading.CancellationToken cancellationToken) { }
     }
     public static class SubjectContextFactory
     {
@@ -256,8 +269,11 @@ namespace HomeBlaze.Services
     {
         public TypeProvider() { }
         public System.Collections.Generic.IReadOnlyCollection<System.Type> Types { get; }
+        public event System.EventHandler? TypesChanged;
+        public System.Collections.Generic.IReadOnlyList<System.Type> AddAssemblies(System.Collections.Generic.IEnumerable<System.Reflection.Assembly> assemblies) { }
         public HomeBlaze.Services.TypeProvider AddAssembly(System.Reflection.Assembly assembly) { }
-        public void AddTypes(System.Collections.Generic.IEnumerable<System.Type> types) { }
+        public System.Collections.Generic.IReadOnlyList<System.Type> AddTypes(System.Collections.Generic.IEnumerable<System.Type> types) { }
+        public bool TryGetType(string fullName, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out System.Type? type) { }
     }
 }
 namespace HomeBlaze.Services.Clients
@@ -787,6 +803,10 @@ namespace HomeBlaze.Services.Navigation
         public const string Root = "/browser";
         public static string Create(System.Collections.Generic.IEnumerable<string> segments) { }
         public static string FromRoutePath(string routePath) { }
+    }
+    public static class UrlPaths
+    {
+        public static string? GetEscapedPathBelow(string baseRelativeUrl, string prefix) { }
     }
 }
 namespace HomeBlaze.Services.Secrets
