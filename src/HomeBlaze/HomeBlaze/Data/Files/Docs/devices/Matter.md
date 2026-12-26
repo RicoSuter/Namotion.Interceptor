@@ -17,7 +17,7 @@ The Matter integration controls Matter devices on Wi-Fi, Ethernet and Thread. It
 | macOS | matterjs-server run with Node | Supported by matterjs-server, not tested with HomeBlaze |
 | Windows | on a Linux machine or a Mac | HomeBlaze only; matterjs-server does not support Windows |
 
-matterjs-server supports only recent 64-bit Linux and macOS 14 or newer, see its [OS requirements](https://github.com/matter-js/matterjs-server/blob/main/docs/os_requirements.md); Bluetooth commissioning works on both. On macOS, run matterjs-server 1.6 or newer with Node as its [README](https://github.com/matter-js/matterjs-server#readme) describes, and set the controller's `ServerUrl` to `ws://localhost:5580/ws`. On Windows, run the server on a Linux machine or a Mac and set `ServerUrl` to `ws://<host>:5580/ws`, on a trusted network only (see [Security](#security)), or add the devices in another ecosystem and share them to HomeBlaze with a pairing code. A `unix://` URL, the default included, is a configuration error on Windows, which the controller's status explains. Docker Desktop on macOS and Windows cannot use the compose profiles: it runs containers in a virtual machine, so host networking does not reach the LAN, and Matter needs the LAN for mDNS and IPv6 link-local addresses.
+matterjs-server supports only recent 64-bit Linux and macOS 14 or newer, see its [OS requirements](https://github.com/matter-js/matterjs-server/blob/main/docs/os_requirements.md); Bluetooth commissioning works on both. On macOS, run matterjs-server 1.6 or newer with Node as its [README](https://github.com/matter-js/matterjs-server#readme) describes, and set the controller's `ServerUrl` to `ws://localhost:5580/ws`. On Windows, run the server on a Linux machine or a Mac and set `ServerUrl` to `ws://<host>:5580/ws`, on a trusted network only (see [Security](#security)), or add the devices in another ecosystem and share them to HomeBlaze with a pairing code. A `unix://` URL, the default included, is a configuration error on Windows, which the controller's status explains. Docker Desktop on macOS and Windows cannot use the compose profiles: it runs containers in a virtual machine, so host networking does not reach the LAN, which Matter needs (see [Matter server](#matter-server)).
 
 ### Matter server
 
@@ -81,23 +81,23 @@ A Wi-Fi or Thread device added over Bluetooth gets the network to join from the 
 2. Enter that code in **Add device** on the Matter page.
 3. The bridge appears as a node; each Hue light becomes the light class of its Matter device type, such as a `MatterExtendedColorLight` with on/off, brightness, color temperature and color for a color bulb, and Hue sensors become sensor devices. Names come from the Hue app.
 
-### Removing a device
+## Removing a device
 
 Select the node on the Matter page and select **Remove**, or use the node's Delete button in the subject browser. Both run **Remove**, which decommissions the device and removes it from the server, and the node leaves the list once the server reports it removed. It asks for confirmation, and agents cannot run it.
+
+## Adding a device again
+
+A device that was reset, or that belonged to another installation, is added like a new one: reset it to factory settings as its manufacturer describes, often by holding a button for several seconds, then add it with its pairing code. A device shared from another ecosystem needs no reset, only a new pairing code from that ecosystem. Remove the old node first if it is still listed. The device gets a new node ID, so its path changes (`/Devices/Matter/Nodes[<new ID>]/...`): update pages and automations that use the old path.
 
 ## Moving to another host
 
 To move the Matter integration to another host together with its devices, move `data/Matter/Server` with the rest of the data folder. It holds the [fabric's keys](#matter-server) and the commissioned nodes, so the devices stay commissioned and HomeBlaze finds them again under the same paths.
 
 1. Stop HomeBlaze and the Matter server on the old host: `docker compose --profile matter stop`.
-2. Copy the data folder with `sudo cp -a` or `sudo rsync -a`, which keep the owners.
-3. Start both on the new host, which must be on the same network as the devices, since Matter needs the LAN for mDNS and IPv6 link-local addresses.
+2. Copy the whole compose folder, with the compose file, `.env` and `data`, to the new host as root, for example with `sudo rsync -a` or on a USB disk.
+3. On the new host, which must be on the same network as the devices (see [Matter server](#matter-server)), update `COMPOSE_DIR` in `.env` if the folder's path changed, then start with `docker compose --profile matter up -d`, or with `docker compose up -d` when `COMPOSE_PROFILES` lists `matter`.
 
 Never run the old and the new host at the same time with the same `data/Matter/Server`: both would open sessions to the devices as the same controller, so each disturbs the subscriptions and commands of the other. Once the new host runs, delete the old copy. With only a few devices, setting up the new host from scratch and [adding the devices again](#adding-a-device-again) is simpler, and the new fabric leaves nothing of the old one behind.
-
-## Adding a device again
-
-A device that was reset, or that belonged to another installation, is added like a new one: reset it to factory settings as its manufacturer describes, often by holding a button for several seconds, then add it with its pairing code. A device shared from another ecosystem needs no reset, only a new pairing code from that ecosystem. Remove the old node first if it is still listed. The device gets a new node ID, so its path changes (`/Devices/Matter/Nodes[<new ID>]/...`): update pages and automations that use the old path.
 
 ## Removing the Matter integration
 
@@ -108,10 +108,10 @@ A device that was reset, or that belonged to another installation, is added like
 
 ## Troubleshooting
 
-- **"The socket ... does not exist. Start the Matter server (compose profile "matter")."**: the server is not running. Start the profile with `docker compose --profile matter up -d` and check `docker compose --profile matter logs matter-server`.
+- **"The socket ... does not exist. Start the Matter server (compose profile "matter")."**: the server is not running. Start the profile with `docker compose --profile matter up -d` and check `docker compose --profile matter logs matter-server`. When that log is empty, the init service failed and kept the server from starting: check `docker compose --profile matter logs matter-server-init`.
 - **Bluetooth does not work**, the controller shows no Bluetooth, or the server log shows `write EPIPE`: check that the whole [Bluetooth](#bluetooth) block is uncommented, including `security_opt`, that the host has an adapter (`bluetoothctl list`) that is powered on and not blocked (`bluetoothctl power on`, `rfkill unblock bluetooth`), and that BlueZ runs (`systemctl status bluetooth`).
 - **"The Matter server has schema version ..."**: the server is older than matterjs-server 1.6; update the image.
-- **"No device found. Is it in pairing mode and on the same network?"**, or **"... close to the Matter server's Bluetooth adapter?"** after a Bluetooth search: a device closes its pairing mode after some minutes, and many open it again when powered off and on, such as by taking the battery out and putting it back. Otherwise IPv6 or mDNS does not reach the device, so check that the server runs with host networking on the same network, or move the device closer to the Bluetooth adapter.
+- **"No device found. Is it in pairing mode and on the same network?"**, or **"No device found. Is it in pairing mode, and on the same network or close to the Matter server's Bluetooth adapter?"** after a search that also used Bluetooth: a device closes its pairing mode after some minutes, and many open it again when powered off and on, such as by taking the battery out and putting it back. Otherwise IPv6 or mDNS does not reach the device, so check that the server runs with [host networking](#matter-server) on the same network, or move the device closer to the Bluetooth adapter.
 - **A bridged device shows no values**: the bridge reports it unreachable; check the device in the bridge's own app.
 
 ## Subjects

@@ -79,7 +79,7 @@ internal sealed class MatterCommissioning
             ? (InvalidCodeMessage, true)
             : exception.CommissioningFailureReason switch
             {
-                MatterCommissioningFailureReason.NotDiscovered when searchedBluetooth => ("No device found. Is it in pairing mode and close to the Matter server's Bluetooth adapter?", true),
+                MatterCommissioningFailureReason.NotDiscovered when searchedBluetooth => ("No device found. Is it in pairing mode, and on the same network or close to the Matter server's Bluetooth adapter?", true),
                 MatterCommissioningFailureReason.NotDiscovered => ("No device found. Is it in pairing mode and on the same network?", true),
                 MatterCommissioningFailureReason.PasscodeMismatch => ("The device rejected the pairing code.", true),
                 MatterCommissioningFailureReason.AttestationRejected => ("The device's certificates were not accepted.", false),
