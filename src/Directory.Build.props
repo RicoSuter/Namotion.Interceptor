@@ -19,7 +19,10 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
 
     <Version>0.1.0</Version>
-    <!-- Library version reported in deps.json, which plugin loaders check plugins against. Pack overrides it globally. -->
+    <!-- Library version reported in deps.json, which plugin loaders check plugins against. Pack overrides it globally.
+         A local build reports 1.0.0, above every released 0.x version, so a local host accepts plugins built against a
+         release; they bind because releases keep the assembly version 0.1.0.0 from Version. -->
     <PackageVersion Condition="'$(LibraryPackageVersion)' != ''">$(LibraryPackageVersion)</PackageVersion>
+    <PackageVersion Condition="'$(LibraryPackageVersion)' == ''">1.0.0</PackageVersion>
   </PropertyGroup>
 </Project>
