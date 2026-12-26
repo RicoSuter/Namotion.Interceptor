@@ -75,7 +75,7 @@ public class SharedHostPackageLoadingTests : IClassFixture<ReferenceVerification
         TestPackageWriter.AddFile(_feedDirectory, FirstPluginName, "1.0.0", "plugin.json",
             $$"""{ "hostDependencies": ["{{contractsName}}"] }""");
         TestPackageWriter.Write(_feedDirectory, SecondPluginName, "1.0.0", null, (contractsName, "[1.5.0, )"));
-        using var loader = new NuGetPluginLoader(CreateOptions(sharedPackageName: null));
+        using var loader = new NuGetPluginLoader(CreateOptions());
 
         // Act
         var result = await loader.LoadPluginsAsync(
@@ -184,6 +184,98 @@ public class SharedHostPackageLoadingTests : IClassFixture<ReferenceVerification
         AssertFailsWithTheLoadedVersion(result, contractsName);
     }
 
+    [Fact]
+    public async Task WhenAPluginFailsOnAnotherSharedPackage_ThenItsRangeDoesNotNarrowTheVersionOtherPluginsLoad()
+    {
+        // Arrange -- A and C conflict on the second package, so only B remains to choose the first package's version
+        const string sharedPackageName = "SharedLoadingNarrowContracts";
+        const string otherPackageName = "SharedLoadingNarrowOther";
+        const string thirdPluginName = "SharedLoadingPluginC";
+        TestPackageWriter.Write(_feedDirectory, sharedPackageName, "1.4.0", null);
+        TestPackageWriter.Write(_feedDirectory, sharedPackageName, "2.1.0", null);
+        TestPackageWriter.Write(_feedDirectory, otherPackageName, "1.0.0", null);
+        TestPackageWriter.Write(_feedDirectory, otherPackageName, "2.0.0", null);
+        TestPackageWriter.Write(_feedDirectory, FirstPluginName, "1.0.0", null,
+            (sharedPackageName, "[1.0.0, 1.5.0)"), (otherPackageName, "[1.0.0, 2.0.0)"));
+        TestPackageWriter.Write(_feedDirectory, SecondPluginName, "1.0.0", null, (sharedPackageName, "[1.0.0, )"));
+        TestPackageWriter.Write(_feedDirectory, thirdPluginName, "1.0.0", null, (otherPackageName, "[2.0.0, )"));
+        using var loader = new NuGetPluginLoader(CreateOptions(sharedPackageName, otherPackageName));
+
+        // Act
+        var result = await loader.LoadPluginsAsync(
+            [
+                new NuGetPluginReference(FirstPluginName, "1.0.0"),
+                new NuGetPluginReference(SecondPluginName, "1.0.0"),
+                new NuGetPluginReference(thirdPluginName, "1.0.0"),
+            ],
+            CancellationToken.None);
+
+        // Assert
+        Assert.Equal([FirstPluginName, thirdPluginName], result.Failures.Select(failure => failure.PackageName).Order());
+        var plugin = Assert.Single(result.LoadedPlugins);
+        Assert.Equal(SecondPluginName, plugin.PackageName);
+        Assert.Equal("2.1.0", Assert.Single(plugin.Dependencies, dependency => dependency.PackageName == sharedPackageName).Version);
+    }
+
+    [Fact]
+    public async Task WhenASharedPackageDependsOnAPackageThatIsNotShared_ThenThePluginFailsNamingBoth()
+    {
+        // Arrange
+        const string sharedPackageName = "SharedLoadingDependingContracts";
+        const string helperPackageName = "SharedLoadingHelper";
+        TestPackageWriter.Write(_feedDirectory, sharedPackageName, "1.0.0", null, (helperPackageName, "1.0.0"));
+        TestPackageWriter.Write(_feedDirectory, helperPackageName, "1.0.0", null);
+        TestPackageWriter.Write(_feedDirectory, FirstPluginName, "1.0.0", null, (sharedPackageName, "1.0.0"));
+        using var loader = new NuGetPluginLoader(CreateOptions(sharedPackageName));
+
+        // Act
+        var result = await loader.LoadPluginsAsync([new NuGetPluginReference(FirstPluginName, "1.0.0")], CancellationToken.None);
+
+        // Assert
+        Assert.Empty(result.LoadedPlugins);
+        var failure = Assert.Single(result.Failures);
+        Assert.Equal(FirstPluginName, failure.PackageName);
+        Assert.Equal(
+            $"The host-shared package '{sharedPackageName}' depends on '{helperPackageName}', which the host does not provide " +
+            $"and which is not host-shared; declare '{helperPackageName}' host-shared too.",
+            failure.Reason);
+    }
+
+    [Fact]
+    public async Task WhenASharedPackageDependsOnAnotherSharedPackage_ThenThePluginLoads()
+    {
+        // Arrange
+        const string sharedPackageName = "SharedLoadingDependingContracts";
+        const string helperPackageName = "SharedLoadingHelper";
+        TestPackageWriter.Write(_feedDirectory, sharedPackageName, "1.0.0", null, (helperPackageName, "1.0.0"));
+        TestPackageWriter.Write(_feedDirectory, helperPackageName, "1.0.0", null);
+        TestPackageWriter.Write(_feedDirectory, FirstPluginName, "1.0.0", null, (sharedPackageName, "1.0.0"));
+        using var loader = new NuGetPluginLoader(CreateOptions(sharedPackageName, helperPackageName));
+
+        // Act
+        var result = await loader.LoadPluginsAsync([new NuGetPluginReference(FirstPluginName, "1.0.0")], CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
+    }
+
+    [Fact]
+    public async Task WhenAPredicateMatchesAPackageTheHostProvides_ThenItIsNotLookedUpInTheFeeds()
+    {
+        // Arrange -- the feed does not hold the package
+        const string hostPackageName = "SharedLoadingHostProvided";
+        TestPackageWriter.Write(_feedDirectory, FirstPluginName, "1.0.0", null, (hostPackageName, "1.0.0"));
+        var options = CreateOptions(hostPackageName);
+        options.HostDependencies = HostDependencyResolver.FromAssemblies((hostPackageName, new Version(1, 2, 0)));
+        using var loader = new NuGetPluginLoader(options);
+
+        // Act
+        var result = await loader.LoadPluginsAsync([new NuGetPluginReference(FirstPluginName, "1.0.0")], CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
+    }
+
     private static void AssertFailsWithTheLoadedVersion(NuGetPluginLoadResult result, string packageName = LaterCallPackageName)
     {
         Assert.Empty(result.LoadedPlugins);
@@ -230,13 +322,13 @@ public class SharedHostPackageLoadingTests : IClassFixture<ReferenceVerification
         TestPackageWriter.Write(_feedDirectory, pluginName, "1.0.0", pluginPath, (contractsName, "[1.0.0, )"));
     }
 
-    private NuGetPluginLoaderOptions CreateOptions(string? sharedPackageName)
+    private NuGetPluginLoaderOptions CreateOptions(params string[] sharedPackageNames)
     {
         return new NuGetPluginLoaderOptions
         {
             Feeds = [new NuGetFeed("local", _feedDirectory)],
             CacheDirectory = _cacheDirectory,
-            IsHostPackage = sharedPackageName is null ? null : name => name == sharedPackageName,
+            IsHostPackage = sharedPackageNames.Length == 0 ? null : name => sharedPackageNames.Contains(name),
         };
     }
 }

@@ -7,7 +7,7 @@ namespace Namotion.NuGet.Plugins.Tests.Loading;
 public class SharedHostAssemblyRegistryTests
 {
     [Fact]
-    public void WhenAnotherRegistryRegisteredADifferentVersion_ThenAddPackageReturnsTheRegisteredVersion()
+    public void WhenAnotherRegistryRegisteredADifferentVersion_ThenAddPackageThrows()
     {
         // Arrange
         const string packageName = "RegistryTestsDifferentVersion";
@@ -15,12 +15,23 @@ public class SharedHostAssemblyRegistryTests
         using var secondRegistry = new SharedHostAssemblyRegistry();
         firstRegistry.AddPackage(packageName, new NuGetVersion(1, 6, 0), []);
 
-        // Act
-        var registeredVersion = secondRegistry.AddPackage(packageName, new NuGetVersion(2, 1, 0), []);
-
-        // Assert
-        Assert.Equal(new NuGetVersion(1, 6, 0), registeredVersion);
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => secondRegistry.AddPackage(packageName, new NuGetVersion(2, 1, 0), []));
         Assert.Equal(new NuGetVersion(1, 6, 0), secondRegistry.GetVersion(packageName));
+    }
+
+    [Fact]
+    public void WhenTheRegistryIsDisposed_ThenAddPackageThrowsAndRegistersNothing()
+    {
+        // Arrange
+        const string packageName = "RegistryTestsDisposed";
+        using var otherRegistry = new SharedHostAssemblyRegistry();
+        var registry = new SharedHostAssemblyRegistry();
+        registry.Dispose();
+
+        // Act & Assert
+        Assert.Throws<ObjectDisposedException>(() => registry.AddPackage(packageName, new NuGetVersion(1, 6, 0), []));
+        Assert.Null(otherRegistry.GetVersion(packageName));
     }
 
     [Fact]
@@ -54,5 +65,23 @@ public class SharedHostAssemblyRegistryTests
 
         // Assert
         Assert.Null(otherRegistry.GetVersion(packageName));
+    }
+
+    [Fact]
+    public void WhenUnusedPackagesAreReleased_ThenOnlyTheUsedPackageStaysRegistered()
+    {
+        // Arrange
+        const string usedPackageName = "RegistryTestsUsed";
+        const string unusedPackageName = "RegistryTestsUnused";
+        using var registry = new SharedHostAssemblyRegistry();
+        registry.AddPackage(usedPackageName, new NuGetVersion(1, 0, 0), []);
+        registry.AddPackage(unusedPackageName, new NuGetVersion(1, 0, 0), []);
+
+        // Act
+        registry.ReleaseUnusedPackages(new HashSet<string>([usedPackageName]));
+
+        // Assert
+        Assert.Equal(new NuGetVersion(1, 0, 0), registry.GetVersion(usedPackageName));
+        Assert.Null(registry.GetVersion(unusedPackageName));
     }
 }
