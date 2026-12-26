@@ -188,10 +188,3 @@ namespace Namotion.NuGet.Plugins.Repository
         public System.Threading.Tasks.Task<System.Collections.Generic.IEnumerable<Namotion.NuGet.Plugins.Repository.NuGetPackage>> SearchPackagesAsync(string searchTerm, int take, System.Threading.CancellationToken cancellationToken) { }
     }
 }
-namespace Namotion.NuGet.Plugins.Resolution
-{
-    public class DependencyGraphResolver
-    {
-        public DependencyGraphResolver(System.Collections.Generic.IReadOnlyList<Namotion.NuGet.Plugins.Configuration.NuGetFeed> feeds, Namotion.NuGet.Plugins.Configuration.HostDependencyResolver? hostDependencies = null, bool includePrerelease = false, Microsoft.Extensions.Logging.ILogger? logger = null) { }
-    }
-}
