@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Devices.Climate;
 using HomeBlaze.Abstractions.Sensors;
 using Namotion.Devices.Matter.Devices;
 using Namotion.Matter.Clusters;
@@ -28,6 +29,45 @@ public class MatterConversionsTests
         // Assert
         Assert.Equal(DoorState.Closed, inContact);
         Assert.Equal(DoorState.Open, notInContact);
+    }
+
+    [Theory]
+    [InlineData(Thermostat.SystemModeEnum.Off, ThermostatMode.Off)]
+    [InlineData(Thermostat.SystemModeEnum.Heat, ThermostatMode.Heat)]
+    [InlineData(Thermostat.SystemModeEnum.EmergencyHeat, ThermostatMode.Heat)]
+    [InlineData(Thermostat.SystemModeEnum.Cool, ThermostatMode.Cool)]
+    [InlineData(Thermostat.SystemModeEnum.Precooling, ThermostatMode.Cool)]
+    [InlineData(Thermostat.SystemModeEnum.Auto, ThermostatMode.HeatCool)]
+    [InlineData(Thermostat.SystemModeEnum.FanOnly, ThermostatMode.Other)]
+    [InlineData(Thermostat.SystemModeEnum.Dry, ThermostatMode.Other)]
+    [InlineData(Thermostat.SystemModeEnum.Sleep, ThermostatMode.Other)]
+    [InlineData((Thermostat.SystemModeEnum)2, ThermostatMode.Other)]
+    public void WhenSystemModeIsConverted_ThenEachModeHasItsThermostatMode(Thermostat.SystemModeEnum systemMode, ThermostatMode expected)
+    {
+        // Act
+        var mode = MatterConversions.ToThermostatMode(systemMode);
+
+        // Assert
+        Assert.Equal(expected, mode);
+    }
+
+    [Theory]
+    [InlineData(0u, ThermostatRunningState.Idle)]
+    [InlineData((uint)Thermostat.RelayStateBitmap.Heat, ThermostatRunningState.Heating)]
+    [InlineData((uint)Thermostat.RelayStateBitmap.HeatStage2, ThermostatRunningState.Heating)]
+    [InlineData((uint)(Thermostat.RelayStateBitmap.Heat | Thermostat.RelayStateBitmap.Cool | Thermostat.RelayStateBitmap.Fan), ThermostatRunningState.Heating)]
+    [InlineData((uint)Thermostat.RelayStateBitmap.Cool, ThermostatRunningState.Cooling)]
+    [InlineData((uint)(Thermostat.RelayStateBitmap.CoolStage2 | Thermostat.RelayStateBitmap.Fan), ThermostatRunningState.Cooling)]
+    [InlineData((uint)Thermostat.RelayStateBitmap.Fan, ThermostatRunningState.Fan)]
+    [InlineData((uint)Thermostat.RelayStateBitmap.FanStage2, ThermostatRunningState.Fan)]
+    [InlineData((uint)Thermostat.RelayStateBitmap.FanStage3, ThermostatRunningState.Fan)]
+    public void WhenRelayStateIsConverted_ThenHeatingWinsOverCoolingAndCoolingOverFan(uint relayState, ThermostatRunningState expected)
+    {
+        // Act
+        var runningState = MatterConversions.ToThermostatRunningState((Thermostat.RelayStateBitmap)relayState);
+
+        // Assert
+        Assert.Equal(expected, runningState);
     }
 
     [Theory]

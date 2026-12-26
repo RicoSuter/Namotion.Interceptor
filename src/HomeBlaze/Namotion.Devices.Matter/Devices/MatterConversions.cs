@@ -1,4 +1,5 @@
 using System.Globalization;
+using HomeBlaze.Abstractions.Devices.Climate;
 using HomeBlaze.Abstractions.Sensors;
 using Namotion.Matter.Clusters;
 
@@ -22,6 +23,40 @@ internal static class MatterConversions
 
     /// <summary>Converts a StateValue of the Boolean State cluster of a contact sensor, true while in contact, to a door state.</summary>
     public static DoorState ToDoorState(bool stateValue) => stateValue ? DoorState.Closed : DoorState.Open;
+
+    /// <summary>
+    /// Converts a SystemMode of the Thermostat cluster to a thermostat mode: Auto is HeatCool, EmergencyHeat is Heat,
+    /// Precooling is Cool, and FanOnly, Dry, Sleep and any mode the specification adds later are Other.
+    /// </summary>
+    public static ThermostatMode ToThermostatMode(Thermostat.SystemModeEnum systemMode) => systemMode switch
+    {
+        Thermostat.SystemModeEnum.Off => ThermostatMode.Off,
+        Thermostat.SystemModeEnum.Heat or Thermostat.SystemModeEnum.EmergencyHeat => ThermostatMode.Heat,
+        Thermostat.SystemModeEnum.Cool or Thermostat.SystemModeEnum.Precooling => ThermostatMode.Cool,
+        Thermostat.SystemModeEnum.Auto => ThermostatMode.HeatCool,
+        _ => ThermostatMode.Other
+    };
+
+    /// <summary>
+    /// Converts a ThermostatRunningState of the Thermostat cluster to a running state: a heat stage gives Heating, else a
+    /// cool stage Cooling, else a fan stage Fan, else Idle.
+    /// </summary>
+    public static ThermostatRunningState ToThermostatRunningState(Thermostat.RelayStateBitmap relayState)
+    {
+        if ((relayState & (Thermostat.RelayStateBitmap.Heat | Thermostat.RelayStateBitmap.HeatStage2)) != 0)
+        {
+            return ThermostatRunningState.Heating;
+        }
+
+        if ((relayState & (Thermostat.RelayStateBitmap.Cool | Thermostat.RelayStateBitmap.CoolStage2)) != 0)
+        {
+            return ThermostatRunningState.Cooling;
+        }
+
+        return (relayState & (Thermostat.RelayStateBitmap.Fan | Thermostat.RelayStateBitmap.FanStage2 | Thermostat.RelayStateBitmap.FanStage3)) != 0
+            ? ThermostatRunningState.Fan
+            : ThermostatRunningState.Idle;
+    }
 
     /// <summary>Converts a CurrentLevel of the Level Control cluster, from 1 to 254, to a brightness from 0 to 1.</summary>
     public static decimal ToBrightness(byte level) => Math.Min(level, MaximumLevel) / (decimal)MaximumLevel;

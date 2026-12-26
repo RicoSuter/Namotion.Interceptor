@@ -17,6 +17,7 @@ internal static class MatterDeviceFactory
         (DeviceTypes.DimmableLight, static (node, parent, endpoint, types) => new MatterDimmableLight(node, parent, endpoint, types)),
         (DeviceTypes.OnOffLight, static (node, parent, endpoint, types) => new MatterOnOffLight(node, parent, endpoint, types)),
         (DeviceTypes.OnOffPlugInUnit, static (node, parent, endpoint, types) => new MatterPlug(node, parent, endpoint, types)),
+        (DeviceTypes.Thermostat, static (node, parent, endpoint, types) => new MatterThermostat(node, parent, endpoint, types)),
         (DeviceTypes.ContactSensor, static (node, parent, endpoint, types) => new MatterContactSensor(node, parent, endpoint, types)),
         (DeviceTypes.OccupancySensor, static (node, parent, endpoint, types) => new MatterOccupancySensor(node, parent, endpoint, types)),
         (DeviceTypes.TemperatureSensor, static (node, parent, endpoint, types) => new MatterTemperatureSensor(node, parent, endpoint, types)),

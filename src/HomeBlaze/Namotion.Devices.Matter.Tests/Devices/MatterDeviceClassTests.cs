@@ -33,6 +33,7 @@ public class MatterDeviceClassTests
     [InlineData(new uint[] { DeviceTypes.ContactSensor }, typeof(MatterContactSensor))]
     [InlineData(new uint[] { DeviceTypes.OccupancySensor }, typeof(MatterOccupancySensor))]
     [InlineData(new uint[] { DeviceTypes.LightSensor }, typeof(MatterLightSensor))]
+    [InlineData(new uint[] { DeviceTypes.Thermostat, DeviceTypes.TemperatureSensor }, typeof(MatterThermostat))]
     [InlineData(new uint[] { DeviceTypes.DoorLock }, typeof(MatterDevice))]
     public async Task WhenEndpointDeclaresDeviceTypes_ThenTheClassFollowsThePriority(uint[] deviceTypes, Type expected)
     {

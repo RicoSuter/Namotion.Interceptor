@@ -252,6 +252,7 @@ A node shows the manufacturer, model, product code, serial number, hardware revi
 | `MatterOccupancySensor` | Occupancy Sensor | `IPresenceSensor` |
 | `MatterContactSensor` | Contact Sensor | `IDoorSensor` (in contact is closed) |
 | `MatterLightSensor` | Light Sensor | `ILightSensor` |
+| `MatterThermostat` | Thermostat | `IThermostat` (see [Thermostat](#thermostat)) |
 | `MatterButton` | Generic Switch with momentary buttons | `IButtonDevice`, events of type `ButtonEvent` |
 | `MatterDevice` | every other device type | `IDeviceInfo`, `ISoftwareState`, `IConnectionState` and the raw clusters |
 
@@ -318,6 +319,20 @@ A `MatterButton` turns the events of the Switch cluster into its `ButtonState`:
 
 Once a `Release` or `LongRelease` is published, `ButtonState` returns to `None`, as with the other button devices: the button is no longer pressed. While the device is not connected, `ButtonState` is empty, but its presses are still published; once the device is connected again, it is `None`.
 
+#### Thermostat
+
+A `MatterThermostat` maps its Thermostat cluster, whose temperatures the cluster already converts to °C:
+
+| Value | Thermostat attribute | Conversion |
+|---|---|---|
+| Temperature (°C) | LocalTemperature, else MeasuredValue of a Temperature Measurement cluster on the endpoint, such as for a thermostat with the LocalTemperatureNotExposed feature | as is |
+| Heating setpoint (°C) | OccupiedHeatingSetpoint, or UnoccupiedHeatingSetpoint while a thermostat with the Occupancy feature reports that nobody is present | as is; empty without the Heating feature, and then its operation is disabled. Setting it writes the same attribute |
+| Cooling setpoint (°C) | OccupiedCoolingSetpoint or UnoccupiedCoolingSetpoint, chosen the same way | as is; empty without the Cooling feature, and then its operation is disabled. Setting it writes the same attribute |
+| Thermostat mode | SystemMode | Off is `Off`; Heat and EmergencyHeat are `Heat`; Cool and Precooling are `Cool`; Auto is `HeatCool`; FanOnly, Dry, Sleep and any other mode are `Other`. Setting `Off` writes Off; `Heat`, `Cool` and `HeatCool` write Heat, Cool and Auto and need the Heating, Cooling or AutoMode feature |
+| Running state | ThermostatRunningState | `Heating` when a heat stage runs, else `Cooling` when a cool stage runs, else `Fan` when a fan stage runs, else `Idle` |
+
+A setpoint is refused before anything is sent, also while the thermostat is not connected, only when it is outside the range of the wire type or between two of its steps of 0.01 °C. The thermostat checks its own limits and the deadband between the setpoints in auto mode, and a setpoint or mode it rejects fails with the error it reports. Setting a setpoint or mode the thermostat cannot have, such as a cooling setpoint without the Cooling feature, reports that it is not supported, and `Other` cannot be set. `HeatCool` is Matter's Auto, in which the thermostat heats below the heating setpoint and cools above the cooling setpoint, and Home Assistant's heat_cool; it does not follow a schedule. The limits, presets and schedules are in the raw Thermostat cluster, the fan in the raw Fan Control cluster.
+
 ### Availability
 
 A node is connected while the server reaches it, and a bridged device while its bridge reports it reachable. While a node or device is not connected, its readings are empty, so automations treat them as unknown; its name and identity stay. The values return as soon as the device reports again. When a bridged device is reachable again, HomeBlaze reads its node again, as the server does not send its unchanged values; a read that fails with an error that can pass, a server error or a timeout, is retried, waiting from 1 second up to 1 minute, until it succeeds, the node is gone or the connection ends. A report of the device while a read runs adds one more read after it. When HomeBlaze loses the connection to the server, every reading is empty until it has connected again, which it tries every `RetryInterval`. When HomeBlaze shuts down, the readings keep their last values and only the controller, nodes and devices report disconnected, as with the other integrations, so the history gets no empty value at each shutdown. A command or operation that waits while the connection ends fails with "The connection to the Matter server was closed." after a saved change of `ServerUrl` or `ThreadBorderRouterUrl` or shutdown, or "The connection to the Matter server was lost." otherwise.
@@ -347,7 +362,8 @@ A `MatterButton` publishes a `ButtonEvent` for each press (`Down`), long press (
 
 ## Limitations
 
-- Device classes exist only for the device types listed under [Subjects](#subjects). Door locks, window coverings and thermostats are controlled through their raw clusters.
+- Device classes exist only for the device types listed under [Subjects](#subjects). Door locks, window coverings and room air conditioners are controlled through their raw clusters.
+- A thermostat offers cooling whenever it has the Cooling feature, also when its ControlSequenceOfOperation says that the installation only heats; the thermostat then rejects it.
 - Clusters that a manufacturer defines (issue #1061), group commands, firmware updates, Intermittently Connected Devices management and camera streaming (stream management, push transport and WebRTC) are not supported, and there is no QR code scanning with the camera. Camera settings (pan, tilt, zoom and presets) and zone management are offered as operations; saving or removing a preset and removing a zone or trigger require confirmation.
 
 ## Security
@@ -366,7 +382,7 @@ Matter's data model is standardized, so subjects generated from it cover every c
 
 The device classes expose the HomeBlaze interfaces as `[Derived]` `[State]` properties in HomeBlaze units, computed from the generated cluster subjects. The generated cluster subjects hold every Matter attribute as a tracked property, and most of them are state by rule: a type rule, a list of excluded clusters with included exceptions and a short list of excluded attributes in the generator decide it (see [Matter attributes](#matter-attributes)).
 
-- Alternatives: (A) raw properties with `[State]` as well as the device values, which records a value that a class maps twice, under the raw path and the device path; (B) only raw cluster subjects, with the HomeBlaze interfaces on the cluster subjects, which spreads one device over several subjects and makes a device appear once per cluster; (C) device classes only, with raw properties without `[State]`, which hides every value no class maps from the property panel, agents and history. A is chosen, as values without a class, such as the setpoints of a thermostat or the readings of a pump, are otherwise visible nowhere. It closes issue #1060.
+- Alternatives: (A) raw properties with `[State]` as well as the device values, which records a value that a class maps twice, under the raw path and the device path; (B) only raw cluster subjects, with the HomeBlaze interfaces on the cluster subjects, which spreads one device over several subjects and makes a device appear once per cluster; (C) device classes only, with raw properties without `[State]`, which hides every value no class maps from the property panel, agents and history. A is chosen, as values without a class, such as the readings of a pump or the setpoint limits of a thermostat, are otherwise visible nowhere. It closes issue #1060.
 - Duplicates: `[State]` is fixed per generated property, but whether a class maps an attribute depends on the endpoint: excluding the temperature of Temperature Measurement would hide a refrigerator cabinet's temperature. So only attributes that a class maps on every endpoint that has them are excluded: the identity of the node and of bridged devices, and the values of the battery and the meter (see [Capabilities as child subjects](#capabilities-as-child-subjects)). Values that device classes map, such as on and off, levels, colors and measurements, are recorded twice; they change rarely.
 - Not state: byte strings hold keys, certificates and IDs; security and commissioning are administration, as in the denied operations; diagnostic counters change without being reported, so their values are stale between reads; the endpoint tree already shows the Descriptor.
 - Derived rather than set: the interceptor recalculates a derived property when any property its getter read changes, also on another subject and also when the `Clusters` dictionary is replaced. Applying a raw value is therefore the only write, and clearing raw values while a device is unavailable empties the device values without further code. A device that set its own properties from each cluster update would need a second write path that must be kept in step.
@@ -386,6 +402,17 @@ The battery and the meter are child subjects (`Battery` and `Meter`) of the node
 Each Matter light device type (On/Off, Dimmable, Color Temperature and Extended Color Light) has its own class, each adding to the one before it.
 
 - Why: a light offers only the values and operations its type can have, so an on/off light shows no brightness and no brightness operation; one class with every light interface would show empty values and operations that always fail on most lights.
+
+### Thermostat abstraction
+
+`IThermostat` has a heating and a cooling setpoint, a mode and a running state, and inherits the temperature from `ITemperatureSensor`. `MatterThermostat` shows the setpoints in effect, so they follow the Occupancy of the thermostat, and writes the same one.
+
+- Two setpoints: one target temperature cannot express heat-cool mode, in which the thermostat heats below one setpoint and cools above the other.
+- `HeatCool` rather than `Auto`: many thermostats use auto for following a schedule. Matter's Auto is `HeatCool` and Home Assistant's heat_cool.
+- One class: a setpoint the thermostat cannot have stays empty and its operation is disabled, so one class covers every combination of features. A mode it cannot have reports that it is not supported, as the operation dialog cannot leave out single values of an enum.
+- `Other` stays a mode: an empty mode would read as unknown while the thermostat runs fan only, dry or sleep; the raw SystemMode tells which.
+- No limit check in HomeBlaze: the thermostat knows its limits and deadband and rejects what it cannot take. Limits, presets, schedules and the fan stay in the raw cluster until a consumer needs them.
+- The raw Thermostat values stay state and are recorded at both paths: a room air conditioner has the Thermostat cluster too but no class that maps it, and only one of the occupied and unoccupied setpoints is in effect.
 
 ### Endpoint tree
 

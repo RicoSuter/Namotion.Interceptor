@@ -163,6 +163,32 @@ namespace Namotion.Devices.Matter.Devices
         [HomeBlaze.Abstractions.Attributes.Operation(Title="Turn on")]
         public System.Threading.Tasks.Task TurnOnAsync(System.Threading.CancellationToken cancellationToken) { }
     }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class MatterThermostat : Namotion.Devices.Matter.MatterDevice, HomeBlaze.Abstractions.Devices.Climate.IThermostat, HomeBlaze.Abstractions.Devices.Climate.IThermostatController, HomeBlaze.Abstractions.Devices.Climate.IThermostatState, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Interceptor.IInterceptorSubject
+    {
+        [Namotion.Interceptor.Attributes.Derived]
+        public decimal? CoolingSetpoint { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public decimal? HeatingSetpoint { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public override string? IconName { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("SetCoolingSetpoint", "IsEnabled")]
+        public bool SetCoolingSetpoint_IsEnabled { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("SetHeatingSetpoint", "IsEnabled")]
+        public bool SetHeatingSetpoint_IsEnabled { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public decimal? Temperature { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public HomeBlaze.Abstractions.Devices.Climate.ThermostatMode? ThermostatMode { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public HomeBlaze.Abstractions.Devices.Climate.ThermostatRunningState? ThermostatRunningState { get; }
+        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public System.Threading.Tasks.Task SetCoolingSetpointAsync(decimal temperature, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task SetHeatingSetpointAsync(decimal temperature, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task SetThermostatModeAsync(HomeBlaze.Abstractions.Devices.Climate.ThermostatMode mode, System.Threading.CancellationToken cancellationToken) { }
+    }
 }
 namespace Namotion.Devices.Matter.Devices.Sensors
 {
