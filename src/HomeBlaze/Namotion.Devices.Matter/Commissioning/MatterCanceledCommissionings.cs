@@ -26,17 +26,17 @@ internal sealed class MatterCanceledCommissionings(ILogger logger)
     }
 
     /// <summary>Tracks a request on the connection whose caller stopped waiting.</summary>
-    public void Track(IMatterController connection, Task<ulong> request)
+    public void Track(IMatterController connection, Task<ulong> request, bool searchedBluetooth)
     {
         lock (_lock)
         {
             _running[request] = connection;
         }
 
-        _ = ObserveAsync(request);
+        _ = ObserveAsync(request, searchedBluetooth);
     }
 
-    private async Task ObserveAsync(Task<ulong> request)
+    private async Task ObserveAsync(Task<ulong> request, bool searchedBluetooth)
     {
         await ((Task)request).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
@@ -46,10 +46,10 @@ internal sealed class MatterCanceledCommissionings(ILogger logger)
             _running.Remove(request);
         }
 
-        Log(request);
+        Log(request, searchedBluetooth);
     }
 
-    private void Log(Task<ulong> request)
+    private void Log(Task<ulong> request, bool searchedBluetooth)
     {
         try
         {
@@ -58,7 +58,7 @@ internal sealed class MatterCanceledCommissionings(ILogger logger)
         }
         catch (MatterException exception)
         {
-            MatterCommissioning.LogFailure(logger, exception);
+            MatterCommissioning.LogFailure(logger, exception, searchedBluetooth);
         }
         catch (InvalidOperationException exception)
         {

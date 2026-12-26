@@ -21,16 +21,17 @@ matterjs-server supports only recent 64-bit Linux and macOS 14 or newer, see its
 
 ### Matter server
 
-The `matter` profile of the [compose file](../administration/installation.md) runs matterjs-server with host networking, which Matter needs for IPv6 link-local addresses and mDNS. The server runs as user 1000 and keeps its fabric, nodes and credentials in `data/Matter/Server`. Create the folder with that owner first; compose does not start the server without it:
+The `matter` profile of the [compose file](../administration/installation.md) runs matterjs-server. Start it with:
 
 ```bash
-sudo install -d -m 700 -o 1000 -g 1000 data/Matter/Server
 docker compose --profile matter up -d
 ```
 
-With the `updater` profile on, start it as described in [Optional services](../administration/installation.md#optional-services).
+If you use the [updater](../administration/installation.md#updater), add `matter` to `COMPOSE_PROFILES` in `.env` instead, such as `COMPOSE_PROFILES=updater,matter`, and run `docker compose up -d`, so the profile stays on after updates.
 
-The server listens only on the Unix socket `data/Matter/Server/matter.sock`, which HomeBlaze sees as `/data/Matter/Server/matter.sock` through its own `data` mount, so no port is opened on the network. Back up `data/Matter/Server` with the rest of the [data folder](../administration/installation.md#data-folder): it holds the fabric's keys, and without them every device has to be commissioned again.
+The server uses host networking, which Matter needs for IPv6 link-local addresses and mDNS, and listens only on the Unix socket `data/Matter/Server/matter.sock`, which HomeBlaze sees as `/data/Matter/Server/matter.sock`; no port is opened on the network.
+
+`data/Matter/Server` holds the fabric's keys, which control every commissioned device. Back it up with the rest of the [data folder](../administration/installation.md#data-folder) and keep every copy as safe as the installation itself. Without the keys, every device has to be reset and added again.
 
 ### Controller
 
@@ -51,22 +52,6 @@ Create a **Matter controller** (group Integrations). There is one per installati
 
 The controller shows its connection (`IsConnected`, `Status`, `StatusMessage`), the server version and whether the server has Bluetooth, Wi-Fi credentials and a Thread dataset. It has its own page, **Matter** in the navigation under the folder that holds it: the nodes with their devices and raw values, the **Add device** panel and the **Wi-Fi and Thread** section. Its widget on a page shows the connection or why there is none, the number of nodes, the server version, what the server can commission with and, while connected with a `ws://` server URL, a link to the server's own dashboard (plain HTTP on the same host and port). On a port other than 5580, the dashboard asks for the WebSocket URL once; the link fills it in, so you only confirm it, and the dashboard remembers it. The dashboard is not linked for the Unix socket, which the browser cannot reach. Saving the controller with a changed `ServerUrl` closes the connection and connects to the new URL; saving it with only a changed `RetryInterval`, or unchanged, keeps a running connection. Either way a wait before the next attempt ends, so saving after a lost connection connects again at once.
 
-### Development
-
-The Aspire AppHost starts matterjs-server when `AppHost:Matter` is `true` (for example `dotnet run --project src/HomeBlaze/HomeBlaze.AppHost -- --AppHost:Matter=true`). It uses host networking, which Docker supports on Linux only, and listens on `127.0.0.1:5580`; set the controller's `ServerUrl` to `ws://localhost:5580/ws`.
-
-The integration is built on three libraries, each documented in its README: [Namotion.Matter](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Matter/README.md), the client of matterjs-server with the generated cluster types, [Namotion.Matter.Generator](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Matter.Generator/README.md), which generates those types from the matter.js model, and [Namotion.Devices.Matter.Generator](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Devices.Matter.Generator/README.md), which generates the cluster subjects and decides which commands become operations.
-
-### Moving to another host
-
-To move the Matter integration to another host together with its devices, move `data/Matter/Server` with the rest of the data folder. It holds the fabric's keys and the commissioned nodes, so the devices stay commissioned and HomeBlaze finds them again under the same paths.
-
-1. Stop HomeBlaze and the Matter server on the old host: `docker compose --profile matter stop`.
-2. Copy the data folder with `sudo cp -a` or `sudo rsync -a`, which keep the owners: `data/Matter/Server` must stay owned by user 1000.
-3. Start both on the new host, which must be on the same network as the devices, since Matter needs the LAN for mDNS and IPv6 link-local addresses.
-
-Never run the old and the new host at the same time with the same `data/Matter/Server`: both would open sessions to the devices as the same controller, so each disturbs the subscriptions and commands of the other. Once the new host runs, delete the old copy, because it holds the fabric's keys. With only a few devices, setting up the new host from scratch and [adding the devices again](#adding-a-device-again) is simpler, and the new fabric leaves nothing of the old one behind.
-
 ## Adding Devices
 
 On the Matter page, enter the device's QR code payload (`MT:...`, the text of the QR code) or its 11- or 21-digit manual pairing code in **Add device** and select **Add device**. The panel first shows what the code says: the vendor and product IDs and how the device can be found, which a manual code does not say. Commissioning can take a few minutes, during which the panel shows a progress bar; the server gives up by itself when it finds no device, by default after 3 minutes. **Cancel** only stops waiting: the server has no way to stop commissioning, so the device can still appear. You can start another attempt at once; if it fails while the canceled one still runs, the panel says "The previous commissioning is still running.", because the device and the server stay busy with the first one until it succeeds or the server gives up. A definitive answer, such as an invalid code or a rejected pairing code, keeps its own message. HomeBlaze tracks the canceled attempt only while the connection to the server lasts: the server keeps commissioning after a reconnect, but HomeBlaze no longer knows of it. The new node appears in the list marked **New** and opens.
@@ -74,7 +59,7 @@ On the Matter page, enter the device's QR code payload (`MT:...`, the text of th
 The controller's **Commission device** operation does the same from the subject browser, and agents can run it with a code you give them.
 
 - A device that is already on your network, such as a device shared from Apple Home, Google Home or Alexa, or a bridge, is found on the network. In the other ecosystem, choose the option that turns on pairing mode or shares the device with another controller, and use the code it shows.
-- A new Wi-Fi or Thread device is commissioned over Bluetooth, which needs a Bluetooth adapter on the server (uncomment the Bluetooth lines of the compose service: the D-Bus mount, `BLUETOOTH_ADAPTER` and `NOBLE_BINDINGS: dbus`, which makes the server use the adapter through BlueZ) and the Wi-Fi credentials or the Thread dataset that the server hands to the device. When a QR code names only Bluetooth and the server has no Bluetooth adapter, the panel says so and does not start. When the server has an adapter but neither Wi-Fi credentials nor a Thread dataset, the panel says so, offers to set them and does not start; with either one set, commissioning starts.
+- A new Wi-Fi or Thread device is commissioned over Bluetooth, which needs a Bluetooth adapter on the server and the Wi-Fi credentials or the Thread dataset that the server hands to the device. When a QR code names only Bluetooth and the server has no Bluetooth adapter, the panel says so and does not start. When the server has an adapter but neither Wi-Fi credentials nor a Thread dataset, the panel says so, offers to set them and does not start; with either one set, commissioning starts.
 - A QR code that names neither Bluetooth nor the network, such as one that names only the device's own Wi-Fi access point, which the server does not use, is searched on the network only.
 - A manual code does not say how the device can be found, so the server tries Bluetooth when it has an adapter.
 
@@ -94,9 +79,33 @@ A Wi-Fi or Thread device added over Bluetooth gets the network to join from the 
 
 Select the node on the Matter page and select **Remove**, or use the node's Delete button in the subject browser. Both run **Remove**, which decommissions the device and removes it from the server, and the node leaves the list once the server reports it removed. It asks for confirmation, and agents cannot run it.
 
-### Adding a device again
+## Moving to another host
+
+To move the Matter integration to another host together with its devices, move `data/Matter/Server` with the rest of the data folder. It holds the [fabric's keys](#matter-server) and the commissioned nodes, so the devices stay commissioned and HomeBlaze finds them again under the same paths.
+
+1. Stop HomeBlaze and the Matter server on the old host: `docker compose --profile matter stop`.
+2. Copy the data folder with `sudo cp -a` or `sudo rsync -a`, which keep the owners.
+3. Start both on the new host, which must be on the same network as the devices, since Matter needs the LAN for mDNS and IPv6 link-local addresses.
+
+Never run the old and the new host at the same time with the same `data/Matter/Server`: both would open sessions to the devices as the same controller, so each disturbs the subscriptions and commands of the other. Once the new host runs, delete the old copy. With only a few devices, setting up the new host from scratch and [adding the devices again](#adding-a-device-again) is simpler, and the new fabric leaves nothing of the old one behind.
+
+## Adding a device again
 
 A device that was reset, or that belonged to another installation, is added like a new one: reset it to factory settings as its manufacturer describes, often by holding a button for several seconds, then add it with its pairing code. A device shared from another ecosystem needs no reset, only a new pairing code from that ecosystem. Remove the old node first if it is still listed. The device gets a new node ID, so its path changes (`/Devices/Matter/Nodes[<new ID>]/...`): update pages and automations that use the old path.
+
+## Removing the Matter integration
+
+1. While the server is connected, remove each device with its node's Delete button. A device that cannot be reached stays on the fabric; reset it to factory settings before adding it elsewhere.
+2. Delete the Matter controller.
+3. Run `docker compose --profile matter rm -sf matter-server matter-server-init`, and remove `matter` from `COMPOSE_PROFILES` in `.env` if it is listed there.
+4. When you no longer need it, delete the server's data with `sudo rm -rf data/Matter`. **This cannot be undone**: without the [fabric's keys](#matter-server), every device has to be reset and added again.
+
+## Troubleshooting
+
+- **"The socket ... does not exist. Start the Matter server (compose profile "matter")."**: the server is not running. Start the profile with `docker compose --profile matter up -d` and check `docker compose --profile matter logs matter-server`.
+- **"The Matter server has schema version ..."**: the server is older than matterjs-server 1.6; update the image.
+- **"No device found. Is it in pairing mode and on the same network?"**, or **"... close to the Matter server's Bluetooth adapter?"** after a Bluetooth search: a device closes its pairing mode after some minutes, and many open it again when powered off and on, such as by taking the battery out and putting it back. Otherwise IPv6 or mDNS does not reach the device, so check that the server runs with host networking on the same network, or move the device closer to the Bluetooth adapter.
+- **A bridged device shows no values**: the bridge reports it unreachable; check the device in the bridge's own app.
 
 ## Subjects
 
@@ -177,14 +186,6 @@ A `MatterButton` publishes a `ButtonEvent` for each press (`Down`), long press (
 ## Security
 
 matterjs-server has no authentication: whoever reaches its socket or port controls every device of the fabric. The compose profile therefore opens no port. If you run the server with a `ws://` URL, keep that port on a trusted network. Wi-Fi passwords and Thread datasets are stored by the server, never by HomeBlaze. The mode 700 of `data/Matter/Server` keeps other local users out, but a host user with uid 1000 can read the fabric's keys and use the socket.
-
-## Troubleshooting
-
-- **"bind source path does not exist" when starting the profile**: `data/Matter/Server` is missing; create it with the setup command.
-- **"The socket ... does not exist. Start the Matter server (compose profile "matter")."**: the server is not running, or `data/Matter/Server` is not owned by user 1000, so it cannot create the socket. Start the profile with `docker compose --profile matter up -d`, fix the owner with `sudo chown -R 1000:1000 data/Matter/Server`, and check `docker compose --profile matter logs matter-server`.
-- **"The Matter server has schema version ..."**: the server is older than matterjs-server 1.6; update the image.
-- **Device not found during commissioning**: the device is not in pairing mode, or IPv6 or mDNS does not reach it. The server must run with host networking on the same network as the device.
-- **A bridged device shows no values**: the bridge reports it unreachable; check the device in the bridge's own app.
 
 ## Design Decisions
 
@@ -271,3 +272,9 @@ The controller keeps its **Commission device** operation, so the subject browser
 Leaving the page stops the wait as Cancel does. The commissioned node is found by the node ID that commissioning returns, so it is marked and opened when its `node_added` event arrives, before or after the answer. The controller keeps tracking a canceled request until the server answers it or the connection ends, also after leaving the page, so a new attempt starts at once and one that fails meanwhile names the running commissioning as the likely cause; a definitive answer of the code or the device keeps its own message. Only canceled requests count: an attempt that another caller, such as a second browser tab or an agent, still waits for reports its own failures to that caller.
 
 - Alternatives: no Cancel, which leaves the panel waiting for up to 3 minutes; hiding the node that appears after a cancel, which would hide a device the fabric now holds; blocking new attempts until the canceled one ends, which holds back a new code for a different device for up to 3 minutes.
+
+## Development
+
+The Aspire AppHost starts matterjs-server when `AppHost:Matter` is `true` (for example `dotnet run --project src/HomeBlaze/HomeBlaze.AppHost -- --AppHost:Matter=true`). It uses host networking, which Docker supports on Linux only, and listens on `127.0.0.1:5580`; set the controller's `ServerUrl` to `ws://localhost:5580/ws`.
+
+The integration is built on three libraries, each documented in its README: [Namotion.Matter](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Matter/README.md), the client of matterjs-server with the generated cluster types, [Namotion.Matter.Generator](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Matter.Generator/README.md), which generates those types from the matter.js model, and [Namotion.Devices.Matter.Generator](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Devices.Matter.Generator/README.md), which generates the cluster subjects and decides which commands become operations.

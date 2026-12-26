@@ -71,13 +71,15 @@ internal sealed class MatterCommissioning
 
     /// <summary>Gets why a commissioning request failed, in plain words.</summary>
     /// <param name="exception">The failure.</param>
+    /// <param name="searchedBluetooth">Whether the server also searched for the device over Bluetooth.</param>
     /// <param name="isUserError">Whether the code or the device's state caused it, which the user fixes.</param>
-    public static string GetFailureMessage(MatterException exception, out bool isUserError)
+    public static string GetFailureMessage(MatterException exception, bool searchedBluetooth, out bool isUserError)
     {
         (var message, isUserError) = IsInvalidCode(exception)
             ? (InvalidCodeMessage, true)
             : exception.CommissioningFailureReason switch
             {
+                MatterCommissioningFailureReason.NotDiscovered when searchedBluetooth => ("No device found. Is it in pairing mode and close to the Matter server's Bluetooth adapter?", true),
                 MatterCommissioningFailureReason.NotDiscovered => ("No device found. Is it in pairing mode and on the same network?", true),
                 MatterCommissioningFailureReason.PasscodeMismatch => ("The device rejected the pairing code.", true),
                 MatterCommissioningFailureReason.AttestationRejected => ("The device's certificates were not accepted.", false),
@@ -94,6 +96,7 @@ internal sealed class MatterCommissioning
     /// </summary>
     /// <param name="connection">The connection the request is sent on; only canceled requests on it count as still running.</param>
     /// <param name="request">The request, sent without the caller's cancellation, with the node ID as its result.</param>
+    /// <param name="searchedBluetooth">Whether the server also searches for the device over Bluetooth.</param>
     /// <param name="cancellationToken">Stops waiting.</param>
     /// <returns>The node ID of the commissioned device.</returns>
     /// <exception cref="OperationCanceledException">The wait was canceled; the exception carries <paramref name="cancellationToken"/>.</exception>
@@ -102,7 +105,7 @@ internal sealed class MatterCommissioning
     /// previous commissioning is still running, unless the code or the device gave a definitive answer.
     /// </exception>
     /// <remarks>Any other exception of the request, such as <see cref="ArgumentException"/>, passes through.</remarks>
-    public async Task<ulong> RunAsync(IMatterController connection, Task<ulong> request, CancellationToken cancellationToken)
+    public async Task<ulong> RunAsync(IMatterController connection, Task<ulong> request, bool searchedBluetooth, CancellationToken cancellationToken)
     {
         try
         {
@@ -110,12 +113,12 @@ internal sealed class MatterCommissioning
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _canceled.Track(connection, request);
+            _canceled.Track(connection, request, searchedBluetooth);
             throw;
         }
         catch (MatterException exception)
         {
-            var message = LogFailure(exception);
+            var message = LogFailure(exception, searchedBluetooth);
             var isPreviousRunning = _canceled.IsAnyRunning(connection) && !IsDefinitiveAnswer(exception);
             throw new InvalidOperationException(isPreviousRunning ? PreviousCommissioningRunningMessage : message, exception);
         }
@@ -124,12 +127,12 @@ internal sealed class MatterCommissioning
     /// <summary>
     /// Logs a failed commissioning request, a user error without the stack trace, and returns why it failed in plain words.
     /// </summary>
-    public string LogFailure(MatterException exception) => LogFailure(_logger, exception);
+    public string LogFailure(MatterException exception, bool searchedBluetooth) => LogFailure(_logger, exception, searchedBluetooth);
 
-    /// <inheritdoc cref="LogFailure(MatterException)"/>
-    public static string LogFailure(ILogger logger, MatterException exception)
+    /// <inheritdoc cref="LogFailure(MatterException, bool)"/>
+    public static string LogFailure(ILogger logger, MatterException exception, bool searchedBluetooth)
     {
-        var message = GetFailureMessage(exception, out var isUserError);
+        var message = GetFailureMessage(exception, searchedBluetooth, out var isUserError);
         if (isUserError)
         {
             logger.LogInformation("Commissioning a Matter device failed: {Reason} The Matter server reported: {Details}", message, exception.Message);
