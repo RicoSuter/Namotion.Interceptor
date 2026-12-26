@@ -17,7 +17,7 @@ The Matter integration controls Matter devices on Wi-Fi, Ethernet and Thread. It
 | macOS | matterjs-server run with Node | Supported by matterjs-server, not tested with HomeBlaze |
 | Windows | on a Linux machine or a Mac | HomeBlaze only; matterjs-server does not support Windows |
 
-matterjs-server supports only recent 64-bit Linux and macOS 14 or newer, see its [OS requirements](https://github.com/matter-js/matterjs-server/blob/main/docs/os_requirements.md); Bluetooth commissioning works on both. On macOS, run matterjs-server 1.5.0 or newer with Node as its [README](https://github.com/matter-js/matterjs-server#readme) describes, and set the controller's `ServerUrl` to `ws://localhost:5580/ws`. On Windows, run the server on a Linux machine or a Mac and set `ServerUrl` to `ws://<host>:5580/ws`, on a trusted network only (see [Security](#security)), or add the devices in another ecosystem and share them to HomeBlaze with a pairing code. A `unix://` URL, the default included, is a configuration error on Windows, which the controller's status explains. Docker Desktop on macOS and Windows cannot use the compose profiles: it runs containers in a virtual machine, so host networking does not reach the LAN, which Matter needs (see [Matter server](#matter-server)).
+The compose profile needs a Linux host, the one HomeBlaze runs on, because its server listens only on a Unix socket in HomeBlaze's data folder. Docker Desktop on macOS and Windows cannot run it: it runs containers in a virtual machine, so host networking does not reach the LAN, which Matter needs (see [Matter server](#matter-server)). Elsewhere, run matterjs-server 1.5.0 or newer with Node as its [README](https://github.com/matter-js/matterjs-server#readme) describes, which listens on port 5580; it supports only recent 64-bit Linux and macOS 14 or newer (see its [OS requirements](https://github.com/matter-js/matterjs-server/blob/main/docs/os_requirements.md)), and Bluetooth commissioning works on both. On macOS, set the controller's `ServerUrl` to `ws://localhost:5580/ws`. On Windows, run it on a Linux machine or a Mac and set `ServerUrl` to `ws://<host>:5580/ws`, on a trusted network only (see [Security](#security)), or add the devices in another ecosystem and share them to HomeBlaze with a pairing code.
 
 ### Matter server
 
@@ -27,7 +27,7 @@ The `matter` profile of the [compose file](../administration/installation.md) ru
 docker compose --profile matter up -d
 ```
 
-If you use the [updater](../administration/installation.md#updater), add `matter` to `COMPOSE_PROFILES` in `.env` instead, such as `COMPOSE_PROFILES=updater,matter`, and run `docker compose up -d`, so the profile stays on after updates.
+If `.env` sets `COMPOSE_PROFILES`, as for the updater, start the profile as [Optional services](../administration/installation.md#optional-services) describes.
 
 The server uses host networking, which Matter needs for IPv6 link-local addresses and mDNS, and listens only on the Unix socket `data/Matter/Server/matter.sock`, which HomeBlaze sees as `/data/Matter/Server/matter.sock`; no port is opened on the network.
 
@@ -45,12 +45,12 @@ The server uses the host's first BlueZ adapter. The block mounts the host's D-Bu
 
 ### Controller
 
-Create a **Matter controller** (group Integrations). There is one per installation.
+In the subject browser, create a **Matter controller** (group Integrations), for example named `Matter` in the `Devices` folder, which the paths below assume. There is one per installation.
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `ServerUrl` | string | `unix:///data/Matter/Server/matter.sock` | The server's socket by its absolute path (`unix:///path`), not on Windows, or its WebSocket URL (`ws://host:5580/ws`, or `wss://` for a server behind TLS) |
-| `RetryInterval` | TimeSpan | 30 s | Wait before connecting again after a failed or lost connection; zero or less uses the default, and at most about 24.8 days is waited |
+| `RetryInterval` | TimeSpan | 30 s | Wait before connecting again after a failed or lost connection; zero or less uses the default |
 
 ```json
 {
@@ -62,7 +62,7 @@ Create a **Matter controller** (group Integrations). There is one per installati
 
 The controller shows its connection (`IsConnected`, `Status`, `StatusMessage`), the server version and whether the server has Bluetooth, Wi-Fi credentials and a Thread dataset. It has its own page, **Matter** in the navigation under the folder that holds it: the nodes with their devices and raw values, the **Add device** panel and the **Wi-Fi and Thread** section. Its widget on a page shows the connection or why there is none, the number of nodes, the server version, what the server can commission with and, while connected with a `ws://` server URL, a link to the server's own dashboard (plain HTTP on the same host and port). On a port other than 5580, the dashboard asks for the WebSocket URL once; the link fills it in, so you only confirm it, and the dashboard remembers it. The dashboard is not linked for the Unix socket, which the browser cannot reach. Saving the controller with a changed `ServerUrl` closes the connection and connects to the new URL; saving it with only a changed `RetryInterval`, or unchanged, keeps a running connection. Either way a wait before the next attempt ends, so saving after a lost connection connects again at once.
 
-## Adding Devices
+## Adding devices
 
 On the Matter page, enter the device's QR code payload (`MT:...`, the text of the QR code) or its 11- or 21-digit manual pairing code in **Add device** and select **Add device**. The panel first shows what the code says: the vendor and product IDs and how the device can be found, which a manual code does not say. Commissioning can take a few minutes, during which the panel shows a progress bar; the server gives up by itself when it finds no device, by default after 3 minutes. **Cancel** only stops waiting: the server has no way to stop commissioning, so the device can still appear. You can start another attempt at once; if it fails while the canceled one still runs, the panel says "The previous commissioning is still running.", because the device and the server stay busy with the first one until it succeeds or the server gives up. A definitive answer, such as an invalid code or a rejected pairing code, keeps its own message. HomeBlaze tracks the canceled attempt only while the connection to the server lasts: the server keeps commissioning after a reconnect, but HomeBlaze no longer knows of it. The new node appears in the list marked **New** and opens.
 
@@ -85,10 +85,6 @@ A Wi-Fi or Thread device added over Bluetooth gets the network to join from the 
 2. Enter that code in **Add device** on the Matter page.
 3. The bridge appears as a node; each Hue light becomes the light class of its Matter device type, such as a `MatterExtendedColorLight` with on/off, brightness, color temperature and color for a color bulb, and Hue sensors become sensor devices. Names come from the Hue app.
 
-## Removing a device
-
-Select the node on the Matter page and select **Remove**, or use the node's Delete button in the subject browser. Both run **Remove**, which decommissions the device and removes it from the server, and the node leaves the list once the server reports it removed. It asks for confirmation, and agents cannot run it.
-
 ## Adding a device again
 
 A device that was reset, or that belonged to another installation, is added like a new one: reset it to factory settings as its manufacturer describes, often by holding a button for several seconds, then add it with its pairing code. A device shared from another ecosystem needs no reset, only a new pairing code from that ecosystem. Remove the old node first if it is still listed. The device gets a new node ID, so its path changes (`/Devices/Matter/Nodes[<new ID>]/...`): update pages and automations that use the old path.
@@ -99,11 +95,17 @@ To move the Matter integration to another host together with its devices, move `
 
 1. Stop HomeBlaze and the Matter server on the old host: `docker compose --profile matter stop`.
 2. Copy the whole compose folder, with the compose file, `.env` and `data`, to the new host as root, for example with `sudo rsync -a` or on a USB disk.
-3. On the new host, which must be on the same network as the devices (see [Matter server](#matter-server)), update `COMPOSE_DIR` in `.env` if the folder's path changed, then start with `docker compose --profile matter up -d`, or with `docker compose up -d` when `COMPOSE_PROFILES` lists `matter`.
+3. On the new host, which must be on the same network as the devices (see [Matter server](#matter-server)), update `COMPOSE_DIR` in `.env` if the folder's path changed, then start the profile as in [Matter server](#matter-server).
 
 Never run the old and the new host at the same time with the same `data/Matter/Server`: both would open sessions to the devices as the same controller, so each disturbs the subscriptions and commands of the other. Once the new host runs, delete the old copy. With only a few devices, setting up the new host from scratch and [adding the devices again](#adding-a-device-again) is simpler, and the new fabric leaves nothing of the old one behind.
 
-## Removing the Matter integration
+## Removing
+
+### Removing a device
+
+Select the node on the Matter page and select **Remove**, or use the node's Delete button in the subject browser. Both run **Remove**, which decommissions the device and removes it from the server, and the node leaves the list once the server reports it removed. It asks for confirmation, and agents cannot run it.
+
+### Removing the Matter integration
 
 1. While the server is connected, remove each device with **Remove** on the Matter page or its node's Delete button. A device that cannot be reached stays on the fabric; reset it to factory settings before adding it elsewhere.
 2. Delete the Matter controller.
@@ -177,7 +179,7 @@ Once a `Release` or `LongRelease` is published, `ButtonState` returns to `None`,
 
 ### Availability
 
-A node is connected while the server reaches it, and a bridged device while its bridge reports it reachable. While a node or device is not connected, its readings are empty, so automations treat them as unknown; its name and identity stay. The values return as soon as the device reports again. When a bridged device is reachable again, HomeBlaze reads its node again, as the server does not send its unchanged values; a read that fails with an error that can pass, a server error or a timeout, is retried, waiting from 1 second up to 1 minute, until it succeeds, the node is gone or the connection ends. A report of the device while a read runs adds one more read after it. When HomeBlaze loses the connection to the server, every reading is empty until it has connected again, which it tries every `RetryInterval`. When HomeBlaze shuts down, the readings keep their last values and only the controller, nodes and devices report disconnected, as with the other integrations, so the history gets no empty value at each shutdown. A command or operation that waits while the connection ends fails with "The connection to the Matter server was closed." after a change of `ServerUrl` or shutdown, or "The connection to the Matter server was lost." otherwise.
+A node is connected while the server reaches it, and a bridged device while its bridge reports it reachable. While a node or device is not connected, its readings are empty, so automations treat them as unknown; its name and identity stay. The values return as soon as the device reports again. When a bridged device is reachable again, HomeBlaze reads its node again, until the read succeeds, as the server does not send its unchanged values. When HomeBlaze loses the connection to the server, every reading is empty until it has connected again, which it tries every `RetryInterval`. When HomeBlaze shuts down, the readings keep their last values and only the controller, nodes and devices report disconnected, as with the other integrations, so the history gets no empty value at each shutdown. A command or operation that waits while the connection ends fails with "The connection to the Matter server was closed." after a change of `ServerUrl` or shutdown, or "The connection to the Matter server was lost." otherwise.
 
 ### Raw Matter attributes
 
@@ -187,7 +189,7 @@ The commands of a cluster are operations of the cluster subject, so even a devic
 
 ### Events
 
-A `MatterButton` publishes a `ButtonEvent` for each press (`Down`), long press (`Repeat`), release (`Release`) and long release (`LongRelease`), which automations can trigger on. Every other Matter event is published by its cluster subject as its own event type, such as `SwitchMultiPressCompleteEvent` with the number of presses, or `BooleanStateStateChangeEvent`. An event carries the time the device reports when that is a date and time; when the device reports the time since it started, or no time, the event carries the time it was received. An event whose number is not newer than the last event of its node, such as one the server delivers again after it restarted, is dropped. The numbering starts anew when a node is commissioned again under the same node ID, or when the device behind a node ID changes (its UniqueID, else its vendor ID, product ID and serial number), such as after the server's storage was reset while HomeBlaze was not connected. An observer that throws is logged with its type and stays subscribed; the connection, the other observers and later events are not affected, so every observer gets every event. When a device or cluster is removed or replaced, or its node is removed, its events complete; they do not complete when HomeBlaze shuts down.
+A `MatterButton` publishes a `ButtonEvent` for each press (`Down`), long press (`Repeat`), release (`Release`) and long release (`LongRelease`), which automations can trigger on. Every other Matter event is published by its cluster subject as its own event type, such as `SwitchMultiPressCompleteEvent` with the number of presses, or `BooleanStateStateChangeEvent`. An event carries the time the device reports when that is a date and time; when the device reports the time since it started, or no time, the event carries the time it was received. An event that the server delivers again, such as after it restarted, is dropped. When a device or cluster is removed or replaced, or its node is removed, its events complete; they do not complete when HomeBlaze shuts down.
 
 ## Limitations
 
@@ -198,7 +200,7 @@ A `MatterButton` publishes a `ButtonEvent` for each press (`Down`), long press (
 
 matterjs-server has no authentication: whoever reaches its socket or port controls every device of the fabric. The compose profile therefore opens no port. If you run the server with a `ws://` URL, keep that port on a trusted network. Wi-Fi passwords and Thread datasets are stored by the server, never by HomeBlaze. The mode 700 of `data/Matter/Server` keeps other local users out, but a host user with uid 1000 can read the fabric's keys and use the socket.
 
-## Design Decisions
+## Design decisions
 
 ### Generated subjects instead of a connector
 
