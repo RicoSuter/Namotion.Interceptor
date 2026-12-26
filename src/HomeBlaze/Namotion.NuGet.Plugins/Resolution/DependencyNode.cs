@@ -30,4 +30,9 @@ internal class DependencyNode
     /// Gets the list of transitive dependencies of this package.
     /// </summary>
     public List<DependencyNode> Dependencies { get; } = [];
+
+    /// <summary>
+    /// Gets the dependencies this package declares with their version ranges, including those resolution skips.
+    /// </summary>
+    public IReadOnlyList<(string PackageId, VersionRange VersionRange)> Requirements { get; set; } = [];
 }

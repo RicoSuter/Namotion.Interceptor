@@ -1,0 +1,59 @@
+using System.IO.Compression;
+
+namespace Namotion.NuGet.Plugins.Tests.Loading;
+
+/// <summary>
+/// Writes minimal NuGet packages into a folder feed.
+/// </summary>
+internal static class TestPackageWriter
+{
+    /// <summary>
+    /// Writes a package with the given dependencies, which are version ranges in nuspec syntax, and an optional assembly.
+    /// </summary>
+    public static void Write(
+        string feedDirectory,
+        string packageName,
+        string version,
+        string? assemblyPath,
+        params (string PackageName, string Version)[] dependencies)
+    {
+        var dependencyElements = string.Concat(dependencies.Select(dependency =>
+            $"""<dependency id="{dependency.PackageName}" version="{dependency.Version}" />"""));
+
+        using var archive = ZipFile.Open(Path.Combine(feedDirectory, $"{packageName}.{version}.nupkg"), ZipArchiveMode.Create);
+
+        var nuspecEntry = archive.CreateEntry($"{packageName}.nuspec");
+        using (var writer = new StreamWriter(nuspecEntry.Open()))
+        {
+            writer.Write($"""
+                <?xml version="1.0" encoding="utf-8"?>
+                <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+                  <metadata>
+                    <id>{packageName}</id>
+                    <version>{version}</version>
+                    <authors>Test</authors>
+                    <description>Test package.</description>
+                    <dependencies>
+                      <group targetFramework="net10.0">{dependencyElements}</group>
+                    </dependencies>
+                  </metadata>
+                </package>
+                """);
+        }
+
+        if (assemblyPath is not null)
+        {
+            archive.CreateEntryFromFile(assemblyPath, $"lib/net10.0/{Path.GetFileName(assemblyPath)}");
+        }
+    }
+
+    /// <summary>
+    /// Adds a file to a package that <see cref="Write"/> wrote.
+    /// </summary>
+    public static void AddFile(string feedDirectory, string packageName, string version, string entryName, string content)
+    {
+        using var archive = ZipFile.Open(Path.Combine(feedDirectory, $"{packageName}.{version}.nupkg"), ZipArchiveMode.Update);
+        using var writer = new StreamWriter(archive.CreateEntry(entryName).Open());
+        writer.Write(content);
+    }
+}

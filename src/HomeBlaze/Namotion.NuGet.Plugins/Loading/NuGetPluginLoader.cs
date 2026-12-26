@@ -101,15 +101,18 @@ public class NuGetPluginLoader : IDisposable
 
         var hostFailures = ValidateHostCompatibility(pluginGraphs, hostResolver);
         failures.AddRange(hostFailures);
-        pluginGraphs.RemoveAll(graph => hostFailures.Any(failure => failure.PackageName == graph.Request.PackageName));
+        RemoveFailedPlugins(pluginGraphs, hostFailures);
 
         var failureCountBeforeDownload = failures.Count;
         await DownloadPackagesAsync(pluginGraphs, failures, hostResolver, cancellationToken);
-        pluginGraphs.RemoveAll(graph => failures.Skip(failureCountBeforeDownload)
-            .Any(failure => failure.PackageName == graph.Request.PackageName));
+        RemoveFailedPlugins(pluginGraphs, failures.Skip(failureCountBeforeDownload));
 
         var pluginManifests = DiscoverHostSharedPackages(
             pluginGraphs, failures, pluginList, hostResolver);
+
+        var sharedPackageFailures = ValidateExternalHostPackages(pluginGraphs, hostResolver);
+        failures.AddRange(sharedPackageFailures);
+        RemoveFailedPlugins(pluginGraphs, sharedPackageFailures);
 
         LoadHostPackages(pluginGraphs, hostResolver);
 
@@ -117,6 +120,12 @@ public class NuGetPluginLoader : IDisposable
             pluginGraphs, failures, pluginManifests);
 
         return new NuGetPluginLoadResult(loadedPlugins, failures);
+    }
+
+    private static void RemoveFailedPlugins(List<ResolvedPluginGraph> pluginGraphs, IEnumerable<NuGetPluginFailure> failures)
+    {
+        var failedNames = failures.Select(failure => failure.PackageName).ToHashSet(StringComparer.Ordinal);
+        pluginGraphs.RemoveAll(graph => failedNames.Contains(graph.Request.PackageName));
     }
 
     /// <summary>
@@ -140,7 +149,8 @@ public class NuGetPluginLoader : IDisposable
 
                 var flatDependencies = graphResolver.FlattenDependencies(graph);
                 var classifications = classifier.ClassifyAll(flatDependencies);
-                pluginGraphs.Add(new ResolvedPluginGraph(request, flatDependencies, classifications));
+                pluginGraphs.Add(new ResolvedPluginGraph(
+                    request, flatDependencies, graphResolver.FlattenRequirements(graph, flatDependencies), classifications));
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -154,9 +164,8 @@ public class NuGetPluginLoader : IDisposable
     }
 
     /// <summary>
-    /// Validates that host dependencies are version-compatible across all plugins.
-    /// Returns a list of failures for plugins that have host version conflicts,
-    /// rather than aborting all plugins.
+    /// Checks the minimum version each plugin requires of the packages in the host's dependency map
+    /// against the host's version. Returns a failure per plugin with conflicts.
     /// </summary>
     private static List<NuGetPluginFailure> ValidateHostCompatibility(
         List<ResolvedPluginGraph> pluginGraphs,
@@ -164,14 +173,27 @@ public class NuGetPluginLoader : IDisposable
     {
         var failures = new List<NuGetPluginFailure>();
 
-        // Check each plugin's host dependencies against the host's deps.json versions
         foreach (var entry in pluginGraphs)
         {
-            var hostDependencies = entry.FlatDependencies
-                .Where(kvp => entry.Classifications.TryGetValue(kvp.Key, out var classification) && classification == NuGetDependencyClassification.Host)
-                .ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            var minimumVersions = new Dictionary<string, NuGetVersion>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (packageName, ranges) in entry.Requirements)
+            {
+                if (!hostResolver.Contains(packageName))
+                {
+                    continue;
+                }
 
-            var conflicts = NuGetVersionCompatibility.FindConflicts(hostDependencies, hostResolver, entry.Request.PackageName);
+                foreach (var range in ranges)
+                {
+                    if (range.MinVersion != null &&
+                        (!minimumVersions.TryGetValue(packageName, out var existing) || range.MinVersion > existing))
+                    {
+                        minimumVersions[packageName] = range.MinVersion;
+                    }
+                }
+            }
+
+            var conflicts = NuGetVersionCompatibility.FindConflicts(minimumVersions, hostResolver, entry.Request.PackageName);
             if (conflicts.Count > 0)
             {
                 failures.Add(new NuGetPluginFailure(
@@ -181,70 +203,90 @@ public class NuGetPluginLoader : IDisposable
             }
         }
 
-        // Validate external host package version compatibility across plugins
-        var additionalHostRequirements = new Dictionary<string, List<(string PluginName, VersionRange Range)>>(StringComparer.OrdinalIgnoreCase);
+        return failures;
+    }
+
+    /// <summary>
+    /// Checks that the version ranges all plugins require of each external host package have a common subset.
+    /// Returns a failure for every plugin that requires a conflicting package, also when the ranges are all its own.
+    /// </summary>
+    private List<NuGetPluginFailure> ValidateExternalHostPackages(
+        List<ResolvedPluginGraph> pluginGraphs,
+        HostDependencyResolver hostResolver)
+    {
+        var failures = new List<NuGetPluginFailure>();
+
+        var requirements = new Dictionary<string, List<(string PluginName, VersionRange Range)>>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in pluginGraphs)
         {
-            // Skip plugins already failed above
-            if (failures.Any(failure => failure.PackageName == entry.Request.PackageName))
+            foreach (var (packageName, ranges) in entry.Requirements)
             {
-                continue;
-            }
-
-            foreach (var (packageName, version) in entry.FlatDependencies)
-            {
-                if (IsExternalHostPackage(packageName, entry.Classifications, hostResolver))
+                if (!IsExternalHostRequirement(packageName, entry.Classifications, hostResolver))
                 {
-                    if (!additionalHostRequirements.ContainsKey(packageName))
-                    {
-                        additionalHostRequirements[packageName] = [];
-                    }
-
-                    additionalHostRequirements[packageName].Add(
-                        (entry.Request.PackageName, new VersionRange(version)));
+                    continue;
                 }
+
+                if (!requirements.TryGetValue(packageName, out var pluginRanges))
+                {
+                    pluginRanges = [];
+                    requirements[packageName] = pluginRanges;
+                }
+
+                pluginRanges.AddRange(ranges.Select(range => (entry.Request.PackageName, range)));
             }
         }
 
-        if (additionalHostRequirements.Count > 0)
+        if (requirements.Count == 0)
         {
-            var hostVersionResult = HostPackageVersionResolver.ResolveVersions(additionalHostRequirements);
-            if (!hostVersionResult.Success)
-            {
-                // Determine which plugins contributed to each conflict and fail them
-                var conflictingPluginNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var conflict in hostVersionResult.Conflicts)
-                {
-                    // Find all plugins that require this conflicting package
-                    foreach (var (pluginName, _) in conflict.PluginRanges)
-                    {
-                        conflictingPluginNames.Add(pluginName);
-                    }
-                }
+            return failures;
+        }
 
-                foreach (var pluginName in conflictingPluginNames)
-                {
-                    // Only add if not already failed
-                    if (!failures.Any(failure => failure.PackageName.Equals(pluginName, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        var pluginConflicts = hostVersionResult.Conflicts
-                            .Where(conflict =>
-                                conflict.PluginRanges.Any(range => range.PluginName.Equals(pluginName, StringComparison.OrdinalIgnoreCase)))
-                            .ToList();
+        var hostVersionResult = HostPackageVersionResolver.ResolveVersions(requirements);
+        if (hostVersionResult.Success)
+        {
+            return failures;
+        }
 
-                        var conflictDescriptions = pluginConflicts.Select(conflict =>
-                            $"{conflict.PackageName}: incompatible ranges from {string.Join(", ", conflict.PluginRanges.Select(r => $"'{r.PluginName}' ({r.VersionRange})"))}");
+        var conflictingPluginNames = hostVersionResult.Conflicts
+            .SelectMany(conflict => conflict.PluginRanges.Select(range => range.PluginName))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
 
-                        failures.Add(new NuGetPluginFailure(
-                            pluginName,
-                            $"Cross-plugin host version conflicts: {string.Join("; ", conflictDescriptions)}",
-                            Conflicts: pluginConflicts));
-                    }
-                }
-            }
+        foreach (var pluginName in conflictingPluginNames)
+        {
+            var pluginConflicts = hostVersionResult.Conflicts
+                .Where(conflict =>
+                    conflict.PluginRanges.Any(range => range.PluginName.Equals(pluginName, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+
+            var conflictDescriptions = pluginConflicts.Select(conflict =>
+                $"{conflict.PackageName}: incompatible ranges from {string.Join(", ", conflict.PluginRanges.Select(r => $"'{r.PluginName}' ({r.VersionRange})"))}");
+
+            failures.Add(new NuGetPluginFailure(
+                pluginName,
+                $"Host-shared package version conflicts: {string.Join("; ", conflictDescriptions)}",
+                Conflicts: pluginConflicts));
         }
 
         return failures;
+    }
+
+    /// <summary>
+    /// Whether a required package is an external host package: one the <see cref="NuGetPluginLoaderOptions.IsHostPackage"/>
+    /// predicate matches, which resolution skips, or a resolved one classified as host after the host-shared discovery.
+    /// </summary>
+    private bool IsExternalHostRequirement(
+        string packageName,
+        Dictionary<string, NuGetDependencyClassification> classifications,
+        HostDependencyResolver hostResolver)
+    {
+        if (hostResolver.Contains(packageName))
+        {
+            return false;
+        }
+
+        return classifications.TryGetValue(packageName, out var classification)
+            ? classification == NuGetDependencyClassification.Host
+            : _options.IsHostPackage?.Invoke(packageName) == true;
     }
 
     /// <summary>
@@ -659,9 +701,11 @@ public class NuGetPluginLoader : IDisposable
 
     /// <summary>
     /// Holds the resolved dependency graph and classifications for a single plugin request.
+    /// <see cref="Requirements"/> maps each package the graph requires, also the skipped ones, to the declared version ranges.
     /// </summary>
     private record ResolvedPluginGraph(
         NuGetPluginReference Request,
         Dictionary<string, NuGetVersion> FlatDependencies,
+        Dictionary<string, List<VersionRange>> Requirements,
         Dictionary<string, NuGetDependencyClassification> Classifications);
 }
