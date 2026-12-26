@@ -242,7 +242,7 @@ Nodes, devices and clusters are keyed by their Matter IDs in the protocol's type
 
 Each container of the Matter controller keeps its data in its own folder under `data/Matter`; the server's is `data/Matter/Server`.
 
-- Why: one folder per subject, with room for more containers such as a Thread border router; each container mounts only its own folder, so it cannot reach a sibling's files. Only the short-lived `matter-server-init` mounts `data/Matter`, to create the server's folder.
+- Why: one folder per subject, with room for more containers such as a Thread border router; each container mounts only its own folder, so it cannot reach a sibling's files.
 - Alternatives: (A) `data/Matter` for the server, with sibling containers in folders like `data/Thread` beside it, which spreads one subject over several top-level folders; (B) nested folders, which would put the other containers' files inside the server's mount.
 
 ### No discovery and no setup component
