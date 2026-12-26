@@ -157,6 +157,13 @@ public static class SmokeCoAlarm
         {
             AlarmSeverityLevel = (AlarmStateEnum)MatterFields.Required(value, 0, "alarmSeverityLevel").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AlarmSeverityLevel", AlarmSeverityLevel);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the CoAlarm event.</summary>
@@ -169,6 +176,13 @@ public static class SmokeCoAlarm
         {
             AlarmSeverityLevel = (AlarmStateEnum)MatterFields.Required(value, 0, "alarmSeverityLevel").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AlarmSeverityLevel", AlarmSeverityLevel);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the LowBattery event.</summary>
@@ -181,6 +195,13 @@ public static class SmokeCoAlarm
         {
             AlarmSeverityLevel = (AlarmStateEnum)MatterFields.Required(value, 0, "alarmSeverityLevel").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AlarmSeverityLevel", AlarmSeverityLevel);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the InterconnectSmokeAlarm event.</summary>
@@ -193,6 +214,13 @@ public static class SmokeCoAlarm
         {
             AlarmSeverityLevel = (AlarmStateEnum)MatterFields.Required(value, 0, "alarmSeverityLevel").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AlarmSeverityLevel", AlarmSeverityLevel);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the InterconnectCoAlarm event.</summary>
@@ -205,5 +233,12 @@ public static class SmokeCoAlarm
         {
             AlarmSeverityLevel = (AlarmStateEnum)MatterFields.Required(value, 0, "alarmSeverityLevel").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AlarmSeverityLevel", AlarmSeverityLevel);
+            return text.Append('}').ToString();
+        }
     }
 }

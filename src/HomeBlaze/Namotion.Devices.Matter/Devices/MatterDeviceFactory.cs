@@ -1,8 +1,9 @@
+using Microsoft.Extensions.Logging;
 using Namotion.Devices.Matter.Devices.Lights;
 using Namotion.Devices.Matter.Devices.Sensors;
-using Namotion.Matter;
+using Namotion.Devices.Matter.Runtime;
 using Namotion.Matter.Clusters;
-using Namotion.Matter.Values;
+using NodeData = Namotion.Matter.MatterNode;
 
 namespace Namotion.Devices.Matter.Devices;
 
@@ -17,6 +18,7 @@ internal static class MatterDeviceFactory
         (DeviceTypes.DimmableLight, static (node, parent, endpoint, types) => new MatterDimmableLight(node, parent, endpoint, types)),
         (DeviceTypes.OnOffLight, static (node, parent, endpoint, types) => new MatterOnOffLight(node, parent, endpoint, types)),
         (DeviceTypes.OnOffPlugInUnit, static (node, parent, endpoint, types) => new MatterPlug(node, parent, endpoint, types)),
+        (DeviceTypes.Thermostat, static (node, parent, endpoint, types) => new MatterThermostat(node, parent, endpoint, types)),
         (DeviceTypes.ContactSensor, static (node, parent, endpoint, types) => new MatterContactSensor(node, parent, endpoint, types)),
         (DeviceTypes.OccupancySensor, static (node, parent, endpoint, types) => new MatterOccupancySensor(node, parent, endpoint, types)),
         (DeviceTypes.TemperatureSensor, static (node, parent, endpoint, types) => new MatterTemperatureSensor(node, parent, endpoint, types)),
@@ -25,8 +27,7 @@ internal static class MatterDeviceFactory
     ];
 
     /// <summary>Creates the device class of the first matching rule, else a <see cref="MatterButton"/> or a <see cref="MatterDevice"/>.</summary>
-    public static MatterDevice Create(
-        MatterNode node, MatterDevice? parent, ushort endpoint, IReadOnlyList<uint> deviceTypes, IReadOnlyDictionary<AttributePath, MatterValue> attributes)
+    public static MatterDevice Create(MatterNode node, MatterDevice? parent, ushort endpoint, IReadOnlyList<uint> deviceTypes, NodeData nodeData, ILogger logger)
     {
         foreach (var (deviceType, create) in Rules)
         {
@@ -36,14 +37,12 @@ internal static class MatterDeviceFactory
             }
         }
 
-        return deviceTypes.Contains(DeviceTypes.GenericSwitch) && IsMomentarySwitch(endpoint, attributes)
+        return deviceTypes.Contains(DeviceTypes.GenericSwitch) && IsMomentarySwitch(nodeData, endpoint, logger)
             ? new MatterButton(node, parent, endpoint, deviceTypes)
             : new MatterDevice(node, parent, endpoint, deviceTypes);
     }
 
-    /// <summary>A latching switch, or one whose FeatureMap is not reported, stays a <see cref="MatterDevice"/>.</summary>
-    private static bool IsMomentarySwitch(ushort endpoint, IReadOnlyDictionary<AttributePath, MatterValue> attributes)
-        => attributes.TryGetValue(new AttributePath(endpoint, Switch.Id, Globals.Attributes.FeatureMap), out var featureMap) &&
-           featureMap.Kind == MatterValueKind.Number &&
-           (featureMap.GetUInt32() & (uint)Switch.Feature.MomentarySwitch) != 0;
+    /// <summary>A latching switch, or one whose FeatureMap is not reported or cannot be read, stays a <see cref="MatterDevice"/>.</summary>
+    private static bool IsMomentarySwitch(NodeData nodeData, ushort endpoint, ILogger logger)
+        => ((MatterEndpointTree.ReadFeatureMap(nodeData, endpoint, Switch.Id, logger) ?? 0) & (uint)Switch.Feature.MomentarySwitch) != 0;
 }

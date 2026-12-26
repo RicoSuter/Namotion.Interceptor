@@ -165,6 +165,17 @@ public static class DeviceEnergyManagement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "StartTime", StartTime);
+            MatterText.AppendField(text, "Duration", Duration);
+            if (NominalPower is not null) MatterText.AppendField(text, "NominalPower", NominalPower);
+            if (MaximumEnergy is not null) MatterText.AppendField(text, "MaximumEnergy", MaximumEnergy);
+            if (LoadControl is not null) MatterText.AppendField(text, "LoadControl", LoadControl);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class CostStruct : IMatterPayload
@@ -201,6 +212,16 @@ public static class DeviceEnergyManagement
                 writer.WriteUInt64(field3);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CostType", CostType);
+            MatterText.AppendField(text, "Value", Value);
+            MatterText.AppendField(text, "DecimalPoints", DecimalPoints);
+            if (Currency is not null) MatterText.AppendField(text, "Currency", Currency);
+            return text.Append('}').ToString();
         }
     }
 
@@ -318,6 +339,21 @@ public static class DeviceEnergyManagement
             writer.WriteUInt64((ulong)ForecastUpdateReason);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ForecastId", ForecastId);
+            MatterText.AppendField(text, "ActiveSlotNumber", ActiveSlotNumber);
+            MatterText.AppendField(text, "StartTime", StartTime);
+            MatterText.AppendField(text, "EndTime", EndTime);
+            if (EarliestStartTime.IsPresent) MatterText.AppendField(text, "EarliestStartTime", EarliestStartTime.Value);
+            if (LatestEndTime is not null) MatterText.AppendField(text, "LatestEndTime", LatestEndTime);
+            MatterText.AppendField(text, "IsPausable", IsPausable);
+            MatterText.AppendField(text, "Slots", Slots);
+            MatterText.AppendField(text, "ForecastUpdateReason", ForecastUpdateReason);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum ForecastUpdateReasonEnum
@@ -364,6 +400,14 @@ public static class DeviceEnergyManagement
             writer.WriteUInt64((ulong)Cause);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PowerAdjustCapability", PowerAdjustCapability);
+            MatterText.AppendField(text, "Cause", Cause);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum PowerAdjustReasonEnum
@@ -405,6 +449,16 @@ public static class DeviceEnergyManagement
             writer.WriteInt64(MatterTime.ToSeconds(MaxDuration, 0, uint.MaxValue));
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "MinPower", MinPower);
+            MatterText.AppendField(text, "MaxPower", MaxPower);
+            MatterText.AppendField(text, "MinDuration", MinDuration);
+            MatterText.AppendField(text, "MaxDuration", MaxDuration);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class SlotAdjustmentStruct : IMatterPayload
@@ -436,6 +490,15 @@ public static class DeviceEnergyManagement
             writer.WriteFieldName(2, "duration");
             writer.WriteInt64(MatterTime.ToSeconds(Duration, 0, uint.MaxValue));
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SlotIndex", SlotIndex);
+            if (NominalPower is not null) MatterText.AppendField(text, "NominalPower", NominalPower);
+            MatterText.AppendField(text, "Duration", Duration);
+            return text.Append('}').ToString();
         }
     }
 
@@ -580,6 +643,30 @@ public static class DeviceEnergyManagement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "MinDuration", MinDuration);
+            MatterText.AppendField(text, "MaxDuration", MaxDuration);
+            MatterText.AppendField(text, "DefaultDuration", DefaultDuration);
+            MatterText.AppendField(text, "ElapsedSlotTime", ElapsedSlotTime);
+            MatterText.AppendField(text, "RemainingSlotTime", RemainingSlotTime);
+            if (SlotIsPausable is not null) MatterText.AppendField(text, "SlotIsPausable", SlotIsPausable);
+            if (MinPauseDuration is not null) MatterText.AppendField(text, "MinPauseDuration", MinPauseDuration);
+            if (MaxPauseDuration is not null) MatterText.AppendField(text, "MaxPauseDuration", MaxPauseDuration);
+            if (ManufacturerEsaState is not null) MatterText.AppendField(text, "ManufacturerEsaState", ManufacturerEsaState);
+            if (NominalPower is not null) MatterText.AppendField(text, "NominalPower", NominalPower);
+            if (MinPower is not null) MatterText.AppendField(text, "MinPower", MinPower);
+            if (MaxPower is not null) MatterText.AppendField(text, "MaxPower", MaxPower);
+            if (NominalEnergy is not null) MatterText.AppendField(text, "NominalEnergy", NominalEnergy);
+            if (Costs is not null) MatterText.AppendField(text, "Costs", Costs);
+            if (MinPowerAdjustment is not null) MatterText.AppendField(text, "MinPowerAdjustment", MinPowerAdjustment);
+            if (MaxPowerAdjustment is not null) MatterText.AppendField(text, "MaxPowerAdjustment", MaxPowerAdjustment);
+            if (MinDurationAdjustment is not null) MatterText.AppendField(text, "MinDurationAdjustment", MinDurationAdjustment);
+            if (MaxDurationAdjustment is not null) MatterText.AppendField(text, "MaxDurationAdjustment", MaxDurationAdjustment);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the PowerAdjustRequest command.</summary>
@@ -696,6 +783,15 @@ public static class DeviceEnergyManagement
             Duration = MatterFields.Required(value, 1, "duration").GetElapsedSeconds(),
             EnergyUse = MatterFields.Required(value, 2, "energyUse").GetInt64(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Cause", Cause);
+            MatterText.AppendField(text, "Duration", Duration);
+            MatterText.AppendField(text, "EnergyUse", EnergyUse);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the Resumed event.</summary>
@@ -708,5 +804,12 @@ public static class DeviceEnergyManagement
         {
             Cause = (CauseEnum)MatterFields.Required(value, 0, "cause").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Cause", Cause);
+            return text.Append('}').ToString();
+        }
     }
 }

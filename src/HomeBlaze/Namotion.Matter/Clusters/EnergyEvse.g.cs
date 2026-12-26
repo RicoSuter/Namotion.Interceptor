@@ -156,6 +156,14 @@ public static class EnergyEvse
             MatterFields.WriteList(writer, ChargingTargets);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "DayOfWeekForSequence", DayOfWeekForSequence);
+            MatterText.AppendField(text, "ChargingTargets", ChargingTargets);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class ChargingTargetStruct : IMatterPayload
@@ -190,6 +198,15 @@ public static class EnergyEvse
                 writer.WriteInt64(field2);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "TargetTimeMinutesPastMidnight", TargetTimeMinutesPastMidnight);
+            if (TargetSoC is not null) MatterText.AppendField(text, "TargetSoC", TargetSoC);
+            if (AddedEnergy is not null) MatterText.AppendField(text, "AddedEnergy", AddedEnergy);
+            return text.Append('}').ToString();
         }
     }
 
@@ -264,6 +281,13 @@ public static class EnergyEvse
         {
             ChargingTargetSchedules = MatterFields.Required(value, 0, "chargingTargetSchedules").GetList(ChargingTargetScheduleStruct.Read),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ChargingTargetSchedules", ChargingTargetSchedules);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the EnableCharging command.</summary>
@@ -344,6 +368,13 @@ public static class EnergyEvse
         {
             SessionId = MatterFields.Required(value, 0, "sessionId").GetUInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SessionId", SessionId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the EvNotDetected event.</summary>
@@ -368,6 +399,17 @@ public static class EnergyEvse
             SessionEnergyCharged = MatterFields.Required(value, 3, "sessionEnergyCharged").GetInt64(),
             SessionEnergyDischarged = MatterFields.Optional(value, 4, "sessionEnergyDischarged") is { IsNull: false } field4 ? field4.GetInt64() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SessionId", SessionId);
+            MatterText.AppendField(text, "State", State);
+            MatterText.AppendField(text, "SessionDuration", SessionDuration);
+            MatterText.AppendField(text, "SessionEnergyCharged", SessionEnergyCharged);
+            if (SessionEnergyDischarged is not null) MatterText.AppendField(text, "SessionEnergyDischarged", SessionEnergyDischarged);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the EnergyTransferStarted event.</summary>
@@ -389,6 +431,16 @@ public static class EnergyEvse
             MaximumCurrent = MatterFields.Required(value, 2, "maximumCurrent").GetInt64(),
             MaximumDischargeCurrent = MatterFields.Optional(value, 3, "maximumDischargeCurrent") is { IsNull: false } field3 ? field3.GetInt64() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SessionId", SessionId);
+            MatterText.AppendField(text, "State", State);
+            MatterText.AppendField(text, "MaximumCurrent", MaximumCurrent);
+            if (MaximumDischargeCurrent is not null) MatterText.AppendField(text, "MaximumDischargeCurrent", MaximumDischargeCurrent);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the EnergyTransferStopped event.</summary>
@@ -413,6 +465,17 @@ public static class EnergyEvse
             EnergyTransferred = MatterFields.Required(value, 4, "energyTransferred").GetInt64(),
             EnergyDischarged = MatterFields.Optional(value, 5, "energyDischarged") is { IsNull: false } field5 ? field5.GetInt64() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SessionId", SessionId);
+            MatterText.AppendField(text, "State", State);
+            MatterText.AppendField(text, "Reason", Reason);
+            MatterText.AppendField(text, "EnergyTransferred", EnergyTransferred);
+            if (EnergyDischarged is not null) MatterText.AppendField(text, "EnergyDischarged", EnergyDischarged);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the Fault event.</summary>
@@ -434,6 +497,16 @@ public static class EnergyEvse
             FaultStatePreviousState = (FaultStateEnum)MatterFields.Required(value, 2, "faultStatePreviousState").GetInt32(),
             FaultStateCurrentState = (FaultStateEnum)MatterFields.Required(value, 4, "faultStateCurrentState").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SessionId", SessionId);
+            MatterText.AppendField(text, "State", State);
+            MatterText.AppendField(text, "FaultStatePreviousState", FaultStatePreviousState);
+            MatterText.AppendField(text, "FaultStateCurrentState", FaultStateCurrentState);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the Rfid event.</summary>
@@ -446,5 +519,12 @@ public static class EnergyEvse
         {
             Uid = MatterFields.Required(value, 0, "uid").GetBytes(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Uid", Uid);
+            return text.Append('}').ToString();
+        }
     }
 }

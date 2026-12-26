@@ -136,6 +136,18 @@ public static class BasicInformation
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CaseSessionsPerFabric", CaseSessionsPerFabric);
+            MatterText.AppendField(text, "SubscriptionsPerFabric", SubscriptionsPerFabric);
+            if (SimultaneousInvocationsSupported is not null) MatterText.AppendField(text, "SimultaneousInvocationsSupported", SimultaneousInvocationsSupported);
+            if (SimultaneousWritesSupported is not null) MatterText.AppendField(text, "SimultaneousWritesSupported", SimultaneousWritesSupported);
+            if (ReadPathsSupported is not null) MatterText.AppendField(text, "ReadPathsSupported", ReadPathsSupported);
+            if (SubscribePathsSupported is not null) MatterText.AppendField(text, "SubscribePathsSupported", SubscribePathsSupported);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum ColorEnum
@@ -192,6 +204,14 @@ public static class BasicInformation
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Finish", Finish);
+            MatterText.AppendField(text, "PrimaryColor", PrimaryColor);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum ProductFinishEnum
@@ -214,6 +234,13 @@ public static class BasicInformation
         {
             SoftwareVersion = MatterFields.Required(value, 0, "softwareVersion").GetUInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SoftwareVersion", SoftwareVersion);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the Leave event.</summary>
@@ -226,6 +253,13 @@ public static class BasicInformation
         {
             FabricIndex = MatterFields.Required(value, 0, "fabricIndex").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ReachableChanged event.</summary>
@@ -238,5 +272,12 @@ public static class BasicInformation
         {
             ReachableNewValue = MatterFields.Required(value, 0, "reachableNewValue").GetBoolean(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ReachableNewValue", ReachableNewValue);
+            return text.Append('}').ToString();
+        }
     }
 }

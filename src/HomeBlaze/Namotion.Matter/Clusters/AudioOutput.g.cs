@@ -76,6 +76,15 @@ public static class AudioOutput
             writer.WriteString(Name);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Index", Index);
+            MatterText.AppendField(text, "OutputType", OutputType);
+            MatterText.AppendField(text, "Name", Name);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum OutputTypeEnum

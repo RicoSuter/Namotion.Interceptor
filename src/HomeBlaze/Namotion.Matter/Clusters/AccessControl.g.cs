@@ -167,6 +167,18 @@ public static class AccessControl
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Privilege", Privilege);
+            MatterText.AppendField(text, "AuthMode", AuthMode);
+            MatterText.AppendField(text, "Subjects", Subjects);
+            MatterText.AppendField(text, "Targets", Targets);
+            if (AuxiliaryType is not null) MatterText.AppendField(text, "AuxiliaryType", AuxiliaryType);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class AccessControlExtensionStruct : IMatterPayload
@@ -193,6 +205,14 @@ public static class AccessControl
                 writer.WriteUInt64(field254);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Data", Data);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
         }
     }
 
@@ -244,6 +264,15 @@ public static class AccessControl
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Cluster", Cluster);
+            MatterText.AppendField(text, "Endpoint", Endpoint);
+            MatterText.AppendField(text, "DeviceType", DeviceType);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class AccessRestrictionEntryStruct : IMatterPayload
@@ -281,6 +310,16 @@ public static class AccessControl
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Endpoint", Endpoint);
+            MatterText.AppendField(text, "Cluster", Cluster);
+            MatterText.AppendField(text, "Restrictions", Restrictions);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class AccessRestrictionStruct : IMatterPayload
@@ -311,6 +350,14 @@ public static class AccessControl
                 writer.WriteNull();
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Type", Type);
+            MatterText.AppendField(text, "Id", Id);
+            return text.Append('}').ToString();
         }
     }
 
@@ -356,6 +403,15 @@ public static class AccessControl
             MatterFields.WriteList(writer, Restrictions);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Endpoint", Endpoint);
+            MatterText.AppendField(text, "Cluster", Cluster);
+            MatterText.AppendField(text, "Restrictions", Restrictions);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ReviewFabricRestrictions command.</summary>
@@ -382,6 +438,13 @@ public static class AccessControl
         {
             Token = MatterFields.Required(value, 0, "token").GetUInt64(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Token", Token);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AccessControlEntryChanged event.</summary>
@@ -406,6 +469,17 @@ public static class AccessControl
             LatestValue = MatterFields.Optional(value, 4, "latestValue") is { IsNull: false } field4 ? AccessControlEntryStruct.Read(field4) : null,
             FabricIndex = MatterFields.Required(value, 254, "fabricIndex").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AdminNodeId", AdminNodeId);
+            MatterText.AppendField(text, "AdminPasscodeId", AdminPasscodeId);
+            MatterText.AppendField(text, "ChangeType", ChangeType);
+            MatterText.AppendField(text, "LatestValue", LatestValue);
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AccessControlExtensionChanged event.</summary>
@@ -430,6 +504,17 @@ public static class AccessControl
             LatestValue = MatterFields.Optional(value, 4, "latestValue") is { IsNull: false } field4 ? AccessControlExtensionStruct.Read(field4) : null,
             FabricIndex = MatterFields.Required(value, 254, "fabricIndex").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AdminNodeId", AdminNodeId);
+            MatterText.AppendField(text, "AdminPasscodeId", AdminPasscodeId);
+            MatterText.AppendField(text, "ChangeType", ChangeType);
+            MatterText.AppendField(text, "LatestValue", LatestValue);
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the FabricRestrictionReviewUpdate event.</summary>
@@ -451,6 +536,16 @@ public static class AccessControl
             ArlRequestFlowUrl = MatterFields.Optional(value, 2, "arlRequestFlowUrl") is { IsNull: false } field2 ? field2.GetString() : null,
             FabricIndex = MatterFields.Required(value, 254, "fabricIndex").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Token", Token);
+            if (Instruction is not null) MatterText.AppendField(text, "Instruction", Instruction);
+            if (ArlRequestFlowUrl is not null) MatterText.AppendField(text, "ArlRequestFlowUrl", ArlRequestFlowUrl);
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AuxiliaryAccessUpdated event.</summary>
@@ -466,5 +561,13 @@ public static class AccessControl
             AdminNodeId = MatterFields.Optional(value, 0, "adminNodeId") is { IsNull: false } field0 ? field0.GetUInt64() : null,
             FabricIndex = MatterFields.Required(value, 254, "fabricIndex").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AdminNodeId", AdminNodeId);
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 }

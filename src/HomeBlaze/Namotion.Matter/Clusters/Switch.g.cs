@@ -74,6 +74,13 @@ public static class Switch
         {
             NewPosition = MatterFields.Required(value, 0, "newPosition").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NewPosition", NewPosition);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the InitialPress event.</summary>
@@ -86,6 +93,13 @@ public static class Switch
         {
             NewPosition = MatterFields.Required(value, 0, "newPosition").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NewPosition", NewPosition);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the LongPress event.</summary>
@@ -98,6 +112,13 @@ public static class Switch
         {
             NewPosition = MatterFields.Required(value, 0, "newPosition").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NewPosition", NewPosition);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ShortRelease event.</summary>
@@ -110,6 +131,13 @@ public static class Switch
         {
             PreviousPosition = MatterFields.Required(value, 0, "previousPosition").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PreviousPosition", PreviousPosition);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the LongRelease event.</summary>
@@ -122,6 +150,13 @@ public static class Switch
         {
             PreviousPosition = MatterFields.Required(value, 0, "previousPosition").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PreviousPosition", PreviousPosition);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the MultiPressOngoing event.</summary>
@@ -137,6 +172,14 @@ public static class Switch
             NewPosition = MatterFields.Required(value, 0, "newPosition").GetByte(),
             CurrentNumberOfPressesCounted = MatterFields.Required(value, 1, "currentNumberOfPressesCounted").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NewPosition", NewPosition);
+            MatterText.AppendField(text, "CurrentNumberOfPressesCounted", CurrentNumberOfPressesCounted);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the MultiPressComplete event.</summary>
@@ -152,5 +195,13 @@ public static class Switch
             PreviousPosition = MatterFields.Required(value, 0, "previousPosition").GetByte(),
             TotalNumberOfPressesCounted = MatterFields.Required(value, 1, "totalNumberOfPressesCounted").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PreviousPosition", PreviousPosition);
+            MatterText.AppendField(text, "TotalNumberOfPressesCounted", TotalNumberOfPressesCounted);
+            return text.Append('}').ToString();
+        }
     }
 }

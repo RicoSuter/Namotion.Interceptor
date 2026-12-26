@@ -26,18 +26,23 @@ public partial class EnergyPreferenceCluster : MatterCluster
     public override string Title => "Energy preference";
 
     /// <summary>EnergyBalances (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.BalanceStruct>? EnergyBalances { get; internal set; }
 
     /// <summary>CurrentEnergyBalance (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? CurrentEnergyBalance { get; internal set; }
 
     /// <summary>EnergyPriorities (0x0002), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.EnergyPriorityEnum>? EnergyPriorities { get; internal set; }
 
     /// <summary>LowPowerModeSensitivities (0x0003), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.BalanceStruct>? LowPowerModeSensitivities { get; internal set; }
 
     /// <summary>CurrentLowPowerModeSensitivity (0x0004), or null when not reported.</summary>
+    [State]
     public partial byte? CurrentLowPowerModeSensitivity { get; internal set; }
 
     /// <inheritdoc />

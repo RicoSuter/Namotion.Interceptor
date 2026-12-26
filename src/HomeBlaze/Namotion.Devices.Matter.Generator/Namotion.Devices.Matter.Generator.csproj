@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="operations.json" LogicalName="Matter/operations.json" />
+    <EmbeddedResource Include="states.json" LogicalName="Matter/states.json" />
   </ItemGroup>
 
   <ItemGroup>
@@ -14,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\HomeBlaze.Abstractions\HomeBlaze.Abstractions.csproj" />
     <ProjectReference Include="..\Namotion.Matter.Generator\Namotion.Matter.Generator.csproj" />
   </ItemGroup>
 

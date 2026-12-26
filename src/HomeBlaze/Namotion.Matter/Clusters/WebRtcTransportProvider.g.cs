@@ -176,6 +176,16 @@ public static class WebRtcTransportProvider
             VideoStreamId = value.TryGetField(2, "videoStreamId", out var field2) ? new Optional<ushort?>(field2.IsNull ? null : field2.GetUInt16()) : default,
             AudioStreamId = value.TryGetField(3, "audioStreamId", out var field3) ? new Optional<ushort?>(field3.IsNull ? null : field3.GetUInt16()) : default,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "WebRtcSessionId", WebRtcSessionId);
+            MatterText.AppendField(text, "DeferredOffer", DeferredOffer);
+            if (VideoStreamId.IsPresent) MatterText.AppendField(text, "VideoStreamId", VideoStreamId.Value);
+            if (AudioStreamId.IsPresent) MatterText.AppendField(text, "AudioStreamId", AudioStreamId.Value);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ProvideOffer command.</summary>
@@ -310,6 +320,15 @@ public static class WebRtcTransportProvider
             VideoStreamId = value.TryGetField(1, "videoStreamId", out var field1) ? new Optional<ushort?>(field1.IsNull ? null : field1.GetUInt16()) : default,
             AudioStreamId = value.TryGetField(2, "audioStreamId", out var field2) ? new Optional<ushort?>(field2.IsNull ? null : field2.GetUInt16()) : default,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "WebRtcSessionId", WebRtcSessionId);
+            if (VideoStreamId.IsPresent) MatterText.AppendField(text, "VideoStreamId", VideoStreamId.Value);
+            if (AudioStreamId.IsPresent) MatterText.AppendField(text, "AudioStreamId", AudioStreamId.Value);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ProvideAnswer command.</summary>

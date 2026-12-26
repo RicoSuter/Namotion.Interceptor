@@ -437,4 +437,29 @@ public class MatterDeviceMappingTests
         Assert.Equal("Test Bridge", node.Devices[1].Title);
         Assert.Equal("Test Vendor", node.Devices[1].Manufacturer);
     }
+
+    [Fact]
+    public async Task WhenNodeAndBridgedDevicesReportSoftwareVersions_ThenABridgedDeviceShowsItsOwnAndAnyOtherDeviceTheNodes()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(4)
+            .Attribute(0, BasicInformation.Id, BasicInformation.Attributes.SoftwareVersionString, "1.2.3")
+            .Endpoint(1, 0, [DeviceTypes.OnOffLight], OnOff.Id)
+            .Endpoint(2, 0, [DeviceTypes.OnOffLight, DeviceTypes.BridgedNode], OnOff.Id, BridgedDeviceBasicInformation.Id)
+            .Attribute(2, BridgedDeviceBasicInformation.Id, BridgedDeviceBasicInformation.Attributes.SoftwareVersionString, "4.5")
+            .Endpoint(3, 0, [DeviceTypes.OnOffLight, DeviceTypes.BridgedNode], OnOff.Id, BridgedDeviceBasicInformation.Id)
+            .Build();
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(node);
+
+        // Assert
+        var matterNode = session.Controller.Nodes[4];
+        Assert.Equal("1.2.3", matterNode.SoftwareVersion);
+        Assert.Equal("1.2.3", matterNode.Devices[1].SoftwareVersion);
+        Assert.Equal("4.5", matterNode.Devices[2].SoftwareVersion);
+        Assert.Null(matterNode.Devices[3].SoftwareVersion);
+        Assert.Null(matterNode.AvailableSoftwareUpdate);
+        Assert.Null(matterNode.Devices[2].AvailableSoftwareUpdate);
+    }
 }

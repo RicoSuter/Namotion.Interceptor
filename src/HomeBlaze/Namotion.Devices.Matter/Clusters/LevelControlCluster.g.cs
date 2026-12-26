@@ -26,45 +26,59 @@ public partial class LevelControlCluster : MatterCluster
     public override string Title => "Level control";
 
     /// <summary>CurrentLevel (0x0000), or null when not reported.</summary>
+    [State]
     public partial byte? CurrentLevel { get; internal set; }
 
     /// <summary>RemainingTime (0x0001), or null when not reported.</summary>
+    [State(IsHistorized = false)]
     public partial ushort? RemainingTime { get; internal set; }
 
     /// <summary>MinLevel (0x0002), or null when not reported.</summary>
+    [State]
     public partial byte? MinLevel { get; internal set; }
 
     /// <summary>MaxLevel (0x0003), or null when not reported.</summary>
+    [State]
     public partial byte? MaxLevel { get; internal set; }
 
     /// <summary>CurrentFrequency (0x0004), or null when not reported.</summary>
+    [State]
     public partial ushort? CurrentFrequency { get; internal set; }
 
     /// <summary>MinFrequency (0x0005), or null when not reported.</summary>
+    [State]
     public partial ushort? MinFrequency { get; internal set; }
 
     /// <summary>MaxFrequency (0x0006), or null when not reported.</summary>
+    [State]
     public partial ushort? MaxFrequency { get; internal set; }
 
     /// <summary>Options (0x000F), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.OptionsBitmap? Options { get; internal set; }
 
     /// <summary>OnOffTransitionTime (0x0010), or null when not reported.</summary>
+    [State]
     public partial ushort? OnOffTransitionTime { get; internal set; }
 
     /// <summary>OnLevel (0x0011), or null when not reported.</summary>
+    [State]
     public partial byte? OnLevel { get; internal set; }
 
     /// <summary>OnTransitionTime (0x0012), or null when not reported.</summary>
+    [State]
     public partial ushort? OnTransitionTime { get; internal set; }
 
     /// <summary>OffTransitionTime (0x0013), or null when not reported.</summary>
+    [State]
     public partial ushort? OffTransitionTime { get; internal set; }
 
     /// <summary>DefaultMoveRate (0x0014), or null when not reported.</summary>
+    [State]
     public partial byte? DefaultMoveRate { get; internal set; }
 
     /// <summary>StartUpCurrentLevel (0x4000), or null when not reported.</summary>
+    [State]
     public partial byte? StartUpCurrentLevel { get; internal set; }
 
     /// <inheritdoc />

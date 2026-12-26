@@ -26,12 +26,15 @@ public partial class ChannelCluster : MatterCluster
     public override string Title => "Channel";
 
     /// <summary>ChannelList (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.ChannelInfoStruct>? ChannelList { get; internal set; }
 
     /// <summary>Lineup (0x0001), or null when not reported.</summary>
+    [State]
     public partial Definition.LineupInfoStruct? Lineup { get; internal set; }
 
     /// <summary>CurrentChannel (0x0002), or null when not reported.</summary>
+    [State]
     public partial Definition.ChannelInfoStruct? CurrentChannel { get; internal set; }
 
     /// <inheritdoc />

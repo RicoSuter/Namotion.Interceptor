@@ -27,12 +27,15 @@ public partial class ActionsCluster : MatterCluster, IObservable<ActionsStateCha
     public override string Title => "Actions";
 
     /// <summary>ActionList (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.ActionStruct>? ActionList { get; internal set; }
 
     /// <summary>EndpointLists (0x0001), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.EndpointListStruct>? EndpointLists { get; internal set; }
 
     /// <summary>SetupUrl (0x0002), or null when not reported.</summary>
+    [State]
     public partial string? SetupUrl { get; internal set; }
 
     /// <inheritdoc />

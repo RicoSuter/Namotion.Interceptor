@@ -48,5 +48,12 @@ public static class BooleanState
         {
             StateValue = MatterFields.Required(value, 0, "stateValue").GetBoolean(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "StateValue", StateValue);
+            return text.Append('}').ToString();
+        }
     }
 }

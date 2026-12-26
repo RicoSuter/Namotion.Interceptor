@@ -26,129 +26,171 @@ public partial class CameraAvStreamManagementCluster : MatterCluster
     public override string Title => "Camera AV stream management";
 
     /// <summary>MaxConcurrentEncoders (0x0000), or null when not reported.</summary>
+    [State]
     public partial byte? MaxConcurrentEncoders { get; internal set; }
 
     /// <summary>MaxEncodedPixelRate (0x0001), or null when not reported.</summary>
+    [State]
     public partial uint? MaxEncodedPixelRate { get; internal set; }
 
     /// <summary>VideoSensorParams (0x0002), or null when not reported.</summary>
+    [State]
     public partial Definition.VideoSensorParamsStruct? VideoSensorParams { get; internal set; }
 
     /// <summary>NightVisionUsesInfrared (0x0003), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? NightVisionUsesInfrared { get; internal set; }
 
     /// <summary>MinViewportResolution (0x0004), or null when not reported.</summary>
+    [State]
     public partial Definition.VideoResolutionStruct? MinViewportResolution { get; internal set; }
 
     /// <summary>RateDistortionTradeOffPoints (0x0005), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.RateDistortionTradeOffPointsStruct>? RateDistortionTradeOffPoints { get; internal set; }
 
     /// <summary>MaxContentBufferSize (0x0006), or null when not reported.</summary>
+    [State]
     public partial uint? MaxContentBufferSize { get; internal set; }
 
     /// <summary>MicrophoneCapabilities (0x0007), or null when not reported.</summary>
+    [State]
     public partial Definition.AudioCapabilitiesStruct? MicrophoneCapabilities { get; internal set; }
 
     /// <summary>SpeakerCapabilities (0x0008), or null when not reported.</summary>
+    [State]
     public partial Definition.AudioCapabilitiesStruct? SpeakerCapabilities { get; internal set; }
 
     /// <summary>TwoWayTalkSupport (0x0009), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.TwoWayTalkSupportTypeEnum? TwoWayTalkSupport { get; internal set; }
 
     /// <summary>SnapshotCapabilities (0x000A), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.SnapshotCapabilitiesStruct>? SnapshotCapabilities { get; internal set; }
 
     /// <summary>MaxNetworkBandwidth (0x000B), or null when not reported.</summary>
+    [State]
     public partial uint? MaxNetworkBandwidth { get; internal set; }
 
     /// <summary>CurrentFrameRate (0x000C), or null when not reported.</summary>
+    [State]
     public partial ushort? CurrentFrameRate { get; internal set; }
 
     /// <summary>HdrModeEnabled (0x000D), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? HdrModeEnabled { get; internal set; }
 
     /// <summary>SupportedStreamUsages (0x000E), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<global::Namotion.Matter.Clusters.Globals.StreamUsageEnum>? SupportedStreamUsages { get; internal set; }
 
     /// <summary>AllocatedVideoStreams (0x000F), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.VideoStreamStruct>? AllocatedVideoStreams { get; internal set; }
 
     /// <summary>AllocatedAudioStreams (0x0010), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.AudioStreamStruct>? AllocatedAudioStreams { get; internal set; }
 
     /// <summary>AllocatedSnapshotStreams (0x0011), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.SnapshotStreamStruct>? AllocatedSnapshotStreams { get; internal set; }
 
     /// <summary>StreamUsagePriorities (0x0012), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<global::Namotion.Matter.Clusters.Globals.StreamUsageEnum>? StreamUsagePriorities { get; internal set; }
 
     /// <summary>SoftRecordingPrivacyModeEnabled (0x0013), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? SoftRecordingPrivacyModeEnabled { get; internal set; }
 
     /// <summary>SoftLivestreamPrivacyModeEnabled (0x0014), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? SoftLivestreamPrivacyModeEnabled { get; internal set; }
 
     /// <summary>HardPrivacyModeOn (0x0015), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? HardPrivacyModeOn { get; internal set; }
 
     /// <summary>NightVision (0x0016), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.TriStateAutoEnum? NightVision { get; internal set; }
 
     /// <summary>NightVisionIllum (0x0017), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.TriStateAutoEnum? NightVisionIllum { get; internal set; }
 
     /// <summary>Viewport (0x0018), or null when not reported.</summary>
+    [State]
     public partial global::Namotion.Matter.Clusters.Globals.ViewportStruct? Viewport { get; internal set; }
 
     /// <summary>SpeakerMuted (0x0019), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? SpeakerMuted { get; internal set; }
 
     /// <summary>SpeakerVolumeLevel (0x001A), or null when not reported.</summary>
+    [State]
     public partial byte? SpeakerVolumeLevel { get; internal set; }
 
     /// <summary>SpeakerMaxLevel (0x001B), or null when not reported.</summary>
+    [State]
     public partial byte? SpeakerMaxLevel { get; internal set; }
 
     /// <summary>SpeakerMinLevel (0x001C), or null when not reported.</summary>
+    [State]
     public partial byte? SpeakerMinLevel { get; internal set; }
 
     /// <summary>MicrophoneMuted (0x001D), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? MicrophoneMuted { get; internal set; }
 
     /// <summary>MicrophoneVolumeLevel (0x001E), or null when not reported.</summary>
+    [State]
     public partial byte? MicrophoneVolumeLevel { get; internal set; }
 
     /// <summary>MicrophoneMaxLevel (0x001F), or null when not reported.</summary>
+    [State]
     public partial byte? MicrophoneMaxLevel { get; internal set; }
 
     /// <summary>MicrophoneMinLevel (0x0020), or null when not reported.</summary>
+    [State]
     public partial byte? MicrophoneMinLevel { get; internal set; }
 
     /// <summary>MicrophoneAgcEnabled (0x0021), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? MicrophoneAgcEnabled { get; internal set; }
 
     /// <summary>ImageRotation (0x0022), or null when not reported.</summary>
+    [State]
     public partial ushort? ImageRotation { get; internal set; }
 
     /// <summary>ImageFlipHorizontal (0x0023), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? ImageFlipHorizontal { get; internal set; }
 
     /// <summary>ImageFlipVertical (0x0024), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? ImageFlipVertical { get; internal set; }
 
     /// <summary>LocalVideoRecordingEnabled (0x0025), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? LocalVideoRecordingEnabled { get; internal set; }
 
     /// <summary>LocalSnapshotRecordingEnabled (0x0026), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? LocalSnapshotRecordingEnabled { get; internal set; }
 
     /// <summary>StatusLightEnabled (0x0027), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? StatusLightEnabled { get; internal set; }
 
     /// <summary>StatusLightBrightness (0x0028), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? StatusLightBrightness { get; internal set; }
 
     /// <summary>ImageRotationDiscreteAngles (0x0029), or null when not reported.</summary>
+    [State]
     public partial ushort? ImageRotationDiscreteAngles { get; internal set; }
 
     /// <inheritdoc />

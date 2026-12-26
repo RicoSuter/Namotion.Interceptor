@@ -112,6 +112,16 @@ public static class GroupKeyManagement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "GroupId", GroupId);
+            MatterText.AppendField(text, "Endpoints", Endpoints);
+            if (GroupName is not null) MatterText.AppendField(text, "GroupName", GroupName);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class GroupKeyMapStruct : IMatterPayload
@@ -143,6 +153,15 @@ public static class GroupKeyManagement
                 writer.WriteUInt64(field254);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "GroupId", GroupId);
+            MatterText.AppendField(text, "GroupKeySetId", GroupKeySetId);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
         }
     }
 
@@ -268,6 +287,22 @@ public static class GroupKeyManagement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "GroupKeySetId", GroupKeySetId);
+            MatterText.AppendField(text, "GroupKeySecurityPolicy", GroupKeySecurityPolicy);
+            MatterText.AppendField(text, "EpochKey0", EpochKey0);
+            MatterText.AppendField(text, "EpochStartTime0", EpochStartTime0);
+            MatterText.AppendField(text, "EpochKey1", EpochKey1);
+            MatterText.AppendField(text, "EpochStartTime1", EpochStartTime1);
+            MatterText.AppendField(text, "EpochKey2", EpochKey2);
+            MatterText.AppendField(text, "EpochStartTime2", EpochStartTime2);
+            if (GroupKeyMulticastPolicy is not null) MatterText.AppendField(text, "GroupKeyMulticastPolicy", GroupKeyMulticastPolicy);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class GroupcastAdoptionStruct : IMatterPayload
@@ -294,6 +329,14 @@ public static class GroupKeyManagement
                 writer.WriteUInt64(field254);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "GroupcastAdopted", GroupcastAdopted);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
         }
     }
 
@@ -335,6 +378,13 @@ public static class GroupKeyManagement
         {
             GroupKeySet = GroupKeySetStruct.Read(MatterFields.Required(value, 0, "groupKeySet")),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "GroupKeySet", GroupKeySet);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the KeySetRemove command.</summary>
@@ -361,5 +411,12 @@ public static class GroupKeyManagement
         {
             GroupKeySetIds = MatterFields.Required(value, 0, "groupKeySetIds").GetList(static item => item.GetUInt16()),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "GroupKeySetIds", GroupKeySetIds);
+            return text.Append('}').ToString();
+        }
     }
 }

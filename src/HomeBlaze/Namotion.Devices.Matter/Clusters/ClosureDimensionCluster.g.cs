@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.ClosureDimension;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The ClosureDimension cluster (0x0105) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The ClosureDimension cluster (0x0105) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class ClosureDimensionCluster : MatterCluster
 {
@@ -26,39 +26,51 @@ public partial class ClosureDimensionCluster : MatterCluster
     public override string Title => "Closure dimension";
 
     /// <summary>CurrentState (0x0000), or null when not reported.</summary>
+    [State]
     public partial Definition.DimensionStateStruct? CurrentState { get; internal set; }
 
     /// <summary>TargetState (0x0001), or null when not reported.</summary>
+    [State]
     public partial Definition.DimensionStateStruct? TargetState { get; internal set; }
 
-    /// <summary>Resolution (0x0002), or null when not reported.</summary>
-    public partial ushort? Resolution { get; internal set; }
+    /// <summary>Resolution (0x0002) in the HomeBlaze unit Percent, or null when not reported.</summary>
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? Resolution { get; internal set; }
 
-    /// <summary>StepValue (0x0003), or null when not reported.</summary>
-    public partial ushort? StepValue { get; internal set; }
+    /// <summary>StepValue (0x0003) in the HomeBlaze unit Percent, or null when not reported.</summary>
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? StepValue { get; internal set; }
 
     /// <summary>Unit (0x0004), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ClosureUnitEnum? Unit { get; internal set; }
 
     /// <summary>UnitRange (0x0005), or null when not reported.</summary>
+    [State]
     public partial Definition.UnitRangeStruct? UnitRange { get; internal set; }
 
     /// <summary>LimitRange (0x0006), or null when not reported.</summary>
+    [State]
     public partial Definition.RangePercent100thsStruct? LimitRange { get; internal set; }
 
     /// <summary>TranslationDirection (0x0007), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.TranslationDirectionEnum? TranslationDirection { get; internal set; }
 
     /// <summary>RotationAxis (0x0008), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.RotationAxisEnum? RotationAxis { get; internal set; }
 
     /// <summary>Overflow (0x0009), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.OverflowEnum? Overflow { get; internal set; }
 
     /// <summary>ModulationType (0x000A), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ModulationTypeEnum? ModulationType { get; internal set; }
 
     /// <summary>LatchControlModes (0x000B), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.LatchControlModesBitmap? LatchControlModes { get; internal set; }
 
     /// <inheritdoc />
@@ -90,10 +102,10 @@ public partial class ClosureDimensionCluster : MatterCluster
                 TargetState = value.IsNull ? null : Definition.DimensionStateStruct.Read(value);
                 break;
             case 0x0002:
-                Resolution = value.IsNull ? null : value.GetUInt16();
+                Resolution = value.IsNull ? null : value.GetUInt16() / 10000m;
                 break;
             case 0x0003:
-                StepValue = value.IsNull ? null : value.GetUInt16();
+                StepValue = value.IsNull ? null : value.GetUInt16() / 10000m;
                 break;
             case 0x0004:
                 Unit = value.IsNull ? null : (Definition.ClosureUnitEnum)value.GetInt32();
@@ -127,8 +139,8 @@ public partial class ClosureDimensionCluster : MatterCluster
 
     /// <summary>Invokes the SetTarget command (0x0000).</summary>
     [Operation(Title = "Set target", RequiresConfirmation = true)]
-    public Task SetTargetAsync(int? position, bool? latch, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetTarget, Definition.CommandNames.SetTarget, new Definition.SetTargetRequest { Position = ToUInt16(position, nameof(position)), Latch = latch, Speed = speed }, cancellationToken, isTimed: true);
+    public Task SetTargetAsync([OperationParameter(Unit = StateUnit.Percent)] decimal? position, bool? latch, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetTarget, Definition.CommandNames.SetTarget, new Definition.SetTargetRequest { Position = (ushort?)MatterUnits.ToWire(position, 10000m, ushort.MinValue, ushort.MaxValue, nameof(position)), Latch = latch, Speed = speed }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the Step command (0x0001).</summary>
     [Operation(Title = "Step", RequiresConfirmation = true)]

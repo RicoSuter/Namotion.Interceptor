@@ -26,9 +26,11 @@ public partial class LaundryDryerControlsCluster : MatterCluster
     public override string Title => "Laundry dryer controls";
 
     /// <summary>SupportedDrynessLevels (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.DrynessLevelEnum>? SupportedDrynessLevels { get; internal set; }
 
     /// <summary>SelectedDrynessLevel (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.DrynessLevelEnum? SelectedDrynessLevel { get; internal set; }
 
     /// <inheritdoc />

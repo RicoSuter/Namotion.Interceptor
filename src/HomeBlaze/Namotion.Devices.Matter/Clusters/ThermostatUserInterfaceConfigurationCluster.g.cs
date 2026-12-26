@@ -26,12 +26,15 @@ public partial class ThermostatUserInterfaceConfigurationCluster : MatterCluster
     public override string Title => "Thermostat user interface configuration";
 
     /// <summary>TemperatureDisplayMode (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.TemperatureDisplayModeEnum? TemperatureDisplayMode { get; internal set; }
 
     /// <summary>KeypadLockout (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.KeypadLockoutEnum? KeypadLockout { get; internal set; }
 
     /// <summary>ScheduleProgrammingVisibility (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ScheduleProgrammingVisibilityEnum? ScheduleProgrammingVisibility { get; internal set; }
 
     /// <inheritdoc />

@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.HepaFilterMonitoring;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The HepaFilterMonitoring cluster (0x0071) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The HepaFilterMonitoring cluster (0x0071) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class HepaFilterMonitoringCluster : MatterCluster
 {
@@ -25,22 +25,28 @@ public partial class HepaFilterMonitoringCluster : MatterCluster
     /// <inheritdoc />
     public override string Title => "HEPA filter monitoring";
 
-    /// <summary>Condition (0x0000), or null when not reported.</summary>
-    public partial byte? Condition { get; internal set; }
+    /// <summary>Condition (0x0000) in the HomeBlaze unit Percent, or null when not reported.</summary>
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? Condition { get; internal set; }
 
     /// <summary>DegradationDirection (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial global::Namotion.Matter.Clusters.ResourceMonitoring.DegradationDirectionEnum? DegradationDirection { get; internal set; }
 
     /// <summary>ChangeIndication (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial global::Namotion.Matter.Clusters.ResourceMonitoring.ChangeIndicationEnum? ChangeIndication { get; internal set; }
 
     /// <summary>InPlaceIndicator (0x0003), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? InPlaceIndicator { get; internal set; }
 
     /// <summary>LastChangedTime (0x0004), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? LastChangedTime { get; internal set; }
 
     /// <summary>ReplacementProductList (0x0005), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<global::Namotion.Matter.Clusters.ResourceMonitoring.ReplacementProductStruct>? ReplacementProductList { get; internal set; }
 
     /// <inheritdoc />
@@ -60,7 +66,7 @@ public partial class HepaFilterMonitoringCluster : MatterCluster
         switch (attributeId)
         {
             case 0x0000:
-                Condition = value.IsNull ? null : value.GetByte();
+                Condition = value.IsNull ? null : value.GetByte() / 100m;
                 break;
             case 0x0001:
                 DegradationDirection = value.IsNull ? null : (global::Namotion.Matter.Clusters.ResourceMonitoring.DegradationDirectionEnum)value.GetInt32();

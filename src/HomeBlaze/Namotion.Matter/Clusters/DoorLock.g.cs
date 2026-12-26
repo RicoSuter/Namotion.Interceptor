@@ -320,6 +320,14 @@ public static class DoorLock
             writer.WriteUInt64(CredentialIndex);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CredentialType", CredentialType);
+            MatterText.AppendField(text, "CredentialIndex", CredentialIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum CredentialTypeEnum
@@ -660,6 +668,20 @@ public static class DoorLock
             EndHour = MatterFields.Optional(value, 6, "endHour") is { IsNull: false } field6 ? field6.GetByte() : null,
             EndMinute = MatterFields.Optional(value, 7, "endMinute") is { IsNull: false } field7 ? field7.GetByte() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "WeekDayIndex", WeekDayIndex);
+            MatterText.AppendField(text, "UserIndex", UserIndex);
+            MatterText.AppendField(text, "Status", Status);
+            if (DaysMask is not null) MatterText.AppendField(text, "DaysMask", DaysMask);
+            if (StartHour is not null) MatterText.AppendField(text, "StartHour", StartHour);
+            if (StartMinute is not null) MatterText.AppendField(text, "StartMinute", StartMinute);
+            if (EndHour is not null) MatterText.AppendField(text, "EndHour", EndHour);
+            if (EndMinute is not null) MatterText.AppendField(text, "EndMinute", EndMinute);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ClearWeekDaySchedule command.</summary>
@@ -746,6 +768,17 @@ public static class DoorLock
             LocalStartTime = MatterFields.Optional(value, 3, "localStartTime") is { IsNull: false } field3 ? field3.GetLocalEpochSeconds() : null,
             LocalEndTime = MatterFields.Optional(value, 4, "localEndTime") is { IsNull: false } field4 ? field4.GetLocalEpochSeconds() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "YearDayIndex", YearDayIndex);
+            MatterText.AppendField(text, "UserIndex", UserIndex);
+            MatterText.AppendField(text, "Status", Status);
+            if (LocalStartTime is not null) MatterText.AppendField(text, "LocalStartTime", LocalStartTime);
+            if (LocalEndTime is not null) MatterText.AppendField(text, "LocalEndTime", LocalEndTime);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ClearYearDaySchedule command.</summary>
@@ -831,6 +864,17 @@ public static class DoorLock
             LocalEndTime = value.TryGetField(3, "localEndTime", out var field3) ? new Optional<DateTime?>(field3.IsNull ? null : field3.GetLocalEpochSeconds()) : default,
             OperatingMode = value.TryGetField(4, "operatingMode", out var field4) ? new Optional<OperatingModeEnum?>(field4.IsNull ? null : (OperatingModeEnum)field4.GetInt32()) : default,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "HolidayIndex", HolidayIndex);
+            MatterText.AppendField(text, "Status", Status);
+            if (LocalStartTime.IsPresent) MatterText.AppendField(text, "LocalStartTime", LocalStartTime.Value);
+            if (LocalEndTime.IsPresent) MatterText.AppendField(text, "LocalEndTime", LocalEndTime.Value);
+            if (OperatingMode.IsPresent) MatterText.AppendField(text, "OperatingMode", OperatingMode.Value);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ClearHolidaySchedule command.</summary>
@@ -971,6 +1015,22 @@ public static class DoorLock
             LastModifiedFabricIndex = MatterFields.Optional(value, 8, "lastModifiedFabricIndex") is { IsNull: false } field8 ? field8.GetByte() : null,
             NextUserIndex = MatterFields.Optional(value, 9, "nextUserIndex") is { IsNull: false } field9 ? field9.GetUInt16() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "UserIndex", UserIndex);
+            MatterText.AppendField(text, "UserName", UserName);
+            MatterText.AppendField(text, "UserUniqueId", UserUniqueId);
+            MatterText.AppendField(text, "UserStatus", UserStatus);
+            MatterText.AppendField(text, "UserType", UserType);
+            MatterText.AppendField(text, "CredentialRule", CredentialRule);
+            MatterText.AppendField(text, "Credentials", Credentials);
+            MatterText.AppendField(text, "CreatorFabricIndex", CreatorFabricIndex);
+            MatterText.AppendField(text, "LastModifiedFabricIndex", LastModifiedFabricIndex);
+            MatterText.AppendField(text, "NextUserIndex", NextUserIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ClearUser command.</summary>
@@ -1059,6 +1119,15 @@ public static class DoorLock
             UserIndex = MatterFields.Optional(value, 1, "userIndex") is { IsNull: false } field1 ? field1.GetUInt16() : null,
             NextCredentialIndex = value.TryGetField(2, "nextCredentialIndex", out var field2) ? new Optional<ushort?>(field2.IsNull ? null : field2.GetUInt16()) : default,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            MatterText.AppendField(text, "UserIndex", UserIndex);
+            if (NextCredentialIndex.IsPresent) MatterText.AppendField(text, "NextCredentialIndex", NextCredentialIndex.Value);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the GetCredentialStatus command.</summary>
@@ -1102,6 +1171,18 @@ public static class DoorLock
             NextCredentialIndex = value.TryGetField(4, "nextCredentialIndex", out var field4) ? new Optional<ushort?>(field4.IsNull ? null : field4.GetUInt16()) : default,
             CredentialData = value.TryGetField(5, "credentialData", out var field5) ? new Optional<byte[]?>(field5.IsNull ? null : field5.GetBytes()) : default,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CredentialExists", CredentialExists);
+            MatterText.AppendField(text, "UserIndex", UserIndex);
+            MatterText.AppendField(text, "CreatorFabricIndex", CreatorFabricIndex);
+            MatterText.AppendField(text, "LastModifiedFabricIndex", LastModifiedFabricIndex);
+            if (NextCredentialIndex.IsPresent) MatterText.AppendField(text, "NextCredentialIndex", NextCredentialIndex.Value);
+            if (CredentialData.IsPresent) MatterText.AppendField(text, "CredentialData", CredentialData.Value);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ClearCredential command.</summary>
@@ -1181,6 +1262,13 @@ public static class DoorLock
         {
             AlarmCode = (AlarmCodeEnum)MatterFields.Required(value, 0, "alarmCode").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AlarmCode", AlarmCode);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the DoorStateChange event.</summary>
@@ -1193,6 +1281,13 @@ public static class DoorLock
         {
             DoorState = (DoorStateEnum)MatterFields.Required(value, 0, "doorState").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "DoorState", DoorState);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the LockOperation event.</summary>
@@ -1221,6 +1316,18 @@ public static class DoorLock
             SourceNode = MatterFields.Optional(value, 4, "sourceNode") is { IsNull: false } field4 ? field4.GetUInt64() : null,
             Credentials = value.TryGetField(5, "credentials", out var field5) ? new Optional<IReadOnlyList<CredentialStruct>?>(field5.IsNull ? null : field5.GetList(CredentialStruct.Read)) : default,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "LockOperationType", LockOperationType);
+            MatterText.AppendField(text, "OperationSource", OperationSource);
+            MatterText.AppendField(text, "UserIndex", UserIndex);
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            MatterText.AppendField(text, "SourceNode", SourceNode);
+            if (Credentials.IsPresent) MatterText.AppendField(text, "Credentials", Credentials.Value);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the LockOperationError event.</summary>
@@ -1252,6 +1359,19 @@ public static class DoorLock
             SourceNode = MatterFields.Optional(value, 5, "sourceNode") is { IsNull: false } field5 ? field5.GetUInt64() : null,
             Credentials = value.TryGetField(6, "credentials", out var field6) ? new Optional<IReadOnlyList<CredentialStruct>?>(field6.IsNull ? null : field6.GetList(CredentialStruct.Read)) : default,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "LockOperationType", LockOperationType);
+            MatterText.AppendField(text, "OperationSource", OperationSource);
+            MatterText.AppendField(text, "OperationError", OperationError);
+            MatterText.AppendField(text, "UserIndex", UserIndex);
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            MatterText.AppendField(text, "SourceNode", SourceNode);
+            if (Credentials.IsPresent) MatterText.AppendField(text, "Credentials", Credentials.Value);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the LockUserChange event.</summary>
@@ -1282,5 +1402,18 @@ public static class DoorLock
             SourceNode = MatterFields.Optional(value, 5, "sourceNode") is { IsNull: false } field5 ? field5.GetUInt64() : null,
             DataIndex = MatterFields.Optional(value, 6, "dataIndex") is { IsNull: false } field6 ? field6.GetUInt16() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "LockDataType", LockDataType);
+            MatterText.AppendField(text, "DataOperationType", DataOperationType);
+            MatterText.AppendField(text, "OperationSource", OperationSource);
+            MatterText.AppendField(text, "UserIndex", UserIndex);
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            MatterText.AppendField(text, "SourceNode", SourceNode);
+            MatterText.AppendField(text, "DataIndex", DataIndex);
+            return text.Append('}').ToString();
+        }
     }
 }

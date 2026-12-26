@@ -1,8 +1,10 @@
 using System.Globalization;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Networking;
+using Namotion.Devices.Matter.Capabilities;
 using Namotion.Devices.Matter.Clusters;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
@@ -16,7 +18,7 @@ namespace Namotion.Devices.Matter;
 /// classes and the class of device types without one.
 /// </summary>
 [InterceptorSubject]
-public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvider, IIconProvider
+public partial class MatterDevice : IDeviceInfo, ISoftwareState, IConnectionState, ITitleProvider, IIconProvider
 {
     private static readonly TimeSpan IdentifyDuration = TimeSpan.FromSeconds(15);
 
@@ -48,6 +50,14 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
     [State]
     public partial Dictionary<ushort, MatterDevice> Parts { get; internal set; }
 
+    /// <summary>Gets the battery of a Power Source cluster with the Battery feature on the endpoint, or null.</summary>
+    [State]
+    public partial MatterBattery? Battery { get; internal set; }
+
+    /// <summary>Gets the meter of the electrical measurement clusters of the endpoint, or null.</summary>
+    [State]
+    public partial MatterElectricalMeter? Meter { get; internal set; }
+
     /// <inheritdoc />
     [State]
     public partial bool IsConnected { get; internal set; }
@@ -75,6 +85,12 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
 
     [Derived]
     public string? HardwareRevision => BridgedInformation is { } bridged ? bridged.HardwareVersionString : _node.BasicInformation?.HardwareVersionString;
+
+    [Derived]
+    public string? SoftwareVersion => BridgedInformation is { } bridged ? bridged.SoftwareVersionString : _node.BasicInformation?.SoftwareVersionString;
+
+    /// <summary>Gets null: the controller does not check for software updates.</summary>
+    public string? AvailableSoftwareUpdate => null;
 
     [Derived]
     [PropertyAttribute("Identify", KnownAttributes.IsEnabled)]

@@ -99,6 +99,15 @@ public static class OtaSoftwareUpdateRequestor
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ProviderNodeId", ProviderNodeId);
+            MatterText.AppendField(text, "Endpoint", Endpoint);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum UpdateStateEnum
@@ -166,6 +175,16 @@ public static class OtaSoftwareUpdateRequestor
             Reason = (ChangeReasonEnum)MatterFields.Required(value, 2, "reason").GetInt32(),
             TargetSoftwareVersion = MatterFields.Optional(value, 3, "targetSoftwareVersion") is { IsNull: false } field3 ? field3.GetUInt32() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PreviousState", PreviousState);
+            MatterText.AppendField(text, "NewState", NewState);
+            MatterText.AppendField(text, "Reason", Reason);
+            MatterText.AppendField(text, "TargetSoftwareVersion", TargetSoftwareVersion);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the VersionApplied event.</summary>
@@ -181,6 +200,14 @@ public static class OtaSoftwareUpdateRequestor
             SoftwareVersion = MatterFields.Required(value, 0, "softwareVersion").GetUInt32(),
             ProductId = MatterFields.Required(value, 1, "productId").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SoftwareVersion", SoftwareVersion);
+            MatterText.AppendField(text, "ProductId", ProductId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the DownloadError event.</summary>
@@ -202,5 +229,15 @@ public static class OtaSoftwareUpdateRequestor
             ProgressPercent = MatterFields.Optional(value, 2, "progressPercent") is { IsNull: false } field2 ? field2.GetByte() : null,
             PlatformCode = MatterFields.Optional(value, 3, "platformCode") is { IsNull: false } field3 ? field3.GetInt64() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SoftwareVersion", SoftwareVersion);
+            MatterText.AppendField(text, "BytesDownloaded", BytesDownloaded);
+            MatterText.AppendField(text, "ProgressPercent", ProgressPercent);
+            MatterText.AppendField(text, "PlatformCode", PlatformCode);
+            return text.Append('}').ToString();
+        }
     }
 }

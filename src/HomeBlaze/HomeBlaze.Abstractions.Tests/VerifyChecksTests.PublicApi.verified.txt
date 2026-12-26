@@ -230,6 +230,59 @@ namespace HomeBlaze.Abstractions.Common
         public required System.ReadOnlyMemory<byte> Data { get; init; }
     }
 }
+namespace HomeBlaze.Abstractions.Devices.Climate
+{
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Combined thermostat with state and control operations.")]
+    public interface IThermostat : HomeBlaze.Abstractions.Devices.Climate.IThermostatController, HomeBlaze.Abstractions.Devices.Climate.IThermostatState, HomeBlaze.Abstractions.Sensors.ITemperatureSensor { }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Sets the heating and cooling setpoints and the mode of a thermostat.")]
+    public interface IThermostatController
+    {
+        [HomeBlaze.Abstractions.Attributes.Operation(Icon="AcUnit", Position=2, Title="Set Cooling Setpoint")]
+        [System.ComponentModel.Category("Climate")]
+        System.Threading.Tasks.Task SetCoolingSetpointAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DegreeCelsius)] decimal temperature, System.Threading.CancellationToken cancellationToken);
+        [HomeBlaze.Abstractions.Attributes.Operation(Icon="Whatshot", Position=1, Title="Set Heating Setpoint")]
+        [System.ComponentModel.Category("Climate")]
+        System.Threading.Tasks.Task SetHeatingSetpointAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DegreeCelsius)] decimal temperature, System.Threading.CancellationToken cancellationToken);
+        [HomeBlaze.Abstractions.Attributes.Operation(Icon="Tune", Position=3, Title="Set Thermostat Mode")]
+        [System.ComponentModel.Category("Climate")]
+        System.Threading.Tasks.Task SetThermostatModeAsync(HomeBlaze.Abstractions.Devices.Climate.ThermostatMode mode, System.Threading.CancellationToken cancellationToken);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Reports the temperature, the heating and cooling setpoints, the mode and the runn" +
+        "ing state of a thermostat.")]
+    public interface IThermostatState : HomeBlaze.Abstractions.Sensors.ITemperatureSensor
+    {
+        [HomeBlaze.Abstractions.Attributes.State(Position=166, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DegreeCelsius)]
+        [System.ComponentModel.Category("Climate")]
+        decimal? CoolingSetpoint { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=165, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DegreeCelsius)]
+        [System.ComponentModel.Category("Climate")]
+        decimal? HeatingSetpoint { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=167)]
+        [System.ComponentModel.Category("Climate")]
+        HomeBlaze.Abstractions.Devices.Climate.ThermostatMode? ThermostatMode { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=168)]
+        [System.ComponentModel.Category("Climate")]
+        HomeBlaze.Abstractions.Devices.Climate.ThermostatRunningState? ThermostatRunningState { get; }
+    }
+    public enum ThermostatMode
+    {
+        Off = 0,
+        Heat = 1,
+        Cool = 2,
+        HeatCool = 3,
+        Other = 4,
+    }
+    public enum ThermostatRunningState
+    {
+        Idle = 0,
+        Heating = 1,
+        Cooling = 2,
+        Fan = 3,
+    }
+}
 namespace HomeBlaze.Abstractions.Devices.Covers
 {
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]

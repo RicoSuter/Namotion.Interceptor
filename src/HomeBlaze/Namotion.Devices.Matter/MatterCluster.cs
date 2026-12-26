@@ -12,8 +12,9 @@ using Namotion.Matter.Values;
 namespace Namotion.Devices.Matter;
 
 /// <summary>
-/// The base of the generated cluster subjects: one cluster of one endpoint, with the global attributes. Values are in
-/// specification units and null when the cluster does not report them or the device is unavailable.
+/// The base of the generated cluster subjects: one cluster of one endpoint, with the global attributes, which are not
+/// state. Values are in specification units unless their summary names a HomeBlaze unit, and null when the cluster
+/// does not report them or the device is unavailable.
 /// </summary>
 [InterceptorSubject]
 public abstract partial class MatterCluster : ITitleProvider

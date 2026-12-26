@@ -118,5 +118,15 @@ public static class DishwasherAlarm
             State = (AlarmBitmap)MatterFields.Required(value, 2, "state").GetUInt32(),
             Mask = (AlarmBitmap)MatterFields.Required(value, 3, "mask").GetUInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Active", Active);
+            MatterText.AppendField(text, "Inactive", Inactive);
+            MatterText.AppendField(text, "State", State);
+            MatterText.AppendField(text, "Mask", Mask);
+            return text.Append('}').ToString();
+        }
     }
 }

@@ -26,9 +26,11 @@ public partial class MediaInputCluster : MatterCluster
     public override string Title => "Media input";
 
     /// <summary>InputList (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.InputInfoStruct>? InputList { get; internal set; }
 
     /// <summary>CurrentInput (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? CurrentInput { get; internal set; }
 
     /// <inheritdoc />

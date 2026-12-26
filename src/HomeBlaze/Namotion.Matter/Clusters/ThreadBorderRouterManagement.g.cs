@@ -76,6 +76,13 @@ public static class ThreadBorderRouterManagement
         {
             Dataset = MatterFields.Required(value, 0, "dataset").GetBytes(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Dataset", Dataset);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the SetActiveDatasetRequest command.</summary>

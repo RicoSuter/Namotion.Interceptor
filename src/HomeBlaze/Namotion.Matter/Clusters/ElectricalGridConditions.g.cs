@@ -91,6 +91,18 @@ public static class ElectricalGridConditions
             writer.WriteUInt64((ulong)LocalCarbonLevel);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PeriodStart", PeriodStart);
+            MatterText.AppendField(text, "PeriodEnd", PeriodEnd);
+            MatterText.AppendField(text, "GridCarbonIntensity", GridCarbonIntensity);
+            MatterText.AppendField(text, "GridCarbonLevel", GridCarbonLevel);
+            MatterText.AppendField(text, "LocalCarbonIntensity", LocalCarbonIntensity);
+            MatterText.AppendField(text, "LocalCarbonLevel", LocalCarbonLevel);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum ThreeLevelEnum
@@ -110,5 +122,12 @@ public static class ElectricalGridConditions
         {
             CurrentConditions = MatterFields.Optional(value, 0, "currentConditions") is { IsNull: false } field0 ? ElectricalGridConditionsStruct.Read(field0) : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CurrentConditions", CurrentConditions);
+            return text.Append('}').ToString();
+        }
     }
 }

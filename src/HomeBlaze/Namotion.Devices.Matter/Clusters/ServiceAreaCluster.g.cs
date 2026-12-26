@@ -26,21 +26,27 @@ public partial class ServiceAreaCluster : MatterCluster
     public override string Title => "Service area";
 
     /// <summary>SupportedAreas (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.AreaStruct>? SupportedAreas { get; internal set; }
 
     /// <summary>SupportedMaps (0x0001), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.MapStruct>? SupportedMaps { get; internal set; }
 
     /// <summary>SelectedAreas (0x0002), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<uint>? SelectedAreas { get; internal set; }
 
     /// <summary>CurrentArea (0x0003), or null when not reported.</summary>
+    [State]
     public partial uint? CurrentArea { get; internal set; }
 
     /// <summary>EstimatedEndTime (0x0004), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? EstimatedEndTime { get; internal set; }
 
     /// <summary>Progress (0x0005), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.ProgressStruct>? Progress { get; internal set; }
 
     /// <inheritdoc />

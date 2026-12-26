@@ -27,6 +27,7 @@ public partial class MessagesCluster : MatterCluster, IObservable<MessagesMessag
     public override string Title => "Messages";
 
     /// <summary>Messages (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.MessageStruct>? Messages { get; internal set; }
 
     /// <summary>ActiveMessageIds (0x0001), or null when not reported.</summary>

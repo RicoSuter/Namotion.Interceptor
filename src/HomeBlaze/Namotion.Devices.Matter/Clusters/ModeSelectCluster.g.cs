@@ -26,21 +26,27 @@ public partial class ModeSelectCluster : MatterCluster
     public override string Title => "Mode select";
 
     /// <summary>Description (0x0000), or null when not reported.</summary>
+    [State]
     public partial string? Description { get; internal set; }
 
     /// <summary>StandardNamespace (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? StandardNamespace { get; internal set; }
 
     /// <summary>SupportedModes (0x0002), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.ModeOptionStruct>? SupportedModes { get; internal set; }
 
     /// <summary>CurrentMode (0x0003), or null when not reported.</summary>
+    [State]
     public partial byte? CurrentMode { get; internal set; }
 
     /// <summary>StartUpMode (0x0004), or null when not reported.</summary>
+    [State]
     public partial byte? StartUpMode { get; internal set; }
 
     /// <summary>OnMode (0x0005), or null when not reported.</summary>
+    [State]
     public partial byte? OnMode { get; internal set; }
 
     /// <inheritdoc />

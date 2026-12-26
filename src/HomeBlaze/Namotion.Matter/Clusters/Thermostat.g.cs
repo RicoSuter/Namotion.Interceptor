@@ -295,6 +295,14 @@ public static class Thermostat
             writer.WriteUInt64(StatusCode);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AttributeId", AttributeId);
+            MatterText.AppendField(text, "StatusCode", StatusCode);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum ControlSequenceOfOperationEnum
@@ -408,6 +416,18 @@ public static class Thermostat
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PresetHandle", PresetHandle);
+            MatterText.AppendField(text, "PresetScenario", PresetScenario);
+            if (Name.IsPresent) MatterText.AppendField(text, "Name", Name.Value);
+            if (CoolingSetpoint is not null) MatterText.AppendField(text, "CoolingSetpoint", CoolingSetpoint);
+            if (HeatingSetpoint is not null) MatterText.AppendField(text, "HeatingSetpoint", HeatingSetpoint);
+            MatterText.AppendField(text, "BuiltIn", BuiltIn);
+            return text.Append('}').ToString();
+        }
     }
 
     [Flags]
@@ -443,6 +463,15 @@ public static class Thermostat
             writer.WriteFieldName(2, "presetTypeFeatures");
             writer.WriteUInt64((ulong)PresetTypeFeatures);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PresetScenario", PresetScenario);
+            MatterText.AppendField(text, "NumberOfPresets", NumberOfPresets);
+            MatterText.AppendField(text, "PresetTypeFeatures", PresetTypeFeatures);
+            return text.Append('}').ToString();
         }
     }
 
@@ -563,6 +592,18 @@ public static class Thermostat
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ScheduleHandle", ScheduleHandle);
+            MatterText.AppendField(text, "SystemMode", SystemMode);
+            if (Name is not null) MatterText.AppendField(text, "Name", Name);
+            if (PresetHandle is not null) MatterText.AppendField(text, "PresetHandle", PresetHandle);
+            MatterText.AppendField(text, "Transitions", Transitions);
+            MatterText.AppendField(text, "BuiltIn", BuiltIn);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class ScheduleTransitionStruct : IMatterPayload
@@ -619,6 +660,18 @@ public static class Thermostat
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "DayOfWeek", DayOfWeek);
+            MatterText.AppendField(text, "TransitionTime", TransitionTime);
+            if (PresetHandle is not null) MatterText.AppendField(text, "PresetHandle", PresetHandle);
+            if (SystemMode is not null) MatterText.AppendField(text, "SystemMode", SystemMode);
+            if (CoolingSetpoint is not null) MatterText.AppendField(text, "CoolingSetpoint", CoolingSetpoint);
+            if (HeatingSetpoint is not null) MatterText.AppendField(text, "HeatingSetpoint", HeatingSetpoint);
+            return text.Append('}').ToString();
+        }
     }
 
     [Flags]
@@ -656,6 +709,15 @@ public static class Thermostat
             writer.WriteFieldName(2, "scheduleTypeFeatures");
             writer.WriteUInt64((ulong)ScheduleTypeFeatures);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SystemMode", SystemMode);
+            MatterText.AppendField(text, "NumberOfSchedules", NumberOfSchedules);
+            MatterText.AppendField(text, "ScheduleTypeFeatures", ScheduleTypeFeatures);
+            return text.Append('}').ToString();
         }
     }
 
@@ -755,6 +817,16 @@ public static class Thermostat
             writer.WriteInt64(MatterTime.ToEpochSeconds(ExpirationTime));
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "UniqueId", UniqueId);
+            MatterText.AppendField(text, "PresetHandle", PresetHandle);
+            MatterText.AppendField(text, "EffectiveTime", EffectiveTime);
+            MatterText.AppendField(text, "ExpirationTime", ExpirationTime);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class WeeklyScheduleTransitionStruct : IMatterPayload
@@ -798,6 +870,15 @@ public static class Thermostat
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "TransitionTime", TransitionTime);
+            MatterText.AppendField(text, "HeatSetpoint", HeatSetpoint);
+            MatterText.AppendField(text, "CoolSetpoint", CoolSetpoint);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the SetpointRaiseLower command.</summary>
@@ -828,6 +909,13 @@ public static class Thermostat
         {
             UniqueId = MatterFields.Required(value, 0, "uniqueId").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "UniqueId", UniqueId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the SetActiveScheduleRequest command.</summary>
@@ -924,6 +1012,15 @@ public static class Thermostat
             AttributeStatus = MatterFields.Required(value, 1, "attributeStatus").GetList(AttributeStatusStruct.Read),
             Timeout = MatterFields.Optional(value, 2, "timeout") is { IsNull: false } field2 ? field2.GetUInt16() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "StatusCode", StatusCode);
+            MatterText.AppendField(text, "AttributeStatus", AttributeStatus);
+            if (Timeout is not null) MatterText.AppendField(text, "Timeout", Timeout);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AtomicRequest command.</summary>
@@ -969,6 +1066,14 @@ public static class Thermostat
             PreviousSystemMode = MatterFields.Optional(value, 0, "previousSystemMode") is { IsNull: false } field0 ? (SystemModeEnum)field0.GetInt32() : null,
             CurrentSystemMode = (SystemModeEnum)MatterFields.Required(value, 1, "currentSystemMode").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (PreviousSystemMode is not null) MatterText.AppendField(text, "PreviousSystemMode", PreviousSystemMode);
+            MatterText.AppendField(text, "CurrentSystemMode", CurrentSystemMode);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the LocalTemperatureChange event.</summary>
@@ -981,6 +1086,13 @@ public static class Thermostat
         {
             CurrentLocalTemperature = MatterFields.Optional(value, 0, "currentLocalTemperature") is { IsNull: false } field0 ? field0.GetInt16() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CurrentLocalTemperature", CurrentLocalTemperature);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the OccupancyChange event.</summary>
@@ -996,6 +1108,14 @@ public static class Thermostat
             PreviousOccupancy = MatterFields.Optional(value, 0, "previousOccupancy") is { IsNull: false } field0 ? (OccupancyBitmap)field0.GetUInt32() : null,
             CurrentOccupancy = (OccupancyBitmap)MatterFields.Required(value, 1, "currentOccupancy").GetUInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (PreviousOccupancy is not null) MatterText.AppendField(text, "PreviousOccupancy", PreviousOccupancy);
+            MatterText.AppendField(text, "CurrentOccupancy", CurrentOccupancy);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the SetpointChange event.</summary>
@@ -1017,6 +1137,16 @@ public static class Thermostat
             PreviousSetpoint = MatterFields.Optional(value, 2, "previousSetpoint") is { IsNull: false } field2 ? field2.GetInt16() : null,
             CurrentSetpoint = MatterFields.Required(value, 3, "currentSetpoint").GetInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SystemMode", SystemMode);
+            if (Occupancy is not null) MatterText.AppendField(text, "Occupancy", Occupancy);
+            if (PreviousSetpoint is not null) MatterText.AppendField(text, "PreviousSetpoint", PreviousSetpoint);
+            MatterText.AppendField(text, "CurrentSetpoint", CurrentSetpoint);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the RunningStateChange event.</summary>
@@ -1032,6 +1162,14 @@ public static class Thermostat
             PreviousRunningState = MatterFields.Optional(value, 0, "previousRunningState") is { IsNull: false } field0 ? (RelayStateBitmap)field0.GetUInt32() : null,
             CurrentRunningState = (RelayStateBitmap)MatterFields.Required(value, 1, "currentRunningState").GetUInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (PreviousRunningState is not null) MatterText.AppendField(text, "PreviousRunningState", PreviousRunningState);
+            MatterText.AppendField(text, "CurrentRunningState", CurrentRunningState);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the RunningModeChange event.</summary>
@@ -1047,6 +1185,14 @@ public static class Thermostat
             PreviousRunningMode = MatterFields.Optional(value, 0, "previousRunningMode") is { IsNull: false } field0 ? (ThermostatRunningModeEnum)field0.GetInt32() : null,
             CurrentRunningMode = (ThermostatRunningModeEnum)MatterFields.Required(value, 1, "currentRunningMode").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (PreviousRunningMode is not null) MatterText.AppendField(text, "PreviousRunningMode", PreviousRunningMode);
+            MatterText.AppendField(text, "CurrentRunningMode", CurrentRunningMode);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ActiveScheduleChange event.</summary>
@@ -1063,6 +1209,14 @@ public static class Thermostat
             PreviousScheduleHandle = value.TryGetField(0, "previousScheduleHandle", out var field0) ? new Optional<byte[]?>(field0.IsNull ? null : field0.GetBytes()) : default,
             CurrentScheduleHandle = MatterFields.Optional(value, 1, "currentScheduleHandle") is { IsNull: false } field1 ? field1.GetBytes() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (PreviousScheduleHandle.IsPresent) MatterText.AppendField(text, "PreviousScheduleHandle", PreviousScheduleHandle.Value);
+            MatterText.AppendField(text, "CurrentScheduleHandle", CurrentScheduleHandle);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ActivePresetChange event.</summary>
@@ -1079,5 +1233,13 @@ public static class Thermostat
             PreviousPresetHandle = value.TryGetField(0, "previousPresetHandle", out var field0) ? new Optional<byte[]?>(field0.IsNull ? null : field0.GetBytes()) : default,
             CurrentPresetHandle = MatterFields.Optional(value, 1, "currentPresetHandle") is { IsNull: false } field1 ? field1.GetBytes() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (PreviousPresetHandle.IsPresent) MatterText.AppendField(text, "PreviousPresetHandle", PreviousPresetHandle.Value);
+            MatterText.AppendField(text, "CurrentPresetHandle", CurrentPresetHandle);
+            return text.Append('}').ToString();
+        }
     }
 }

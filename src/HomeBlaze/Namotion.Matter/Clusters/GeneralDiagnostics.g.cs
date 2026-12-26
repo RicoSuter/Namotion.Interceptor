@@ -135,6 +135,17 @@ public static class GeneralDiagnostics
             writer.WriteUInt64(TotalInteractionModelMessagesReceived);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CurrentSubscriptions", CurrentSubscriptions);
+            MatterText.AppendField(text, "CurrentSubscriptionsForFabric", CurrentSubscriptionsForFabric);
+            MatterText.AppendField(text, "TotalSubscriptionsEstablished", TotalSubscriptionsEstablished);
+            MatterText.AppendField(text, "TotalInteractionModelMessagesSent", TotalInteractionModelMessagesSent);
+            MatterText.AppendField(text, "TotalInteractionModelMessagesReceived", TotalInteractionModelMessagesReceived);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum HardwareFaultEnum
@@ -245,6 +256,20 @@ public static class GeneralDiagnostics
             writer.WriteUInt64((ulong)Type);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Name", Name);
+            MatterText.AppendField(text, "IsOperational", IsOperational);
+            MatterText.AppendField(text, "OffPremiseServicesReachableIPv4", OffPremiseServicesReachableIPv4);
+            MatterText.AppendField(text, "OffPremiseServicesReachableIPv6", OffPremiseServicesReachableIPv6);
+            MatterText.AppendField(text, "HardwareAddress", HardwareAddress);
+            MatterText.AppendField(text, "IPv4Addresses", IPv4Addresses);
+            MatterText.AppendField(text, "IPv6Addresses", IPv6Addresses);
+            MatterText.AppendField(text, "Type", Type);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum RadioFaultEnum
@@ -289,6 +314,14 @@ public static class GeneralDiagnostics
             SystemTimeMs = MatterFields.Required(value, 0, "systemTimeMs").GetUInt64(),
             PosixTimeMs = MatterFields.Optional(value, 1, "posixTimeMs") is { IsNull: false } field1 ? field1.GetPosixMilliseconds() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SystemTimeMs", SystemTimeMs);
+            MatterText.AppendField(text, "PosixTimeMs", PosixTimeMs);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the PayloadTestRequest command.</summary>
@@ -323,6 +356,13 @@ public static class GeneralDiagnostics
         {
             Payload = MatterFields.Required(value, 0, "payload").GetBytes(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Payload", Payload);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the HardwareFaultChange event.</summary>
@@ -338,6 +378,14 @@ public static class GeneralDiagnostics
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (HardwareFaultEnum)item.GetInt32()),
             Previous = MatterFields.Required(value, 1, "previous").GetList(static item => (HardwareFaultEnum)item.GetInt32()),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Current", Current);
+            MatterText.AppendField(text, "Previous", Previous);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the RadioFaultChange event.</summary>
@@ -353,6 +401,14 @@ public static class GeneralDiagnostics
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (RadioFaultEnum)item.GetInt32()),
             Previous = MatterFields.Required(value, 1, "previous").GetList(static item => (RadioFaultEnum)item.GetInt32()),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Current", Current);
+            MatterText.AppendField(text, "Previous", Previous);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the NetworkFaultChange event.</summary>
@@ -368,6 +424,14 @@ public static class GeneralDiagnostics
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (NetworkFaultEnum)item.GetInt32()),
             Previous = MatterFields.Required(value, 1, "previous").GetList(static item => (NetworkFaultEnum)item.GetInt32()),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Current", Current);
+            MatterText.AppendField(text, "Previous", Previous);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the BootReason event.</summary>
@@ -380,5 +444,12 @@ public static class GeneralDiagnostics
         {
             BootReason = (BootReasonEnum)MatterFields.Required(value, 0, "bootReason").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "BootReason", BootReason);
+            return text.Append('}').ToString();
+        }
     }
 }
