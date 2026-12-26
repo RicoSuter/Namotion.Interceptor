@@ -76,7 +76,7 @@ services:
         done
 
   matter-server:
-    # Opt-in Matter controller backend for the Matter controller subject: docker compose --profile matter up -d
+    # Opt-in Matter server for the Matter controller: docker compose --profile matter up -d
     image: &matter-server-image ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7
     profiles: [matter]
     restart: unless-stopped
@@ -90,10 +90,10 @@ services:
       LISTEN_ADDRESS: /data/matter.sock  # a Unix socket only, no network port; the image's health check reads this variable
       DEFAULT_FABRIC_LABEL: HomeBlaze    # the name other ecosystems show for this controller
     volumes:
-      - ./data/Matter/Server:/data  # homeblaze reaches the socket as /data/Matter/Server/matter.sock; no create_host_path: false, compose creates this container before matter-server-init runs
+      - ./data/Matter/Server:/data  # no create_host_path: false, compose creates this container before matter-server-init runs
 
   matter-server-init:
-    # Runs and exits before each start of matter-server: makes data/Matter/Server owned by the server's user, mode 700
+    # Runs before each start of matter-server: makes data/Matter/Server owned by the server's user, mode 700
     image: *matter-server-image
     profiles: [matter]
     user: root
