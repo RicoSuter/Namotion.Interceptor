@@ -89,6 +89,7 @@ public class PluginConfiguration
             HostDependencies = hostDependencies,
             CacheDirectory = CacheDirectory,
             HostIdentifier = HostIdentifier,
+            VerifyReferences = true,
         };
     }
 }

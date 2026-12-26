@@ -119,6 +119,10 @@ graph TD
 
 This model ensures that when a plugin implements a host-defined interface (e.g., `ITemperatureSensor`), the type identity is shared. Plugin-private dependencies are fully isolated -- different plugins can use different versions of the same library without conflict.
 
+### Reference Verification
+
+HomeBlaze turns on the loader's `VerifyReferences` option (`PluginConfiguration.ToLoaderOptions`). Its assemblies all carry version 1.0.0 across releases, so the runtime binds a plugin built against any HomeBlaze release, earlier or later, to the running one, and a plugin that uses a member HomeBlaze no longer has would otherwise load and fail only when that code first runs. With the check on, such a plugin fails while loading, is not loaded, and its reason lists the references that do not resolve. See [Reference Verification](../../../../../../Namotion.NuGet.Plugins/README.md#reference-verification) in the loader's README for what is checked and its limits.
+
 ### Bootstrap Sequence
 
 Plugin loading happens before the subject system starts, because configuration deserialization references subject types from plugins.

@@ -61,6 +61,25 @@ public class FolderFeedPluginLoadingTests : IDisposable
         Assert.Equal("MyCompany.SamplePlugin1", sampleDeviceTypes[0].Namespace);
     }
 
+    [Fact]
+    public async Task WhenVerifyingReferencesOfTheSamplePlugin_ThenItLoads()
+    {
+        // Arrange
+        var pluginsFolder = FindPluginsFolder();
+        var options = CreateOptions(pluginsFolder);
+        options.VerifyReferences = true;
+
+        using var loader = new NuGetPluginLoader(options);
+
+        // Act
+        var result = await loader.LoadPluginsAsync(
+            [new NuGetPluginReference("MyCompany.SamplePlugin1.HomeBlaze", "1.0.0")],
+            CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_cacheDir))

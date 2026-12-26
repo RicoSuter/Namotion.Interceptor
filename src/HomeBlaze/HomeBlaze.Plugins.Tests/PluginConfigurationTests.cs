@@ -68,6 +68,19 @@ public class PluginConfigurationTests
     }
 
     [Fact]
+    public void WhenConvertingToLoaderOptions_ThenReferencesAreVerified()
+    {
+        // Arrange
+        var configuration = new PluginConfiguration();
+
+        // Act
+        var options = configuration.ToLoaderOptions();
+
+        // Assert
+        Assert.True(options.VerifyReferences);
+    }
+
+    [Fact]
     public void WhenCacheDirectoryIsSet_ThenPassedThroughToOptions()
     {
         // Arrange
