@@ -48,4 +48,21 @@ public class ExpressionFieldValueTests : BunitContext
         // Assert
         Assert.Equal("3 * 4", reported);
     }
+
+    [Theory]
+    [InlineData("1 +", "Own error")]
+    [InlineData("1 + 1", "Host error")]
+    public void WhenTheHostGivesAnError_ThenTheFieldShowsItWhileItFindsNoErrorOfItsOwn(string text, string expected)
+    {
+        // Act
+        var field = Render<ExpressionField>(parameters => parameters
+            .Add(field => field.Kind, ExpressionFieldKind.Value)
+            .Add(field => field.Value, text)
+            .Add(field => field.TestId, "field")
+            .Add(field => field.Validate, (Func<string, string?>)(value => value.EndsWith('+') ? "Own error" : null))
+            .Add(field => field.ErrorText, "Host error"));
+
+        // Assert
+        Assert.Equal(expected, field.Find("[data-testid=field-error]").TextContent.Trim());
+    }
 }

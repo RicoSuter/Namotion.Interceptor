@@ -1,4 +1,5 @@
 using System.IO.Ports;
+using Namotion.ZWave.Transport.Unix;
 
 namespace Namotion.ZWave.Transport;
 
@@ -32,6 +33,13 @@ public sealed class SerialTransport : IZWaveTransport
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        // SerialPort polls the port every millisecond on Linux and macOS while a read is pending, also in .NET 11. Remove the
+        // Unix folder and its use here once https://github.com/dotnet/runtime/issues/2379 is fixed, which
+        // https://github.com/dotnet/runtime/pull/134854 works on.
+        //
+        // SerialPort configures the port and lets nobody open it afterwards, so the own handle opens first. When that
+        // fails, SerialPort fails as well and reports why.
+        var ownPort = OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() ? UnixSerialPort.Open(PortName) : null;
         var port = new SerialPort(PortName, BaudRate, Parity.None, 8, StopBits.One);
         try
         {
@@ -48,10 +56,18 @@ public sealed class SerialTransport : IZWaveTransport
                 // A port without modem-control lines, such as a pseudo-terminal of socat, rejects them and needs neither.
             }
 
-            return ValueTask.FromResult<Stream>(new SerialPortStream(port));
+            if (ownPort is null or { IsInvalid: true })
+            {
+                return ValueTask.FromResult<Stream>(new SerialPortStream(port));
+            }
+
+            // The configuration and the asserted lines stay while any handle of the port is open.
+            port.Dispose();
+            return ValueTask.FromResult<Stream>(new UnixSerialStream(PortName, ownPort));
         }
         catch
         {
+            ownPort?.Dispose();
             port.Dispose();
             throw;
         }

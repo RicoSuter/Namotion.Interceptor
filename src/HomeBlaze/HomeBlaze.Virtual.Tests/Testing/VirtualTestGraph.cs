@@ -1,6 +1,8 @@
 using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
 using HomeBlaze.Virtual.Model;
+using HomeBlaze.Virtual.Runtime;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -31,12 +33,34 @@ internal sealed class VirtualTestGraph
 
     public SubjectPathResolver Resolver { get; }
 
+    public RecordingTimeProvider TimeProvider { get; } = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+
     public VirtualSubject CreateVirtualSubject(IReadOnlyDictionary<string, VirtualProperty> properties) =>
         new(Resolver, NullLogger<VirtualSubject>.Instance) { Properties = properties };
+
+    public HttpSubject CreateHttpSubject(
+        TestHttpHandler handler,
+        IReadOnlyDictionary<string, HttpSource>? sources,
+        IReadOnlyDictionary<string, VirtualProperty>? properties,
+        ILogger<HttpSubject>? logger = null)
+    {
+        var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        return new HttpSubject(client, Resolver, logger ?? NullLogger<HttpSubject>.Instance, TimeProvider) { Sources = sources, Properties = properties };
+    }
+
+    /// <summary>Reads the value of the property at the path, which has to resolve.</summary>
+    public object? Read(string path) => VirtualExpression.ResolveProperty(Resolver, path, Root)!.GetValue();
+
+    /// <summary>Reads the value of the property at the path; null also while the path does not resolve.</summary>
+    public object? TryRead(string path) => VirtualExpression.ResolveProperty(Resolver, path, Root)?.GetValue();
 
     /// <summary>Attaches the subject under <c>/name</c>, replacing the subject that had the name.</summary>
     public void Add(string name, IInterceptorSubject subject) =>
         Root.Children = new Dictionary<string, IInterceptorSubject>(Root.Children) { [name] = subject };
+
+    /// <summary>Moves the subject to <c>/newName</c> without detaching it, as a storage does when its folder is renamed.</summary>
+    public void Rename(string name, string newName) =>
+        Root.Children = Root.Children.ToDictionary(child => child.Key == name ? newName : child.Key, child => child.Value);
 
     public void Remove(string name)
     {

@@ -105,6 +105,27 @@ public class SubjectSetupDialogTests
     }
 
     /// <summary>
+    /// Opens the create dialog, picks the subject type with entries, such as a virtual or an HTTP subject, enters the
+    /// name and waits until the editor of its entries is shown; returns the dialog.
+    /// </summary>
+    internal static async Task<ILocator> OpenEditorAsync(PlaywrightFixture fixture, IPage page, string typeName, string name)
+    {
+        await OpenDialogAsync(fixture, page);
+        await PickTypeAsync(page, typeName);
+        await page.GetByTestId("create-name-input").FillAsync(name);
+        await Assertions.Expect(Dialog(page).GetByTestId("virtual-editor")).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+        return Dialog(page);
+    }
+
+    /// <summary>Selects Create once it is enabled and waits until the dialog has closed.</summary>
+    internal static async Task CreateAsync(IPage page)
+    {
+        await Assertions.Expect(CreateButton(page)).ToBeEnabledAsync(new() { Timeout = ElementVisibilityTimeout });
+        await CreateButton(page).ClickAsync();
+        await Assertions.Expect(Dialog(page)).Not.ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+    }
+
+    /// <summary>
     /// Waits until the configure page of the picked type is shown and, on a device with a fine pointer, its name
     /// field has taken the focus.
     /// </summary>
@@ -182,6 +203,57 @@ public class SubjectSetupDialogTests
         // Assert - an unknown name silently shows the fallback icon instead of failing.
         Assert.NotEmpty(descriptors);
         Assert.Empty(unresolvedIcons);
+    }
+
+    [Fact]
+    public async Task WhenTheCreateDialogOpensOnAPhone_ThenItFillsTheScreen()
+    {
+        // Arrange - a phone hides the menu with the Browser link, so the Browser is opened by its address.
+        var page = await _fixture.CreatePageAsync();
+        await page.SetViewportSizeAsync(375, 812);
+        await page.GotoAsync($"{_fixture.ServerAddress}browser");
+        await page.WaitUntilInteractiveAsync(PageLoadTimeout);
+        await Assertions.Expect(PaneCreateButton(page)).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
+
+        // Act
+        await PaneCreateButton(page).ClickAsync();
+        await Assertions.Expect(TypeRows(page).First).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+
+        // Assert - the test id marks the content of the dialog, so the frame is found by its class.
+        var frame = page.Locator(".mud-dialog.subject-setup-dialog");
+        await Assertions.Expect(frame).ToHaveCSSAsync("width", "375px");
+        await Assertions.Expect(frame).ToHaveCSSAsync("height", "812px");
+    }
+
+    [Fact]
+    public async Task WhenTheCreateDialogOpensOnADesktop_ThenItKeepsItsMargin()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+        await page.SetViewportSizeAsync(1280, 720);
+
+        // Act
+        await OpenDialogAsync(page);
+
+        // Assert
+        var width = await page.Locator(".mud-dialog.subject-setup-dialog").EvaluateAsync<double>("element => element.getBoundingClientRect().width");
+        Assert.True(width < 1280, $"The create dialog is {width} px wide on a desktop of 1280 px.");
+    }
+
+    [Fact]
+    public async Task WhenTheEditDialogOpensOnAPhone_ThenItFillsTheScreen()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+        await page.SetViewportSizeAsync(375, 812);
+
+        // Act
+        await OpenEditDialogAsync(page, "Demo/Motor");
+
+        // Assert
+        var dialog = page.Locator(".mud-dialog");
+        await Assertions.Expect(dialog).ToHaveCSSAsync("width", "375px");
+        await Assertions.Expect(dialog).ToHaveCSSAsync("height", "812px");
     }
 
     [Fact]

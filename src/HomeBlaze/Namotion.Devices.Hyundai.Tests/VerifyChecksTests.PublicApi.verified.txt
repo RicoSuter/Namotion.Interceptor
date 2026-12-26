@@ -75,17 +75,17 @@ namespace Namotion.Devices.Hyundai
     }
     [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class BluelinkChargeState : HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingController, HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class BluelinkChargeState : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.Devices.Energy.IChargingState, HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingController, HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         [HomeBlaze.Abstractions.Attributes.State(Position=1, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         public decimal? BatteryLevel { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=5, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=6, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         [System.ComponentModel.Category("")]
         public decimal? ChargeLimit { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=4, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=5, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
         [System.ComponentModel.Category("")]
         public decimal? ChargingPower { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=6, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=7, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         public decimal? FastChargeLimit { get; }
         public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=3)]
@@ -94,14 +94,20 @@ namespace Namotion.Devices.Hyundai
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=2)]
         [System.ComponentModel.Category("")]
         public bool? IsPluggedIn { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=9, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=4)]
+        [Namotion.Interceptor.Attributes.Derived]
+        [System.ComponentModel.Category("")]
+        public bool? IsWaitingForPower { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=11)]
+        public System.DateTimeOffset? LastUpdated { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=10, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("")]
         public decimal? MaximumChargingPower { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=8, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Kilometer)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=9, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Kilometer)]
         [System.ComponentModel.Category("")]
         public decimal? Range { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=7)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=8)]
         [System.ComponentModel.Category("")]
         public System.TimeSpan? RemainingChargingTime { get; }
         [Namotion.Interceptor.Attributes.Derived]

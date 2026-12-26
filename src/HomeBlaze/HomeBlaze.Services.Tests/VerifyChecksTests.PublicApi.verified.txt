@@ -169,7 +169,9 @@ namespace HomeBlaze.Services
     }
     public static class SubjectNavigationExtensions
     {
+        public const string DefaultNavigationIconName = "Article";
         public static HomeBlaze.Components.Abstractions.Pages.AppBarAlignment GetAppBarAlignment(this Namotion.Interceptor.IInterceptorSubject subject) { }
+        public static string GetDefaultNavigationTitle(this Namotion.Interceptor.IInterceptorSubject subject, string? propertyKey = null) { }
         public static string GetNavigationIconName(this Namotion.Interceptor.IInterceptorSubject subject) { }
         public static HomeBlaze.Components.Abstractions.Pages.NavigationLocation GetNavigationLocation(this Namotion.Interceptor.IInterceptorSubject subject) { }
         public static string GetNavigationTitle(this Namotion.Interceptor.IInterceptorSubject subject, string? propertyKey = null) { }

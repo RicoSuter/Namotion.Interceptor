@@ -55,6 +55,8 @@ public interface IHistoryStore
     ImmutableArray<HistoryCoverage> CoverageRanges { get; }
     IReadOnlySet<string> SupportedAggregations { get; }
 
+    bool IsRecording => true;
+
     Task<HistorySeries> QueryAsync(
         HistoryQuery query,
         CancellationToken cancellationToken);
@@ -104,6 +106,8 @@ public record HistorySeries(
 ```
 
 Queries require a non-empty path and aggregation, `From < To`, an optional bucket that is either a positive fixed size or a defined calendar unit, and a positive `MaxPoints`. Every entry point validates these invariants and honors cancellation.
+
+`IsRecording` says whether the coverage of a store can still grow, which is the default. It is false for a finished import and for a store that was started disabled, has failed or has stopped. Whoever needs a complete history up to a time waits only for the stores that record.
 
 `GetSampleAtOrBeforeAsync` is coverage-scoped: it returns null when `asOf` is not covered and never a sample older than the start of the coverage range containing it. `GetLastNumericSampleBeforeAsync` returns the newest finite numeric reading strictly before an instant regardless of coverage, for `Delta`, whose counter reading bridges coverage gaps.
 

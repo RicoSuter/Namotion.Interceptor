@@ -31,6 +31,87 @@ public class BluelinkVehicleTests
         return BluelinkStatusParser.Parse(document.RootElement.Find("resMsg.state.Vehicle")!.Value, NullLogger.Instance);
     }
 
+    private static DateTimeOffset? BatteryLevelWriteTime(BluelinkVehicle vehicle) =>
+        ((IInterceptorSubject)vehicle.Charge).GetPropertyReference(nameof(BluelinkChargeState.BatteryLevel)).TryGetWriteTimestamp();
+
+    private static (BluelinkVehicle Vehicle, FakeVehicleCommands Commands) CreateTracked()
+    {
+        var created = Create();
+        ((IInterceptorSubject)created.Vehicle).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking());
+        return created;
+    }
+
+    [Fact]
+    public void WhenAStatusWithoutTimeComesBetweenTimedStatuses_ThenTheBatteryLevelFollowsOnlyTheTimedStatuses()
+    {
+        // Arrange
+        var (vehicle, _) = CreateTracked();
+        var nine = new DateTimeOffset(2026, 11, 22, 9, 0, 0, TimeSpan.Zero);
+        var stamps = new List<(decimal? Level, DateTimeOffset? Time)>();
+
+        // Act
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.70m, Time = nine }, nine);
+        stamps.Add((vehicle.Charge.BatteryLevel, BatteryLevelWriteTime(vehicle)));
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.80m, ChargeLimit = 0.9m }, nine.AddHours(1));
+        stamps.Add((vehicle.Charge.BatteryLevel, BatteryLevelWriteTime(vehicle)));
+        var chargeLimitWithoutTime = vehicle.Charge.ChargeLimit;
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.79m, Time = nine.AddMinutes(55) }, nine.AddHours(1));
+        stamps.Add((vehicle.Charge.BatteryLevel, BatteryLevelWriteTime(vehicle)));
+
+        // Assert
+        Assert.Equal([(0.70m, nine), (0.70m, nine), (0.79m, nine.AddMinutes(55))], stamps);
+        Assert.Equal(0.9m, chargeLimitWithoutTime);
+    }
+
+    [Fact]
+    public void WhenALaterStatusHasTheSameLevel_ThenBatteryLevelKeepsTheFirstTimeAndLastUpdatedOfTheChargeIsTheLaterTime()
+    {
+        // Arrange
+        var (vehicle, _) = CreateTracked();
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m, Time = ReadTime.AddHours(-2) }, ReadTime);
+
+        // Act
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m, Time = ReadTime.AddHours(-1) }, ReadTime);
+
+        // Assert
+        Assert.Equal(ReadTime.AddHours(-2), BatteryLevelWriteTime(vehicle));
+        Assert.Equal(ReadTime.AddHours(-1), vehicle.Charge.LastUpdated);
+    }
+
+    [Fact]
+    public void WhenLastUpdatedOfTheChargeChanges_ThenTheLevelAndThePlugAreAlreadyNew()
+    {
+        // Arrange
+        var (vehicle, _) = CreateTracked();
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m, IsPluggedIn = false, Time = ReadTime.AddHours(-2) }, ReadTime);
+        var seen = new List<(decimal?, bool?)>();
+        vehicle.Charge.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(BluelinkChargeState.LastUpdated)) seen.Add((vehicle.Charge.BatteryLevel, vehicle.Charge.IsPluggedIn));
+        };
+
+        // Act
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.4m, IsPluggedIn = true, Time = ReadTime.AddHours(-1) }, ReadTime);
+
+        // Assert
+        Assert.Equal([(0.4m, true)], seen);
+    }
+
+    [Fact]
+    public void WhenStatusHasNoTimeOrNoBatteryLevel_ThenLastUpdatedOfTheChargeStays()
+    {
+        // Arrange
+        var (vehicle, _) = CreateTracked();
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m, Time = ReadTime.AddHours(-2) }, ReadTime);
+
+        // Act
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { BatteryLevel = 0.5m }, ReadTime);
+        vehicle.ApplyStatus(new BluelinkVehicleStatus { Time = ReadTime.AddHours(-1) }, ReadTime);
+
+        // Assert
+        Assert.Equal(ReadTime.AddHours(-2), vehicle.Charge.LastUpdated);
+    }
+
     [Fact]
     public void WhenStatusIsApplied_ThenVehicleAndChildrenAreUpdated()
     {
