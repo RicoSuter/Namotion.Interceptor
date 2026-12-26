@@ -77,10 +77,11 @@ services:
 
   matter-server:
     # Opt-in Matter controller backend for the Matter controller subject: docker compose --profile matter up -d
-    # Create its storage folder first, owned by the server's user: sudo install -d -m 700 -o 1000 -g 1000 data/Matter/Server
-    image: ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7
+    image: &matter-server-image ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7
     profiles: [matter]
     restart: unless-stopped
+    depends_on:
+      matter-server-init: { condition: service_completed_successfully }
     network_mode: host  # IPv6 link-local addresses and mDNS of Matter devices
     read_only: true
     tmpfs:
@@ -90,14 +91,24 @@ services:
       DEFAULT_FABRIC_LABEL: HomeBlaze    # the name other ecosystems show for this controller
       NOBLE_BINDINGS: dbus               # reach a Bluetooth adapter through BlueZ over D-Bus; used only with the Bluetooth block below
     volumes:
-      - type: bind  # fabric, nodes and credentials; homeblaze reaches the socket as /data/Matter/Server/matter.sock
-        source: ./data/Matter/Server
-        target: /data
-        bind: { create_host_path: false }  # keep: a missing folder fails the start; without this key compose creates it owned by root
+      # Fabric, nodes and credentials; homeblaze reaches the socket as /data/Matter/Server/matter.sock. Without create_host_path: false,
+      # because compose creates this container before matter-server-init has run.
+      - ./data/Matter/Server:/data
       # Bluetooth commissioning of new Wi-Fi and Thread devices, see the Matter docs: uncomment the next three lines
       # - /run/dbus:/run/dbus:ro           # BlueZ on the host's D-Bus
     # security_opt: [apparmor:unconfined]  # Docker's default AppArmor profile blocks every D-Bus message
     # command: [--bluetooth-adapter, "0"]  # Bluetooth adapter hci0
+
+  matter-server-init:
+    # Runs before each start of matter-server and exits: creates data/Matter/Server, or fixes it, owned by the server's user with mode 700
+    image: *matter-server-image
+    profiles: [matter]
+    user: root
+    network_mode: none
+    read_only: true
+    volumes:
+      - ./data/Matter:/matter
+    entrypoint: [install, -d, -m, "700", -o, "1000", -g, "1000", /matter/Server]
 
   seq:
     image: datalust/seq

@@ -21,10 +21,9 @@ matterjs-server supports only recent 64-bit Linux and macOS 14 or newer, see its
 
 ### Matter server
 
-The `matter` profile of the [compose file](../administration/installation.md) runs matterjs-server with host networking, which Matter needs for IPv6 link-local addresses and mDNS. The server runs as user 1000 and keeps its fabric, nodes and credentials in `data/Matter/Server`. Create the folder with that owner first; compose does not start the server without it:
+The `matter` profile of the [compose file](../administration/installation.md) runs matterjs-server with host networking, which Matter needs for IPv6 link-local addresses and mDNS. The server runs as user 1000 and keeps its fabric, nodes and credentials in `data/Matter/Server`; before each start, the short-lived `matter-server-init` service creates that folder owned by user 1000 with mode 700. Start the server with:
 
 ```bash
-sudo install -d -m 700 -o 1000 -g 1000 data/Matter/Server
 docker compose --profile matter up -d
 ```
 
@@ -181,8 +180,7 @@ matterjs-server has no authentication: whoever reaches its socket or port contro
 
 ## Troubleshooting
 
-- **"bind source path does not exist" when starting the profile**: `data/Matter/Server` is missing; create it with the setup command.
-- **"The socket ... does not exist. Start the Matter server (compose profile "matter")."**: the server is not running, or `data/Matter/Server` is not owned by user 1000, so it cannot create the socket. Start the profile with `docker compose --profile matter up -d`, fix the owner with `sudo chown -R 1000:1000 data/Matter/Server`, and check `docker compose --profile matter logs matter-server`.
+- **"The socket ... does not exist. Start the Matter server (compose profile "matter")."**: the server is not running, or files in `data/Matter/Server` are not owned by user 1000, such as after a copy without `cp -a`, so it cannot create the socket. Start the profile with `docker compose --profile matter up -d`, fix the owner with `sudo chown -R 1000:1000 data/Matter/Server`, and check `docker compose --profile matter logs matter-server`.
 - **`write EPIPE` in the server log during Bluetooth commissioning, or the adapter shows as unknown**: the server cannot reach D-Bus; uncomment the whole [Bluetooth](#bluetooth) block, including `security_opt`.
 - **"The Matter server has schema version ..."**: the server is older than matterjs-server 1.6; update the image.
 - **Device not found during commissioning**: the device is not in pairing mode, or IPv6 or mDNS does not reach it. The server must run with host networking on the same network as the device.
@@ -237,7 +235,7 @@ Nodes, devices and clusters are keyed by their Matter IDs in the protocol's type
 
 Each container of the Matter controller keeps its data in its own folder under `data/Matter`; the server's is `data/Matter/Server`.
 
-- Why: one folder per subject, with room for more containers such as a Thread border router; each container mounts only its own folder, so it cannot reach a sibling's files.
+- Why: one folder per subject, with room for more containers such as a Thread border router; each container mounts only its own folder, so it cannot reach a sibling's files. Only the short-lived `matter-server-init` mounts `data/Matter`, to create the server's folder.
 - Alternatives: (A) `data/Matter` for the server, with sibling containers in folders like `data/Thread` beside it, which spreads one subject over several top-level folders; (B) nested folders, which would put the other containers' files inside the server's mount.
 
 ### No discovery and no setup component
