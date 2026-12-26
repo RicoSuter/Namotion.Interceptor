@@ -82,7 +82,7 @@ An entry has a `unit` and either a `factor`, the HomeBlaze value of one wire ste
 
 To add an entry, read the attribute's description in the model resources of matter.js (`@matter/model`, `dist/esm/standard/resources`) or the specification, choose the `StateUnit` it is in, and add the entry with a comment that cites the specification's unit. HomeBlaze percent is a fraction from 0 to 1, so 0.01 % is a factor of `0.0001`. A value whose unit the device reports at run time, such as a concentration or a `ScaledValue`, gets no entry.
 
-`UnitRules`, which `StateRules.Units` holds, reads the lists, and both the code writer and the tests use it. Generation fails with `InvalidDataException` on:
+`UnitRules`, which the generator builds next to `StateRules`, reads the lists, and both the code writer and the tests use it. Generation fails with `InvalidDataException` on:
 
 - a scale that names no attribute or request command field, or a field of a command that has only the method taking its payload class
 - a scale on an attribute or field whose semantic type has a unit
@@ -93,7 +93,7 @@ To add an entry, read the attribute's description in the model resources of matt
 - an unknown `conversion`, a `conversion` together with a `factor`, a `conversion` on a writable attribute or a command field, or `LogLux` on another wire type than `uint16`
 - a `semanticUnits` key that matches no attribute or command field
 
-The snapshot of `GeneratedStateTests` shows the conversion of every attribute and command parameter with a unit. The same class tests each failure above, and `GeneratedUnitTests` reads, writes and invokes converted values through a fake server.
+The snapshot of `GeneratedStateTests` shows the conversion of every attribute and command parameter with a unit. `GeneratedUnitTests` tests each failure above and reads, writes and invokes converted values through a fake server.
 
 ## Regenerating
 

@@ -6,8 +6,8 @@ namespace Namotion.Devices.Matter.Generator.States;
 
 /// <summary>
 /// Decides which generated attributes are state and with which flags, from the type rules and the lists of
-/// <c>states.json</c>, and holds the <see cref="Units"/>. The code writer and the tests use it as the one place of these
-/// rules, which the generator's README describes.
+/// <c>states.json</c>; <see cref="UnitRules"/> decides the units independently. The code writer and the tests use it as
+/// the one place of these rules, which the generator's README describes.
 /// </summary>
 public sealed class StateRules
 {
@@ -27,16 +27,12 @@ public sealed class StateRules
     /// <exception cref="InvalidDataException">An entry names nothing, repeats, contradicts another entry or applies to an attribute that is no state.</exception>
     public StateRules(IReadOnlyList<ClusterDefinition> clusters, StateLists lists)
     {
-        Units = new UnitRules(clusters, lists);
         _excludedClusters = ToSet("excludedClusters", lists.ExcludedClusters);
         (_includedAttributes, _excludedAttributes) = ToDisjointSets(lists);
         _notHistorized = ToSet("notHistorized", lists.NotHistorized);
         _cumulative = ToSet("cumulative", lists.Cumulative);
         Validate(clusters);
     }
-
-    /// <summary>Gets the units of attributes and command fields, which apply whether an attribute is state or not.</summary>
-    public UnitRules Units { get; }
 
     /// <summary>Gets how an attribute is state, or null when its property gets no <c>[State]</c>.</summary>
     public StateInfo? Classify(ClusterDefinition cluster, AttributeDefinition attribute)
@@ -49,7 +45,7 @@ public sealed class StateRules
 
         var type = attribute.Type;
         var isDiscrete = type.Kind is TypeKind.Enum or TypeKind.Bitmap || type is { Kind: TypeKind.Primitive, Primitive: PrimitiveType.Boolean };
-        return new StateInfo(Units.GetConversion(cluster, attribute), isDiscrete, _cumulative.Contains(name), !_notHistorized.Contains(name));
+        return new StateInfo(isDiscrete, _cumulative.Contains(name), !_notHistorized.Contains(name));
     }
 
     private bool IsState(ListedAttribute attribute) => IsStateByTypeAndCluster(attribute) && !_excludedAttributes.Contains(attribute.QualifiedName);

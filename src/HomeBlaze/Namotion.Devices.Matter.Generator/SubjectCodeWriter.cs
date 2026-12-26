@@ -1,5 +1,4 @@
 using System.Text;
-using HomeBlaze.Abstractions.Attributes;
 using Namotion.Devices.Matter.Generator.States;
 using Namotion.Matter.Generator;
 using Namotion.Matter.Generator.Model;
@@ -42,12 +41,13 @@ public static class SubjectCodeWriter
     {
         var clusters = model.Clusters.Where(cluster => cluster.Id is not null).ToArray();
         Validate(clusters, operations);
+        var units = new UnitRules(clusters, states);
         var rules = new StateRules(clusters, states);
 
         var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var cluster in clusters)
         {
-            files[$"{GetClassName(cluster)}.g.cs"] = WriteCluster(model.Version, cluster, operations, rules);
+            files[$"{GetClassName(cluster)}.g.cs"] = WriteCluster(model.Version, cluster, operations, rules, units);
         }
 
         files["MatterClusterFactory.g.cs"] = WriteFactory(model.Version, clusters);
@@ -109,13 +109,13 @@ public static class SubjectCodeWriter
     }
 
     /// <summary>Writes the file of one cluster subject.</summary>
-    public static string WriteCluster(string version, ClusterDefinition cluster, OperationLists operations, StateRules rules)
+    public static string WriteCluster(string version, ClusterDefinition cluster, OperationLists operations, StateRules rules, UnitRules units)
     {
         var className = GetClassName(cluster);
         var events = cluster.Events.Where(matterEvent => matterEvent.Payload is not null || matterEvent.Fields.Count == 0).ToArray();
         var writer = StartFile(version, events.Length > 0, cluster.Name);
 
-        var unitNote = cluster.Attributes.Any(attribute => rules.Units.GetConversion(cluster, attribute) is not null) ? " unless their summary names a HomeBlaze unit" : "";
+        var unitNote = cluster.Attributes.Any(attribute => units.GetConversion(cluster, attribute) is not null) ? " unless their summary names a HomeBlaze unit" : "";
         writer.Line($"/// <summary>The {cluster.Name} cluster ({CodeWriter.Hex(cluster.Id!.Value)}) of an endpoint, with its attributes in specification units{unitNote}.</summary>");
         writer.Line("[InterceptorSubject]");
         var interfaces = string.Concat(events.Select(matterEvent => $", IObservable<{GetEventClassName(cluster, matterEvent)}>"));
@@ -133,19 +133,19 @@ public static class SubjectCodeWriter
         writer.Line($"public override string Title => {CodeWriter.Literal(GetTitle(cluster.SpecificationName))};");
 
         var attributes = cluster.Attributes;
-        WriteAttributeProperties(writer, cluster, rules);
+        WriteAttributeProperties(writer, cluster, rules, units);
         WriteAttributeIds(writer, attributes);
-        WriteApplyAttribute(writer, cluster, rules);
+        WriteApplyAttribute(writer, cluster, units);
         WriteEvents(writer, cluster, events);
 
         foreach (var command in cluster.Commands.Where(command => command.IsRequest))
         {
-            WriteCommand(writer, cluster, command, operations, rules);
+            WriteCommand(writer, cluster, command, operations, units);
         }
 
         foreach (var attribute in attributes.Where(attribute => attribute.IsWritable))
         {
-            WriteAttributeSetter(writer, cluster, attribute, rules.Units.GetConversion(cluster, attribute));
+            WriteAttributeSetter(writer, cluster, attribute, units.GetConversion(cluster, attribute));
         }
 
         writer.Close();
@@ -159,53 +159,21 @@ public static class SubjectCodeWriter
         return writer.ToString();
     }
 
-    private static void WriteAttributeProperties(CodeWriter writer, ClusterDefinition cluster, StateRules rules)
+    private static void WriteAttributeProperties(CodeWriter writer, ClusterDefinition cluster, StateRules rules, UnitRules units)
     {
         foreach (var attribute in cluster.Attributes)
         {
-            var unit = rules.Units.GetConversion(cluster, attribute);
-            var unitText = unit switch
-            {
-                null => "",
-                { Unit: StateUnit.Default } => " as a value without unit",
-                _ => $" in the HomeBlaze unit {unit.Unit}"
-            };
+            var unit = units.GetConversion(cluster, attribute);
             writer.Line();
-            writer.Line($"/// <summary>{attribute.SpecificationName} ({CodeWriter.Hex(attribute.Id)}){unitText}, or null when not reported.</summary>");
+            writer.Line($"/// <summary>{attribute.SpecificationName} ({CodeWriter.Hex(attribute.Id)}){StateCodeWriter.GetUnitSummary(unit)}, or null when not reported.</summary>");
             if (rules.Classify(cluster, attribute) is { } state)
             {
-                writer.Line(GetStateAttribute(state));
+                writer.Line(StateCodeWriter.GetStateAttribute(state, unit));
             }
 
             var typeName = unit is { IsDecimal: true } ? "decimal" : GetTypeName(attribute.Type, cluster);
             writer.Line($"public partial {typeName}? {attribute.Name} {{ get; internal set; }}");
         }
-    }
-
-    private static string GetStateAttribute(StateInfo state)
-    {
-        var arguments = new List<string>();
-        if (state.Unit is { Unit: not StateUnit.Default } unit)
-        {
-            arguments.Add($"Unit = StateUnit.{unit.Unit}");
-        }
-
-        if (state.IsDiscrete)
-        {
-            arguments.Add("IsDiscrete = true");
-        }
-
-        if (state.IsCumulative)
-        {
-            arguments.Add("IsCumulative = true");
-        }
-
-        if (!state.IsHistorized)
-        {
-            arguments.Add("IsHistorized = false");
-        }
-
-        return arguments.Count == 0 ? "[State]" : $"[State({string.Join(", ", arguments)})]";
     }
 
     private static void WriteAttributeIds(CodeWriter writer, IReadOnlyList<AttributeDefinition> attributes)
@@ -228,7 +196,7 @@ public static class SubjectCodeWriter
         writer.Line("];");
     }
 
-    private static void WriteApplyAttribute(CodeWriter writer, ClusterDefinition cluster, StateRules rules)
+    private static void WriteApplyAttribute(CodeWriter writer, ClusterDefinition cluster, UnitRules units)
     {
         writer.Line();
         writer.Line("/// <inheritdoc />");
@@ -240,7 +208,7 @@ public static class SubjectCodeWriter
         {
             writer.Line($"case {CodeWriter.Hex(attribute.Id)}:");
             var read = MatterTypes.GetReadExpression(attribute.Type, "value", "", owner => QualifyOwner(owner, cluster));
-            writer.Line($"    {attribute.Name} = value.IsNull ? null : {rules.Units.GetConversion(cluster, attribute)?.GetReadExpression(read) ?? read};");
+            writer.Line($"    {attribute.Name} = value.IsNull ? null : {units.GetConversion(cluster, attribute)?.GetReadExpression(read) ?? read};");
             writer.Line("    break;");
         }
 
@@ -301,19 +269,19 @@ public static class SubjectCodeWriter
         writer.Close();
     }
 
-    private static void WriteCommand(CodeWriter writer, ClusterDefinition cluster, CommandDefinition command, OperationLists operations, StateRules rules)
+    private static void WriteCommand(CodeWriter writer, ClusterDefinition cluster, CommandDefinition command, OperationLists operations, UnitRules unitRules)
     {
         if (SubjectTypes.HasFieldByFieldForm(command))
         {
             var fields = command.Fields.Where(SubjectTypes.IsSimple).ToArray();
             var names = GetParameterNames(fields);
-            var units = fields.ToDictionary(field => field, field => rules.Units.GetConversion(cluster, command, field));
+            var units = fields.ToDictionary(field => field, field => unitRules.GetConversion(cluster, command, field));
             var optionalBitmaps = fields.Where(field => operations.OptionalBitmaps.Any(entry => Matches(entry, cluster, command, field))).ToHashSet();
             var absentWhenNull = fields
                 .Where(field => IsAbsentWhenNull(field) && !operations.NullSentAsNull.Any(entry => Matches(entry, cluster, command, field)))
                 .ToHashSet();
             var parameters = string.Concat(fields.Select(field =>
-                $"{GetParameterAttribute(units[field])}{GetParameterTypeName(cluster, field, units[field])}{(field.IsNullable || field.IsOptional || optionalBitmaps.Contains(field) ? "?" : "")} {names[field]}, "));
+                $"{StateCodeWriter.GetParameterAttribute(units[field])}{GetParameterTypeName(cluster, field, units[field])}{(field.IsNullable || field.IsOptional || optionalBitmaps.Contains(field) ? "?" : "")} {names[field]}, "));
             var initializers = fields.Select(field =>
                 $"{field.Name} = {GetFieldInitializer(cluster, field, names[field], optionalBitmaps.Contains(field), absentWhenNull.Contains(field), units[field])}");
             var payload = command.Payload is null ? "null" : $"new {GetTypeName(command.Payload, cluster)} {{ {string.Join(", ", initializers)} }}";
@@ -352,9 +320,6 @@ public static class SubjectCodeWriter
         return names;
     }
 
-    private static string GetParameterAttribute(UnitConversion? unit)
-        => unit is null || unit.Unit == StateUnit.Default ? "" : $"[OperationParameter(Unit = StateUnit.{unit.Unit})] ";
-
     /// <summary>Gets the parameter type of a field: <see cref="decimal"/> in the HomeBlaze unit for a converted field.</summary>
     private static string? GetParameterTypeName(ClusterDefinition cluster, FieldDefinition field, UnitConversion? unit)
         => unit is { IsDecimal: true } ? "decimal" : SubjectTypes.GetParameterTypeName(field.Type, owner => QualifyOwner(owner, cluster));
@@ -367,7 +332,7 @@ public static class SubjectCodeWriter
         // ToWire returns a long, so only a narrower field type needs a cast.
         var castType = field.IsNullable || field.IsOptional ? wireType + "?" : wireType;
         var cast = field.Type.Primitive == PrimitiveType.Int64 ? "" : $"({castType})";
-        var conversion = unit is { IsDecimal: true } ? cast + GetToWire(unit, wireType, parameter) : SubjectTypes.GetParameterConversion(field.Type, parameter);
+        var conversion = unit is { IsDecimal: true } ? cast + StateCodeWriter.GetToWire(unit, wireType, parameter) : SubjectTypes.GetParameterConversion(field.Type, parameter);
         if (isOptionalBitmap)
         {
             return conversion + " ?? 0";
@@ -504,7 +469,8 @@ public static class SubjectCodeWriter
         writer.Line($"/// <summary>Writes the {attribute.SpecificationName} attribute ({CodeWriter.Hex(attribute.Id)}); the new value arrives as an attribute update.</summary>");
         if (unit is { IsDecimal: true })
         {
-            WriteConvertedAttributeSetter(writer, cluster, attribute, unit);
+            // The unsigned cast selects the unsigned overload, as in GetOverloadArgument.
+            StateCodeWriter.WriteConvertedAttributeSetter(writer, attribute, GetTypeName(type, cluster), UnsignedPrimitives.Contains(type.Primitive), unit);
             return;
         }
 
@@ -542,24 +508,6 @@ public static class SubjectCodeWriter
 
         writer.Line("    }), cancellationToken);");
     }
-
-    /// <summary>Writes the setter of an attribute whose property is a decimal in a HomeBlaze unit; it takes the value in that unit.</summary>
-    private static void WriteConvertedAttributeSetter(CodeWriter writer, ClusterDefinition cluster, AttributeDefinition attribute, UnitConversion unit)
-    {
-        // The cast selects the unsigned overload, as in GetOverloadArgument.
-        var cast = UnsignedPrimitives.Contains(attribute.Type.Primitive) ? "(ulong?)" : "";
-        writer.Line("/// <exception cref=\"ArgumentOutOfRangeException\">The value is outside the range of the wire type.</exception>");
-        writer.Line($"/// <exception cref=\"ArgumentException\">The value is not a multiple of {unit.Step}.</exception>");
-        writer.Line($"public Task Set{attribute.Name}Async(decimal{(attribute.IsNullable ? "?" : "")} value, CancellationToken cancellationToken = default)");
-        writer.Line($"    => WriteAttributeAsync({CodeWriter.Hex(attribute.Id)}, {cast}{GetToWire(unit, GetTypeName(attribute.Type, cluster), "value")}, cancellationToken);");
-    }
-
-    /// <summary>
-    /// Gets the call that converts a value in the HomeBlaze unit to its wire value of the C# type <paramref name="wireType"/>,
-    /// throwing for a value outside the type's range or off its step.
-    /// </summary>
-    private static string GetToWire(UnitConversion unit, string wireType, string parameter)
-        => $"MatterUnits.ToWire({parameter}, {unit.Divisor}, {wireType}.MinValue, {wireType}.MaxValue, nameof({parameter}))";
 
     /// <summary>
     /// Gets the argument for a <c>WriteAttributeAsync</c> overload of the base class that takes the value itself, or

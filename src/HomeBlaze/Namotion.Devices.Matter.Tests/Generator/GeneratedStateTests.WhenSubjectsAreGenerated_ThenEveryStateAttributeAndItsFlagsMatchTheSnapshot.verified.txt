@@ -3,7 +3,7 @@ ActionsCluster.ActionList: IReadOnlyList<ActionStruct>?
 ActionsCluster.EndpointLists: IReadOnlyList<EndpointListStruct>?
 ActionsCluster.SetupUrl: string?
 ActivatedCarbonFilterMonitoringCluster.ChangeIndication: ChangeIndicationEnum?, discrete
-ActivatedCarbonFilterMonitoringCluster.Condition: decimal?, Percent, wire / 100
+ActivatedCarbonFilterMonitoringCluster.Condition: decimal?, Percent, wire / 100m
 ActivatedCarbonFilterMonitoringCluster.DegradationDirection: DegradationDirectionEnum?, discrete
 ActivatedCarbonFilterMonitoringCluster.InPlaceIndicator: bool?, discrete
 ActivatedCarbonFilterMonitoringCluster.LastChangedTime: DateTimeOffset?
@@ -161,9 +161,9 @@ ClosureDimensionCluster.LatchControlModes: LatchControlModesBitmap?, discrete
 ClosureDimensionCluster.LimitRange: RangePercent100thsStruct?
 ClosureDimensionCluster.ModulationType: ModulationTypeEnum?, discrete
 ClosureDimensionCluster.Overflow: OverflowEnum?, discrete
-ClosureDimensionCluster.Resolution: decimal?, Percent, wire / 10000
+ClosureDimensionCluster.Resolution: decimal?, Percent, wire / 10000m
 ClosureDimensionCluster.RotationAxis: RotationAxisEnum?, discrete
-ClosureDimensionCluster.StepValue: decimal?, Percent, wire / 10000
+ClosureDimensionCluster.StepValue: decimal?, Percent, wire / 10000m
 ClosureDimensionCluster.TargetState: DimensionStateStruct?
 ClosureDimensionCluster.TranslationDirection: TranslationDirectionEnum?, discrete
 ClosureDimensionCluster.Unit: ClosureUnitEnum?, discrete
@@ -260,8 +260,8 @@ ContentControlCluster.ScheduledContentRatings: IReadOnlyList<RatingNameStruct>?
 ContentControlCluster.ScreenDailyTime: TimeSpan?
 ContentLauncherCluster.AcceptHeader: IReadOnlyList<string>?
 ContentLauncherCluster.SupportedStreamingProtocols: SupportedProtocolsBitmap?, discrete
-DeviceEnergyManagementCluster.AbsMaxPower: decimal?, Watt, wire / 1000
-DeviceEnergyManagementCluster.AbsMinPower: decimal?, Watt, wire / 1000
+DeviceEnergyManagementCluster.AbsMaxPower: decimal?, Watt, wire / 1000m
+DeviceEnergyManagementCluster.AbsMinPower: decimal?, Watt, wire / 1000m
 DeviceEnergyManagementCluster.EsaCanGenerate: bool?, discrete
 DeviceEnergyManagementCluster.EsaState: EsaStateEnum?, discrete
 DeviceEnergyManagementCluster.EsaType: EsaTypeEnum?, discrete
@@ -325,46 +325,46 @@ ElectricalGridConditionsCluster.CurrentConditions: ElectricalGridConditionsStruc
 ElectricalGridConditionsCluster.ForecastConditions: IReadOnlyList<ElectricalGridConditionsStruct>?
 ElectricalGridConditionsCluster.LocalGenerationAvailable: bool?, discrete
 ElectricalPowerMeasurementCluster.Accuracy: IReadOnlyList<MeasurementAccuracyStruct>?
-ElectricalPowerMeasurementCluster.ActiveCurrent: decimal?, Ampere, wire / 1000, not historized
-ElectricalPowerMeasurementCluster.ActivePower: decimal?, not state, wire / 1000
-ElectricalPowerMeasurementCluster.ApparentCurrent: decimal?, Ampere, wire / 1000, not historized
-ElectricalPowerMeasurementCluster.ApparentPower: decimal?, VoltAmpere, wire / 1000, not historized
-ElectricalPowerMeasurementCluster.Frequency: decimal?, not state, wire / 1000
+ElectricalPowerMeasurementCluster.ActiveCurrent: decimal?, Ampere, wire / 1000m, not historized
+ElectricalPowerMeasurementCluster.ActivePower: decimal?, not state, Watt, wire / 1000m
+ElectricalPowerMeasurementCluster.ApparentCurrent: decimal?, Ampere, wire / 1000m, not historized
+ElectricalPowerMeasurementCluster.ApparentPower: decimal?, VoltAmpere, wire / 1000m, not historized
+ElectricalPowerMeasurementCluster.Frequency: decimal?, not state, Hertz, wire / 1000m
 ElectricalPowerMeasurementCluster.HarmonicCurrents: IReadOnlyList<HarmonicMeasurementStruct>?
 ElectricalPowerMeasurementCluster.HarmonicPhases: IReadOnlyList<HarmonicMeasurementStruct>?
-ElectricalPowerMeasurementCluster.NeutralCurrent: decimal?, Ampere, wire / 1000, not historized
+ElectricalPowerMeasurementCluster.NeutralCurrent: decimal?, Ampere, wire / 1000m, not historized
 ElectricalPowerMeasurementCluster.NumberOfMeasurementTypes: byte?
-ElectricalPowerMeasurementCluster.PowerFactor: decimal?, wire / 10000, not historized
+ElectricalPowerMeasurementCluster.PowerFactor: decimal?, wire / 10000m, not historized
 ElectricalPowerMeasurementCluster.PowerMode: PowerModeEnum?, discrete
 ElectricalPowerMeasurementCluster.Ranges: IReadOnlyList<MeasurementRangeStruct>?
-ElectricalPowerMeasurementCluster.ReactiveCurrent: decimal?, Ampere, wire / 1000, not historized
-ElectricalPowerMeasurementCluster.ReactivePower: decimal?, VoltAmpereReactive, wire / 1000, not historized
-ElectricalPowerMeasurementCluster.RmsCurrent: decimal?, not state, wire / 1000
-ElectricalPowerMeasurementCluster.RmsPower: decimal?, Watt, wire / 1000, not historized
-ElectricalPowerMeasurementCluster.RmsVoltage: decimal?, not state, wire / 1000
-ElectricalPowerMeasurementCluster.Voltage: decimal?, Volt, wire / 1000, not historized
+ElectricalPowerMeasurementCluster.ReactiveCurrent: decimal?, Ampere, wire / 1000m, not historized
+ElectricalPowerMeasurementCluster.ReactivePower: decimal?, VoltAmpereReactive, wire / 1000m, not historized
+ElectricalPowerMeasurementCluster.RmsCurrent: decimal?, not state, Ampere, wire / 1000m
+ElectricalPowerMeasurementCluster.RmsPower: decimal?, Watt, wire / 1000m, not historized
+ElectricalPowerMeasurementCluster.RmsVoltage: decimal?, not state, Volt, wire / 1000m
+ElectricalPowerMeasurementCluster.Voltage: decimal?, Volt, wire / 1000m, not historized
 EnergyEvseCluster.ApproximateEvEfficiency: ushort?
-EnergyEvseCluster.BatteryCapacity: decimal?, WattHour, wire / 1000
+EnergyEvseCluster.BatteryCapacity: decimal?, WattHour, wire / 1000m
 EnergyEvseCluster.ChargingEnabledUntil: DateTimeOffset?
-EnergyEvseCluster.CircuitCapacity: decimal?, Ampere, wire / 1000
+EnergyEvseCluster.CircuitCapacity: decimal?, Ampere, wire / 1000m
 EnergyEvseCluster.DischargingEnabledUntil: DateTimeOffset?
 EnergyEvseCluster.FaultState: FaultStateEnum?, discrete
-EnergyEvseCluster.MaximumChargeCurrent: decimal?, Ampere, wire / 1000
-EnergyEvseCluster.MaximumDischargeCurrent: decimal?, Ampere, wire / 1000
-EnergyEvseCluster.MinimumChargeCurrent: decimal?, Ampere, wire / 1000
-EnergyEvseCluster.NextChargeRequiredEnergy: decimal?, WattHour, wire / 1000
+EnergyEvseCluster.MaximumChargeCurrent: decimal?, Ampere, wire / 1000m
+EnergyEvseCluster.MaximumDischargeCurrent: decimal?, Ampere, wire / 1000m
+EnergyEvseCluster.MinimumChargeCurrent: decimal?, Ampere, wire / 1000m
+EnergyEvseCluster.NextChargeRequiredEnergy: decimal?, WattHour, wire / 1000m
 EnergyEvseCluster.NextChargeStartTime: DateTimeOffset?
-EnergyEvseCluster.NextChargeTargetSoC: decimal?, Percent, wire / 100
+EnergyEvseCluster.NextChargeTargetSoC: decimal?, Percent, wire / 100m
 EnergyEvseCluster.NextChargeTargetTime: DateTimeOffset?
 EnergyEvseCluster.RandomizationDelayWindow: TimeSpan?
 EnergyEvseCluster.SessionDuration: TimeSpan?
-EnergyEvseCluster.SessionEnergyCharged: decimal?, WattHour, wire / 1000
-EnergyEvseCluster.SessionEnergyDischarged: decimal?, WattHour, wire / 1000
+EnergyEvseCluster.SessionEnergyCharged: decimal?, WattHour, wire / 1000m
+EnergyEvseCluster.SessionEnergyDischarged: decimal?, WattHour, wire / 1000m
 EnergyEvseCluster.SessionId: uint?
 EnergyEvseCluster.State: StateEnum?, discrete
-EnergyEvseCluster.StateOfCharge: decimal?, Percent, wire / 100
+EnergyEvseCluster.StateOfCharge: decimal?, Percent, wire / 100m
 EnergyEvseCluster.SupplyState: SupplyStateEnum?, discrete
-EnergyEvseCluster.UserMaximumChargeCurrent: decimal?, Ampere, wire / 1000
+EnergyEvseCluster.UserMaximumChargeCurrent: decimal?, Ampere, wire / 1000m
 EnergyEvseCluster.VehicleId: string?
 EnergyEvseModeCluster.CurrentMode: byte?
 EnergyEvseModeCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
@@ -376,8 +376,8 @@ EnergyPreferenceCluster.LowPowerModeSensitivities: IReadOnlyList<BalanceStruct>?
 FanControlCluster.AirflowDirection: AirflowDirectionEnum?, discrete
 FanControlCluster.FanMode: FanModeEnum?, discrete
 FanControlCluster.FanModeSequence: FanModeSequenceEnum?, discrete
-FanControlCluster.PercentCurrent: decimal?, Percent, wire / 100
-FanControlCluster.PercentSetting: decimal?, Percent, wire / 100
+FanControlCluster.PercentCurrent: decimal?, Percent, wire / 100m
+FanControlCluster.PercentSetting: decimal?, Percent, wire / 100m
 FanControlCluster.RockSetting: RockBitmap?, discrete
 FanControlCluster.RockSupport: RockBitmap?, discrete
 FanControlCluster.SpeedCurrent: byte?
@@ -386,10 +386,10 @@ FanControlCluster.SpeedSetting: byte?
 FanControlCluster.WindSetting: WindBitmap?, discrete
 FanControlCluster.WindSupport: WindBitmap?, discrete
 FixedLabelCluster.LabelList: IReadOnlyList<LabelStruct>?
-FlowMeasurementCluster.MaxMeasuredValue: decimal?, LiterPerHour, wire * 100
-FlowMeasurementCluster.MeasuredValue: decimal?, LiterPerHour, wire * 100
-FlowMeasurementCluster.MinMeasuredValue: decimal?, LiterPerHour, wire * 100
-FlowMeasurementCluster.Tolerance: decimal?, LiterPerHour, wire * 100
+FlowMeasurementCluster.MaxMeasuredValue: decimal?, LiterPerHour, wire * 100m
+FlowMeasurementCluster.MeasuredValue: decimal?, LiterPerHour, wire * 100m
+FlowMeasurementCluster.MinMeasuredValue: decimal?, LiterPerHour, wire * 100m
+FlowMeasurementCluster.Tolerance: decimal?, LiterPerHour, wire * 100m
 FormaldehydeConcentrationMeasurementCluster.AverageMeasuredValue: float?
 FormaldehydeConcentrationMeasurementCluster.AverageMeasuredValueWindow: TimeSpan?
 FormaldehydeConcentrationMeasurementCluster.LevelValue: LevelValueEnum?, discrete
@@ -406,7 +406,7 @@ GeneralDiagnosticsCluster.ActiveNetworkFaults: IReadOnlyList<NetworkFaultEnum>?
 GeneralDiagnosticsCluster.ActiveRadioFaults: IReadOnlyList<RadioFaultEnum>?
 GeneralDiagnosticsCluster.RebootCount: ushort?, cumulative
 HepaFilterMonitoringCluster.ChangeIndication: ChangeIndicationEnum?, discrete
-HepaFilterMonitoringCluster.Condition: decimal?, Percent, wire / 100
+HepaFilterMonitoringCluster.Condition: decimal?, Percent, wire / 100m
 HepaFilterMonitoringCluster.DegradationDirection: DegradationDirectionEnum?, discrete
 HepaFilterMonitoringCluster.InPlaceIndicator: bool?, discrete
 HepaFilterMonitoringCluster.LastChangedTime: DateTimeOffset?
@@ -414,9 +414,9 @@ HepaFilterMonitoringCluster.ReplacementProductList: IReadOnlyList<ReplacementPro
 IdentifyCluster.IdentifyTime: TimeSpan?
 IdentifyCluster.IdentifyType: IdentifyTypeEnum?, discrete
 IlluminanceMeasurementCluster.LightSensorType: LightSensorTypeEnum?, discrete
-IlluminanceMeasurementCluster.MaxMeasuredValue: decimal?, Lux, FromLogLux(wire)
-IlluminanceMeasurementCluster.MeasuredValue: decimal?, Lux, FromLogLux(wire)
-IlluminanceMeasurementCluster.MinMeasuredValue: decimal?, Lux, FromLogLux(wire)
+IlluminanceMeasurementCluster.MaxMeasuredValue: decimal?, Lux, MatterUnits.FromLogLux(wire)
+IlluminanceMeasurementCluster.MeasuredValue: decimal?, Lux, MatterUnits.FromLogLux(wire)
+IlluminanceMeasurementCluster.MinMeasuredValue: decimal?, Lux, MatterUnits.FromLogLux(wire)
 IlluminanceMeasurementCluster.Tolerance: ushort?
 LaundryDryerControlsCluster.SelectedDrynessLevel: DrynessLevelEnum?, discrete
 LaundryDryerControlsCluster.SupportedDrynessLevels: IReadOnlyList<DrynessLevelEnum>?
@@ -575,13 +575,13 @@ PowerSourceCluster.ActiveBatFaults: IReadOnlyList<BatFaultEnum>?
 PowerSourceCluster.ActiveWiredFaults: IReadOnlyList<WiredFaultEnum>?
 PowerSourceCluster.BatAnsiDesignation: string?
 PowerSourceCluster.BatApprovedChemistry: BatApprovedChemistryEnum?, discrete
-PowerSourceCluster.BatCapacity: decimal?, AmpereHour, wire / 1000
+PowerSourceCluster.BatCapacity: decimal?, AmpereHour, wire / 1000m
 PowerSourceCluster.BatChargeState: BatChargeStateEnum?, discrete
-PowerSourceCluster.BatChargingCurrent: decimal?, Ampere, wire / 1000
+PowerSourceCluster.BatChargingCurrent: decimal?, Ampere, wire / 1000m
 PowerSourceCluster.BatCommonDesignation: BatCommonDesignationEnum?, discrete
 PowerSourceCluster.BatFunctionalWhileCharging: bool?, discrete
 PowerSourceCluster.BatIecDesignation: string?
-PowerSourceCluster.BatPercentRemaining: decimal?, not state, wire / 200
+PowerSourceCluster.BatPercentRemaining: decimal?, not state, Percent, wire / 200m
 PowerSourceCluster.BatPresent: bool?, discrete
 PowerSourceCluster.BatQuantity: byte?
 PowerSourceCluster.BatReplaceability: BatReplaceabilityEnum?, discrete
@@ -589,17 +589,17 @@ PowerSourceCluster.BatReplacementDescription: string?
 PowerSourceCluster.BatReplacementNeeded: bool?, discrete
 PowerSourceCluster.BatTimeRemaining: TimeSpan?
 PowerSourceCluster.BatTimeToFullCharge: TimeSpan?
-PowerSourceCluster.BatVoltage: decimal?, Volt, wire / 1000
+PowerSourceCluster.BatVoltage: decimal?, Volt, wire / 1000m
 PowerSourceCluster.Description: string?
 PowerSourceCluster.EndpointList: IReadOnlyList<ushort>?
 PowerSourceCluster.Order: byte?
 PowerSourceCluster.Status: PowerSourceStatusEnum?, discrete
-PowerSourceCluster.WiredAssessedCurrent: decimal?, Ampere, wire / 1000
+PowerSourceCluster.WiredAssessedCurrent: decimal?, Ampere, wire / 1000m
 PowerSourceCluster.WiredAssessedInputFrequency: ushort?, Hertz
-PowerSourceCluster.WiredAssessedInputVoltage: decimal?, Volt, wire / 1000
+PowerSourceCluster.WiredAssessedInputVoltage: decimal?, Volt, wire / 1000m
 PowerSourceCluster.WiredCurrentType: WiredCurrentTypeEnum?, discrete
-PowerSourceCluster.WiredMaximumCurrent: decimal?, Ampere, wire / 1000
-PowerSourceCluster.WiredNominalVoltage: decimal?, Volt, wire / 1000
+PowerSourceCluster.WiredMaximumCurrent: decimal?, Ampere, wire / 1000m
+PowerSourceCluster.WiredNominalVoltage: decimal?, Volt, wire / 1000m
 PowerSourceCluster.WiredPresent: bool?, discrete
 PowerSourceConfigurationCluster.Sources: IReadOnlyList<ushort>?
 PowerTopologyCluster.ActiveEndpoints: IReadOnlyList<ushort>?
@@ -614,25 +614,25 @@ PressureMeasurementCluster.ScaledTolerance: ushort?
 PressureMeasurementCluster.ScaledValue: short?
 PressureMeasurementCluster.Tolerance: ushort?, Hectopascal
 PumpConfigurationAndControlCluster.AlarmMask: ushort?
-PumpConfigurationAndControlCluster.Capacity: decimal?, Percent, wire / 20000
+PumpConfigurationAndControlCluster.Capacity: decimal?, Percent, wire / 20000m
 PumpConfigurationAndControlCluster.ControlMode: ControlModeEnum?, discrete
 PumpConfigurationAndControlCluster.EffectiveControlMode: ControlModeEnum?, discrete
 PumpConfigurationAndControlCluster.EffectiveOperationMode: OperationModeEnum?, discrete
 PumpConfigurationAndControlCluster.LifetimeEnergyConsumed: uint?, KilowattHour, cumulative
 PumpConfigurationAndControlCluster.LifetimeRunningHours: uint?, Hour, cumulative
 PumpConfigurationAndControlCluster.MaxCompPressure: short?, Hectopascal
-PumpConfigurationAndControlCluster.MaxConstFlow: decimal?, LiterPerHour, wire * 100
+PumpConfigurationAndControlCluster.MaxConstFlow: decimal?, LiterPerHour, wire * 100m
 PumpConfigurationAndControlCluster.MaxConstPressure: short?, Hectopascal
 PumpConfigurationAndControlCluster.MaxConstSpeed: ushort?
-PumpConfigurationAndControlCluster.MaxConstTemp: decimal?, DegreeCelsius, wire / 100
-PumpConfigurationAndControlCluster.MaxFlow: decimal?, LiterPerHour, wire * 100
+PumpConfigurationAndControlCluster.MaxConstTemp: decimal?, DegreeCelsius, wire / 100m
+PumpConfigurationAndControlCluster.MaxFlow: decimal?, LiterPerHour, wire * 100m
 PumpConfigurationAndControlCluster.MaxPressure: short?, Hectopascal
 PumpConfigurationAndControlCluster.MaxSpeed: ushort?
 PumpConfigurationAndControlCluster.MinCompPressure: short?, Hectopascal
-PumpConfigurationAndControlCluster.MinConstFlow: decimal?, LiterPerHour, wire * 100
+PumpConfigurationAndControlCluster.MinConstFlow: decimal?, LiterPerHour, wire * 100m
 PumpConfigurationAndControlCluster.MinConstPressure: short?, Hectopascal
 PumpConfigurationAndControlCluster.MinConstSpeed: ushort?
-PumpConfigurationAndControlCluster.MinConstTemp: decimal?, DegreeCelsius, wire / 100
+PumpConfigurationAndControlCluster.MinConstTemp: decimal?, DegreeCelsius, wire / 100m
 PumpConfigurationAndControlCluster.OperationMode: OperationModeEnum?, discrete
 PumpConfigurationAndControlCluster.Power: uint?, Watt
 PumpConfigurationAndControlCluster.PumpStatus: PumpStatusBitmap?, discrete
@@ -654,10 +654,10 @@ RefrigeratorAlarmCluster.State: AlarmBitmap?, discrete
 RefrigeratorAlarmCluster.Supported: AlarmBitmap?, discrete
 RefrigeratorAndTemperatureControlledCabinetModeCluster.CurrentMode: byte?
 RefrigeratorAndTemperatureControlledCabinetModeCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
-RelativeHumidityMeasurementCluster.MaxMeasuredValue: decimal?, Percent, wire / 10000
-RelativeHumidityMeasurementCluster.MeasuredValue: decimal?, Percent, wire / 10000
-RelativeHumidityMeasurementCluster.MinMeasuredValue: decimal?, Percent, wire / 10000
-RelativeHumidityMeasurementCluster.Tolerance: decimal?, Percent, wire / 10000
+RelativeHumidityMeasurementCluster.MaxMeasuredValue: decimal?, Percent, wire / 10000m
+RelativeHumidityMeasurementCluster.MeasuredValue: decimal?, Percent, wire / 10000m
+RelativeHumidityMeasurementCluster.MinMeasuredValue: decimal?, Percent, wire / 10000m
+RelativeHumidityMeasurementCluster.Tolerance: decimal?, Percent, wire / 10000m
 RvcCleanModeCluster.CurrentMode: byte?
 RvcCleanModeCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
 RvcOperationalStateCluster.CountdownTime: TimeSpan?
@@ -690,40 +690,40 @@ SmokeCoAlarmCluster.SmokeSensitivityLevel: SensitivityEnum?, discrete
 SmokeCoAlarmCluster.SmokeState: AlarmStateEnum?, discrete
 SmokeCoAlarmCluster.TestInProgress: bool?, discrete
 SmokeCoAlarmCluster.Unmounted: bool?, discrete
-SoilMeasurementCluster.SoilMoistureMeasuredValue: decimal?, Percent, wire / 100
+SoilMeasurementCluster.SoilMoistureMeasuredValue: decimal?, Percent, wire / 100m
 SoilMeasurementCluster.SoilMoistureMeasurementLimits: MeasurementAccuracyStruct?
 SwitchCluster.CurrentPosition: byte?
 SwitchCluster.MultiPressMax: byte?
 SwitchCluster.NumberOfPositions: byte?
 TargetNavigatorCluster.CurrentTarget: byte?
 TargetNavigatorCluster.TargetList: IReadOnlyList<TargetInfoStruct>?
-TemperatureAlarmCluster.CriticalOverTemperatureThreshold: decimal?, DegreeCelsius, wire / 100
-TemperatureAlarmCluster.CriticalUnderTemperatureThreshold: decimal?, DegreeCelsius, wire / 100
+TemperatureAlarmCluster.CriticalOverTemperatureThreshold: decimal?, DegreeCelsius, wire / 100m
+TemperatureAlarmCluster.CriticalUnderTemperatureThreshold: decimal?, DegreeCelsius, wire / 100m
 TemperatureAlarmCluster.Latch: AlarmBitmap?, discrete
-TemperatureAlarmCluster.MajorOverTemperatureThreshold: decimal?, DegreeCelsius, wire / 100
-TemperatureAlarmCluster.MajorUnderTemperatureThreshold: decimal?, DegreeCelsius, wire / 100
+TemperatureAlarmCluster.MajorOverTemperatureThreshold: decimal?, DegreeCelsius, wire / 100m
+TemperatureAlarmCluster.MajorUnderTemperatureThreshold: decimal?, DegreeCelsius, wire / 100m
 TemperatureAlarmCluster.Mask: AlarmBitmap?, discrete
-TemperatureAlarmCluster.MinorOverTemperatureThreshold: decimal?, DegreeCelsius, wire / 100
-TemperatureAlarmCluster.MinorUnderTemperatureThreshold: decimal?, DegreeCelsius, wire / 100
+TemperatureAlarmCluster.MinorOverTemperatureThreshold: decimal?, DegreeCelsius, wire / 100m
+TemperatureAlarmCluster.MinorUnderTemperatureThreshold: decimal?, DegreeCelsius, wire / 100m
 TemperatureAlarmCluster.State: AlarmBitmap?, discrete
 TemperatureAlarmCluster.Supported: AlarmBitmap?, discrete
-TemperatureControlCluster.MaxTemperature: decimal?, DegreeCelsius, wire / 100
-TemperatureControlCluster.MinTemperature: decimal?, DegreeCelsius, wire / 100
+TemperatureControlCluster.MaxTemperature: decimal?, DegreeCelsius, wire / 100m
+TemperatureControlCluster.MinTemperature: decimal?, DegreeCelsius, wire / 100m
 TemperatureControlCluster.SelectedTemperatureLevel: byte?
-TemperatureControlCluster.Step: decimal?, DegreeCelsius, wire / 100
+TemperatureControlCluster.Step: decimal?, DegreeCelsius, wire / 100m
 TemperatureControlCluster.SupportedTemperatureLevels: IReadOnlyList<string>?
-TemperatureControlCluster.TemperatureSetpoint: decimal?, DegreeCelsius, wire / 100
-TemperatureMeasurementCluster.MaxMeasuredValue: decimal?, DegreeCelsius, wire / 100
-TemperatureMeasurementCluster.MeasuredValue: decimal?, DegreeCelsius, wire / 100
-TemperatureMeasurementCluster.MinMeasuredValue: decimal?, DegreeCelsius, wire / 100
-TemperatureMeasurementCluster.Tolerance: decimal?, DegreeCelsius, wire / 100
-ThermostatCluster.AbsMaxCoolSetpointLimit: decimal?, DegreeCelsius, wire / 100
-ThermostatCluster.AbsMaxHeatSetpointLimit: decimal?, DegreeCelsius, wire / 100
-ThermostatCluster.AbsMinCoolSetpointLimit: decimal?, DegreeCelsius, wire / 100
-ThermostatCluster.AbsMinHeatSetpointLimit: decimal?, DegreeCelsius, wire / 100
+TemperatureControlCluster.TemperatureSetpoint: decimal?, DegreeCelsius, wire / 100m
+TemperatureMeasurementCluster.MaxMeasuredValue: decimal?, DegreeCelsius, wire / 100m
+TemperatureMeasurementCluster.MeasuredValue: decimal?, DegreeCelsius, wire / 100m
+TemperatureMeasurementCluster.MinMeasuredValue: decimal?, DegreeCelsius, wire / 100m
+TemperatureMeasurementCluster.Tolerance: decimal?, DegreeCelsius, wire / 100m
+ThermostatCluster.AbsMaxCoolSetpointLimit: decimal?, DegreeCelsius, wire / 100m
+ThermostatCluster.AbsMaxHeatSetpointLimit: decimal?, DegreeCelsius, wire / 100m
+ThermostatCluster.AbsMinCoolSetpointLimit: decimal?, DegreeCelsius, wire / 100m
+ThermostatCluster.AbsMinHeatSetpointLimit: decimal?, DegreeCelsius, wire / 100m
 ThermostatCluster.AcCapacity: ushort?
 ThermostatCluster.AcCapacityFormat: AcCapacityFormatEnum?, discrete
-ThermostatCluster.AcCoilTemperature: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.AcCoilTemperature: decimal?, DegreeCelsius, wire / 100m
 ThermostatCluster.AcCompressorType: AcCompressorTypeEnum?, discrete
 ThermostatCluster.AcErrorCode: AcErrorCodeBitmap?, discrete
 ThermostatCluster.AcLouverPosition: AcLouverPositionEnum?, discrete
@@ -731,35 +731,35 @@ ThermostatCluster.AcRefrigerantType: AcRefrigerantTypeEnum?, discrete
 ThermostatCluster.AcType: AcTypeEnum?, discrete
 ThermostatCluster.ControlSequenceOfOperation: ControlSequenceOfOperationEnum?, discrete
 ThermostatCluster.CurrentThermostatSuggestion: ThermostatSuggestionStruct?
-ThermostatCluster.EmergencyHeatDelta: decimal?, DegreeCelsius, wire / 10
+ThermostatCluster.EmergencyHeatDelta: decimal?, DegreeCelsius, wire / 10m
 ThermostatCluster.HvacSystemTypeConfiguration: HvacSystemTypeBitmap?, discrete
-ThermostatCluster.LocalTemperature: decimal?, DegreeCelsius, wire / 100
-ThermostatCluster.LocalTemperatureCalibration: decimal?, DegreeCelsius, wire / 10
-ThermostatCluster.MaxCoolSetpointLimit: decimal?, DegreeCelsius, wire / 100
-ThermostatCluster.MaxHeatSetpointLimit: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.LocalTemperature: decimal?, DegreeCelsius, wire / 100m
+ThermostatCluster.LocalTemperatureCalibration: decimal?, DegreeCelsius, wire / 10m
+ThermostatCluster.MaxCoolSetpointLimit: decimal?, DegreeCelsius, wire / 100m
+ThermostatCluster.MaxHeatSetpointLimit: decimal?, DegreeCelsius, wire / 100m
 ThermostatCluster.MaxThermostatSuggestions: byte?
-ThermostatCluster.MinCoolSetpointLimit: decimal?, DegreeCelsius, wire / 100
-ThermostatCluster.MinHeatSetpointLimit: decimal?, DegreeCelsius, wire / 100
-ThermostatCluster.MinSetpointDeadBand: decimal?, DegreeCelsius, wire / 10
+ThermostatCluster.MinCoolSetpointLimit: decimal?, DegreeCelsius, wire / 100m
+ThermostatCluster.MinHeatSetpointLimit: decimal?, DegreeCelsius, wire / 100m
+ThermostatCluster.MinSetpointDeadBand: decimal?, DegreeCelsius, wire / 10m
 ThermostatCluster.NumberOfPresets: byte?
 ThermostatCluster.NumberOfScheduleTransitionPerDay: byte?
 ThermostatCluster.NumberOfScheduleTransitions: byte?
 ThermostatCluster.NumberOfSchedules: byte?
 ThermostatCluster.Occupancy: OccupancyBitmap?, discrete
-ThermostatCluster.OccupiedCoolingSetpoint: decimal?, DegreeCelsius, wire / 100
-ThermostatCluster.OccupiedHeatingSetpoint: decimal?, DegreeCelsius, wire / 100
-ThermostatCluster.OccupiedSetback: decimal?, DegreeCelsius, wire / 10
-ThermostatCluster.OccupiedSetbackMax: decimal?, DegreeCelsius, wire / 10
-ThermostatCluster.OccupiedSetbackMin: decimal?, DegreeCelsius, wire / 10
-ThermostatCluster.OutdoorTemperature: decimal?, DegreeCelsius, wire / 100
-ThermostatCluster.PiCoolingDemand: decimal?, Percent, wire / 100
-ThermostatCluster.PiHeatingDemand: decimal?, Percent, wire / 100
+ThermostatCluster.OccupiedCoolingSetpoint: decimal?, DegreeCelsius, wire / 100m
+ThermostatCluster.OccupiedHeatingSetpoint: decimal?, DegreeCelsius, wire / 100m
+ThermostatCluster.OccupiedSetback: decimal?, DegreeCelsius, wire / 10m
+ThermostatCluster.OccupiedSetbackMax: decimal?, DegreeCelsius, wire / 10m
+ThermostatCluster.OccupiedSetbackMin: decimal?, DegreeCelsius, wire / 10m
+ThermostatCluster.OutdoorTemperature: decimal?, DegreeCelsius, wire / 100m
+ThermostatCluster.PiCoolingDemand: decimal?, Percent, wire / 100m
+ThermostatCluster.PiHeatingDemand: decimal?, Percent, wire / 100m
 ThermostatCluster.PresetTypes: IReadOnlyList<PresetTypeStruct>?
 ThermostatCluster.Presets: IReadOnlyList<PresetStruct>?
 ThermostatCluster.RemoteSensing: RemoteSensingBitmap?, discrete
 ThermostatCluster.ScheduleTypes: IReadOnlyList<ScheduleTypeStruct>?
 ThermostatCluster.Schedules: IReadOnlyList<ScheduleStruct>?
-ThermostatCluster.SetpointChangeAmount: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.SetpointChangeAmount: decimal?, DegreeCelsius, wire / 100m
 ThermostatCluster.SetpointChangeSource: SetpointChangeSourceEnum?, discrete
 ThermostatCluster.SetpointChangeSourceTimestamp: DateTimeOffset?
 ThermostatCluster.SetpointHoldExpiryTimestamp: DateTimeOffset?
@@ -771,11 +771,11 @@ ThermostatCluster.ThermostatRunningMode: ThermostatRunningModeEnum?, discrete
 ThermostatCluster.ThermostatRunningState: RelayStateBitmap?, discrete
 ThermostatCluster.ThermostatSuggestionNotFollowingReason: ThermostatSuggestionNotFollowingReasonBitmap?, discrete
 ThermostatCluster.ThermostatSuggestions: IReadOnlyList<ThermostatSuggestionStruct>?
-ThermostatCluster.UnoccupiedCoolingSetpoint: decimal?, DegreeCelsius, wire / 100
-ThermostatCluster.UnoccupiedHeatingSetpoint: decimal?, DegreeCelsius, wire / 100
-ThermostatCluster.UnoccupiedSetback: decimal?, DegreeCelsius, wire / 10
-ThermostatCluster.UnoccupiedSetbackMax: decimal?, DegreeCelsius, wire / 10
-ThermostatCluster.UnoccupiedSetbackMin: decimal?, DegreeCelsius, wire / 10
+ThermostatCluster.UnoccupiedCoolingSetpoint: decimal?, DegreeCelsius, wire / 100m
+ThermostatCluster.UnoccupiedHeatingSetpoint: decimal?, DegreeCelsius, wire / 100m
+ThermostatCluster.UnoccupiedSetback: decimal?, DegreeCelsius, wire / 10m
+ThermostatCluster.UnoccupiedSetbackMax: decimal?, DegreeCelsius, wire / 10m
+ThermostatCluster.UnoccupiedSetbackMin: decimal?, DegreeCelsius, wire / 10m
 ThermostatUserInterfaceConfigurationCluster.KeypadLockout: KeypadLockoutEnum?, discrete
 ThermostatUserInterfaceConfigurationCluster.ScheduleProgrammingVisibility: ScheduleProgrammingVisibilityEnum?, discrete
 ThermostatUserInterfaceConfigurationCluster.TemperatureDisplayMode: TemperatureDisplayModeEnum?, discrete
@@ -798,44 +798,44 @@ UnitLocalizationCluster.SupportedTemperatureUnits: IReadOnlyList<TempUnitEnum>?
 UnitLocalizationCluster.TemperatureUnit: TempUnitEnum?, discrete
 UserLabelCluster.LabelList: IReadOnlyList<LabelStruct>?
 ValveConfigurationAndControlCluster.AutoCloseTime: DateTimeOffset?
-ValveConfigurationAndControlCluster.CurrentLevel: decimal?, Percent, wire / 100
+ValveConfigurationAndControlCluster.CurrentLevel: decimal?, Percent, wire / 100m
 ValveConfigurationAndControlCluster.CurrentState: ValveStateEnum?, discrete
 ValveConfigurationAndControlCluster.DefaultOpenDuration: TimeSpan?
-ValveConfigurationAndControlCluster.DefaultOpenLevel: decimal?, Percent, wire / 100
+ValveConfigurationAndControlCluster.DefaultOpenLevel: decimal?, Percent, wire / 100m
 ValveConfigurationAndControlCluster.LevelStep: byte?
 ValveConfigurationAndControlCluster.OpenDuration: TimeSpan?
 ValveConfigurationAndControlCluster.RemainingDuration: TimeSpan?
-ValveConfigurationAndControlCluster.TargetLevel: decimal?, Percent, wire / 100
+ValveConfigurationAndControlCluster.TargetLevel: decimal?, Percent, wire / 100m
 ValveConfigurationAndControlCluster.TargetState: ValveStateEnum?, discrete
 ValveConfigurationAndControlCluster.ValveFault: ValveFaultBitmap?, discrete
 WakeOnLanCluster.MacAddress: string?
 WaterHeaterManagementCluster.BoostState: BoostStateEnum?, discrete
-WaterHeaterManagementCluster.EstimatedHeatRequired: decimal?, WattHour, wire / 1000
+WaterHeaterManagementCluster.EstimatedHeatRequired: decimal?, WattHour, wire / 1000m
 WaterHeaterManagementCluster.HeatDemand: WaterHeaterHeatSourceBitmap?, discrete
 WaterHeaterManagementCluster.HeaterTypes: WaterHeaterHeatSourceBitmap?, discrete
-WaterHeaterManagementCluster.TankPercentage: decimal?, Percent, wire / 100
+WaterHeaterManagementCluster.TankPercentage: decimal?, Percent, wire / 100m
 WaterHeaterManagementCluster.TankVolume: ushort?
 WaterHeaterModeCluster.CurrentMode: byte?
 WaterHeaterModeCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
 WaterTankLevelMonitoringCluster.ChangeIndication: ChangeIndicationEnum?, discrete
-WaterTankLevelMonitoringCluster.Condition: decimal?, Percent, wire / 100
+WaterTankLevelMonitoringCluster.Condition: decimal?, Percent, wire / 100m
 WaterTankLevelMonitoringCluster.DegradationDirection: DegradationDirectionEnum?, discrete
 WaterTankLevelMonitoringCluster.InPlaceIndicator: bool?, discrete
 WaterTankLevelMonitoringCluster.LastChangedTime: DateTimeOffset?
 WaterTankLevelMonitoringCluster.ReplacementProductList: IReadOnlyList<ReplacementProductStruct>?
 WindowCoveringCluster.ConfigStatus: ConfigStatusBitmap?, discrete
-WindowCoveringCluster.CurrentPositionLiftPercent100ths: decimal?, Percent, wire / 10000
-WindowCoveringCluster.CurrentPositionLiftPercentage: decimal?, not state, wire / 100
-WindowCoveringCluster.CurrentPositionTiltPercent100ths: decimal?, Percent, wire / 10000
-WindowCoveringCluster.CurrentPositionTiltPercentage: decimal?, not state, wire / 100
+WindowCoveringCluster.CurrentPositionLiftPercent100ths: decimal?, Percent, wire / 10000m
+WindowCoveringCluster.CurrentPositionLiftPercentage: decimal?, not state, Percent, wire / 100m
+WindowCoveringCluster.CurrentPositionTiltPercent100ths: decimal?, Percent, wire / 10000m
+WindowCoveringCluster.CurrentPositionTiltPercentage: decimal?, not state, Percent, wire / 100m
 WindowCoveringCluster.EndProductType: EndProductTypeEnum?, discrete
 WindowCoveringCluster.Mode: ModeBitmap?, discrete
 WindowCoveringCluster.NumberOfActuationsLift: ushort?, cumulative
 WindowCoveringCluster.NumberOfActuationsTilt: ushort?, cumulative
 WindowCoveringCluster.OperationalStatus: OperationalStatusBitmap?, discrete
 WindowCoveringCluster.SafetyStatus: SafetyStatusBitmap?, discrete
-WindowCoveringCluster.TargetPositionLiftPercent100ths: decimal?, Percent, wire / 10000
-WindowCoveringCluster.TargetPositionTiltPercent100ths: decimal?, Percent, wire / 10000
+WindowCoveringCluster.TargetPositionLiftPercent100ths: decimal?, Percent, wire / 10000m
+WindowCoveringCluster.TargetPositionTiltPercent100ths: decimal?, Percent, wire / 10000m
 WindowCoveringCluster.Type: TypeEnum?, discrete
 ZoneManagementCluster.MaxUserDefinedZones: byte?
 ZoneManagementCluster.MaxZones: byte?
@@ -846,19 +846,19 @@ ZoneManagementCluster.TwoDCartesianMax: TwoDCartesianVertexStruct?
 ZoneManagementCluster.Zones: IReadOnlyList<ZoneInformationStruct>?
 
 Parameters:
-ClosureDimensionCluster.SetTargetAsync(position): decimal?, Percent, wire / 10000
-DeviceEnergyManagementCluster.PowerAdjustRequestAsync(power): decimal, Watt, wire / 1000
-EnergyEvseCluster.EnableChargingAsync(maximumChargeCurrent): decimal, Ampere, wire / 1000
-EnergyEvseCluster.EnableChargingAsync(minimumChargeCurrent): decimal, Ampere, wire / 1000
-EnergyEvseCluster.EnableDischargingAsync(maximumDischargeCurrent): decimal, Ampere, wire / 1000
-TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(criticalOverTemperatureThreshold): decimal?, DegreeCelsius, wire / 100
-TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(criticalUnderTemperatureThreshold): decimal?, DegreeCelsius, wire / 100
-TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(majorOverTemperatureThreshold): decimal?, DegreeCelsius, wire / 100
-TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(majorUnderTemperatureThreshold): decimal?, DegreeCelsius, wire / 100
-TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(minorOverTemperatureThreshold): decimal?, DegreeCelsius, wire / 100
-TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(minorUnderTemperatureThreshold): decimal?, DegreeCelsius, wire / 100
-TemperatureControlCluster.SetTemperatureAsync(targetTemperature): decimal?, DegreeCelsius, wire / 100
-ThermostatCluster.SetpointRaiseLowerAsync(amount): decimal, DegreeCelsius, wire / 10
-ValveConfigurationAndControlCluster.OpenAsync(targetLevel): decimal?, Percent, wire / 100
-WindowCoveringCluster.GoToLiftPercentageAsync(liftPercent100thsValue): decimal, Percent, wire / 10000
-WindowCoveringCluster.GoToTiltPercentageAsync(tiltPercent100thsValue): decimal, Percent, wire / 10000
+ClosureDimensionCluster.SetTargetAsync(position): decimal?, Percent, wire / 10000m
+DeviceEnergyManagementCluster.PowerAdjustRequestAsync(power): decimal, Watt, wire / 1000m
+EnergyEvseCluster.EnableChargingAsync(maximumChargeCurrent): decimal, Ampere, wire / 1000m
+EnergyEvseCluster.EnableChargingAsync(minimumChargeCurrent): decimal, Ampere, wire / 1000m
+EnergyEvseCluster.EnableDischargingAsync(maximumDischargeCurrent): decimal, Ampere, wire / 1000m
+TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(criticalOverTemperatureThreshold): decimal?, DegreeCelsius, wire / 100m
+TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(criticalUnderTemperatureThreshold): decimal?, DegreeCelsius, wire / 100m
+TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(majorOverTemperatureThreshold): decimal?, DegreeCelsius, wire / 100m
+TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(majorUnderTemperatureThreshold): decimal?, DegreeCelsius, wire / 100m
+TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(minorOverTemperatureThreshold): decimal?, DegreeCelsius, wire / 100m
+TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(minorUnderTemperatureThreshold): decimal?, DegreeCelsius, wire / 100m
+TemperatureControlCluster.SetTemperatureAsync(targetTemperature): decimal?, DegreeCelsius, wire / 100m
+ThermostatCluster.SetpointRaiseLowerAsync(amount): decimal, DegreeCelsius, wire / 10m
+ValveConfigurationAndControlCluster.OpenAsync(targetLevel): decimal?, Percent, wire / 100m
+WindowCoveringCluster.GoToLiftPercentageAsync(liftPercent100thsValue): decimal, Percent, wire / 10000m
+WindowCoveringCluster.GoToTiltPercentageAsync(tiltPercent100thsValue): decimal, Percent, wire / 10000m
