@@ -124,7 +124,7 @@ The page and the widget show whether the border router is connected and whether 
 
 The border router needs the host's network and the `NET_ADMIN` capability, so use a host you trust with that.
 
-- **Firewall.** On start, it adds IPv6 rules for its Thread interface `wpan0`: a chain `OT_FORWARD_INGRESS` that filters forwarded traffic into Thread, and a rule in `DOCKER-USER` (or `FORWARD`) that accepts traffic from Thread to the LAN interface. The compose file turns off the IPv4 rules of the image. It also adds four ipsets, `otbr-ingress-*`, which have no effect without the rules. A normal stop removes the rules and the ipsets. After a forced kill, also the one when a stop takes longer than 30 seconds, they remain until the next normal stop of the service or a host restart. To remove them, start the service and stop it normally.
+- **Firewall.** On start, it adds IPv6 rules for its Thread interface `wpan0`: a chain `OT_FORWARD_INGRESS` that filters forwarded traffic into Thread, and a rule in `DOCKER-USER` (or `FORWARD`) that accepts traffic from Thread to the LAN interface. The compose file turns off the IPv4 rules of the image. It also adds four ipsets, `otbr-ingress-*`, which have no effect without the rules; hosts such as Ubuntu have no `ipset` command, so list them with the one of the image: `docker compose --profile thread exec thread ipset list -n`. A normal stop removes the rules and the ipsets. After a forced kill, also the one when a stop takes longer than 30 seconds, they remain until the next normal stop of the service or a host restart. To remove them, start the service and stop it normally. [Remove it](#remove-it) shows how to check that none remain.
 - **Network announcements.** It sends IPv6 router advertisements on the LAN, with a route to the Thread network and, when the LAN has no suitable IPv6 prefix of its own, also a local one (ULA) from which every device can take an address. They do not offer it as default gateway, unless another program on the host already announces one, which they then repeat. It announces itself and the Thread devices over mDNS.
 - **mDNS.** The image answers mDNS with OpenThread's own responder and contains neither Avahi nor mDNSResponder. It shares UDP port 5353 with an `avahi-daemon` on the host, as on Raspberry Pi OS and Ubuntu, and with the Matter server, because each of them allows other programs to use the port, so none of them needs to be stopped. When Avahi starts after the border router, it logs a warning that another mDNS stack runs on this host and then shares the port as well. Only `disallow-other-stacks=yes` in `/etc/avahi/avahi-daemon.conf` keeps the port to Avahi; leave it at its default `no`, else the border router cannot announce itself and the Thread devices.
 - **IPv6 forwarding.** HomeBlaze and the compose file never change it, and the Matter server on the same host does not need it; only other controllers and border routers on the LAN do (`net.ipv6.conf.all.forwarding=1`), which matterjs-server advises against, so turn it on only behind a firewall and check that the host still accepts router advertisements.
@@ -133,9 +133,15 @@ The border router needs the host's network and the `NET_ADMIN` capability, so us
 
 1. Remove each Thread device in HomeBlaze, while the border router still runs.
 2. Remove the **Thread border router URL** from the controller.
-3. Run `docker compose --profile thread stop thread`, then `docker compose --profile thread rm thread`. A normal stop also removes the firewall rules.
-4. Remove `THREAD_RADIO` and `THREAD_INTERFACE` from `.env`, and `thread` from `COMPOSE_PROFILES`. Undo any change to forwarding.
-5. `data/Matter/Thread` holds the keys of the network. Delete the folder only when you no longer need that network. The Matter server keeps HomeBlaze's entries with their keys in `data/Matter/Server`; to start Matter over, delete only `data/Matter/Server`, never all of `data/Matter`.
+3. Run `docker compose --profile thread stop thread`, then `docker compose --profile thread rm thread`. A normal stop also removes the firewall rules and the ipsets.
+4. Check that the host is clean:
+   - `ip link show wpan0` says that the device does not exist.
+   - `sudo ip6tables -S | grep -E "OT_|wpan0"` prints nothing.
+   - `docker compose --profile thread run --rm --entrypoint ipset thread list -n`, which runs only the `ipset` command of the image, prints no `otbr-ingress-*`.
+
+   If something remains, which happens only after a forced kill, restart the host, or start the service and stop it normally with `docker compose --profile thread up -d thread` and `docker compose --profile thread stop thread`, then check again.
+5. Remove `THREAD_RADIO` and `THREAD_INTERFACE` from `.env`, and `thread` from `COMPOSE_PROFILES`. Undo any change to forwarding.
+6. `data/Matter/Thread` holds the keys of the network. Delete the folder only when you no longer need that network. The Matter server keeps HomeBlaze's entries with their keys in `data/Matter/Server`; to start Matter over, delete only `data/Matter/Server`, never all of `data/Matter`.
 
 ## Adding Devices
 
@@ -185,8 +191,9 @@ Never run the old and the new host at the same time with the same `data/Matter/S
 
 1. While the server is connected, remove each device with **Remove** on the Matter page or its node's Delete button. A device that cannot be reached stays on the fabric; reset it to factory settings before adding it elsewhere.
 2. Delete the Matter controller.
-3. Run `docker compose --profile matter rm -sf matter-server matter-server-init`, and remove `matter` from `COMPOSE_PROFILES` in `.env` if it is listed there.
-4. When you no longer need it, delete the server's data with `sudo rm -rf data/Matter`. **This cannot be undone**: without the [fabric's keys](#matter-server), every device has to be reset and added again.
+3. With a Thread border router, remove it with steps 3 to 5 of [Remove it](#remove-it), which also check that the host is clean.
+4. Run `docker compose --profile matter rm -sf matter-server matter-server-init`, and remove `matter` from `COMPOSE_PROFILES` in `.env` if it is listed there.
+5. When you no longer need it, delete the server's data, and the Thread network's keys in `data/Matter/Thread`, with `sudo rm -rf data/Matter`. **This cannot be undone**: without the [fabric's keys](#matter-server), every device has to be reset and added again.
 
 ## Troubleshooting
 
