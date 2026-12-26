@@ -436,7 +436,7 @@ namespace Namotion.Devices.UniFi
     }
     public static class UniFiServiceCollectionExtensions
     {
-        public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddUniFiConsole(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Namotion.Devices.UniFi.UniFiConsole>? configure = null, System.Func<System.IServiceProvider, Namotion.Interceptor.IInterceptorSubjectContext?>? contextResolver = null) { }
+        public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddUniFiConsole(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Namotion.Devices.UniFi.UniFiConsole>? configure = null, System.Func<System.IServiceProvider, Namotion.Interceptor.IInterceptorSubjectContext>? contextResolver = null) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class UniFiWifiNetwork : HomeBlaze.Abstractions.Devices.ISwitchState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged

@@ -9,7 +9,7 @@ namespace Namotion.Devices.Nut.Tests;
 public class NutServiceCollectionExtensionsTests
 {
     [Fact]
-    public void WhenAddingNutServer_ThenItIsRegisteredAsHostedService()
+    public void WhenAddingNutServer_ThenItIsRegisteredAsSingletonWithOneActivation()
     {
         // Arrange
         var services = new ServiceCollection();
@@ -23,6 +23,7 @@ public class NutServiceCollectionExtensionsTests
         var server = serviceProvider.GetRequiredService<NutServer>();
         Assert.Equal("nas.local", server.HostAddress);
         Assert.Equal(NutServer.DefaultPort, server.Port);
-        Assert.Contains(serviceProvider.GetServices<IHostedService>(), hostedService => ReferenceEquals(hostedService, server));
+        Assert.Same(server, serviceProvider.GetRequiredService<NutServer>());
+        Assert.Single(serviceProvider.GetServices<IHostedService>());
     }
 }

@@ -552,7 +552,9 @@ public class SunSpecBlockIntegrationTests
         });
 
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.Status == ServiceStatus.Error, WaitTimeout, message: "The device should report the invalid file.");
+        // The status is written before its message.
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device is { Status: ServiceStatus.Error, StatusMessage: not null }, WaitTimeout, message: "The device should report the invalid file.");
         Assert.StartsWith("Block definition file solaredge_battery.json is invalid: ", host.Device.StatusMessage);
         Assert.False(host.Device.IsConnected);
         Assert.Empty(server.Requests);

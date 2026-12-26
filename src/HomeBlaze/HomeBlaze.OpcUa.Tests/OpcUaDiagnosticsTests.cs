@@ -12,10 +12,10 @@ public class OpcUaDiagnosticsTests
     public async Task WhenTheServerCannotBeReached_ThenTheClientShowsTheErrorWithoutASample()
     {
         // Arrange
-        await using var host = await OpcUaTestHost.StartAsync();
+        await using var testHost = await OpcUaTestHost.StartAsync();
 
         // Act
-        var client = host.AddClient(LoopbackPorts.GetFreePort());
+        var client = testHost.AddClient(LoopbackPorts.GetFreePort());
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(
@@ -27,12 +27,13 @@ public class OpcUaDiagnosticsTests
     public async Task WhenThePortOfTheServerIsReleased_ThenTheServerShowsTheErrorAndTheRecoveryWithoutASample()
     {
         // Arrange
-        await using var host = await OpcUaTestHost.StartAsync();
+        await using var testHost = await OpcUaTestHost.StartAsync();
+        await testHost.LoadRootAsync();
         var port = LoopbackPorts.GetFreePort();
         using var portOwner = new TcpListener(IPAddress.IPv6Any, port) { ExclusiveAddressUse = true };
         portOwner.Server.DualMode = true;
         portOwner.Start();
-        var server = host.AddServer(port);
+        var server = testHost.AddServer(port);
         await AsyncTestHelpers.WaitUntilAsync(
             () => server is { Status: ServiceStatus.Running, IsAcceptingConnections: false, StatusMessage: not null },
             message: "The server should show that it cannot listen on the port.");
@@ -50,14 +51,15 @@ public class OpcUaDiagnosticsTests
     public async Task WhenAClientConnects_ThenTheCountsAreSampled()
     {
         // Arrange
-        await using var host = await OpcUaTestHost.StartAsync();
-        host.DiagnosticsSampleInterval = TimeSpan.FromMilliseconds(100);
+        await using var testHost = await OpcUaTestHost.StartAsync();
+        await testHost.LoadRootAsync();
+        testHost.DiagnosticsSampleInterval = TimeSpan.FromMilliseconds(100);
         var port = LoopbackPorts.GetFreePort();
-        var server = host.AddServer(port);
+        var server = testHost.AddServer(port);
         await AsyncTestHelpers.WaitUntilAsync(() => server.IsServerRunning, message: "The server should accept connections.");
 
         // Act
-        var client = host.AddClient(port);
+        var client = testHost.AddClient(port);
 
         // Assert: a session raises no signal of the server, so its count needs the sample.
         await AsyncTestHelpers.WaitUntilAsync(
@@ -69,11 +71,12 @@ public class OpcUaDiagnosticsTests
     public async Task WhenTheServerStops_ThenTheClientShowsTheLostConnectionWithoutASample()
     {
         // Arrange
-        await using var host = await OpcUaTestHost.StartAsync();
+        await using var testHost = await OpcUaTestHost.StartAsync();
+        await testHost.LoadRootAsync();
         var port = LoopbackPorts.GetFreePort();
-        var server = host.AddServer(port);
+        var server = testHost.AddServer(port);
         await AsyncTestHelpers.WaitUntilAsync(() => server.IsServerRunning, message: "The server should accept connections.");
-        var client = host.AddClient(port);
+        var client = testHost.AddClient(port);
         await AsyncTestHelpers.WaitUntilAsync(() => client.IsConnected == true, message: "The client should connect.");
 
         // Act
@@ -90,11 +93,12 @@ public class OpcUaDiagnosticsTests
     public async Task WhenTheClientRestartsWithAnotherServer_ThenItFollowsTheNewConnection()
     {
         // Arrange
-        await using var host = await OpcUaTestHost.StartAsync();
+        await using var testHost = await OpcUaTestHost.StartAsync();
+        await testHost.LoadRootAsync();
         var port = LoopbackPorts.GetFreePort();
-        var server = host.AddServer(port);
+        var server = testHost.AddServer(port);
         await AsyncTestHelpers.WaitUntilAsync(() => server.IsServerRunning, message: "The server should accept connections.");
-        var client = host.AddClient(LoopbackPorts.GetFreePort());
+        var client = testHost.AddClient(LoopbackPorts.GetFreePort());
         await AsyncTestHelpers.WaitUntilAsync(() => client.StatusMessage is not null, message: "The client should show the connection error.");
 
         // Act
@@ -111,8 +115,8 @@ public class OpcUaDiagnosticsTests
     public async Task WhenTheClientIsStopped_ThenItsDiagnosticsAreCleared()
     {
         // Arrange
-        await using var host = await OpcUaTestHost.StartAsync();
-        var client = host.AddClient(LoopbackPorts.GetFreePort());
+        await using var testHost = await OpcUaTestHost.StartAsync();
+        var client = testHost.AddClient(LoopbackPorts.GetFreePort());
         await AsyncTestHelpers.WaitUntilAsync(() => client.StatusMessage is not null, message: "The client should show the connection error.");
 
         // Act

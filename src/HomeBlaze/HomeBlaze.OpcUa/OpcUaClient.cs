@@ -1,12 +1,12 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
-using Microsoft.Extensions.DependencyInjection;
+using Namotion.Interceptor.Connectors.Diagnostics;
 using Namotion.Interceptor.Dynamic;
-using Namotion.Interceptor.Hosting;
 using Namotion.Interceptor.OpcUa;
 using Namotion.Interceptor.OpcUa.Client;
 using System.Text;
@@ -18,27 +18,22 @@ namespace HomeBlaze.OpcUa;
 /// <summary>
 /// OPC UA client subject that connects to an OPC UA server and discovers its address space dynamically.
 /// </summary>
+/// <remarks>
+/// Owns its client source for the duration of its own run: the source is started and stopped by this
+/// subject's start, stop and configuration paths, never by the hosting graph.
+/// </remarks>
 [Category("Integrations")]
 [Description("Connects to an OPC UA server and discovers properties dynamically")]
 [DisplayName("OPC UA client")]
 [SubjectIcon("Cable")]
 [InterceptorSubject]
-public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvider, IIconProvider
+public partial class OpcUaClient
+    : BackgroundService, IConfigurable, ITitleProvider, IIconProvider, IConnectorOwner<IOpcUaSubjectClientSource>
 {
     private readonly ILogger<OpcUaClient> _logger;
 
-    // Taken by UpdateDiagnostics and by the reset in StopClientAsync, so a stopped client is never given diagnostics again.
-    private readonly Lock _diagnosticsLock = new();
-
-    // Wakes the loop of ExecuteAsync. Never disposed, because a connector may still signal it during the disposal.
-    private readonly SemaphoreSlim _diagnosticsUpdateRequested = new(0, 1);
-
-    private IOpcUaSubjectClientSource? _clientSource;
-
-    /// <summary>
-    /// Gets how often the diagnostics without a change signal are read, such as the throughput rates. Only tests replace it.
-    /// </summary>
-    internal TimeSpan DiagnosticsSampleInterval { get; init; } = TimeSpan.FromSeconds(10);
+    /// <summary>The connector this wrapper owns for the duration of its own run.</summary>
+    private readonly OwnedConnectorHost<IOpcUaSubjectClientSource> _connectorHost;
 
     // Configuration properties
 
@@ -109,8 +104,7 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
     public partial string? StatusMessage { get; set; }
 
     /// <summary>
-    /// Whether the client is currently connected. Null when not running or before the client has
-    /// reported its liveness.
+    /// Whether the client is currently connected. Null when not running.
     /// </summary>
     [State]
     public partial bool? IsConnected { get; set; }
@@ -173,7 +167,7 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
     public Task StartAsync()
     {
         IsEnabled = true;
-        return StartClientAsync(CancellationToken.None);
+        return _connectorHost.StartAsync(CancellationToken.None);
     }
 
     [Derived]
@@ -187,7 +181,7 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
     public Task StopAsync()
     {
         IsEnabled = false;
-        return StopClientAsync(CancellationToken.None);
+        return _connectorHost.StopAsync(CancellationToken.None);
     }
 
     [Derived]
@@ -206,6 +200,7 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
     public OpcUaClient(ILogger<OpcUaClient> logger)
     {
         _logger = logger;
+        _connectorHost = new OwnedConnectorHost<IOpcUaSubjectClientSource>(this, logger);
 
         Name = string.Empty;
         ServerUrl = string.Empty;
@@ -213,184 +208,119 @@ public partial class OpcUaClient : BackgroundService, IConfigurable, ITitleProvi
         IsEnabled = true;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    public override async Task StartAsync(CancellationToken cancellationToken)
     {
-        if (IsEnabled)
-        {
-            await StartClientAsync(stoppingToken);
-            UpdateDiagnostics();
-        }
-
-        try
-        {
-            while (!stoppingToken.IsCancellationRequested)
-            {
-                // The connector signals its liveness and errors; the rates and counts have no signal and are sampled.
-                await _diagnosticsUpdateRequested.WaitAsync(DiagnosticsSampleInterval, stoppingToken);
-                UpdateDiagnostics();
-            }
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-        }
-
-        await StopClientAsync(CancellationToken.None);
+        await _connectorHost.StartRunAsync(cancellationToken);
+        await base.StartAsync(cancellationToken);
     }
 
-    public async Task ApplyConfigurationAsync(CancellationToken cancellationToken)
+    public override Task StopAsync(CancellationToken cancellationToken)
     {
-        await StopClientAsync(cancellationToken);
-        await StartClientAsync(cancellationToken);
+        return _connectorHost.StopRunAsync(base.StopAsync, cancellationToken);
     }
 
-    private void RequestDiagnosticsUpdate()
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        try
-        {
-            _diagnosticsUpdateRequested.Release();
-        }
-        catch (SemaphoreFullException)
-        {
-            // Already requested and not yet consumed, which covers this one.
-        }
+        return _connectorHost.RunAsync(stoppingToken);
     }
 
-    private void UpdateDiagnostics()
+    public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
-        if (_clientSource is { } source)
-        {
-            var diagnostics = source.Diagnostics;
-            lock (_diagnosticsLock)
-            {
-                // A stop or restart that ran meanwhile has reset these properties and must not be overwritten.
-                if (!ReferenceEquals(_clientSource, source))
-                {
-                    return;
-                }
-
-                IsConnected = diagnostics.IsOperational;
-
-                // Without this, a rejected server certificate leaves the client looking healthy while it never connects.
-                if (Status == ServiceStatus.Running && diagnostics.IsOperational is { } isOperational)
-                {
-                    StatusMessage = isOperational ? null : diagnostics.LastError?.Message;
-                }
-
-                IncomingChangesPerSecond = diagnostics.Throughput.IncomingPerSecond;
-                OutgoingChangesPerSecond = diagnostics.Throughput.OutgoingPerSecond;
-                MonitoredItemCount = diagnostics.MonitoredItemCount;
-                PollingItemCount = diagnostics.Polling?.ItemCount ?? 0;
-                PendingWriteCount = diagnostics.OutboundRetries.Depth;
-                TotalReconnections = diagnostics.Reconnects.TotalAttempts;
-            }
-        }
+        return _connectorHost.ApplyConfigurationAsync(cancellationToken);
     }
 
-    private async Task StartClientAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Gets how often the diagnostics without a change signal are read, such as the throughput rates. Only tests replace it.
+    /// </summary>
+    internal TimeSpan DiagnosticsSampleInterval
     {
-        try
-        {
-            Status = ServiceStatus.Starting;
-            StatusMessage = null;
-
-            if (string.IsNullOrEmpty(ServerUrl))
-            {
-                Status = ServiceStatus.Error;
-                StatusMessage = "Server URL is not configured";
-                return;
-            }
-
-            var rootPathSegments = RootPath?.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            var root = new OpcUaDynamicSubject(rootPathSegments is { Length: > 0 } ? rootPathSegments[^1] : "Root");
-            Root = root;
-
-            var configuration = new OpcUaClientConfiguration
-            {
-                ServerUrl = ServerUrl,
-                RootPath = rootPathSegments,
-                DefaultSamplingInterval = SamplingInterval,
-                TypeResolver = new HomeBlazeOpcUaTypeResolver(_logger),
-                ValueConverter = new OpcUaValueConverter(),
-                SubjectFactory = new HomeBlazeOpcUaSubjectFactory(),
-                CreateUserIdentity = !string.IsNullOrEmpty(Username) && !string.IsNullOrEmpty(Password)
-                    ? _ => Task.FromResult(new UserIdentity(Username, Encoding.UTF8.GetBytes(Password)))
-                    : null,
-                AutoAcceptUntrustedCertificates = AcceptUntrustedServerCertificates,
-            };
-
-            if (OpcUaCertificateStoreLocation.Resolve(this, "Client") is { } certificateStorePath)
-            {
-                configuration.CertificateStoreBasePath = certificateStorePath;
-            }
-
-            _clientSource = root.CreateOpcUaClientSource(configuration, _logger);
-            _clientSource.Diagnostics.Changed += RequestDiagnosticsUpdate;
-            await this.AttachHostedServiceAsync(_clientSource, cancellationToken);
-
-            Status = ServiceStatus.Running;
-
-            // The status message follows the diagnostics only while the status is Running, so a signal raised before was ignored.
-            RequestDiagnosticsUpdate();
-            _logger.LogInformation("OPC UA client started for server: {ServerUrl}", ServerUrl);
-        }
-        catch (Exception ex)
-        {
-            Status = ServiceStatus.Error;
-            StatusMessage = ex.Message;
-            _logger.LogError(ex, "Failed to start OPC UA client");
-        }
+        get => _connectorHost.DiagnosticsSampleInterval;
+        init => _connectorHost.DiagnosticsSampleInterval = value;
     }
 
-    private async Task StopClientAsync(CancellationToken cancellationToken)
+    /// <summary>The running client source, or null. Test only.</summary>
+    internal IOpcUaSubjectClientSource? Connector => _connectorHost.Current;
+
+    // Connector host callbacks
+
+    string IConnectorOwner<IOpcUaSubjectClientSource>.LogName => "OPC UA client";
+
+    string IConnectorOwner<IOpcUaSubjectClientSource>.LogTarget => ServerUrl;
+
+    string? IConnectorOwner<IOpcUaSubjectClientSource>.GetConfigurationError()
     {
-        if (_clientSource != null)
+        return string.IsNullOrEmpty(ServerUrl) ? "Server URL is not configured" : null;
+    }
+
+    IOpcUaSubjectClientSource IConnectorOwner<IOpcUaSubjectClientSource>.CreateInstance()
+    {
+        var rootPathSegments = RootPath?.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var root = new OpcUaDynamicSubject(rootPathSegments is { Length: > 0 } ? rootPathSegments[^1] : "Root");
+        Root = root;
+
+        var configuration = new OpcUaClientConfiguration
         {
-            var clientSource = _clientSource;
-            try
-            {
-                Status = ServiceStatus.Stopping;
-                await this.DetachHostedServiceAsync(clientSource, cancellationToken);
-                _logger.LogInformation("OPC UA client stopped");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to stop OPC UA client");
-            }
-            finally
-            {
-                clientSource.Diagnostics.Changed -= RequestDiagnosticsUpdate;
+            ServerUrl = ServerUrl,
+            RootPath = rootPathSegments,
+            DefaultSamplingInterval = SamplingInterval,
+            TypeResolver = new HomeBlazeOpcUaTypeResolver(_logger),
+            ValueConverter = new OpcUaValueConverter(),
+            SubjectFactory = new HomeBlazeOpcUaSubjectFactory(),
+            CreateUserIdentity = !string.IsNullOrEmpty(Username) && !string.IsNullOrEmpty(Password)
+                ? _ => Task.FromResult(new UserIdentity(Username, Encoding.UTF8.GetBytes(Password)))
+                : null,
+            AutoAcceptUntrustedCertificates = AcceptUntrustedServerCertificates,
+        };
 
-                // Detaching only stops the hosted service; the source also owns a lifecycle
-                // subscription and a SemaphoreSlim that are released only on dispose. Without
-                // this, every start/stop cycle leaks one of each (a new source is created on
-                // each StartClientAsync).
-                if (clientSource is IAsyncDisposable disposable)
-                {
-                    try
-                    {
-                        await disposable.DisposeAsync();
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Failed to dispose OPC UA client source");
-                    }
-                }
-
-                Root = null;
-                lock (_diagnosticsLock)
-                {
-                    _clientSource = null;
-                    Status = ServiceStatus.Stopped;
-                    StatusMessage = null;
-                    IsConnected = null;
-                    MonitoredItemCount = null;
-                    PollingItemCount = null;
-                    PendingWriteCount = null;
-                    TotalReconnections = null;
-                    IncomingChangesPerSecond = null;
-                    OutgoingChangesPerSecond = null;
-                }
-            }
+        if (OpcUaCertificateStoreLocation.Resolve(this, "Client") is { } certificateStorePath)
+        {
+            configuration.CertificateStoreBasePath = certificateStorePath;
         }
+
+        return root.CreateOpcUaClientSource(configuration, _logger);
+    }
+
+    ConnectorDiagnostics IConnectorOwner<IOpcUaSubjectClientSource>.GetDiagnostics(IOpcUaSubjectClientSource source)
+    {
+        return source.Diagnostics;
+    }
+
+    void IConnectorOwner<IOpcUaSubjectClientSource>.ApplyDiagnostics(IOpcUaSubjectClientSource source)
+    {
+        var diagnostics = source.Diagnostics;
+        IsConnected = diagnostics.IsOperational;
+
+        // Without this, a rejected server certificate leaves the client looking healthy while it never connects.
+        if (Status == ServiceStatus.Running && diagnostics.IsOperational is { } isOperational)
+        {
+            StatusMessage = isOperational ? null : diagnostics.LastError?.Message;
+        }
+
+        IncomingChangesPerSecond = diagnostics.Throughput.IncomingPerSecond;
+        OutgoingChangesPerSecond = diagnostics.Throughput.OutgoingPerSecond;
+        MonitoredItemCount = diagnostics.MonitoredItemCount;
+        PollingItemCount = diagnostics.Polling?.ItemCount ?? 0;
+        PendingWriteCount = diagnostics.OutboundRetries.Depth;
+        TotalReconnections = diagnostics.Reconnects.TotalAttempts;
+    }
+
+    void IConnectorOwner<IOpcUaSubjectClientSource>.ResetDiagnostics()
+    {
+        IsConnected = null;
+        IncomingChangesPerSecond = null;
+        OutgoingChangesPerSecond = null;
+        MonitoredItemCount = null;
+        PollingItemCount = null;
+        PendingWriteCount = null;
+        TotalReconnections = null;
+    }
+
+    /// <summary>
+    /// Drops the discovered tree, which belongs to the source that filled it and is built again by the
+    /// next start.
+    /// </summary>
+    void IConnectorOwner<IOpcUaSubjectClientSource>.DropInstanceState()
+    {
+        Root = null;
     }
 }

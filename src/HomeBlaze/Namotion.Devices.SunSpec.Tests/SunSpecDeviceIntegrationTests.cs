@@ -1052,7 +1052,9 @@ public class SunSpecDeviceIntegrationTests
             device.Blocks = [new SunSpecBlockConfiguration { Name = "Battery1", Definition = "unknown_block", Address = 57600 }]);
 
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.Status == ServiceStatus.Error, message: "The device should report the invalid block.");
+        // The status is written before its message.
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device is { Status: ServiceStatus.Error, StatusMessage: not null }, message: "The device should report the invalid block.");
         Assert.Contains("unknown_block", host.Device.StatusMessage);
         Assert.Empty(server.Requests);
     }
