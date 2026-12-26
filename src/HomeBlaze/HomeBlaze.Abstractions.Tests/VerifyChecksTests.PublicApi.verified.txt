@@ -1183,6 +1183,7 @@ namespace HomeBlaze.Abstractions.Security
         [HomeBlaze.Abstractions.Attributes.State(Position=870)]
         bool IsAuthenticated { get; }
     }
+    public interface IHiddenFromConnectors { }
 }
 namespace HomeBlaze.Abstractions.Sensors
 {
