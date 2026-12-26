@@ -111,32 +111,32 @@ public sealed class HostSystemTabsAccessTests : WidgetAccessTestBase
     [Theory]
     [InlineData("log")]
     [InlineData("event")]
-    public void WhenTheViewerLosesAndRegainsTheRightToRunTheQuery_ThenTheTabHidesAndShowsTheEntries(string entryKind)
+    public async Task WhenTheViewerLosesAndRegainsTheRightToRunTheQuery_ThenTheTabHidesAndShowsTheEntries(string entryKind)
     {
         // Arrange
         // The other tab is open, so that only the change of the permissions hides the entries, not the refresh of the open tab.
         var page = RenderPage();
-        page.Find($"[data-testid='host-system-tab-{OtherKind(entryKind)}s']").Click();
+        await ClickAsync(page, $"[data-testid='host-system-tab-{OtherKind(entryKind)}s']");
         AssertShown(page, entryKind);
 
         // Act & Assert
         Permissions.CannotInvoke.Add(QueryMember(entryKind));
         Permissions.RaiseChanged();
-        page.WaitForAssertion(() => AssertDenied(page, entryKind), TestTimeouts.Default);
+        await page.WaitForAssertionAsync(() => AssertDenied(page, entryKind), TestTimeouts.Default);
 
         Permissions.CannotInvoke.Remove(QueryMember(entryKind));
         Permissions.RaiseChanged();
-        page.WaitForAssertion(() => AssertShown(page, entryKind), TestTimeouts.Default);
+        await page.WaitForAssertionAsync(() => AssertShown(page, entryKind), TestTimeouts.Default);
     }
 
     [Theory]
     [InlineData("log")]
     [InlineData("event")]
-    public void WhenTheRightIsLostWithoutAChangeOfThePermissions_ThenTheRefreshShowsNoNewEntryAndHidesTheOthers(string entryKind)
+    public async Task WhenTheRightIsLostWithoutAChangeOfThePermissions_ThenTheRefreshShowsNoNewEntryAndHidesTheOthers(string entryKind)
     {
         // Arrange
         var page = RenderPage();
-        page.Find($"[data-testid='host-system-tab-{entryKind}s']").Click();
+        await ClickAsync(page, $"[data-testid='host-system-tab-{entryKind}s']");
         var maximumShownRows = 0;
         page.OnMarkupUpdated += (_, _) =>
             maximumShownRows = Math.Max(maximumShownRows, page.FindAll($"[data-testid='recent-{entryKind}-row']").Count);
@@ -146,32 +146,37 @@ public sealed class HostSystemTabsAccessTests : WidgetAccessTestBase
         AddLogAndEvent();
 
         // Assert
-        page.WaitForAssertion(() => AssertDenied(page, entryKind), TestTimeouts.Default);
+        await page.WaitForAssertionAsync(() => AssertDenied(page, entryKind), TestTimeouts.Default);
         Assert.InRange(maximumShownRows, 0, 1);
     }
 
     [Fact]
-    public void WhenThePermissionsChangeWhileTheEventsArePaused_ThenThePausedListStaysUntilTheViewerMayNoLongerRunTheQuery()
+    public async Task WhenThePermissionsChangeWhileTheEventsArePaused_ThenThePausedListStaysUntilTheViewerMayNoLongerRunTheQuery()
     {
         // Arrange
         // The Events tab is open, so that without the pause its refresh would show the new event.
         var page = RenderPage();
-        page.Find("[data-testid='host-system-tab-events']").Click();
-        page.Find("[data-testid='recent-events-pause']").Click();
+        await ClickAsync(page, "[data-testid='host-system-tab-events']");
+        await ClickAsync(page, "[data-testid='recent-events-pause']");
         AddLogAndEvent();
 
         // Act & Assert
         Permissions.RaiseChanged();
-        page.WaitForAssertion(() => page.Find(".recent-events-new"), TestTimeouts.Default);
+        await page.WaitForAssertionAsync(() => page.Find(".recent-events-new"), TestTimeouts.Default);
         AssertShown(page, "event");
 
         Permissions.CannotInvoke.Add(QueryMember("event"));
         Permissions.RaiseChanged();
-        page.WaitForAssertion(() => AssertDenied(page, "event"), TestTimeouts.Default);
+        await page.WaitForAssertionAsync(() => AssertDenied(page, "event"), TestTimeouts.Default);
     }
 
     private IRenderedComponent<HostSystemPage> RenderPage() =>
         Render<HostSystemPage>(parameters => parameters.Add(page => page.Subject, _hostSystem));
+
+    // Finds and clicks on the renderer's thread, as the page refreshes itself and a render in between would drop the handler
+    // of the element found.
+    private static Task ClickAsync(IRenderedComponent<HostSystemPage> page, string selector) =>
+        page.InvokeAsync(() => page.Find(selector).Click());
 
     private RegisteredSubjectProperty QueryMember(string entryKind) => entryKind == "log"
         ? Member(_hostSystem.Logs, nameof(HostLogs.GetRecentLogs))
