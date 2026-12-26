@@ -16,7 +16,10 @@ namespace Namotion.Matter.Server.Protocol;
 /// </summary>
 internal static class MatterServerMessages
 {
-    /// <summary>The oldest server schema version this client works with.</summary>
+    /// <summary>
+    /// The oldest server schema version this client works with: 14, matterjs-server 1.5.0, which sends endpoint parents
+    /// and decodes pairing codes. Named credential entries are schema 12.
+    /// </summary>
     internal const int MinimumServerSchemaVersion = 14;
 
     /// <summary>The schema version this client implements.</summary>
@@ -91,42 +94,6 @@ internal static class MatterServerMessages
         _ => false
     };
 
-    /// <summary>
-    /// Finds the top-level <c>message_id</c> of a message that is not valid JSON or nests too deep for the parser,
-    /// so the request it answers can fail; returns false when the text before the first error does not contain it.
-    /// </summary>
-    public static bool TryReadMessageId(ReadOnlySpan<byte> message, [NotNullWhen(true)] out string? messageId)
-    {
-        messageId = null;
-
-        // Without a depth limit, so a message that nests too deep for the parser still yields its message ID.
-        var reader = new Utf8JsonReader(message, new JsonReaderOptions { MaxDepth = int.MaxValue });
-        try
-        {
-            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
-            {
-                return false;
-            }
-
-            while (reader.Read())
-            {
-                if (reader.TokenType != JsonTokenType.PropertyName || reader.CurrentDepth != 1 || !reader.ValueTextEquals("message_id"u8))
-                {
-                    continue;
-                }
-
-                messageId = reader.Read() && reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
-                return messageId is not null;
-            }
-        }
-        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
-        {
-            // The message ID was not before the first error, or is not valid text, such as a lone surrogate.
-        }
-
-        return false;
-    }
-
     public static MatterServerInfo ReadServerInfo(JsonElement element) => new(
         element.GetProperty("schema_version").GetInt32(),
         element.GetProperty("min_supported_schema_version").GetInt32(),
@@ -184,6 +151,24 @@ internal static class MatterServerMessages
 
         return payloads;
     }
+
+    /// <summary>Reads the Thread entries of the result of <c>get_all_credentials</c>.</summary>
+    public static IReadOnlyList<MatterThreadCredentialSummary> ReadThreadCredentials(JsonElement result)
+    {
+        var thread = new List<MatterThreadCredentialSummary>();
+        foreach (var entry in result.GetProperty("thread").EnumerateArray())
+        {
+            thread.Add(new MatterThreadCredentialSummary(
+                entry.GetProperty("id").GetString() ?? "",
+                entry.TryGetProperty("networkName", out var networkName) ? networkName.GetString() : null,
+                entry.TryGetProperty("extPanId", out var extendedPanId) ? extendedPanId.GetString() : null));
+        }
+
+        return thread;
+    }
+
+    /// <summary>Reads the result of a request that has none to read.</summary>
+    public static bool IgnoreResult(JsonElement result) => true;
 
     /// <summary>Reads a command response as a cloned value, or a null value when the command has none.</summary>
     public static MatterValue ReadValue(JsonElement result) =>

@@ -9,6 +9,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Matter.Commissioning;
 using Namotion.Devices.Matter.Runtime;
+using Namotion.Devices.Matter.ThreadNetwork;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
 
@@ -38,6 +39,12 @@ public partial class MatterController : BackgroundService,
     // Kept apart from the scheme, which Sonar S1075 would otherwise report as a hard-coded URI.
     private const string DefaultSocketPath = "/data/Matter/Server/matter.sock";
 
+    /// <summary>The <see cref="ThreadBorderRouterUrl"/> of the compose profile's border router: the socket in its storage folder.</summary>
+    public const string ComposeThreadBorderRouterUrl = "unix://" + ComposeThreadBorderRouterSocketPath;
+
+    // Kept apart from the scheme, as DefaultSocketPath.
+    private const string ComposeThreadBorderRouterSocketPath = "/data/Matter/Thread/otbr.sock";
+
     /// <summary>The default <see cref="RetryInterval"/>, in seconds.</summary>
     public const int DefaultRetryIntervalSeconds = 30;
 
@@ -49,14 +56,18 @@ public partial class MatterController : BackgroundService,
     private readonly MatterCommissioning _commissioning;
     private readonly Lock _connectionLock = new();
 
-    // Released by ApplyConfigurationAsync, so a retry wait or a configuration error ends early. Not disposed: a
-    // SemaphoreSlim only needs disposal once its wait handle was used, and this one is only awaited, so a save that still
-    // runs after Dispose can release it.
-    private readonly SemaphoreSlim _configurationChanged = new(0, 1);
+    // Released by ApplyConfigurationAsync, so a retry wait or a configuration error ends early.
+    private readonly MatterConfigurationSignal _configurationChanged = new();
 
-    // Set under _connectionLock while a connection runs, with the URL it uses; canceled by a configuration change of the URL.
+    // The URLs of the configuration that was applied last, or read at the start; set and read under _connectionLock. A URL
+    // written without applying, for example by an agent, must not be used, also not on the next reconnect.
+    private string _appliedServerUrl = DefaultServerUrl;
+    private string? _appliedThreadBorderRouterUrl;
+
+    // Set under _connectionLock while a connection runs, with the URLs it uses; canceled by a configuration change of a URL.
     private CancellationTokenSource? _connectionCancellation;
     private string? _connectionServerUrl;
+    private string? _connectionThreadBorderRouterUrl;
     private volatile IMatterController? _connection;
 
     public MatterController(ILogger<MatterController> logger)
@@ -64,6 +75,7 @@ public partial class MatterController : BackgroundService,
         _logger = logger;
         _applier = new MatterEventApplier(this, logger);
         _commissioning = new MatterCommissioning(logger);
+        ThreadBorderRouter = new ThreadBorderRouterCoordinator(this, logger);
         ServerUrl = DefaultServerUrl;
         RetryInterval = TimeSpan.FromSeconds(DefaultRetryIntervalSeconds);
         Nodes = [];
@@ -76,6 +88,14 @@ public partial class MatterController : BackgroundService,
     /// <summary>Gets or sets how long to wait before connecting again after the connection failed or was lost.</summary>
     [Configuration]
     public partial TimeSpan RetryInterval { get; set; }
+
+    /// <summary>
+    /// Gets or sets the REST API of the OpenThread Border Router, <c>unix:///path/to/socket</c> (except on Windows) or
+    /// <c>http://host:8081</c>, or null for none. The controller then creates the border router's network when there is
+    /// none and passes its dataset to the server, so the dataset cannot be set by hand.
+    /// </summary>
+    [Configuration]
+    public partial string? ThreadBorderRouterUrl { get; set; }
 
     /// <summary>Gets the commissioned nodes by node ID.</summary>
     [State]
@@ -110,6 +130,30 @@ public partial class MatterController : BackgroundService,
     [State(Position = 403)]
     public partial bool? IsThreadDatasetSet { get; internal set; }
 
+    /// <summary>Gets the state of the Thread border router, or null while it is not configured or not reachable.</summary>
+    [State(Position = 404)]
+    public partial ThreadBorderRouterState? ThreadState { get; internal set; }
+
+    /// <summary>Gets the name of the border router's Thread network, or null without one.</summary>
+    [State(Position = 405)]
+    public partial string? ThreadNetworkName { get; internal set; }
+
+    /// <summary>Gets the firmware version of the border router's Thread stick, or null when it is not known.</summary>
+    [State(Position = 406)]
+    public partial string? ThreadFirmware { get; internal set; }
+
+    /// <summary>Gets what is wrong with the Thread border router in plain words, or null.</summary>
+    [State(Position = 407)]
+    public partial string? ThreadProblem { get; internal set; }
+
+    /// <summary>
+    /// Gets whether the connection uses a Thread border router, so the dataset comes from it: whether the applied
+    /// <see cref="ThreadBorderRouterUrl"/> was set when the controller last started to connect. A URL written without
+    /// applying the configuration does not count, also not after a reconnect.
+    /// </summary>
+    [State(Position = 408)]
+    public partial bool HasThreadBorderRouter { get; internal set; }
+
     [Derived]
     public string? Title => "Matter";
 
@@ -129,6 +173,13 @@ public partial class MatterController : BackgroundService,
         return error;
     }
 
+    /// <summary>
+    /// Gets why a <see cref="ThreadBorderRouterUrl"/> cannot be used, or null when it can or is empty: an <c>http://</c>
+    /// or <c>https://</c> address without a path, user, query or fragment, or, except on Windows, where the border router
+    /// does not run, a socket by its absolute path, <c>unix:///path/to/socket</c>.
+    /// </summary>
+    public static string? GetThreadBorderRouterUrlError(string? url) => MatterServerUrl.GetThreadBorderRouterError(url);
+
     /// <summary>Commissions a device with its QR code payload (<c>MT:...</c>) or manual pairing code; the node then appears in <see cref="Nodes"/>.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, the device cannot be commissioned yet, or commissioning failed.</exception>
     [Operation(Title = "Commission device", Description = "Adds a Matter device with its QR code payload (MT:...) or its manual pairing code.")]
@@ -146,11 +197,15 @@ public partial class MatterController : BackgroundService,
     /// <summary>
     /// Commissions a device; the node then appears in <see cref="Nodes"/>. Canceling only stops waiting: the server keeps
     /// commissioning, and while it does, a commissioning that fails says that the previous commissioning is still running.
+    /// With a border router, a device that is not found on the network gets the dataset of HomeBlaze's Thread entry.
     /// </summary>
     /// <returns>The node ID of the commissioned device.</returns>
     /// <exception cref="OperationCanceledException">The wait was canceled, also before the request was sent.</exception>
     /// <exception cref="ArgumentException">The code is empty.</exception>
-    /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, or commissioning failed; the message says why in plain words.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The controller is not connected, its connection ended, the border router's dataset was not passed to the server
+    /// yet, or commissioning failed; the message says why in plain words.
+    /// </exception>
     public async Task<ulong> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -160,8 +215,8 @@ public partial class MatterController : BackgroundService,
     }
 
     // Without the caller's cancellation, so that a canceled request is tracked until the server ends the commissioning.
-    private static async Task<ulong> SendCommissioningAsync(IMatterController connection, string code, bool networkOnly)
-        => (await RequestAsync(connection, connection => connection.CommissionAsync(code, networkOnly, CancellationToken.None), " The device can still appear in the list.")).NodeId;
+    private async Task<ulong> SendCommissioningAsync(IMatterController connection, string code, bool networkOnly)
+        => (await RequestAsync(connection, request => ThreadBorderRouter.CommissionAsync(request, code, networkOnly, CancellationToken.None), " The device can still appear in the list.")).NodeId;
 
     /// <summary>Decodes a QR code payload or manual pairing code without contacting the device and plans its commissioning.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, or the code is not valid.</exception>
@@ -169,8 +224,8 @@ public partial class MatterController : BackgroundService,
     {
         try
         {
-            return await RequestAsync(async connection => MatterCommissioning.Plan(
-                await connection.ParseOnboardingPayloadAsync(code, cancellationToken), connection.ServerInfo));
+            return await RequestAsync(async connection =>
+                ThreadBorderRouter.Plan(connection, await connection.ParseOnboardingPayloadAsync(code, cancellationToken)));
         }
         catch (MatterException exception)
         {
@@ -184,14 +239,15 @@ public partial class MatterController : BackgroundService,
         => RequestAsync(connection => connection.SetWifiCredentialsAsync(ssid, password, cancellationToken));
 
     /// <summary>Sets the Thread dataset, as hex TLV, the server sends to Thread devices; HomeBlaze does not store it.</summary>
-    /// <exception cref="InvalidOperationException">The controller is not connected, or its connection ended.</exception>
+    /// <exception cref="InvalidOperationException">The connection uses a Thread border router (<see cref="HasThreadBorderRouter"/>), the controller is not connected, or its connection ended.</exception>
     public Task SetThreadDatasetAsync(string dataset, CancellationToken cancellationToken)
-        => RequestAsync(connection => connection.SetThreadDatasetAsync(dataset, cancellationToken));
+        => RequestAsync(connection => ThreadBorderRouter.SetThreadDatasetAsync(connection, dataset, cancellationToken));
 
     /// <summary>
-    /// Applies the configuration: a changed <see cref="ServerUrl"/> drops the current connection and connects to the new
-    /// URL; any other change, or none, keeps a running connection. Either way a retry wait ends, so a save after a lost
-    /// connection connects again at once; a save while connected makes the next retry after a loss start at once.
+    /// Applies the configuration: a changed <see cref="ServerUrl"/> or <see cref="ThreadBorderRouterUrl"/> drops the
+    /// current connection and connects with the new URLs; any other change, or none, keeps a running connection. Either
+    /// way a retry wait ends, so a save after a lost connection connects again at once; a save while connected makes the
+    /// next retry after a loss start at once.
     /// </summary>
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
@@ -199,21 +255,18 @@ public partial class MatterController : BackgroundService,
         {
             // The retry interval is read when the next wait begins, so only a new URL needs a new connection. The callbacks
             // run on the thread pool, so the connection does not end on this thread and under this lock.
-            if (_connectionCancellation is not null && ServerUrl != _connectionServerUrl)
+            _appliedServerUrl = ServerUrl;
+            _appliedThreadBorderRouterUrl = NormalizeThreadBorderRouterUrl(ThreadBorderRouterUrl);
+            if (_connectionCancellation is not null &&
+                (_appliedServerUrl != _connectionServerUrl || _appliedThreadBorderRouterUrl != _connectionThreadBorderRouterUrl))
             {
                 _ = _connectionCancellation.CancelAsync();
             }
         }
 
-        try
-        {
-            _configurationChanged.Release();
-        }
-        catch (SemaphoreFullException)
-        {
-            // A change is already signaled and not yet consumed, which covers this one.
-        }
-
+        // A save that keeps the connection checks the border router again at once.
+        ThreadBorderRouter.RequestCheck();
+        _configurationChanged.Release();
         return Task.CompletedTask;
     }
 
@@ -257,6 +310,9 @@ public partial class MatterController : BackgroundService,
     private IMatterController GetConnection()
         => _connection ?? throw new InvalidOperationException("The Matter controller is not connected. " + (StatusMessage ?? "It is connecting."));
 
+    /// <summary>Gets the coordination of the Thread border router with commissioning.</summary>
+    internal ThreadBorderRouterCoordinator ThreadBorderRouter { get; }
+
     /// <summary>Gets the applier of the server's events.</summary>
     internal MatterEventApplier Applier => _applier;
 
@@ -278,11 +334,21 @@ public partial class MatterController : BackgroundService,
         ServerVersion = serverInfo?.SdkVersion;
         IsBluetoothEnabled = serverInfo?.BluetoothEnabled;
         AreWifiCredentialsSet = serverInfo?.WifiCredentialsSet;
-        IsThreadDatasetSet = serverInfo?.ThreadCredentialsSet;
+        ThreadBorderRouter.ShowThreadDatasetSet(serverInfo);
     }
 
     /// <inheritdoc />
-    protected override Task ExecuteAsync(CancellationToken stoppingToken) => RunConnectionsAsync(stoppingToken);
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        // Starting applies the configuration as it is now.
+        lock (_connectionLock)
+        {
+            _appliedServerUrl = ServerUrl;
+            _appliedThreadBorderRouterUrl = NormalizeThreadBorderRouterUrl(ThreadBorderRouterUrl);
+        }
+
+        return RunConnectionsAsync(stoppingToken);
+    }
 
     /// <summary>Connects and reconnects until stopping. An unexpected error ends it, but is logged and shown.</summary>
     private async Task RunConnectionsAsync(CancellationToken stoppingToken)
@@ -304,19 +370,19 @@ public partial class MatterController : BackgroundService,
         while (!stoppingToken.IsCancellationRequested)
         {
             using var connectionCancellation = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-            if (!TryStartConnection(connectionCancellation, out var serverUrl, out var serverUrlText, out var serverUrlError))
+            if (!TryStartConnection(connectionCancellation, out var serverUrl, out var threadBorderRouterUrl, out var serverUrlText, out var serverUrlError))
             {
                 // Logged once: the wait ends only with a configuration change or stopping.
                 _logger.LogWarning("'{ServerUrl}' is not a valid server URL. {Reason}", serverUrlText, serverUrlError);
                 StatusMessage = $"'{serverUrlText}' is not a valid server URL. {serverUrlError}";
                 Status = ServiceStatus.Error;
-                await WaitAsync(delay: null, stoppingToken);
+                await _configurationChanged.WaitAsync(delay: null, stoppingToken);
                 continue;
             }
 
             try
             {
-                await RunConnectionAsync(serverUrl, connectionCancellation, stoppingToken);
+                await RunConnectionAsync(serverUrl, threadBorderRouterUrl, connectionCancellation, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -331,7 +397,7 @@ public partial class MatterController : BackgroundService,
                 EndConnection(stoppingToken);
             }
 
-            await WaitAsync(GetEffectiveRetryInterval(), stoppingToken);
+            await _configurationChanged.WaitAsync(GetEffectiveRetryInterval(), stoppingToken);
         }
 
         StatusMessage = null;
@@ -339,96 +405,68 @@ public partial class MatterController : BackgroundService,
     }
 
     /// <summary>
-    /// Reads <see cref="ServerUrl"/> and, when it is valid, registers the connection, both under the lock that
+    /// Reads the applied URLs and, when the server URL is valid, registers the connection, both under the lock that
     /// <see cref="ApplyConfigurationAsync"/> takes: a change before is read here, a change after sees the connection.
     /// </summary>
     private bool TryStartConnection(
-        CancellationTokenSource connectionCancellation, [NotNullWhen(true)] out Uri? serverUrl, out string serverUrlText, [NotNullWhen(false)] out string? serverUrlError)
+        CancellationTokenSource connectionCancellation,
+        [NotNullWhen(true)] out Uri? serverUrl,
+        out string? threadBorderRouterUrl,
+        out string serverUrlText,
+        [NotNullWhen(false)] out string? serverUrlError)
     {
+        bool isValid;
         lock (_connectionLock)
         {
-            // A signal from before is covered by the URL read now.
-            _configurationChanged.Wait(0, CancellationToken.None);
-            serverUrlText = ServerUrl;
-            if (!MatterServerUrl.TryParse(serverUrlText, out serverUrl, out serverUrlError))
+            // A signal from before is covered by the URLs read now.
+            _configurationChanged.Consume();
+            serverUrlText = _appliedServerUrl;
+            threadBorderRouterUrl = _appliedThreadBorderRouterUrl;
+            isValid = MatterServerUrl.TryParse(serverUrlText, out serverUrl, out serverUrlError);
+            if (isValid)
             {
-                return false;
+                _connectionCancellation = connectionCancellation;
+                _connectionServerUrl = serverUrlText;
+                _connectionThreadBorderRouterUrl = threadBorderRouterUrl;
             }
-
-            _connectionCancellation = connectionCancellation;
-            _connectionServerUrl = serverUrlText;
-            return true;
         }
+
+        // Outside the lock, because the property's handlers run on this thread.
+        HasThreadBorderRouter = threadBorderRouterUrl is not null;
+        return isValid;
     }
 
-    private async Task RunConnectionAsync(Uri serverUrl, CancellationTokenSource connectionCancellation, CancellationToken stoppingToken)
+    private async Task RunConnectionAsync(
+        Uri serverUrl, string? threadBorderRouterUrl, CancellationTokenSource connectionCancellation, CancellationToken stoppingToken)
     {
         try
         {
             StatusMessage = null;
             Status = ServiceStatus.Starting;
-            await _applier.RunAsync(serverUrl, connectionCancellation.Token);
+            await _applier.RunAsync(serverUrl, threadBorderRouterUrl, connectionCancellation.Token);
         }
         catch (OperationCanceledException) when (connectionCancellation.IsCancellationRequested && !stoppingToken.IsCancellationRequested)
         {
-            // The URL changed: connect again with the new one.
+            // A URL changed: connect again with the new ones.
             StatusMessage = null;
         }
     }
 
-    /// <summary>
-    /// Unregisters the connection and reports it ended: after a lost connection, readings are cleared; on stopping,
-    /// values keep their last state and only report disconnected, as the other integrations do.
-    /// </summary>
+    /// <summary>Unregisters the connection and reports it ended.</summary>
     private void EndConnection(CancellationToken stoppingToken)
     {
         lock (_connectionLock)
         {
             _connectionCancellation = null;
             _connectionServerUrl = null;
+            _connectionThreadBorderRouterUrl = null;
         }
 
-        if (stoppingToken.IsCancellationRequested)
-        {
-            foreach (var node in Nodes.Values)
-            {
-                MatterNodeReconciler.MarkDisconnected(node);
-            }
-        }
-        else
-        {
-            ApplyServerInfo(null);
-            foreach (var node in Nodes.Values)
-            {
-                MatterNodeReconciler.Disconnect(node);
-            }
-        }
-
-        // Last, so that a reader that sees the controller disconnected also sees the nodes disconnected.
-        IsConnected = false;
+        _applier.EndConnection(isStopping: stoppingToken.IsCancellationRequested);
     }
 
-    /// <summary>Waits for the delay, a configuration change or stopping, whichever comes first.</summary>
-    /// <param name="delay">The longest wait, or null to wait only for a configuration change or stopping.</param>
-    /// <param name="stoppingToken">The token that stops the controller.</param>
-    private async Task WaitAsync(TimeSpan? delay, CancellationToken stoppingToken)
-    {
-        try
-        {
-            if (delay is { } timeout)
-            {
-                await _configurationChanged.WaitAsync(timeout, stoppingToken);
-            }
-            else
-            {
-                await _configurationChanged.WaitAsync(stoppingToken);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Stopping: the loop checks the token.
-        }
-    }
+    /// <summary>Gets a <see cref="ThreadBorderRouterUrl"/> without surrounding white space, or null when it is empty or white space.</summary>
+    private static string? NormalizeThreadBorderRouterUrl(string? url) => string.IsNullOrWhiteSpace(url) ? null : url.Trim();
 
     /// <summary>Logs a failed or lost connection and reports it as the error status.</summary>
     private void ReportConnectionFailure(Exception exception)

@@ -105,6 +105,11 @@ jobs:
               - 'src/HomeBlaze/Namotion.Matter*/**'
               - 'src/HomeBlaze/Namotion.Devices.Matter*/**'
               - 'src/HomeBlaze/HomeBlaze.Abstractions/**'
+              # The Thread border router tests use HomeBlaze.Services (configuration serializer, type provider, property initializer).
+              - 'src/HomeBlaze/HomeBlaze.Services/**'
+              - 'src/HomeBlaze/HomeBlaze.Components.Abstractions/**'
+              - 'src/HomeBlaze/HomeBlaze.Storage.Abstractions/**'
+              - 'src/Namotion.Interceptor.Expressions/**'
               - 'src/.editorconfig'
 
   test:

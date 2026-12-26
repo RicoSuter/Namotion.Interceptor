@@ -24,7 +24,7 @@ internal sealed class MatterServerMessageHandler(
         catch (JsonException exception)
         {
             // An answer that is not valid JSON, or nests too deep, fails its request instead of letting it time out.
-            if (!MatterServerMessages.TryReadMessageId(message.Span, out var messageId) || !pendingRequests.TryFailUnreadable(messageId, exception))
+            if (!MatterServerMessageIds.TryReadMessageId(message.Span, out var messageId) || !pendingRequests.TryFailUnreadable(messageId, exception))
             {
                 logger?.LogWarning(exception, "Ignored a Matter server message that is not valid JSON.");
             }

@@ -1,4 +1,3 @@
-using System.Net.Sockets;
 using System.Net.WebSockets;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Matter.Clusters;
@@ -27,14 +26,22 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
 
     /// <summary>
     /// Connects, applies the node snapshot and then the buffered events in arrival order, until the connection ends
-    /// with the error that closed it or the token is canceled.
+    /// with the error that closed it or the token is canceled. The checks of the Thread border router run as long as the
+    /// connection.
     /// </summary>
-    public async Task RunAsync(Uri serverUrl, CancellationToken cancellationToken)
+    /// <param name="serverUrl">The URL of the Matter server.</param>
+    /// <param name="threadBorderRouterUrl">The URL of the Thread border router, or null for none.</param>
+    /// <param name="cancellationToken">Ends the connection.</param>
+    public async Task RunAsync(Uri serverUrl, string? threadBorderRouterUrl, CancellationToken cancellationToken)
     {
         await using var connection = await ConnectAsync(serverUrl, cancellationToken);
         var nodes = await connection.StartListeningAsync(cancellationToken);
         using var refresher = new MatterNodeRefresher(controller, TimeProvider, logger);
         _refresher = refresher;
+
+        // Started before the connection is published, so that a gate that sees the connection also sees its checks, and
+        // stopped after it is withdrawn and before it is disposed.
+        await using var threadBorderRouter = controller.ThreadBorderRouter.Start(connection, threadBorderRouterUrl, cancellationToken);
         try
         {
             controller.SetConnected(connection);
@@ -58,30 +65,13 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         {
             return await MatterServerController.ConnectAsync(serverUrl, logger: logger, cancellationToken: cancellationToken);
         }
-        catch (WebSocketException exception) when (MatterSocketUrl.TryGetPath(serverUrl, out var socketPath) && IsMissingSocket(exception))
+        catch (WebSocketException exception) when (MatterSocketUrl.TryGetPath(serverUrl, out var socketPath) && UnixSockets.IsMissing(exception))
         {
             // The socket client only reports that it could not connect. The new message says why, so its socket error
             // is logged only for debugging and not carried as the cause of the connection error.
             logger.LogDebug(exception, "The Matter server socket {Path} does not exist.", socketPath);
             throw new WebSocketException($"The socket {socketPath} does not exist. Start the Matter server (compose profile \"matter\").");
         }
-    }
-
-    /// <summary>
-    /// Gets whether connecting to a Unix domain socket failed because no socket file exists at its path, which Linux and
-    /// macOS report as <see cref="SocketError.AddressNotAvailable"/>; socket URLs are not accepted on Windows.
-    /// </summary>
-    private static bool IsMissingSocket(Exception exception)
-    {
-        for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
-        {
-            if (inner is SocketException socketException)
-            {
-                return socketException.SocketErrorCode == SocketError.AddressNotAvailable;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>
@@ -112,6 +102,34 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
                 subject.CompleteEvents(logger);
             }
         }
+    }
+
+    /// <summary>
+    /// Reports the connection ended: after a lost connection, the server information, the state of the Thread border
+    /// router and the readings are cleared; on stopping, values keep their last state and only report disconnected, as
+    /// the other integrations do.
+    /// </summary>
+    public void EndConnection(bool isStopping)
+    {
+        if (isStopping)
+        {
+            foreach (var node in controller.Nodes.Values)
+            {
+                MatterNodeReconciler.MarkDisconnected(node);
+            }
+        }
+        else
+        {
+            controller.ApplyServerInfo(null);
+            controller.ThreadBorderRouter.Clear();
+            foreach (var node in controller.Nodes.Values)
+            {
+                MatterNodeReconciler.Disconnect(node);
+            }
+        }
+
+        // Last, so that a reader that sees the controller disconnected also sees the nodes disconnected.
+        controller.IsConnected = false;
     }
 
     /// <summary>Applies one event; an event that cannot be read is logged and skipped.</summary>

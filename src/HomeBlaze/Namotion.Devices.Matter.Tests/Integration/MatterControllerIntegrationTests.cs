@@ -1,9 +1,12 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Matter.Devices.Lights;
+using Namotion.Devices.Matter.ThreadNetwork;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
+using Namotion.Matter;
+using Namotion.Matter.Server;
 using Namotion.Matter.Testing;
 
 namespace Namotion.Devices.Matter.Tests.Integration;
@@ -12,6 +15,46 @@ namespace Namotion.Devices.Matter.Tests.Integration;
 [Trait("Category", "Integration")]
 public class MatterControllerIntegrationTests(MatterServerFixture fixture)
 {
+    [Fact]
+    public async Task WhenTheBorderRouterHasNoNetwork_ThenTheServerGetsTheCreatedOneInHomeBlazesEntryAndTheDefaultStaysUnset()
+    {
+        // Arrange
+        await using var router = await FakeThreadBorderRouter.StartAsync(useUnixSocket: true);
+        await using var connection = await MatterServerController.ConnectAsync(fixture.UnixUrl);
+        var controller = new MatterController(NullLogger<MatterController>.Instance)
+        {
+            ServerUrl = fixture.UnixUrl.ToString(),
+            ThreadBorderRouterUrl = router.Url
+        };
+        ((IInterceptorSubject)controller).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
+
+        // Act
+        await controller.StartAsync(CancellationToken.None);
+        try
+        {
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => controller is { IsThreadDatasetSet: true, ThreadState: ThreadBorderRouterState.Leader } && controller.GetThreadEntryId() is not null,
+                () => controller.ThreadProblem ?? controller.StatusMessage);
+
+            // Assert
+            var dataset = ThreadDataset.TryParse(router.Dataset!)!;
+            Assert.Equal(dataset.EntryId, controller.GetThreadEntryId());
+            var credentials = await connection.GetThreadCredentialsAsync();
+            var network = Assert.Single(credentials, entry => entry.Id == dataset.EntryId);
+            Assert.Equal(controller.ThreadNetworkName, network.NetworkName);
+            Assert.Equal(dataset.ExtendedPanId, network.ExtendedPanId);
+            var defaultEntry = Assert.Single(credentials, entry => entry.Id == MatterThreadCredentialSummary.DefaultId);
+            Assert.Null(defaultEntry.NetworkName);
+            Assert.False(connection.ServerInfo.ThreadCredentialsSet);
+            Assert.Null(controller.ThreadProblem);
+        }
+        finally
+        {
+            await controller.StopAsync(CancellationToken.None);
+            controller.Dispose();
+        }
+    }
+
     [Fact]
     public async Task WhenVirtualLightIsCommissioned_ThenItAppearsAsLightAndFollowsCommands()
     {
