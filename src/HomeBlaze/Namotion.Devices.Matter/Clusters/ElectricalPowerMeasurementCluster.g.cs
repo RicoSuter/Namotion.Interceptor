@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.ElectricalPowerMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The ElectricalPowerMeasurement cluster (0x0090) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The ElectricalPowerMeasurement cluster (0x0090) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObservable<ElectricalPowerMeasurementMeasurementPeriodRangesEvent>
 {
@@ -39,37 +39,48 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
     public partial IReadOnlyList<Definition.MeasurementRangeStruct>? Ranges { get; internal set; }
 
     /// <summary>Voltage (0x0004), or null when not reported.</summary>
-    public partial long? Voltage { get; internal set; }
+    [State(Unit = StateUnit.Volt)]
+    public partial decimal? Voltage { get; internal set; }
 
     /// <summary>ActiveCurrent (0x0005), or null when not reported.</summary>
-    public partial long? ActiveCurrent { get; internal set; }
+    [State(Unit = StateUnit.Ampere)]
+    public partial decimal? ActiveCurrent { get; internal set; }
 
     /// <summary>ReactiveCurrent (0x0006), or null when not reported.</summary>
-    public partial long? ReactiveCurrent { get; internal set; }
+    [State(Unit = StateUnit.Ampere)]
+    public partial decimal? ReactiveCurrent { get; internal set; }
 
     /// <summary>ApparentCurrent (0x0007), or null when not reported.</summary>
-    public partial long? ApparentCurrent { get; internal set; }
+    [State(Unit = StateUnit.Ampere)]
+    public partial decimal? ApparentCurrent { get; internal set; }
 
     /// <summary>ActivePower (0x0008), or null when not reported.</summary>
-    public partial long? ActivePower { get; internal set; }
+    [State(Unit = StateUnit.Watt)]
+    public partial decimal? ActivePower { get; internal set; }
 
     /// <summary>ReactivePower (0x0009), or null when not reported.</summary>
-    public partial long? ReactivePower { get; internal set; }
+    [State(Unit = StateUnit.VoltAmpereReactive)]
+    public partial decimal? ReactivePower { get; internal set; }
 
     /// <summary>ApparentPower (0x000A), or null when not reported.</summary>
-    public partial long? ApparentPower { get; internal set; }
+    [State(Unit = StateUnit.VoltAmpere)]
+    public partial decimal? ApparentPower { get; internal set; }
 
     /// <summary>RmsVoltage (0x000B), or null when not reported.</summary>
-    public partial long? RmsVoltage { get; internal set; }
+    [State(Unit = StateUnit.Volt)]
+    public partial decimal? RmsVoltage { get; internal set; }
 
     /// <summary>RmsCurrent (0x000C), or null when not reported.</summary>
-    public partial long? RmsCurrent { get; internal set; }
+    [State(Unit = StateUnit.Ampere)]
+    public partial decimal? RmsCurrent { get; internal set; }
 
     /// <summary>RmsPower (0x000D), or null when not reported.</summary>
-    public partial long? RmsPower { get; internal set; }
+    [State(Unit = StateUnit.Watt)]
+    public partial decimal? RmsPower { get; internal set; }
 
     /// <summary>Frequency (0x000E), or null when not reported.</summary>
-    public partial long? Frequency { get; internal set; }
+    [State(Unit = StateUnit.Hertz)]
+    public partial decimal? Frequency { get; internal set; }
 
     /// <summary>HarmonicCurrents (0x000F), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.HarmonicMeasurementStruct>? HarmonicCurrents { get; internal set; }
@@ -78,10 +89,12 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
     public partial IReadOnlyList<Definition.HarmonicMeasurementStruct>? HarmonicPhases { get; internal set; }
 
     /// <summary>PowerFactor (0x0011), or null when not reported.</summary>
-    public partial long? PowerFactor { get; internal set; }
+    [State]
+    public partial decimal? PowerFactor { get; internal set; }
 
     /// <summary>NeutralCurrent (0x0012), or null when not reported.</summary>
-    public partial long? NeutralCurrent { get; internal set; }
+    [State(Unit = StateUnit.Ampere)]
+    public partial decimal? NeutralCurrent { get; internal set; }
 
     /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() =>
@@ -125,37 +138,37 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
                 Ranges = value.IsNull ? null : value.GetList(Definition.MeasurementRangeStruct.Read);
                 break;
             case 0x0004:
-                Voltage = value.IsNull ? null : value.GetInt64();
+                Voltage = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x0005:
-                ActiveCurrent = value.IsNull ? null : value.GetInt64();
+                ActiveCurrent = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x0006:
-                ReactiveCurrent = value.IsNull ? null : value.GetInt64();
+                ReactiveCurrent = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x0007:
-                ApparentCurrent = value.IsNull ? null : value.GetInt64();
+                ApparentCurrent = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x0008:
-                ActivePower = value.IsNull ? null : value.GetInt64();
+                ActivePower = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x0009:
-                ReactivePower = value.IsNull ? null : value.GetInt64();
+                ReactivePower = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x000A:
-                ApparentPower = value.IsNull ? null : value.GetInt64();
+                ApparentPower = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x000B:
-                RmsVoltage = value.IsNull ? null : value.GetInt64();
+                RmsVoltage = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x000C:
-                RmsCurrent = value.IsNull ? null : value.GetInt64();
+                RmsCurrent = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x000D:
-                RmsPower = value.IsNull ? null : value.GetInt64();
+                RmsPower = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x000E:
-                Frequency = value.IsNull ? null : value.GetInt64();
+                Frequency = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x000F:
                 HarmonicCurrents = value.IsNull ? null : value.GetList(Definition.HarmonicMeasurementStruct.Read);
@@ -164,10 +177,10 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
                 HarmonicPhases = value.IsNull ? null : value.GetList(Definition.HarmonicMeasurementStruct.Read);
                 break;
             case 0x0011:
-                PowerFactor = value.IsNull ? null : value.GetInt64();
+                PowerFactor = value.IsNull ? null : value.GetInt64() / 10000m;
                 break;
             case 0x0012:
-                NeutralCurrent = value.IsNull ? null : value.GetInt64();
+                NeutralCurrent = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);

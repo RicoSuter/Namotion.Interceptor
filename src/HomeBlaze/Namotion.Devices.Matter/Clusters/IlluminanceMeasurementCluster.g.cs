@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.IlluminanceMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The IlluminanceMeasurement cluster (0x0400) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The IlluminanceMeasurement cluster (0x0400) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class IlluminanceMeasurementCluster : MatterCluster
 {
@@ -26,13 +26,16 @@ public partial class IlluminanceMeasurementCluster : MatterCluster
     public override string Title => "Illuminance measurement";
 
     /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
-    public partial ushort? MeasuredValue { get; internal set; }
+    [State(Unit = StateUnit.Lux)]
+    public partial decimal? MeasuredValue { get; internal set; }
 
     /// <summary>MinMeasuredValue (0x0001), or null when not reported.</summary>
-    public partial ushort? MinMeasuredValue { get; internal set; }
+    [State(Unit = StateUnit.Lux)]
+    public partial decimal? MinMeasuredValue { get; internal set; }
 
     /// <summary>MaxMeasuredValue (0x0002), or null when not reported.</summary>
-    public partial ushort? MaxMeasuredValue { get; internal set; }
+    [State(Unit = StateUnit.Lux)]
+    public partial decimal? MaxMeasuredValue { get; internal set; }
 
     /// <summary>Tolerance (0x0003), or null when not reported.</summary>
     public partial ushort? Tolerance { get; internal set; }
@@ -56,13 +59,13 @@ public partial class IlluminanceMeasurementCluster : MatterCluster
         switch (attributeId)
         {
             case 0x0000:
-                MeasuredValue = value.IsNull ? null : value.GetUInt16();
+                MeasuredValue = value.IsNull ? null : MatterUnits.FromLogLux(value.GetUInt16());
                 break;
             case 0x0001:
-                MinMeasuredValue = value.IsNull ? null : value.GetUInt16();
+                MinMeasuredValue = value.IsNull ? null : MatterUnits.FromLogLux(value.GetUInt16());
                 break;
             case 0x0002:
-                MaxMeasuredValue = value.IsNull ? null : value.GetUInt16();
+                MaxMeasuredValue = value.IsNull ? null : MatterUnits.FromLogLux(value.GetUInt16());
                 break;
             case 0x0003:
                 Tolerance = value.IsNull ? null : value.GetUInt16();

@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.Thermostat;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The Thermostat cluster (0x0201) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The Thermostat cluster (0x0201) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSystemModeChangeEvent>, IObservable<ThermostatLocalTemperatureChangeEvent>, IObservable<ThermostatOccupancyChangeEvent>, IObservable<ThermostatSetpointChangeEvent>, IObservable<ThermostatRunningStateChangeEvent>, IObservable<ThermostatRunningModeChangeEvent>, IObservable<ThermostatActiveScheduleChangeEvent>, IObservable<ThermostatActivePresetChangeEvent>
 {
@@ -27,64 +27,82 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
     public override string Title => "Thermostat";
 
     /// <summary>LocalTemperature (0x0000), or null when not reported.</summary>
-    public partial short? LocalTemperature { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? LocalTemperature { get; internal set; }
 
     /// <summary>OutdoorTemperature (0x0001), or null when not reported.</summary>
-    public partial short? OutdoorTemperature { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? OutdoorTemperature { get; internal set; }
 
     /// <summary>Occupancy (0x0002), or null when not reported.</summary>
     public partial Definition.OccupancyBitmap? Occupancy { get; internal set; }
 
     /// <summary>AbsMinHeatSetpointLimit (0x0003), or null when not reported.</summary>
-    public partial short? AbsMinHeatSetpointLimit { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? AbsMinHeatSetpointLimit { get; internal set; }
 
     /// <summary>AbsMaxHeatSetpointLimit (0x0004), or null when not reported.</summary>
-    public partial short? AbsMaxHeatSetpointLimit { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? AbsMaxHeatSetpointLimit { get; internal set; }
 
     /// <summary>AbsMinCoolSetpointLimit (0x0005), or null when not reported.</summary>
-    public partial short? AbsMinCoolSetpointLimit { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? AbsMinCoolSetpointLimit { get; internal set; }
 
     /// <summary>AbsMaxCoolSetpointLimit (0x0006), or null when not reported.</summary>
-    public partial short? AbsMaxCoolSetpointLimit { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? AbsMaxCoolSetpointLimit { get; internal set; }
 
     /// <summary>PiCoolingDemand (0x0007), or null when not reported.</summary>
-    public partial byte? PiCoolingDemand { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? PiCoolingDemand { get; internal set; }
 
     /// <summary>PiHeatingDemand (0x0008), or null when not reported.</summary>
-    public partial byte? PiHeatingDemand { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? PiHeatingDemand { get; internal set; }
 
     /// <summary>HvacSystemTypeConfiguration (0x0009), or null when not reported.</summary>
     public partial Definition.HvacSystemTypeBitmap? HvacSystemTypeConfiguration { get; internal set; }
 
     /// <summary>LocalTemperatureCalibration (0x0010), or null when not reported.</summary>
-    public partial sbyte? LocalTemperatureCalibration { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? LocalTemperatureCalibration { get; internal set; }
 
     /// <summary>OccupiedCoolingSetpoint (0x0011), or null when not reported.</summary>
-    public partial short? OccupiedCoolingSetpoint { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? OccupiedCoolingSetpoint { get; internal set; }
 
     /// <summary>OccupiedHeatingSetpoint (0x0012), or null when not reported.</summary>
-    public partial short? OccupiedHeatingSetpoint { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? OccupiedHeatingSetpoint { get; internal set; }
 
     /// <summary>UnoccupiedCoolingSetpoint (0x0013), or null when not reported.</summary>
-    public partial short? UnoccupiedCoolingSetpoint { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? UnoccupiedCoolingSetpoint { get; internal set; }
 
     /// <summary>UnoccupiedHeatingSetpoint (0x0014), or null when not reported.</summary>
-    public partial short? UnoccupiedHeatingSetpoint { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? UnoccupiedHeatingSetpoint { get; internal set; }
 
     /// <summary>MinHeatSetpointLimit (0x0015), or null when not reported.</summary>
-    public partial short? MinHeatSetpointLimit { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MinHeatSetpointLimit { get; internal set; }
 
     /// <summary>MaxHeatSetpointLimit (0x0016), or null when not reported.</summary>
-    public partial short? MaxHeatSetpointLimit { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MaxHeatSetpointLimit { get; internal set; }
 
     /// <summary>MinCoolSetpointLimit (0x0017), or null when not reported.</summary>
-    public partial short? MinCoolSetpointLimit { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MinCoolSetpointLimit { get; internal set; }
 
     /// <summary>MaxCoolSetpointLimit (0x0018), or null when not reported.</summary>
-    public partial short? MaxCoolSetpointLimit { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MaxCoolSetpointLimit { get; internal set; }
 
     /// <summary>MinSetpointDeadBand (0x0019), or null when not reported.</summary>
-    public partial sbyte? MinSetpointDeadBand { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MinSetpointDeadBand { get; internal set; }
 
     /// <summary>RemoteSensing (0x001A), or null when not reported.</summary>
     public partial Definition.RemoteSensingBitmap? RemoteSensing { get; internal set; }
@@ -114,31 +132,39 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
     public partial Definition.SetpointChangeSourceEnum? SetpointChangeSource { get; internal set; }
 
     /// <summary>SetpointChangeAmount (0x0031), or null when not reported.</summary>
-    public partial short? SetpointChangeAmount { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? SetpointChangeAmount { get; internal set; }
 
     /// <summary>SetpointChangeSourceTimestamp (0x0032), or null when not reported.</summary>
     public partial DateTimeOffset? SetpointChangeSourceTimestamp { get; internal set; }
 
     /// <summary>OccupiedSetback (0x0034), or null when not reported.</summary>
-    public partial byte? OccupiedSetback { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? OccupiedSetback { get; internal set; }
 
     /// <summary>OccupiedSetbackMin (0x0035), or null when not reported.</summary>
-    public partial byte? OccupiedSetbackMin { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? OccupiedSetbackMin { get; internal set; }
 
     /// <summary>OccupiedSetbackMax (0x0036), or null when not reported.</summary>
-    public partial byte? OccupiedSetbackMax { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? OccupiedSetbackMax { get; internal set; }
 
     /// <summary>UnoccupiedSetback (0x0037), or null when not reported.</summary>
-    public partial byte? UnoccupiedSetback { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? UnoccupiedSetback { get; internal set; }
 
     /// <summary>UnoccupiedSetbackMin (0x0038), or null when not reported.</summary>
-    public partial byte? UnoccupiedSetbackMin { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? UnoccupiedSetbackMin { get; internal set; }
 
     /// <summary>UnoccupiedSetbackMax (0x0039), or null when not reported.</summary>
-    public partial byte? UnoccupiedSetbackMax { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? UnoccupiedSetbackMax { get; internal set; }
 
     /// <summary>EmergencyHeatDelta (0x003A), or null when not reported.</summary>
-    public partial byte? EmergencyHeatDelta { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? EmergencyHeatDelta { get; internal set; }
 
     /// <summary>AcType (0x0040), or null when not reported.</summary>
     public partial Definition.AcTypeEnum? AcType { get; internal set; }
@@ -159,7 +185,8 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
     public partial Definition.AcLouverPositionEnum? AcLouverPosition { get; internal set; }
 
     /// <summary>AcCoilTemperature (0x0046), or null when not reported.</summary>
-    public partial short? AcCoilTemperature { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? AcCoilTemperature { get; internal set; }
 
     /// <summary>AcCapacityFormat (0x0047), or null when not reported.</summary>
     public partial Definition.AcCapacityFormatEnum? AcCapacityFormat { get; internal set; }
@@ -281,64 +308,64 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
         switch (attributeId)
         {
             case 0x0000:
-                LocalTemperature = value.IsNull ? null : value.GetInt16();
+                LocalTemperature = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0001:
-                OutdoorTemperature = value.IsNull ? null : value.GetInt16();
+                OutdoorTemperature = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0002:
                 Occupancy = value.IsNull ? null : (Definition.OccupancyBitmap)value.GetUInt32();
                 break;
             case 0x0003:
-                AbsMinHeatSetpointLimit = value.IsNull ? null : value.GetInt16();
+                AbsMinHeatSetpointLimit = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0004:
-                AbsMaxHeatSetpointLimit = value.IsNull ? null : value.GetInt16();
+                AbsMaxHeatSetpointLimit = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0005:
-                AbsMinCoolSetpointLimit = value.IsNull ? null : value.GetInt16();
+                AbsMinCoolSetpointLimit = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0006:
-                AbsMaxCoolSetpointLimit = value.IsNull ? null : value.GetInt16();
+                AbsMaxCoolSetpointLimit = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0007:
-                PiCoolingDemand = value.IsNull ? null : value.GetByte();
+                PiCoolingDemand = value.IsNull ? null : value.GetByte() / 100m;
                 break;
             case 0x0008:
-                PiHeatingDemand = value.IsNull ? null : value.GetByte();
+                PiHeatingDemand = value.IsNull ? null : value.GetByte() / 100m;
                 break;
             case 0x0009:
                 HvacSystemTypeConfiguration = value.IsNull ? null : (Definition.HvacSystemTypeBitmap)value.GetUInt32();
                 break;
             case 0x0010:
-                LocalTemperatureCalibration = value.IsNull ? null : value.GetSByte();
+                LocalTemperatureCalibration = value.IsNull ? null : value.GetSByte() / 10m;
                 break;
             case 0x0011:
-                OccupiedCoolingSetpoint = value.IsNull ? null : value.GetInt16();
+                OccupiedCoolingSetpoint = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0012:
-                OccupiedHeatingSetpoint = value.IsNull ? null : value.GetInt16();
+                OccupiedHeatingSetpoint = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0013:
-                UnoccupiedCoolingSetpoint = value.IsNull ? null : value.GetInt16();
+                UnoccupiedCoolingSetpoint = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0014:
-                UnoccupiedHeatingSetpoint = value.IsNull ? null : value.GetInt16();
+                UnoccupiedHeatingSetpoint = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0015:
-                MinHeatSetpointLimit = value.IsNull ? null : value.GetInt16();
+                MinHeatSetpointLimit = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0016:
-                MaxHeatSetpointLimit = value.IsNull ? null : value.GetInt16();
+                MaxHeatSetpointLimit = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0017:
-                MinCoolSetpointLimit = value.IsNull ? null : value.GetInt16();
+                MinCoolSetpointLimit = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0018:
-                MaxCoolSetpointLimit = value.IsNull ? null : value.GetInt16();
+                MaxCoolSetpointLimit = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0019:
-                MinSetpointDeadBand = value.IsNull ? null : value.GetSByte();
+                MinSetpointDeadBand = value.IsNull ? null : value.GetSByte() / 10m;
                 break;
             case 0x001A:
                 RemoteSensing = value.IsNull ? null : (Definition.RemoteSensingBitmap)value.GetUInt32();
@@ -368,31 +395,31 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
                 SetpointChangeSource = value.IsNull ? null : (Definition.SetpointChangeSourceEnum)value.GetInt32();
                 break;
             case 0x0031:
-                SetpointChangeAmount = value.IsNull ? null : value.GetInt16();
+                SetpointChangeAmount = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0032:
                 SetpointChangeSourceTimestamp = value.IsNull ? null : value.GetEpochSeconds();
                 break;
             case 0x0034:
-                OccupiedSetback = value.IsNull ? null : value.GetByte();
+                OccupiedSetback = value.IsNull ? null : value.GetByte() / 10m;
                 break;
             case 0x0035:
-                OccupiedSetbackMin = value.IsNull ? null : value.GetByte();
+                OccupiedSetbackMin = value.IsNull ? null : value.GetByte() / 10m;
                 break;
             case 0x0036:
-                OccupiedSetbackMax = value.IsNull ? null : value.GetByte();
+                OccupiedSetbackMax = value.IsNull ? null : value.GetByte() / 10m;
                 break;
             case 0x0037:
-                UnoccupiedSetback = value.IsNull ? null : value.GetByte();
+                UnoccupiedSetback = value.IsNull ? null : value.GetByte() / 10m;
                 break;
             case 0x0038:
-                UnoccupiedSetbackMin = value.IsNull ? null : value.GetByte();
+                UnoccupiedSetbackMin = value.IsNull ? null : value.GetByte() / 10m;
                 break;
             case 0x0039:
-                UnoccupiedSetbackMax = value.IsNull ? null : value.GetByte();
+                UnoccupiedSetbackMax = value.IsNull ? null : value.GetByte() / 10m;
                 break;
             case 0x003A:
-                EmergencyHeatDelta = value.IsNull ? null : value.GetByte();
+                EmergencyHeatDelta = value.IsNull ? null : value.GetByte() / 10m;
                 break;
             case 0x0040:
                 AcType = value.IsNull ? null : (Definition.AcTypeEnum)value.GetInt32();
@@ -413,7 +440,7 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
                 AcLouverPosition = value.IsNull ? null : (Definition.AcLouverPositionEnum)value.GetInt32();
                 break;
             case 0x0046:
-                AcCoilTemperature = value.IsNull ? null : value.GetInt16();
+                AcCoilTemperature = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0047:
                 AcCapacityFormat = value.IsNull ? null : (Definition.AcCapacityFormatEnum)value.GetInt32();
@@ -533,8 +560,8 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
 
     /// <summary>Invokes the SetpointRaiseLower command (0x0000).</summary>
     [Operation(Title = "Setpoint raise lower")]
-    public Task SetpointRaiseLowerAsync(Definition.SetpointRaiseLowerModeEnum mode, int amount, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetpointRaiseLower, Definition.CommandNames.SetpointRaiseLower, new Definition.SetpointRaiseLowerRequest { Mode = mode, Amount = ToInt8(amount, nameof(amount)) }, cancellationToken);
+    public Task SetpointRaiseLowerAsync(Definition.SetpointRaiseLowerModeEnum mode, [OperationParameter(Unit = StateUnit.DegreeCelsius)] decimal amount, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetpointRaiseLower, Definition.CommandNames.SetpointRaiseLower, new Definition.SetpointRaiseLowerRequest { Mode = mode, Amount = (sbyte)MatterUnits.ToWire(amount, 10m, sbyte.MinValue, sbyte.MaxValue, nameof(amount)) }, cancellationToken);
 
     /// <summary>Invokes the SetActiveScheduleRequest command (0x0005).</summary>
     public Task SetActiveScheduleRequestAsync(Definition.SetActiveScheduleRequest request, CancellationToken cancellationToken = default)
@@ -562,44 +589,64 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
         => WriteAttributeAsync(0x0009, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the LocalTemperatureCalibration attribute (0x0010); the new value arrives as an attribute update.</summary>
-    public Task SetLocalTemperatureCalibrationAsync(sbyte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0010, value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.1.</exception>
+    public Task SetLocalTemperatureCalibrationAsync(decimal value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0010, MatterUnits.ToWire(value, 10m, sbyte.MinValue, sbyte.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the OccupiedCoolingSetpoint attribute (0x0011); the new value arrives as an attribute update.</summary>
-    public Task SetOccupiedCoolingSetpointAsync(short value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0011, value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.01.</exception>
+    public Task SetOccupiedCoolingSetpointAsync(decimal value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0011, MatterUnits.ToWire(value, 100m, short.MinValue, short.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the OccupiedHeatingSetpoint attribute (0x0012); the new value arrives as an attribute update.</summary>
-    public Task SetOccupiedHeatingSetpointAsync(short value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0012, value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.01.</exception>
+    public Task SetOccupiedHeatingSetpointAsync(decimal value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0012, MatterUnits.ToWire(value, 100m, short.MinValue, short.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the UnoccupiedCoolingSetpoint attribute (0x0013); the new value arrives as an attribute update.</summary>
-    public Task SetUnoccupiedCoolingSetpointAsync(short value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0013, value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.01.</exception>
+    public Task SetUnoccupiedCoolingSetpointAsync(decimal value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0013, MatterUnits.ToWire(value, 100m, short.MinValue, short.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the UnoccupiedHeatingSetpoint attribute (0x0014); the new value arrives as an attribute update.</summary>
-    public Task SetUnoccupiedHeatingSetpointAsync(short value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0014, value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.01.</exception>
+    public Task SetUnoccupiedHeatingSetpointAsync(decimal value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0014, MatterUnits.ToWire(value, 100m, short.MinValue, short.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the MinHeatSetpointLimit attribute (0x0015); the new value arrives as an attribute update.</summary>
-    public Task SetMinHeatSetpointLimitAsync(short value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0015, value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.01.</exception>
+    public Task SetMinHeatSetpointLimitAsync(decimal value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0015, MatterUnits.ToWire(value, 100m, short.MinValue, short.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the MaxHeatSetpointLimit attribute (0x0016); the new value arrives as an attribute update.</summary>
-    public Task SetMaxHeatSetpointLimitAsync(short value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0016, value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.01.</exception>
+    public Task SetMaxHeatSetpointLimitAsync(decimal value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0016, MatterUnits.ToWire(value, 100m, short.MinValue, short.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the MinCoolSetpointLimit attribute (0x0017); the new value arrives as an attribute update.</summary>
-    public Task SetMinCoolSetpointLimitAsync(short value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0017, value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.01.</exception>
+    public Task SetMinCoolSetpointLimitAsync(decimal value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0017, MatterUnits.ToWire(value, 100m, short.MinValue, short.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the MaxCoolSetpointLimit attribute (0x0018); the new value arrives as an attribute update.</summary>
-    public Task SetMaxCoolSetpointLimitAsync(short value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0018, value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.01.</exception>
+    public Task SetMaxCoolSetpointLimitAsync(decimal value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0018, MatterUnits.ToWire(value, 100m, short.MinValue, short.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the MinSetpointDeadBand attribute (0x0019); the new value arrives as an attribute update.</summary>
-    public Task SetMinSetpointDeadBandAsync(sbyte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0019, value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.1.</exception>
+    public Task SetMinSetpointDeadBandAsync(decimal value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0019, MatterUnits.ToWire(value, 10m, sbyte.MinValue, sbyte.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the RemoteSensing attribute (0x001A); the new value arrives as an attribute update.</summary>
     public Task SetRemoteSensingAsync(Definition.RemoteSensingBitmap value, CancellationToken cancellationToken = default)
@@ -626,16 +673,22 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
         => WriteAttributeAsync(0x0025, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the OccupiedSetback attribute (0x0034); the new value arrives as an attribute update.</summary>
-    public Task SetOccupiedSetbackAsync(byte? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0034, (ulong?)value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.1.</exception>
+    public Task SetOccupiedSetbackAsync(decimal? value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0034, (ulong?)MatterUnits.ToWire(value, 10m, byte.MinValue, byte.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the UnoccupiedSetback attribute (0x0037); the new value arrives as an attribute update.</summary>
-    public Task SetUnoccupiedSetbackAsync(byte? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0037, (ulong?)value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.1.</exception>
+    public Task SetUnoccupiedSetbackAsync(decimal? value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0037, (ulong?)MatterUnits.ToWire(value, 10m, byte.MinValue, byte.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the EmergencyHeatDelta attribute (0x003A); the new value arrives as an attribute update.</summary>
-    public Task SetEmergencyHeatDeltaAsync(byte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x003A, (ulong?)value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.1.</exception>
+    public Task SetEmergencyHeatDeltaAsync(decimal value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x003A, (ulong?)MatterUnits.ToWire(value, 10m, byte.MinValue, byte.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the AcType attribute (0x0040); the new value arrives as an attribute update.</summary>
     public Task SetAcTypeAsync(Definition.AcTypeEnum value, CancellationToken cancellationToken = default)

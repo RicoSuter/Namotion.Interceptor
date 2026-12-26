@@ -17,19 +17,6 @@ internal static class MatterConversions
     private const double WhitePointX = 0.3127;
     private const double WhitePointY = 0.3290;
 
-    /// <summary>Converts a MeasuredValue of the Temperature Measurement cluster, in 0.01 °C, to °C.</summary>
-    public static decimal ToTemperature(short measuredValue) => measuredValue / 100m;
-
-    /// <summary>Converts a MeasuredValue of the Relative Humidity Measurement cluster, in 0.01 %, to a fraction from 0 to 1.</summary>
-    public static decimal ToHumidity(ushort measuredValue) => measuredValue / 10000m;
-
-    /// <summary>
-    /// Converts a MeasuredValue of the Illuminance Measurement cluster, 10,000 × log10(lux) + 1, to lux, rounded to
-    /// 0.01 lux; 0 means too low to measure and gives 0.
-    /// </summary>
-    public static decimal ToIlluminance(ushort measuredValue)
-        => measuredValue == 0 ? 0m : Math.Round((decimal)Math.Pow(10, (measuredValue - 1) / 10000.0), 2);
-
     /// <summary>Converts an Occupancy of the Occupancy Sensing cluster to whether presence is detected.</summary>
     public static bool ToIsPresent(OccupancySensing.OccupancyBitmap occupancy) => (occupancy & OccupancySensing.OccupancyBitmap.Occupied) != 0;
 

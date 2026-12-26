@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.RelativeHumidityMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The RelativeHumidityMeasurement cluster (0x0405) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The RelativeHumidityMeasurement cluster (0x0405) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class RelativeHumidityMeasurementCluster : MatterCluster
 {
@@ -26,16 +26,20 @@ public partial class RelativeHumidityMeasurementCluster : MatterCluster
     public override string Title => "Relative humidity measurement";
 
     /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
-    public partial ushort? MeasuredValue { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? MeasuredValue { get; internal set; }
 
     /// <summary>MinMeasuredValue (0x0001), or null when not reported.</summary>
-    public partial ushort? MinMeasuredValue { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? MinMeasuredValue { get; internal set; }
 
     /// <summary>MaxMeasuredValue (0x0002), or null when not reported.</summary>
-    public partial ushort? MaxMeasuredValue { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? MaxMeasuredValue { get; internal set; }
 
     /// <summary>Tolerance (0x0003), or null when not reported.</summary>
-    public partial ushort? Tolerance { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? Tolerance { get; internal set; }
 
     /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() =>
@@ -52,16 +56,16 @@ public partial class RelativeHumidityMeasurementCluster : MatterCluster
         switch (attributeId)
         {
             case 0x0000:
-                MeasuredValue = value.IsNull ? null : value.GetUInt16();
+                MeasuredValue = value.IsNull ? null : value.GetUInt16() / 10000m;
                 break;
             case 0x0001:
-                MinMeasuredValue = value.IsNull ? null : value.GetUInt16();
+                MinMeasuredValue = value.IsNull ? null : value.GetUInt16() / 10000m;
                 break;
             case 0x0002:
-                MaxMeasuredValue = value.IsNull ? null : value.GetUInt16();
+                MaxMeasuredValue = value.IsNull ? null : value.GetUInt16() / 10000m;
                 break;
             case 0x0003:
-                Tolerance = value.IsNull ? null : value.GetUInt16();
+                Tolerance = value.IsNull ? null : value.GetUInt16() / 10000m;
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);

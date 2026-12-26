@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.PowerSource;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The PowerSource cluster (0x002F) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The PowerSource cluster (0x002F) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSourceWiredFaultChangeEvent>, IObservable<PowerSourceBatFaultChangeEvent>, IObservable<PowerSourceBatChargeFaultChangeEvent>
 {
@@ -36,22 +36,27 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
     public partial string? Description { get; internal set; }
 
     /// <summary>WiredAssessedInputVoltage (0x0003), or null when not reported.</summary>
-    public partial uint? WiredAssessedInputVoltage { get; internal set; }
+    [State(Unit = StateUnit.Volt)]
+    public partial decimal? WiredAssessedInputVoltage { get; internal set; }
 
     /// <summary>WiredAssessedInputFrequency (0x0004), or null when not reported.</summary>
+    [State(Unit = StateUnit.Hertz)]
     public partial ushort? WiredAssessedInputFrequency { get; internal set; }
 
     /// <summary>WiredCurrentType (0x0005), or null when not reported.</summary>
     public partial Definition.WiredCurrentTypeEnum? WiredCurrentType { get; internal set; }
 
     /// <summary>WiredAssessedCurrent (0x0006), or null when not reported.</summary>
-    public partial uint? WiredAssessedCurrent { get; internal set; }
+    [State(Unit = StateUnit.Ampere)]
+    public partial decimal? WiredAssessedCurrent { get; internal set; }
 
     /// <summary>WiredNominalVoltage (0x0007), or null when not reported.</summary>
-    public partial uint? WiredNominalVoltage { get; internal set; }
+    [State(Unit = StateUnit.Volt)]
+    public partial decimal? WiredNominalVoltage { get; internal set; }
 
     /// <summary>WiredMaximumCurrent (0x0008), or null when not reported.</summary>
-    public partial uint? WiredMaximumCurrent { get; internal set; }
+    [State(Unit = StateUnit.Ampere)]
+    public partial decimal? WiredMaximumCurrent { get; internal set; }
 
     /// <summary>WiredPresent (0x0009), or null when not reported.</summary>
     public partial bool? WiredPresent { get; internal set; }
@@ -60,10 +65,12 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
     public partial IReadOnlyList<Definition.WiredFaultEnum>? ActiveWiredFaults { get; internal set; }
 
     /// <summary>BatVoltage (0x000B), or null when not reported.</summary>
-    public partial uint? BatVoltage { get; internal set; }
+    [State(Unit = StateUnit.Volt)]
+    public partial decimal? BatVoltage { get; internal set; }
 
     /// <summary>BatPercentRemaining (0x000C), or null when not reported.</summary>
-    public partial byte? BatPercentRemaining { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? BatPercentRemaining { get; internal set; }
 
     /// <summary>BatTimeRemaining (0x000D), or null when not reported.</summary>
     public partial TimeSpan? BatTimeRemaining { get; internal set; }
@@ -99,7 +106,8 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
     public partial Definition.BatApprovedChemistryEnum? BatApprovedChemistry { get; internal set; }
 
     /// <summary>BatCapacity (0x0018), or null when not reported.</summary>
-    public partial uint? BatCapacity { get; internal set; }
+    [State(Unit = StateUnit.AmpereHour)]
+    public partial decimal? BatCapacity { get; internal set; }
 
     /// <summary>BatQuantity (0x0019), or null when not reported.</summary>
     public partial byte? BatQuantity { get; internal set; }
@@ -114,7 +122,8 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
     public partial bool? BatFunctionalWhileCharging { get; internal set; }
 
     /// <summary>BatChargingCurrent (0x001D), or null when not reported.</summary>
-    public partial uint? BatChargingCurrent { get; internal set; }
+    [State(Unit = StateUnit.Ampere)]
+    public partial decimal? BatChargingCurrent { get; internal set; }
 
     /// <summary>ActiveBatChargeFaults (0x001E), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.BatChargeFaultEnum>? ActiveBatChargeFaults { get; internal set; }
@@ -174,7 +183,7 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
                 Description = value.IsNull ? null : value.GetString();
                 break;
             case 0x0003:
-                WiredAssessedInputVoltage = value.IsNull ? null : value.GetUInt32();
+                WiredAssessedInputVoltage = value.IsNull ? null : value.GetUInt32() / 1000m;
                 break;
             case 0x0004:
                 WiredAssessedInputFrequency = value.IsNull ? null : value.GetUInt16();
@@ -183,13 +192,13 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
                 WiredCurrentType = value.IsNull ? null : (Definition.WiredCurrentTypeEnum)value.GetInt32();
                 break;
             case 0x0006:
-                WiredAssessedCurrent = value.IsNull ? null : value.GetUInt32();
+                WiredAssessedCurrent = value.IsNull ? null : value.GetUInt32() / 1000m;
                 break;
             case 0x0007:
-                WiredNominalVoltage = value.IsNull ? null : value.GetUInt32();
+                WiredNominalVoltage = value.IsNull ? null : value.GetUInt32() / 1000m;
                 break;
             case 0x0008:
-                WiredMaximumCurrent = value.IsNull ? null : value.GetUInt32();
+                WiredMaximumCurrent = value.IsNull ? null : value.GetUInt32() / 1000m;
                 break;
             case 0x0009:
                 WiredPresent = value.IsNull ? null : value.GetBoolean();
@@ -198,10 +207,10 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
                 ActiveWiredFaults = value.IsNull ? null : value.GetList(static item => (Definition.WiredFaultEnum)item.GetInt32());
                 break;
             case 0x000B:
-                BatVoltage = value.IsNull ? null : value.GetUInt32();
+                BatVoltage = value.IsNull ? null : value.GetUInt32() / 1000m;
                 break;
             case 0x000C:
-                BatPercentRemaining = value.IsNull ? null : value.GetByte();
+                BatPercentRemaining = value.IsNull ? null : value.GetByte() / 200m;
                 break;
             case 0x000D:
                 BatTimeRemaining = value.IsNull ? null : value.GetElapsedSeconds();
@@ -237,7 +246,7 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
                 BatApprovedChemistry = value.IsNull ? null : (Definition.BatApprovedChemistryEnum)value.GetInt32();
                 break;
             case 0x0018:
-                BatCapacity = value.IsNull ? null : value.GetUInt32();
+                BatCapacity = value.IsNull ? null : value.GetUInt32() / 1000m;
                 break;
             case 0x0019:
                 BatQuantity = value.IsNull ? null : value.GetByte();
@@ -252,7 +261,7 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
                 BatFunctionalWhileCharging = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x001D:
-                BatChargingCurrent = value.IsNull ? null : value.GetUInt32();
+                BatChargingCurrent = value.IsNull ? null : value.GetUInt32() / 1000m;
                 break;
             case 0x001E:
                 ActiveBatChargeFaults = value.IsNull ? null : value.GetList(static item => (Definition.BatChargeFaultEnum)item.GetInt32());

@@ -1,0 +1,102 @@
+{
+  // The HomeBlaze unit (a StateUnit member) of each semantic Matter type, and the HomeBlaze value of one wire step
+  // (factor). An attribute or command field of the type gets the unit: a factor of 1 keeps the integer type, any other
+  // factor makes it a decimal in the HomeBlaze unit. An integer factor other than 1 and a conversion apply to attributes
+  // that are not writable only. HomeBlaze percent is a fraction from 0 to 1.
+  "semanticUnits": {
+    "temperature": { "unit": "DegreeCelsius", "factor": 0.01 },
+    "percent": { "unit": "Percent", "factor": 0.01 },
+    "percent100ths": { "unit": "Percent", "factor": 0.0001 },
+    "amperage-mA": { "unit": "Ampere", "factor": 0.001 },
+    "voltage-mV": { "unit": "Volt", "factor": 0.001 },
+    "power-mW": { "unit": "Watt", "factor": 0.001 },
+    "power-mVA": { "unit": "VoltAmpere", "factor": 0.001 },
+    "power-mVAR": { "unit": "VoltAmpereReactive", "factor": 0.001 },
+    "energy-mWh": { "unit": "WattHour", "factor": 0.001 }
+  },
+
+  // Attributes (Cluster.Attribute) and command fields (Cluster.Command.Field) whose unit only the specification text
+  // defines, as the semantic units do. "conversion": "LogLux" reads a uint16 illuminance in 10,000 x log10(lux) + 1 as
+  // lux.
+  "scales": {
+    // Thermostat's SignedTemperature and UnsignedTemperature (0.1 °C) and TemperatureDifference (0.01 °C), which the
+    // data model resolves to their integer types.
+    "Thermostat.LocalTemperatureCalibration": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.MinSetpointDeadBand": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.OccupiedSetback": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.OccupiedSetbackMin": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.OccupiedSetbackMax": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.UnoccupiedSetback": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.UnoccupiedSetbackMin": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.UnoccupiedSetbackMax": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.EmergencyHeatDelta": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.SetpointChangeAmount": { "unit": "DegreeCelsius", "factor": 0.01 },
+    // Steps of 0.1 °C.
+    "Thermostat.SetpointRaiseLower.Amount": { "unit": "DegreeCelsius", "factor": 0.1 },
+    // Percent from 0 to 100.
+    "Thermostat.PiCoolingDemand": { "unit": "Percent", "factor": 0.01 },
+    "Thermostat.PiHeatingDemand": { "unit": "Percent", "factor": 0.01 },
+
+    // In the unit of MeasuredValue, 0.01 °C.
+    "TemperatureMeasurement.Tolerance": { "unit": "DegreeCelsius", "factor": 0.01 },
+
+    // 100 x relative humidity in %.
+    "RelativeHumidityMeasurement.MeasuredValue": { "unit": "Percent", "factor": 0.0001 },
+    "RelativeHumidityMeasurement.MinMeasuredValue": { "unit": "Percent", "factor": 0.0001 },
+    "RelativeHumidityMeasurement.MaxMeasuredValue": { "unit": "Percent", "factor": 0.0001 },
+    "RelativeHumidityMeasurement.Tolerance": { "unit": "Percent", "factor": 0.0001 },
+
+    // 10,000 x log10(lux) + 1. Tolerance stays in these logarithmic units, which no factor converts.
+    "IlluminanceMeasurement.MeasuredValue": { "unit": "Lux", "conversion": "LogLux" },
+    "IlluminanceMeasurement.MinMeasuredValue": { "unit": "Lux", "conversion": "LogLux" },
+    "IlluminanceMeasurement.MaxMeasuredValue": { "unit": "Lux", "conversion": "LogLux" },
+
+    // 10 x pressure in kPa, which is hPa. ScaledValue and its siblings have a scale the device reports.
+    "PressureMeasurement.MeasuredValue": { "unit": "Hectopascal" },
+    "PressureMeasurement.MinMeasuredValue": { "unit": "Hectopascal" },
+    "PressureMeasurement.MaxMeasuredValue": { "unit": "Hectopascal" },
+    "PressureMeasurement.Tolerance": { "unit": "Hectopascal" },
+
+    // 10 x flow in m³/h, so one step is 100 l/h.
+    "FlowMeasurement.MeasuredValue": { "unit": "LiterPerHour", "factor": 100 },
+    "FlowMeasurement.MinMeasuredValue": { "unit": "LiterPerHour", "factor": 100 },
+    "FlowMeasurement.MaxMeasuredValue": { "unit": "LiterPerHour", "factor": 100 },
+    "FlowMeasurement.Tolerance": { "unit": "LiterPerHour", "factor": 100 },
+
+    // Half percent units from 0 to 200.
+    "PowerSource.BatPercentRemaining": { "unit": "Percent", "factor": 0.005 },
+    // mV, mA, mAh and Hz.
+    "PowerSource.BatVoltage": { "unit": "Volt", "factor": 0.001 },
+    "PowerSource.WiredAssessedInputVoltage": { "unit": "Volt", "factor": 0.001 },
+    "PowerSource.WiredNominalVoltage": { "unit": "Volt", "factor": 0.001 },
+    "PowerSource.WiredAssessedCurrent": { "unit": "Ampere", "factor": 0.001 },
+    "PowerSource.WiredMaximumCurrent": { "unit": "Ampere", "factor": 0.001 },
+    "PowerSource.BatChargingCurrent": { "unit": "Ampere", "factor": 0.001 },
+    "PowerSource.BatCapacity": { "unit": "AmpereHour", "factor": 0.001 },
+    "PowerSource.WiredAssessedInputFrequency": { "unit": "Hertz" },
+
+    // mHz.
+    "ElectricalPowerMeasurement.Frequency": { "unit": "Hertz", "factor": 0.001 },
+    // A ratio in 1/100ths of a percent, which has no unit in HomeBlaze ("Default" gives a plain [State]).
+    "ElectricalPowerMeasurement.PowerFactor": { "unit": "Default", "factor": 0.0001 },
+
+    // Steps of 0.1 kPa, 0.1 m³/h, 0.01 °C and 0.005 %, and W, hours and kWh.
+    "PumpConfigurationAndControl.MaxPressure": { "unit": "Hectopascal" },
+    "PumpConfigurationAndControl.MinConstPressure": { "unit": "Hectopascal" },
+    "PumpConfigurationAndControl.MaxConstPressure": { "unit": "Hectopascal" },
+    "PumpConfigurationAndControl.MinCompPressure": { "unit": "Hectopascal" },
+    "PumpConfigurationAndControl.MaxCompPressure": { "unit": "Hectopascal" },
+    "PumpConfigurationAndControl.MaxFlow": { "unit": "LiterPerHour", "factor": 100 },
+    "PumpConfigurationAndControl.MinConstFlow": { "unit": "LiterPerHour", "factor": 100 },
+    "PumpConfigurationAndControl.MaxConstFlow": { "unit": "LiterPerHour", "factor": 100 },
+    "PumpConfigurationAndControl.MinConstTemp": { "unit": "DegreeCelsius", "factor": 0.01 },
+    "PumpConfigurationAndControl.MaxConstTemp": { "unit": "DegreeCelsius", "factor": 0.01 },
+    "PumpConfigurationAndControl.Capacity": { "unit": "Percent", "factor": 0.00005 },
+    "PumpConfigurationAndControl.Power": { "unit": "Watt" },
+    "PumpConfigurationAndControl.LifetimeRunningHours": { "unit": "Hour" },
+    "PumpConfigurationAndControl.LifetimeEnergyConsumed": { "unit": "KilowattHour" },
+
+    // W.
+    "MicrowaveOvenControl.WattRating": { "unit": "Watt" }
+  }
+}

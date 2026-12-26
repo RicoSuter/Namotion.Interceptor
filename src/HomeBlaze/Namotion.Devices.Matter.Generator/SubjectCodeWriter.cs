@@ -1,4 +1,6 @@
 using System.Text;
+using HomeBlaze.Abstractions.Attributes;
+using Namotion.Devices.Matter.Generator.States;
 using Namotion.Matter.Generator;
 using Namotion.Matter.Generator.Model;
 using Namotion.Matter.Generator.Model.Types;
@@ -35,16 +37,17 @@ public static class SubjectCodeWriter
     ];
 
     /// <summary>Generates every file, keyed by file name, with "\n" line endings.</summary>
-    /// <exception cref="InvalidDataException">An operation list names a cluster or command that does not exist.</exception>
-    public static IReadOnlyDictionary<string, string> Generate(DataModelDefinition model, OperationLists operations)
+    /// <exception cref="InvalidDataException">An operation or state list names something that does not exist or contradicts the data model.</exception>
+    public static IReadOnlyDictionary<string, string> Generate(DataModelDefinition model, OperationLists operations, StateLists states)
     {
         var clusters = model.Clusters.Where(cluster => cluster.Id is not null).ToArray();
         Validate(clusters, operations);
+        var rules = new StateRules(clusters, states);
 
         var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var cluster in clusters)
         {
-            files[$"{GetClassName(cluster)}.g.cs"] = WriteCluster(model.Version, cluster, operations);
+            files[$"{GetClassName(cluster)}.g.cs"] = WriteCluster(model.Version, cluster, operations, rules);
         }
 
         files["MatterClusterFactory.g.cs"] = WriteFactory(model.Version, clusters);
@@ -56,7 +59,7 @@ public static class SubjectCodeWriter
 
     /// <summary>Gets whether a command gets an <c>[Operation]</c>: it takes only fields the operation dialog can enter and answers with a status.</summary>
     public static bool IsOperation(ClusterDefinition cluster, CommandDefinition command, OperationLists operations)
-        => !operations.Denied.Contains(cluster.Name) && !operations.Denied.Contains($"{cluster.Name}.{command.Name}") && command.ResponseName is null && HasFieldByFieldForm(command);
+        => !operations.Denied.Contains(cluster.Name) && !operations.Denied.Contains($"{cluster.Name}.{command.Name}") && command.ResponseName is null && SubjectTypes.HasFieldByFieldForm(command);
 
     /// <summary>
     /// Gets the title of a generated cluster or operation: the words of the specification name with all but the first
@@ -106,13 +109,14 @@ public static class SubjectCodeWriter
     }
 
     /// <summary>Writes the file of one cluster subject.</summary>
-    public static string WriteCluster(string version, ClusterDefinition cluster, OperationLists operations)
+    public static string WriteCluster(string version, ClusterDefinition cluster, OperationLists operations, StateRules rules)
     {
         var className = GetClassName(cluster);
         var events = cluster.Events.Where(matterEvent => matterEvent.Payload is not null || matterEvent.Fields.Count == 0).ToArray();
         var writer = StartFile(version, events.Length > 0, cluster.Name);
 
-        writer.Line($"/// <summary>The {cluster.Name} cluster ({CodeWriter.Hex(cluster.Id!.Value)}) of an endpoint, with its attributes in specification units.</summary>");
+        var unitNote = cluster.Attributes.Any(attribute => rules.GetConversion(cluster, attribute) is not null) ? " unless their <c>[State]</c> names a HomeBlaze unit" : "";
+        writer.Line($"/// <summary>The {cluster.Name} cluster ({CodeWriter.Hex(cluster.Id!.Value)}) of an endpoint, with its attributes in specification units{unitNote}.</summary>");
         writer.Line("[InterceptorSubject]");
         var interfaces = string.Concat(events.Select(matterEvent => $", IObservable<{GetEventClassName(cluster, matterEvent)}>"));
         writer.Line($"public partial class {className} : MatterCluster{interfaces}");
@@ -129,25 +133,19 @@ public static class SubjectCodeWriter
         writer.Line($"public override string Title => {CodeWriter.Literal(GetTitle(cluster.SpecificationName))};");
 
         var attributes = cluster.Attributes;
-        foreach (var attribute in attributes)
-        {
-            writer.Line();
-            writer.Line($"/// <summary>{attribute.SpecificationName} ({CodeWriter.Hex(attribute.Id)}), or null when not reported.</summary>");
-            writer.Line($"public partial {GetTypeName(attribute.Type, cluster)}? {attribute.Name} {{ get; internal set; }}");
-        }
-
+        WriteAttributeProperties(writer, cluster, rules);
         WriteAttributeIds(writer, attributes);
-        WriteApplyAttribute(writer, cluster);
+        WriteApplyAttribute(writer, cluster, rules);
         WriteEvents(writer, cluster, events);
 
         foreach (var command in cluster.Commands.Where(command => command.IsRequest))
         {
-            WriteCommand(writer, cluster, command, operations);
+            WriteCommand(writer, cluster, command, operations, rules);
         }
 
         foreach (var attribute in attributes.Where(attribute => attribute.IsWritable))
         {
-            WriteAttributeSetter(writer, cluster, attribute);
+            WriteAttributeSetter(writer, cluster, attribute, rules.GetConversion(cluster, attribute));
         }
 
         writer.Close();
@@ -159,6 +157,23 @@ public static class SubjectCodeWriter
         }
 
         return writer.ToString();
+    }
+
+    private static void WriteAttributeProperties(CodeWriter writer, ClusterDefinition cluster, StateRules rules)
+    {
+        foreach (var attribute in cluster.Attributes)
+        {
+            var state = rules.Classify(cluster, attribute);
+            writer.Line();
+            writer.Line($"/// <summary>{attribute.SpecificationName} ({CodeWriter.Hex(attribute.Id)}), or null when not reported.</summary>");
+            if (state is not null)
+            {
+                writer.Line(state.Unit.Unit == StateUnit.Default ? "[State]" : $"[State(Unit = StateUnit.{state.Unit.Unit})]");
+            }
+
+            var typeName = rules.GetConversion(cluster, attribute) is { IsDecimal: true } ? "decimal" : GetTypeName(attribute.Type, cluster);
+            writer.Line($"public partial {typeName}? {attribute.Name} {{ get; internal set; }}");
+        }
     }
 
     private static void WriteAttributeIds(CodeWriter writer, IReadOnlyList<AttributeDefinition> attributes)
@@ -181,7 +196,7 @@ public static class SubjectCodeWriter
         writer.Line("];");
     }
 
-    private static void WriteApplyAttribute(CodeWriter writer, ClusterDefinition cluster)
+    private static void WriteApplyAttribute(CodeWriter writer, ClusterDefinition cluster, StateRules rules)
     {
         writer.Line();
         writer.Line("/// <inheritdoc />");
@@ -192,7 +207,8 @@ public static class SubjectCodeWriter
         foreach (var attribute in cluster.Attributes)
         {
             writer.Line($"case {CodeWriter.Hex(attribute.Id)}:");
-            writer.Line($"    {attribute.Name} = value.IsNull ? null : {MatterTypes.GetReadExpression(attribute.Type, "value", "", owner => QualifyOwner(owner, cluster))};");
+            var read = MatterTypes.GetReadExpression(attribute.Type, "value", "", owner => QualifyOwner(owner, cluster));
+            writer.Line($"    {attribute.Name} = value.IsNull ? null : {rules.GetConversion(cluster, attribute)?.GetReadExpression(read) ?? read};");
             writer.Line("    break;");
         }
 
@@ -253,26 +269,28 @@ public static class SubjectCodeWriter
         writer.Close();
     }
 
-    private static void WriteCommand(CodeWriter writer, ClusterDefinition cluster, CommandDefinition command, OperationLists operations)
+    private static void WriteCommand(CodeWriter writer, ClusterDefinition cluster, CommandDefinition command, OperationLists operations, StateRules rules)
     {
-        if (HasFieldByFieldForm(command))
+        if (SubjectTypes.HasFieldByFieldForm(command))
         {
-            var fields = command.Fields.Where(IsSimple).ToArray();
+            var fields = command.Fields.Where(SubjectTypes.IsSimple).ToArray();
             var names = GetParameterNames(fields);
+            var units = fields.ToDictionary(field => field, field => rules.GetConversion(cluster, command, field));
             var optionalBitmaps = fields.Where(field => operations.OptionalBitmaps.Any(entry => Matches(entry, cluster, command, field))).ToHashSet();
             var absentWhenNull = fields
                 .Where(field => IsAbsentWhenNull(field) && !operations.NullSentAsNull.Any(entry => Matches(entry, cluster, command, field)))
                 .ToHashSet();
             var parameters = string.Concat(fields.Select(field =>
-                $"{SubjectTypes.GetParameterTypeName(field.Type, owner => QualifyOwner(owner, cluster))}{(field.IsNullable || field.IsOptional || optionalBitmaps.Contains(field) ? "?" : "")} {names[field]}, "));
-            var initializers = fields.Select(field => $"{field.Name} = {GetFieldInitializer(cluster, field, names[field], optionalBitmaps.Contains(field), absentWhenNull.Contains(field))}");
+                $"{GetParameterAttribute(units[field])}{GetParameterTypeName(cluster, field, units[field])}{(field.IsNullable || field.IsOptional || optionalBitmaps.Contains(field) ? "?" : "")} {names[field]}, "));
+            var initializers = fields.Select(field =>
+                $"{field.Name} = {GetFieldInitializer(cluster, field, names[field], optionalBitmaps.Contains(field), absentWhenNull.Contains(field), units[field])}");
             var payload = command.Payload is null ? "null" : $"new {GetTypeName(command.Payload, cluster)} {{ {string.Join(", ", initializers)} }}";
             var checks = fields.Select(field => GetWireCheck(field, names[field], optionalBitmaps.Contains(field))).OfType<string>().ToArray();
             string?[] annotations = [GetRemarks(fields, names, absentWhenNull) is { } remarks ? $"/// <remarks>{remarks}</remarks>" : null, GetOperationAttribute(cluster, command, operations)];
             WriteCommandMethod(writer, cluster, command, parameters, payload, annotations.OfType<string>().ToArray(), checks);
         }
 
-        if (command.Fields.Any(field => !IsSimple(field) || field is { IsOptional: true, IsNullable: true }))
+        if (command.Fields.Any(field => !SubjectTypes.IsSimple(field) || field is { IsOptional: true, IsNullable: true }))
         {
             WriteCommandMethod(writer, cluster, command, $"{GetTypeName(command.Payload!, cluster)} request, ", "request", annotations: [], checks: []);
         }
@@ -302,10 +320,22 @@ public static class SubjectCodeWriter
         return names;
     }
 
+    private static string GetParameterAttribute(UnitConversion? unit)
+        => unit is null || unit.Unit == StateUnit.Default ? "" : $"[OperationParameter(Unit = StateUnit.{unit.Unit})] ";
+
+    /// <summary>Gets the parameter type of a field: <see cref="decimal"/> in the HomeBlaze unit for a converted field.</summary>
+    private static string? GetParameterTypeName(ClusterDefinition cluster, FieldDefinition field, UnitConversion? unit)
+        => unit is { IsDecimal: true } ? "decimal" : SubjectTypes.GetParameterTypeName(field.Type, owner => QualifyOwner(owner, cluster));
+
     /// <summary>Gets the expression that sets a field of the payload from its parameter.</summary>
-    private static string GetFieldInitializer(ClusterDefinition cluster, FieldDefinition field, string parameter, bool isOptionalBitmap, bool isAbsentWhenNull)
+    private static string GetFieldInitializer(
+        ClusterDefinition cluster, FieldDefinition field, string parameter, bool isOptionalBitmap, bool isAbsentWhenNull, UnitConversion? unit)
     {
-        var conversion = SubjectTypes.GetParameterConversion(field.Type, parameter);
+        var wireType = GetTypeName(field.Type, cluster);
+        // ToWire returns a long, so only a narrower field type needs a cast.
+        var castType = field.IsNullable || field.IsOptional ? wireType + "?" : wireType;
+        var cast = field.Type.Primitive == PrimitiveType.Int64 ? "" : $"({castType})";
+        var conversion = unit is { IsDecimal: true } ? cast + GetToWire(unit, wireType, parameter) : SubjectTypes.GetParameterConversion(field.Type, parameter);
         if (isOptionalBitmap)
         {
             return conversion + " ?? 0";
@@ -435,11 +465,17 @@ public static class SubjectCodeWriter
         return response?.Payload is { } payload ? GetTypeName(payload, cluster) : null;
     }
 
-    private static void WriteAttributeSetter(CodeWriter writer, ClusterDefinition cluster, AttributeDefinition attribute)
+    private static void WriteAttributeSetter(CodeWriter writer, ClusterDefinition cluster, AttributeDefinition attribute, UnitConversion? unit)
     {
         var type = attribute.Type;
         writer.Line();
         writer.Line($"/// <summary>Writes the {attribute.SpecificationName} attribute ({CodeWriter.Hex(attribute.Id)}); the new value arrives as an attribute update.</summary>");
+        if (unit is { IsDecimal: true })
+        {
+            WriteConvertedAttributeSetter(writer, cluster, attribute, unit);
+            return;
+        }
+
         writer.Line($"public Task Set{attribute.Name}Async({GetTypeName(type, cluster)}{(attribute.IsNullable ? "?" : "")} value, CancellationToken cancellationToken = default)");
         var id = CodeWriter.Hex(attribute.Id);
         if (GetOverloadArgument(type, attribute.IsNullable) is { } argument)
@@ -474,6 +510,24 @@ public static class SubjectCodeWriter
 
         writer.Line("    }), cancellationToken);");
     }
+
+    /// <summary>Writes the setter of an attribute whose property is a decimal in a HomeBlaze unit; it takes the value in that unit.</summary>
+    private static void WriteConvertedAttributeSetter(CodeWriter writer, ClusterDefinition cluster, AttributeDefinition attribute, UnitConversion unit)
+    {
+        // The cast selects the unsigned overload, as in GetOverloadArgument.
+        var cast = UnsignedPrimitives.Contains(attribute.Type.Primitive) ? "(ulong?)" : "";
+        writer.Line("/// <exception cref=\"ArgumentOutOfRangeException\">The value is outside the range of the wire type.</exception>");
+        writer.Line($"/// <exception cref=\"ArgumentException\">The value is not a multiple of {unit.Step}.</exception>");
+        writer.Line($"public Task Set{attribute.Name}Async(decimal{(attribute.IsNullable ? "?" : "")} value, CancellationToken cancellationToken = default)");
+        writer.Line($"    => WriteAttributeAsync({CodeWriter.Hex(attribute.Id)}, {cast}{GetToWire(unit, GetTypeName(attribute.Type, cluster), "value")}, cancellationToken);");
+    }
+
+    /// <summary>
+    /// Gets the call that converts a value in the HomeBlaze unit to its wire value of the C# type <paramref name="wireType"/>,
+    /// throwing for a value outside the type's range or off its step.
+    /// </summary>
+    private static string GetToWire(UnitConversion unit, string wireType, string parameter)
+        => $"MatterUnits.ToWire({parameter}, {unit.Divisor}, {wireType}.MinValue, {wireType}.MaxValue, nameof({parameter}))";
 
     /// <summary>
     /// Gets the argument for a <c>WriteAttributeAsync</c> overload of the base class that takes the value itself, or
@@ -513,14 +567,6 @@ public static class SubjectCodeWriter
         writer.Close();
         return writer.ToString();
     }
-
-    /// <summary>Gets whether a command gets a method that takes its fields one by one: every mandatory field has a type the operation dialog can enter.</summary>
-    private static bool HasFieldByFieldForm(CommandDefinition command)
-        // An optional field of another type, such as the PIN code of a door lock command, is sent absent by that
-        // method; the method that takes the payload class sets it.
-        => command.Fields.All(field => field.IsOptional || IsSimple(field));
-
-    private static bool IsSimple(FieldDefinition field) => SubjectTypes.GetParameterTypeName(field.Type, static owner => owner) is not null;
 
     private static string GetEventClassName(ClusterDefinition cluster, EventDefinition matterEvent) => cluster.Name + matterEvent.Name + "Event";
 
@@ -568,7 +614,7 @@ public static class SubjectCodeWriter
 
         foreach (var (cluster, command, field) in matches)
         {
-            if (!IsAbsentWhenNull(field) || !IsSimple(field) || !HasFieldByFieldForm(command))
+            if (!IsAbsentWhenNull(field) || !SubjectTypes.IsSimple(field) || !SubjectTypes.HasFieldByFieldForm(command))
             {
                 throw new InvalidDataException(
                     $"The null-sent-as-null field '{entry}' matches {cluster.Name}.{command.Name}.{field.Name}, which is not an optional and nullable parameter whose null leaves the field out.");

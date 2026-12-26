@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.TemperatureAlarm;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The TemperatureAlarm cluster (0x0064) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The TemperatureAlarm cluster (0x0064) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class TemperatureAlarmCluster : MatterCluster, IObservable<TemperatureAlarmNotifyEvent>
 {
@@ -39,22 +39,28 @@ public partial class TemperatureAlarmCluster : MatterCluster, IObservable<Temper
     public partial Definition.AlarmBitmap? Supported { get; internal set; }
 
     /// <summary>CriticalOverTemperatureThreshold (0x0080), or null when not reported.</summary>
-    public partial short? CriticalOverTemperatureThreshold { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? CriticalOverTemperatureThreshold { get; internal set; }
 
     /// <summary>MajorOverTemperatureThreshold (0x0081), or null when not reported.</summary>
-    public partial short? MajorOverTemperatureThreshold { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MajorOverTemperatureThreshold { get; internal set; }
 
     /// <summary>MinorOverTemperatureThreshold (0x0082), or null when not reported.</summary>
-    public partial short? MinorOverTemperatureThreshold { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MinorOverTemperatureThreshold { get; internal set; }
 
     /// <summary>MinorUnderTemperatureThreshold (0x0083), or null when not reported.</summary>
-    public partial short? MinorUnderTemperatureThreshold { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MinorUnderTemperatureThreshold { get; internal set; }
 
     /// <summary>MajorUnderTemperatureThreshold (0x0084), or null when not reported.</summary>
-    public partial short? MajorUnderTemperatureThreshold { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MajorUnderTemperatureThreshold { get; internal set; }
 
     /// <summary>CriticalUnderTemperatureThreshold (0x0085), or null when not reported.</summary>
-    public partial short? CriticalUnderTemperatureThreshold { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? CriticalUnderTemperatureThreshold { get; internal set; }
 
     /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() =>
@@ -89,22 +95,22 @@ public partial class TemperatureAlarmCluster : MatterCluster, IObservable<Temper
                 Supported = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt32();
                 break;
             case 0x0080:
-                CriticalOverTemperatureThreshold = value.IsNull ? null : value.GetInt16();
+                CriticalOverTemperatureThreshold = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0081:
-                MajorOverTemperatureThreshold = value.IsNull ? null : value.GetInt16();
+                MajorOverTemperatureThreshold = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0082:
-                MinorOverTemperatureThreshold = value.IsNull ? null : value.GetInt16();
+                MinorOverTemperatureThreshold = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0083:
-                MinorUnderTemperatureThreshold = value.IsNull ? null : value.GetInt16();
+                MinorUnderTemperatureThreshold = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0084:
-                MajorUnderTemperatureThreshold = value.IsNull ? null : value.GetInt16();
+                MajorUnderTemperatureThreshold = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0085:
-                CriticalUnderTemperatureThreshold = value.IsNull ? null : value.GetInt16();
+                CriticalUnderTemperatureThreshold = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -137,8 +143,8 @@ public partial class TemperatureAlarmCluster : MatterCluster, IObservable<Temper
 
     /// <summary>Invokes the SetTemperatureAlarmThresholds command (0x0080).</summary>
     [Operation(Title = "Set temperature alarm thresholds", RequiresConfirmation = true)]
-    public Task SetTemperatureAlarmThresholdsAsync(int? criticalOverTemperatureThreshold, int? majorOverTemperatureThreshold, int? minorOverTemperatureThreshold, int? minorUnderTemperatureThreshold, int? majorUnderTemperatureThreshold, int? criticalUnderTemperatureThreshold, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetTemperatureAlarmThresholds, Definition.CommandNames.SetTemperatureAlarmThresholds, new Definition.SetTemperatureAlarmThresholdsRequest { CriticalOverTemperatureThreshold = ToInt16(criticalOverTemperatureThreshold, nameof(criticalOverTemperatureThreshold)), MajorOverTemperatureThreshold = ToInt16(majorOverTemperatureThreshold, nameof(majorOverTemperatureThreshold)), MinorOverTemperatureThreshold = ToInt16(minorOverTemperatureThreshold, nameof(minorOverTemperatureThreshold)), MinorUnderTemperatureThreshold = ToInt16(minorUnderTemperatureThreshold, nameof(minorUnderTemperatureThreshold)), MajorUnderTemperatureThreshold = ToInt16(majorUnderTemperatureThreshold, nameof(majorUnderTemperatureThreshold)), CriticalUnderTemperatureThreshold = ToInt16(criticalUnderTemperatureThreshold, nameof(criticalUnderTemperatureThreshold)) }, cancellationToken);
+    public Task SetTemperatureAlarmThresholdsAsync([OperationParameter(Unit = StateUnit.DegreeCelsius)] decimal? criticalOverTemperatureThreshold, [OperationParameter(Unit = StateUnit.DegreeCelsius)] decimal? majorOverTemperatureThreshold, [OperationParameter(Unit = StateUnit.DegreeCelsius)] decimal? minorOverTemperatureThreshold, [OperationParameter(Unit = StateUnit.DegreeCelsius)] decimal? minorUnderTemperatureThreshold, [OperationParameter(Unit = StateUnit.DegreeCelsius)] decimal? majorUnderTemperatureThreshold, [OperationParameter(Unit = StateUnit.DegreeCelsius)] decimal? criticalUnderTemperatureThreshold, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetTemperatureAlarmThresholds, Definition.CommandNames.SetTemperatureAlarmThresholds, new Definition.SetTemperatureAlarmThresholdsRequest { CriticalOverTemperatureThreshold = (short?)MatterUnits.ToWire(criticalOverTemperatureThreshold, 100m, short.MinValue, short.MaxValue, nameof(criticalOverTemperatureThreshold)), MajorOverTemperatureThreshold = (short?)MatterUnits.ToWire(majorOverTemperatureThreshold, 100m, short.MinValue, short.MaxValue, nameof(majorOverTemperatureThreshold)), MinorOverTemperatureThreshold = (short?)MatterUnits.ToWire(minorOverTemperatureThreshold, 100m, short.MinValue, short.MaxValue, nameof(minorOverTemperatureThreshold)), MinorUnderTemperatureThreshold = (short?)MatterUnits.ToWire(minorUnderTemperatureThreshold, 100m, short.MinValue, short.MaxValue, nameof(minorUnderTemperatureThreshold)), MajorUnderTemperatureThreshold = (short?)MatterUnits.ToWire(majorUnderTemperatureThreshold, 100m, short.MinValue, short.MaxValue, nameof(majorUnderTemperatureThreshold)), CriticalUnderTemperatureThreshold = (short?)MatterUnits.ToWire(criticalUnderTemperatureThreshold, 100m, short.MinValue, short.MaxValue, nameof(criticalUnderTemperatureThreshold)) }, cancellationToken);
 }
 
 /// <summary>The Notify event (0x0000) of the TemperatureAlarm cluster.</summary>

@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.TemperatureControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The TemperatureControl cluster (0x0056) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The TemperatureControl cluster (0x0056) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class TemperatureControlCluster : MatterCluster
 {
@@ -26,16 +26,20 @@ public partial class TemperatureControlCluster : MatterCluster
     public override string Title => "Temperature control";
 
     /// <summary>TemperatureSetpoint (0x0000), or null when not reported.</summary>
-    public partial short? TemperatureSetpoint { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? TemperatureSetpoint { get; internal set; }
 
     /// <summary>MinTemperature (0x0001), or null when not reported.</summary>
-    public partial short? MinTemperature { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MinTemperature { get; internal set; }
 
     /// <summary>MaxTemperature (0x0002), or null when not reported.</summary>
-    public partial short? MaxTemperature { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MaxTemperature { get; internal set; }
 
     /// <summary>Step (0x0003), or null when not reported.</summary>
-    public partial short? Step { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? Step { get; internal set; }
 
     /// <summary>SelectedTemperatureLevel (0x0004), or null when not reported.</summary>
     public partial byte? SelectedTemperatureLevel { get; internal set; }
@@ -60,16 +64,16 @@ public partial class TemperatureControlCluster : MatterCluster
         switch (attributeId)
         {
             case 0x0000:
-                TemperatureSetpoint = value.IsNull ? null : value.GetInt16();
+                TemperatureSetpoint = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0001:
-                MinTemperature = value.IsNull ? null : value.GetInt16();
+                MinTemperature = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0002:
-                MaxTemperature = value.IsNull ? null : value.GetInt16();
+                MaxTemperature = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0003:
-                Step = value.IsNull ? null : value.GetInt16();
+                Step = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0004:
                 SelectedTemperatureLevel = value.IsNull ? null : value.GetByte();
@@ -85,6 +89,6 @@ public partial class TemperatureControlCluster : MatterCluster
 
     /// <summary>Invokes the SetTemperature command (0x0000).</summary>
     [Operation(Title = "Set temperature")]
-    public Task SetTemperatureAsync(int? targetTemperature, int? targetTemperatureLevel, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetTemperature, Definition.CommandNames.SetTemperature, new Definition.SetTemperatureRequest { TargetTemperature = ToInt16(targetTemperature, nameof(targetTemperature)), TargetTemperatureLevel = ToUInt8(targetTemperatureLevel, nameof(targetTemperatureLevel)) }, cancellationToken);
+    public Task SetTemperatureAsync([OperationParameter(Unit = StateUnit.DegreeCelsius)] decimal? targetTemperature, int? targetTemperatureLevel, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetTemperature, Definition.CommandNames.SetTemperature, new Definition.SetTemperatureRequest { TargetTemperature = (short?)MatterUnits.ToWire(targetTemperature, 100m, short.MinValue, short.MaxValue, nameof(targetTemperature)), TargetTemperatureLevel = ToUInt8(targetTemperatureLevel, nameof(targetTemperatureLevel)) }, cancellationToken);
 }

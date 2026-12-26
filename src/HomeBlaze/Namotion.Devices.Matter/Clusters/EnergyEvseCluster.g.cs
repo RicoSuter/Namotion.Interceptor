@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.EnergyEvse;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The EnergyEvse cluster (0x0099) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The EnergyEvse cluster (0x0099) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEvConnectedEvent>, IObservable<EnergyEvseEvNotDetectedEvent>, IObservable<EnergyEvseEnergyTransferStartedEvent>, IObservable<EnergyEvseEnergyTransferStoppedEvent>, IObservable<EnergyEvseFaultEvent>, IObservable<EnergyEvseRfidEvent>
 {
@@ -42,19 +42,24 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
     public partial DateTimeOffset? DischargingEnabledUntil { get; internal set; }
 
     /// <summary>CircuitCapacity (0x0005), or null when not reported.</summary>
-    public partial long? CircuitCapacity { get; internal set; }
+    [State(Unit = StateUnit.Ampere)]
+    public partial decimal? CircuitCapacity { get; internal set; }
 
     /// <summary>MinimumChargeCurrent (0x0006), or null when not reported.</summary>
-    public partial long? MinimumChargeCurrent { get; internal set; }
+    [State(Unit = StateUnit.Ampere)]
+    public partial decimal? MinimumChargeCurrent { get; internal set; }
 
     /// <summary>MaximumChargeCurrent (0x0007), or null when not reported.</summary>
-    public partial long? MaximumChargeCurrent { get; internal set; }
+    [State(Unit = StateUnit.Ampere)]
+    public partial decimal? MaximumChargeCurrent { get; internal set; }
 
     /// <summary>MaximumDischargeCurrent (0x0008), or null when not reported.</summary>
-    public partial long? MaximumDischargeCurrent { get; internal set; }
+    [State(Unit = StateUnit.Ampere)]
+    public partial decimal? MaximumDischargeCurrent { get; internal set; }
 
     /// <summary>UserMaximumChargeCurrent (0x0009), or null when not reported.</summary>
-    public partial long? UserMaximumChargeCurrent { get; internal set; }
+    [State(Unit = StateUnit.Ampere)]
+    public partial decimal? UserMaximumChargeCurrent { get; internal set; }
 
     /// <summary>RandomizationDelayWindow (0x000A), or null when not reported.</summary>
     public partial TimeSpan? RandomizationDelayWindow { get; internal set; }
@@ -66,19 +71,23 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
     public partial DateTimeOffset? NextChargeTargetTime { get; internal set; }
 
     /// <summary>NextChargeRequiredEnergy (0x0025), or null when not reported.</summary>
-    public partial long? NextChargeRequiredEnergy { get; internal set; }
+    [State(Unit = StateUnit.WattHour)]
+    public partial decimal? NextChargeRequiredEnergy { get; internal set; }
 
     /// <summary>NextChargeTargetSoC (0x0026), or null when not reported.</summary>
-    public partial byte? NextChargeTargetSoC { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? NextChargeTargetSoC { get; internal set; }
 
     /// <summary>ApproximateEvEfficiency (0x0027), or null when not reported.</summary>
     public partial ushort? ApproximateEvEfficiency { get; internal set; }
 
     /// <summary>StateOfCharge (0x0030), or null when not reported.</summary>
-    public partial byte? StateOfCharge { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? StateOfCharge { get; internal set; }
 
     /// <summary>BatteryCapacity (0x0031), or null when not reported.</summary>
-    public partial long? BatteryCapacity { get; internal set; }
+    [State(Unit = StateUnit.WattHour)]
+    public partial decimal? BatteryCapacity { get; internal set; }
 
     /// <summary>VehicleId (0x0032), or null when not reported.</summary>
     public partial string? VehicleId { get; internal set; }
@@ -90,10 +99,12 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
     public partial TimeSpan? SessionDuration { get; internal set; }
 
     /// <summary>SessionEnergyCharged (0x0042), or null when not reported.</summary>
-    public partial long? SessionEnergyCharged { get; internal set; }
+    [State(Unit = StateUnit.WattHour)]
+    public partial decimal? SessionEnergyCharged { get; internal set; }
 
     /// <summary>SessionEnergyDischarged (0x0043), or null when not reported.</summary>
-    public partial long? SessionEnergyDischarged { get; internal set; }
+    [State(Unit = StateUnit.WattHour)]
+    public partial decimal? SessionEnergyDischarged { get; internal set; }
 
     /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() =>
@@ -144,19 +155,19 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
                 DischargingEnabledUntil = value.IsNull ? null : value.GetEpochSeconds();
                 break;
             case 0x0005:
-                CircuitCapacity = value.IsNull ? null : value.GetInt64();
+                CircuitCapacity = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x0006:
-                MinimumChargeCurrent = value.IsNull ? null : value.GetInt64();
+                MinimumChargeCurrent = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x0007:
-                MaximumChargeCurrent = value.IsNull ? null : value.GetInt64();
+                MaximumChargeCurrent = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x0008:
-                MaximumDischargeCurrent = value.IsNull ? null : value.GetInt64();
+                MaximumDischargeCurrent = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x0009:
-                UserMaximumChargeCurrent = value.IsNull ? null : value.GetInt64();
+                UserMaximumChargeCurrent = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x000A:
                 RandomizationDelayWindow = value.IsNull ? null : value.GetElapsedSeconds();
@@ -168,19 +179,19 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
                 NextChargeTargetTime = value.IsNull ? null : value.GetEpochSeconds();
                 break;
             case 0x0025:
-                NextChargeRequiredEnergy = value.IsNull ? null : value.GetInt64();
+                NextChargeRequiredEnergy = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x0026:
-                NextChargeTargetSoC = value.IsNull ? null : value.GetByte();
+                NextChargeTargetSoC = value.IsNull ? null : value.GetByte() / 100m;
                 break;
             case 0x0027:
                 ApproximateEvEfficiency = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0030:
-                StateOfCharge = value.IsNull ? null : value.GetByte();
+                StateOfCharge = value.IsNull ? null : value.GetByte() / 100m;
                 break;
             case 0x0031:
-                BatteryCapacity = value.IsNull ? null : value.GetInt64();
+                BatteryCapacity = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x0032:
                 VehicleId = value.IsNull ? null : value.GetString();
@@ -192,10 +203,10 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
                 SessionDuration = value.IsNull ? null : value.GetElapsedSeconds();
                 break;
             case 0x0042:
-                SessionEnergyCharged = value.IsNull ? null : value.GetInt64();
+                SessionEnergyCharged = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x0043:
-                SessionEnergyDischarged = value.IsNull ? null : value.GetInt64();
+                SessionEnergyDischarged = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -258,18 +269,18 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
 
     /// <summary>Invokes the EnableCharging command (0x0002).</summary>
     [Operation(Title = "Enable charging", RequiresConfirmation = true)]
-    public Task EnableChargingAsync(DateTimeOffset? chargingEnabledUntil, long minimumChargeCurrent, long maximumChargeCurrent, CancellationToken cancellationToken = default)
+    public Task EnableChargingAsync(DateTimeOffset? chargingEnabledUntil, [OperationParameter(Unit = StateUnit.Ampere)] decimal minimumChargeCurrent, [OperationParameter(Unit = StateUnit.Ampere)] decimal maximumChargeCurrent, CancellationToken cancellationToken = default)
     {
         _ = chargingEnabledUntil is { } chargingEnabledUntilValue ? MatterTime.ToEpochSeconds(chargingEnabledUntilValue, nameof(chargingEnabledUntil)) : 0;
-        return InvokeAsync(Definition.Commands.EnableCharging, Definition.CommandNames.EnableCharging, new Definition.EnableChargingRequest { ChargingEnabledUntil = chargingEnabledUntil, MinimumChargeCurrent = minimumChargeCurrent, MaximumChargeCurrent = maximumChargeCurrent }, cancellationToken, isTimed: true);
+        return InvokeAsync(Definition.Commands.EnableCharging, Definition.CommandNames.EnableCharging, new Definition.EnableChargingRequest { ChargingEnabledUntil = chargingEnabledUntil, MinimumChargeCurrent = MatterUnits.ToWire(minimumChargeCurrent, 1000m, long.MinValue, long.MaxValue, nameof(minimumChargeCurrent)), MaximumChargeCurrent = MatterUnits.ToWire(maximumChargeCurrent, 1000m, long.MinValue, long.MaxValue, nameof(maximumChargeCurrent)) }, cancellationToken, isTimed: true);
     }
 
     /// <summary>Invokes the EnableDischarging command (0x0003).</summary>
     [Operation(Title = "Enable discharging", RequiresConfirmation = true)]
-    public Task EnableDischargingAsync(DateTimeOffset? dischargingEnabledUntil, long maximumDischargeCurrent, CancellationToken cancellationToken = default)
+    public Task EnableDischargingAsync(DateTimeOffset? dischargingEnabledUntil, [OperationParameter(Unit = StateUnit.Ampere)] decimal maximumDischargeCurrent, CancellationToken cancellationToken = default)
     {
         _ = dischargingEnabledUntil is { } dischargingEnabledUntilValue ? MatterTime.ToEpochSeconds(dischargingEnabledUntilValue, nameof(dischargingEnabledUntil)) : 0;
-        return InvokeAsync(Definition.Commands.EnableDischarging, Definition.CommandNames.EnableDischarging, new Definition.EnableDischargingRequest { DischargingEnabledUntil = dischargingEnabledUntil, MaximumDischargeCurrent = maximumDischargeCurrent }, cancellationToken, isTimed: true);
+        return InvokeAsync(Definition.Commands.EnableDischarging, Definition.CommandNames.EnableDischarging, new Definition.EnableDischargingRequest { DischargingEnabledUntil = dischargingEnabledUntil, MaximumDischargeCurrent = MatterUnits.ToWire(maximumDischargeCurrent, 1000m, long.MinValue, long.MaxValue, nameof(maximumDischargeCurrent)) }, cancellationToken, isTimed: true);
     }
 
     /// <summary>Invokes the StartDiagnostics command (0x0004).</summary>
@@ -291,8 +302,10 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
         => InvokeAsync(Definition.Commands.ClearTargets, Definition.CommandNames.ClearTargets, null, cancellationToken, isTimed: true);
 
     /// <summary>Writes the UserMaximumChargeCurrent attribute (0x0009); the new value arrives as an attribute update.</summary>
-    public Task SetUserMaximumChargeCurrentAsync(long value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0009, value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.001.</exception>
+    public Task SetUserMaximumChargeCurrentAsync(decimal value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0009, MatterUnits.ToWire(value, 1000m, long.MinValue, long.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the RandomizationDelayWindow attribute (0x000A); the new value arrives as an attribute update.</summary>
     public Task SetRandomizationDelayWindowAsync(TimeSpan value, CancellationToken cancellationToken = default)

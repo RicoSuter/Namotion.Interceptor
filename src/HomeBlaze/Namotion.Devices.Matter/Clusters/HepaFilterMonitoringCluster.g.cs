@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.HepaFilterMonitoring;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The HepaFilterMonitoring cluster (0x0071) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The HepaFilterMonitoring cluster (0x0071) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class HepaFilterMonitoringCluster : MatterCluster
 {
@@ -26,7 +26,8 @@ public partial class HepaFilterMonitoringCluster : MatterCluster
     public override string Title => "HEPA filter monitoring";
 
     /// <summary>Condition (0x0000), or null when not reported.</summary>
-    public partial byte? Condition { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? Condition { get; internal set; }
 
     /// <summary>DegradationDirection (0x0001), or null when not reported.</summary>
     public partial global::Namotion.Matter.Clusters.ResourceMonitoring.DegradationDirectionEnum? DegradationDirection { get; internal set; }
@@ -60,7 +61,7 @@ public partial class HepaFilterMonitoringCluster : MatterCluster
         switch (attributeId)
         {
             case 0x0000:
-                Condition = value.IsNull ? null : value.GetByte();
+                Condition = value.IsNull ? null : value.GetByte() / 100m;
                 break;
             case 0x0001:
                 DegradationDirection = value.IsNull ? null : (global::Namotion.Matter.Clusters.ResourceMonitoring.DegradationDirectionEnum)value.GetInt32();

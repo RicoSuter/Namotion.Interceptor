@@ -6,29 +6,6 @@ namespace Namotion.Devices.Matter.Tests.Devices;
 
 public class MatterConversionsTests
 {
-    [Theory]
-    [InlineData((short)-1000, -10)]
-    public void WhenTemperatureIsConverted_ThenItIsInDegreesCelsius(short measuredValue, double expected)
-    {
-        // Act
-        var temperature = MatterConversions.ToTemperature(measuredValue);
-
-        // Assert
-        Assert.Equal((decimal)expected, temperature);
-    }
-
-    [Theory]
-    [InlineData((ushort)0, 0)]
-    [InlineData((ushort)1, 1)]
-    public void WhenIlluminanceIsConverted_ThenItIsInLux(ushort measuredValue, double expected)
-    {
-        // Act
-        var illuminance = MatterConversions.ToIlluminance(measuredValue);
-
-        // Assert
-        Assert.Equal((decimal)expected, illuminance);
-    }
-
     [Fact]
     public void WhenOccupancyHasBitZero_ThenPresenceIsDetected()
     {

@@ -1,3 +1,4 @@
+using Namotion.Devices.Matter.Generator.States;
 using Namotion.Matter.Generator;
 
 namespace Namotion.Devices.Matter.Generator;
@@ -9,5 +10,5 @@ public static class MatterSubjectGenerator
     public const string RegenerateCommand = "dotnet run --project src/HomeBlaze/Namotion.Devices.Matter.Generator -- src/HomeBlaze/Namotion.Devices.Matter/Clusters";
 
     /// <summary>Generates every file, keyed by file name, with "\n" line endings.</summary>
-    public static IReadOnlyDictionary<string, string> Generate() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), OperationLists.LoadBuiltIn());
+    public static IReadOnlyDictionary<string, string> Generate() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), OperationLists.LoadBuiltIn(), StateLists.LoadBuiltIn());
 }

@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.ClosureDimension;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The ClosureDimension cluster (0x0105) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The ClosureDimension cluster (0x0105) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class ClosureDimensionCluster : MatterCluster
 {
@@ -32,10 +32,12 @@ public partial class ClosureDimensionCluster : MatterCluster
     public partial Definition.DimensionStateStruct? TargetState { get; internal set; }
 
     /// <summary>Resolution (0x0002), or null when not reported.</summary>
-    public partial ushort? Resolution { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? Resolution { get; internal set; }
 
     /// <summary>StepValue (0x0003), or null when not reported.</summary>
-    public partial ushort? StepValue { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? StepValue { get; internal set; }
 
     /// <summary>Unit (0x0004), or null when not reported.</summary>
     public partial Definition.ClosureUnitEnum? Unit { get; internal set; }
@@ -90,10 +92,10 @@ public partial class ClosureDimensionCluster : MatterCluster
                 TargetState = value.IsNull ? null : Definition.DimensionStateStruct.Read(value);
                 break;
             case 0x0002:
-                Resolution = value.IsNull ? null : value.GetUInt16();
+                Resolution = value.IsNull ? null : value.GetUInt16() / 10000m;
                 break;
             case 0x0003:
-                StepValue = value.IsNull ? null : value.GetUInt16();
+                StepValue = value.IsNull ? null : value.GetUInt16() / 10000m;
                 break;
             case 0x0004:
                 Unit = value.IsNull ? null : (Definition.ClosureUnitEnum)value.GetInt32();
@@ -127,8 +129,8 @@ public partial class ClosureDimensionCluster : MatterCluster
 
     /// <summary>Invokes the SetTarget command (0x0000).</summary>
     [Operation(Title = "Set target", RequiresConfirmation = true)]
-    public Task SetTargetAsync(int? position, bool? latch, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetTarget, Definition.CommandNames.SetTarget, new Definition.SetTargetRequest { Position = ToUInt16(position, nameof(position)), Latch = latch, Speed = speed }, cancellationToken, isTimed: true);
+    public Task SetTargetAsync([OperationParameter(Unit = StateUnit.Percent)] decimal? position, bool? latch, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetTarget, Definition.CommandNames.SetTarget, new Definition.SetTargetRequest { Position = (ushort?)MatterUnits.ToWire(position, 10000m, ushort.MinValue, ushort.MaxValue, nameof(position)), Latch = latch, Speed = speed }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the Step command (0x0001).</summary>
     [Operation(Title = "Step", RequiresConfirmation = true)]

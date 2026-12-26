@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.PumpConfigurationAndControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The PumpConfigurationAndControl cluster (0x0200) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The PumpConfigurationAndControl cluster (0x0200) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class PumpConfigurationAndControlCluster : MatterCluster, IObservable<PumpConfigurationAndControlSupplyVoltageLowEvent>, IObservable<PumpConfigurationAndControlSupplyVoltageHighEvent>, IObservable<PumpConfigurationAndControlPowerMissingPhaseEvent>, IObservable<PumpConfigurationAndControlSystemPressureLowEvent>, IObservable<PumpConfigurationAndControlSystemPressureHighEvent>, IObservable<PumpConfigurationAndControlDryRunningEvent>, IObservable<PumpConfigurationAndControlMotorTemperatureHighEvent>, IObservable<PumpConfigurationAndControlPumpMotorFatalFailureEvent>, IObservable<PumpConfigurationAndControlElectronicTemperatureHighEvent>, IObservable<PumpConfigurationAndControlPumpBlockedEvent>, IObservable<PumpConfigurationAndControlSensorFailureEvent>, IObservable<PumpConfigurationAndControlElectronicNonFatalFailureEvent>, IObservable<PumpConfigurationAndControlElectronicFatalFailureEvent>, IObservable<PumpConfigurationAndControlGeneralFaultEvent>, IObservable<PumpConfigurationAndControlLeakageEvent>, IObservable<PumpConfigurationAndControlAirDetectionEvent>, IObservable<PumpConfigurationAndControlTurbineOperationEvent>
 {
@@ -27,24 +27,30 @@ public partial class PumpConfigurationAndControlCluster : MatterCluster, IObserv
     public override string Title => "Pump configuration and control";
 
     /// <summary>MaxPressure (0x0000), or null when not reported.</summary>
+    [State(Unit = StateUnit.Hectopascal)]
     public partial short? MaxPressure { get; internal set; }
 
     /// <summary>MaxSpeed (0x0001), or null when not reported.</summary>
     public partial ushort? MaxSpeed { get; internal set; }
 
     /// <summary>MaxFlow (0x0002), or null when not reported.</summary>
-    public partial ushort? MaxFlow { get; internal set; }
+    [State(Unit = StateUnit.LiterPerHour)]
+    public partial decimal? MaxFlow { get; internal set; }
 
     /// <summary>MinConstPressure (0x0003), or null when not reported.</summary>
+    [State(Unit = StateUnit.Hectopascal)]
     public partial short? MinConstPressure { get; internal set; }
 
     /// <summary>MaxConstPressure (0x0004), or null when not reported.</summary>
+    [State(Unit = StateUnit.Hectopascal)]
     public partial short? MaxConstPressure { get; internal set; }
 
     /// <summary>MinCompPressure (0x0005), or null when not reported.</summary>
+    [State(Unit = StateUnit.Hectopascal)]
     public partial short? MinCompPressure { get; internal set; }
 
     /// <summary>MaxCompPressure (0x0006), or null when not reported.</summary>
+    [State(Unit = StateUnit.Hectopascal)]
     public partial short? MaxCompPressure { get; internal set; }
 
     /// <summary>MinConstSpeed (0x0007), or null when not reported.</summary>
@@ -54,16 +60,20 @@ public partial class PumpConfigurationAndControlCluster : MatterCluster, IObserv
     public partial ushort? MaxConstSpeed { get; internal set; }
 
     /// <summary>MinConstFlow (0x0009), or null when not reported.</summary>
-    public partial ushort? MinConstFlow { get; internal set; }
+    [State(Unit = StateUnit.LiterPerHour)]
+    public partial decimal? MinConstFlow { get; internal set; }
 
     /// <summary>MaxConstFlow (0x000A), or null when not reported.</summary>
-    public partial ushort? MaxConstFlow { get; internal set; }
+    [State(Unit = StateUnit.LiterPerHour)]
+    public partial decimal? MaxConstFlow { get; internal set; }
 
     /// <summary>MinConstTemp (0x000B), or null when not reported.</summary>
-    public partial short? MinConstTemp { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MinConstTemp { get; internal set; }
 
     /// <summary>MaxConstTemp (0x000C), or null when not reported.</summary>
-    public partial short? MaxConstTemp { get; internal set; }
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MaxConstTemp { get; internal set; }
 
     /// <summary>PumpStatus (0x0010), or null when not reported.</summary>
     public partial Definition.PumpStatusBitmap? PumpStatus { get; internal set; }
@@ -75,18 +85,22 @@ public partial class PumpConfigurationAndControlCluster : MatterCluster, IObserv
     public partial Definition.ControlModeEnum? EffectiveControlMode { get; internal set; }
 
     /// <summary>Capacity (0x0013), or null when not reported.</summary>
-    public partial short? Capacity { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? Capacity { get; internal set; }
 
     /// <summary>Speed (0x0014), or null when not reported.</summary>
     public partial ushort? Speed { get; internal set; }
 
     /// <summary>LifetimeRunningHours (0x0015), or null when not reported.</summary>
+    [State(Unit = StateUnit.Hour)]
     public partial uint? LifetimeRunningHours { get; internal set; }
 
     /// <summary>Power (0x0016), or null when not reported.</summary>
+    [State(Unit = StateUnit.Watt)]
     public partial uint? Power { get; internal set; }
 
     /// <summary>LifetimeEnergyConsumed (0x0017), or null when not reported.</summary>
+    [State(Unit = StateUnit.KilowattHour)]
     public partial uint? LifetimeEnergyConsumed { get; internal set; }
 
     /// <summary>OperationMode (0x0020), or null when not reported.</summary>
@@ -139,7 +153,7 @@ public partial class PumpConfigurationAndControlCluster : MatterCluster, IObserv
                 MaxSpeed = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0002:
-                MaxFlow = value.IsNull ? null : value.GetUInt16();
+                MaxFlow = value.IsNull ? null : value.GetUInt16() * 100m;
                 break;
             case 0x0003:
                 MinConstPressure = value.IsNull ? null : value.GetInt16();
@@ -160,16 +174,16 @@ public partial class PumpConfigurationAndControlCluster : MatterCluster, IObserv
                 MaxConstSpeed = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0009:
-                MinConstFlow = value.IsNull ? null : value.GetUInt16();
+                MinConstFlow = value.IsNull ? null : value.GetUInt16() * 100m;
                 break;
             case 0x000A:
-                MaxConstFlow = value.IsNull ? null : value.GetUInt16();
+                MaxConstFlow = value.IsNull ? null : value.GetUInt16() * 100m;
                 break;
             case 0x000B:
-                MinConstTemp = value.IsNull ? null : value.GetInt16();
+                MinConstTemp = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x000C:
-                MaxConstTemp = value.IsNull ? null : value.GetInt16();
+                MaxConstTemp = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0010:
                 PumpStatus = value.IsNull ? null : (Definition.PumpStatusBitmap)value.GetUInt32();
@@ -181,7 +195,7 @@ public partial class PumpConfigurationAndControlCluster : MatterCluster, IObserv
                 EffectiveControlMode = value.IsNull ? null : (Definition.ControlModeEnum)value.GetInt32();
                 break;
             case 0x0013:
-                Capacity = value.IsNull ? null : value.GetInt16();
+                Capacity = value.IsNull ? null : value.GetInt16() / 20000m;
                 break;
             case 0x0014:
                 Speed = value.IsNull ? null : value.GetUInt16();

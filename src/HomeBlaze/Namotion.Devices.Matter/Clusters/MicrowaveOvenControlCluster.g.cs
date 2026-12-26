@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.MicrowaveOvenControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The MicrowaveOvenControl cluster (0x005F) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The MicrowaveOvenControl cluster (0x005F) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class MicrowaveOvenControlCluster : MatterCluster
 {
@@ -50,6 +50,7 @@ public partial class MicrowaveOvenControlCluster : MatterCluster
     public partial byte? SelectedWattIndex { get; internal set; }
 
     /// <summary>WattRating (0x0008), or null when not reported.</summary>
+    [State(Unit = StateUnit.Watt)]
     public partial ushort? WattRating { get; internal set; }
 
     /// <inheritdoc />

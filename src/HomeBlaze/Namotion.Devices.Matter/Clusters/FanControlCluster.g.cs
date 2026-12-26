@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.FanControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The FanControl cluster (0x0202) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The FanControl cluster (0x0202) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class FanControlCluster : MatterCluster
 {
@@ -32,10 +32,12 @@ public partial class FanControlCluster : MatterCluster
     public partial Definition.FanModeSequenceEnum? FanModeSequence { get; internal set; }
 
     /// <summary>PercentSetting (0x0002), or null when not reported.</summary>
-    public partial byte? PercentSetting { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? PercentSetting { get; internal set; }
 
     /// <summary>PercentCurrent (0x0003), or null when not reported.</summary>
-    public partial byte? PercentCurrent { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? PercentCurrent { get; internal set; }
 
     /// <summary>SpeedMax (0x0004), or null when not reported.</summary>
     public partial byte? SpeedMax { get; internal set; }
@@ -90,10 +92,10 @@ public partial class FanControlCluster : MatterCluster
                 FanModeSequence = value.IsNull ? null : (Definition.FanModeSequenceEnum)value.GetInt32();
                 break;
             case 0x0002:
-                PercentSetting = value.IsNull ? null : value.GetByte();
+                PercentSetting = value.IsNull ? null : value.GetByte() / 100m;
                 break;
             case 0x0003:
-                PercentCurrent = value.IsNull ? null : value.GetByte();
+                PercentCurrent = value.IsNull ? null : value.GetByte() / 100m;
                 break;
             case 0x0004:
                 SpeedMax = value.IsNull ? null : value.GetByte();
@@ -135,8 +137,10 @@ public partial class FanControlCluster : MatterCluster
         => WriteAttributeAsync(0x0000, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the PercentSetting attribute (0x0002); the new value arrives as an attribute update.</summary>
-    public Task SetPercentSettingAsync(byte? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0002, (ulong?)value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.01.</exception>
+    public Task SetPercentSettingAsync(decimal? value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0002, (ulong?)MatterUnits.ToWire(value, 100m, byte.MinValue, byte.MaxValue, nameof(value)), cancellationToken);
 
     /// <summary>Writes the SpeedSetting attribute (0x0005); the new value arrives as an attribute update.</summary>
     public Task SetSpeedSettingAsync(byte? value, CancellationToken cancellationToken = default)

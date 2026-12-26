@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.ValveConfigurationAndControl
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The ValveConfigurationAndControl cluster (0x0081) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The ValveConfigurationAndControl cluster (0x0081) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class ValveConfigurationAndControlCluster : MatterCluster, IObservable<ValveConfigurationAndControlValveStateChangedEvent>, IObservable<ValveConfigurationAndControlValveFaultEvent>
 {
@@ -45,13 +45,16 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
     public partial Definition.ValveStateEnum? TargetState { get; internal set; }
 
     /// <summary>CurrentLevel (0x0006), or null when not reported.</summary>
-    public partial byte? CurrentLevel { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? CurrentLevel { get; internal set; }
 
     /// <summary>TargetLevel (0x0007), or null when not reported.</summary>
-    public partial byte? TargetLevel { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? TargetLevel { get; internal set; }
 
     /// <summary>DefaultOpenLevel (0x0008), or null when not reported.</summary>
-    public partial byte? DefaultOpenLevel { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? DefaultOpenLevel { get; internal set; }
 
     /// <summary>ValveFault (0x0009), or null when not reported.</summary>
     public partial Definition.ValveFaultBitmap? ValveFault { get; internal set; }
@@ -99,13 +102,13 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
                 TargetState = value.IsNull ? null : (Definition.ValveStateEnum)value.GetInt32();
                 break;
             case 0x0006:
-                CurrentLevel = value.IsNull ? null : value.GetByte();
+                CurrentLevel = value.IsNull ? null : value.GetByte() / 100m;
                 break;
             case 0x0007:
-                TargetLevel = value.IsNull ? null : value.GetByte();
+                TargetLevel = value.IsNull ? null : value.GetByte() / 100m;
                 break;
             case 0x0008:
-                DefaultOpenLevel = value.IsNull ? null : value.GetByte();
+                DefaultOpenLevel = value.IsNull ? null : value.GetByte() / 100m;
                 break;
             case 0x0009:
                 ValveFault = value.IsNull ? null : (Definition.ValveFaultBitmap)value.GetUInt32();
@@ -142,10 +145,10 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
     /// <summary>Invokes the Open command (0x0000).</summary>
     /// <remarks>A null <paramref name="openDuration"/> leaves the field out; the overload that takes the request sets each field absent or null explicitly.</remarks>
     [Operation(Title = "Open", RequiresConfirmation = true)]
-    public Task OpenAsync(TimeSpan? openDuration, int? targetLevel, CancellationToken cancellationToken = default)
+    public Task OpenAsync(TimeSpan? openDuration, [OperationParameter(Unit = StateUnit.Percent)] decimal? targetLevel, CancellationToken cancellationToken = default)
     {
         _ = openDuration is { } openDurationValue ? MatterTime.ToSeconds(openDurationValue, 0, uint.MaxValue, nameof(openDuration)) : 0;
-        return InvokeAsync(Definition.Commands.Open, Definition.CommandNames.Open, new Definition.OpenRequest { OpenDuration = openDuration is null ? Optional<TimeSpan?>.Absent : openDuration, TargetLevel = ToUInt8(targetLevel, nameof(targetLevel)) }, cancellationToken);
+        return InvokeAsync(Definition.Commands.Open, Definition.CommandNames.Open, new Definition.OpenRequest { OpenDuration = openDuration is null ? Optional<TimeSpan?>.Absent : openDuration, TargetLevel = (byte?)MatterUnits.ToWire(targetLevel, 100m, byte.MinValue, byte.MaxValue, nameof(targetLevel)) }, cancellationToken);
     }
 
     /// <summary>Invokes the Open command (0x0000).</summary>
@@ -171,8 +174,10 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
         }), cancellationToken);
 
     /// <summary>Writes the DefaultOpenLevel attribute (0x0008); the new value arrives as an attribute update.</summary>
-    public Task SetDefaultOpenLevelAsync(byte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0008, (ulong?)value, cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range of the wire type.</exception>
+    /// <exception cref="ArgumentException">The value is not a multiple of 0.01.</exception>
+    public Task SetDefaultOpenLevelAsync(decimal value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0008, (ulong?)MatterUnits.ToWire(value, 100m, byte.MinValue, byte.MaxValue, nameof(value)), cancellationToken);
 }
 
 /// <summary>The ValveStateChanged event (0x0000) of the ValveConfigurationAndControl cluster.</summary>

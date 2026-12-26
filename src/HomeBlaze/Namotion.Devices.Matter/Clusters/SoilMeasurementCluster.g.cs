@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.SoilMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The SoilMeasurement cluster (0x0430) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The SoilMeasurement cluster (0x0430) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class SoilMeasurementCluster : MatterCluster
 {
@@ -29,7 +29,8 @@ public partial class SoilMeasurementCluster : MatterCluster
     public partial global::Namotion.Matter.Clusters.Globals.MeasurementAccuracyStruct? SoilMoistureMeasurementLimits { get; internal set; }
 
     /// <summary>SoilMoistureMeasuredValue (0x0001), or null when not reported.</summary>
-    public partial byte? SoilMoistureMeasuredValue { get; internal set; }
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? SoilMoistureMeasuredValue { get; internal set; }
 
     /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() =>
@@ -47,7 +48,7 @@ public partial class SoilMeasurementCluster : MatterCluster
                 SoilMoistureMeasurementLimits = value.IsNull ? null : global::Namotion.Matter.Clusters.Globals.MeasurementAccuracyStruct.Read(value);
                 break;
             case 0x0001:
-                SoilMoistureMeasuredValue = value.IsNull ? null : value.GetByte();
+                SoilMoistureMeasuredValue = value.IsNull ? null : value.GetByte() / 100m;
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);

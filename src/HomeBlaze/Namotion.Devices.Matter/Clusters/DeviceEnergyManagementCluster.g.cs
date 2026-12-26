@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.DeviceEnergyManagement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The DeviceEnergyManagement cluster (0x0098) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The DeviceEnergyManagement cluster (0x0098) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<DeviceEnergyManagementPowerAdjustStartEvent>, IObservable<DeviceEnergyManagementPowerAdjustEndEvent>, IObservable<DeviceEnergyManagementPausedEvent>, IObservable<DeviceEnergyManagementResumedEvent>
 {
@@ -36,10 +36,12 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
     public partial Definition.EsaStateEnum? EsaState { get; internal set; }
 
     /// <summary>AbsMinPower (0x0003), or null when not reported.</summary>
-    public partial long? AbsMinPower { get; internal set; }
+    [State(Unit = StateUnit.Watt)]
+    public partial decimal? AbsMinPower { get; internal set; }
 
     /// <summary>AbsMaxPower (0x0004), or null when not reported.</summary>
-    public partial long? AbsMaxPower { get; internal set; }
+    [State(Unit = StateUnit.Watt)]
+    public partial decimal? AbsMaxPower { get; internal set; }
 
     /// <summary>PowerAdjustmentCapability (0x0005), or null when not reported.</summary>
     public partial Definition.PowerAdjustCapabilityStruct? PowerAdjustmentCapability { get; internal set; }
@@ -78,10 +80,10 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
                 EsaState = value.IsNull ? null : (Definition.EsaStateEnum)value.GetInt32();
                 break;
             case 0x0003:
-                AbsMinPower = value.IsNull ? null : value.GetInt64();
+                AbsMinPower = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x0004:
-                AbsMaxPower = value.IsNull ? null : value.GetInt64();
+                AbsMaxPower = value.IsNull ? null : value.GetInt64() / 1000m;
                 break;
             case 0x0005:
                 PowerAdjustmentCapability = value.IsNull ? null : Definition.PowerAdjustCapabilityStruct.Read(value);
@@ -132,10 +134,10 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
 
     /// <summary>Invokes the PowerAdjustRequest command (0x0000).</summary>
     [Operation(Title = "Power adjust request")]
-    public Task PowerAdjustRequestAsync(long power, TimeSpan duration, Definition.AdjustmentCauseEnum cause, CancellationToken cancellationToken = default)
+    public Task PowerAdjustRequestAsync([OperationParameter(Unit = StateUnit.Watt)] decimal power, TimeSpan duration, Definition.AdjustmentCauseEnum cause, CancellationToken cancellationToken = default)
     {
         _ = MatterTime.ToSeconds(duration, 0, uint.MaxValue, nameof(duration));
-        return InvokeAsync(Definition.Commands.PowerAdjustRequest, Definition.CommandNames.PowerAdjustRequest, new Definition.PowerAdjustRequest { Power = power, Duration = duration, Cause = cause }, cancellationToken);
+        return InvokeAsync(Definition.Commands.PowerAdjustRequest, Definition.CommandNames.PowerAdjustRequest, new Definition.PowerAdjustRequest { Power = MatterUnits.ToWire(power, 1000m, long.MinValue, long.MaxValue, nameof(power)), Duration = duration, Cause = cause }, cancellationToken);
     }
 
     /// <summary>Invokes the CancelPowerAdjustRequest command (0x0001).</summary>
