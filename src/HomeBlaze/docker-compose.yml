@@ -89,13 +89,8 @@ services:
     environment:
       LISTEN_ADDRESS: /data/matter.sock  # a Unix socket only, no network port; the image's health check reads this variable
       DEFAULT_FABRIC_LABEL: HomeBlaze    # the name other ecosystems show for this controller
-      NOBLE_BINDINGS: dbus               # reach a Bluetooth adapter through BlueZ over D-Bus; used only with the Bluetooth block below
     volumes:
       - ./data/Matter/Server:/data  # homeblaze reaches the socket as /data/Matter/Server/matter.sock; no create_host_path: false, compose creates this container before matter-server-init runs
-      # Bluetooth commissioning of new Wi-Fi and Thread devices, see the Matter docs: uncomment the next three lines
-      # - /run/dbus:/run/dbus:ro           # BlueZ on the host's D-Bus
-    # security_opt: [apparmor:unconfined]  # Docker's default AppArmor profile blocks every D-Bus message
-    # command: [--bluetooth-adapter, "0"]  # Bluetooth adapter hci0
 
   matter-server-init:
     # Runs and exits before each start of matter-server: makes data/Matter/Server owned by the server's user, mode 700

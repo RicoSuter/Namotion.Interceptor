@@ -31,12 +31,6 @@ With the `updater` profile on, start it as described in [Optional services](../a
 
 The server listens only on the Unix socket `data/Matter/Server/matter.sock`, which HomeBlaze sees as `/data/Matter/Server/matter.sock` through its own `data` mount, so no port is opened on the network. Back up `data/Matter/Server` with the rest of the [data folder](../administration/installation.md#data-folder): it holds the fabric's keys, and without them every device has to be commissioned again.
 
-### Bluetooth
-
-New Wi-Fi and Thread devices are commissioned over Bluetooth. This needs a Bluetooth adapter on the server's host with BlueZ, the Linux Bluetooth service, running. To turn it on, uncomment the three lines of the Bluetooth block at the end of the `matter-server` service in the compose file and run `docker compose --profile matter up -d` again. The block uses the adapter `hci0`; for another one, change the number after `--bluetooth-adapter` (`ls /sys/class/bluetooth` lists the adapters).
-
-The server reaches the adapter through BlueZ on the host's D-Bus, so the block mounts `/run/dbus` read-only and runs the container without an AppArmor profile (`apparmor:unconfined`). On hosts with AppArmor, such as Ubuntu and Debian, Docker's default profile blocks every D-Bus message from a container: the server then sees the adapter as unknown and can stop with `write EPIPE`. Otherwise the container stays as restricted as without Bluetooth: read-only, as user 1000 and with host networking. Bluetooth is off by default because it opens the host's D-Bus to the container.
-
 ### Controller
 
 Create a **Matter controller** (group Integrations). There is one per installation.
@@ -84,7 +78,7 @@ Never run the old and the new host at the same time with the same `data/Matter/S
 Run the controller's **Commission device** operation with the device's QR code payload (`MT:...`, the text of the QR code) or its 11- or 21-digit manual pairing code. The device then appears under `Nodes`. Commissioning can take a few minutes; the server gives up by itself when it finds no device, by default after 3 minutes. A device closes its pairing mode after some minutes; many devices open it again when powered off and on, such as by taking the battery out and putting it back.
 
 - A device that is already on your network, such as a device shared from Apple Home, Google Home or Alexa, or a bridge, is found on the network. In the other ecosystem, choose the option that turns on pairing mode or shares the device with another controller, and use the code it shows.
-- A new Wi-Fi or Thread device is commissioned over Bluetooth, which needs [Bluetooth](#bluetooth) on the server and the Wi-Fi credentials or the Thread dataset that the server hands to the device. When a QR code names only Bluetooth and one of them is missing, the operation says so and does not start.
+- A new Wi-Fi or Thread device is commissioned over Bluetooth, which needs a Bluetooth adapter on the server and the Wi-Fi credentials or the Thread dataset that the server hands to the device. When a QR code names only Bluetooth and one of them is missing, the operation says so and does not start.
 - A QR code that names neither Bluetooth nor the network, such as one that names only the device's own Wi-Fi access point, which the server does not use, is searched on the network only.
 - A manual code does not say how the device can be found, so the server tries Bluetooth when it has an adapter.
 - HomeBlaze cannot set Wi-Fi credentials or a Thread dataset yet, so in this version commission devices that are already on the network.
@@ -188,7 +182,6 @@ matterjs-server has no authentication: whoever reaches its socket or port contro
 ## Troubleshooting
 
 - **"The socket ... does not exist. Start the Matter server (compose profile "matter")."**: the server is not running, or files in `data/Matter/Server` are not owned by user 1000, such as after a copy without `cp -a`, so it cannot create the socket. Start the profile with `docker compose --profile matter up -d`, fix the owner with `sudo chown -R 1000:1000 data/Matter/Server`, and check `docker compose --profile matter logs matter-server`.
-- **`write EPIPE` in the server log during Bluetooth commissioning, or the adapter shows as unknown**: the server cannot reach D-Bus; uncomment the whole [Bluetooth](#bluetooth) block, including `security_opt`.
 - **"The Matter server has schema version ..."**: the server is older than matterjs-server 1.6; update the image.
 - **Device not found during commissioning**: the device is not in pairing mode, it is too far from the server's Bluetooth adapter, or IPv6 or mDNS does not reach it. The server must run with host networking on the same network as the device.
 - **A bridged device shows no values**: the bridge reports it unreachable; check the device in the bridge's own app.
