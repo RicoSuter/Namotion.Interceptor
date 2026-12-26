@@ -72,6 +72,13 @@ To move the Matter integration to another host together with its devices, move `
 
 Never run the old and the new host at the same time with the same `data/Matter/Server`: both would open sessions to the devices as the same controller, so each disturbs the subscriptions and commands of the other. Once the new host runs, delete the old copy, because it holds the fabric's keys. With only a few devices, setting up the new host from scratch and [adding the devices again](#adding-a-device-again) is simpler, and the new fabric leaves nothing of the old one behind.
 
+### Removing the Matter integration
+
+1. While the server is connected, remove each device with its node's Delete button, so the device leaves HomeBlaze's fabric. A device that cannot be reached keeps it; reset that device to factory settings before adding it elsewhere.
+2. Delete the Matter controller.
+3. Stop and remove the server with `docker compose --profile matter rm --stop --force matter-server matter-server-init` (`docker compose down` would stop HomeBlaze as well). If `COMPOSE_PROFILES` in `.env` lists `matter`, remove it there.
+4. Once you no longer need it, delete `data/Matter/Server` with `sudo rm -rf data/Matter/Server`: it holds the fabric's keys.
+
 ## Adding Devices
 
 Run the controller's **Commission device** operation with the device's QR code payload (`MT:...`, the text of the QR code) or its 11- or 21-digit manual pairing code. The device then appears under `Nodes`. Commissioning can take a few minutes; the server gives up by itself when it finds no device, by default after 3 minutes.
