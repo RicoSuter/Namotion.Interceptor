@@ -170,7 +170,7 @@ Release on detach is what lets a subject moved between contexts be picked up by 
 
 ### An explicit detach untracks the slot for the drain without releasing ownership
 
-`DetachHostedService` and `DetachHostedServiceAsync` stop the slot and untrack it for the drain, and deliberately leave `Owner` installed: a start queued ahead of the detach would otherwise read `Owner` as null, refuse, and leave the stop with no instance to dispose. That ordering is the guard `MarkDetached` exists for. Untracking it is not optional, or every attach and detach cycle keeps the slot and its subject on the handler for its whole life. The awaiting overload untracks it before it awaits the stop, so a canceled wait cannot skip it. The stop and the untrack go to the slot's owner, read after the mark, rather than to the handler the detach looked up before its removal: a subject that entered a hosting graph between the two had the attachment started by that graph's handler, which is the only one that can stop it, and the mark refuses every later take, so the read cannot miss an owner. Any future site that stops a slot without releasing it inherits the same rule.
+Before the shutdown, `DetachHostedService` and `DetachHostedServiceAsync` stop the slot and untrack it for the drain, and deliberately leave `Owner` installed: a start queued ahead of the detach would otherwise read `Owner` as null, refuse, and leave the stop with no instance to dispose. That ordering is the guard `MarkDetached` exists for. Untracking it is not optional, or every attach and detach cycle keeps the slot and its subject on the handler for its whole life. The awaiting overload untracks it before it awaits the stop, so a canceled wait cannot skip it. The stop and the untrack go to the slot's owner, read after the mark, rather than to the handler the detach looked up before its removal: a subject that entered a hosting graph between the two had the attachment started by that graph's handler, which is the only one that can stop it, and the mark refuses every later take, so the read cannot miss an owner. Any future site that stops a slot without releasing it inherits the same rule.
 
 ### A faulted awaited attach releases instead
 
@@ -325,19 +325,30 @@ The precedence has two deliberate rankings. `Faulted` is not terminal, because a
 
 ### The barrier
 
-`StopAsync`:
+The shutdown runs in three phases, as the Generic Host's `IHostedLifecycleService` defines them. `_shutdownPhase` moves forward once, by compare and exchange, so a repeated or concurrent shutdown runs no phase again and waits for the first. `StoppingAsync` runs the stopping phase, and `StopAsync` runs it first when nothing called `StoppingAsync`, as a private context host and a disposal do.
 
-1. `BeginDraining`, which stops new slots being taken and releases parked waiters.
+The stopping phase:
+
+1. Record the shutdown token, which completes [refused calls](#refused-calls-during-the-shutdown), then `BeginDraining`, which stops new slots being taken and releases parked waiters.
 2. Clear `_liveSubjects`, which also stops `WaitForStartAsync` enqueuing an empty transition behind the drain's own stop.
 3. Snapshot `_stopOnDrain`.
-4. Enqueue stops for that snapshot in the same per subject shape a context detach uses: a stop for every subject slot first, then a stop for every attachment slot that awaits [its subject's stop signal](#the-subject-stop-signal) when this handler has one pending for that subject. Each enqueue is refused unless this handler still owns the slot, decided inside the queue lock.
-5. Wait for `_inFlight` to reach zero, bounded by the host's stopping token.
-6. Release ownership of every slot in the snapshot.
-7. Wait for `_inFlight` to reach zero again.
+4. For every slot in the snapshot that this handler owns, enqueue a stopping transition, which calls `StoppingAsync` of the running instance and records that it did, so a later stop does not call it again. On the slot's own queue it follows a start that is still running, so that service's hook waits for its start without holding up the others. It awaits the hook only until the token is canceled, so a hook that ignores the token does not hold the stop behind it.
+5. Wait for those transitions, bounded by the token.
 
-An expired token in step 5 does not throw and does not skip step 6: rethrowing would leave every slot owned by a dead handler, so a second host over the same subjects would start nothing. The count it gave up at is logged, and why nothing below step 5 observes the token is at the wait. Step 7 is skipped when step 5 gave up, because the deadline has passed.
+The stop and stopped phases, in `StopAsync`:
 
-**`_stopOnDrain` is never cleared at the end.** After step 6 the only entries left are installs whose own gate re-read releases them, and clearing would make the set and the `_owner` field disagree for anything still in flight.
+6. Enqueue shutdown stops for that snapshot in the same per subject shape a context detach uses: a stop for every subject slot first, then a stop for every attachment slot that awaits [its subject's stop signal](#the-subject-stop-signal) when this handler has one pending for that subject. Each enqueue is refused unless this handler still owns the slot, decided inside the queue lock. A shutdown stop calls only `StopAsync` and keeps the instance on the slot rather than disposing it.
+7. Wait for `_inFlight` to reach zero, bounded by the host's stopping token.
+8. Enqueue a stopped transition for every slot in the snapshot, which calls `StoppedAsync` of the instance the stop kept and then disposes it when the handler created it. Enqueued also when step 7 gave up, so an instance whose stop returns late is still disposed, behind that stop on its own queue.
+9. Wait for `_inFlight` to reach zero again.
+10. Release ownership of every slot in the snapshot.
+11. Wait for `_inFlight` to reach zero again.
+
+An expired token in step 7 or 9 does not throw and does not skip step 10: rethrowing would leave every slot owned by a dead handler, so a second host over the same subjects would start nothing. The count it gave up at is logged, and why nothing below the waits observes the token is at the wait. Step 11 is skipped when step 9 gave up, because the deadline has passed. Past the deadline, every phase still runs for every service, but the shutdown no longer waits for it.
+
+The stopped phase runs inside `StopAsync` rather than in `StoppedAsync`, which does nothing: a private context host and a disposal call only `StopAsync`, and the instances have to be disposed whoever stops the handler.
+
+**`_stopOnDrain` is never cleared at the end.** After step 10 the only entries left are installs whose own gate re-read releases them, and clearing would make the set and the `_owner` field disagree for anything still in flight.
 
 ### What the drain waits for
 
@@ -348,11 +359,22 @@ An expired token in step 5 does not throw and does not skip step 6: rethrowing w
 
 The count is per handler, not per slot, so the drain waits for every transition this handler enqueued, including those on queues its snapshot never covered (see [Cost](#cost)).
 
+### Refused calls during the shutdown
+
+From `BeginDraining` on, the handler refuses every take, so nothing starts that the stopping phase did not see. The public calls follow:
+
+- **A context attach** records nothing, as before.
+- **A context detach** still stops and releases at once, with the stop a run time removal enqueues, so a subject that moves to another host during the shutdown is taken over there. That stop skips `StoppingAsync` when the stopping phase already called it for the instance, and its `StopAsync` can come before the `StoppingAsync` of other services.
+- **An explicit detach** marks and removes the attachment but enqueues no stop and does not untrack the slot: the shutdown's snapshot, taken after the gate drained, holds it, and step 6 stops it in order. The owner is read after the mark as at run time.
+- **An awaited attach or detach** that is refused completes canceled through `CompleteRefusedCallAsync`: at once for an uncancelable token or the shutdown's own token, otherwise once that token or the shutdown token is canceled. The exception carries the shutdown token in the first case, so a `StoppingAsync` that awaits such a call and catches nothing is not logged as a failure. A refused awaited attach removes and marks its attachment again.
+
+There is no handler wide start token. Every start gets `CancellationToken.None`, so a `BackgroundService` is canceled only by its own stop, and a refused call that passes its stopping token completes when that stop runs, in step 6.
+
 ### Why the count is re-read rather than signaled
 
 A completion source has to cope with the count already being zero when the drain starts, with a transient zero before the drain's own stops land, and with a store-load reordering on both sides that `Volatile.Write` does not close. Re-reading has none of those cases. The cost is one poll interval per round, once per process, on a path that already spends 50 ms inside every stop it waits for.
 
-**The second wait is why the barrier holds.** The count is read, not held, so an enqueue landing after the count first reached zero would otherwise be outside the barrier. A context detach decides its enqueues under the queue lock against step 6's releases, so each of its stops either landed ahead of the release for that slot, with its increment visible to the second read, or was refused; one more round is therefore the last that path can need. `DetachHostedService`, which enqueues without an ownership check, is not covered by this (see [What Has No Test Behind It](#what-has-no-test-behind-it)).
+**The last wait is why the barrier holds.** The count is read, not held, so an enqueue landing after the count first reached zero would otherwise be outside the barrier. A context detach decides its enqueues under the queue lock against step 10's releases, so each of its stops either landed ahead of the release for that slot, with its increment visible to the second read, or was refused; one more round is therefore the last that path can need. An explicit detach enqueues nothing once the shutdown began ([Refused calls during the shutdown](#refused-calls-during-the-shutdown)); one that read the gate open just before it began is not covered by this (see [What Has No Test Behind It](#what-has-no-test-behind-it)).
 
 ### Why the ownership decision is inside the queue lock
 
@@ -474,11 +496,10 @@ Each of these leaves the suite green when removed or changed. They are listed so
 - **The `Volatile` qualifiers on `_snapshot`, `_fault`, `_startFault` and `_detached`.** x64 already orders the loads and stores; what they prevent is the JIT keeping a polled read in a register and reordering on weaker memory models.
 - **The `Interlocked.MemoryBarrier` in `TryResolveHandlerAfterPublish`.** The reordering needs two threads and a machine that takes it; the gated tests drive both sides on one thread.
 - **The in flight increment for a stop on a slot an explicit detach untracked for the drain.** The drain's snapshot does not contain that slot, so only the enqueue's own increment holds the stop inside the barrier.
-- **A stop enqueued for a slot this handler never took**, which only `DetachHostedService` can produce, landing after the drain's second wait. Benign today because two reachable hosting contexts make the lookup throw, so the enqueuing handler is the draining one. Reasoned, not demonstrated.
+- **A stop enqueued for a slot this handler never took**, which only an explicit detach that read the gate open just before the shutdown began can produce, landing after the drain's last wait. Benign today because two reachable hosting contexts make the lookup throw, so the enqueuing handler is the draining one. Reasoned, not demonstrated.
 - **Not clearing `_stopOnDrain` at the end of the drain.** An equivalent mutant as far as anything can observe.
 - **`AttachHostedServiceAsync` reading `StartFault` rather than `Fault`.** Nothing parks the caller between its start and the fault transition. The `WaitForStartAsync` half is pinned by `BackgroundServiceExecutionTests.WhenAHostedSubjectsRunFaulted_ThenWaitingForItsStartReturnsFalseWithoutThrowing`.
 - **The gate read on entry in `AttachSubject` and in `MarkLiveIfAttached`.** A narrowing the re-read absorbs; the window is between two adjacent statements.
-- **Two overlapping drains.** Legal through the gate's ratchet, sequential in practice.
 
 Two mutations are **equivalent** rather than untested, because the difference is unreachable:
 
