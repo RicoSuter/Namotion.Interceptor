@@ -55,6 +55,28 @@ public sealed class AccountGateTests : AccountComponentsTestContext
         Assert.Empty(gate.FindAll("[data-testid=app]"));
     }
 
+    [Theory]
+    [InlineData(false, "sign-in-dialog")]
+    [InlineData(true, "set-password-dialog")]
+    public async Task WhenThePageChangesWhileTheGateShowsItsDialog_ThenTheDialogStays(bool isSignedIn, string dialogTestId)
+    {
+        // Arrange
+        var graph = await UseGraphAsync(roles: isSignedIn ? [BuiltInRoles.OperatorName] : null);
+        if (isSignedIn)
+        {
+            await graph.SignInTestUserAsync(mustChangePassword: true);
+        }
+
+        var gate = RenderGate();
+        await gate.WaitForAssertionAsync(() => Assert.NotEmpty(gate.FindAll($"[data-testid={dialogTestId}]")));
+
+        // Act
+        await gate.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo("/pages/other"));
+
+        // Assert
+        Assert.NotEmpty(gate.FindAll($"[data-testid={dialogTestId}]"));
+    }
+
     [Fact]
     public async Task WhenAPersonIsSignedIn_ThenTheAppShowsWithoutADialog()
     {

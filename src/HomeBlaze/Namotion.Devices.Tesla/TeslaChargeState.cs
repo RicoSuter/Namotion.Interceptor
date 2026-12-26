@@ -17,7 +17,7 @@ namespace Namotion.Devices.Tesla;
 /// </summary>
 [ExcludeFromCreation]
 [InterceptorSubject]
-public partial class TeslaChargeState : IVehicleChargingState, ILastUpdatedProvider, ITitleProvider, IIconProvider
+public partial class TeslaChargeState : IVehicleChargingState, IVehicleBatteryCapacityState, ILastUpdatedProvider, ITitleProvider, IIconProvider
 {
     private const decimal MinimumChargerVoltage = 2m;
 
@@ -158,6 +158,7 @@ public partial class TeslaChargeState : IVehicleChargingState, ILastUpdatedProvi
 
     /// <summary>The usable battery capacity, estimated from the energy and the ideal range added while charging.</summary>
     [Derived]
+    [Category("")]
     [State(Unit = StateUnit.WattHour, IsEstimated = true, Position = 51)]
     public decimal? EstimatedBatteryCapacity => GetEstimatedBatteryCapacity();
 

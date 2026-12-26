@@ -6,8 +6,8 @@ namespace HomeBlaze.Authentication.Blazor.Components;
 internal static class AccountDialogOptions
 {
     /// <summary>
-    /// Creates the options of a dialog that can be closed, or of one that cannot be closed by its close button, escape or
-    /// a click beside it, as nothing of the app is behind it.
+    /// Creates the options of a dialog that can be closed, or of one that cannot be closed by its close button, escape,
+    /// a click beside it or a change of the page, as nothing of the app is behind it.
     /// </summary>
     public static DialogOptions Create(bool isClosable) => new()
     {
@@ -15,6 +15,8 @@ internal static class AccountDialogOptions
         FullWidth = true,
         CloseButton = isClosable,
         CloseOnEscapeKey = isClosable,
-        BackdropClick = isClosable
+        BackdropClick = isClosable,
+        // Null keeps the default, which closes a dialog when the page changes, such as with the back button.
+        CloseOnNavigation = isClosable ? null : false
     };
 }

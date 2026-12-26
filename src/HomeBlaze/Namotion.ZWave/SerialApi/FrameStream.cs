@@ -171,7 +171,8 @@ internal sealed class FrameStream : IDisposable
                 _unanswered.Add();
             }
 
-            // A stalled network bridge or a hung USB device never completes a write, which would block the driver for good.
+            // A stalled network bridge or a hung USB device whose buffers are full never completes a write, which would block
+            // the driver for good.
             var write = WriteAndFlushAsync(frame, cancellationToken);
             await (write.IsCompleted ? write : WaitForWriteAsync(write, cancellationToken)).ConfigureAwait(false);
         }

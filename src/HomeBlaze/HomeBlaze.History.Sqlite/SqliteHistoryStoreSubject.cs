@@ -195,6 +195,9 @@ public partial class SqliteHistoryStoreSubject :
         _engine?.CoverageRanges ?? ImmutableArray<HistoryCoverage>.Empty;
 
     /// <inheritdoc />
+    public bool IsRecording => ExecuteTask is { } run ? !run.IsCompleted : IsEnabled;
+
+    /// <inheritdoc />
     public IReadOnlySet<string> SupportedAggregations => SqliteHistoryStore.AllAggregations;
 
     /// <inheritdoc />

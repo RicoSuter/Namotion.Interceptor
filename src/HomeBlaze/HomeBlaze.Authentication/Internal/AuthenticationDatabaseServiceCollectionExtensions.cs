@@ -28,6 +28,7 @@ internal static class AuthenticationDatabaseServiceCollectionExtensions
         services.AddIdentityCore<ApplicationUser>(ConfigureIdentityOptions)
             .AddRoles<ApplicationRole>()
             .AddEntityFrameworkStores<AuthenticationDbContext>()
+            .AddUserManager<ApplicationUserManager>()
             .AddSignInManager()
             // In place of the factory that AddRoles registers, which adds role claims: the roles are read from the user
             // store on every decision, and a change of roles keeps the security stamp, so role claims would go stale.

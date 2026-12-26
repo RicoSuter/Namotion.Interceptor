@@ -162,9 +162,19 @@
             return;
         }
 
-        for (var index = 0; index < _panes.Count; index++)
+        // Without the root no pane is left whose address could be shown, so the address stays and its path is pending: it
+        // shows its panes once the viewer may see them.
+        _isPathPending = _isPathPending || !Permissions.CanRead(_panes[0].Subject);
+        if (_isPathPending)
         {
-            if (!IsReadable(_panes[index], index == 0 ? null : _panes[index - 1]))
+            RebuildFromPath();
+            StateHasChanged();
+            return;
+        }
+
+        for (var index = 1; index < _panes.Count; index++)
+        {
+            if (!IsReadable(_panes[index], _panes[index - 1]))
             {
                 RemovePanesFrom(index);
                 UpdateUrl();
@@ -175,11 +185,11 @@
         StateHasChanged();
     });
 
-    // A pane the viewer may see: its subject is shown and, below the root, the member of the parent that holds it is
+    // A pane below the root that the viewer may see: its subject is shown and the member of the parent that holds it is
     // readable, as a path through a member the viewer may not read leads nowhere.
-    private bool IsReadable(SubjectPane pane, SubjectPane? parent) =>
+    private bool IsReadable(SubjectPane pane, SubjectPane parent) =>
         Permissions.CanRead(pane.Subject) &&
-        (parent is null || pane.PropertyName is not { } propertyName ||
+        (pane.PropertyName is not { } propertyName ||
          parent.Subject.TryGetRegisteredSubject()?.TryGetProperty(propertyName) is { } property && Permissions.CanRead(property));
 
     private async Task SetRowLayoutAsync(PropertyRowLayout layout)

@@ -100,6 +100,37 @@ public class SignInTests
     }
 
     [Fact]
+    public async Task WhenAVisitorGoesBackOnceAnonymousLostItsRoles_ThenTheSignInDialogStaysAndSignsIn()
+    {
+        // Arrange
+        var userName = TestNames.Create("returning");
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
+        await SetAnonymousRolesAsync([BuiltInRoles.ReaderName]);
+        try
+        {
+            var page = await _fixture.CreatePageAsync();
+            await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
+            await page.WaitUntilInteractiveAsync();
+            await page.Locator("#nav-drawer a[href$='/Demo/Inline.md']").ClickAsync();
+            await _fixture.WaitForUrlAsync(page, url => new Uri(url).AbsolutePath == "/pages/Demo/Inline.md");
+            await SetAnonymousRolesAsync([]);
+            await Assertions.Expect(page.Locator("#sign-in-user-name")).ToBeVisibleAsync();
+
+            // Act
+            await page.EvaluateAsync("() => history.back()");
+            await _fixture.WaitForUrlAsync(page, url => new Uri(url).AbsolutePath == "/pages/Demo/Controls.md");
+
+            // Assert
+            await PlaywrightFixture.FillSignInDialogAsync(page, userName, PlaywrightFixture.Password);
+            await AssertSignedInAsync(page, userName);
+        }
+        finally
+        {
+            await SetAnonymousRolesAsync([]);
+        }
+    }
+
+    [Fact]
     public async Task WhenTheSeededAdministratorSignsInWithAnEmptyPassword_ThenTheySetAPasswordInADialogThatCannotBeClosed()
     {
         // Arrange

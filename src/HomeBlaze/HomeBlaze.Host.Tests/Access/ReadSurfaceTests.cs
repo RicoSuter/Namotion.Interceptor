@@ -16,6 +16,7 @@ using HomeBlaze.Storage;
 using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Blazor.Tests;
 using HomeBlaze.Storage.Files;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -219,6 +220,47 @@ public sealed partial class ReadSurfaceTests : BrowserTestContext
         // Assert
         Assert.Empty(browser.FindAll("[data-testid='subject-pane']"));
         Assert.Equal(2, shown);
+    }
+
+    [Fact]
+    public void WhenTheViewerLosesAndRegainsSightOfTheRoot_ThenTheBrowserClosesAllPanesAndShowsThemAgain()
+    {
+        // Arrange
+        var navigationManager = Services.GetRequiredService<NavigationManager>();
+        navigationManager.NavigateTo("/browser/page.md");
+        var browser = RenderBrowser("page.md");
+        Assert.Equal(2, browser.FindAll("[data-testid='subject-pane']").Count);
+
+        // Act
+        Permissions.NotReadable.Add(_graph.Storage);
+        Permissions.RaiseChanged();
+
+        // Assert
+        browser.WaitForAssertion(() => Assert.Empty(browser.FindAll("[data-testid='subject-pane']")));
+        Assert.EndsWith("/browser/page.md", navigationManager.Uri, StringComparison.Ordinal);
+
+        // Act
+        Permissions.NotReadable.Remove(_graph.Storage);
+        Permissions.RaiseChanged();
+
+        // Assert
+        browser.WaitForAssertion(() => Assert.Equal(2, browser.FindAll("[data-testid='subject-pane']").Count));
+    }
+
+    [Fact]
+    public void WhenTheViewerGainsSightOfTheRoot_ThenTheOpenBrowserShowsThePanesOfItsAddress()
+    {
+        // Arrange
+        Permissions.NotReadable.Add(_graph.Storage);
+        var browser = RenderBrowser("page.md");
+        Assert.Empty(browser.FindAll("[data-testid='subject-pane']"));
+
+        // Act
+        Permissions.NotReadable.Remove(_graph.Storage);
+        Permissions.RaiseChanged();
+
+        // Assert
+        browser.WaitForAssertion(() => Assert.Equal(2, browser.FindAll("[data-testid='subject-pane']").Count));
     }
 
     [Fact]

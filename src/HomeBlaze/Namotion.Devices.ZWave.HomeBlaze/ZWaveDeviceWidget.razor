@@ -81,6 +81,11 @@
             {
                 <MudAlert Severity="Severity.Warning" Dense="true">The device's lifeline misses the controller, so it sends no updates on its own.</MudAlert>
             }
+
+            @if (Permissions.Read(device, static device => device.InterviewMessage, null) is { } interviewMessage)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true">@interviewMessage</MudAlert>
+            }
         }
     </MudStack>
 </MudPaper>
@@ -93,7 +98,7 @@
 
     // A status the roles hide renders as unknown.
     private (string Text, Color Color) Status =>
-        (Permissions.Read(Device, static device => device.IsConnected, (bool?)null), Permissions.Read(Device, static device => device.Status, null)) switch
+        (IsStickConnected, Permissions.Read(Device, static device => device.Status, null)) switch
         {
             // The last known status of a device that answers says nothing while the stick is disconnected.
             (false, ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake or ZWaveNodeStatus.Asleep) => ("Disconnected", Color.Error),
@@ -103,6 +108,12 @@
             (_, ZWaveNodeStatus.Dead) => ("Dead", Color.Error),
             _ => ("Unknown", Color.Default)
         };
+
+    // A ping needs only the stick, while IsConnected is also false for a sleeping device that was never heard from. It
+    // still decides for a role that may read the state of the device but not whether the ping is enabled.
+    private bool? IsStickConnected =>
+        Permissions.Read(Device, static device => device.Ping_IsEnabled, (bool?)null) ??
+        Permissions.Read(Device, static device => device.IsConnected, (bool?)null);
 
     private static string GetLabel(string name, ZWaveComponent component) => component.Endpoint == 0 ? name : $"{name} {component.Endpoint}";
 
