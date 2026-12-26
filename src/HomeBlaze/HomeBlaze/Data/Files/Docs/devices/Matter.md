@@ -282,7 +282,7 @@ The controller keeps its **Commission device** operation, so the subject browser
 
 ### Cancel stops waiting
 
-Leaving the page stops the wait as Cancel does. The commissioned node is found by the node ID that commissioning returns, so it is marked and opened when its `node_added` event arrives, before or after the answer. The controller keeps tracking a canceled request until the server answers it or the connection ends, also after leaving the page, so a new attempt starts at once and one that fails meanwhile names the running commissioning as the likely cause; a definitive answer of the code or the device keeps its own message. Only canceled requests count: an attempt that another caller, such as a second browser tab or an agent, still waits for reports its own failures to that caller.
+Leaving the page stops the wait as Cancel does, and the controller tracks a canceled attempt as [Adding devices](#adding-devices) describes, also after leaving the page. The commissioned node is found by the node ID that commissioning returns, so it is marked and opened when its `node_added` event arrives, before or after the answer. Only canceled requests count: an attempt that another caller, such as a second browser tab or an agent, still waits for reports its own failures to that caller.
 
 - Alternatives: no Cancel, which leaves the panel waiting for up to 3 minutes; hiding the node that appears after a cancel, which would hide a device the fabric now holds; blocking new attempts until the canceled one ends, which holds back a new code for a different device for up to 3 minutes.
 
