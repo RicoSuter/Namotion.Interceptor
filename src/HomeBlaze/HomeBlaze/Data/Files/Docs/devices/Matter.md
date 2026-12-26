@@ -116,6 +116,14 @@ HomeBlaze checks the border router while it is connected to the Matter server: w
 | The border router cannot be reached or is restarting | Shows why and what to check, and tries again. The Matter server keeps the dataset. |
 | The border router's state cannot be read | Shows why. The dataset is still stored in the Matter server, as when the firmware version cannot be read. |
 
+The four hex digits of a created network's name, such as `HomeBlaze-BD71`, are its PAN ID, which HomeBlaze picks at random, so that networks nearby are unlikely to have the same one. To give the network a name of your own, of up to 16 characters, create it on the border router before you set the **Thread border router URL**, and HomeBlaze uses it:
+
+```bash
+docker compose --profile thread exec thread bash -c 'ot-ctl dataset init new && ot-ctl dataset networkname MyHome && ot-ctl dataset channel 15 && ot-ctl dataset commit active && ot-ctl ifconfig up && ot-ctl thread start'
+```
+
+A network cannot be renamed later without adding its devices again.
+
 HomeBlaze stores the dataset in its own entry of the Matter server, `homeblaze-thread-` and the extended PAN ID, and never writes the default entry or an entry of another program. It adds devices over Bluetooth with that entry, so a Thread device needs a reachable border router whose dataset is stored, and a Wi-Fi device needs the Wi-Fi credentials. Until the entry is stored, a code that also names the network and a manual code are added on the network only, and a code that names only Bluetooth is refused while the server's default entry holds a dataset. Other programs that add devices through the same server use its default entry. HomeBlaze never removes an entry, so the server keeps the keys of every network the border router had. While the connection uses a border router, a dataset cannot be set by hand. If another program gives the Matter server a Thread network while HomeBlaze creates its first one, the server keeps both.
 
 The page and the widget show whether the border router is connected and whether its network was passed to the Matter server (in place of whether a Thread dataset is set), and the page also shows the network name, the stick's firmware and what to check when something is wrong. HomeBlaze cannot tell wrong firmware from other reasons why the border router does not answer. It never shows, logs or stores the dataset.
