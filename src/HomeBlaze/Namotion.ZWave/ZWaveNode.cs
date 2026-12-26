@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.DeviceDatabase;
+using Namotion.ZWave.Diagnostics;
 using Namotion.ZWave.Network;
 
 namespace Namotion.ZWave;
@@ -13,6 +14,10 @@ namespace Namotion.ZWave;
 public sealed class ZWaveNode
 {
     private volatile NodeState _state;
+    private int _isLinkStatisticsChangePending;
+
+    // Clears the pending mark and raises ZWaveController.LinkStatisticsChanged; created once, null without link diagnostics.
+    private readonly Action? _raiseLinkStatisticsChanged;
 
     internal ZWaveNode(ZWaveNetwork network, byte id, ZWaveProtocolInfo protocolInfo, ZWaveNodeStatus status)
     {
@@ -24,6 +29,17 @@ public sealed class ZWaveNode
         _state = state with { InterviewOutcome = InterviewOutcomes.Compute(state) };
         Warnings = new WarningLimiter(network.Options.TimeProvider, WarningLimiter.OneMinute);
         SendQueue = new NodeSendQueue(network, this);
+        if (network.Options.ReadLinkDiagnostics)
+        {
+            var args = new ZWaveLinkStatisticsChangedEventArgs(this);
+            _raiseLinkStatisticsChanged = () =>
+            {
+                // Cleared before the handlers run, so that a change they cause raises another event.
+                Volatile.Write(ref _isLinkStatisticsChangePending, 0);
+                network.Controller.OnLinkStatisticsChanged(args);
+            };
+            Link = new NodeLinkState(OnLinkChanged);
+        }
     }
 
     /// <summary>The node ID, 1 to 232.</summary>
@@ -92,6 +108,14 @@ public sealed class ZWaveNode
     /// requests, see <see cref="ZWaveEndpoint.SendAsync"/>.
     /// </summary>
     public ImmutableArray<ZWaveEndpoint> Endpoints => _state.Endpoints;
+
+    /// <summary>
+    /// The link statistics of the current connection: transmissions and received commands counted from the connect on,
+    /// the last known signal strength, route and neighbors; <see cref="ZWaveController.LinkStatisticsChanged"/> reports
+    /// changes. Null unless <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is set. Each read returns a new
+    /// snapshot; read while the dispatch loop changes the statistics, its values may come from consecutive changes.
+    /// </summary>
+    public ZWaveLinkStatistics? LinkStatistics => Link?.Snapshot;
 
     /// <summary>
     /// The node sent a command: a report, a notification, a Get or a command that was not decoded, once per command of a
@@ -184,6 +208,33 @@ public sealed class ZWaveNode
         return new DynamicRefresh(Network, this).RunKeepingAwakeAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Reads the node's route and neighbors from the controller's memory into <see cref="LinkStatistics"/>, after the reads
+    /// requested before; nothing is sent to the node, so a sleeping node is read as well. Completes when both reads are done
+    /// or skipped: a function the controller does not list, or one that it did not answer in time, refused or answered with
+    /// something invalid earlier in this connection, is skipped, and its value stays as it is.
+    /// </summary>
+    /// <param name="cancellationToken">Stops waiting; the reads still run.</param>
+    /// <exception cref="InvalidOperationException">
+    /// <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is not set, or the node is the controller's own node. The task
+    /// faults with it when the reads of this connection stopped after an unexpected error, which is logged, while the
+    /// connection is still up.
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">The task faults with it when the controller was disposed before the reads ended.</exception>
+    /// <exception cref="ZWaveConnectionException">The task faults with it when the connection failed before the reads ended.</exception>
+    /// <exception cref="OperationCanceledException">The task faults with it when the <paramref name="cancellationToken"/> was canceled.</exception>
+    public Task ReadLinkDiagnosticsAsync(CancellationToken cancellationToken = default)
+    {
+        var reader = Network.Controller.LinkDiagnostics
+            ?? throw new InvalidOperationException("Link diagnostics are not read; set ZWaveControllerOptions.ReadLinkDiagnostics.");
+        if (Id == Network.OwnNodeId)
+        {
+            throw new InvalidOperationException($"Node {Id} is the controller's own node, which has no route or neighbors.");
+        }
+
+        return reader.ReadAsync(this, cancellationToken);
+    }
+
     internal ZWaveNetwork Network { get; }
 
     /// <summary>Whether the node was added to the running connection, which makes it active.</summary>
@@ -203,11 +254,24 @@ public sealed class ZWaveNode
     /// <summary>Limits the Warnings about this node, such as retries and unknown commands, to one per minute.</summary>
     internal WarningLimiter Warnings { get; }
 
+    /// <summary>The link statistics, changed only on the dispatch loop; null unless <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is set.</summary>
+    internal NodeLinkState? Link { get; }
+
     /// <summary>The current snapshot; replaced only on the dispatch loop.</summary>
     internal NodeState State
     {
         get => _state;
         set => _state = value;
+    }
+
+    // On the dispatch loop after each change of Link: queues one raise unless one is queued already, so the changes made
+    // before it runs raise one event. Does nothing once the network stopped.
+    private void OnLinkChanged()
+    {
+        if (Interlocked.Exchange(ref _isLinkStatisticsChangePending, 1) == 0)
+        {
+            Network.TryPost(_raiseLinkStatisticsChanged!);
+        }
     }
 
     private void ThrowIfNotActive()

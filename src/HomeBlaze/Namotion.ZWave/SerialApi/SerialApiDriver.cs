@@ -10,6 +10,9 @@ namespace Namotion.ZWave.SerialApi;
 /// </summary>
 internal sealed class SerialApiDriver : IAsyncDisposable
 {
+    /// <summary>How long a diagnostic request waits for its response.</summary>
+    internal static readonly TimeSpan DiagnosticResponseTimeout = TimeSpan.FromSeconds(1);
+
     private readonly FrameStream _frames;
     private readonly ZWaveControllerOptions _options;
     private readonly ILogger _logger;
@@ -75,6 +78,14 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     /// </summary>
     public Task<DataFrame> SendRequestAsync(byte function, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken) =>
         Enqueue(new SerialApiTransaction(function, payload, callback: null, cancellationToken));
+
+    /// <summary>
+    /// Sends a request like <see cref="SendRequestAsync"/> in the lowest lane: it is written only when no other request is
+    /// queued, never preempts the transaction in flight, and times out after <see cref="DiagnosticResponseTimeout"/>.
+    /// </summary>
+    /// <exception cref="ZWaveTimeoutException">The ACK or the response did not arrive in time; the connection stays up.</exception>
+    public Task<DataFrame> SendDiagnosticRequestAsync(byte function, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken) =>
+        Enqueue(new SerialApiTransaction(function, payload, callback: null, cancellationToken) { IsDiagnostic = true });
 
     /// <summary>
     /// Sends a request that is answered with a response and then a callback, and returns the callback, or <c>null</c> when
@@ -267,7 +278,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
             return null;
         }
 
-        var response = await WaitOrDefaultAsync(transaction.Response, _options.ResponseTimeout, stopping).ConfigureAwait(false);
+        var response = await WaitOrDefaultAsync(transaction.Response, transaction.IsDiagnostic ? DiagnosticResponseTimeout : _options.ResponseTimeout, stopping).ConfigureAwait(false);
         return response is { } refusal && transaction.MayRefuseOnlyRepetition(refusal) ? null : response;
     }
 

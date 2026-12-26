@@ -1,0 +1,31 @@
+using System.Collections.Immutable;
+
+namespace Namotion.ZWave.Diagnostics;
+
+/// <summary>
+/// A snapshot of the link between the controller and a node: transmission counts of the current connection, the last
+/// known signal strength, route and neighbors.
+/// </summary>
+/// <param name="TransmitCount">The acknowledged transmission attempts.</param>
+/// <param name="TransmitFailureCount">The transmission attempts that failed (no acknowledgment, failure, no route, controller not idle).</param>
+/// <param name="CommandFailureCount">The commands that failed after all attempts.</param>
+/// <param name="ResponseTimeoutCount">The acknowledged Get commands that got no report.</param>
+/// <param name="ReceivedCount">The commands received from the node, including unknown and unsupported ones.</param>
+/// <param name="ReceiveErrorCount">The received commands that were malformed.</param>
+/// <param name="LastTransmitStatus">The status of the last transmission; null before the first one.</param>
+/// <param name="SignalStrength">The averaged signal strength of the last transmissions; null when unknown.</param>
+/// <param name="Route">The last known route; null when unknown.</param>
+/// <param name="Neighbors">The node IDs of the neighbors the node reported; null when unknown.</param>
+/// <param name="LastReadTime">When the route or the neighbors were last read; null when never.</param>
+public readonly record struct ZWaveLinkStatistics(
+    long TransmitCount,
+    long TransmitFailureCount,
+    long CommandFailureCount,
+    long ResponseTimeoutCount,
+    long ReceivedCount,
+    long ReceiveErrorCount,
+    ZWaveTransmitStatus? LastTransmitStatus,
+    ZWaveRssi? SignalStrength,
+    ZWaveRoute? Route,
+    ImmutableArray<byte>? Neighbors,
+    DateTimeOffset? LastReadTime);

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.Diagnostics;
 using Namotion.ZWave.SerialApi;
 
 namespace Namotion.ZWave.Network;
@@ -85,6 +86,7 @@ internal sealed class FrameHandler
                 LogUnknownCommand(node, item.Endpoint, unknown);
             }
 
+            node.Link?.OnReceived(item.Command is UnknownCommand { Reason: UnknownCommandReason.Malformed });
             node.SendQueue.CompleteWaiter(item);
             var args = new ZWaveCommandReceivedEventArgs(node, item);
             node.OnCommandReceived(args);
@@ -135,6 +137,10 @@ internal sealed class FrameHandler
             {
                 result = await _network.Driver.SendDataAsync(node.Id, bytes, CommandEncoding.DefaultTransmitOptions, immediate: true, _network.Stopping).ConfigureAwait(false);
                 attempt++;
+                if (result.IsAccepted && node.Link is { } link)
+                {
+                    PostTransmitted(link, result);
+                }
             }
             while (result.IsAccepted && result.TransmitStatus != ZWaveTransmitStatus.Ok && attempt < attempts);
 
@@ -156,6 +162,11 @@ internal sealed class FrameHandler
             LogAnswerFailure(node, answer, exception.Message, exception);
         }
     }
+
+    // Posted, not awaited, so that a retry does not wait for the dispatch loop. A method of its own, so that the closure is
+    // allocated only when the attempt is counted, not per attempt of the async loop.
+    private void PostTransmitted(NodeLinkState link, SendDataResult result) =>
+        _network.TryPost(() => link.OnTransmitted(result));
 
     private void LogAnswerFailure(ZWaveNode node, ZWaveSupervisionAnswer answer, string reason, Exception? exception)
     {

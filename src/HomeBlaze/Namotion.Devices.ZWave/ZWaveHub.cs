@@ -40,6 +40,7 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
         Port = 0;
         SetWakeUpDestination = true;
         ConfigureLifeline = true;
+        ReadLinkDiagnostics = true;
         HomeId = null;
         DeviceConfigurations = [];
 
@@ -47,6 +48,7 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
         Status = ServiceStatus.Stopped;
         StatusMessage = null;
         ConnectedHomeId = null;
+        OwnNodeId = null;
         Manufacturer = null;
         Model = null;
         ProductCode = null;
@@ -87,6 +89,13 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
     /// <summary>Gets or sets whether the interview adds the controller to a lifeline that misses it (default true).</summary>
     [Configuration]
     public partial bool ConfigureLifeline { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the devices show their link: transmission counts, routes and neighbors, read from the stick
+    /// without radio traffic (default true).
+    /// </summary>
+    [Configuration]
+    public partial bool ReadLinkDiagnostics { get; set; }
 
     /// <summary>Gets or sets the home ID of the network the device configurations belong to; set from the stick at the first connect.</summary>
     [Configuration]
@@ -150,6 +159,10 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
     // The home ID of the stick at the last connect, written only by the background service; tracked so that the derived
     // properties that read it change.
     internal partial uint? ConnectedHomeId { get; set; }
+
+    // The controller's own node ID at the last connect, written only by the background service; tracked so that the
+    // derived texts that name nodes change.
+    internal partial int? OwnNodeId { get; set; }
 
     /// <summary>Gets the home ID of the stick with all but its last byte masked, or null before the first connect.</summary>
     [Derived]

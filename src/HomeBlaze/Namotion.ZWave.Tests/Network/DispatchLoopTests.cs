@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave.Network;
@@ -73,6 +74,31 @@ public class DispatchLoopTests
         Assert.Equal(new[] { "frame 1", "work" }, handled);
         Assert.True(loop.Stopping.IsCancellationRequested);
         await Assert.ThrowsAsync<ObjectDisposedException>(() => loop.InvokeAsync(() => { }).WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
+    public async Task WhenAPostedWorkItemThrows_ThenItIsLoggedAndTheNextWorkItemRuns()
+    {
+        // Arrange
+        var frames = Channel.CreateUnbounded<DataFrame>();
+        var source = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var logger = new RecordingLogger();
+        using var loop = new DispatchLoop(frames.Reader, source.Task, _ => { }, () => new ObjectDisposedException("loop"), logger);
+        var handled = new ConcurrentQueue<string>();
+
+        // Act
+        var isPosted = loop.TryPost(() => throw new InvalidOperationException("posted"));
+        await loop.InvokeAsync(() => handled.Enqueue("work")).WaitAsync(TestTimeouts.Default);
+        frames.Writer.TryComplete();
+        source.SetResult();
+        await loop.Completion.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(isPosted);
+        Assert.Equal(new[] { "work" }, handled);
+        var entry = Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.IsType<InvalidOperationException>(entry.Exception);
+        Assert.False(loop.TryPost(() => handled.Enqueue("too late")));
     }
 
     private static DispatchLoop CreateLoop(ChannelReader<DataFrame> frames, ConcurrentQueue<string> handled) =>

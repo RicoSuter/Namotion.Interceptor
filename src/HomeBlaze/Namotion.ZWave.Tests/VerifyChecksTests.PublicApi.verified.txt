@@ -12646,6 +12646,59 @@ namespace Namotion.ZWave.DeviceDatabase
         public static bool operator >=(Namotion.ZWave.DeviceDatabase.ZWaveVersion left, Namotion.ZWave.DeviceDatabase.ZWaveVersion right) { }
     }
 }
+namespace Namotion.ZWave.Diagnostics
+{
+    public readonly struct ZWaveLinkStatistics : System.IEquatable<Namotion.ZWave.Diagnostics.ZWaveLinkStatistics>
+    {
+        public ZWaveLinkStatistics(long TransmitCount, long TransmitFailureCount, long CommandFailureCount, long ResponseTimeoutCount, long ReceivedCount, long ReceiveErrorCount, Namotion.ZWave.ZWaveTransmitStatus? LastTransmitStatus, Namotion.ZWave.Diagnostics.ZWaveRssi? SignalStrength, Namotion.ZWave.Diagnostics.ZWaveRoute? Route, System.Collections.Immutable.ImmutableArray<byte>? Neighbors, System.DateTimeOffset? LastReadTime) { }
+        public long CommandFailureCount { get; init; }
+        public System.DateTimeOffset? LastReadTime { get; init; }
+        public Namotion.ZWave.ZWaveTransmitStatus? LastTransmitStatus { get; init; }
+        public System.Collections.Immutable.ImmutableArray<byte>? Neighbors { get; init; }
+        public long ReceiveErrorCount { get; init; }
+        public long ReceivedCount { get; init; }
+        public long ResponseTimeoutCount { get; init; }
+        public Namotion.ZWave.Diagnostics.ZWaveRoute? Route { get; init; }
+        public Namotion.ZWave.Diagnostics.ZWaveRssi? SignalStrength { get; init; }
+        public long TransmitCount { get; init; }
+        public long TransmitFailureCount { get; init; }
+    }
+    public sealed class ZWaveRoute : System.IEquatable<Namotion.ZWave.Diagnostics.ZWaveRoute>
+    {
+        public ZWaveRoute(Namotion.ZWave.Diagnostics.ZWaveRouteKind Kind, System.Collections.Immutable.ImmutableArray<byte> Repeaters, Namotion.ZWave.Diagnostics.ZWaveRouteSpeed? Speed) { }
+        [System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "LastWorking",
+                "FirstFailed"})]
+        public System.ValueTuple<byte, byte>? FailedHop { get; init; }
+        public Namotion.ZWave.Diagnostics.ZWaveRouteKind Kind { get; init; }
+        public System.Collections.Immutable.ImmutableArray<byte> Repeaters { get; init; }
+        public Namotion.ZWave.Diagnostics.ZWaveRouteSpeed? Speed { get; init; }
+        public bool Equals(Namotion.ZWave.Diagnostics.ZWaveRoute? other) { }
+        public override int GetHashCode() { }
+    }
+    public enum ZWaveRouteKind : byte
+    {
+        LastWorking = 1,
+        NextToLastWorking = 2,
+        Application = 16,
+        LastTransmission = 128,
+    }
+    public enum ZWaveRouteSpeed : byte
+    {
+        Speed9600 = 1,
+        Speed40K = 2,
+        Speed100K = 3,
+    }
+    public readonly struct ZWaveRssi : System.IEquatable<Namotion.ZWave.Diagnostics.ZWaveRssi>
+    {
+        public ZWaveRssi(sbyte Value) { }
+        public int? Dbm { get; }
+        public bool IsNoSignalDetected { get; }
+        public bool IsReceiverSaturated { get; }
+        public sbyte Value { get; init; }
+        public override string ToString() { }
+    }
+}
 namespace Namotion.ZWave.NodeCache
 {
     public interface IZWaveNodeCache
@@ -12752,6 +12805,7 @@ namespace Namotion.ZWave
         public event System.EventHandler<Namotion.ZWave.ZWaveCommandReceivedEventArgs>? CommandReceived;
         public event System.EventHandler<Namotion.ZWave.ZWaveInterviewOutcomeChangedEventArgs>? InterviewOutcomeChanged;
         public event System.EventHandler<Namotion.ZWave.ZWaveInterviewStageChangedEventArgs>? InterviewStageChanged;
+        public event System.EventHandler<Namotion.ZWave.ZWaveLinkStatisticsChangedEventArgs>? LinkStatisticsChanged;
         public event System.EventHandler<System.EventArgs>? NetworkManagementStateChanged;
         public event System.EventHandler<Namotion.ZWave.ZWaveNodeAddedEventArgs>? NodeAdded;
         public event System.EventHandler<Namotion.ZWave.ZWaveNodeStatusChangedEventArgs>? NodeStatusChanged;
@@ -12791,6 +12845,7 @@ namespace Namotion.ZWave
         public int MaximumSendAttempts { get; init; }
         public Namotion.ZWave.NodeCache.IZWaveNodeCache? NodeCache { get; init; }
         public System.TimeSpan NodeCacheSaveTimeout { get; init; }
+        public bool ReadLinkDiagnostics { get; init; }
         public System.TimeSpan ReportTimeout { get; init; }
         public System.TimeSpan ResponseTimeout { get; init; }
         public System.TimeSpan SendDataAbortTimeout { get; init; }
@@ -12881,6 +12936,11 @@ namespace Namotion.ZWave
         AvRemote = 10,
         AvDevice = 11,
     }
+    public sealed class ZWaveLinkStatisticsChangedEventArgs : System.EventArgs
+    {
+        public ZWaveLinkStatisticsChangedEventArgs(Namotion.ZWave.ZWaveNode node) { }
+        public Namotion.ZWave.ZWaveNode Node { get; }
+    }
     public enum ZWaveNetworkManagementState
     {
         Unavailable = 0,
@@ -12950,6 +13010,7 @@ namespace Namotion.ZWave
         public Namotion.ZWave.ZWaveInterviewOutcome InterviewOutcome { get; }
         public Namotion.ZWave.ZWaveInterviewStage InterviewStage { get; }
         public bool? IsControllerInLifeline { get; }
+        public Namotion.ZWave.Diagnostics.ZWaveLinkStatistics? LinkStatistics { get; }
         public ushort? ManufacturerId { get; }
         public ushort? ProductId { get; }
         public ushort? ProductType { get; }
@@ -12957,6 +13018,7 @@ namespace Namotion.ZWave
         public Namotion.ZWave.ZWaveNodeStatus Status { get; }
         public event System.EventHandler<Namotion.ZWave.ZWaveCommandReceivedEventArgs>? CommandReceived;
         public System.Threading.Tasks.Task<bool> PingAsync(System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task ReadLinkDiagnosticsAsync(System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task RefreshValuesAsync(System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<Namotion.ZWave.ZWaveInterviewOutcome> ReinterviewAsync(System.Threading.CancellationToken cancellationToken = default) { }
     }

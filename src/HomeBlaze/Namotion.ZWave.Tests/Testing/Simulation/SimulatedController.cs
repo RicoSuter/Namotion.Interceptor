@@ -10,8 +10,10 @@ namespace Namotion.ZWave.Tests.Testing.Simulation;
 /// <summary>
 /// An in-process 500-series Serial API controller with home ID 0xC0FFEE01 and own node ID 1, and scripted nodes. It
 /// answers the startup requests, GetNodeProtocolInfo, SendData (response, callback with the node's transmit status, then
-/// the node's answers as ApplicationCommandHandler frames), RequestNodeInfo (ApplicationUpdate) and SendDataAbort, and
-/// <see cref="Management"/> answers the requests that add and remove nodes. Its node list changes only when a test changes it.
+/// the node's answers as ApplicationCommandHandler frames), RequestNodeInfo (ApplicationUpdate), SendDataAbort, the
+/// link diagnostics (SerialApiSetup, GetPriorityRoute and GetRoutingInfo), and <see cref="Management"/> answers the requests
+/// that add and remove nodes. It lists every function unless a test calls <see cref="Unlist"/>. Its node list changes only
+/// when a test changes it.
 /// </summary>
 internal sealed class SimulatedController : IZWaveTransport
 {
@@ -25,6 +27,10 @@ internal sealed class SimulatedController : IZWaveTransport
     private readonly Lock _lock = new();
     private readonly ConcurrentDictionary<byte, SimulatedNode> _nodes;
     private readonly SortedSet<byte> _networkNodeIds;
+    private readonly byte[] _functionBitmask = Enumerable.Repeat((byte)0xFF, 32).ToArray();
+    private SimulatedAnswer _priorityRouteAnswer;
+    private SimulatedAnswer _routingInfoAnswer;
+    private byte[]? _transmitReport;
     private int _invalidNodeLists;
     private int _rejectedSendData;
     private int _rejectedRequestNodeInfo;
@@ -37,7 +43,7 @@ internal sealed class SimulatedController : IZWaveTransport
         Management = new SimulatedNetworkManagement(Stick);
         Stick.SetResponse(FunctionId.GetControllerVersion, [.. "Z-Wave 4.54"u8, 0x00, 0x01]);
         Stick.SetResponse(FunctionId.GetControllerId, 0xC0, 0xFF, 0xEE, 0x01, OwnNodeId);
-        Stick.SetResponse(FunctionId.GetSerialApiCapabilities, [0x01, 0x01, 0x00, 0x86, 0x00, 0x01, 0x00, 0x5A, .. Enumerable.Repeat((byte)0xFF, 32)]);
+        Stick.SetResponse(FunctionId.GetSerialApiCapabilities, GetCapabilities());
         Stick.SetResponse(FunctionId.GetControllerCapabilities, 0x1C);
     }
 
@@ -81,6 +87,58 @@ internal sealed class SimulatedController : IZWaveTransport
     /// </summary>
     public ConcurrentDictionary<byte, byte[]> ProtocolInfoOverrides { get; } = new();
 
+    /// <summary>
+    /// GetPriorityRoute responses by node ID that replace the default, <c>[node, 1, 0, 0, 0, 0, 3]</c>: the last working
+    /// route, direct, at 100 kbit/s.
+    /// </summary>
+    public ConcurrentDictionary<byte, byte[]> PriorityRoutes { get; } = new();
+
+    /// <summary>The neighbors by node ID that replace the default for GetRoutingInfo: every node of the node list but the asked one.</summary>
+    public ConcurrentDictionary<byte, byte[]> Neighbors { get; } = new();
+
+    /// <summary>How the controller answers GetPriorityRoute.</summary>
+    public SimulatedAnswer PriorityRouteAnswer
+    {
+        get { lock (_lock) { return _priorityRouteAnswer; } }
+        set { lock (_lock) { _priorityRouteAnswer = value; } }
+    }
+
+    /// <summary>How the controller answers GetRoutingInfo.</summary>
+    public SimulatedAnswer RoutingInfoAnswer
+    {
+        get { lock (_lock) { return _routingInfoAnswer; } }
+        set { lock (_lock) { _routingInfoAnswer = value; } }
+    }
+
+    /// <summary>
+    /// The transmit report, the bytes after the callback ID and the status, of every SendData callback. When set, the
+    /// controller lists the transmit report in SerialApiSetup and enables it; otherwise it answers every SerialApiSetup
+    /// command with "unsupported" and its callbacks have no report.
+    /// </summary>
+    public byte[]? TransmitReport
+    {
+        get { lock (_lock) { return _transmitReport; } }
+        set { lock (_lock) { _transmitReport = value; } }
+    }
+
+    /// <summary>Removes functions from the functions the controller lists; a host sees it at its next connect.</summary>
+    public void Unlist(params byte[] functions)
+    {
+        byte[] capabilities;
+        lock (_lock)
+        {
+            foreach (var function in functions)
+            {
+                _functionBitmask[(function - 1) / 8] &= (byte)~(1 << ((function - 1) % 8));
+            }
+
+            capabilities = GetCapabilities();
+        }
+
+        // Outside the lock: the stick calls the request handler under its own lock, and the handler takes this one.
+        Stick.SetResponse(FunctionId.GetSerialApiCapabilities, capabilities);
+    }
+
     public ValueTask<Stream> OpenAsync(CancellationToken cancellationToken) => Stick.OpenAsync(cancellationToken);
 
     /// <summary>Starts a driver on the simulator's clock and waits until its startup NAK was written.</summary>
@@ -89,6 +147,13 @@ internal sealed class SimulatedController : IZWaveTransport
     /// <summary>Connects a controller on the simulator's clock, which advances only when a test advances it.</summary>
     public Task<ZWaveController> ConnectAsync(ZWaveControllerOptions? options = null, ILoggerFactory? loggerFactory = null) =>
         ZWaveController.ConnectAsync(this, (options ?? new ZWaveControllerOptions()) with { TimeProvider = Time }, loggerFactory);
+
+    /// <summary>
+    /// Connects like <see cref="ConnectAsync"/> with <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> on, and with
+    /// <see cref="ZWaveControllerOptions.StopNetworkManagementOnConnect"/>, without which transmit reports are not enabled.
+    /// </summary>
+    public Task<ZWaveController> ConnectWithLinkDiagnosticsAsync(ZWaveControllerOptions? options = null, ILoggerFactory? loggerFactory = null) =>
+        ConnectAsync((options ?? new ZWaveControllerOptions()) with { ReadLinkDiagnostics = true, StopNetworkManagementOnConnect = true }, loggerFactory);
 
     /// <summary>
     /// Replaces the node list the controller has in its memory by its own node and the given ones. Neither a device nor a
@@ -178,8 +243,61 @@ internal sealed class SimulatedController : IZWaveTransport
         FunctionId.RequestNodeInfo => HandleRequestNodeInfo(request.Payload[0]),
         FunctionId.SendDataAbort => [],
         FunctionId.GetSerialApiInitData => [Response(FunctionId.GetSerialApiInitData, GetNodeList())],
+        FunctionId.SerialApiSetup => [Response(FunctionId.SerialApiSetup, AnswerSetup(request.Payload[0]))],
+        FunctionId.GetPriorityRoute => Answer(FunctionId.GetPriorityRoute, PriorityRouteAnswer, request.Payload[0]),
+        FunctionId.GetRoutingInfo => Answer(FunctionId.GetRoutingInfo, RoutingInfoAnswer, request.Payload[0]),
         _ => Management.Handle(request)
     };
+
+    // Called under the lock or from the constructor.
+    private byte[] GetCapabilities() => [0x01, 0x01, 0x00, 0x86, 0x00, 0x01, 0x00, 0x5A, .. _functionBitmask];
+
+    // GetSupportedCommands lists only the transmit report, and SetTxStatusReport enables it; [0x00, command] is "unsupported".
+    private byte[] AnswerSetup(byte command) => TransmitReport is null ? [0x00, command] : command switch
+    {
+        0x01 => [0x01, 0x02],
+        0x02 => [0x02, 0x01],
+        _ => [0x00, command]
+    };
+
+    private List<byte[]> Answer(byte function, SimulatedAnswer answer, byte nodeId) => answer switch
+    {
+        SimulatedAnswer.Silent => [],
+        SimulatedAnswer.Garbage => [Response(function, [0xFF])],
+        _ => [Response(function, function == FunctionId.GetPriorityRoute ? GetPriorityRoute(nodeId) : GetRoutingInfo(nodeId))]
+    };
+
+    private byte[] GetPriorityRoute(byte nodeId) =>
+        PriorityRoutes.TryGetValue(nodeId, out var route) ? route : [nodeId, 0x01, 0x00, 0x00, 0x00, 0x00, 0x03];
+
+    private byte[] GetRoutingInfo(byte nodeId)
+    {
+        byte[] neighbors;
+        if (!Neighbors.TryGetValue(nodeId, out var configured))
+        {
+            lock (_lock)
+            {
+                neighbors = _networkNodeIds.Where(id => id != nodeId).ToArray();
+            }
+        }
+        else
+        {
+            neighbors = configured;
+        }
+
+        return ToBitmask(neighbors);
+    }
+
+    private static byte[] ToBitmask(IEnumerable<byte> nodeIds)
+    {
+        var nodeBitmask = new byte[29];
+        foreach (var nodeId in nodeIds)
+        {
+            nodeBitmask[(nodeId - 1) / 8] |= (byte)(1 << ((nodeId - 1) % 8));
+        }
+
+        return nodeBitmask;
+    }
 
     private byte[] GetNodeList()
     {
@@ -188,13 +306,10 @@ internal sealed class SimulatedController : IZWaveTransport
             return [0x05];
         }
 
-        var nodeBitmask = new byte[29];
+        byte[] nodeBitmask;
         lock (_lock)
         {
-            foreach (var nodeId in _networkNodeIds)
-            {
-                nodeBitmask[(nodeId - 1) / 8] |= (byte)(1 << ((nodeId - 1) % 8));
-            }
+            nodeBitmask = ToBitmask(_networkNodeIds);
         }
 
         return [0x05, 0x08, 29, .. nodeBitmask, 0x05, 0x00];
@@ -232,7 +347,7 @@ internal sealed class SimulatedController : IZWaveTransport
         var frames = new List<byte[]>
         {
             Response(FunctionId.SendData, [0x01]),
-            FrameEncoder.Encode(FrameType.Request, FunctionId.SendData, [callbackId, (byte)status, 0x00, 0x02])
+            FrameEncoder.Encode(FrameType.Request, FunctionId.SendData, [callbackId, (byte)status, .. TransmitReport ?? [0x00, 0x02]])
         };
         foreach (var (answerEndpoint, answer) in answers)
         {

@@ -11,10 +11,44 @@ public partial class ZWaveHub
     // loop it runs on, or a bind that waited for a handler, would deadlock.
     private readonly Lock _dispatchLock = new();
 
+    // The controller whose nodes the devices are bound to, written and read only under _dispatchLock, so that a late event
+    // of an old controller changes no device once the next connection is bound. It is not cleared at the disconnect, which
+    // must not wait for a handler; until the next bind, the old controller's statistics are still the device's last ones.
+    private ZWaveController? _boundController;
+
+    /// <summary>
+    /// Gets the name of a node for a text, such as "Hallway Plug (3)": "Controller" for the own node, the device's title
+    /// with the node ID, "Node 7 (hidden)", "Node 7 (not in network)" or "Node 7". Reads only tracked properties, so that a
+    /// derived property that calls it changes with the names.
+    /// </summary>
+    internal string GetNodeName(int nodeId)
+    {
+        if (nodeId == OwnNodeId)
+        {
+            return "Controller";
+        }
+
+        if (Devices.TryGetValue(nodeId, out var device))
+        {
+            // The default title "Node 7" and the title "Model (7)" name the node ID already.
+            var title = device.Title ?? $"Node {nodeId}";
+            var suffix = $" ({nodeId})";
+            return title.EndsWith(suffix, StringComparison.Ordinal) || title == $"Node {nodeId}" ? title : title + suffix;
+        }
+
+        if (!NetworkNodeIds.Contains(nodeId))
+        {
+            return $"Node {nodeId} (not in network)";
+        }
+
+        return GetDeviceConfiguration(nodeId)?.IsHidden == true ? $"Node {nodeId} (hidden)" : $"Node {nodeId}";
+    }
+
     // Runs under _dispatchLock. Keeps the device of each node that is still in the network, and disposes the devices of
     // nodes that left it or are hidden now.
     private void BindDevices(ZWaveController controller, ImmutableArray<byte> hiddenNodeIds)
     {
+        _boundController = controller;
         var existing = Devices;
         var devices = new Dictionary<int, ZWaveDevice>();
         foreach (var node in controller.Nodes.Values.OrderBy(node => node.Id))
@@ -74,6 +108,7 @@ public partial class ZWaveHub
         controller.NodeStatusChanged += OnNodeStatusChanged;
         controller.InterviewStageChanged += OnInterviewStageChanged;
         controller.InterviewOutcomeChanged += OnInterviewOutcomeChanged;
+        controller.LinkStatisticsChanged += OnLinkStatisticsChanged;
     }
 
     private void Unsubscribe(ZWaveController controller)
@@ -84,6 +119,7 @@ public partial class ZWaveHub
         controller.NodeStatusChanged -= OnNodeStatusChanged;
         controller.InterviewStageChanged -= OnInterviewStageChanged;
         controller.InterviewOutcomeChanged -= OnInterviewOutcomeChanged;
+        controller.LinkStatisticsChanged -= OnLinkStatisticsChanged;
     }
 
     // The handlers run on the SDK's dispatch loop, one at a time; they never wait for an SDK request or a save. An added
@@ -129,6 +165,19 @@ public partial class ZWaveHub
             if (Devices.TryGetValue(eventArgs.Node.Id, out var device))
             {
                 device.Complete(eventArgs.Node);
+            }
+        }
+    }
+
+    private void OnLinkStatisticsChanged(object? sender, ZWaveLinkStatisticsChangedEventArgs eventArgs)
+    {
+        lock (_dispatchLock)
+        {
+            if (ReferenceEquals(sender, _boundController) &&
+                eventArgs.Node.LinkStatistics is { } statistics &&
+                Devices.TryGetValue(eventArgs.Node.Id, out var device))
+            {
+                device.ApplyLinkStatistics(statistics);
             }
         }
     }

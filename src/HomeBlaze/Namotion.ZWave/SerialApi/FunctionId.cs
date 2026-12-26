@@ -6,6 +6,7 @@ internal static class FunctionId
     public const byte ApplicationCommandHandler = 0x04;
     public const byte GetControllerCapabilities = 0x05;
     public const byte GetSerialApiCapabilities = 0x07;
+    public const byte SerialApiSetup = 0x0B;
     public const byte SendData = 0x13;
     public const byte GetControllerVersion = 0x15;
     public const byte SendDataAbort = 0x16;
@@ -19,6 +20,8 @@ internal static class FunctionId
     public const byte RequestNodeInfo = 0x60;
     public const byte RemoveFailedNode = 0x61;
     public const byte IsFailedNode = 0x62;
+    public const byte GetRoutingInfo = 0x80;
+    public const byte GetPriorityRoute = 0x92;
     public const byte ApplicationCommandHandlerBridge = 0xA8;
 
     /// <summary>

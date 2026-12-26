@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Namotion.ZWave.Diagnostics;
 using Namotion.ZWave.Network;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Transport;
@@ -29,7 +30,14 @@ public sealed class ZWaveController : IAsyncDisposable
         OwnNodeId = info.OwnNodeId;
         Capabilities = info.Capabilities;
         _network = new ZWaveNetwork(this, driver, options, logger, info);
+        if (options.ReadLinkDiagnostics)
+        {
+            LinkDiagnostics = new LinkDiagnosticsReader(_network);
+        }
     }
+
+    /// <summary>Reads routes and neighbors; null unless <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is set.</summary>
+    internal LinkDiagnosticsReader? LinkDiagnostics { get; }
 
     /// <summary>The version of the Z-Wave protocol library, such as "Z-Wave 4.05".</summary>
     public string LibraryVersion { get; }
@@ -121,6 +129,15 @@ public sealed class ZWaveController : IAsyncDisposable
     /// change and event.
     /// </summary>
     public event EventHandler<ZWaveInterviewOutcomeChangedEventArgs>? InterviewOutcomeChanged;
+
+    /// <summary>
+    /// A node's <see cref="ZWaveNode.LinkStatistics"/> changed, with <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/>
+    /// set. Raised once for the changes of a node made before it is raised, so a handler reads the snapshot then; every
+    /// event of a node has the same arguments object. Raised on the dispatch loop, one event at a time; a handler that
+    /// throws is logged and the next handlers still run. A handler must not block, as it delays every other state change
+    /// and event.
+    /// </summary>
+    public event EventHandler<ZWaveLinkStatisticsChangedEventArgs>? LinkStatisticsChanged;
 
     /// <summary>
     /// Completes when the controller is disposed, and faults with <see cref="ZWaveConnectionException"/> when the connection fails.
@@ -321,6 +338,9 @@ public sealed class ZWaveController : IAsyncDisposable
     /// <summary>Raises <see cref="NetworkManagementStateChanged"/>; called on the dispatch loop.</summary>
     internal void OnNetworkManagementStateChanged() => EventInvoker.Raise(NetworkManagementStateChanged, this, EventArgs.Empty, _logger);
 
+    /// <summary>Raises <see cref="LinkStatisticsChanged"/>; called on the dispatch loop.</summary>
+    internal void OnLinkStatisticsChanged(ZWaveLinkStatisticsChangedEventArgs args) => EventInvoker.Raise(LinkStatisticsChanged, this, args, _logger);
+
     /// <summary>Raises <see cref="CommandReceived"/>; called on the dispatch loop.</summary>
     internal void OnCommandReceived(ZWaveCommandReceivedEventArgs args) => EventInvoker.Raise(CommandReceived, this, args, _logger);
 
@@ -351,5 +371,11 @@ public sealed class ZWaveController : IAsyncDisposable
 
         await management.ConfigureAwait(false);
         await _network.DisposeAsync().ConfigureAwait(false);
+
+        // Ends with the network: its request in flight failed with the driver and its work items with the dispatch loop.
+        if (LinkDiagnostics is { } linkDiagnostics)
+        {
+            await linkDiagnostics.Completion.ConfigureAwait(false);
+        }
     }
 }
