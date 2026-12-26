@@ -281,7 +281,7 @@ Every device shows its identity (`IDeviceInfo`) and software version (`ISoftware
 | Power (W) | Electrical Power Measurement ActivePower | as is, converted by the cluster; positive when the measured endpoints import power |
 | Imported and exported energy (Wh) | Electrical Energy Measurement CumulativeEnergyImported and CumulativeEnergyExported | the Energy field (mWh) / 1000 |
 | Voltage (V) | Electrical Power Measurement RmsVoltage, else Voltage | as is, converted by the cluster |
-| Current (A) | Electrical Power Measurement RmsCurrent, else ActiveCurrent | as is, converted by the cluster |
+| Current (A) | Electrical Power Measurement RmsCurrent, else ActiveCurrent | as is, converted by the cluster; negative on export when it comes from ActiveCurrent, on a device without RmsCurrent |
 | Frequency (Hz) | Electrical Power Measurement Frequency | as is, converted by the cluster |
 | Color (`#RRGGBB`) | Color Control, by color mode | Hue and saturation mode: CurrentHue × 360 / 254 (EnhancedCurrentHue × 360 / 65536 in enhanced mode) and CurrentSaturation / 254, as HSV with full value. XY mode: CurrentX and CurrentY / 65536 as CIE xy with Y = 1, through sRGB (D65) scaled to the largest channel. Empty in color temperature mode. Setting it sends MoveToColor when the light has the XY feature, else MoveToHueAndSaturation when it has the hue and saturation feature, both with ExecuteIfOff in OptionsMask and OptionsOverride, so it also applies while the light is off. Brightness stays with Level Control |
 
