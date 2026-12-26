@@ -1,0 +1,867 @@
+﻿Attributes:
+ActionsCluster.ActionList: IReadOnlyList<ActionStruct>?
+ActionsCluster.EndpointLists: IReadOnlyList<EndpointListStruct>?
+ActionsCluster.SetupUrl: string?
+ActivatedCarbonFilterMonitoringCluster.ChangeIndication: ChangeIndicationEnum?, discrete
+ActivatedCarbonFilterMonitoringCluster.Condition: decimal?, Percent, wire / 100
+ActivatedCarbonFilterMonitoringCluster.DegradationDirection: DegradationDirectionEnum?, discrete
+ActivatedCarbonFilterMonitoringCluster.InPlaceIndicator: bool?, discrete
+ActivatedCarbonFilterMonitoringCluster.LastChangedTime: DateTimeOffset?
+ActivatedCarbonFilterMonitoringCluster.ReplacementProductList: IReadOnlyList<ReplacementProductStruct>?
+AdministratorCommissioningCluster.WindowStatus: CommissioningWindowStatusEnum?, discrete
+AirQualityCluster.AirQuality: AirQualityEnum?, discrete
+AmbientContextSensingCluster.AmbientContextType: IReadOnlyList<AmbientContextTypeStruct>?
+AmbientContextSensingCluster.AmbientContextTypeSupported: IReadOnlyList<SemanticTagStruct>?
+AmbientContextSensingCluster.AudioContextDetected: bool?, discrete
+AmbientContextSensingCluster.HoldTime: TimeSpan?
+AmbientContextSensingCluster.HoldTimeLimits: HoldTimeLimitsStruct?
+AmbientContextSensingCluster.HumanActivityDetected: bool?, discrete
+AmbientContextSensingCluster.ObjectCount: ushort?
+AmbientContextSensingCluster.ObjectCountConfig: ObjectCountConfigStruct?
+AmbientContextSensingCluster.ObjectCountThresholdReached: bool?, discrete
+AmbientContextSensingCluster.ObjectIdentified: bool?, discrete
+AmbientContextSensingCluster.PredictedActivity: IReadOnlyList<PredictedActivityStruct>?
+AmbientContextSensingCluster.SimultaneousDetectionLimit: byte?
+ApplicationBasicCluster.AllowedVendorList: IReadOnlyList<ushort>?
+ApplicationBasicCluster.Application: ApplicationStruct?
+ApplicationBasicCluster.ApplicationName: string?
+ApplicationBasicCluster.ApplicationVersion: string?
+ApplicationBasicCluster.ProductId: ushort?
+ApplicationBasicCluster.Status: ApplicationStatusEnum?, discrete
+ApplicationBasicCluster.VendorId: ushort?
+ApplicationBasicCluster.VendorName: string?
+ApplicationLauncherCluster.CatalogList: IReadOnlyList<ushort>?
+ApplicationLauncherCluster.CurrentApp: ApplicationEpStruct?
+AudioOutputCluster.CurrentOutput: byte?
+AudioOutputCluster.OutputList: IReadOnlyList<OutputInfoStruct>?
+BasicInformationCluster.CapabilityMinima: CapabilityMinimaStruct?
+BasicInformationCluster.ConfigurationVersion: uint?
+BasicInformationCluster.DataModelRevision: ushort?
+BasicInformationCluster.HardwareVersion: ushort?
+BasicInformationCluster.LocalConfigDisabled: bool?, discrete
+BasicInformationCluster.Location: string?
+BasicInformationCluster.ManufacturingDate: string?
+BasicInformationCluster.MaxPathsPerInvoke: ushort?
+BasicInformationCluster.ProductAppearance: ProductAppearanceStruct?
+BasicInformationCluster.ProductId: ushort?
+BasicInformationCluster.ProductLabel: string?
+BasicInformationCluster.ProductUrl: string?
+BasicInformationCluster.Reachable: bool?, discrete
+BasicInformationCluster.SoftwareVersion: uint?
+BasicInformationCluster.SpecificationVersion: uint?
+BasicInformationCluster.UniqueId: string?
+BasicInformationCluster.VendorId: ushort?
+BooleanStateCluster.StateValue: bool?, discrete
+BooleanStateConfigurationCluster.AlarmsActive: AlarmModeBitmap?, discrete
+BooleanStateConfigurationCluster.AlarmsEnabled: AlarmModeBitmap?, discrete
+BooleanStateConfigurationCluster.AlarmsSupported: AlarmModeBitmap?, discrete
+BooleanStateConfigurationCluster.AlarmsSuppressed: AlarmModeBitmap?, discrete
+BooleanStateConfigurationCluster.CurrentSensitivityLevel: byte?
+BooleanStateConfigurationCluster.DefaultSensitivityLevel: byte?
+BooleanStateConfigurationCluster.SensorFault: SensorFaultBitmap?, discrete
+BooleanStateConfigurationCluster.SupportedSensitivityLevels: byte?
+BridgedDeviceBasicInformationCluster.ConfigurationVersion: uint?
+BridgedDeviceBasicInformationCluster.HardwareVersion: ushort?
+BridgedDeviceBasicInformationCluster.ManufacturingDate: string?
+BridgedDeviceBasicInformationCluster.ProductAppearance: ProductAppearanceStruct?
+BridgedDeviceBasicInformationCluster.ProductId: ushort?
+BridgedDeviceBasicInformationCluster.ProductLabel: string?
+BridgedDeviceBasicInformationCluster.ProductUrl: string?
+BridgedDeviceBasicInformationCluster.SoftwareVersion: uint?
+BridgedDeviceBasicInformationCluster.UniqueId: string?
+BridgedDeviceBasicInformationCluster.VendorId: ushort?
+CameraAvSettingsUserLevelManagementCluster.DptzStreams: IReadOnlyList<DptzStruct>?
+CameraAvSettingsUserLevelManagementCluster.MaxPresets: byte?
+CameraAvSettingsUserLevelManagementCluster.MovementState: PhysicalMovementEnum?, discrete
+CameraAvSettingsUserLevelManagementCluster.MptzPosition: MptzStruct?
+CameraAvSettingsUserLevelManagementCluster.MptzPresets: IReadOnlyList<MptzPresetStruct>?
+CameraAvSettingsUserLevelManagementCluster.PanMax: short?
+CameraAvSettingsUserLevelManagementCluster.PanMin: short?
+CameraAvSettingsUserLevelManagementCluster.TiltMax: short?
+CameraAvSettingsUserLevelManagementCluster.TiltMin: short?
+CameraAvSettingsUserLevelManagementCluster.ZoomMax: byte?
+CameraAvStreamManagementCluster.AllocatedAudioStreams: IReadOnlyList<AudioStreamStruct>?
+CameraAvStreamManagementCluster.AllocatedSnapshotStreams: IReadOnlyList<SnapshotStreamStruct>?
+CameraAvStreamManagementCluster.AllocatedVideoStreams: IReadOnlyList<VideoStreamStruct>?
+CameraAvStreamManagementCluster.CurrentFrameRate: ushort?
+CameraAvStreamManagementCluster.HardPrivacyModeOn: bool?, discrete
+CameraAvStreamManagementCluster.HdrModeEnabled: bool?, discrete
+CameraAvStreamManagementCluster.ImageFlipHorizontal: bool?, discrete
+CameraAvStreamManagementCluster.ImageFlipVertical: bool?, discrete
+CameraAvStreamManagementCluster.ImageRotation: ushort?
+CameraAvStreamManagementCluster.ImageRotationDiscreteAngles: ushort?
+CameraAvStreamManagementCluster.LocalSnapshotRecordingEnabled: bool?, discrete
+CameraAvStreamManagementCluster.LocalVideoRecordingEnabled: bool?, discrete
+CameraAvStreamManagementCluster.MaxConcurrentEncoders: byte?
+CameraAvStreamManagementCluster.MaxContentBufferSize: uint?
+CameraAvStreamManagementCluster.MaxEncodedPixelRate: uint?
+CameraAvStreamManagementCluster.MaxNetworkBandwidth: uint?
+CameraAvStreamManagementCluster.MicrophoneAgcEnabled: bool?, discrete
+CameraAvStreamManagementCluster.MicrophoneCapabilities: AudioCapabilitiesStruct?
+CameraAvStreamManagementCluster.MicrophoneMaxLevel: byte?
+CameraAvStreamManagementCluster.MicrophoneMinLevel: byte?
+CameraAvStreamManagementCluster.MicrophoneMuted: bool?, discrete
+CameraAvStreamManagementCluster.MicrophoneVolumeLevel: byte?
+CameraAvStreamManagementCluster.MinViewportResolution: VideoResolutionStruct?
+CameraAvStreamManagementCluster.NightVision: TriStateAutoEnum?, discrete
+CameraAvStreamManagementCluster.NightVisionIllum: TriStateAutoEnum?, discrete
+CameraAvStreamManagementCluster.NightVisionUsesInfrared: bool?, discrete
+CameraAvStreamManagementCluster.RateDistortionTradeOffPoints: IReadOnlyList<RateDistortionTradeOffPointsStruct>?
+CameraAvStreamManagementCluster.SnapshotCapabilities: IReadOnlyList<SnapshotCapabilitiesStruct>?
+CameraAvStreamManagementCluster.SoftLivestreamPrivacyModeEnabled: bool?, discrete
+CameraAvStreamManagementCluster.SoftRecordingPrivacyModeEnabled: bool?, discrete
+CameraAvStreamManagementCluster.SpeakerCapabilities: AudioCapabilitiesStruct?
+CameraAvStreamManagementCluster.SpeakerMaxLevel: byte?
+CameraAvStreamManagementCluster.SpeakerMinLevel: byte?
+CameraAvStreamManagementCluster.SpeakerMuted: bool?, discrete
+CameraAvStreamManagementCluster.SpeakerVolumeLevel: byte?
+CameraAvStreamManagementCluster.StatusLightBrightness: ThreeLevelAutoEnum?, discrete
+CameraAvStreamManagementCluster.StatusLightEnabled: bool?, discrete
+CameraAvStreamManagementCluster.StreamUsagePriorities: IReadOnlyList<StreamUsageEnum>?
+CameraAvStreamManagementCluster.SupportedStreamUsages: IReadOnlyList<StreamUsageEnum>?
+CameraAvStreamManagementCluster.TwoWayTalkSupport: TwoWayTalkSupportTypeEnum?, discrete
+CameraAvStreamManagementCluster.VideoSensorParams: VideoSensorParamsStruct?
+CameraAvStreamManagementCluster.Viewport: ViewportStruct?
+CarbonDioxideConcentrationMeasurementCluster.AverageMeasuredValue: float?
+CarbonDioxideConcentrationMeasurementCluster.AverageMeasuredValueWindow: TimeSpan?
+CarbonDioxideConcentrationMeasurementCluster.LevelValue: LevelValueEnum?, discrete
+CarbonDioxideConcentrationMeasurementCluster.MaxMeasuredValue: float?
+CarbonDioxideConcentrationMeasurementCluster.MeasuredValue: float?
+CarbonDioxideConcentrationMeasurementCluster.MeasurementMedium: MeasurementMediumEnum?, discrete
+CarbonDioxideConcentrationMeasurementCluster.MeasurementUnit: MeasurementUnitEnum?, discrete
+CarbonDioxideConcentrationMeasurementCluster.MinMeasuredValue: float?
+CarbonDioxideConcentrationMeasurementCluster.PeakMeasuredValue: float?
+CarbonDioxideConcentrationMeasurementCluster.PeakMeasuredValueWindow: TimeSpan?
+CarbonDioxideConcentrationMeasurementCluster.Uncertainty: float?
+CarbonMonoxideConcentrationMeasurementCluster.AverageMeasuredValue: float?
+CarbonMonoxideConcentrationMeasurementCluster.AverageMeasuredValueWindow: TimeSpan?
+CarbonMonoxideConcentrationMeasurementCluster.LevelValue: LevelValueEnum?, discrete
+CarbonMonoxideConcentrationMeasurementCluster.MaxMeasuredValue: float?
+CarbonMonoxideConcentrationMeasurementCluster.MeasuredValue: float?
+CarbonMonoxideConcentrationMeasurementCluster.MeasurementMedium: MeasurementMediumEnum?, discrete
+CarbonMonoxideConcentrationMeasurementCluster.MeasurementUnit: MeasurementUnitEnum?, discrete
+CarbonMonoxideConcentrationMeasurementCluster.MinMeasuredValue: float?
+CarbonMonoxideConcentrationMeasurementCluster.PeakMeasuredValue: float?
+CarbonMonoxideConcentrationMeasurementCluster.PeakMeasuredValueWindow: TimeSpan?
+CarbonMonoxideConcentrationMeasurementCluster.Uncertainty: float?
+ChannelCluster.ChannelList: IReadOnlyList<ChannelInfoStruct>?
+ChannelCluster.CurrentChannel: ChannelInfoStruct?
+ChannelCluster.Lineup: LineupInfoStruct?
+ChimeCluster.Enabled: bool?, discrete
+ChimeCluster.InstalledChimeSounds: IReadOnlyList<ChimeSoundStruct>?
+ChimeCluster.SelectedChime: byte?
+ClosureControlCluster.CountdownTime: TimeSpan?
+ClosureControlCluster.CurrentErrorList: IReadOnlyList<ClosureErrorEnum>?
+ClosureControlCluster.LatchControlModes: LatchControlModesBitmap?, discrete
+ClosureControlCluster.MainState: MainStateEnum?, discrete
+ClosureControlCluster.OverallCurrentState: OverallCurrentStateStruct?
+ClosureControlCluster.OverallTargetState: OverallTargetStateStruct?
+ClosureDimensionCluster.CurrentState: DimensionStateStruct?
+ClosureDimensionCluster.LatchControlModes: LatchControlModesBitmap?, discrete
+ClosureDimensionCluster.LimitRange: RangePercent100thsStruct?
+ClosureDimensionCluster.ModulationType: ModulationTypeEnum?, discrete
+ClosureDimensionCluster.Overflow: OverflowEnum?, discrete
+ClosureDimensionCluster.Resolution: decimal?, Percent, wire / 10000
+ClosureDimensionCluster.RotationAxis: RotationAxisEnum?, discrete
+ClosureDimensionCluster.StepValue: decimal?, Percent, wire / 10000
+ClosureDimensionCluster.TargetState: DimensionStateStruct?
+ClosureDimensionCluster.TranslationDirection: TranslationDirectionEnum?, discrete
+ClosureDimensionCluster.Unit: ClosureUnitEnum?, discrete
+ClosureDimensionCluster.UnitRange: UnitRangeStruct?
+ColorControlCluster.ColorCapabilities: ColorCapabilitiesBitmap?, discrete
+ColorControlCluster.ColorLoopActive: ColorLoopActiveEnum?, discrete
+ColorControlCluster.ColorLoopDirection: ColorLoopDirectionEnum?, discrete
+ColorControlCluster.ColorLoopStartEnhancedHue: ushort?
+ColorControlCluster.ColorLoopStoredEnhancedHue: ushort?
+ColorControlCluster.ColorLoopTime: TimeSpan?
+ColorControlCluster.ColorMode: ColorModeEnum?, discrete
+ColorControlCluster.ColorPointBIntensity: byte?
+ColorControlCluster.ColorPointBx: ushort?
+ColorControlCluster.ColorPointBy: ushort?
+ColorControlCluster.ColorPointGIntensity: byte?
+ColorControlCluster.ColorPointGx: ushort?
+ColorControlCluster.ColorPointGy: ushort?
+ColorControlCluster.ColorPointRIntensity: byte?
+ColorControlCluster.ColorPointRx: ushort?
+ColorControlCluster.ColorPointRy: ushort?
+ColorControlCluster.ColorTempPhysicalMaxMireds: ushort?
+ColorControlCluster.ColorTempPhysicalMinMireds: ushort?
+ColorControlCluster.ColorTemperatureMireds: ushort?
+ColorControlCluster.CompensationText: string?
+ColorControlCluster.CoupleColorTempToLevelMinMireds: ushort?
+ColorControlCluster.CurrentHue: byte?
+ColorControlCluster.CurrentSaturation: byte?
+ColorControlCluster.CurrentX: ushort?
+ColorControlCluster.CurrentY: ushort?
+ColorControlCluster.DriftCompensation: DriftCompensationEnum?, discrete
+ColorControlCluster.EnhancedColorMode: EnhancedColorModeEnum?, discrete
+ColorControlCluster.EnhancedCurrentHue: ushort?
+ColorControlCluster.NumberOfPrimaries: byte?
+ColorControlCluster.Options: OptionsBitmap?, discrete
+ColorControlCluster.Primary1Intensity: byte?
+ColorControlCluster.Primary1X: ushort?
+ColorControlCluster.Primary1Y: ushort?
+ColorControlCluster.Primary2Intensity: byte?
+ColorControlCluster.Primary2X: ushort?
+ColorControlCluster.Primary2Y: ushort?
+ColorControlCluster.Primary3Intensity: byte?
+ColorControlCluster.Primary3X: ushort?
+ColorControlCluster.Primary3Y: ushort?
+ColorControlCluster.Primary4Intensity: byte?
+ColorControlCluster.Primary4X: ushort?
+ColorControlCluster.Primary4Y: ushort?
+ColorControlCluster.Primary5Intensity: byte?
+ColorControlCluster.Primary5X: ushort?
+ColorControlCluster.Primary5Y: ushort?
+ColorControlCluster.Primary6Intensity: byte?
+ColorControlCluster.Primary6X: ushort?
+ColorControlCluster.Primary6Y: ushort?
+ColorControlCluster.RemainingTime: ushort?, not historized
+ColorControlCluster.StartUpColorTemperatureMireds: ushort?
+ColorControlCluster.WhitePointX: ushort?
+ColorControlCluster.WhitePointY: ushort?
+CommodityMeteringCluster.MaximumMeteredQuantities: ushort?
+CommodityMeteringCluster.MeteredQuantity: IReadOnlyList<MeteredQuantityStruct>?
+CommodityMeteringCluster.MeteredQuantityTimestamp: DateTimeOffset?
+CommodityMeteringCluster.TariffUnit: TariffUnitEnum?, discrete
+CommodityPriceCluster.Currency: CurrencyStruct?
+CommodityPriceCluster.CurrentPrice: CommodityPriceStruct?
+CommodityPriceCluster.PriceForecast: IReadOnlyList<CommodityPriceStruct>?
+CommodityPriceCluster.TariffUnit: TariffUnitEnum?, discrete
+CommodityTariffCluster.CalendarPeriods: IReadOnlyList<CalendarPeriodStruct>?
+CommodityTariffCluster.CurrentDay: DayStruct?
+CommodityTariffCluster.CurrentDayEntry: DayEntryStruct?
+CommodityTariffCluster.CurrentDayEntryDate: DateTimeOffset?
+CommodityTariffCluster.CurrentTariffComponents: IReadOnlyList<TariffComponentStruct>?
+CommodityTariffCluster.DayEntries: IReadOnlyList<DayEntryStruct>?
+CommodityTariffCluster.DayPatterns: IReadOnlyList<DayPatternStruct>?
+CommodityTariffCluster.DefaultRandomizationOffset: TimeSpan?
+CommodityTariffCluster.DefaultRandomizationType: DayEntryRandomizationTypeEnum?, discrete
+CommodityTariffCluster.IndividualDays: IReadOnlyList<DayStruct>?
+CommodityTariffCluster.NextDay: DayStruct?
+CommodityTariffCluster.NextDayEntry: DayEntryStruct?
+CommodityTariffCluster.NextDayEntryDate: DateTimeOffset?
+CommodityTariffCluster.NextTariffComponents: IReadOnlyList<TariffComponentStruct>?
+CommodityTariffCluster.StartDate: DateTimeOffset?
+CommodityTariffCluster.TariffComponents: IReadOnlyList<TariffComponentStruct>?
+CommodityTariffCluster.TariffInfo: TariffInformationStruct?
+CommodityTariffCluster.TariffPeriods: IReadOnlyList<TariffPeriodStruct>?
+CommodityTariffCluster.TariffUnit: TariffUnitEnum?, discrete
+ContentControlCluster.BlockApplicationList: IReadOnlyList<AppInfoStruct>?
+ContentControlCluster.BlockChannelList: IReadOnlyList<BlockChannelStruct>?
+ContentControlCluster.BlockContentTimeWindow: IReadOnlyList<TimeWindowStruct>?
+ContentControlCluster.BlockUnrated: bool?, discrete
+ContentControlCluster.Enabled: bool?, discrete
+ContentControlCluster.OnDemandRatingThreshold: string?
+ContentControlCluster.OnDemandRatings: IReadOnlyList<RatingNameStruct>?
+ContentControlCluster.RemainingScreenTime: TimeSpan?
+ContentControlCluster.ScheduledContentRatingThreshold: string?
+ContentControlCluster.ScheduledContentRatings: IReadOnlyList<RatingNameStruct>?
+ContentControlCluster.ScreenDailyTime: TimeSpan?
+ContentLauncherCluster.AcceptHeader: IReadOnlyList<string>?
+ContentLauncherCluster.SupportedStreamingProtocols: SupportedProtocolsBitmap?, discrete
+DeviceEnergyManagementCluster.AbsMaxPower: decimal?, Watt, wire / 1000
+DeviceEnergyManagementCluster.AbsMinPower: decimal?, Watt, wire / 1000
+DeviceEnergyManagementCluster.EsaCanGenerate: bool?, discrete
+DeviceEnergyManagementCluster.EsaState: EsaStateEnum?, discrete
+DeviceEnergyManagementCluster.EsaType: EsaTypeEnum?, discrete
+DeviceEnergyManagementCluster.Forecast: ForecastStruct?
+DeviceEnergyManagementCluster.OptOutState: OptOutStateEnum?, discrete
+DeviceEnergyManagementCluster.PowerAdjustmentCapability: PowerAdjustCapabilityStruct?
+DeviceEnergyManagementModeCluster.CurrentMode: byte?
+DeviceEnergyManagementModeCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
+DishwasherAlarmCluster.Latch: AlarmBitmap?, discrete
+DishwasherAlarmCluster.Mask: AlarmBitmap?, discrete
+DishwasherAlarmCluster.State: AlarmBitmap?, discrete
+DishwasherAlarmCluster.Supported: AlarmBitmap?, discrete
+DishwasherModeCluster.CurrentMode: byte?
+DishwasherModeCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
+DoorLockCluster.ActuatorEnabled: bool?, discrete
+DoorLockCluster.AliroBleAdvertisingVersion: byte?
+DoorLockCluster.AutoRelockTime: TimeSpan?
+DoorLockCluster.CredentialRulesSupport: CredentialRulesBitmap?, discrete
+DoorLockCluster.DefaultConfigurationRegister: ConfigurationRegisterBitmap?, discrete
+DoorLockCluster.DoorClosedEvents: uint?, cumulative
+DoorLockCluster.DoorOpenEvents: uint?, cumulative
+DoorLockCluster.DoorState: DoorStateEnum?, discrete
+DoorLockCluster.EnableInsideStatusLed: bool?, discrete
+DoorLockCluster.EnableLocalProgramming: bool?, discrete
+DoorLockCluster.EnableOneTouchLocking: bool?, discrete
+DoorLockCluster.EnablePrivacyModeButton: bool?, discrete
+DoorLockCluster.ExpiringUserTimeout: ushort?
+DoorLockCluster.Language: string?
+DoorLockCluster.LedSettings: LedSettingEnum?, discrete
+DoorLockCluster.LocalProgrammingFeatures: LocalProgrammingFeaturesBitmap?, discrete
+DoorLockCluster.LockState: LockStateEnum?, discrete
+DoorLockCluster.LockType: LockTypeEnum?, discrete
+DoorLockCluster.MaxPinCodeLength: byte?
+DoorLockCluster.MaxRfidCodeLength: byte?
+DoorLockCluster.MinPinCodeLength: byte?
+DoorLockCluster.MinRfidCodeLength: byte?
+DoorLockCluster.NumberOfAliroCredentialIssuerKeysSupported: ushort?
+DoorLockCluster.NumberOfAliroEndpointKeysSupported: ushort?
+DoorLockCluster.NumberOfCredentialsSupportedPerUser: byte?
+DoorLockCluster.NumberOfHolidaySchedulesSupported: byte?
+DoorLockCluster.NumberOfPinUsersSupported: ushort?
+DoorLockCluster.NumberOfRfidUsersSupported: ushort?
+DoorLockCluster.NumberOfTotalUsersSupported: ushort?
+DoorLockCluster.NumberOfWeekDaySchedulesSupportedPerUser: byte?
+DoorLockCluster.NumberOfYearDaySchedulesSupportedPerUser: byte?
+DoorLockCluster.OpenPeriod: ushort?
+DoorLockCluster.OperatingMode: OperatingModeEnum?, discrete
+DoorLockCluster.RequirePinForRemoteOperation: bool?, discrete
+DoorLockCluster.SendPinOverTheAir: bool?, discrete
+DoorLockCluster.SoundVolume: SoundVolumeEnum?, discrete
+DoorLockCluster.SupportedOperatingModes: OperatingModesBitmap?, discrete
+DoorLockCluster.UserCodeTemporaryDisableTime: TimeSpan?
+DoorLockCluster.WrongCodeEntryLimit: byte?
+EcosystemInformationCluster.DeviceDirectory: IReadOnlyList<EcosystemDeviceStruct>?
+EcosystemInformationCluster.LocationDirectory: IReadOnlyList<EcosystemLocationStruct>?
+ElectricalEnergyMeasurementCluster.Accuracy: MeasurementAccuracyStruct?
+ElectricalEnergyMeasurementCluster.CumulativeEnergyExported: EnergyMeasurementStruct?
+ElectricalEnergyMeasurementCluster.CumulativeEnergyImported: EnergyMeasurementStruct?
+ElectricalEnergyMeasurementCluster.CumulativeEnergyReset: CumulativeEnergyResetStruct?
+ElectricalEnergyMeasurementCluster.PeriodicEnergyExported: EnergyMeasurementStruct?
+ElectricalEnergyMeasurementCluster.PeriodicEnergyImported: EnergyMeasurementStruct?
+ElectricalGridConditionsCluster.CurrentConditions: ElectricalGridConditionsStruct?
+ElectricalGridConditionsCluster.ForecastConditions: IReadOnlyList<ElectricalGridConditionsStruct>?
+ElectricalGridConditionsCluster.LocalGenerationAvailable: bool?, discrete
+ElectricalPowerMeasurementCluster.Accuracy: IReadOnlyList<MeasurementAccuracyStruct>?
+ElectricalPowerMeasurementCluster.ActiveCurrent: decimal?, Ampere, wire / 1000
+ElectricalPowerMeasurementCluster.ActivePower: decimal?, Watt, wire / 1000
+ElectricalPowerMeasurementCluster.ApparentCurrent: decimal?, Ampere, wire / 1000, not historized
+ElectricalPowerMeasurementCluster.ApparentPower: decimal?, VoltAmpere, wire / 1000, not historized
+ElectricalPowerMeasurementCluster.Frequency: decimal?, Hertz, wire / 1000
+ElectricalPowerMeasurementCluster.HarmonicCurrents: IReadOnlyList<HarmonicMeasurementStruct>?
+ElectricalPowerMeasurementCluster.HarmonicPhases: IReadOnlyList<HarmonicMeasurementStruct>?
+ElectricalPowerMeasurementCluster.NeutralCurrent: decimal?, Ampere, wire / 1000, not historized
+ElectricalPowerMeasurementCluster.NumberOfMeasurementTypes: byte?
+ElectricalPowerMeasurementCluster.PowerFactor: decimal?, wire / 10000, not historized
+ElectricalPowerMeasurementCluster.PowerMode: PowerModeEnum?, discrete
+ElectricalPowerMeasurementCluster.Ranges: IReadOnlyList<MeasurementRangeStruct>?
+ElectricalPowerMeasurementCluster.ReactiveCurrent: decimal?, Ampere, wire / 1000, not historized
+ElectricalPowerMeasurementCluster.ReactivePower: decimal?, VoltAmpereReactive, wire / 1000, not historized
+ElectricalPowerMeasurementCluster.RmsCurrent: decimal?, Ampere, wire / 1000
+ElectricalPowerMeasurementCluster.RmsPower: decimal?, Watt, wire / 1000, not historized
+ElectricalPowerMeasurementCluster.RmsVoltage: decimal?, Volt, wire / 1000
+ElectricalPowerMeasurementCluster.Voltage: decimal?, Volt, wire / 1000
+EnergyEvseCluster.ApproximateEvEfficiency: ushort?
+EnergyEvseCluster.BatteryCapacity: decimal?, WattHour, wire / 1000
+EnergyEvseCluster.ChargingEnabledUntil: DateTimeOffset?
+EnergyEvseCluster.CircuitCapacity: decimal?, Ampere, wire / 1000
+EnergyEvseCluster.DischargingEnabledUntil: DateTimeOffset?
+EnergyEvseCluster.FaultState: FaultStateEnum?, discrete
+EnergyEvseCluster.MaximumChargeCurrent: decimal?, Ampere, wire / 1000
+EnergyEvseCluster.MaximumDischargeCurrent: decimal?, Ampere, wire / 1000
+EnergyEvseCluster.MinimumChargeCurrent: decimal?, Ampere, wire / 1000
+EnergyEvseCluster.NextChargeRequiredEnergy: decimal?, WattHour, wire / 1000
+EnergyEvseCluster.NextChargeStartTime: DateTimeOffset?
+EnergyEvseCluster.NextChargeTargetSoC: decimal?, Percent, wire / 100
+EnergyEvseCluster.NextChargeTargetTime: DateTimeOffset?
+EnergyEvseCluster.RandomizationDelayWindow: TimeSpan?
+EnergyEvseCluster.SessionDuration: TimeSpan?
+EnergyEvseCluster.SessionEnergyCharged: decimal?, WattHour, wire / 1000
+EnergyEvseCluster.SessionEnergyDischarged: decimal?, WattHour, wire / 1000
+EnergyEvseCluster.SessionId: uint?
+EnergyEvseCluster.State: StateEnum?, discrete
+EnergyEvseCluster.StateOfCharge: decimal?, Percent, wire / 100
+EnergyEvseCluster.SupplyState: SupplyStateEnum?, discrete
+EnergyEvseCluster.UserMaximumChargeCurrent: decimal?, Ampere, wire / 1000
+EnergyEvseCluster.VehicleId: string?
+EnergyEvseModeCluster.CurrentMode: byte?
+EnergyEvseModeCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
+EnergyPreferenceCluster.CurrentEnergyBalance: byte?
+EnergyPreferenceCluster.CurrentLowPowerModeSensitivity: byte?
+EnergyPreferenceCluster.EnergyBalances: IReadOnlyList<BalanceStruct>?
+EnergyPreferenceCluster.EnergyPriorities: IReadOnlyList<EnergyPriorityEnum>?
+EnergyPreferenceCluster.LowPowerModeSensitivities: IReadOnlyList<BalanceStruct>?
+FanControlCluster.AirflowDirection: AirflowDirectionEnum?, discrete
+FanControlCluster.FanMode: FanModeEnum?, discrete
+FanControlCluster.FanModeSequence: FanModeSequenceEnum?, discrete
+FanControlCluster.PercentCurrent: decimal?, Percent, wire / 100
+FanControlCluster.PercentSetting: decimal?, Percent, wire / 100
+FanControlCluster.RockSetting: RockBitmap?, discrete
+FanControlCluster.RockSupport: RockBitmap?, discrete
+FanControlCluster.SpeedCurrent: byte?
+FanControlCluster.SpeedMax: byte?
+FanControlCluster.SpeedSetting: byte?
+FanControlCluster.WindSetting: WindBitmap?, discrete
+FanControlCluster.WindSupport: WindBitmap?, discrete
+FixedLabelCluster.LabelList: IReadOnlyList<LabelStruct>?
+FlowMeasurementCluster.MaxMeasuredValue: decimal?, LiterPerHour, wire * 100
+FlowMeasurementCluster.MeasuredValue: decimal?, LiterPerHour, wire * 100
+FlowMeasurementCluster.MinMeasuredValue: decimal?, LiterPerHour, wire * 100
+FlowMeasurementCluster.Tolerance: decimal?, LiterPerHour, wire * 100
+FormaldehydeConcentrationMeasurementCluster.AverageMeasuredValue: float?
+FormaldehydeConcentrationMeasurementCluster.AverageMeasuredValueWindow: TimeSpan?
+FormaldehydeConcentrationMeasurementCluster.LevelValue: LevelValueEnum?, discrete
+FormaldehydeConcentrationMeasurementCluster.MaxMeasuredValue: float?
+FormaldehydeConcentrationMeasurementCluster.MeasuredValue: float?
+FormaldehydeConcentrationMeasurementCluster.MeasurementMedium: MeasurementMediumEnum?, discrete
+FormaldehydeConcentrationMeasurementCluster.MeasurementUnit: MeasurementUnitEnum?, discrete
+FormaldehydeConcentrationMeasurementCluster.MinMeasuredValue: float?
+FormaldehydeConcentrationMeasurementCluster.PeakMeasuredValue: float?
+FormaldehydeConcentrationMeasurementCluster.PeakMeasuredValueWindow: TimeSpan?
+FormaldehydeConcentrationMeasurementCluster.Uncertainty: float?
+GeneralDiagnosticsCluster.ActiveHardwareFaults: IReadOnlyList<HardwareFaultEnum>?
+GeneralDiagnosticsCluster.ActiveNetworkFaults: IReadOnlyList<NetworkFaultEnum>?
+GeneralDiagnosticsCluster.ActiveRadioFaults: IReadOnlyList<RadioFaultEnum>?
+GeneralDiagnosticsCluster.RebootCount: ushort?, cumulative
+HepaFilterMonitoringCluster.ChangeIndication: ChangeIndicationEnum?, discrete
+HepaFilterMonitoringCluster.Condition: decimal?, Percent, wire / 100
+HepaFilterMonitoringCluster.DegradationDirection: DegradationDirectionEnum?, discrete
+HepaFilterMonitoringCluster.InPlaceIndicator: bool?, discrete
+HepaFilterMonitoringCluster.LastChangedTime: DateTimeOffset?
+HepaFilterMonitoringCluster.ReplacementProductList: IReadOnlyList<ReplacementProductStruct>?
+IdentifyCluster.IdentifyTime: TimeSpan?
+IdentifyCluster.IdentifyType: IdentifyTypeEnum?, discrete
+IlluminanceMeasurementCluster.LightSensorType: LightSensorTypeEnum?, discrete
+IlluminanceMeasurementCluster.MaxMeasuredValue: decimal?, Lux, FromLogLux(wire)
+IlluminanceMeasurementCluster.MeasuredValue: decimal?, Lux, FromLogLux(wire)
+IlluminanceMeasurementCluster.MinMeasuredValue: decimal?, Lux, FromLogLux(wire)
+IlluminanceMeasurementCluster.Tolerance: ushort?
+LaundryDryerControlsCluster.SelectedDrynessLevel: DrynessLevelEnum?, discrete
+LaundryDryerControlsCluster.SupportedDrynessLevels: IReadOnlyList<DrynessLevelEnum>?
+LaundryWasherControlsCluster.NumberOfRinses: NumberOfRinsesEnum?, discrete
+LaundryWasherControlsCluster.SpinSpeedCurrent: byte?
+LaundryWasherControlsCluster.SpinSpeeds: IReadOnlyList<string>?
+LaundryWasherControlsCluster.SupportedRinses: IReadOnlyList<NumberOfRinsesEnum>?
+LaundryWasherModeCluster.CurrentMode: byte?
+LaundryWasherModeCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
+LevelControlCluster.CurrentFrequency: ushort?
+LevelControlCluster.CurrentLevel: byte?
+LevelControlCluster.DefaultMoveRate: byte?
+LevelControlCluster.MaxFrequency: ushort?
+LevelControlCluster.MaxLevel: byte?
+LevelControlCluster.MinFrequency: ushort?
+LevelControlCluster.MinLevel: byte?
+LevelControlCluster.OffTransitionTime: ushort?
+LevelControlCluster.OnLevel: byte?
+LevelControlCluster.OnOffTransitionTime: ushort?
+LevelControlCluster.OnTransitionTime: ushort?
+LevelControlCluster.Options: OptionsBitmap?, discrete
+LevelControlCluster.RemainingTime: ushort?, not historized
+LevelControlCluster.StartUpCurrentLevel: byte?
+LocalizationConfigurationCluster.ActiveLocale: string?
+LocalizationConfigurationCluster.SupportedLocales: IReadOnlyList<string>?
+MediaInputCluster.CurrentInput: byte?
+MediaInputCluster.InputList: IReadOnlyList<InputInfoStruct>?
+MediaPlaybackCluster.ActiveAudioTrack: TrackStruct?
+MediaPlaybackCluster.ActiveTextTrack: TrackStruct?
+MediaPlaybackCluster.AvailableAudioTracks: IReadOnlyList<TrackStruct>?
+MediaPlaybackCluster.AvailableTextTracks: IReadOnlyList<TrackStruct>?
+MediaPlaybackCluster.CurrentState: PlaybackStateEnum?, discrete
+MediaPlaybackCluster.Duration: ulong?
+MediaPlaybackCluster.PlaybackSpeed: float?
+MediaPlaybackCluster.SampledPosition: PlaybackPositionStruct?
+MediaPlaybackCluster.SeekRangeEnd: ulong?
+MediaPlaybackCluster.SeekRangeStart: ulong?
+MediaPlaybackCluster.StartTime: DateTimeOffset?
+MessagesCluster.Messages: IReadOnlyList<MessageStruct>?
+MeterIdentificationCluster.MeterSerialNumber: string?
+MeterIdentificationCluster.MeterType: MeterTypeEnum?, discrete
+MeterIdentificationCluster.PointOfDelivery: string?
+MeterIdentificationCluster.PowerThreshold: PowerThresholdStruct?
+MeterIdentificationCluster.ProtocolVersion: string?
+MicrowaveOvenControlCluster.CookTime: TimeSpan?
+MicrowaveOvenControlCluster.MaxCookTime: TimeSpan?
+MicrowaveOvenControlCluster.MaxPower: byte?
+MicrowaveOvenControlCluster.MinPower: byte?
+MicrowaveOvenControlCluster.PowerSetting: byte?
+MicrowaveOvenControlCluster.PowerStep: byte?
+MicrowaveOvenControlCluster.SelectedWattIndex: byte?
+MicrowaveOvenControlCluster.SupportedWatts: IReadOnlyList<ushort>?
+MicrowaveOvenControlCluster.WattRating: ushort?, Watt
+MicrowaveOvenModeCluster.CurrentMode: byte?
+MicrowaveOvenModeCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
+ModeSelectCluster.CurrentMode: byte?
+ModeSelectCluster.Description: string?
+ModeSelectCluster.OnMode: byte?
+ModeSelectCluster.StandardNamespace: byte?
+ModeSelectCluster.StartUpMode: byte?
+ModeSelectCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
+NitrogenDioxideConcentrationMeasurementCluster.AverageMeasuredValue: float?
+NitrogenDioxideConcentrationMeasurementCluster.AverageMeasuredValueWindow: TimeSpan?
+NitrogenDioxideConcentrationMeasurementCluster.LevelValue: LevelValueEnum?, discrete
+NitrogenDioxideConcentrationMeasurementCluster.MaxMeasuredValue: float?
+NitrogenDioxideConcentrationMeasurementCluster.MeasuredValue: float?
+NitrogenDioxideConcentrationMeasurementCluster.MeasurementMedium: MeasurementMediumEnum?, discrete
+NitrogenDioxideConcentrationMeasurementCluster.MeasurementUnit: MeasurementUnitEnum?, discrete
+NitrogenDioxideConcentrationMeasurementCluster.MinMeasuredValue: float?
+NitrogenDioxideConcentrationMeasurementCluster.PeakMeasuredValue: float?
+NitrogenDioxideConcentrationMeasurementCluster.PeakMeasuredValueWindow: TimeSpan?
+NitrogenDioxideConcentrationMeasurementCluster.Uncertainty: float?
+OccupancySensingCluster.HoldTime: TimeSpan?
+OccupancySensingCluster.HoldTimeLimits: HoldTimeLimitsStruct?
+OccupancySensingCluster.Occupancy: OccupancyBitmap?, discrete
+OccupancySensingCluster.OccupancySensorType: OccupancySensorTypeEnum?, discrete
+OccupancySensingCluster.OccupancySensorTypeBitmap: OccupancySensorTypeBitmap?, discrete
+OccupancySensingCluster.PhysicalContactOccupiedToUnoccupiedDelay: TimeSpan?
+OccupancySensingCluster.PhysicalContactUnoccupiedToOccupiedDelay: TimeSpan?
+OccupancySensingCluster.PhysicalContactUnoccupiedToOccupiedThreshold: byte?
+OccupancySensingCluster.PirOccupiedToUnoccupiedDelay: TimeSpan?
+OccupancySensingCluster.PirUnoccupiedToOccupiedDelay: TimeSpan?
+OccupancySensingCluster.PirUnoccupiedToOccupiedThreshold: byte?
+OccupancySensingCluster.UltrasonicOccupiedToUnoccupiedDelay: TimeSpan?
+OccupancySensingCluster.UltrasonicUnoccupiedToOccupiedDelay: TimeSpan?
+OccupancySensingCluster.UltrasonicUnoccupiedToOccupiedThreshold: byte?
+OnOffCluster.GlobalSceneControl: bool?, discrete
+OnOffCluster.OffWaitTime: ushort?, not historized
+OnOffCluster.OnOff: bool?, discrete
+OnOffCluster.OnTime: ushort?, not historized
+OnOffCluster.StartUpOnOff: StartUpOnOffEnum?, discrete
+OperationalStateCluster.CountdownTime: TimeSpan?
+OperationalStateCluster.CurrentPhase: byte?
+OperationalStateCluster.OperationalError: ErrorStateStruct?
+OperationalStateCluster.OperationalState: OperationalStateEnum?, discrete
+OperationalStateCluster.OperationalStateList: IReadOnlyList<OperationalStateStruct>?
+OperationalStateCluster.PhaseList: IReadOnlyList<string>?
+OtaSoftwareUpdateRequestorCluster.DefaultOtaProviders: IReadOnlyList<ProviderLocation>?
+OtaSoftwareUpdateRequestorCluster.UpdatePossible: bool?, discrete
+OtaSoftwareUpdateRequestorCluster.UpdateState: UpdateStateEnum?, discrete
+OtaSoftwareUpdateRequestorCluster.UpdateStateProgress: byte?
+OvenCavityOperationalStateCluster.CountdownTime: TimeSpan?
+OvenCavityOperationalStateCluster.CurrentPhase: byte?
+OvenCavityOperationalStateCluster.OperationalError: ErrorStateStruct?
+OvenCavityOperationalStateCluster.OperationalState: OperationalStateEnum?, discrete
+OvenCavityOperationalStateCluster.OperationalStateList: IReadOnlyList<OperationalStateStruct>?
+OvenCavityOperationalStateCluster.PhaseList: IReadOnlyList<string>?
+OvenModeCluster.CurrentMode: byte?
+OvenModeCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
+OzoneConcentrationMeasurementCluster.AverageMeasuredValue: float?
+OzoneConcentrationMeasurementCluster.AverageMeasuredValueWindow: TimeSpan?
+OzoneConcentrationMeasurementCluster.LevelValue: LevelValueEnum?, discrete
+OzoneConcentrationMeasurementCluster.MaxMeasuredValue: float?
+OzoneConcentrationMeasurementCluster.MeasuredValue: float?
+OzoneConcentrationMeasurementCluster.MeasurementMedium: MeasurementMediumEnum?, discrete
+OzoneConcentrationMeasurementCluster.MeasurementUnit: MeasurementUnitEnum?, discrete
+OzoneConcentrationMeasurementCluster.MinMeasuredValue: float?
+OzoneConcentrationMeasurementCluster.PeakMeasuredValue: float?
+OzoneConcentrationMeasurementCluster.PeakMeasuredValueWindow: TimeSpan?
+OzoneConcentrationMeasurementCluster.Uncertainty: float?
+Pm10ConcentrationMeasurementCluster.AverageMeasuredValue: float?
+Pm10ConcentrationMeasurementCluster.AverageMeasuredValueWindow: TimeSpan?
+Pm10ConcentrationMeasurementCluster.LevelValue: LevelValueEnum?, discrete
+Pm10ConcentrationMeasurementCluster.MaxMeasuredValue: float?
+Pm10ConcentrationMeasurementCluster.MeasuredValue: float?
+Pm10ConcentrationMeasurementCluster.MeasurementMedium: MeasurementMediumEnum?, discrete
+Pm10ConcentrationMeasurementCluster.MeasurementUnit: MeasurementUnitEnum?, discrete
+Pm10ConcentrationMeasurementCluster.MinMeasuredValue: float?
+Pm10ConcentrationMeasurementCluster.PeakMeasuredValue: float?
+Pm10ConcentrationMeasurementCluster.PeakMeasuredValueWindow: TimeSpan?
+Pm10ConcentrationMeasurementCluster.Uncertainty: float?
+Pm1ConcentrationMeasurementCluster.AverageMeasuredValue: float?
+Pm1ConcentrationMeasurementCluster.AverageMeasuredValueWindow: TimeSpan?
+Pm1ConcentrationMeasurementCluster.LevelValue: LevelValueEnum?, discrete
+Pm1ConcentrationMeasurementCluster.MaxMeasuredValue: float?
+Pm1ConcentrationMeasurementCluster.MeasuredValue: float?
+Pm1ConcentrationMeasurementCluster.MeasurementMedium: MeasurementMediumEnum?, discrete
+Pm1ConcentrationMeasurementCluster.MeasurementUnit: MeasurementUnitEnum?, discrete
+Pm1ConcentrationMeasurementCluster.MinMeasuredValue: float?
+Pm1ConcentrationMeasurementCluster.PeakMeasuredValue: float?
+Pm1ConcentrationMeasurementCluster.PeakMeasuredValueWindow: TimeSpan?
+Pm1ConcentrationMeasurementCluster.Uncertainty: float?
+Pm25ConcentrationMeasurementCluster.AverageMeasuredValue: float?
+Pm25ConcentrationMeasurementCluster.AverageMeasuredValueWindow: TimeSpan?
+Pm25ConcentrationMeasurementCluster.LevelValue: LevelValueEnum?, discrete
+Pm25ConcentrationMeasurementCluster.MaxMeasuredValue: float?
+Pm25ConcentrationMeasurementCluster.MeasuredValue: float?
+Pm25ConcentrationMeasurementCluster.MeasurementMedium: MeasurementMediumEnum?, discrete
+Pm25ConcentrationMeasurementCluster.MeasurementUnit: MeasurementUnitEnum?, discrete
+Pm25ConcentrationMeasurementCluster.MinMeasuredValue: float?
+Pm25ConcentrationMeasurementCluster.PeakMeasuredValue: float?
+Pm25ConcentrationMeasurementCluster.PeakMeasuredValueWindow: TimeSpan?
+Pm25ConcentrationMeasurementCluster.Uncertainty: float?
+PowerSourceCluster.ActiveBatChargeFaults: IReadOnlyList<BatChargeFaultEnum>?
+PowerSourceCluster.ActiveBatFaults: IReadOnlyList<BatFaultEnum>?
+PowerSourceCluster.ActiveWiredFaults: IReadOnlyList<WiredFaultEnum>?
+PowerSourceCluster.BatAnsiDesignation: string?
+PowerSourceCluster.BatApprovedChemistry: BatApprovedChemistryEnum?, discrete
+PowerSourceCluster.BatCapacity: decimal?, AmpereHour, wire / 1000
+PowerSourceCluster.BatChargeLevel: BatChargeLevelEnum?, discrete
+PowerSourceCluster.BatChargeState: BatChargeStateEnum?, discrete
+PowerSourceCluster.BatChargingCurrent: decimal?, Ampere, wire / 1000
+PowerSourceCluster.BatCommonDesignation: BatCommonDesignationEnum?, discrete
+PowerSourceCluster.BatFunctionalWhileCharging: bool?, discrete
+PowerSourceCluster.BatIecDesignation: string?
+PowerSourceCluster.BatPercentRemaining: decimal?, Percent, wire / 200
+PowerSourceCluster.BatPresent: bool?, discrete
+PowerSourceCluster.BatQuantity: byte?
+PowerSourceCluster.BatReplaceability: BatReplaceabilityEnum?, discrete
+PowerSourceCluster.BatReplacementDescription: string?
+PowerSourceCluster.BatReplacementNeeded: bool?, discrete
+PowerSourceCluster.BatTimeRemaining: TimeSpan?
+PowerSourceCluster.BatTimeToFullCharge: TimeSpan?
+PowerSourceCluster.BatVoltage: decimal?, Volt, wire / 1000
+PowerSourceCluster.Description: string?
+PowerSourceCluster.EndpointList: IReadOnlyList<ushort>?
+PowerSourceCluster.Order: byte?
+PowerSourceCluster.Status: PowerSourceStatusEnum?, discrete
+PowerSourceCluster.WiredAssessedCurrent: decimal?, Ampere, wire / 1000
+PowerSourceCluster.WiredAssessedInputFrequency: ushort?, Hertz
+PowerSourceCluster.WiredAssessedInputVoltage: decimal?, Volt, wire / 1000
+PowerSourceCluster.WiredCurrentType: WiredCurrentTypeEnum?, discrete
+PowerSourceCluster.WiredMaximumCurrent: decimal?, Ampere, wire / 1000
+PowerSourceCluster.WiredNominalVoltage: decimal?, Volt, wire / 1000
+PowerSourceCluster.WiredPresent: bool?, discrete
+PowerSourceConfigurationCluster.Sources: IReadOnlyList<ushort>?
+PowerTopologyCluster.ActiveEndpoints: IReadOnlyList<ushort>?
+PowerTopologyCluster.AvailableEndpoints: IReadOnlyList<ushort>?
+PressureMeasurementCluster.MaxMeasuredValue: short?, Hectopascal
+PressureMeasurementCluster.MaxScaledValue: short?
+PressureMeasurementCluster.MeasuredValue: short?, Hectopascal
+PressureMeasurementCluster.MinMeasuredValue: short?, Hectopascal
+PressureMeasurementCluster.MinScaledValue: short?
+PressureMeasurementCluster.Scale: sbyte?
+PressureMeasurementCluster.ScaledTolerance: ushort?
+PressureMeasurementCluster.ScaledValue: short?
+PressureMeasurementCluster.Tolerance: ushort?, Hectopascal
+PumpConfigurationAndControlCluster.AlarmMask: ushort?
+PumpConfigurationAndControlCluster.Capacity: decimal?, Percent, wire / 20000
+PumpConfigurationAndControlCluster.ControlMode: ControlModeEnum?, discrete
+PumpConfigurationAndControlCluster.EffectiveControlMode: ControlModeEnum?, discrete
+PumpConfigurationAndControlCluster.EffectiveOperationMode: OperationModeEnum?, discrete
+PumpConfigurationAndControlCluster.LifetimeEnergyConsumed: uint?, KilowattHour, cumulative
+PumpConfigurationAndControlCluster.LifetimeRunningHours: uint?, Hour, cumulative
+PumpConfigurationAndControlCluster.MaxCompPressure: short?, Hectopascal
+PumpConfigurationAndControlCluster.MaxConstFlow: decimal?, LiterPerHour, wire * 100
+PumpConfigurationAndControlCluster.MaxConstPressure: short?, Hectopascal
+PumpConfigurationAndControlCluster.MaxConstSpeed: ushort?
+PumpConfigurationAndControlCluster.MaxConstTemp: decimal?, DegreeCelsius, wire / 100
+PumpConfigurationAndControlCluster.MaxFlow: decimal?, LiterPerHour, wire * 100
+PumpConfigurationAndControlCluster.MaxPressure: short?, Hectopascal
+PumpConfigurationAndControlCluster.MaxSpeed: ushort?
+PumpConfigurationAndControlCluster.MinCompPressure: short?, Hectopascal
+PumpConfigurationAndControlCluster.MinConstFlow: decimal?, LiterPerHour, wire * 100
+PumpConfigurationAndControlCluster.MinConstPressure: short?, Hectopascal
+PumpConfigurationAndControlCluster.MinConstSpeed: ushort?
+PumpConfigurationAndControlCluster.MinConstTemp: decimal?, DegreeCelsius, wire / 100
+PumpConfigurationAndControlCluster.OperationMode: OperationModeEnum?, discrete
+PumpConfigurationAndControlCluster.Power: uint?, Watt
+PumpConfigurationAndControlCluster.PumpStatus: PumpStatusBitmap?, discrete
+PumpConfigurationAndControlCluster.Speed: ushort?
+RadonConcentrationMeasurementCluster.AverageMeasuredValue: float?
+RadonConcentrationMeasurementCluster.AverageMeasuredValueWindow: TimeSpan?
+RadonConcentrationMeasurementCluster.LevelValue: LevelValueEnum?, discrete
+RadonConcentrationMeasurementCluster.MaxMeasuredValue: float?
+RadonConcentrationMeasurementCluster.MeasuredValue: float?
+RadonConcentrationMeasurementCluster.MeasurementMedium: MeasurementMediumEnum?, discrete
+RadonConcentrationMeasurementCluster.MeasurementUnit: MeasurementUnitEnum?, discrete
+RadonConcentrationMeasurementCluster.MinMeasuredValue: float?
+RadonConcentrationMeasurementCluster.PeakMeasuredValue: float?
+RadonConcentrationMeasurementCluster.PeakMeasuredValueWindow: TimeSpan?
+RadonConcentrationMeasurementCluster.Uncertainty: float?
+RefrigeratorAlarmCluster.Latch: AlarmBitmap?, discrete
+RefrigeratorAlarmCluster.Mask: AlarmBitmap?, discrete
+RefrigeratorAlarmCluster.State: AlarmBitmap?, discrete
+RefrigeratorAlarmCluster.Supported: AlarmBitmap?, discrete
+RefrigeratorAndTemperatureControlledCabinetModeCluster.CurrentMode: byte?
+RefrigeratorAndTemperatureControlledCabinetModeCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
+RelativeHumidityMeasurementCluster.MaxMeasuredValue: decimal?, Percent, wire / 10000
+RelativeHumidityMeasurementCluster.MeasuredValue: decimal?, Percent, wire / 10000
+RelativeHumidityMeasurementCluster.MinMeasuredValue: decimal?, Percent, wire / 10000
+RelativeHumidityMeasurementCluster.Tolerance: decimal?, Percent, wire / 10000
+RvcCleanModeCluster.CurrentMode: byte?
+RvcCleanModeCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
+RvcOperationalStateCluster.CountdownTime: TimeSpan?
+RvcOperationalStateCluster.CurrentPhase: byte?
+RvcOperationalStateCluster.OperationalError: ErrorStateStruct?
+RvcOperationalStateCluster.OperationalState: OperationalStateEnum?, discrete
+RvcOperationalStateCluster.OperationalStateList: IReadOnlyList<OperationalStateStruct>?
+RvcOperationalStateCluster.PhaseList: IReadOnlyList<string>?
+RvcRunModeCluster.CurrentMode: byte?
+RvcRunModeCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
+ScenesManagementCluster.FabricSceneInfo: IReadOnlyList<SceneInfoStruct>?
+ScenesManagementCluster.SceneTableSize: ushort?
+ServiceAreaCluster.CurrentArea: uint?
+ServiceAreaCluster.EstimatedEndTime: DateTimeOffset?
+ServiceAreaCluster.Progress: IReadOnlyList<ProgressStruct>?
+ServiceAreaCluster.SelectedAreas: IReadOnlyList<uint>?
+ServiceAreaCluster.SupportedAreas: IReadOnlyList<AreaStruct>?
+ServiceAreaCluster.SupportedMaps: IReadOnlyList<MapStruct>?
+SmokeCoAlarmCluster.BatteryAlert: AlarmStateEnum?, discrete
+SmokeCoAlarmCluster.CoState: AlarmStateEnum?, discrete
+SmokeCoAlarmCluster.ContaminationState: ContaminationStateEnum?, discrete
+SmokeCoAlarmCluster.DeviceMuted: MuteStateEnum?, discrete
+SmokeCoAlarmCluster.EndOfServiceAlert: EndOfServiceEnum?, discrete
+SmokeCoAlarmCluster.ExpiryDate: DateTimeOffset?
+SmokeCoAlarmCluster.ExpressedState: ExpressedStateEnum?, discrete
+SmokeCoAlarmCluster.HardwareFaultAlert: bool?, discrete
+SmokeCoAlarmCluster.InterconnectCoAlarm: AlarmStateEnum?, discrete
+SmokeCoAlarmCluster.InterconnectSmokeAlarm: AlarmStateEnum?, discrete
+SmokeCoAlarmCluster.SmokeSensitivityLevel: SensitivityEnum?, discrete
+SmokeCoAlarmCluster.SmokeState: AlarmStateEnum?, discrete
+SmokeCoAlarmCluster.TestInProgress: bool?, discrete
+SmokeCoAlarmCluster.Unmounted: bool?, discrete
+SoilMeasurementCluster.SoilMoistureMeasuredValue: decimal?, Percent, wire / 100
+SoilMeasurementCluster.SoilMoistureMeasurementLimits: MeasurementAccuracyStruct?
+SwitchCluster.CurrentPosition: byte?
+SwitchCluster.MultiPressMax: byte?
+SwitchCluster.NumberOfPositions: byte?
+TargetNavigatorCluster.CurrentTarget: byte?
+TargetNavigatorCluster.TargetList: IReadOnlyList<TargetInfoStruct>?
+TemperatureAlarmCluster.CriticalOverTemperatureThreshold: decimal?, DegreeCelsius, wire / 100
+TemperatureAlarmCluster.CriticalUnderTemperatureThreshold: decimal?, DegreeCelsius, wire / 100
+TemperatureAlarmCluster.Latch: AlarmBitmap?, discrete
+TemperatureAlarmCluster.MajorOverTemperatureThreshold: decimal?, DegreeCelsius, wire / 100
+TemperatureAlarmCluster.MajorUnderTemperatureThreshold: decimal?, DegreeCelsius, wire / 100
+TemperatureAlarmCluster.Mask: AlarmBitmap?, discrete
+TemperatureAlarmCluster.MinorOverTemperatureThreshold: decimal?, DegreeCelsius, wire / 100
+TemperatureAlarmCluster.MinorUnderTemperatureThreshold: decimal?, DegreeCelsius, wire / 100
+TemperatureAlarmCluster.State: AlarmBitmap?, discrete
+TemperatureAlarmCluster.Supported: AlarmBitmap?, discrete
+TemperatureControlCluster.MaxTemperature: decimal?, DegreeCelsius, wire / 100
+TemperatureControlCluster.MinTemperature: decimal?, DegreeCelsius, wire / 100
+TemperatureControlCluster.SelectedTemperatureLevel: byte?
+TemperatureControlCluster.Step: decimal?, DegreeCelsius, wire / 100
+TemperatureControlCluster.SupportedTemperatureLevels: IReadOnlyList<string>?
+TemperatureControlCluster.TemperatureSetpoint: decimal?, DegreeCelsius, wire / 100
+TemperatureMeasurementCluster.MaxMeasuredValue: decimal?, DegreeCelsius, wire / 100
+TemperatureMeasurementCluster.MeasuredValue: decimal?, DegreeCelsius, wire / 100
+TemperatureMeasurementCluster.MinMeasuredValue: decimal?, DegreeCelsius, wire / 100
+TemperatureMeasurementCluster.Tolerance: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.AbsMaxCoolSetpointLimit: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.AbsMaxHeatSetpointLimit: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.AbsMinCoolSetpointLimit: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.AbsMinHeatSetpointLimit: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.AcCapacity: ushort?
+ThermostatCluster.AcCapacityFormat: AcCapacityFormatEnum?, discrete
+ThermostatCluster.AcCoilTemperature: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.AcCompressorType: AcCompressorTypeEnum?, discrete
+ThermostatCluster.AcErrorCode: AcErrorCodeBitmap?, discrete
+ThermostatCluster.AcLouverPosition: AcLouverPositionEnum?, discrete
+ThermostatCluster.AcRefrigerantType: AcRefrigerantTypeEnum?, discrete
+ThermostatCluster.AcType: AcTypeEnum?, discrete
+ThermostatCluster.ControlSequenceOfOperation: ControlSequenceOfOperationEnum?, discrete
+ThermostatCluster.CurrentThermostatSuggestion: ThermostatSuggestionStruct?
+ThermostatCluster.EmergencyHeatDelta: decimal?, DegreeCelsius, wire / 10
+ThermostatCluster.HvacSystemTypeConfiguration: HvacSystemTypeBitmap?, discrete
+ThermostatCluster.LocalTemperature: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.LocalTemperatureCalibration: decimal?, DegreeCelsius, wire / 10
+ThermostatCluster.MaxCoolSetpointLimit: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.MaxHeatSetpointLimit: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.MaxThermostatSuggestions: byte?
+ThermostatCluster.MinCoolSetpointLimit: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.MinHeatSetpointLimit: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.MinSetpointDeadBand: decimal?, DegreeCelsius, wire / 10
+ThermostatCluster.NumberOfPresets: byte?
+ThermostatCluster.NumberOfScheduleTransitionPerDay: byte?
+ThermostatCluster.NumberOfScheduleTransitions: byte?
+ThermostatCluster.NumberOfSchedules: byte?
+ThermostatCluster.Occupancy: OccupancyBitmap?, discrete
+ThermostatCluster.OccupiedCoolingSetpoint: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.OccupiedHeatingSetpoint: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.OccupiedSetback: decimal?, DegreeCelsius, wire / 10
+ThermostatCluster.OccupiedSetbackMax: decimal?, DegreeCelsius, wire / 10
+ThermostatCluster.OccupiedSetbackMin: decimal?, DegreeCelsius, wire / 10
+ThermostatCluster.OutdoorTemperature: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.PiCoolingDemand: decimal?, Percent, wire / 100
+ThermostatCluster.PiHeatingDemand: decimal?, Percent, wire / 100
+ThermostatCluster.PresetTypes: IReadOnlyList<PresetTypeStruct>?
+ThermostatCluster.Presets: IReadOnlyList<PresetStruct>?
+ThermostatCluster.RemoteSensing: RemoteSensingBitmap?, discrete
+ThermostatCluster.ScheduleTypes: IReadOnlyList<ScheduleTypeStruct>?
+ThermostatCluster.Schedules: IReadOnlyList<ScheduleStruct>?
+ThermostatCluster.SetpointChangeAmount: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.SetpointChangeSource: SetpointChangeSourceEnum?, discrete
+ThermostatCluster.SetpointChangeSourceTimestamp: DateTimeOffset?
+ThermostatCluster.SetpointHoldExpiryTimestamp: DateTimeOffset?
+ThermostatCluster.SystemMode: SystemModeEnum?, discrete
+ThermostatCluster.TemperatureSetpointHold: TemperatureSetpointHoldEnum?, discrete
+ThermostatCluster.TemperatureSetpointHoldDuration: ushort?
+ThermostatCluster.ThermostatProgrammingOperationMode: ProgrammingOperationModeBitmap?, discrete
+ThermostatCluster.ThermostatRunningMode: ThermostatRunningModeEnum?, discrete
+ThermostatCluster.ThermostatRunningState: RelayStateBitmap?, discrete
+ThermostatCluster.ThermostatSuggestionNotFollowingReason: ThermostatSuggestionNotFollowingReasonBitmap?, discrete
+ThermostatCluster.ThermostatSuggestions: IReadOnlyList<ThermostatSuggestionStruct>?
+ThermostatCluster.UnoccupiedCoolingSetpoint: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.UnoccupiedHeatingSetpoint: decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.UnoccupiedSetback: decimal?, DegreeCelsius, wire / 10
+ThermostatCluster.UnoccupiedSetbackMax: decimal?, DegreeCelsius, wire / 10
+ThermostatCluster.UnoccupiedSetbackMin: decimal?, DegreeCelsius, wire / 10
+ThermostatUserInterfaceConfigurationCluster.KeypadLockout: KeypadLockoutEnum?, discrete
+ThermostatUserInterfaceConfigurationCluster.ScheduleProgrammingVisibility: ScheduleProgrammingVisibilityEnum?, discrete
+ThermostatUserInterfaceConfigurationCluster.TemperatureDisplayMode: TemperatureDisplayModeEnum?, discrete
+ThreadNetworkDiagnosticsCluster.RoutingRole: RoutingRoleEnum?, discrete
+TimeFormatLocalizationCluster.ActiveCalendarType: CalendarTypeEnum?, discrete
+TimeFormatLocalizationCluster.HourFormat: HourFormatEnum?, discrete
+TimeFormatLocalizationCluster.SupportedCalendarTypes: IReadOnlyList<CalendarTypeEnum>?
+TotalVolatileOrganicCompoundsConcentrationMeasurementCluster.AverageMeasuredValue: float?
+TotalVolatileOrganicCompoundsConcentrationMeasurementCluster.AverageMeasuredValueWindow: TimeSpan?
+TotalVolatileOrganicCompoundsConcentrationMeasurementCluster.LevelValue: LevelValueEnum?, discrete
+TotalVolatileOrganicCompoundsConcentrationMeasurementCluster.MaxMeasuredValue: float?
+TotalVolatileOrganicCompoundsConcentrationMeasurementCluster.MeasuredValue: float?
+TotalVolatileOrganicCompoundsConcentrationMeasurementCluster.MeasurementMedium: MeasurementMediumEnum?, discrete
+TotalVolatileOrganicCompoundsConcentrationMeasurementCluster.MeasurementUnit: MeasurementUnitEnum?, discrete
+TotalVolatileOrganicCompoundsConcentrationMeasurementCluster.MinMeasuredValue: float?
+TotalVolatileOrganicCompoundsConcentrationMeasurementCluster.PeakMeasuredValue: float?
+TotalVolatileOrganicCompoundsConcentrationMeasurementCluster.PeakMeasuredValueWindow: TimeSpan?
+TotalVolatileOrganicCompoundsConcentrationMeasurementCluster.Uncertainty: float?
+UnitLocalizationCluster.SupportedTemperatureUnits: IReadOnlyList<TempUnitEnum>?
+UnitLocalizationCluster.TemperatureUnit: TempUnitEnum?, discrete
+UserLabelCluster.LabelList: IReadOnlyList<LabelStruct>?
+ValveConfigurationAndControlCluster.AutoCloseTime: DateTimeOffset?
+ValveConfigurationAndControlCluster.CurrentLevel: decimal?, Percent, wire / 100
+ValveConfigurationAndControlCluster.CurrentState: ValveStateEnum?, discrete
+ValveConfigurationAndControlCluster.DefaultOpenDuration: TimeSpan?
+ValveConfigurationAndControlCluster.DefaultOpenLevel: decimal?, Percent, wire / 100
+ValveConfigurationAndControlCluster.LevelStep: byte?
+ValveConfigurationAndControlCluster.OpenDuration: TimeSpan?
+ValveConfigurationAndControlCluster.RemainingDuration: TimeSpan?
+ValveConfigurationAndControlCluster.TargetLevel: decimal?, Percent, wire / 100
+ValveConfigurationAndControlCluster.TargetState: ValveStateEnum?, discrete
+ValveConfigurationAndControlCluster.ValveFault: ValveFaultBitmap?, discrete
+WakeOnLanCluster.MacAddress: string?
+WaterHeaterManagementCluster.BoostState: BoostStateEnum?, discrete
+WaterHeaterManagementCluster.EstimatedHeatRequired: decimal?, WattHour, wire / 1000
+WaterHeaterManagementCluster.HeatDemand: WaterHeaterHeatSourceBitmap?, discrete
+WaterHeaterManagementCluster.HeaterTypes: WaterHeaterHeatSourceBitmap?, discrete
+WaterHeaterManagementCluster.TankPercentage: decimal?, Percent, wire / 100
+WaterHeaterManagementCluster.TankVolume: ushort?
+WaterHeaterModeCluster.CurrentMode: byte?
+WaterHeaterModeCluster.SupportedModes: IReadOnlyList<ModeOptionStruct>?
+WaterTankLevelMonitoringCluster.ChangeIndication: ChangeIndicationEnum?, discrete
+WaterTankLevelMonitoringCluster.Condition: decimal?, Percent, wire / 100
+WaterTankLevelMonitoringCluster.DegradationDirection: DegradationDirectionEnum?, discrete
+WaterTankLevelMonitoringCluster.InPlaceIndicator: bool?, discrete
+WaterTankLevelMonitoringCluster.LastChangedTime: DateTimeOffset?
+WaterTankLevelMonitoringCluster.ReplacementProductList: IReadOnlyList<ReplacementProductStruct>?
+WindowCoveringCluster.ConfigStatus: ConfigStatusBitmap?, discrete
+WindowCoveringCluster.CurrentPositionLiftPercent100ths: decimal?, Percent, wire / 10000
+WindowCoveringCluster.CurrentPositionLiftPercentage: decimal?, not state, wire / 100
+WindowCoveringCluster.CurrentPositionTiltPercent100ths: decimal?, Percent, wire / 10000
+WindowCoveringCluster.CurrentPositionTiltPercentage: decimal?, not state, wire / 100
+WindowCoveringCluster.EndProductType: EndProductTypeEnum?, discrete
+WindowCoveringCluster.Mode: ModeBitmap?, discrete
+WindowCoveringCluster.NumberOfActuationsLift: ushort?, cumulative
+WindowCoveringCluster.NumberOfActuationsTilt: ushort?, cumulative
+WindowCoveringCluster.OperationalStatus: OperationalStatusBitmap?, discrete
+WindowCoveringCluster.SafetyStatus: SafetyStatusBitmap?, discrete
+WindowCoveringCluster.TargetPositionLiftPercent100ths: decimal?, Percent, wire / 10000
+WindowCoveringCluster.TargetPositionTiltPercent100ths: decimal?, Percent, wire / 10000
+WindowCoveringCluster.Type: TypeEnum?, discrete
+ZoneManagementCluster.MaxUserDefinedZones: byte?
+ZoneManagementCluster.MaxZones: byte?
+ZoneManagementCluster.Sensitivity: byte?
+ZoneManagementCluster.SensitivityMax: byte?
+ZoneManagementCluster.Triggers: IReadOnlyList<ZoneTriggerControlStruct>?
+ZoneManagementCluster.TwoDCartesianMax: TwoDCartesianVertexStruct?
+ZoneManagementCluster.Zones: IReadOnlyList<ZoneInformationStruct>?
+
+Parameters:
+ClosureDimensionCluster.SetTargetAsync(position): decimal?, Percent, wire / 10000
+DeviceEnergyManagementCluster.PowerAdjustRequestAsync(power): decimal, Watt, wire / 1000
+EnergyEvseCluster.EnableChargingAsync(maximumChargeCurrent): decimal, Ampere, wire / 1000
+EnergyEvseCluster.EnableChargingAsync(minimumChargeCurrent): decimal, Ampere, wire / 1000
+EnergyEvseCluster.EnableDischargingAsync(maximumDischargeCurrent): decimal, Ampere, wire / 1000
+TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(criticalOverTemperatureThreshold): decimal?, DegreeCelsius, wire / 100
+TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(criticalUnderTemperatureThreshold): decimal?, DegreeCelsius, wire / 100
+TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(majorOverTemperatureThreshold): decimal?, DegreeCelsius, wire / 100
+TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(majorUnderTemperatureThreshold): decimal?, DegreeCelsius, wire / 100
+TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(minorOverTemperatureThreshold): decimal?, DegreeCelsius, wire / 100
+TemperatureAlarmCluster.SetTemperatureAlarmThresholdsAsync(minorUnderTemperatureThreshold): decimal?, DegreeCelsius, wire / 100
+TemperatureControlCluster.SetTemperatureAsync(targetTemperature): decimal?, DegreeCelsius, wire / 100
+ThermostatCluster.SetpointRaiseLowerAsync(amount): decimal, DegreeCelsius, wire / 10
+ValveConfigurationAndControlCluster.OpenAsync(targetLevel): decimal?, Percent, wire / 100
+WindowCoveringCluster.GoToLiftPercentageAsync(liftPercent100thsValue): decimal, Percent, wire / 10000
+WindowCoveringCluster.GoToTiltPercentageAsync(tiltPercent100thsValue): decimal, Percent, wire / 10000

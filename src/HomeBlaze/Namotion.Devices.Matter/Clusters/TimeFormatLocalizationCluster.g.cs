@@ -26,12 +26,15 @@ public partial class TimeFormatLocalizationCluster : MatterCluster
     public override string Title => "Time format localization";
 
     /// <summary>HourFormat (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.HourFormatEnum? HourFormat { get; internal set; }
 
     /// <summary>ActiveCalendarType (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.CalendarTypeEnum? ActiveCalendarType { get; internal set; }
 
     /// <summary>SupportedCalendarTypes (0x0002), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.CalendarTypeEnum>? SupportedCalendarTypes { get; internal set; }
 
     /// <inheritdoc />

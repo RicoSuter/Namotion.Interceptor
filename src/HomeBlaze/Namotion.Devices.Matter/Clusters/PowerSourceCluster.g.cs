@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.PowerSource;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The PowerSource cluster (0x002F) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The PowerSource cluster (0x002F) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSourceWiredFaultChangeEvent>, IObservable<PowerSourceBatFaultChangeEvent>, IObservable<PowerSourceBatChargeFaultChangeEvent>
 {
@@ -27,108 +27,131 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
     public override string Title => "Power source";
 
     /// <summary>Status (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.PowerSourceStatusEnum? Status { get; internal set; }
 
     /// <summary>Order (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? Order { get; internal set; }
 
     /// <summary>Description (0x0002), or null when not reported.</summary>
+    [State]
     public partial string? Description { get; internal set; }
 
-    /// <summary>WiredAssessedInputVoltage (0x0003), or null when not reported.</summary>
+    /// <summary>WiredAssessedInputVoltage (0x0003) in the HomeBlaze unit Volt, or null when not reported.</summary>
     [State(Unit = StateUnit.Volt)]
     public partial decimal? WiredAssessedInputVoltage { get; internal set; }
 
-    /// <summary>WiredAssessedInputFrequency (0x0004), or null when not reported.</summary>
+    /// <summary>WiredAssessedInputFrequency (0x0004) in the HomeBlaze unit Hertz, or null when not reported.</summary>
     [State(Unit = StateUnit.Hertz)]
     public partial ushort? WiredAssessedInputFrequency { get; internal set; }
 
     /// <summary>WiredCurrentType (0x0005), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.WiredCurrentTypeEnum? WiredCurrentType { get; internal set; }
 
-    /// <summary>WiredAssessedCurrent (0x0006), or null when not reported.</summary>
+    /// <summary>WiredAssessedCurrent (0x0006) in the HomeBlaze unit Ampere, or null when not reported.</summary>
     [State(Unit = StateUnit.Ampere)]
     public partial decimal? WiredAssessedCurrent { get; internal set; }
 
-    /// <summary>WiredNominalVoltage (0x0007), or null when not reported.</summary>
+    /// <summary>WiredNominalVoltage (0x0007) in the HomeBlaze unit Volt, or null when not reported.</summary>
     [State(Unit = StateUnit.Volt)]
     public partial decimal? WiredNominalVoltage { get; internal set; }
 
-    /// <summary>WiredMaximumCurrent (0x0008), or null when not reported.</summary>
+    /// <summary>WiredMaximumCurrent (0x0008) in the HomeBlaze unit Ampere, or null when not reported.</summary>
     [State(Unit = StateUnit.Ampere)]
     public partial decimal? WiredMaximumCurrent { get; internal set; }
 
     /// <summary>WiredPresent (0x0009), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? WiredPresent { get; internal set; }
 
     /// <summary>ActiveWiredFaults (0x000A), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.WiredFaultEnum>? ActiveWiredFaults { get; internal set; }
 
-    /// <summary>BatVoltage (0x000B), or null when not reported.</summary>
+    /// <summary>BatVoltage (0x000B) in the HomeBlaze unit Volt, or null when not reported.</summary>
     [State(Unit = StateUnit.Volt)]
     public partial decimal? BatVoltage { get; internal set; }
 
-    /// <summary>BatPercentRemaining (0x000C), or null when not reported.</summary>
+    /// <summary>BatPercentRemaining (0x000C) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? BatPercentRemaining { get; internal set; }
 
     /// <summary>BatTimeRemaining (0x000D), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? BatTimeRemaining { get; internal set; }
 
     /// <summary>BatChargeLevel (0x000E), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.BatChargeLevelEnum? BatChargeLevel { get; internal set; }
 
     /// <summary>BatReplacementNeeded (0x000F), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? BatReplacementNeeded { get; internal set; }
 
     /// <summary>BatReplaceability (0x0010), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.BatReplaceabilityEnum? BatReplaceability { get; internal set; }
 
     /// <summary>BatPresent (0x0011), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? BatPresent { get; internal set; }
 
     /// <summary>ActiveBatFaults (0x0012), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.BatFaultEnum>? ActiveBatFaults { get; internal set; }
 
     /// <summary>BatReplacementDescription (0x0013), or null when not reported.</summary>
+    [State]
     public partial string? BatReplacementDescription { get; internal set; }
 
     /// <summary>BatCommonDesignation (0x0014), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.BatCommonDesignationEnum? BatCommonDesignation { get; internal set; }
 
     /// <summary>BatAnsiDesignation (0x0015), or null when not reported.</summary>
+    [State]
     public partial string? BatAnsiDesignation { get; internal set; }
 
     /// <summary>BatIecDesignation (0x0016), or null when not reported.</summary>
+    [State]
     public partial string? BatIecDesignation { get; internal set; }
 
     /// <summary>BatApprovedChemistry (0x0017), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.BatApprovedChemistryEnum? BatApprovedChemistry { get; internal set; }
 
-    /// <summary>BatCapacity (0x0018), or null when not reported.</summary>
+    /// <summary>BatCapacity (0x0018) in the HomeBlaze unit AmpereHour, or null when not reported.</summary>
     [State(Unit = StateUnit.AmpereHour)]
     public partial decimal? BatCapacity { get; internal set; }
 
     /// <summary>BatQuantity (0x0019), or null when not reported.</summary>
+    [State]
     public partial byte? BatQuantity { get; internal set; }
 
     /// <summary>BatChargeState (0x001A), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.BatChargeStateEnum? BatChargeState { get; internal set; }
 
     /// <summary>BatTimeToFullCharge (0x001B), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? BatTimeToFullCharge { get; internal set; }
 
     /// <summary>BatFunctionalWhileCharging (0x001C), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? BatFunctionalWhileCharging { get; internal set; }
 
-    /// <summary>BatChargingCurrent (0x001D), or null when not reported.</summary>
+    /// <summary>BatChargingCurrent (0x001D) in the HomeBlaze unit Ampere, or null when not reported.</summary>
     [State(Unit = StateUnit.Ampere)]
     public partial decimal? BatChargingCurrent { get; internal set; }
 
     /// <summary>ActiveBatChargeFaults (0x001E), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.BatChargeFaultEnum>? ActiveBatChargeFaults { get; internal set; }
 
     /// <summary>EndpointList (0x001F), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<ushort>? EndpointList { get; internal set; }
 
     /// <inheritdoc />

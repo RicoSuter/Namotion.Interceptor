@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.ValveConfigurationAndControl
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The ValveConfigurationAndControl cluster (0x0081) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The ValveConfigurationAndControl cluster (0x0081) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class ValveConfigurationAndControlCluster : MatterCluster, IObservable<ValveConfigurationAndControlValveStateChangedEvent>, IObservable<ValveConfigurationAndControlValveFaultEvent>
 {
@@ -27,39 +27,47 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
     public override string Title => "Valve configuration and control";
 
     /// <summary>OpenDuration (0x0000), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? OpenDuration { get; internal set; }
 
     /// <summary>DefaultOpenDuration (0x0001), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? DefaultOpenDuration { get; internal set; }
 
     /// <summary>AutoCloseTime (0x0002), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? AutoCloseTime { get; internal set; }
 
     /// <summary>RemainingDuration (0x0003), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? RemainingDuration { get; internal set; }
 
     /// <summary>CurrentState (0x0004), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ValveStateEnum? CurrentState { get; internal set; }
 
     /// <summary>TargetState (0x0005), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ValveStateEnum? TargetState { get; internal set; }
 
-    /// <summary>CurrentLevel (0x0006), or null when not reported.</summary>
+    /// <summary>CurrentLevel (0x0006) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? CurrentLevel { get; internal set; }
 
-    /// <summary>TargetLevel (0x0007), or null when not reported.</summary>
+    /// <summary>TargetLevel (0x0007) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? TargetLevel { get; internal set; }
 
-    /// <summary>DefaultOpenLevel (0x0008), or null when not reported.</summary>
+    /// <summary>DefaultOpenLevel (0x0008) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? DefaultOpenLevel { get; internal set; }
 
     /// <summary>ValveFault (0x0009), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ValveFaultBitmap? ValveFault { get; internal set; }
 
     /// <summary>LevelStep (0x000A), or null when not reported.</summary>
+    [State]
     public partial byte? LevelStep { get; internal set; }
 
     /// <inheritdoc />

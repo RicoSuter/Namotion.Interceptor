@@ -27,39 +27,51 @@ public partial class AmbientContextSensingCluster : MatterCluster, IObservable<A
     public override string Title => "Ambient context sensing";
 
     /// <summary>HumanActivityDetected (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? HumanActivityDetected { get; internal set; }
 
     /// <summary>ObjectIdentified (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? ObjectIdentified { get; internal set; }
 
     /// <summary>AudioContextDetected (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? AudioContextDetected { get; internal set; }
 
     /// <summary>AmbientContextType (0x0003), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.AmbientContextTypeStruct>? AmbientContextType { get; internal set; }
 
     /// <summary>AmbientContextTypeSupported (0x0004), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<global::Namotion.Matter.Clusters.Globals.SemanticTagStruct>? AmbientContextTypeSupported { get; internal set; }
 
     /// <summary>ObjectCountThresholdReached (0x0005), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? ObjectCountThresholdReached { get; internal set; }
 
     /// <summary>ObjectCountConfig (0x0006), or null when not reported.</summary>
+    [State]
     public partial Definition.ObjectCountConfigStruct? ObjectCountConfig { get; internal set; }
 
     /// <summary>ObjectCount (0x0007), or null when not reported.</summary>
+    [State]
     public partial ushort? ObjectCount { get; internal set; }
 
     /// <summary>SimultaneousDetectionLimit (0x0008), or null when not reported.</summary>
+    [State]
     public partial byte? SimultaneousDetectionLimit { get; internal set; }
 
     /// <summary>HoldTime (0x0009), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? HoldTime { get; internal set; }
 
     /// <summary>HoldTimeLimits (0x000A), or null when not reported.</summary>
+    [State]
     public partial Definition.HoldTimeLimitsStruct? HoldTimeLimits { get; internal set; }
 
     /// <summary>PredictedActivity (0x000B), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.PredictedActivityStruct>? PredictedActivity { get; internal set; }
 
     /// <inheritdoc />

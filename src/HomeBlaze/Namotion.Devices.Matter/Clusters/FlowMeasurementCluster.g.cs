@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.FlowMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The FlowMeasurement cluster (0x0404) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The FlowMeasurement cluster (0x0404) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class FlowMeasurementCluster : MatterCluster
 {
@@ -25,19 +25,19 @@ public partial class FlowMeasurementCluster : MatterCluster
     /// <inheritdoc />
     public override string Title => "Flow measurement";
 
-    /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
+    /// <summary>MeasuredValue (0x0000) in the HomeBlaze unit LiterPerHour, or null when not reported.</summary>
     [State(Unit = StateUnit.LiterPerHour)]
     public partial decimal? MeasuredValue { get; internal set; }
 
-    /// <summary>MinMeasuredValue (0x0001), or null when not reported.</summary>
+    /// <summary>MinMeasuredValue (0x0001) in the HomeBlaze unit LiterPerHour, or null when not reported.</summary>
     [State(Unit = StateUnit.LiterPerHour)]
     public partial decimal? MinMeasuredValue { get; internal set; }
 
-    /// <summary>MaxMeasuredValue (0x0002), or null when not reported.</summary>
+    /// <summary>MaxMeasuredValue (0x0002) in the HomeBlaze unit LiterPerHour, or null when not reported.</summary>
     [State(Unit = StateUnit.LiterPerHour)]
     public partial decimal? MaxMeasuredValue { get; internal set; }
 
-    /// <summary>Tolerance (0x0003), or null when not reported.</summary>
+    /// <summary>Tolerance (0x0003) in the HomeBlaze unit LiterPerHour, or null when not reported.</summary>
     [State(Unit = StateUnit.LiterPerHour)]
     public partial decimal? Tolerance { get; internal set; }
 

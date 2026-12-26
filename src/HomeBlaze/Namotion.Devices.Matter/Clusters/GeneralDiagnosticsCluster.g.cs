@@ -30,6 +30,7 @@ public partial class GeneralDiagnosticsCluster : MatterCluster, IObservable<Gene
     public partial IReadOnlyList<Definition.NetworkInterface>? NetworkInterfaces { get; internal set; }
 
     /// <summary>RebootCount (0x0001), or null when not reported.</summary>
+    [State(IsCumulative = true)]
     public partial ushort? RebootCount { get; internal set; }
 
     /// <summary>UpTime (0x0002), or null when not reported.</summary>
@@ -42,12 +43,15 @@ public partial class GeneralDiagnosticsCluster : MatterCluster, IObservable<Gene
     public partial Definition.BootReasonEnum? BootReason { get; internal set; }
 
     /// <summary>ActiveHardwareFaults (0x0005), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.HardwareFaultEnum>? ActiveHardwareFaults { get; internal set; }
 
     /// <summary>ActiveRadioFaults (0x0006), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.RadioFaultEnum>? ActiveRadioFaults { get; internal set; }
 
     /// <summary>ActiveNetworkFaults (0x0007), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.NetworkFaultEnum>? ActiveNetworkFaults { get; internal set; }
 
     /// <summary>TestEventTriggersEnabled (0x0008), or null when not reported.</summary>

@@ -37,21 +37,27 @@ public sealed record UnitConversion(StateUnit Unit, decimal Factor, bool IsLogLu
         return Factor > 1 ? $"{wire} * {Format(Factor)}m" : $"{wire} / {Divisor}";
     }
 
-    /// <summary>Gets the unit and the code that converts a wire value, such as <c>DegreeCelsius / 100</c>.</summary>
-    public override string ToString()
+    /// <summary>Gets the code that converts a wire value, such as <c>wire / 100</c>, or null for a factor of 1, which converts nothing.</summary>
+    public string? Code
     {
-        if (IsLogLux)
+        get
         {
-            return $"{Unit} FromLogLux";
-        }
+            if (IsLogLux)
+            {
+                return "FromLogLux(wire)";
+            }
 
-        if (Factor == 1)
-        {
-            return Unit.ToString();
-        }
+            if (Factor == 1)
+            {
+                return null;
+            }
 
-        return Factor > 1 ? $"{Unit} * {Format(Factor)}" : $"{Unit} / {Format(1 / Factor)}";
+            return Factor > 1 ? $"wire * {Format(Factor)}" : $"wire / {Format(1 / Factor)}";
+        }
     }
+
+    /// <summary>Gets the unit and the code that converts a wire value, such as <c>DegreeCelsius, wire / 100</c>.</summary>
+    public override string ToString() => Code is null ? Unit.ToString() : $"{Unit}, {Code}";
 
     private static string Format(decimal value) => value.ToString("0.############################", CultureInfo.InvariantCulture);
 }

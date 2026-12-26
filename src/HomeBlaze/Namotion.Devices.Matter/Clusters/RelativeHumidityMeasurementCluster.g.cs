@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.RelativeHumidityMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The RelativeHumidityMeasurement cluster (0x0405) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The RelativeHumidityMeasurement cluster (0x0405) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class RelativeHumidityMeasurementCluster : MatterCluster
 {
@@ -25,19 +25,19 @@ public partial class RelativeHumidityMeasurementCluster : MatterCluster
     /// <inheritdoc />
     public override string Title => "Relative humidity measurement";
 
-    /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
+    /// <summary>MeasuredValue (0x0000) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? MeasuredValue { get; internal set; }
 
-    /// <summary>MinMeasuredValue (0x0001), or null when not reported.</summary>
+    /// <summary>MinMeasuredValue (0x0001) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? MinMeasuredValue { get; internal set; }
 
-    /// <summary>MaxMeasuredValue (0x0002), or null when not reported.</summary>
+    /// <summary>MaxMeasuredValue (0x0002) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? MaxMeasuredValue { get; internal set; }
 
-    /// <summary>Tolerance (0x0003), or null when not reported.</summary>
+    /// <summary>Tolerance (0x0003) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? Tolerance { get; internal set; }
 

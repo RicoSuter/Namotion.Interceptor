@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.TemperatureAlarm;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The TemperatureAlarm cluster (0x0064) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The TemperatureAlarm cluster (0x0064) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class TemperatureAlarmCluster : MatterCluster, IObservable<TemperatureAlarmNotifyEvent>
 {
@@ -27,38 +27,42 @@ public partial class TemperatureAlarmCluster : MatterCluster, IObservable<Temper
     public override string Title => "Temperature alarm";
 
     /// <summary>Mask (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmBitmap? Mask { get; internal set; }
 
     /// <summary>Latch (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmBitmap? Latch { get; internal set; }
 
     /// <summary>State (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmBitmap? State { get; internal set; }
 
     /// <summary>Supported (0x0003), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmBitmap? Supported { get; internal set; }
 
-    /// <summary>CriticalOverTemperatureThreshold (0x0080), or null when not reported.</summary>
+    /// <summary>CriticalOverTemperatureThreshold (0x0080) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? CriticalOverTemperatureThreshold { get; internal set; }
 
-    /// <summary>MajorOverTemperatureThreshold (0x0081), or null when not reported.</summary>
+    /// <summary>MajorOverTemperatureThreshold (0x0081) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? MajorOverTemperatureThreshold { get; internal set; }
 
-    /// <summary>MinorOverTemperatureThreshold (0x0082), or null when not reported.</summary>
+    /// <summary>MinorOverTemperatureThreshold (0x0082) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? MinorOverTemperatureThreshold { get; internal set; }
 
-    /// <summary>MinorUnderTemperatureThreshold (0x0083), or null when not reported.</summary>
+    /// <summary>MinorUnderTemperatureThreshold (0x0083) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? MinorUnderTemperatureThreshold { get; internal set; }
 
-    /// <summary>MajorUnderTemperatureThreshold (0x0084), or null when not reported.</summary>
+    /// <summary>MajorUnderTemperatureThreshold (0x0084) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? MajorUnderTemperatureThreshold { get; internal set; }
 
-    /// <summary>CriticalUnderTemperatureThreshold (0x0085), or null when not reported.</summary>
+    /// <summary>CriticalUnderTemperatureThreshold (0x0085) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? CriticalUnderTemperatureThreshold { get; internal set; }
 

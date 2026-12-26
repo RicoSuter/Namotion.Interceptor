@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.PressureMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The PressureMeasurement cluster (0x0403) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The PressureMeasurement cluster (0x0403) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class PressureMeasurementCluster : MatterCluster
 {
@@ -25,35 +25,40 @@ public partial class PressureMeasurementCluster : MatterCluster
     /// <inheritdoc />
     public override string Title => "Pressure measurement";
 
-    /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
+    /// <summary>MeasuredValue (0x0000) in the HomeBlaze unit Hectopascal, or null when not reported.</summary>
     [State(Unit = StateUnit.Hectopascal)]
     public partial short? MeasuredValue { get; internal set; }
 
-    /// <summary>MinMeasuredValue (0x0001), or null when not reported.</summary>
+    /// <summary>MinMeasuredValue (0x0001) in the HomeBlaze unit Hectopascal, or null when not reported.</summary>
     [State(Unit = StateUnit.Hectopascal)]
     public partial short? MinMeasuredValue { get; internal set; }
 
-    /// <summary>MaxMeasuredValue (0x0002), or null when not reported.</summary>
+    /// <summary>MaxMeasuredValue (0x0002) in the HomeBlaze unit Hectopascal, or null when not reported.</summary>
     [State(Unit = StateUnit.Hectopascal)]
     public partial short? MaxMeasuredValue { get; internal set; }
 
-    /// <summary>Tolerance (0x0003), or null when not reported.</summary>
+    /// <summary>Tolerance (0x0003) in the HomeBlaze unit Hectopascal, or null when not reported.</summary>
     [State(Unit = StateUnit.Hectopascal)]
     public partial ushort? Tolerance { get; internal set; }
 
     /// <summary>ScaledValue (0x0010), or null when not reported.</summary>
+    [State]
     public partial short? ScaledValue { get; internal set; }
 
     /// <summary>MinScaledValue (0x0011), or null when not reported.</summary>
+    [State]
     public partial short? MinScaledValue { get; internal set; }
 
     /// <summary>MaxScaledValue (0x0012), or null when not reported.</summary>
+    [State]
     public partial short? MaxScaledValue { get; internal set; }
 
     /// <summary>ScaledTolerance (0x0013), or null when not reported.</summary>
+    [State]
     public partial ushort? ScaledTolerance { get; internal set; }
 
     /// <summary>Scale (0x0014), or null when not reported.</summary>
+    [State]
     public partial sbyte? Scale { get; internal set; }
 
     /// <inheritdoc />

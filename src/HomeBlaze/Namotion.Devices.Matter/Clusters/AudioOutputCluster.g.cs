@@ -26,9 +26,11 @@ public partial class AudioOutputCluster : MatterCluster
     public override string Title => "Audio output";
 
     /// <summary>OutputList (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.OutputInfoStruct>? OutputList { get; internal set; }
 
     /// <summary>CurrentOutput (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? CurrentOutput { get; internal set; }
 
     /// <inheritdoc />

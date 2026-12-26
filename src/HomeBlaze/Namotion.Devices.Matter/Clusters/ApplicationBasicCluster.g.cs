@@ -26,27 +26,35 @@ public partial class ApplicationBasicCluster : MatterCluster
     public override string Title => "Application basic";
 
     /// <summary>VendorName (0x0000), or null when not reported.</summary>
+    [State]
     public partial string? VendorName { get; internal set; }
 
     /// <summary>VendorId (0x0001), or null when not reported.</summary>
+    [State]
     public partial ushort? VendorId { get; internal set; }
 
     /// <summary>ApplicationName (0x0002), or null when not reported.</summary>
+    [State]
     public partial string? ApplicationName { get; internal set; }
 
     /// <summary>ProductId (0x0003), or null when not reported.</summary>
+    [State]
     public partial ushort? ProductId { get; internal set; }
 
     /// <summary>Application (0x0004), or null when not reported.</summary>
+    [State]
     public partial Definition.ApplicationStruct? Application { get; internal set; }
 
     /// <summary>Status (0x0005), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ApplicationStatusEnum? Status { get; internal set; }
 
     /// <summary>ApplicationVersion (0x0006), or null when not reported.</summary>
+    [State]
     public partial string? ApplicationVersion { get; internal set; }
 
     /// <summary>AllowedVendorList (0x0007), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<ushort>? AllowedVendorList { get; internal set; }
 
     /// <inheritdoc />

@@ -27,21 +27,27 @@ public partial class ElectricalEnergyMeasurementCluster : MatterCluster, IObserv
     public override string Title => "Electrical energy measurement";
 
     /// <summary>Accuracy (0x0000), or null when not reported.</summary>
+    [State]
     public partial global::Namotion.Matter.Clusters.Globals.MeasurementAccuracyStruct? Accuracy { get; internal set; }
 
     /// <summary>CumulativeEnergyImported (0x0001), or null when not reported.</summary>
+    [State]
     public partial Definition.EnergyMeasurementStruct? CumulativeEnergyImported { get; internal set; }
 
     /// <summary>CumulativeEnergyExported (0x0002), or null when not reported.</summary>
+    [State]
     public partial Definition.EnergyMeasurementStruct? CumulativeEnergyExported { get; internal set; }
 
     /// <summary>PeriodicEnergyImported (0x0003), or null when not reported.</summary>
+    [State]
     public partial Definition.EnergyMeasurementStruct? PeriodicEnergyImported { get; internal set; }
 
     /// <summary>PeriodicEnergyExported (0x0004), or null when not reported.</summary>
+    [State]
     public partial Definition.EnergyMeasurementStruct? PeriodicEnergyExported { get; internal set; }
 
     /// <summary>CumulativeEnergyReset (0x0005), or null when not reported.</summary>
+    [State]
     public partial Definition.CumulativeEnergyResetStruct? CumulativeEnergyReset { get; internal set; }
 
     /// <inheritdoc />

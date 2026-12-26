@@ -4,7 +4,7 @@ This document explains how `Namotion.Devices.Matter.Generator` produces the clus
 
 ## How the generator works
 
-The generator is a console tool. Its output is checked in, so building `Namotion.Devices.Matter` does not run it. It reads the same data model as [Namotion.Matter.Generator](../Namotion.Matter.Generator/README.md), through `DataModelLoader.LoadBuiltIn()`, the operation lists in `operations.json` and the units in `states.json`. The subjects carry HomeBlaze's `[Operation]` attribute, so they come from this generator instead of the protocol generator, which uses no HomeBlaze types.
+The generator is a console tool. Its output is checked in, so building `Namotion.Devices.Matter` does not run it. It reads the same data model as [Namotion.Matter.Generator](../Namotion.Matter.Generator/README.md), through `DataModelLoader.LoadBuiltIn()`, the operation lists in `operations.json` and the state rules and units in `states.json`. The subjects carry HomeBlaze's `[Operation]` attribute, so they come from this generator instead of the protocol generator, which uses no HomeBlaze types.
 
 `SubjectCodeWriter` writes one `[InterceptorSubject]` class per cluster, `<Cluster>Cluster.g.cs`, deriving from `MatterCluster`, which holds the global attributes. Only classes with a cluster ID get a subject: the ID-less base classes, `Globals` and `DeviceTypes` get none, and neither do manufacturer-specific clusters, which the data model does not contain.
 
@@ -24,7 +24,7 @@ public partial class OnOffCluster : MatterCluster
 }
 ```
 
-- **Attributes** are nullable tracked properties in specification units, with `internal set` and without `[State]`, unless `states.json` gives them a unit (see [Changing the units](#changing-the-units)); `null` means not supported, not reported or unavailable. They have the types of the generator model, including its type overrides, so a count of seconds such as `OccupancySensing.HoldTime` is a `TimeSpan?` and a local time a `DateTime?` of kind `Unspecified`. `ApplyAttribute` decodes a `MatterValue` into the property, so applying an update uses no reflection.
+- **Attributes** are nullable tracked properties with `internal set`, in specification units unless `states.json` gives them a unit (see [Changing the units](#changing-the-units)), and `[State]` by rule (see [Changing the state rules](#changing-the-state-rules)); `null` means not supported, not reported or unavailable. They have the types of the generator model, including its type overrides, so a count of seconds such as `OccupancySensing.HoldTime` is a `TimeSpan?` and a local time a `DateTime?` of kind `Unspecified`. `ApplyAttribute` decodes a `MatterValue` into the property, so applying an update uses no reflection.
 - **Writable attributes** get a `Set...Async` method instead of an intercepted setter, because a Matter write is a network round trip that can fail. The new value arrives as an attribute update.
 - **Commands** become methods. A command with a payload also gets an overload that takes the payload class of `Namotion.Matter.Clusters`, which can set every field.
 - **Operations.** A request command gets `[Operation]` when it answers with a status and every mandatory field has a type the operation dialog can enter, titled with the humanized command name, such as `Move to level with on/off`. Integers up to 16 bits widen to `int` and `uint32` to `long`, converted back with a range check that throws `ArgumentOutOfRangeException`. Times (`DateTimeOffset`, a local time as `DateTime`) and durations (`TimeSpan`) keep the field type; the method converts each to its wire count before it builds the request, so a value the wire type cannot hold, or a fraction of its unit, throws `ArgumentOutOfRangeException` or `ArgumentException` naming the parameter. A duration field named with a `Seconds` suffix, such as `Groupcast.GroupcastTesting.DurationSeconds`, drops the suffix in its parameter name (`duration`), unless another field has that name. A bitmap parameter is required, except for the fields `optionalBitmaps` names.
@@ -44,6 +44,25 @@ public partial class OnOffCluster : MatterCluster
 
 Names are the C# names of `Namotion.Matter.Clusters`. Generation fails with `InvalidDataException` on an entry that names no cluster or command, on a confirmed command that is timed or gets no `[Operation]`, on an unconfirmed timed command that is not timed or gets no `[Operation]`, on an optional bitmap that matches no mandatory bitmap field of an operation, and on a `nullSentAsNull` entry that matches no optional and nullable parameter whose null would leave the field out. Decide for every new operation which list it needs, by the rules above: `GeneratedSubjectTests` compares every generated `[Operation]` with its title, purpose, confirmation and user interface flag against a checked-in snapshot, so a new data model or a changed list shows each operation it adds or changes as a diff, accepted by replacing the `.verified.txt` file with the test's `.received.txt`. The reasons for the lists are in the design decisions of the device documentation.
 
+## Changing the state rules
+
+Every cluster-specific attribute gets `[State]` unless a rule says otherwise; the five global attributes, which `MatterCluster` declares by hand, get none. `StateRules.Classify` applies the rules in order:
+
+1. Type rules in code: a byte string or a list of byte strings is no state, and a bool, an enum or a bitmap gets `IsDiscrete = true`. Every other type is state; history decides by type whether it records the value (`HistoryEligibility`), so times, durations, structs and lists are state that history does not record.
+2. `excludedClusters`: clusters whose attributes are no state, unless `includedAttributes` names one.
+3. `excludedAttributes`: attributes of other clusters that are no state. Exclude only what a HomeBlaze class maps on every endpoint that has the attribute, or a duplicate of another attribute; a value mapped on some endpoints only stays state and is recorded at both paths.
+4. `notHistorized` gets `IsHistorized = false`, for values that change too fast to record; `cumulative` gets `IsCumulative = true`, for counters that only grow.
+
+A unit and state are independent: an attribute with a unit is a decimal in that unit whether it is state or not, and its `[State]` names the unit (see [Changing the units](#changing-the-units)). Each list is explained by comments in the file, grouped by reason; entries are `Cluster` or `Cluster.Attribute` with C# names. Generation fails with `InvalidDataException` on:
+
+- an excluded cluster or an attribute entry that names nothing
+- an included attribute of a cluster that is not excluded, or of a byte string type
+- an excluded attribute that is no state anyway
+- a not historized attribute that is no state, or a cumulative attribute that is not a numeric state attribute; an included attribute may carry either flag
+- an entry that appears twice in one list, or in both `includedAttributes` and `excludedAttributes`
+
+`GeneratedStateTests` compares every state attribute with its type and flags, and every attribute with a unit that is not state, against a checked-in snapshot, so a new data model or a changed entry shows as a diff, accepted by replacing the `.verified.txt` file with the test's `.received.txt`. The same class tests each type rule and each failure.
+
 ## Changing the units
 
 `states.json` gives attributes and command fields a HomeBlaze unit (a `StateUnit` member) in two lists, each explained by a comment in the file:
@@ -59,11 +78,11 @@ An entry has a `unit` and either a `factor`, the HomeBlaze value of one wire ste
 | 1 divided by an integer, such as `0.01` | `decimal` | `value.GetInt16() / 100m`, which keeps the decimal normalized (21.5, not 21.50) | `MatterUnits.ToWire(value, 100m, short.MinValue, short.MaxValue, nameof(value))` |
 | an integer, such as `100` | `decimal` | `value.GetUInt16() * 100m` | none: attributes that are not writable only, since a write would divide by the factor |
 
-`ToWire` throws `ArgumentOutOfRangeException` for a value outside the range of the wire type and `ArgumentException` for a value off its step, before the request is sent. The property gets `[State(Unit = ...)]` and the parameter `[OperationParameter(Unit = ...)]`; the unit `Default`, a value without unit such as a power factor, gives a plain `[State]` and no parameter attribute. A field of a command that has only the method taking its payload class gets no parameter and stays in specification units. The only conversion is `LogLux`, which reads a `uint16` illuminance in 10,000 × log10(lux) + 1 as lux with `MatterUnits.FromLogLux` and applies to attributes that are not writable only.
+`ToWire` throws `ArgumentOutOfRangeException` for a value outside the range of the wire type and `ArgumentException` for a value off its step, before the request is sent. The `[State]` of a state property names the unit, `[State(Unit = ...)]`, and the parameter gets `[OperationParameter(Unit = ...)]`; the unit `Default`, a value without unit such as a power factor, names none and gives no parameter attribute. A field of a command that has only the method taking its payload class gets no parameter and stays in specification units. The only conversion is `LogLux`, which reads a `uint16` illuminance in 10,000 × log10(lux) + 1 as lux with `MatterUnits.FromLogLux` and applies to attributes that are not writable only.
 
 To add an entry, read the attribute's description in the model resources of matter.js (`@matter/model`, `dist/esm/standard/resources`) or the specification, choose the `StateUnit` it is in, and add the entry with a comment that cites the specification's unit. HomeBlaze percent is a fraction from 0 to 1, so 0.01 % is a factor of `0.0001`. A value whose unit the device reports at run time, such as a concentration or a `ScaledValue`, gets no entry.
 
-`StateRules` reads the lists, and both the code writer and the tests use it. Generation fails with `InvalidDataException` on:
+`UnitRules`, which `StateRules.Units` holds, reads the lists, and both the code writer and the tests use it. Generation fails with `InvalidDataException` on:
 
 - a scale that names no attribute or request command field, or a field of a command that has only the method taking its payload class
 - a scale on an attribute or field whose semantic type has a unit
@@ -74,7 +93,7 @@ To add an entry, read the attribute's description in the model resources of matt
 - an unknown `conversion`, a `conversion` together with a `factor`, a `conversion` on a writable attribute or a command field, or `LogLux` on another wire type than `uint16`
 - a `semanticUnits` key that matches no attribute or command field
 
-`GeneratedStateTests` compares every attribute and command parameter with a unit, its type and its conversion against a checked-in snapshot, so a new data model or a changed entry shows as a diff, accepted by replacing the `.verified.txt` file with the test's `.received.txt`. The same class tests each failure above, and `GeneratedUnitTests` reads, writes and invokes converted values through a fake server.
+The snapshot of `GeneratedStateTests` shows the conversion of every attribute and command parameter with a unit. The same class tests each failure above, and `GeneratedUnitTests` reads, writes and invokes converted values through a fake server.
 
 ## Regenerating
 

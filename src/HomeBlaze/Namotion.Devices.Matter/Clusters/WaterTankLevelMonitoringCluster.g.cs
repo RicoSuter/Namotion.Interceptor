@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.WaterTankLevelMonitoring;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The WaterTankLevelMonitoring cluster (0x0079) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The WaterTankLevelMonitoring cluster (0x0079) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class WaterTankLevelMonitoringCluster : MatterCluster
 {
@@ -25,23 +25,28 @@ public partial class WaterTankLevelMonitoringCluster : MatterCluster
     /// <inheritdoc />
     public override string Title => "Water tank level monitoring";
 
-    /// <summary>Condition (0x0000), or null when not reported.</summary>
+    /// <summary>Condition (0x0000) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? Condition { get; internal set; }
 
     /// <summary>DegradationDirection (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial global::Namotion.Matter.Clusters.ResourceMonitoring.DegradationDirectionEnum? DegradationDirection { get; internal set; }
 
     /// <summary>ChangeIndication (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial global::Namotion.Matter.Clusters.ResourceMonitoring.ChangeIndicationEnum? ChangeIndication { get; internal set; }
 
     /// <summary>InPlaceIndicator (0x0003), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? InPlaceIndicator { get; internal set; }
 
     /// <summary>LastChangedTime (0x0004), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? LastChangedTime { get; internal set; }
 
     /// <summary>ReplacementProductList (0x0005), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<global::Namotion.Matter.Clusters.ResourceMonitoring.ReplacementProductStruct>? ReplacementProductList { get; internal set; }
 
     /// <inheritdoc />

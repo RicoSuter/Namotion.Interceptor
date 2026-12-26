@@ -1,166 +1,132 @@
 using Namotion.Matter.Generator.Model;
 using Namotion.Matter.Generator.Model.Types;
+using ListedAttribute = (string Cluster, string QualifiedName, Namotion.Matter.Generator.Model.Types.TypeReference Type);
 
 namespace Namotion.Devices.Matter.Generator.States;
 
 /// <summary>
-/// Decides which generated attributes are state and which attributes and command fields have a HomeBlaze unit, from
-/// the lists of <c>states.json</c>. The code writer and the tests use it as the one place of these rules.
+/// Decides which generated attributes are state and with which flags, from the type rules and the lists of
+/// <c>states.json</c>, and holds the <see cref="Units"/>. The code writer and the tests use it as the one place of these
+/// rules, which the generator's README describes.
 /// </summary>
 public sealed class StateRules
 {
-    /// <summary>The name of the conversion that reads an illuminance in 10,000 × log10(lux) + 1 as lux.</summary>
-    public const string LogLux = "LogLux";
-
-    // The integer types whose values fit the long that MatterCluster.ToWire converts to and from.
-    private static readonly HashSet<PrimitiveType> IntegerPrimitives =
+    private static readonly HashSet<PrimitiveType> NumericPrimitives =
     [
-        PrimitiveType.UInt8, PrimitiveType.UInt16, PrimitiveType.UInt32, PrimitiveType.Int8, PrimitiveType.Int16, PrimitiveType.Int32, PrimitiveType.Int64
+        PrimitiveType.UInt8, PrimitiveType.UInt16, PrimitiveType.UInt32, PrimitiveType.UInt64, PrimitiveType.Int8, PrimitiveType.Int16,
+        PrimitiveType.Int32, PrimitiveType.Int64, PrimitiveType.Single, PrimitiveType.Double
     ];
 
-    // The wire types whose range is narrower than their C# type, whose MinValue and MaxValue the generated range check uses.
-    private static readonly HashSet<string> NarrowIntegerTypes = new(StringComparer.Ordinal) { "int24", "uint24", "int40", "int48", "int56" };
-
-    private readonly Dictionary<string, UnitConversion> _semanticUnits;
-    private readonly Dictionary<string, UnitConversion> _scales;
+    private readonly HashSet<string> _excludedClusters;
+    private readonly HashSet<string> _includedAttributes;
+    private readonly HashSet<string> _excludedAttributes;
+    private readonly HashSet<string> _notHistorized;
+    private readonly HashSet<string> _cumulative;
 
     /// <summary>Creates the rules for the clusters and checks the lists against them.</summary>
-    /// <exception cref="InvalidDataException">An entry names nothing, contradicts another entry or cannot convert the value it names.</exception>
+    /// <exception cref="InvalidDataException">An entry names nothing, repeats, contradicts another entry or applies to an attribute that is no state.</exception>
     public StateRules(IReadOnlyList<ClusterDefinition> clusters, StateLists lists)
     {
-        _semanticUnits = lists.SemanticUnits.ToDictionary(
-            entry => entry.Key, entry => CreateConversion($"The semantic unit '{entry.Key}'", entry.Value), StringComparer.Ordinal);
-        _scales = lists.Scales.ToDictionary(
-            entry => entry.Key, entry => CreateConversion($"The scale '{entry.Key}'", entry.Value), StringComparer.Ordinal);
+        Units = new UnitRules(clusters, lists);
+        _excludedClusters = ToSet("excludedClusters", lists.ExcludedClusters);
+        (_includedAttributes, _excludedAttributes) = ToDisjointSets(lists);
+        _notHistorized = ToSet("notHistorized", lists.NotHistorized);
+        _cumulative = ToSet("cumulative", lists.Cumulative);
         Validate(clusters);
     }
 
+    /// <summary>Gets the units of attributes and command fields, which apply whether an attribute is state or not.</summary>
+    public UnitRules Units { get; }
+
     /// <summary>Gets how an attribute is state, or null when its property gets no <c>[State]</c>.</summary>
     public StateInfo? Classify(ClusterDefinition cluster, AttributeDefinition attribute)
-        => GetConversion(cluster, attribute) is { } conversion ? new StateInfo(conversion) : null;
-
-    /// <summary>Gets the unit of an attribute, or null when it stays in specification units.</summary>
-    public UnitConversion? GetConversion(ClusterDefinition cluster, AttributeDefinition attribute)
-        => GetConversion($"{cluster.Name}.{attribute.Name}", attribute.Type);
-
-    /// <summary>Gets the unit of a field of a request command, or null when it has no parameter or its parameter has no unit.</summary>
-    public UnitConversion? GetConversion(ClusterDefinition cluster, CommandDefinition command, FieldDefinition field)
-        => SubjectTypes.HasFieldByFieldForm(command) ? GetConversion($"{cluster.Name}.{command.Name}.{field.Name}", field.Type) : null;
-
-    private UnitConversion? GetConversion(string name, TypeReference type)
-        => _scales.GetValueOrDefault(name) ?? (type.Kind == TypeKind.Primitive ? _semanticUnits.GetValueOrDefault(type.Name) : null);
-
-    private static UnitConversion CreateConversion(string description, UnitScale scale)
     {
-        if (scale.Conversion is { } conversion)
+        var name = $"{cluster.Name}.{attribute.Name}";
+        if (!IsState((cluster.Name, name, attribute.Type)))
         {
-            if (conversion != LogLux)
-            {
-                throw new InvalidDataException($"{description} has the unknown conversion '{conversion}'.");
-            }
-
-            return scale.Factor is null
-                ? new UnitConversion(scale.Unit, 1, IsLogLux: true)
-                : throw new InvalidDataException($"{description} has both a factor and a conversion.");
+            return null;
         }
 
-        var factor = scale.Factor ?? 1;
-        return factor > 0 && (IsInteger(factor) || IsInteger(1 / factor))
-            ? new UnitConversion(scale.Unit, factor, IsLogLux: false)
-            : throw new InvalidDataException($"{description} has the factor {factor}, which is neither an integer nor 1 divided by an integer.");
+        var type = attribute.Type;
+        var isDiscrete = type.Kind is TypeKind.Enum or TypeKind.Bitmap || type is { Kind: TypeKind.Primitive, Primitive: PrimitiveType.Boolean };
+        return new StateInfo(Units.GetConversion(cluster, attribute), isDiscrete, _cumulative.Contains(name), !_notHistorized.Contains(name));
     }
 
-    private static bool IsInteger(decimal value) => value == decimal.Truncate(value);
+    private bool IsState(ListedAttribute attribute) => IsStateByTypeAndCluster(attribute) && !_excludedAttributes.Contains(attribute.QualifiedName);
+
+    private bool IsStateByTypeAndCluster(ListedAttribute attribute)
+        => !IsBytes(attribute.Type) && (!_excludedClusters.Contains(attribute.Cluster) || _includedAttributes.Contains(attribute.QualifiedName));
+
+    private static bool IsBytes(TypeReference type)
+        => type is { Kind: TypeKind.Primitive, Primitive: PrimitiveType.Bytes } or { Kind: TypeKind.List, EntryType: { Kind: TypeKind.Primitive, Primitive: PrimitiveType.Bytes } };
+
+    private static HashSet<string> ToSet(string listName, IReadOnlyList<string> entries)
+    {
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in entries)
+        {
+            if (!set.Add(entry))
+            {
+                throw new InvalidDataException($"The entry '{entry}' appears twice in {listName}.");
+            }
+        }
+
+        return set;
+    }
+
+    private static (HashSet<string> Included, HashSet<string> Excluded) ToDisjointSets(StateLists lists)
+    {
+        var included = ToSet("includedAttributes", lists.IncludedAttributes);
+        var excluded = ToSet("excludedAttributes", lists.ExcludedAttributes);
+        var both = included.FirstOrDefault(excluded.Contains);
+        return both is null
+            ? (included, excluded)
+            : throw new InvalidDataException($"The entry '{both}' appears in both includedAttributes and excludedAttributes.");
+    }
 
     private void Validate(IReadOnlyList<ClusterDefinition> clusters)
     {
-        // A field of a command with only the method that takes its payload class gets no parameter to convert.
-        var elements = clusters
-            .SelectMany(cluster => cluster.Attributes
-                .Select(attribute => (Name: $"{cluster.Name}.{attribute.Name}", attribute.Type, IsWritten: attribute.IsWritable, HasParameter: true))
-                .Concat(cluster.Commands.Where(command => command.IsRequest).SelectMany(command => command.Fields
-                    .Select(field => (Name: $"{cluster.Name}.{command.Name}.{field.Name}", field.Type, IsWritten: true, HasParameter: SubjectTypes.HasFieldByFieldForm(command))))))
-            .ToArray();
-
-        foreach (var (type, conversion) in _semanticUnits)
+        var missingCluster = _excludedClusters.FirstOrDefault(name => clusters.All(cluster => cluster.Name != name));
+        if (missingCluster is not null)
         {
-            var description = $"The semantic unit '{type}'";
-            var matches = elements.Where(element => element.HasParameter && element.Type is { Kind: TypeKind.Primitive } && element.Type.Name == type).ToArray();
-            if (matches.Length == 0)
-            {
-                throw new InvalidDataException($"{description} matches no attribute or command field.");
-            }
-
-            foreach (var match in matches)
-            {
-                CheckTarget(description, match, conversion);
-            }
+            throw new InvalidDataException($"The excluded cluster '{missingCluster}' does not exist.");
         }
 
-        var elementsByName = elements.ToDictionary(element => element.Name, StringComparer.Ordinal);
-        foreach (var (name, conversion) in _scales)
-        {
-            var description = $"The scale '{name}'";
-            if (!elementsByName.TryGetValue(name, out var element))
-            {
-                throw new InvalidDataException($"{description} names no attribute or command field.");
-            }
-
-            if (!element.HasParameter)
-            {
-                throw new InvalidDataException($"{description} names a field of a command that has only the method that takes its payload class, which stays in specification units.");
-            }
-
-            if (element.Type.Kind == TypeKind.Primitive && _semanticUnits.ContainsKey(element.Type.Name))
-            {
-                throw new InvalidDataException($"{description} is of the type '{element.Type.Name}', which has a semantic unit.");
-            }
-
-            CheckTarget(description, element, conversion);
-        }
+        var attributes = clusters
+            .SelectMany(cluster => cluster.Attributes.Select(attribute => (Cluster: cluster.Name, QualifiedName: $"{cluster.Name}.{attribute.Name}", attribute.Type)))
+            .ToDictionary(attribute => attribute.QualifiedName, StringComparer.Ordinal);
+        Check(attributes, "includedAttributes", _includedAttributes, GetIncludedError);
+        Check(attributes, "excludedAttributes", _excludedAttributes, attribute => IsStateByTypeAndCluster(attribute) ? null : "is no state even without the entry");
+        Check(attributes, "notHistorized", _notHistorized, attribute => IsState(attribute) ? null : "is no state");
+        Check(attributes, "cumulative", _cumulative, attribute => IsState(attribute) && IsNumeric(attribute.Type) ? null : "is not a numeric state attribute");
     }
 
-    private static void CheckTarget(string description, (string Name, TypeReference Type, bool IsWritten, bool HasParameter) element, UnitConversion conversion)
+    private string? GetIncludedError(ListedAttribute attribute)
     {
-        if (element.Type.Kind != TypeKind.Primitive || !IntegerPrimitives.Contains(element.Type.Primitive))
+        if (!_excludedClusters.Contains(attribute.Cluster))
         {
-            throw new InvalidDataException(
-                $"{description} applies to {element.Name} of the type '{element.Type.Name}', which is not a signed integer or an unsigned integer of up to 32 bits.");
+            return "is of a cluster that is not excluded";
         }
 
-        if (conversion.IsLogLux)
-        {
-            CheckLogLux(description, element);
-        }
-
-        if (!element.IsWritten || !conversion.IsDecimal)
-        {
-            return;
-        }
-
-        // A write divides by an integer factor, which leaves a fraction of a wire step that decimal cannot hold exactly.
-        if (conversion.Factor > 1)
-        {
-            throw new InvalidDataException($"{description} multiplies {element.Name} by {conversion.Step}, which applies to attributes that are not writable only.");
-        }
-
-        if (NarrowIntegerTypes.Contains(element.Type.Name))
-        {
-            throw new InvalidDataException(
-                $"{description} converts {element.Name}, which is written and of the type '{element.Type.Name}', whose range is narrower than its C# type.");
-        }
+        return IsBytes(attribute.Type) ? "is a byte string, which is never state" : null;
     }
 
-    private static void CheckLogLux(string description, (string Name, TypeReference Type, bool IsWritten, bool HasParameter) element)
-    {
-        if (element.IsWritten)
-        {
-            throw new InvalidDataException($"{description} converts {element.Name} with {LogLux}, which applies to attributes that are not writable only.");
-        }
+    private static bool IsNumeric(TypeReference type) => type.Kind == TypeKind.Primitive && NumericPrimitives.Contains(type.Primitive);
 
-        if (element.Type.Primitive != PrimitiveType.UInt16)
+    private static void Check(
+        Dictionary<string, ListedAttribute> attributes, string listName, IEnumerable<string> entries, Func<ListedAttribute, string?> getError)
+    {
+        foreach (var name in entries)
         {
-            throw new InvalidDataException($"{description} converts {element.Name} with {LogLux}, which needs the wire type uint16, not '{element.Type.Name}'.");
+            if (!attributes.TryGetValue(name, out var attribute))
+            {
+                throw new InvalidDataException($"The {listName} entry '{name}' names no attribute.");
+            }
+
+            if (getError(attribute) is { } error)
+            {
+                throw new InvalidDataException($"The {listName} entry '{name}' {error}.");
+            }
         }
     }
 }

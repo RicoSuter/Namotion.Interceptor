@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.MicrowaveOvenControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The MicrowaveOvenControl cluster (0x005F) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The MicrowaveOvenControl cluster (0x005F) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class MicrowaveOvenControlCluster : MatterCluster
 {
@@ -26,30 +26,38 @@ public partial class MicrowaveOvenControlCluster : MatterCluster
     public override string Title => "Microwave oven control";
 
     /// <summary>CookTime (0x0000), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? CookTime { get; internal set; }
 
     /// <summary>MaxCookTime (0x0001), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? MaxCookTime { get; internal set; }
 
     /// <summary>PowerSetting (0x0002), or null when not reported.</summary>
+    [State]
     public partial byte? PowerSetting { get; internal set; }
 
     /// <summary>MinPower (0x0003), or null when not reported.</summary>
+    [State]
     public partial byte? MinPower { get; internal set; }
 
     /// <summary>MaxPower (0x0004), or null when not reported.</summary>
+    [State]
     public partial byte? MaxPower { get; internal set; }
 
     /// <summary>PowerStep (0x0005), or null when not reported.</summary>
+    [State]
     public partial byte? PowerStep { get; internal set; }
 
     /// <summary>SupportedWatts (0x0006), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<ushort>? SupportedWatts { get; internal set; }
 
     /// <summary>SelectedWattIndex (0x0007), or null when not reported.</summary>
+    [State]
     public partial byte? SelectedWattIndex { get; internal set; }
 
-    /// <summary>WattRating (0x0008), or null when not reported.</summary>
+    /// <summary>WattRating (0x0008) in the HomeBlaze unit Watt, or null when not reported.</summary>
     [State(Unit = StateUnit.Watt)]
     public partial ushort? WattRating { get; internal set; }
 

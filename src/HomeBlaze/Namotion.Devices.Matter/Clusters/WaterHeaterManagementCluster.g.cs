@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.WaterHeaterManagement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The WaterHeaterManagement cluster (0x0094) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The WaterHeaterManagement cluster (0x0094) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class WaterHeaterManagementCluster : MatterCluster, IObservable<WaterHeaterManagementBoostStartedEvent>, IObservable<WaterHeaterManagementBoostEndedEvent>
 {
@@ -27,23 +27,27 @@ public partial class WaterHeaterManagementCluster : MatterCluster, IObservable<W
     public override string Title => "Water heater management";
 
     /// <summary>HeaterTypes (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.WaterHeaterHeatSourceBitmap? HeaterTypes { get; internal set; }
 
     /// <summary>HeatDemand (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.WaterHeaterHeatSourceBitmap? HeatDemand { get; internal set; }
 
     /// <summary>TankVolume (0x0002), or null when not reported.</summary>
+    [State]
     public partial ushort? TankVolume { get; internal set; }
 
-    /// <summary>EstimatedHeatRequired (0x0003), or null when not reported.</summary>
+    /// <summary>EstimatedHeatRequired (0x0003) in the HomeBlaze unit WattHour, or null when not reported.</summary>
     [State(Unit = StateUnit.WattHour)]
     public partial decimal? EstimatedHeatRequired { get; internal set; }
 
-    /// <summary>TankPercentage (0x0004), or null when not reported.</summary>
+    /// <summary>TankPercentage (0x0004) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? TankPercentage { get; internal set; }
 
     /// <summary>BoostState (0x0005), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.BoostStateEnum? BoostState { get; internal set; }
 
     /// <inheritdoc />

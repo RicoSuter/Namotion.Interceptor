@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.ElectricalPowerMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The ElectricalPowerMeasurement cluster (0x0090) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The ElectricalPowerMeasurement cluster (0x0090) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObservable<ElectricalPowerMeasurementMeasurementPeriodRangesEvent>
 {
@@ -27,73 +27,79 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
     public override string Title => "Electrical power measurement";
 
     /// <summary>PowerMode (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.PowerModeEnum? PowerMode { get; internal set; }
 
     /// <summary>NumberOfMeasurementTypes (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? NumberOfMeasurementTypes { get; internal set; }
 
     /// <summary>Accuracy (0x0002), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<global::Namotion.Matter.Clusters.Globals.MeasurementAccuracyStruct>? Accuracy { get; internal set; }
 
     /// <summary>Ranges (0x0003), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.MeasurementRangeStruct>? Ranges { get; internal set; }
 
-    /// <summary>Voltage (0x0004), or null when not reported.</summary>
+    /// <summary>Voltage (0x0004) in the HomeBlaze unit Volt, or null when not reported.</summary>
     [State(Unit = StateUnit.Volt)]
     public partial decimal? Voltage { get; internal set; }
 
-    /// <summary>ActiveCurrent (0x0005), or null when not reported.</summary>
+    /// <summary>ActiveCurrent (0x0005) in the HomeBlaze unit Ampere, or null when not reported.</summary>
     [State(Unit = StateUnit.Ampere)]
     public partial decimal? ActiveCurrent { get; internal set; }
 
-    /// <summary>ReactiveCurrent (0x0006), or null when not reported.</summary>
-    [State(Unit = StateUnit.Ampere)]
+    /// <summary>ReactiveCurrent (0x0006) in the HomeBlaze unit Ampere, or null when not reported.</summary>
+    [State(Unit = StateUnit.Ampere, IsHistorized = false)]
     public partial decimal? ReactiveCurrent { get; internal set; }
 
-    /// <summary>ApparentCurrent (0x0007), or null when not reported.</summary>
-    [State(Unit = StateUnit.Ampere)]
+    /// <summary>ApparentCurrent (0x0007) in the HomeBlaze unit Ampere, or null when not reported.</summary>
+    [State(Unit = StateUnit.Ampere, IsHistorized = false)]
     public partial decimal? ApparentCurrent { get; internal set; }
 
-    /// <summary>ActivePower (0x0008), or null when not reported.</summary>
+    /// <summary>ActivePower (0x0008) in the HomeBlaze unit Watt, or null when not reported.</summary>
     [State(Unit = StateUnit.Watt)]
     public partial decimal? ActivePower { get; internal set; }
 
-    /// <summary>ReactivePower (0x0009), or null when not reported.</summary>
-    [State(Unit = StateUnit.VoltAmpereReactive)]
+    /// <summary>ReactivePower (0x0009) in the HomeBlaze unit VoltAmpereReactive, or null when not reported.</summary>
+    [State(Unit = StateUnit.VoltAmpereReactive, IsHistorized = false)]
     public partial decimal? ReactivePower { get; internal set; }
 
-    /// <summary>ApparentPower (0x000A), or null when not reported.</summary>
-    [State(Unit = StateUnit.VoltAmpere)]
+    /// <summary>ApparentPower (0x000A) in the HomeBlaze unit VoltAmpere, or null when not reported.</summary>
+    [State(Unit = StateUnit.VoltAmpere, IsHistorized = false)]
     public partial decimal? ApparentPower { get; internal set; }
 
-    /// <summary>RmsVoltage (0x000B), or null when not reported.</summary>
+    /// <summary>RmsVoltage (0x000B) in the HomeBlaze unit Volt, or null when not reported.</summary>
     [State(Unit = StateUnit.Volt)]
     public partial decimal? RmsVoltage { get; internal set; }
 
-    /// <summary>RmsCurrent (0x000C), or null when not reported.</summary>
+    /// <summary>RmsCurrent (0x000C) in the HomeBlaze unit Ampere, or null when not reported.</summary>
     [State(Unit = StateUnit.Ampere)]
     public partial decimal? RmsCurrent { get; internal set; }
 
-    /// <summary>RmsPower (0x000D), or null when not reported.</summary>
-    [State(Unit = StateUnit.Watt)]
+    /// <summary>RmsPower (0x000D) in the HomeBlaze unit Watt, or null when not reported.</summary>
+    [State(Unit = StateUnit.Watt, IsHistorized = false)]
     public partial decimal? RmsPower { get; internal set; }
 
-    /// <summary>Frequency (0x000E), or null when not reported.</summary>
+    /// <summary>Frequency (0x000E) in the HomeBlaze unit Hertz, or null when not reported.</summary>
     [State(Unit = StateUnit.Hertz)]
     public partial decimal? Frequency { get; internal set; }
 
     /// <summary>HarmonicCurrents (0x000F), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.HarmonicMeasurementStruct>? HarmonicCurrents { get; internal set; }
 
     /// <summary>HarmonicPhases (0x0010), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.HarmonicMeasurementStruct>? HarmonicPhases { get; internal set; }
 
-    /// <summary>PowerFactor (0x0011), or null when not reported.</summary>
-    [State]
+    /// <summary>PowerFactor (0x0011) as a value without unit, or null when not reported.</summary>
+    [State(IsHistorized = false)]
     public partial decimal? PowerFactor { get; internal set; }
 
-    /// <summary>NeutralCurrent (0x0012), or null when not reported.</summary>
-    [State(Unit = StateUnit.Ampere)]
+    /// <summary>NeutralCurrent (0x0012) in the HomeBlaze unit Ampere, or null when not reported.</summary>
+    [State(Unit = StateUnit.Ampere, IsHistorized = false)]
     public partial decimal? NeutralCurrent { get; internal set; }
 
     /// <inheritdoc />

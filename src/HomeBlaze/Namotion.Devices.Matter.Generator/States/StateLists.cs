@@ -3,9 +3,32 @@ using System.Text.Json.Serialization;
 
 namespace Namotion.Devices.Matter.Generator.States;
 
-/// <summary>The units of the generated cluster attributes and command fields, loaded from <c>states.json</c>.</summary>
+/// <summary>
+/// Which generated cluster attributes are state and with which flags, and the units of attributes and command fields,
+/// loaded from <c>states.json</c>. Attribute entries are <c>Cluster.Attribute</c> with C# names.
+/// </summary>
 public sealed class StateLists
 {
+    /// <summary>Gets the clusters, with C# names, whose attributes are not state unless <see cref="IncludedAttributes"/> names them.</summary>
+    [JsonPropertyName("excludedClusters")]
+    public IReadOnlyList<string> ExcludedClusters { get; init; } = [];
+
+    /// <summary>Gets the attributes of excluded clusters that are state.</summary>
+    [JsonPropertyName("includedAttributes")]
+    public IReadOnlyList<string> IncludedAttributes { get; init; } = [];
+
+    /// <summary>Gets the attributes of other clusters that are not state.</summary>
+    [JsonPropertyName("excludedAttributes")]
+    public IReadOnlyList<string> ExcludedAttributes { get; init; } = [];
+
+    /// <summary>Gets the state attributes that history does not record.</summary>
+    [JsonPropertyName("notHistorized")]
+    public IReadOnlyList<string> NotHistorized { get; init; } = [];
+
+    /// <summary>Gets the numeric state attributes that are cumulative counters.</summary>
+    [JsonPropertyName("cumulative")]
+    public IReadOnlyList<string> Cumulative { get; init; } = [];
+
     /// <summary>Gets the unit of each semantic Matter type, such as <c>temperature</c>, keyed by its specification name.</summary>
     [JsonPropertyName("semanticUnits")]
     public IReadOnlyDictionary<string, UnitScale> SemanticUnits { get; init; } = new Dictionary<string, UnitScale>();

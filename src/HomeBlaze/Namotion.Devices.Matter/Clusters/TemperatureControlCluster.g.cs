@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.TemperatureControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The TemperatureControl cluster (0x0056) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The TemperatureControl cluster (0x0056) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class TemperatureControlCluster : MatterCluster
 {
@@ -25,26 +25,28 @@ public partial class TemperatureControlCluster : MatterCluster
     /// <inheritdoc />
     public override string Title => "Temperature control";
 
-    /// <summary>TemperatureSetpoint (0x0000), or null when not reported.</summary>
+    /// <summary>TemperatureSetpoint (0x0000) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? TemperatureSetpoint { get; internal set; }
 
-    /// <summary>MinTemperature (0x0001), or null when not reported.</summary>
+    /// <summary>MinTemperature (0x0001) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? MinTemperature { get; internal set; }
 
-    /// <summary>MaxTemperature (0x0002), or null when not reported.</summary>
+    /// <summary>MaxTemperature (0x0002) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? MaxTemperature { get; internal set; }
 
-    /// <summary>Step (0x0003), or null when not reported.</summary>
+    /// <summary>Step (0x0003) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? Step { get; internal set; }
 
     /// <summary>SelectedTemperatureLevel (0x0004), or null when not reported.</summary>
+    [State]
     public partial byte? SelectedTemperatureLevel { get; internal set; }
 
     /// <summary>SupportedTemperatureLevels (0x0005), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<string>? SupportedTemperatureLevels { get; internal set; }
 
     /// <inheritdoc />

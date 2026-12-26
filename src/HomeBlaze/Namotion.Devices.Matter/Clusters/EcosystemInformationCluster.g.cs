@@ -26,9 +26,11 @@ public partial class EcosystemInformationCluster : MatterCluster
     public override string Title => "Ecosystem information";
 
     /// <summary>DeviceDirectory (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.EcosystemDeviceStruct>? DeviceDirectory { get; internal set; }
 
     /// <summary>LocationDirectory (0x0001), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.EcosystemLocationStruct>? LocationDirectory { get; internal set; }
 
     /// <inheritdoc />

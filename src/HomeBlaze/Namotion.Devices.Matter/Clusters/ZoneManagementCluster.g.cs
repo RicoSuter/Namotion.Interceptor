@@ -27,24 +27,31 @@ public partial class ZoneManagementCluster : MatterCluster, IObservable<ZoneMana
     public override string Title => "Zone management";
 
     /// <summary>MaxUserDefinedZones (0x0000), or null when not reported.</summary>
+    [State]
     public partial byte? MaxUserDefinedZones { get; internal set; }
 
     /// <summary>MaxZones (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? MaxZones { get; internal set; }
 
     /// <summary>Zones (0x0002), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.ZoneInformationStruct>? Zones { get; internal set; }
 
     /// <summary>Triggers (0x0003), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.ZoneTriggerControlStruct>? Triggers { get; internal set; }
 
     /// <summary>SensitivityMax (0x0004), or null when not reported.</summary>
+    [State]
     public partial byte? SensitivityMax { get; internal set; }
 
     /// <summary>Sensitivity (0x0005), or null when not reported.</summary>
+    [State]
     public partial byte? Sensitivity { get; internal set; }
 
     /// <summary>TwoDCartesianMax (0x0006), or null when not reported.</summary>
+    [State]
     public partial Definition.TwoDCartesianVertexStruct? TwoDCartesianMax { get; internal set; }
 
     /// <inheritdoc />

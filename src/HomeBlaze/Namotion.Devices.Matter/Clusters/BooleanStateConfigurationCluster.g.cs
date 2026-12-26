@@ -27,27 +27,35 @@ public partial class BooleanStateConfigurationCluster : MatterCluster, IObservab
     public override string Title => "Boolean state configuration";
 
     /// <summary>CurrentSensitivityLevel (0x0000), or null when not reported.</summary>
+    [State]
     public partial byte? CurrentSensitivityLevel { get; internal set; }
 
     /// <summary>SupportedSensitivityLevels (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? SupportedSensitivityLevels { get; internal set; }
 
     /// <summary>DefaultSensitivityLevel (0x0002), or null when not reported.</summary>
+    [State]
     public partial byte? DefaultSensitivityLevel { get; internal set; }
 
     /// <summary>AlarmsActive (0x0003), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmModeBitmap? AlarmsActive { get; internal set; }
 
     /// <summary>AlarmsSuppressed (0x0004), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmModeBitmap? AlarmsSuppressed { get; internal set; }
 
     /// <summary>AlarmsEnabled (0x0005), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmModeBitmap? AlarmsEnabled { get; internal set; }
 
     /// <summary>AlarmsSupported (0x0006), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmModeBitmap? AlarmsSupported { get; internal set; }
 
     /// <summary>SensorFault (0x0007), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.SensorFaultBitmap? SensorFault { get; internal set; }
 
     /// <inheritdoc />

@@ -27,15 +27,19 @@ public partial class DishwasherAlarmCluster : MatterCluster, IObservable<Dishwas
     public override string Title => "Dishwasher alarm";
 
     /// <summary>Mask (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmBitmap? Mask { get; internal set; }
 
     /// <summary>Latch (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmBitmap? Latch { get; internal set; }
 
     /// <summary>State (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmBitmap? State { get; internal set; }
 
     /// <summary>Supported (0x0003), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmBitmap? Supported { get; internal set; }
 
     /// <inheritdoc />

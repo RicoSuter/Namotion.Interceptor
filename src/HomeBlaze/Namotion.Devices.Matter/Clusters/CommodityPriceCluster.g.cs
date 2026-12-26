@@ -27,15 +27,19 @@ public partial class CommodityPriceCluster : MatterCluster, IObservable<Commodit
     public override string Title => "Commodity price";
 
     /// <summary>TariffUnit (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial global::Namotion.Matter.Clusters.Globals.TariffUnitEnum? TariffUnit { get; internal set; }
 
     /// <summary>Currency (0x0001), or null when not reported.</summary>
+    [State]
     public partial global::Namotion.Matter.Clusters.Globals.CurrencyStruct? Currency { get; internal set; }
 
     /// <summary>CurrentPrice (0x0002), or null when not reported.</summary>
+    [State]
     public partial Definition.CommodityPriceStruct? CurrentPrice { get; internal set; }
 
     /// <summary>PriceForecast (0x0003), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.CommodityPriceStruct>? PriceForecast { get; internal set; }
 
     /// <inheritdoc />

@@ -238,8 +238,9 @@ namespace Namotion.Devices.Matter
         public static string? GetThreadBorderRouterUrlError(string? url) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class MatterDevice : HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class MatterDevice : HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
+        public string? AvailableSoftwareUpdate { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public System.Collections.Generic.Dictionary<uint, Namotion.Devices.Matter.MatterCluster> Clusters { get; }
         public System.Collections.Generic.IReadOnlyList<uint> DeviceTypes { get; }
@@ -266,6 +267,8 @@ namespace Namotion.Devices.Matter
         [Namotion.Interceptor.Attributes.Derived]
         public string? SerialNumber { get; }
         [Namotion.Interceptor.Attributes.Derived]
+        public string? SoftwareVersion { get; }
+        [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
@@ -284,8 +287,9 @@ namespace Namotion.Devices.Matter
         public required byte Priority { get; init; }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class MatterNode : HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class MatterNode : HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
+        public string? AvailableSoftwareUpdate { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public System.Collections.Generic.Dictionary<uint, Namotion.Devices.Matter.MatterCluster> Clusters { get; }
         [HomeBlaze.Abstractions.Attributes.State]
@@ -311,6 +315,8 @@ namespace Namotion.Devices.Matter
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Network")]
         public int? SignalStrength { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? SoftwareVersion { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }

@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.Thermostat;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The Thermostat cluster (0x0201) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The Thermostat cluster (0x0201) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSystemModeChangeEvent>, IObservable<ThermostatLocalTemperatureChangeEvent>, IObservable<ThermostatOccupancyChangeEvent>, IObservable<ThermostatSetpointChangeEvent>, IObservable<ThermostatRunningStateChangeEvent>, IObservable<ThermostatRunningModeChangeEvent>, IObservable<ThermostatActiveScheduleChangeEvent>, IObservable<ThermostatActivePresetChangeEvent>
 {
@@ -26,187 +26,212 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
     /// <inheritdoc />
     public override string Title => "Thermostat";
 
-    /// <summary>LocalTemperature (0x0000), or null when not reported.</summary>
+    /// <summary>LocalTemperature (0x0000) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? LocalTemperature { get; internal set; }
 
-    /// <summary>OutdoorTemperature (0x0001), or null when not reported.</summary>
+    /// <summary>OutdoorTemperature (0x0001) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? OutdoorTemperature { get; internal set; }
 
     /// <summary>Occupancy (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.OccupancyBitmap? Occupancy { get; internal set; }
 
-    /// <summary>AbsMinHeatSetpointLimit (0x0003), or null when not reported.</summary>
+    /// <summary>AbsMinHeatSetpointLimit (0x0003) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? AbsMinHeatSetpointLimit { get; internal set; }
 
-    /// <summary>AbsMaxHeatSetpointLimit (0x0004), or null when not reported.</summary>
+    /// <summary>AbsMaxHeatSetpointLimit (0x0004) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? AbsMaxHeatSetpointLimit { get; internal set; }
 
-    /// <summary>AbsMinCoolSetpointLimit (0x0005), or null when not reported.</summary>
+    /// <summary>AbsMinCoolSetpointLimit (0x0005) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? AbsMinCoolSetpointLimit { get; internal set; }
 
-    /// <summary>AbsMaxCoolSetpointLimit (0x0006), or null when not reported.</summary>
+    /// <summary>AbsMaxCoolSetpointLimit (0x0006) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? AbsMaxCoolSetpointLimit { get; internal set; }
 
-    /// <summary>PiCoolingDemand (0x0007), or null when not reported.</summary>
+    /// <summary>PiCoolingDemand (0x0007) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? PiCoolingDemand { get; internal set; }
 
-    /// <summary>PiHeatingDemand (0x0008), or null when not reported.</summary>
+    /// <summary>PiHeatingDemand (0x0008) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? PiHeatingDemand { get; internal set; }
 
     /// <summary>HvacSystemTypeConfiguration (0x0009), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.HvacSystemTypeBitmap? HvacSystemTypeConfiguration { get; internal set; }
 
-    /// <summary>LocalTemperatureCalibration (0x0010), or null when not reported.</summary>
+    /// <summary>LocalTemperatureCalibration (0x0010) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? LocalTemperatureCalibration { get; internal set; }
 
-    /// <summary>OccupiedCoolingSetpoint (0x0011), or null when not reported.</summary>
+    /// <summary>OccupiedCoolingSetpoint (0x0011) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? OccupiedCoolingSetpoint { get; internal set; }
 
-    /// <summary>OccupiedHeatingSetpoint (0x0012), or null when not reported.</summary>
+    /// <summary>OccupiedHeatingSetpoint (0x0012) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? OccupiedHeatingSetpoint { get; internal set; }
 
-    /// <summary>UnoccupiedCoolingSetpoint (0x0013), or null when not reported.</summary>
+    /// <summary>UnoccupiedCoolingSetpoint (0x0013) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? UnoccupiedCoolingSetpoint { get; internal set; }
 
-    /// <summary>UnoccupiedHeatingSetpoint (0x0014), or null when not reported.</summary>
+    /// <summary>UnoccupiedHeatingSetpoint (0x0014) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? UnoccupiedHeatingSetpoint { get; internal set; }
 
-    /// <summary>MinHeatSetpointLimit (0x0015), or null when not reported.</summary>
+    /// <summary>MinHeatSetpointLimit (0x0015) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? MinHeatSetpointLimit { get; internal set; }
 
-    /// <summary>MaxHeatSetpointLimit (0x0016), or null when not reported.</summary>
+    /// <summary>MaxHeatSetpointLimit (0x0016) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? MaxHeatSetpointLimit { get; internal set; }
 
-    /// <summary>MinCoolSetpointLimit (0x0017), or null when not reported.</summary>
+    /// <summary>MinCoolSetpointLimit (0x0017) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? MinCoolSetpointLimit { get; internal set; }
 
-    /// <summary>MaxCoolSetpointLimit (0x0018), or null when not reported.</summary>
+    /// <summary>MaxCoolSetpointLimit (0x0018) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? MaxCoolSetpointLimit { get; internal set; }
 
-    /// <summary>MinSetpointDeadBand (0x0019), or null when not reported.</summary>
+    /// <summary>MinSetpointDeadBand (0x0019) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? MinSetpointDeadBand { get; internal set; }
 
     /// <summary>RemoteSensing (0x001A), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.RemoteSensingBitmap? RemoteSensing { get; internal set; }
 
     /// <summary>ControlSequenceOfOperation (0x001B), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ControlSequenceOfOperationEnum? ControlSequenceOfOperation { get; internal set; }
 
     /// <summary>SystemMode (0x001C), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.SystemModeEnum? SystemMode { get; internal set; }
 
     /// <summary>ThermostatRunningMode (0x001E), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ThermostatRunningModeEnum? ThermostatRunningMode { get; internal set; }
 
     /// <summary>TemperatureSetpointHold (0x0023), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.TemperatureSetpointHoldEnum? TemperatureSetpointHold { get; internal set; }
 
     /// <summary>TemperatureSetpointHoldDuration (0x0024), or null when not reported.</summary>
+    [State]
     public partial ushort? TemperatureSetpointHoldDuration { get; internal set; }
 
     /// <summary>ThermostatProgrammingOperationMode (0x0025), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ProgrammingOperationModeBitmap? ThermostatProgrammingOperationMode { get; internal set; }
 
     /// <summary>ThermostatRunningState (0x0029), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.RelayStateBitmap? ThermostatRunningState { get; internal set; }
 
     /// <summary>SetpointChangeSource (0x0030), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.SetpointChangeSourceEnum? SetpointChangeSource { get; internal set; }
 
-    /// <summary>SetpointChangeAmount (0x0031), or null when not reported.</summary>
+    /// <summary>SetpointChangeAmount (0x0031) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? SetpointChangeAmount { get; internal set; }
 
     /// <summary>SetpointChangeSourceTimestamp (0x0032), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? SetpointChangeSourceTimestamp { get; internal set; }
 
-    /// <summary>OccupiedSetback (0x0034), or null when not reported.</summary>
+    /// <summary>OccupiedSetback (0x0034) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? OccupiedSetback { get; internal set; }
 
-    /// <summary>OccupiedSetbackMin (0x0035), or null when not reported.</summary>
+    /// <summary>OccupiedSetbackMin (0x0035) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? OccupiedSetbackMin { get; internal set; }
 
-    /// <summary>OccupiedSetbackMax (0x0036), or null when not reported.</summary>
+    /// <summary>OccupiedSetbackMax (0x0036) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? OccupiedSetbackMax { get; internal set; }
 
-    /// <summary>UnoccupiedSetback (0x0037), or null when not reported.</summary>
+    /// <summary>UnoccupiedSetback (0x0037) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? UnoccupiedSetback { get; internal set; }
 
-    /// <summary>UnoccupiedSetbackMin (0x0038), or null when not reported.</summary>
+    /// <summary>UnoccupiedSetbackMin (0x0038) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? UnoccupiedSetbackMin { get; internal set; }
 
-    /// <summary>UnoccupiedSetbackMax (0x0039), or null when not reported.</summary>
+    /// <summary>UnoccupiedSetbackMax (0x0039) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? UnoccupiedSetbackMax { get; internal set; }
 
-    /// <summary>EmergencyHeatDelta (0x003A), or null when not reported.</summary>
+    /// <summary>EmergencyHeatDelta (0x003A) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? EmergencyHeatDelta { get; internal set; }
 
     /// <summary>AcType (0x0040), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AcTypeEnum? AcType { get; internal set; }
 
     /// <summary>AcCapacity (0x0041), or null when not reported.</summary>
+    [State]
     public partial ushort? AcCapacity { get; internal set; }
 
     /// <summary>AcRefrigerantType (0x0042), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AcRefrigerantTypeEnum? AcRefrigerantType { get; internal set; }
 
     /// <summary>AcCompressorType (0x0043), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AcCompressorTypeEnum? AcCompressorType { get; internal set; }
 
     /// <summary>AcErrorCode (0x0044), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AcErrorCodeBitmap? AcErrorCode { get; internal set; }
 
     /// <summary>AcLouverPosition (0x0045), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AcLouverPositionEnum? AcLouverPosition { get; internal set; }
 
-    /// <summary>AcCoilTemperature (0x0046), or null when not reported.</summary>
+    /// <summary>AcCoilTemperature (0x0046) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
     [State(Unit = StateUnit.DegreeCelsius)]
     public partial decimal? AcCoilTemperature { get; internal set; }
 
     /// <summary>AcCapacityFormat (0x0047), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AcCapacityFormatEnum? AcCapacityFormat { get; internal set; }
 
     /// <summary>PresetTypes (0x0048), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.PresetTypeStruct>? PresetTypes { get; internal set; }
 
     /// <summary>ScheduleTypes (0x0049), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.ScheduleTypeStruct>? ScheduleTypes { get; internal set; }
 
     /// <summary>NumberOfPresets (0x004A), or null when not reported.</summary>
+    [State]
     public partial byte? NumberOfPresets { get; internal set; }
 
     /// <summary>NumberOfSchedules (0x004B), or null when not reported.</summary>
+    [State]
     public partial byte? NumberOfSchedules { get; internal set; }
 
     /// <summary>NumberOfScheduleTransitions (0x004C), or null when not reported.</summary>
+    [State]
     public partial byte? NumberOfScheduleTransitions { get; internal set; }
 
     /// <summary>NumberOfScheduleTransitionPerDay (0x004D), or null when not reported.</summary>
+    [State]
     public partial byte? NumberOfScheduleTransitionPerDay { get; internal set; }
 
     /// <summary>ActivePresetHandle (0x004E), or null when not reported.</summary>
@@ -216,24 +241,31 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
     public partial byte[]? ActiveScheduleHandle { get; internal set; }
 
     /// <summary>Presets (0x0050), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.PresetStruct>? Presets { get; internal set; }
 
     /// <summary>Schedules (0x0051), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.ScheduleStruct>? Schedules { get; internal set; }
 
     /// <summary>SetpointHoldExpiryTimestamp (0x0052), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? SetpointHoldExpiryTimestamp { get; internal set; }
 
     /// <summary>MaxThermostatSuggestions (0x0053), or null when not reported.</summary>
+    [State]
     public partial byte? MaxThermostatSuggestions { get; internal set; }
 
     /// <summary>ThermostatSuggestions (0x0054), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.ThermostatSuggestionStruct>? ThermostatSuggestions { get; internal set; }
 
     /// <summary>CurrentThermostatSuggestion (0x0055), or null when not reported.</summary>
+    [State]
     public partial Definition.ThermostatSuggestionStruct? CurrentThermostatSuggestion { get; internal set; }
 
     /// <summary>ThermostatSuggestionNotFollowingReason (0x0056), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ThermostatSuggestionNotFollowingReasonBitmap? ThermostatSuggestionNotFollowingReason { get; internal set; }
 
     /// <inheritdoc />

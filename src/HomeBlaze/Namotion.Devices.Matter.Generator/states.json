@@ -1,4 +1,113 @@
 {
+  // Which cluster-specific attributes are state, with which flags, and their units. The rules and the failures are
+  // described in the README of this generator (Changing the state rules, Changing the units). Entries are Cluster or
+  // Cluster.Attribute with C# names.
+
+  // Clusters whose attributes are not state. AccountLogin, OtaSoftwareUpdateProvider and DiagnosticLogs have no
+  // attributes today; their entries cover attributes a later data model adds.
+  "excludedClusters": [
+    // Security and commissioning: fabric internals, access control, certificates, credentials and keys, as in the
+    // denied list of operations.json.
+    "AccessControl",
+    "AccountLogin",
+    "AdministratorCommissioning",
+    "Binding",
+    "CommissionerControl",
+    "GeneralCommissioning",
+    "GroupKeyManagement",
+    "Groupcast",
+    "Groups",
+    "IcdManagement",
+    "JointFabricAdministrator",
+    "JointFabricDatastore",
+    "NetworkCommissioning",
+    "OperationalCredentials",
+    "OtaSoftwareUpdateProvider",
+    "ThreadBorderRouterManagement",
+    "ThreadNetworkDirectory",
+    "TlsCertificateManagement",
+    "TlsClientManagement",
+    "WiFiNetworkManagement",
+    // Diagnostics and time: counters that change without being reported ("changes omitted"), heap and clock values,
+    // which are stale or noisy.
+    "DiagnosticLogs",
+    "EthernetNetworkDiagnostics",
+    "GeneralDiagnostics",
+    "SoftwareDiagnostics",
+    "ThreadNetworkDiagnostics",
+    "TimeSynchronization",
+    "WiFiNetworkDiagnostics",
+    // Structure, which the endpoint tree shows.
+    "Descriptor",
+    // The sessions of streaming clients.
+    "PushAvStreamTransport",
+    "WebRtcTransportProvider",
+    "WebRtcTransportRequestor"
+  ],
+
+  // Attributes of excluded clusters that are state.
+  "includedAttributes": [
+    // Reported when they change, and telling of the device's health.
+    "GeneralDiagnostics.RebootCount",
+    "GeneralDiagnostics.ActiveHardwareFaults",
+    "GeneralDiagnostics.ActiveRadioFaults",
+    "GeneralDiagnostics.ActiveNetworkFaults",
+    "ThreadNetworkDiagnostics.RoutingRole",
+    // An open commissioning window lets another controller join, which matters for security.
+    "AdministratorCommissioning.WindowStatus"
+  ],
+
+  // Attributes of other clusters that are not state.
+  "excludedAttributes": [
+    // Mapped by MatterNode and MatterDevice (IDeviceInfo, ISoftwareState, ITitleProvider, IConnectionState) on every
+    // endpoint that has them, so they are recorded once there.
+    "BasicInformation.VendorName",
+    "BasicInformation.ProductName",
+    "BasicInformation.PartNumber",
+    "BasicInformation.SerialNumber",
+    "BasicInformation.HardwareVersionString",
+    "BasicInformation.NodeLabel",
+    "BasicInformation.SoftwareVersionString",
+    "BridgedDeviceBasicInformation.VendorName",
+    "BridgedDeviceBasicInformation.ProductName",
+    "BridgedDeviceBasicInformation.PartNumber",
+    "BridgedDeviceBasicInformation.SerialNumber",
+    "BridgedDeviceBasicInformation.HardwareVersionString",
+    "BridgedDeviceBasicInformation.NodeLabel",
+    "BridgedDeviceBasicInformation.SoftwareVersionString",
+    "BridgedDeviceBasicInformation.Reachable",
+    // Less precise copies of CurrentPositionLiftPercent100ths and CurrentPositionTiltPercent100ths.
+    "WindowCovering.CurrentPositionLiftPercentage",
+    "WindowCovering.CurrentPositionTiltPercentage"
+  ],
+
+  // State attributes that change too fast to record: secondary values of a power meter, which reports every few
+  // seconds, and the remaining time of a transition or a timed on or off, which counts down while it runs.
+  "notHistorized": [
+    "ElectricalPowerMeasurement.ReactiveCurrent",
+    "ElectricalPowerMeasurement.ApparentCurrent",
+    "ElectricalPowerMeasurement.ReactivePower",
+    "ElectricalPowerMeasurement.ApparentPower",
+    "ElectricalPowerMeasurement.RmsPower",
+    "ElectricalPowerMeasurement.PowerFactor",
+    "ElectricalPowerMeasurement.NeutralCurrent",
+    "LevelControl.RemainingTime",
+    "ColorControl.RemainingTime",
+    "OnOff.OnTime",
+    "OnOff.OffWaitTime"
+  ],
+
+  // Numeric state attributes that count up and restart only when their device is reset.
+  "cumulative": [
+    "GeneralDiagnostics.RebootCount",
+    "DoorLock.DoorOpenEvents",
+    "DoorLock.DoorClosedEvents",
+    "WindowCovering.NumberOfActuationsLift",
+    "WindowCovering.NumberOfActuationsTilt",
+    "PumpConfigurationAndControl.LifetimeRunningHours",
+    "PumpConfigurationAndControl.LifetimeEnergyConsumed"
+  ],
+
   // The HomeBlaze unit (a StateUnit member) of each semantic Matter type, and the HomeBlaze value of one wire step
   // (factor). An attribute or command field of the type gets the unit: a factor of 1 keeps the integer type, any other
   // factor makes it a decimal in the HomeBlaze unit. An integer factor other than 1 and a conversion apply to attributes

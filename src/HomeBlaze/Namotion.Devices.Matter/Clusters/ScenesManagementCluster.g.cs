@@ -26,9 +26,11 @@ public partial class ScenesManagementCluster : MatterCluster
     public override string Title => "Scenes management";
 
     /// <summary>SceneTableSize (0x0001), or null when not reported.</summary>
+    [State]
     public partial ushort? SceneTableSize { get; internal set; }
 
     /// <summary>FabricSceneInfo (0x0002), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.SceneInfoStruct>? FabricSceneInfo { get; internal set; }
 
     /// <inheritdoc />

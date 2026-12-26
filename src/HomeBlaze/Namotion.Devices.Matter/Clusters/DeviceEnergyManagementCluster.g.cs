@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.DeviceEnergyManagement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The DeviceEnergyManagement cluster (0x0098) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The DeviceEnergyManagement cluster (0x0098) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<DeviceEnergyManagementPowerAdjustStartEvent>, IObservable<DeviceEnergyManagementPowerAdjustEndEvent>, IObservable<DeviceEnergyManagementPausedEvent>, IObservable<DeviceEnergyManagementResumedEvent>
 {
@@ -27,29 +27,35 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
     public override string Title => "Device energy management";
 
     /// <summary>EsaType (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.EsaTypeEnum? EsaType { get; internal set; }
 
     /// <summary>EsaCanGenerate (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? EsaCanGenerate { get; internal set; }
 
     /// <summary>EsaState (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.EsaStateEnum? EsaState { get; internal set; }
 
-    /// <summary>AbsMinPower (0x0003), or null when not reported.</summary>
+    /// <summary>AbsMinPower (0x0003) in the HomeBlaze unit Watt, or null when not reported.</summary>
     [State(Unit = StateUnit.Watt)]
     public partial decimal? AbsMinPower { get; internal set; }
 
-    /// <summary>AbsMaxPower (0x0004), or null when not reported.</summary>
+    /// <summary>AbsMaxPower (0x0004) in the HomeBlaze unit Watt, or null when not reported.</summary>
     [State(Unit = StateUnit.Watt)]
     public partial decimal? AbsMaxPower { get; internal set; }
 
     /// <summary>PowerAdjustmentCapability (0x0005), or null when not reported.</summary>
+    [State]
     public partial Definition.PowerAdjustCapabilityStruct? PowerAdjustmentCapability { get; internal set; }
 
     /// <summary>Forecast (0x0006), or null when not reported.</summary>
+    [State]
     public partial Definition.ForecastStruct? Forecast { get; internal set; }
 
     /// <summary>OptOutState (0x0007), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.OptOutStateEnum? OptOutState { get; internal set; }
 
     /// <inheritdoc />

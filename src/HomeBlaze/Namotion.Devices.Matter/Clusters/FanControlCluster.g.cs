@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.FanControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The FanControl cluster (0x0202) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The FanControl cluster (0x0202) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class FanControlCluster : MatterCluster
 {
@@ -26,41 +26,51 @@ public partial class FanControlCluster : MatterCluster
     public override string Title => "Fan control";
 
     /// <summary>FanMode (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.FanModeEnum? FanMode { get; internal set; }
 
     /// <summary>FanModeSequence (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.FanModeSequenceEnum? FanModeSequence { get; internal set; }
 
-    /// <summary>PercentSetting (0x0002), or null when not reported.</summary>
+    /// <summary>PercentSetting (0x0002) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? PercentSetting { get; internal set; }
 
-    /// <summary>PercentCurrent (0x0003), or null when not reported.</summary>
+    /// <summary>PercentCurrent (0x0003) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? PercentCurrent { get; internal set; }
 
     /// <summary>SpeedMax (0x0004), or null when not reported.</summary>
+    [State]
     public partial byte? SpeedMax { get; internal set; }
 
     /// <summary>SpeedSetting (0x0005), or null when not reported.</summary>
+    [State]
     public partial byte? SpeedSetting { get; internal set; }
 
     /// <summary>SpeedCurrent (0x0006), or null when not reported.</summary>
+    [State]
     public partial byte? SpeedCurrent { get; internal set; }
 
     /// <summary>RockSupport (0x0007), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.RockBitmap? RockSupport { get; internal set; }
 
     /// <summary>RockSetting (0x0008), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.RockBitmap? RockSetting { get; internal set; }
 
     /// <summary>WindSupport (0x0009), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.WindBitmap? WindSupport { get; internal set; }
 
     /// <summary>WindSetting (0x000A), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.WindBitmap? WindSetting { get; internal set; }
 
     /// <summary>AirflowDirection (0x000B), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AirflowDirectionEnum? AirflowDirection { get; internal set; }
 
     /// <inheritdoc />

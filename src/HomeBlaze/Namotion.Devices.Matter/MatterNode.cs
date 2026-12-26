@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Networking;
 using Namotion.Devices.Matter.Clusters;
@@ -16,7 +17,7 @@ namespace Namotion.Devices.Matter;
 /// endpoint 0 and its top-level devices.
 /// </summary>
 [InterceptorSubject]
-public partial class MatterNode : IDeviceInfo, IConnectionState, ITitleProvider, IIconProvider
+public partial class MatterNode : IDeviceInfo, ISoftwareState, IConnectionState, ITitleProvider, IIconProvider
 {
     // The owner, kept in a field: a tracked property would attach the controller under its own node.
     private readonly MatterController _controller;
@@ -74,6 +75,12 @@ public partial class MatterNode : IDeviceInfo, IConnectionState, ITitleProvider,
 
     [Derived]
     public string? HardwareRevision => BasicInformation?.HardwareVersionString;
+
+    [Derived]
+    public string? SoftwareVersion => BasicInformation?.SoftwareVersionString;
+
+    /// <summary>Gets null: the controller does not check for software updates.</summary>
+    public string? AvailableSoftwareUpdate => null;
 
     /// <summary>
     /// Gets the Thread signal strength in dBm from the neighbor table the node reports: for a minimal or sleepy end device

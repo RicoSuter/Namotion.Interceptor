@@ -11,7 +11,7 @@ using Definition = global::Namotion.Matter.Clusters.EnergyEvse;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The EnergyEvse cluster (0x0099) of an endpoint, with its attributes in specification units unless their <c>[State]</c> names a HomeBlaze unit.</summary>
+/// <summary>The EnergyEvse cluster (0x0099) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEvConnectedEvent>, IObservable<EnergyEvseEvNotDetectedEvent>, IObservable<EnergyEvseEnergyTransferStartedEvent>, IObservable<EnergyEvseEnergyTransferStoppedEvent>, IObservable<EnergyEvseFaultEvent>, IObservable<EnergyEvseRfidEvent>
 {
@@ -27,82 +27,94 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
     public override string Title => "Energy EVSE";
 
     /// <summary>State (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.StateEnum? State { get; internal set; }
 
     /// <summary>SupplyState (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.SupplyStateEnum? SupplyState { get; internal set; }
 
     /// <summary>FaultState (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.FaultStateEnum? FaultState { get; internal set; }
 
     /// <summary>ChargingEnabledUntil (0x0003), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? ChargingEnabledUntil { get; internal set; }
 
     /// <summary>DischargingEnabledUntil (0x0004), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? DischargingEnabledUntil { get; internal set; }
 
-    /// <summary>CircuitCapacity (0x0005), or null when not reported.</summary>
+    /// <summary>CircuitCapacity (0x0005) in the HomeBlaze unit Ampere, or null when not reported.</summary>
     [State(Unit = StateUnit.Ampere)]
     public partial decimal? CircuitCapacity { get; internal set; }
 
-    /// <summary>MinimumChargeCurrent (0x0006), or null when not reported.</summary>
+    /// <summary>MinimumChargeCurrent (0x0006) in the HomeBlaze unit Ampere, or null when not reported.</summary>
     [State(Unit = StateUnit.Ampere)]
     public partial decimal? MinimumChargeCurrent { get; internal set; }
 
-    /// <summary>MaximumChargeCurrent (0x0007), or null when not reported.</summary>
+    /// <summary>MaximumChargeCurrent (0x0007) in the HomeBlaze unit Ampere, or null when not reported.</summary>
     [State(Unit = StateUnit.Ampere)]
     public partial decimal? MaximumChargeCurrent { get; internal set; }
 
-    /// <summary>MaximumDischargeCurrent (0x0008), or null when not reported.</summary>
+    /// <summary>MaximumDischargeCurrent (0x0008) in the HomeBlaze unit Ampere, or null when not reported.</summary>
     [State(Unit = StateUnit.Ampere)]
     public partial decimal? MaximumDischargeCurrent { get; internal set; }
 
-    /// <summary>UserMaximumChargeCurrent (0x0009), or null when not reported.</summary>
+    /// <summary>UserMaximumChargeCurrent (0x0009) in the HomeBlaze unit Ampere, or null when not reported.</summary>
     [State(Unit = StateUnit.Ampere)]
     public partial decimal? UserMaximumChargeCurrent { get; internal set; }
 
     /// <summary>RandomizationDelayWindow (0x000A), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? RandomizationDelayWindow { get; internal set; }
 
     /// <summary>NextChargeStartTime (0x0023), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? NextChargeStartTime { get; internal set; }
 
     /// <summary>NextChargeTargetTime (0x0024), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? NextChargeTargetTime { get; internal set; }
 
-    /// <summary>NextChargeRequiredEnergy (0x0025), or null when not reported.</summary>
+    /// <summary>NextChargeRequiredEnergy (0x0025) in the HomeBlaze unit WattHour, or null when not reported.</summary>
     [State(Unit = StateUnit.WattHour)]
     public partial decimal? NextChargeRequiredEnergy { get; internal set; }
 
-    /// <summary>NextChargeTargetSoC (0x0026), or null when not reported.</summary>
+    /// <summary>NextChargeTargetSoC (0x0026) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? NextChargeTargetSoC { get; internal set; }
 
     /// <summary>ApproximateEvEfficiency (0x0027), or null when not reported.</summary>
+    [State]
     public partial ushort? ApproximateEvEfficiency { get; internal set; }
 
-    /// <summary>StateOfCharge (0x0030), or null when not reported.</summary>
+    /// <summary>StateOfCharge (0x0030) in the HomeBlaze unit Percent, or null when not reported.</summary>
     [State(Unit = StateUnit.Percent)]
     public partial decimal? StateOfCharge { get; internal set; }
 
-    /// <summary>BatteryCapacity (0x0031), or null when not reported.</summary>
+    /// <summary>BatteryCapacity (0x0031) in the HomeBlaze unit WattHour, or null when not reported.</summary>
     [State(Unit = StateUnit.WattHour)]
     public partial decimal? BatteryCapacity { get; internal set; }
 
     /// <summary>VehicleId (0x0032), or null when not reported.</summary>
+    [State]
     public partial string? VehicleId { get; internal set; }
 
     /// <summary>SessionId (0x0040), or null when not reported.</summary>
+    [State]
     public partial uint? SessionId { get; internal set; }
 
     /// <summary>SessionDuration (0x0041), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? SessionDuration { get; internal set; }
 
-    /// <summary>SessionEnergyCharged (0x0042), or null when not reported.</summary>
+    /// <summary>SessionEnergyCharged (0x0042) in the HomeBlaze unit WattHour, or null when not reported.</summary>
     [State(Unit = StateUnit.WattHour)]
     public partial decimal? SessionEnergyCharged { get; internal set; }
 
-    /// <summary>SessionEnergyDischarged (0x0043), or null when not reported.</summary>
+    /// <summary>SessionEnergyDischarged (0x0043) in the HomeBlaze unit WattHour, or null when not reported.</summary>
     [State(Unit = StateUnit.WattHour)]
     public partial decimal? SessionEnergyDischarged { get; internal set; }
 

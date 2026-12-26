@@ -26,18 +26,23 @@ public partial class OnOffCluster : MatterCluster
     public override string Title => "On/off";
 
     /// <summary>OnOff (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? OnOff { get; internal set; }
 
     /// <summary>GlobalSceneControl (0x4000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? GlobalSceneControl { get; internal set; }
 
     /// <summary>OnTime (0x4001), or null when not reported.</summary>
+    [State(IsHistorized = false)]
     public partial ushort? OnTime { get; internal set; }
 
     /// <summary>OffWaitTime (0x4002), or null when not reported.</summary>
+    [State(IsHistorized = false)]
     public partial ushort? OffWaitTime { get; internal set; }
 
     /// <summary>StartUpOnOff (0x4003), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.StartUpOnOffEnum? StartUpOnOff { get; internal set; }
 
     /// <inheritdoc />

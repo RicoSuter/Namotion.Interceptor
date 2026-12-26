@@ -26,9 +26,11 @@ public partial class ApplicationLauncherCluster : MatterCluster
     public override string Title => "Application launcher";
 
     /// <summary>CatalogList (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<ushort>? CatalogList { get; internal set; }
 
     /// <summary>CurrentApp (0x0001), or null when not reported.</summary>
+    [State]
     public partial Definition.ApplicationEpStruct? CurrentApp { get; internal set; }
 
     /// <inheritdoc />

@@ -115,7 +115,7 @@ public static class SubjectCodeWriter
         var events = cluster.Events.Where(matterEvent => matterEvent.Payload is not null || matterEvent.Fields.Count == 0).ToArray();
         var writer = StartFile(version, events.Length > 0, cluster.Name);
 
-        var unitNote = cluster.Attributes.Any(attribute => rules.GetConversion(cluster, attribute) is not null) ? " unless their <c>[State]</c> names a HomeBlaze unit" : "";
+        var unitNote = cluster.Attributes.Any(attribute => rules.Units.GetConversion(cluster, attribute) is not null) ? " unless their summary names a HomeBlaze unit" : "";
         writer.Line($"/// <summary>The {cluster.Name} cluster ({CodeWriter.Hex(cluster.Id!.Value)}) of an endpoint, with its attributes in specification units{unitNote}.</summary>");
         writer.Line("[InterceptorSubject]");
         var interfaces = string.Concat(events.Select(matterEvent => $", IObservable<{GetEventClassName(cluster, matterEvent)}>"));
@@ -145,7 +145,7 @@ public static class SubjectCodeWriter
 
         foreach (var attribute in attributes.Where(attribute => attribute.IsWritable))
         {
-            WriteAttributeSetter(writer, cluster, attribute, rules.GetConversion(cluster, attribute));
+            WriteAttributeSetter(writer, cluster, attribute, rules.Units.GetConversion(cluster, attribute));
         }
 
         writer.Close();
@@ -163,17 +163,49 @@ public static class SubjectCodeWriter
     {
         foreach (var attribute in cluster.Attributes)
         {
-            var state = rules.Classify(cluster, attribute);
-            writer.Line();
-            writer.Line($"/// <summary>{attribute.SpecificationName} ({CodeWriter.Hex(attribute.Id)}), or null when not reported.</summary>");
-            if (state is not null)
+            var unit = rules.Units.GetConversion(cluster, attribute);
+            var unitText = unit switch
             {
-                writer.Line(state.Unit.Unit == StateUnit.Default ? "[State]" : $"[State(Unit = StateUnit.{state.Unit.Unit})]");
+                null => "",
+                { Unit: StateUnit.Default } => " as a value without unit",
+                _ => $" in the HomeBlaze unit {unit.Unit}"
+            };
+            writer.Line();
+            writer.Line($"/// <summary>{attribute.SpecificationName} ({CodeWriter.Hex(attribute.Id)}){unitText}, or null when not reported.</summary>");
+            if (rules.Classify(cluster, attribute) is { } state)
+            {
+                writer.Line(GetStateAttribute(state));
             }
 
-            var typeName = rules.GetConversion(cluster, attribute) is { IsDecimal: true } ? "decimal" : GetTypeName(attribute.Type, cluster);
+            var typeName = unit is { IsDecimal: true } ? "decimal" : GetTypeName(attribute.Type, cluster);
             writer.Line($"public partial {typeName}? {attribute.Name} {{ get; internal set; }}");
         }
+    }
+
+    private static string GetStateAttribute(StateInfo state)
+    {
+        var arguments = new List<string>();
+        if (state.Unit is { Unit: not StateUnit.Default } unit)
+        {
+            arguments.Add($"Unit = StateUnit.{unit.Unit}");
+        }
+
+        if (state.IsDiscrete)
+        {
+            arguments.Add("IsDiscrete = true");
+        }
+
+        if (state.IsCumulative)
+        {
+            arguments.Add("IsCumulative = true");
+        }
+
+        if (!state.IsHistorized)
+        {
+            arguments.Add("IsHistorized = false");
+        }
+
+        return arguments.Count == 0 ? "[State]" : $"[State({string.Join(", ", arguments)})]";
     }
 
     private static void WriteAttributeIds(CodeWriter writer, IReadOnlyList<AttributeDefinition> attributes)
@@ -208,7 +240,7 @@ public static class SubjectCodeWriter
         {
             writer.Line($"case {CodeWriter.Hex(attribute.Id)}:");
             var read = MatterTypes.GetReadExpression(attribute.Type, "value", "", owner => QualifyOwner(owner, cluster));
-            writer.Line($"    {attribute.Name} = value.IsNull ? null : {rules.GetConversion(cluster, attribute)?.GetReadExpression(read) ?? read};");
+            writer.Line($"    {attribute.Name} = value.IsNull ? null : {rules.Units.GetConversion(cluster, attribute)?.GetReadExpression(read) ?? read};");
             writer.Line("    break;");
         }
 
@@ -275,7 +307,7 @@ public static class SubjectCodeWriter
         {
             var fields = command.Fields.Where(SubjectTypes.IsSimple).ToArray();
             var names = GetParameterNames(fields);
-            var units = fields.ToDictionary(field => field, field => rules.GetConversion(cluster, command, field));
+            var units = fields.ToDictionary(field => field, field => rules.Units.GetConversion(cluster, command, field));
             var optionalBitmaps = fields.Where(field => operations.OptionalBitmaps.Any(entry => Matches(entry, cluster, command, field))).ToHashSet();
             var absentWhenNull = fields
                 .Where(field => IsAbsentWhenNull(field) && !operations.NullSentAsNull.Any(entry => Matches(entry, cluster, command, field)))

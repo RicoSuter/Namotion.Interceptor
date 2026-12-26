@@ -26,36 +26,47 @@ public partial class Pm1ConcentrationMeasurementCluster : MatterCluster
     public override string Title => "PM1 concentration measurement";
 
     /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
+    [State]
     public partial float? MeasuredValue { get; internal set; }
 
     /// <summary>MinMeasuredValue (0x0001), or null when not reported.</summary>
+    [State]
     public partial float? MinMeasuredValue { get; internal set; }
 
     /// <summary>MaxMeasuredValue (0x0002), or null when not reported.</summary>
+    [State]
     public partial float? MaxMeasuredValue { get; internal set; }
 
     /// <summary>PeakMeasuredValue (0x0003), or null when not reported.</summary>
+    [State]
     public partial float? PeakMeasuredValue { get; internal set; }
 
     /// <summary>PeakMeasuredValueWindow (0x0004), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? PeakMeasuredValueWindow { get; internal set; }
 
     /// <summary>AverageMeasuredValue (0x0005), or null when not reported.</summary>
+    [State]
     public partial float? AverageMeasuredValue { get; internal set; }
 
     /// <summary>AverageMeasuredValueWindow (0x0006), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? AverageMeasuredValueWindow { get; internal set; }
 
     /// <summary>Uncertainty (0x0007), or null when not reported.</summary>
+    [State]
     public partial float? Uncertainty { get; internal set; }
 
     /// <summary>MeasurementUnit (0x0008), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial global::Namotion.Matter.Clusters.ConcentrationMeasurement.MeasurementUnitEnum? MeasurementUnit { get; internal set; }
 
     /// <summary>MeasurementMedium (0x0009), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial global::Namotion.Matter.Clusters.ConcentrationMeasurement.MeasurementMediumEnum? MeasurementMedium { get; internal set; }
 
     /// <summary>LevelValue (0x000A), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial global::Namotion.Matter.Clusters.ConcentrationMeasurement.LevelValueEnum? LevelValue { get; internal set; }
 
     /// <inheritdoc />

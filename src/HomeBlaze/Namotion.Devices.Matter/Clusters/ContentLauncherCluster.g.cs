@@ -26,9 +26,11 @@ public partial class ContentLauncherCluster : MatterCluster
     public override string Title => "Content launcher";
 
     /// <summary>AcceptHeader (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<string>? AcceptHeader { get; internal set; }
 
     /// <summary>SupportedStreamingProtocols (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.SupportedProtocolsBitmap? SupportedStreamingProtocols { get; internal set; }
 
     /// <inheritdoc />
