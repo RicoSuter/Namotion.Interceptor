@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Net.WebSockets;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Namotion.Matter.Events;
 using Namotion.Matter.Values;
 
 namespace Namotion.Matter.Server.Protocol;
@@ -164,6 +165,9 @@ internal static class MatterServerMessages
     /// <summary>Reads a node, such as the result of <c>commission_with_code</c>; the attribute values are cloned.</summary>
     public static MatterNode ReadNode(JsonElement node) => ReadClonedNode(node.Clone());
 
+    /// <summary>Reads the result of <c>get_node</c> as the event that delivers it; the attribute values are cloned.</summary>
+    public static MatterControllerEvent ReadRefreshedNode(JsonElement result) => new MatterNodeUpdatedEvent(ReadNode(result));
+
     /// <summary>Reads the result of <c>parse_onboarding_payload</c>.</summary>
     public static IReadOnlyList<MatterOnboardingPayload> ReadOnboardingPayloads(JsonElement result)
     {
@@ -224,16 +228,20 @@ internal static class MatterServerMessages
             }
         }
 
-        var endpointParents = new Dictionary<ushort, ushort>();
-        if (clonedNode.TryGetProperty("endpoint_parents", out var parents) && parents.ValueKind == JsonValueKind.Object)
+        // Every node of a server with schema version 14 or newer has it, an empty object while the server has no structure
+        // for the node yet.
+        if (!clonedNode.TryGetProperty("endpoint_parents", out var parents) || parents.ValueKind != JsonValueKind.Object)
         {
-            foreach (var parent in parents.EnumerateObject())
+            throw new FormatException("The node has no endpoint_parents object, which matterjs-server sends since schema version 14.");
+        }
+
+        var endpointParents = new Dictionary<ushort, ushort>();
+        foreach (var parent in parents.EnumerateObject())
+        {
+            if (ushort.TryParse(parent.Name, NumberStyles.None, CultureInfo.InvariantCulture, out var endpoint) &&
+                parent.Value.ValueKind == JsonValueKind.Number && parent.Value.TryGetUInt16(out var parentEndpoint))
             {
-                if (ushort.TryParse(parent.Name, NumberStyles.None, CultureInfo.InvariantCulture, out var endpoint) &&
-                    parent.Value.ValueKind == JsonValueKind.Number && parent.Value.TryGetUInt16(out var parentEndpoint))
-                {
-                    endpointParents[endpoint] = parentEndpoint;
-                }
+                endpointParents[endpoint] = parentEndpoint;
             }
         }
 

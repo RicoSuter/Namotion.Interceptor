@@ -1,14 +1,14 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
-using HomeBlaze.Services;
 using Namotion.Interceptor.Expressions;
 
-namespace HomeBlaze.Automation;
+namespace HomeBlaze.Services;
 
 /// <summary>
 /// Writes and reads durations as automation expressions do, such as <c>20s</c>, <c>10m</c> or <c>1h30m</c>: the units
-/// <c>d</c>, <c>h</c>, <c>m</c>, <c>s</c> and <c>ms</c> from the largest to the smallest.
+/// <c>d</c>, <c>h</c>, <c>m</c>, <c>s</c> and <c>ms</c> from the largest to the smallest. Automations and the operation
+/// dialog read durations with it.
 /// </summary>
 public static class AutomationDuration
 {
@@ -60,10 +60,10 @@ public static class AutomationDuration
     }
 
     /// <summary>Whether the duration is at most <see cref="Maximum"/> in either direction.</summary>
-    internal static bool IsWithinMaximum(TimeSpan duration) => duration <= Maximum && duration >= -Maximum;
+    public static bool IsWithinMaximum(TimeSpan duration) => duration <= Maximum && duration >= -Maximum;
 
     /// <summary>Reads a duration literal as <see cref="TryParse"/> does, without the limit of <see cref="Maximum"/>.</summary>
-    internal static bool TryParseUnlimited(string? text, out TimeSpan duration)
+    public static bool TryParseUnlimited(string? text, out TimeSpan duration)
     {
         duration = TimeSpan.Zero;
         if (string.IsNullOrWhiteSpace(text) ||

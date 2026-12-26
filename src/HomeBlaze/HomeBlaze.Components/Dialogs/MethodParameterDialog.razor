@@ -236,6 +236,7 @@
                           ErrorText="@GetError(field.Key)"
                           Required="@field.IsRequired"
                           Immediate="true"
+                          HelperText="@ParameterConverter.GetInputHint(field.Type)"
                           Adornment="@(unitSuffix != null ? Adornment.End : Adornment.None)"
                           AdornmentText="@unitSuffix" />
         }
@@ -299,7 +300,7 @@
 
         if (!ParameterConverter.TryConvert(input, field.Type, field.Unit, out _))
         {
-            _errors[field.Key] = $"Invalid value for {(Nullable.GetUnderlyingType(field.Type) ?? field.Type).Name}";
+            _errors[field.Key] = ParameterConverter.GetInvalidInputMessage(input, field.Type);
         }
     }
 

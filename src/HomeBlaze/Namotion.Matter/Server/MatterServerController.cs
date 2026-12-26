@@ -89,6 +89,26 @@ public sealed class MatterServerController : IMatterController
         _connection.StartListeningAsync(MatterServerMessages.ReadNodes, cancellationToken);
 
     /// <inheritdoc />
+    public Task RefreshNodeAsync(ulong nodeId, CancellationToken cancellationToken = default)
+    {
+        ThrowIfGroupNodeId(nodeId);
+
+        // A node delivered before the snapshot would be followed by the older snapshot.
+        _connection.ThrowIfNotListening(nameof(RefreshNodeAsync));
+
+        // Read and handed on by the receive loop, so the node is ordered with the events.
+        return _connection.SendRequestAsync(
+            "get_node",
+            writer => writer.WriteNumber("node_id", nodeId),
+            result =>
+            {
+                HandleEvent(MatterServerMessages.ReadRefreshedNode(result));
+                return true;
+            },
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task WriteAttributeAsync(ulong nodeId, AttributePath path, IMatterPayload value, CancellationToken cancellationToken = default)
     {
         ThrowIfGroupNodeId(nodeId);

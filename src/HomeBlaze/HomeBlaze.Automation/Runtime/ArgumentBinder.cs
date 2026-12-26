@@ -44,9 +44,7 @@ internal sealed class ArgumentBinder(AutomationEvaluation evaluation, bool allow
         [typeof(double)] = static (string text, out object? value) =>
             Box(double.TryParse(text, NumberStyles.Float, Culture, out var number) && double.IsFinite(number), number, out value),
         [typeof(float)] = static (string text, out object? value) =>
-            Box(float.TryParse(text, NumberStyles.Float, Culture, out var number) && float.IsFinite(number), number, out value),
-        [typeof(TimeSpan)] = static (string text, out object? value) =>
-            Box(AutomationDuration.TryParse(text, out var duration) || (text.Contains(':') && TimeSpan.TryParse(text, Culture, out duration)), duration, out value)
+            Box(float.TryParse(text, NumberStyles.Float, Culture, out var number) && float.IsFinite(number), number, out value)
     }.ToFrozenDictionary();
 
     // Only formats with the full date: a parse that has to complete the date takes it from the clock of the machine.

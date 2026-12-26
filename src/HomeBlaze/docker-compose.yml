@@ -75,6 +75,36 @@ services:
           sleep 5
         done
 
+  matter-server:
+    # Opt-in Matter server for the Matter controller: docker compose --profile matter up -d
+    image: &matter-server-image ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7
+    profiles: [matter]
+    restart: unless-stopped
+    depends_on:
+      matter-server-init: { condition: service_completed_successfully }
+    network_mode: host  # IPv6 link-local addresses and mDNS of Matter devices
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      LISTEN_ADDRESS: /data/matter.sock  # a Unix socket only, no network port; the image's health check reads this variable
+      DEFAULT_FABRIC_LABEL: HomeBlaze    # the name other ecosystems show for this controller
+    volumes:
+      # Docker creates a missing folder owned by root; matter-server-init then gives it to user 1000.
+      # create_host_path: false would fail, because this container is created before the init runs.
+      - ./data/Matter/Server:/data
+
+  matter-server-init:
+    # Runs on each docker compose up, before matter-server starts: gives data/Matter/Server to the server's user, mode 700
+    image: *matter-server-image
+    profiles: [matter]
+    user: root
+    network_mode: none
+    read_only: true
+    volumes:
+      - ./data/Matter/Server:/data
+    entrypoint: [sh, -c, "chown -R 1000:1000 /data && chmod 700 /data"]
+
   seq:
     image: datalust/seq
     profiles: [seq]
