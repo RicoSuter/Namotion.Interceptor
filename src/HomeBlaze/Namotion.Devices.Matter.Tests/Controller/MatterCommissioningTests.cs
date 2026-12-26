@@ -352,10 +352,55 @@ public class MatterCommissioningTests
         var exception = new MatterException(errorCode, "technical details", commissioningFailureReason: reason);
 
         // Act
-        var message = MatterCommissioning.GetFailureMessage(exception, out var isUserError);
+        var message = MatterCommissioning.GetFailureMessage(exception, searchedBluetooth: false, out var isUserError);
 
         // Assert
         Assert.Equal(expectedMessage, message);
         Assert.Equal(expectedIsUserError, isUserError);
+    }
+
+    [Fact]
+    public async Task WhenServerWithoutBluetoothFindsNoDevice_ThenTheMessageNamesOnlyTheNetwork()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        var serverInfo = FakeMatterServer.CreateServerInfo(schemaVersion: 15, minSupportedSchemaVersion: 11);
+        serverInfo["bluetooth_enabled"] = false;
+        await session.Server.SendEventAsync("server_info_updated", serverInfo);
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.IsBluetoothEnabled == false);
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "commission_with_code"
+            ? throw new FakeMatterServerErrorException(new JsonObject
+            {
+                ["error_code"] = 1, ["details"] = "No device discovered", ["reason"] = "not-discovered"
+            })
+            : null;
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.CommissionAsync("34970112332", networkOnly: false, CancellationToken.None));
+
+        // Assert
+        Assert.Equal("No device found. Is it in pairing mode and on the same network?", exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenBluetoothSearchFindsNoDevice_ThenTheMessageAlsoNamesTheBluetoothAdapter()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        session.Server.Handler = request => request["command"]!.GetValue<string>() switch
+        {
+            "parse_onboarding_payload" => new JsonObject { ["type"] = "manual", ["setup_pin_code"] = 20202021, ["short_discriminator"] = 15 },
+            "commission_with_code" => throw new FakeMatterServerErrorException(new JsonObject
+            {
+                ["error_code"] = 1, ["details"] = "No device discovered", ["reason"] = "not-discovered"
+            }),
+            _ => null
+        };
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.CommissionDeviceAsync("34970112332", CancellationToken.None));
+
+        // Assert
+        Assert.Equal("No device found. Is it in pairing mode, and on the same network or close to the Matter server's Bluetooth adapter?", exception.Message);
     }
 }

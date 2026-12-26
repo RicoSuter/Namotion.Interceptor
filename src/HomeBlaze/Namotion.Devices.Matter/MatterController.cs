@@ -204,7 +204,8 @@ public partial class MatterController : BackgroundService,
     {
         cancellationToken.ThrowIfCancellationRequested();
         var connection = GetConnection();
-        return await _commissioning.RunAsync(connection, SendCommissioningAsync(connection, code, networkOnly), cancellationToken);
+        var searchedBluetooth = !networkOnly && connection.ServerInfo.BluetoothEnabled;
+        return await _commissioning.RunAsync(connection, SendCommissioningAsync(connection, code, networkOnly), searchedBluetooth, cancellationToken);
     }
 
     // Without the caller's cancellation, so that a canceled request is tracked until the server ends the commissioning.
@@ -483,7 +484,7 @@ public partial class MatterController : BackgroundService,
 
     /// <summary>Logs the server's technical error and returns the exception that explains it in plain words.</summary>
     private InvalidOperationException CreateCommissioningException(MatterException exception)
-        => new(_commissioning.LogFailure(exception), exception);
+        => new(_commissioning.LogFailure(exception, searchedBluetooth: false), exception);
 
     private TimeSpan GetEffectiveRetryInterval()
     {
