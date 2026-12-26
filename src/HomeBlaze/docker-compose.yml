@@ -154,15 +154,15 @@ services:
         chown root:root /data
         chmod 700 /data
         # Exits with a log line for an image whose layout a workaround below does not fit, instead of a bare shell error.
-        mismatch() { echo "The $$1 workaround of the compose file does not fit this border router image: $$2 See '$$3' in the Matter documentation." >&2; exit 1; }
+        mismatch() { echo "The $$1 workaround of the compose file does not fit this border router image: $$2 See 'Troubleshooting' in the Matter documentation." >&2; exit 1; }
         # The web interface has no login and would take port 8080, which homeblaze publishes, so its service only waits.
         otbr_web_run=/etc/s6-overlay/s6-rc.d/otbr-web/run
-        [ -f "$$otbr_web_run" ] || mismatch "web interface" "$$otbr_web_run is missing." "Troubleshooting"
-        printf '#!/bin/sh\nexec sleep infinity\n' > "$$otbr_web_run" || mismatch "web interface" "$$otbr_web_run cannot be replaced." "Troubleshooting"
+        [ -f "$$otbr_web_run" ] || mismatch "web interface" "$$otbr_web_run is missing."
+        printf '#!/bin/sh\nexec sleep infinity\n' > "$$otbr_web_run" || mismatch "web interface" "$$otbr_web_run cannot be replaced."
         # No IPv4 firewall rules: they would accept all forwarded IPv4 traffic of the LAN interface and are only for IPv4
         # access of Thread devices (NAT64), which Matter does not need. The replacement must fail, not succeed: the stop
         # script deletes a rule until checking for it fails.
-        fail() { mismatch "IPv4 firewall" "$$1" "No IPv4 firewall rules"; }
+        fail() { mismatch "IPv4 firewall" "$$1"; }
         iptables_path="$$(command -v iptables)" || fail "it has no iptables command."
         ln -sf /bin/false "$$iptables_path" || fail "its iptables command cannot be replaced."
         ! iptables -w -L -n > /dev/null 2>&1 || fail "iptables still works after its replacement."
