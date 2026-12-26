@@ -68,7 +68,7 @@ internal static class MatterNodeReconciler
         subject.Devices = Keep(subject.Devices, topLevelDevices);
         var previousEndpoints = subject.Endpoints;
         subject.SetEndpointIndex(devices);
-        MatterCapabilityFactory.Apply(subject, devices, node, clusters.Keys, logger);
+        MatterCapabilityReconciler.Reconcile(subject, devices, node, clusters.Keys, logger);
 
         CompleteRemoved(removedClusters, previousEndpoints, devices, logger);
     }

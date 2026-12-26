@@ -10,7 +10,7 @@ namespace Namotion.Devices.Matter.Capabilities;
 /// Sets the battery and the meter of the node and of each device from the clusters of their own endpoint: endpoint 0
 /// for the node. An endpoint that is not a device, such as a skipped aggregator, has no cluster subjects and so none.
 /// </summary>
-internal static class MatterCapabilityFactory
+internal static class MatterCapabilityReconciler
 {
     /// <summary>
     /// Sets the battery and meter of the node and of every device and part; one whose clusters and kind are unchanged is
@@ -22,7 +22,7 @@ internal static class MatterCapabilityFactory
     /// <param name="node">The node's snapshot.</param>
     /// <param name="endpoints">Every endpoint of the node.</param>
     /// <param name="logger">Logs the values that cannot be read.</param>
-    public static void Apply(MatterNode subject, IReadOnlyDictionary<ushort, MatterDevice> devices, NodeData node, IEnumerable<ushort> endpoints, ILogger logger)
+    public static void Reconcile(MatterNode subject, IReadOnlyDictionary<ushort, MatterDevice> devices, NodeData node, IEnumerable<ushort> endpoints, ILogger logger)
     {
         subject.Battery = GetBattery(subject.Battery, subject.Clusters, 0, node, logger);
         subject.Meter = GetMeter(subject.Meter, subject.Clusters, 0, node, endpoints, logger);
