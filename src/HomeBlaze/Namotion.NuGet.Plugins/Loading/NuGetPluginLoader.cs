@@ -118,13 +118,22 @@ public class NuGetPluginLoader : IDisposable
         RemoveFailedPlugins(pluginGraphs, dependencyFailures);
 
         // From validation to the release, the registered shared versions are read, set and taken back for plugins
-        // that fail, so these phases run one call at a time across all loaders and end as some serial order would.
-        // Downloading the selected shared versions and loading the plugin assemblies stay inside, because a version
-        // is only settled once the plugins that need it have loaded.
-        await SharedPackageGate.WaitAsync(cancellationToken);
+        // that fail, so calls with external host packages run these phases one at a time across all loaders and end
+        // as some serial order would. Loading the plugin assemblies stays inside, because a version is only settled
+        // once the plugins that need it have loaded. A call without external host packages reads and sets nothing
+        // shared; its releases only drop this loader's own registrations, which equals releasing before another call.
+        var usesSharedPackages = pluginGraphs.Any(entry => GetExternalHostPackageNames(entry, hostResolver).Any());
+        if (usesSharedPackages)
+        {
+            await SharedPackageGate.WaitAsync(cancellationToken);
+        }
+
         List<NuGetPlugin> loadedPlugins;
         try
         {
+            // Also releases the packages of plugins unloaded since the last call, before they are validated against.
+            ReleaseUnusedHostPackages();
+
             var sharedPackageFailures = ValidateExternalHostPackages(pluginGraphs, hostResolver);
             failures.AddRange(sharedPackageFailures);
             RemoveFailedPlugins(pluginGraphs, sharedPackageFailures);
@@ -135,15 +144,32 @@ public class NuGetPluginLoader : IDisposable
         }
         finally
         {
-            _hostAssemblyRegistry.ReleaseUnusedPackages(LoadedPlugins
-                .SelectMany(plugin => plugin.Dependencies)
-                .Where(dependency => dependency.Classification == NuGetDependencyClassification.Host)
-                .Select(dependency => dependency.PackageName)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase));
-            SharedPackageGate.Release();
+            try
+            {
+                ReleaseUnusedHostPackages();
+            }
+            finally
+            {
+                if (usesSharedPackages)
+                {
+                    SharedPackageGate.Release();
+                }
+            }
         }
 
         return new NuGetPluginLoadResult(loadedPlugins, failures);
+    }
+
+    /// <summary>
+    /// Releases this loader's registrations of the external host packages that none of its loaded plugins requires.
+    /// </summary>
+    private void ReleaseUnusedHostPackages()
+    {
+        _hostAssemblyRegistry.ReleaseUnusedPackages(LoadedPlugins
+            .SelectMany(plugin => plugin.Dependencies)
+            .Where(dependency => dependency.Classification == NuGetDependencyClassification.Host)
+            .Select(dependency => dependency.PackageName)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase));
     }
 
     private static void RemoveFailedPlugins(List<ResolvedPluginGraph> pluginGraphs, IEnumerable<NuGetPluginFailure> failures)
@@ -291,9 +317,7 @@ public class NuGetPluginLoader : IDisposable
         var requirements = new Dictionary<string, List<(string PluginName, VersionRange Range)>>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in pluginGraphs)
         {
-            var externalPackageNames = entry.Requirements.Keys
-                .Where(packageName => IsExternalHostPackage(packageName, entry.Classifications, hostResolver))
-                .ToList();
+            var externalPackageNames = GetExternalHostPackageNames(entry, hostResolver).ToList();
 
             var loadedVersionConflicts = externalPackageNames
                 .SelectMany(packageName => _hostAssemblyRegistry.GetVersion(packageName) is { } loadedVersion
@@ -319,15 +343,15 @@ public class NuGetPluginLoader : IDisposable
             }
         }
 
-        var hostVersionResult = HostPackageVersionResolver.ResolveVersions(requirements);
+        var rangeConflicts = HostPackageVersionResolver.FindConflicts(requirements);
 
-        var conflictingPluginNames = hostVersionResult.Conflicts
+        var conflictingPluginNames = rangeConflicts
             .SelectMany(conflict => conflict.PluginRanges.Select(range => range.PluginName))
             .Distinct(StringComparer.OrdinalIgnoreCase);
 
         foreach (var pluginName in conflictingPluginNames)
         {
-            var pluginConflicts = hostVersionResult.Conflicts
+            var pluginConflicts = rangeConflicts
                 .Where(conflict =>
                     conflict.PluginRanges.Any(range => range.PluginName.Equals(pluginName, StringComparison.OrdinalIgnoreCase)))
                 .ToList<NuGetPluginConflict>();
@@ -369,8 +393,8 @@ public class NuGetPluginLoader : IDisposable
     }
 
     /// <summary>
-    /// Downloads all required packages that are not already cached. Packages classified as host are skipped:
-    /// the host contains them, or <see cref="LoadHostPackagesAsync"/> downloads the version that loads.
+    /// Downloads all resolved packages that are not already cached, also the versions of external host packages the
+    /// plugins resolved, so the version that loads is usually cached before the shared package gate.
     /// </summary>
     private async Task DownloadPackagesAsync(
         List<ResolvedPluginGraph> pluginGraphs,
@@ -384,11 +408,7 @@ public class NuGetPluginLoader : IDisposable
                 foreach (var (packageName, version) in entry.FlatDependencies)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-
-                    if (entry.Classifications[packageName] != NuGetDependencyClassification.Host)
-                    {
-                        await GetAssemblyPathsAsync(packageName, version, cancellationToken);
-                    }
+                    await GetAssemblyPathsAsync(packageName, version, cancellationToken);
                 }
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -477,9 +497,9 @@ public class NuGetPluginLoader : IDisposable
     }
 
     /// <summary>
-    /// Registers each external host package of the remaining plugins for the default assembly load context in one version:
-    /// the one an earlier call loaded, or else the highest version that one of these plugins resolved within the common
-    /// range of all of them. Every plugin that requires the package is set to that version.
+    /// Registers each external host package of the remaining plugins for the default assembly load context in the
+    /// version <see cref="SelectHostPackageVersions"/> selects, and sets every plugin that requires it to that version.
+    /// A download failure fails the plugins that require the package and selects again for the others.
     /// </summary>
     private async Task LoadHostPackagesAsync(
         List<ResolvedPluginGraph> pluginGraphs,
@@ -487,58 +507,107 @@ public class NuGetPluginLoader : IDisposable
         List<NuGetPluginFailure> failures,
         CancellationToken cancellationToken)
     {
-        var packageNames = pluginGraphs
-            .SelectMany(entry => entry.Requirements.Keys
-                .Where(packageName => IsExternalHostPackage(packageName, entry.Classifications, hostResolver)))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        foreach (var packageName in packageNames)
+        while (true)
         {
-            var dependents = pluginGraphs.Where(entry => entry.Requirements.ContainsKey(packageName)).ToList();
-            if (dependents.Count == 0)
+            var selectedVersions = SelectHostPackageVersions(pluginGraphs, hostResolver, failures);
+
+            // Only a version another loader registered from another cache is not cached yet.
+            var assemblyPaths = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
+            string? failedPackageName = null;
+            foreach (var (packageName, version) in selectedVersions)
+            {
+                try
+                {
+                    assemblyPaths[packageName] = await GetAssemblyPathsAsync(packageName, version, cancellationToken);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    _logger.LogError(exception, "Failed to download the host-shared package '{Package}'.", packageName);
+                    FailDependents(pluginGraphs, packageName, failures, $"Download failed: {exception.Message}", exception);
+                    failedPackageName = packageName;
+                    break;
+                }
+            }
+
+            if (failedPackageName is not null)
             {
                 continue;
             }
 
-            var commonRange = VersionRange.CommonSubSet(dependents.SelectMany(entry => entry.Requirements[packageName]));
-            var version = _hostAssemblyRegistry.GetVersion(packageName)
-                ?? dependents.Select(entry => entry.FlatDependencies[packageName]).Where(commonRange.Satisfies).Max();
-
-            if (version is null)
+            foreach (var (packageName, version) in selectedVersions)
             {
-                Fail(dependents, $"No version of the host-shared package '{packageName}' within {commonRange.ToNormalizedString()}, " +
-                    "the range all plugins that require it accept, is available.");
-                continue;
+                _hostAssemblyRegistry.AddPackage(packageName, version, assemblyPaths[packageName]);
+                foreach (var entry in pluginGraphs.Where(entry => entry.Requirements.ContainsKey(packageName)))
+                {
+                    entry.FlatDependencies[packageName] = version;
+                }
             }
 
-            IReadOnlyList<string> assemblyPaths;
-            try
+            return;
+        }
+    }
+
+    /// <summary>
+    /// Selects one version of each external host package of the remaining plugins: the one an earlier call loaded, or
+    /// else the highest version that one of these plugins resolved within the common range of all of them. When a
+    /// package has no such version, the plugins that require it fail and the selection starts over without them, so
+    /// no failed plugin narrows the range of another package.
+    /// </summary>
+    private Dictionary<string, NuGetVersion> SelectHostPackageVersions(
+        List<ResolvedPluginGraph> pluginGraphs,
+        HostDependencyResolver hostResolver,
+        List<NuGetPluginFailure> failures)
+    {
+        while (true)
+        {
+            Dictionary<string, NuGetVersion>? selectedVersions = new(StringComparer.OrdinalIgnoreCase);
+            var packageNames = pluginGraphs
+                .SelectMany(entry => GetExternalHostPackageNames(entry, hostResolver))
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var packageName in packageNames)
             {
-                assemblyPaths = await GetAssemblyPathsAsync(packageName, version, cancellationToken);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                _logger.LogError(exception, "Failed to download the host-shared package '{Package}'.", packageName);
-                Fail(dependents, $"Download failed: {exception.Message}", exception);
-                continue;
+                var dependents = pluginGraphs.Where(entry => entry.Requirements.ContainsKey(packageName)).ToList();
+                var commonRange = VersionRange.CommonSubSet(dependents.SelectMany(entry => entry.Requirements[packageName]));
+                var version = _hostAssemblyRegistry.GetVersion(packageName)
+                    ?? dependents.Select(entry => entry.FlatDependencies[packageName]).Where(commonRange.Satisfies).Max();
+
+                if (version is null)
+                {
+                    FailDependents(pluginGraphs, packageName, failures,
+                        $"No version of the host-shared package '{packageName}' within {commonRange.ToNormalizedString()}, " +
+                        "the range all plugins that require it accept, is available.");
+                    selectedVersions = null;
+                    break;
+                }
+
+                selectedVersions[packageName] = version;
             }
 
-            _hostAssemblyRegistry.AddPackage(packageName, version, assemblyPaths);
-            foreach (var entry in dependents)
+            if (selectedVersions is not null)
             {
-                entry.FlatDependencies[packageName] = version;
+                return selectedVersions;
             }
         }
+    }
 
-        void Fail(List<ResolvedPluginGraph> entries, string reason, Exception? exception = null)
+    private static void FailDependents(
+        List<ResolvedPluginGraph> pluginGraphs,
+        string packageName,
+        List<NuGetPluginFailure> failures,
+        string reason,
+        Exception? exception = null)
+    {
+        foreach (var entry in pluginGraphs.Where(entry => entry.Requirements.ContainsKey(packageName)).ToList())
         {
-            foreach (var entry in entries)
-            {
-                failures.Add(new NuGetPluginFailure(entry.Request.PackageName, reason, Exception: exception));
-                pluginGraphs.Remove(entry);
-            }
+            failures.Add(new NuGetPluginFailure(entry.Request.PackageName, reason, Exception: exception));
+            pluginGraphs.Remove(entry);
         }
+    }
+
+    private static IEnumerable<string> GetExternalHostPackageNames(ResolvedPluginGraph entry, HostDependencyResolver hostResolver)
+    {
+        return entry.Requirements.Keys.Where(packageName => IsExternalHostPackage(packageName, entry.Classifications, hostResolver));
     }
 
     /// <summary>
@@ -711,17 +780,25 @@ public class NuGetPluginLoader : IDisposable
                 var loadedPlugin = new NuGetPlugin(
                     entry.Request.PackageName, pluginVersion, assemblies, loadContext,
                     metadata, nuspec, manifest, dependencyInfos, pluginCachedPath);
-                loadedPlugins.Add(loadedPlugin);
                 lock (_lock)
                 {
+                    // Dispose sets the flag before it clears the list under this lock, so no plugin is added after.
+                    if (_disposed)
+                    {
+                        loadContext = null;
+                        loadedPlugin.Dispose();
+                        throw new ObjectDisposedException(GetType().FullName);
+                    }
+
                     _loadedPlugins.Add(loadedPlugin);
                 }
+                loadedPlugins.Add(loadedPlugin);
                 loadContext = null; // success -- ownership transferred to NuGetPlugin
 
                 _logger.LogInformation("Plugin '{Plugin}' v{Version} loaded with {Count} assemblies.",
                     entry.Request.PackageName, pluginVersion, assemblies.Count);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (exception is not (OperationCanceledException or ObjectDisposedException))
             {
                 loadContext?.Unload();
                 _logger.LogError(exception, "Failed to load plugin '{Plugin}'.", entry.Request.PackageName);
