@@ -7,6 +7,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Services.Secrets;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Hosting;
 using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Services.Serialization;
@@ -21,12 +22,21 @@ namespace HomeBlaze.Services.Serialization;
 ///   type that has one, instead of reading it without effect
 /// - Creates IConfigurable types that have no parameterless constructor through the service provider
 /// - Names every property by its declared name when the naming is <see cref="ConfigurationNaming.CSharpProperty"/>
+/// - Activates the hosted service of every ISubjectHostedServiceFactory subject it deserializes inside
+///   <see cref="BeginActivatingHostedServices"/>, at any depth
 /// </summary>
 public class ConfigurationJsonTypeInfoResolver : DefaultJsonTypeInfoResolver
 {
     private readonly TypeProvider _typeProvider;
     private readonly IServiceProvider _serviceProvider;
     private readonly ConfigurationNaming _naming;
+
+    /// <summary>
+    /// Whether a subject deserialized on this thread has its hosted service activated. Per thread, because a
+    /// conversion that only checks whether a value converts must not leave a running service behind.
+    /// </summary>
+    [ThreadStatic]
+    private static bool _activatesHostedServices;
 
     /// <summary>
     /// Turns secret values into references and back. Null leaves secret values as they are.
@@ -84,6 +94,25 @@ public class ConfigurationJsonTypeInfoResolver : DefaultJsonTypeInfoResolver
             typeof(IConfigurable).IsAssignableFrom(type))
         {
             typeInfo.CreateObject = () => ActivatorUtilities.CreateInstance(_serviceProvider, type);
+        }
+
+        if (typeInfo.Kind == JsonTypeInfoKind.Object &&
+            typeof(ISubjectHostedServiceFactory).IsAssignableFrom(type) &&
+            typeof(IInterceptorSubject).IsAssignableFrom(type))
+        {
+            // OnDeserialized runs once the object's properties are populated, so the service the activation
+            // creates reads configured values. Chained, because the default resolver puts a type's
+            // IJsonOnDeserialized callback here.
+            var onDeserialized = typeInfo.OnDeserialized;
+            var serviceProvider = _serviceProvider;
+            typeInfo.OnDeserialized = subject =>
+            {
+                onDeserialized?.Invoke(subject);
+                if (_activatesHostedServices)
+                {
+                    ((IInterceptorSubject)subject).ActivateHostedService(serviceProvider);
+                }
+            };
         }
 
         if (typeInfo.Kind == JsonTypeInfoKind.Object && typeof(IConfigurable).IsAssignableFrom(type) &&
@@ -158,6 +187,20 @@ public class ConfigurationJsonTypeInfoResolver : DefaultJsonTypeInfoResolver
 
         return typeInfo;
     }
+
+    /// <summary>
+    /// Activates the hosted services of the subjects deserialized on this thread until
+    /// <see cref="EndActivatingHostedServices"/>, which must be called in a finally with the returned value.
+    /// </summary>
+    internal static bool BeginActivatingHostedServices()
+    {
+        var previous = _activatesHostedServices;
+        _activatesHostedServices = true;
+        return previous;
+    }
+
+    /// <summary>Restores what <see cref="BeginActivatingHostedServices"/> returned.</summary>
+    internal static void EndActivatingHostedServices(bool previous) => _activatesHostedServices = previous;
 
     // Only wrapped for a property of a subject, see SecretReferences.EnsureSupported. The getter serves every write, also
     // of the overload of the serializer that excludes properties. The setter only serves subjects nested in a

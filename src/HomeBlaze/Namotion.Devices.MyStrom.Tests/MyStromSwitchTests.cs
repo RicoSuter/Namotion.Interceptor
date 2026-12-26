@@ -1,7 +1,7 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using HomeBlaze.Abstractions;
-using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
@@ -9,10 +9,7 @@ namespace Namotion.Devices.MyStrom.Tests;
 
 public class MyStromSwitchTests
 {
-    private static MyStromSwitch CreateSwitch()
-    {
-        return new MyStromSwitch(NullLogger<MyStromSwitch>.Instance);
-    }
+    private static MyStromSwitch CreateSwitch() => new();
 
     [Fact]
     public void WhenCreated_ThenHasDefaultValues()
@@ -202,24 +199,18 @@ public class MyStromSwitchTests
     {
         // Arrange
         var device = new FakeDevice(uptimes: [100, 101, 5, 6], versions: ["4.0.7", "4.0.14"]);
-        var subject = new MyStromSwitch(() => new HttpClient(device, disposeHandler: false), NullLogger<MyStromSwitch>.Instance)
+        var subject = new MyStromSwitch
         {
             HostAddress = "switch.test",
             PollingInterval = TimeSpan.FromMilliseconds(1)
         };
 
         // Act
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            // Assert
-            await AsyncTestHelpers.WaitUntilAsync(() => subject.FirmwareVersion == "4.0.14");
-            Assert.Equal(2, device.InformationRequestCount);
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        await using var running = await MyStromTestHost.StartAsync(subject, device);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => subject.FirmwareVersion == "4.0.14");
+        Assert.Equal(2, device.InformationRequestCount);
     }
 
     [Fact]
@@ -227,54 +218,53 @@ public class MyStromSwitchTests
     {
         // Arrange
         var device = new FakeDevice(uptimes: [100, 101, 102, 103], versions: ["4.0.7", "4.0.14"]);
-        var subject = new MyStromSwitch(() => new HttpClient(device, disposeHandler: false), NullLogger<MyStromSwitch>.Instance)
+        var subject = new MyStromSwitch
         {
             HostAddress = "switch.test",
             PollingInterval = TimeSpan.FromMilliseconds(1)
         };
 
         // Act
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            await AsyncTestHelpers.WaitUntilAsync(() => device.ReportRequestCount >= 6);
+        await using var running = await MyStromTestHost.StartAsync(subject, device);
+        await AsyncTestHelpers.WaitUntilAsync(() => device.ReportRequestCount >= 6);
 
-            // Assert
-            Assert.Equal(1, device.InformationRequestCount);
-            Assert.Equal("4.0.7", subject.FirmwareVersion);
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        // Assert
+        Assert.Equal(1, device.InformationRequestCount);
+        Assert.Equal("4.0.7", subject.FirmwareVersion);
     }
 
     [Fact]
     public async Task WhenOperating_ThenNeitherThePollTimeoutNorARequestTimeoutApplies()
     {
         // Arrange
-        var device = new FakeDevice(uptimes: [100], versions: ["4.0.7"]);
-        var clients = new List<HttpClient>();
-        var subject = new MyStromSwitch(
-            () =>
-            {
-                var client = new HttpClient(device, disposeHandler: false);
-                clients.Add(client);
-                return client;
-            },
-            NullLogger<MyStromSwitch>.Instance)
+        var device = new FakeDevice(uptimes: [100], versions: ["4.0.7"]) { HangInformationRequestNumber = 1 };
+        var clients = new ConcurrentQueue<HttpClient>();
+        var subject = new MyStromSwitch
         {
             HostAddress = "switch.test",
-            PollRequestTimeout = TimeSpan.Zero
+            RetryInterval = TimeSpan.FromHours(1),
+            PollRequestTimeout = TimeSpan.Zero,
+            CreateHttpClient = () =>
+            {
+                var client = new HttpClient(device, disposeHandler: false);
+                clients.Enqueue(client);
+                return client;
+            }
         };
+
+        // The connect waits on /info until the zero poll timeout cancels it, and the long retry interval keeps the poller waiting.
+        await using var running = await MyStromTestHost.StartAsync(subject);
+        await AsyncTestHelpers.WaitUntilAsync(() => subject.Status == ServiceStatus.Error);
+        var pollerClientCount = clients.Count;
 
         // Act
         await subject.TurnOnAsync(CancellationToken.None);
         await subject.TurnOffAsync(CancellationToken.None);
 
         // Assert
-        Assert.Equal(2, clients.Count);
-        Assert.All(clients, client => Assert.Equal(TimeSpan.FromSeconds(100), client.Timeout));
+        var operationClients = clients.Skip(pollerClientCount).ToArray();
+        Assert.Equal(2, operationClients.Length);
+        Assert.All(operationClients, client => Assert.Equal(TimeSpan.FromSeconds(100), client.Timeout));
         Assert.Equal(true, subject.IsOn);
     }
 
@@ -283,7 +273,7 @@ public class MyStromSwitchTests
     {
         // Arrange
         var device = new FakeDevice(uptimes: [100], versions: ["4.0.7"]) { HangReportRequestNumber = 2 };
-        var subject = new MyStromSwitch(() => new HttpClient(device, disposeHandler: false), NullLogger<MyStromSwitch>.Instance)
+        var subject = new MyStromSwitch
         {
             HostAddress = "switch.test",
             PollingInterval = TimeSpan.FromMilliseconds(1),
@@ -292,18 +282,12 @@ public class MyStromSwitchTests
         };
 
         // Act
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            // Assert
-            await AsyncTestHelpers.WaitUntilAsync(() =>
-                device.InformationRequestCount >= 2 && subject.IsConnected && subject.Status == ServiceStatus.Running);
-            Assert.Null(subject.StatusMessage);
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        await using var running = await MyStromTestHost.StartAsync(subject, device);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            device.InformationRequestCount >= 2 && subject.IsConnected && subject.Status == ServiceStatus.Running);
+        Assert.Null(subject.StatusMessage);
     }
 
     [Fact]
@@ -311,7 +295,7 @@ public class MyStromSwitchTests
     {
         // Arrange
         var device = new FakeDevice(uptimes: [100], versions: ["4.0.7"]) { HangReportRequestNumber = 2, HangInformationRequestNumber = 2 };
-        var subject = new MyStromSwitch(() => new HttpClient(device, disposeHandler: false), NullLogger<MyStromSwitch>.Instance)
+        var subject = new MyStromSwitch
         {
             HostAddress = "switch.test",
             PollingInterval = TimeSpan.FromMilliseconds(1),
@@ -320,18 +304,22 @@ public class MyStromSwitchTests
         };
 
         // Act
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            // Assert
-            await AsyncTestHelpers.WaitUntilAsync(() =>
-                subject.Status == ServiceStatus.Error && subject.StatusMessage == "The device did not answer within 0.5 seconds.");
-            Assert.False(subject.IsConnected);
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        await using var running = await MyStromTestHost.StartAsync(subject, device);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            subject.Status == ServiceStatus.Error && subject.StatusMessage == "The device did not answer within 0.5 seconds.");
+        Assert.False(subject.IsConnected);
+    }
+
+    [Fact]
+    public async Task WhenNotStarted_ThenTurnOnThrows()
+    {
+        // Arrange
+        var subject = CreateSwitch();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => subject.TurnOnAsync(CancellationToken.None));
     }
 
     /// <summary>

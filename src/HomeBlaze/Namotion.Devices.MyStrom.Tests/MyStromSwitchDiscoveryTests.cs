@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions.Discovery;
-using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.MyStrom.Model;
 using Namotion.Interceptor;
 using Xunit;
@@ -21,7 +20,7 @@ public class MyStromSwitchDiscoveryTests
         new(macAddress, hostAddress, "WS2");
 
     private static MyStromSwitch CreateSwitch(string? hostAddress = null, string? macAddress = null) =>
-        new(NullLogger<MyStromSwitch>.Instance)
+        new()
         {
             HostAddress = hostAddress,
             Information = macAddress is null ? null : new MyStromSwitchInformation { Mac = macAddress }

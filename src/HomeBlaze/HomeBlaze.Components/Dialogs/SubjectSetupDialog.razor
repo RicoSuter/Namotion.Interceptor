@@ -394,8 +394,9 @@
                 finally
                 {
                     // A BeforeSave that fails halfway may have attached the subject already, and discarding
-                    // it then would take it out of the graph again.
+                    // it then would take it out of the graph again. Kept there, it runs.
                     _isCreatedSubjectHandedOver = createdSubject.GetParents().Length > 0;
+                    ActivateIfHandedOver(createdSubject);
                 }
 
                 await editPanel.PersistAsync(CancellationToken.None);
@@ -427,19 +428,21 @@
                     {
                         // As for BeforeSave: a callback that fails halfway may have attached the subject already.
                         _isCreatedSubjectHandedOver = createdSubject.GetParents().Length > 0;
+                        ActivateIfHandedOver(createdSubject);
                         throw;
                     }
                 }
 
                 // The caller attaches and stores the subject, which it gets from the result or through OnCreatedAsync.
                 _isCreatedSubjectHandedOver = true;
+                ActivateIfHandedOver(createdSubject);
+            }
 
-                // A closed dialog has nothing to return to. ShowAsync requires a name field with OnCreatedAsync.
-                if (Options.OnCreatedAsync is not null && discoveredSubject is not null && !_isDisposed)
-                {
-                    ReturnToDiscoverPage(createdSubject, discoveredSubject, name!);
-                    return;
-                }
+            // A closed dialog has nothing to return to. ShowAsync requires a name field with OnCreatedAsync.
+            if (Options.OnCreatedAsync is not null && discoveredSubject is not null && !_isDisposed)
+            {
+                ReturnToDiscoverPage(createdSubject, discoveredSubject, name!);
+                return;
             }
 
             MudDialog?.Close(DialogResult.Ok(new CreateSubjectResult(createdSubject, name)));
@@ -456,6 +459,18 @@
             {
                 DiscardCreatedSubject();
             }
+        }
+    }
+
+    /// <summary>
+    /// Activates the hosted service of a subject the caller keeps, once the edits are applied. A subject that is
+    /// discarded, because the create was canceled or nothing took it, never runs.
+    /// </summary>
+    private void ActivateIfHandedOver(IInterceptorSubject createdSubject)
+    {
+        if (Options.ActivateHostedService && _isCreatedSubjectHandedOver)
+        {
+            SubjectFactory.ActivateHostedService(createdSubject);
         }
     }
 

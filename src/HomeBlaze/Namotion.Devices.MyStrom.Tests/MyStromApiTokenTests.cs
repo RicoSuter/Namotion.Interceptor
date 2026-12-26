@@ -9,10 +9,7 @@ using HomeBlaze.Services.Secrets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Namotion.Interceptor;
-using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
-using Namotion.Interceptor.Tracking;
 using Xunit;
 
 namespace Namotion.Devices.MyStrom.Tests;
@@ -61,23 +58,16 @@ public class MyStromApiTokenTests
         var subject = CreateSwitch(device, Token);
         subject.PollingInterval = TimeSpan.FromHours(1);
 
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            await AsyncTestHelpers.WaitUntilAsync(() => subject.LastUpdated is not null);
+        await using var running = await MyStromTestHost.StartAsync(subject);
+        await AsyncTestHelpers.WaitUntilAsync(() => subject.LastUpdated is not null);
 
-            // Act
-            subject.ApiToken = "test-token-2";
-            await subject.ApplyConfigurationAsync(CancellationToken.None);
+        // Act
+        subject.ApiToken = "test-token-2";
+        await subject.ApplyConfigurationAsync(CancellationToken.None);
 
-            // Assert
-            await AsyncTestHelpers.WaitUntilAsync(() =>
-                device.Requests.Any(request => request is { PathAndQuery: "/api/v1/temperature", Token: "test-token-2" }));
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            device.Requests.Any(request => request is { PathAndQuery: "/api/v1/temperature", Token: "test-token-2" }));
     }
 
     [Fact]
@@ -88,23 +78,16 @@ public class MyStromApiTokenTests
         var subject = CreateSwitch(device, "wrong-token");
         subject.RetryInterval = TimeSpan.FromHours(1);
 
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            await AsyncTestHelpers.WaitUntilAsync(() => subject.Status == ServiceStatus.Error);
+        await using var running = await MyStromTestHost.StartAsync(subject);
+        await AsyncTestHelpers.WaitUntilAsync(() => subject.Status == ServiceStatus.Error);
 
-            // Act
-            subject.ApiToken = Token;
-            await subject.ApplyConfigurationAsync(CancellationToken.None);
+        // Act
+        subject.ApiToken = Token;
+        await subject.ApplyConfigurationAsync(CancellationToken.None);
 
-            // Assert
-            await AsyncTestHelpers.WaitUntilAsync(() => subject is { Status: ServiceStatus.Running, IsConnected: true, LastUpdated: not null });
-            Assert.Null(subject.StatusMessage);
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => subject is { Status: ServiceStatus.Running, IsConnected: true, LastUpdated: not null });
+        Assert.Null(subject.StatusMessage);
     }
 
     [Theory]
@@ -117,25 +100,19 @@ public class MyStromApiTokenTests
     {
         // Arrange
         var device = new FakeDevice { RequiredToken = Token, Rejection = rejection };
-        var logger = new RecordingLogger<MyStromSwitch>();
-        var subject = CreateSwitch(device, apiToken, logger);
+        var logger = new RecordingLogger<MyStromPoller>();
+        var subject = CreateSwitch(device, apiToken);
         subject.RetryInterval = TimeSpan.FromHours(1);
 
         // Act
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            // Assert
-            await AsyncTestHelpers.WaitUntilAsync(() => subject.StatusMessage == expectedMessage, () => subject.StatusMessage);
-            Assert.Equal(ServiceStatus.Error, subject.Status);
-            Assert.False(subject.IsConnected);
-            var entry = Assert.Single(logger.Entries);
-            Assert.DoesNotContain("wrong-token", $"{entry.Message}{entry.Exception}");
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        await using var running = await MyStromTestHost.StartAsync(subject, logger: logger);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => subject.StatusMessage == expectedMessage, () => subject.StatusMessage);
+        Assert.Equal(ServiceStatus.Error, subject.Status);
+        Assert.False(subject.IsConnected);
+        var entry = Assert.Single(logger.Entries);
+        Assert.DoesNotContain("wrong-token", $"{entry.Message}{entry.Exception}");
     }
 
     [Theory]
@@ -149,23 +126,17 @@ public class MyStromApiTokenTests
         subject.RetryInterval = TimeSpan.FromHours(1);
 
         // Act
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            // Assert
-            await AsyncTestHelpers.WaitUntilAsync(
-                () => subject.StatusMessage == "An API token is set, but the switch does not require one. Set it on the switch, or remove it here.",
-                () => subject.StatusMessage);
-            Assert.Equal(ServiceStatus.Error, subject.Status);
-            Assert.False(subject.IsConnected);
-            Assert.Null(subject.IsOn);
-            Assert.Equal(0, device.CountRequests("/api/v1/temperature"));
-            Assert.DoesNotContain(device.Requests, request => request is { PathAndQuery: "/report", Token: not null });
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        await using var running = await MyStromTestHost.StartAsync(subject);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => subject.StatusMessage == "An API token is set, but the switch does not require one. Set it on the switch, or remove it here.",
+            () => subject.StatusMessage);
+        Assert.Equal(ServiceStatus.Error, subject.Status);
+        Assert.False(subject.IsConnected);
+        Assert.Null(subject.IsOn);
+        Assert.Equal(0, device.CountRequests("/api/v1/temperature"));
+        Assert.DoesNotContain(device.Requests, request => request is { PathAndQuery: "/report", Token: not null });
     }
 
     [Fact]
@@ -175,24 +146,17 @@ public class MyStromApiTokenTests
         var device = new FakeDevice();
         var subject = CreateSwitch(device, Token);
         subject.RetryInterval = TimeSpan.FromHours(1);
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            await AsyncTestHelpers.WaitUntilAsync(() => subject.StatusMessage?.StartsWith("An API token is set") == true);
+        await using var running = await MyStromTestHost.StartAsync(subject);
+        await AsyncTestHelpers.WaitUntilAsync(() => subject.StatusMessage?.StartsWith("An API token is set") == true);
 
-            // Act
-            await subject.TurnOnAsync(CancellationToken.None);
+        // Act
+        await subject.TurnOnAsync(CancellationToken.None);
 
-            // Assert - the information identifies the switch, and the error state stays.
-            Assert.Equal("4.0.14", subject.FirmwareVersion);
-            Assert.False(subject.IsConnected);
-            Assert.False(subject.TurnOff_IsEnabled);
-            Assert.Equal(ServiceStatus.Error, subject.Status);
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        // Assert - the information identifies the switch, and the error state stays.
+        Assert.Equal("4.0.14", subject.FirmwareVersion);
+        Assert.False(subject.IsConnected);
+        Assert.False(subject.TurnOff_IsEnabled);
+        Assert.Equal(ServiceStatus.Error, subject.Status);
     }
 
     [Fact]
@@ -204,19 +168,13 @@ public class MyStromApiTokenTests
         subject.RetryInterval = TimeSpan.FromHours(1);
 
         // Act
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            // Assert
-            await AsyncTestHelpers.WaitUntilAsync(() => subject.StatusMessage == "The connection was closed.", () => subject.StatusMessage);
-            Assert.Equal(ServiceStatus.Error, subject.Status);
-            Assert.False(subject.IsConnected);
-            Assert.Equal(0, device.CountRequests("/api/v1/temperature"));
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        await using var running = await MyStromTestHost.StartAsync(subject);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => subject.StatusMessage == "The connection was closed.", () => subject.StatusMessage);
+        Assert.Equal(ServiceStatus.Error, subject.Status);
+        Assert.False(subject.IsConnected);
+        Assert.Equal(0, device.CountRequests("/api/v1/temperature"));
     }
 
     [Fact]
@@ -224,27 +182,22 @@ public class MyStromApiTokenTests
     {
         // Arrange
         var device = new FakeDevice { HangsWithoutToken = true };
-        var subject = new MyStromSwitch(() => new HttpClient(device, disposeHandler: false), NullLogger<MyStromSwitch>.Instance)
+        var subject = new MyStromSwitch
         {
             HostAddress = "switch.test",
             ApiToken = Token,
             RetryInterval = TimeSpan.FromHours(1),
-            PollRequestTimeout = TimeSpan.FromMilliseconds(500)
+            PollRequestTimeout = TimeSpan.FromMilliseconds(500),
+            CreateHttpClient = () => new HttpClient(device, disposeHandler: false)
         };
 
         // Act
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            // Assert
-            await AsyncTestHelpers.WaitUntilAsync(
-                () => subject.StatusMessage == "The device did not answer within 0.5 seconds.", () => subject.StatusMessage);
-            Assert.False(subject.IsConnected);
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        await using var running = await MyStromTestHost.StartAsync(subject);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => subject.StatusMessage == "The device did not answer within 0.5 seconds.", () => subject.StatusMessage);
+        Assert.False(subject.IsConnected);
     }
 
     [Fact]
@@ -254,23 +207,16 @@ public class MyStromApiTokenTests
         var device = new FakeDevice();
         var subject = CreateSwitch(device, Token);
         subject.RetryInterval = TimeSpan.FromHours(1);
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            await AsyncTestHelpers.WaitUntilAsync(() => subject.Status == ServiceStatus.Error && subject.StatusMessage != "Connecting...");
+        await using var running = await MyStromTestHost.StartAsync(subject);
+        await AsyncTestHelpers.WaitUntilAsync(() => subject.Status == ServiceStatus.Error && subject.StatusMessage != "Connecting...");
 
-            // Act
-            device.RequiresToken = true;
-            await subject.ApplyConfigurationAsync(CancellationToken.None);
+        // Act
+        device.RequiresToken = true;
+        await subject.ApplyConfigurationAsync(CancellationToken.None);
 
-            // Assert
-            await AsyncTestHelpers.WaitUntilAsync(() => subject is { Status: ServiceStatus.Running, IsConnected: true, LastUpdated: not null });
-            Assert.Null(subject.StatusMessage);
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => subject is { Status: ServiceStatus.Running, IsConnected: true, LastUpdated: not null });
+        Assert.Null(subject.StatusMessage);
     }
 
     [Theory]
@@ -287,17 +233,11 @@ public class MyStromApiTokenTests
         subject.PollingInterval = TimeSpan.FromHours(1);
 
         // Act
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            // Assert
-            await AsyncTestHelpers.WaitUntilAsync(() => subject is { Status: ServiceStatus.Running, IsConnected: true, LastUpdated: not null });
-            Assert.Null(subject.StatusMessage);
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        await using var running = await MyStromTestHost.StartAsync(subject);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => subject is { Status: ServiceStatus.Running, IsConnected: true, LastUpdated: not null });
+        Assert.Null(subject.StatusMessage);
     }
 
     [Fact]
@@ -309,19 +249,12 @@ public class MyStromApiTokenTests
         subject.PollingInterval = TimeSpan.FromHours(1);
 
         // Act
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            await AsyncTestHelpers.WaitUntilAsync(() => subject.LastUpdated is not null);
+        await using var running = await MyStromTestHost.StartAsync(subject);
+        await AsyncTestHelpers.WaitUntilAsync(() => subject.LastUpdated is not null);
 
-            // Assert
-            Assert.Equal(1, device.CountRequests("/report"));
-            Assert.Equal(ServiceStatus.Running, subject.Status);
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        // Assert
+        Assert.Equal(1, device.CountRequests("/report"));
+        Assert.Equal(ServiceStatus.Running, subject.Status);
     }
 
     [Theory]
@@ -340,22 +273,15 @@ public class MyStromApiTokenTests
         subject.RetryInterval = TimeSpan.FromHours(1);
 
         // Act
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            await AsyncTestHelpers.WaitUntilAsync(() => subject.Status == ServiceStatus.Error);
+        await using var running = await MyStromTestHost.StartAsync(subject);
+        await AsyncTestHelpers.WaitUntilAsync(() => subject.Status == ServiceStatus.Error);
 
-            // Assert
-            await Assert.ThrowsAsync<TimeoutException>(() => AsyncTestHelpers.WaitUntilAsync(
-                () => device.CountRequests("/info") > 1, timeout: TimeSpan.FromMilliseconds(200)));
-            Assert.Equal(ServiceStatus.Error, subject.Status);
-            Assert.False(subject.IsConnected);
-            Assert.Null(subject.IsOn);
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        // Assert
+        await Assert.ThrowsAsync<TimeoutException>(() => AsyncTestHelpers.WaitUntilAsync(
+            () => device.CountRequests("/info") > 1, timeout: TimeSpan.FromMilliseconds(200)));
+        Assert.Equal(ServiceStatus.Error, subject.Status);
+        Assert.False(subject.IsConnected);
+        Assert.Null(subject.IsOn);
     }
 
     [Theory]
@@ -370,18 +296,12 @@ public class MyStromApiTokenTests
         subject.RetryInterval = TimeSpan.FromHours(1);
 
         // Act
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            // Assert
-            await AsyncTestHelpers.WaitUntilAsync(
-                () => subject.StatusMessage == "The switch sent an unexpected answer. Check the IP address and the API token.",
-                () => subject.StatusMessage);
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        await using var running = await MyStromTestHost.StartAsync(subject);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => subject.StatusMessage == "The switch sent an unexpected answer. Check the IP address and the API token.",
+            () => subject.StatusMessage);
     }
 
     [Theory]
@@ -393,6 +313,8 @@ public class MyStromApiTokenTests
         // Arrange
         var device = new FakeDevice { GetPollFailure = _ => failure };
         var subject = CreateSwitch(device, Token);
+        subject.RetryInterval = TimeSpan.FromHours(1);
+        await using var running = await StartUntilRetryingAsync(subject);
 
         // Act & Assert
         await Assert.ThrowsAsync<JsonException>(() => subject.TurnOffAsync(CancellationToken.None));
@@ -410,18 +332,12 @@ public class MyStromApiTokenTests
         subject.RetryInterval = TimeSpan.FromHours(1);
 
         // Act
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            // Assert
-            await AsyncTestHelpers.WaitUntilAsync(() =>
-                device.CountRequests("/report") >= 3 && subject is { Status: ServiceStatus.Running, IsConnected: true });
-            Assert.Equal(2, device.CountRequests("/info"));
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+        await using var running = await MyStromTestHost.StartAsync(subject);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            device.CountRequests("/report") >= 3 && subject is { Status: ServiceStatus.Running, IsConnected: true });
+        Assert.Equal(2, device.CountRequests("/info"));
     }
 
     [Theory]
@@ -434,7 +350,15 @@ public class MyStromApiTokenTests
         // Arrange
         var device = new FakeDevice { RequiredToken = Token, Rejection = rejection };
         var subject = CreateSwitch(device, "wrong-token");
+        subject.RetryInterval = TimeSpan.FromHours(1);
+
+        // The poller clears the temperature last before it waits to retry, so once it reads null the poller writes
+        // nothing more, and the relay state set below is the one the operation has to leave alone.
+        subject.Temperature = 20;
+        await using var running = await StartUntilRetryingAsync(subject);
+        await AsyncTestHelpers.WaitUntilAsync(() => subject.Temperature is null);
         subject.IsOn = !isTurnOn;
+        var pollerRequestCount = device.Requests.Length;
 
         // Act
         var exception = await Assert.ThrowsAsync<HttpRequestException>(() => isTurnOn
@@ -444,7 +368,7 @@ public class MyStromApiTokenTests
         // Assert
         Assert.Equal(rejection, exception.StatusCode);
         Assert.DoesNotContain("wrong-token", exception.ToString());
-        Assert.Equal(isTurnOn ? "/relay?state=1" : "/relay?state=0", Assert.Single(device.Requests).PathAndQuery);
+        Assert.Equal(isTurnOn ? "/relay?state=1" : "/relay?state=0", Assert.Single(device.Requests[pollerRequestCount..]).PathAndQuery);
         Assert.Equal(!isTurnOn, subject.IsOn);
     }
 
@@ -470,11 +394,13 @@ public class MyStromApiTokenTests
     {
         // Arrange - the client of the switch, as the handler checks some of the characters.
         await using var server = new LoopbackServer("HTTP/1.1 200 OK");
-        var subject = new MyStromSwitch(NullLogger<MyStromSwitch>.Instance)
+        var subject = new MyStromSwitch
         {
             HostAddress = server.HostAddress,
-            ApiToken = apiToken
+            ApiToken = apiToken,
+            RetryInterval = TimeSpan.FromHours(1)
         };
+        await using var running = await StartUntilRetryingAsync(subject);
 
         // Act
         var exception = await Assert.ThrowsAnyAsync<Exception>(() => subject.TurnOnAsync(CancellationToken.None));
@@ -490,18 +416,21 @@ public class MyStromApiTokenTests
         // Arrange - the client of the switch, which redirects to another host and port.
         await using var target = new LoopbackServer("HTTP/1.1 200 OK");
         await using var server = new LoopbackServer($"HTTP/1.1 302 Found\r\nLocation: http://{target.HostAddress}/relay?state=1");
-        var subject = new MyStromSwitch(NullLogger<MyStromSwitch>.Instance)
+        var subject = new MyStromSwitch
         {
             HostAddress = server.HostAddress,
-            ApiToken = Token
+            ApiToken = Token,
+            RetryInterval = TimeSpan.FromHours(1)
         };
+        await using var running = await StartUntilRetryingAsync(subject);
+        var pollerRequestCount = server.Requests.Length;
 
         // Act
         var exception = await Assert.ThrowsAsync<HttpRequestException>(() => subject.TurnOnAsync(CancellationToken.None));
 
         // Assert
         Assert.Equal(HttpStatusCode.Found, exception.StatusCode);
-        Assert.Contains($"Token: {Token}\r\n", Assert.Single(server.Requests));
+        Assert.Contains($"Token: {Token}\r\n", Assert.Single(server.Requests[pollerRequestCount..]));
         Assert.Empty(target.Requests);
     }
 
@@ -529,7 +458,8 @@ public class MyStromApiTokenTests
             var store = new SecretStore(Path.Combine(directory.FullName, "Secrets.json"));
             var services = new ServiceCollection();
             services.AddSingleton(store);
-            services.AddSingleton(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
+            // The context of the application, whose registry holds the configuration attributes the serializer reads.
+            services.AddSingleton(SubjectContextFactory.Create(services));
             services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
             using var serviceProvider = services.BuildServiceProvider();
             var serializer = new ConfigurableSubjectSerializer(typeProvider, serviceProvider);
@@ -555,27 +485,32 @@ public class MyStromApiTokenTests
         }
     }
 
-    private static MyStromSwitch CreateSwitch(FakeDevice device, string? apiToken, ILogger<MyStromSwitch>? logger = null) =>
-        new(() => new HttpClient(device, disposeHandler: false), logger ?? NullLogger<MyStromSwitch>.Instance)
+    private static MyStromSwitch CreateSwitch(FakeDevice device, string? apiToken) =>
+        new()
         {
             HostAddress = "switch.test",
-            ApiToken = apiToken
+            ApiToken = apiToken,
+            CreateHttpClient = () => new HttpClient(device, disposeHandler: false)
         };
 
     private static async Task SendEveryRequestAsync(MyStromSwitch subject, FakeDevice device)
     {
+        await using var running = await MyStromTestHost.StartAsync(subject);
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            device.Requests.Any(request => request.PathAndQuery == "/api/v1/temperature"));
         await subject.TurnOnAsync(CancellationToken.None);
         await subject.TurnOffAsync(CancellationToken.None);
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            await AsyncTestHelpers.WaitUntilAsync(() =>
-                device.Requests.Any(request => request.PathAndQuery == "/api/v1/temperature"));
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
+    }
+
+    /// <summary>
+    /// Starts the switch and waits until its connect failed, so that the poller, waiting for its retry interval,
+    /// sends no request while the test operates the switch.
+    /// </summary>
+    private static async Task<MyStromTestHost> StartUntilRetryingAsync(MyStromSwitch subject)
+    {
+        var running = await MyStromTestHost.StartAsync(subject);
+        await AsyncTestHelpers.WaitUntilAsync(() => subject.Status == ServiceStatus.Error);
+        return running;
     }
 
     public enum PollFailure
