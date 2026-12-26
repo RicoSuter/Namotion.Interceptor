@@ -78,6 +78,13 @@ public static class InterceptorHostingExtensions
         {
             await start.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
+        else if (handler.IsShuttingDown)
+        {
+            // Refused, so removed again rather than left for a later host, as a faulted start is.
+            RemoveAttachment(subject, attachment);
+            attachment.Slot.MarkDetached();
+            await handler.CompleteRefusedCallAsync(cancellationToken).ConfigureAwait(false);
+        }
 
         // The start's own outcome rather than Fault, for the reason on StartFault.
         if (attachment.Slot.StartFault is { } fault)
@@ -230,7 +237,7 @@ public static class InterceptorHostingExtensions
     /// factory is removed, so a later context attach starts nothing.
     /// </summary>
     public static bool DetachHostedService(this IInterceptorSubject subject, IHostedServiceAttachment attachment)
-        => Detach(subject, attachment, openGate: false, CancellationToken.None, out _);
+        => Detach(subject, attachment, openGate: false, CancellationToken.None, out _, out _);
 
     /// <summary>
     /// Detaches a hosted service attachment and waits for the instance to stop and be disposed. The
@@ -240,9 +247,14 @@ public static class InterceptorHostingExtensions
     public static async Task<bool> DetachHostedServiceAsync(
         this IInterceptorSubject subject, IHostedServiceAttachment attachment, CancellationToken cancellationToken)
     {
-        if (!Detach(subject, attachment, openGate: true, cancellationToken, out var stop))
+        if (!Detach(subject, attachment, openGate: true, cancellationToken, out var stop, out var refusingHandler))
         {
             return false;
+        }
+
+        if (refusingHandler is not null)
+        {
+            await refusingHandler.CompleteRefusedCallAsync(cancellationToken).ConfigureAwait(false);
         }
 
         if (stop is not null)
@@ -304,15 +316,17 @@ public static class InterceptorHostingExtensions
     }
 
     /// <summary>
-    /// Removes the attachment and enqueues the stop for its slot. <paramref name="stop"/> is null when
-    /// no handler is reachable.
+    /// Removes the attachment and enqueues the stop for its slot. <paramref name="stop"/> is null when the slot has no
+    /// owner and no handler is reachable, and when the handler that owns it is shutting down, which then stops it in its
+    /// shutdown and is returned as <paramref name="refusingHandler"/>.
     /// </summary>
     private static bool Detach(
         IInterceptorSubject subject,
         IHostedServiceAttachment attachment,
         bool openGate,
         CancellationToken cancellationToken,
-        out Task? stop)
+        out Task? stop,
+        out HostedServiceHandler? refusingHandler)
     {
         // Resolved before the removal, for the reason on Attach. Here the throw would leave the instance
         // running with no stop enqueued and nothing left to reach it through.
@@ -321,12 +335,20 @@ public static class InterceptorHostingExtensions
         if (!RemoveAttachment(subject, attachment))
         {
             stop = null;
+            refusingHandler = null;
             return false;
         }
 
         var slot = attachment.GetSlot();
         stop = MarkDetachedAndEnqueueStop(subject, slot, handler, out var stoppingHandler, cancellationToken);
+        if (stoppingHandler is { IsShuttingDown: true })
+        {
+            // Left tracked, so the shutdown, whose snapshot came after the gate drained, stops it in its phases.
+            refusingHandler = stoppingHandler;
+            return true;
+        }
 
+        refusingHandler = null;
         if (openGate)
         {
             stoppingHandler?.OpenGate();
@@ -341,7 +363,7 @@ public static class InterceptorHostingExtensions
     /// <summary>
     /// Marks the slot of an attachment already removed from the subject detached and enqueues its
     /// stop on <paramref name="stoppingHandler"/>, the slot's owner or else <paramref name="handler"/>.
-    /// Returns the stop, or null without either.
+    /// Returns the stop, or null without either and while that handler shuts down, which stops the slot in its phases.
     /// </summary>
     private static Task? MarkDetachedAndEnqueueStop(
         IInterceptorSubject subject,
@@ -359,7 +381,11 @@ public static class InterceptorHostingExtensions
         // lookup had this attachment started by that graph's handler, and only it can stop it. Read after
         // the mark, which refuses every later take, so no owner the read misses can still appear.
         stoppingHandler = slot.Owner ?? handler;
-        return stoppingHandler?.EnqueueAttachmentStop(subject, slot, cancellationToken);
+
+        // A stop enqueued during the shutdown would run ahead of the StoppingAsync of other services.
+        return stoppingHandler is { IsShuttingDown: false }
+            ? stoppingHandler.EnqueueAttachmentStop(subject, slot, cancellationToken)
+            : null;
     }
 
     /// <summary>

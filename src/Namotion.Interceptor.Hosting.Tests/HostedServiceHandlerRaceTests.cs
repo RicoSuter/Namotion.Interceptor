@@ -149,11 +149,11 @@ public class HostedServiceHandlerRaceTests
     }
 
     [Fact]
-    public async Task WhenAnExplicitDetachRacesTheHostDrain_ThenTheInstanceIsDisposedOnce()
+    public async Task WhenAnExplicitDetachRacesTheHostDrain_ThenTheDetachIsRefusedAndTheInstanceIsDisposedOnce()
     {
-        // Arrange - two stops reach the same instance, so stop and dispose have to be idempotent per
-        // slot. The seam holds the drain's stop inside its body, so the explicit detach's stop is
-        // provably queued behind it rather than merely near it.
+        // Arrange - the seam holds the shutdown's first transition for the slot, its stopping phase, so the explicit
+        // detach provably lands while the shutdown runs. The shutdown refuses it and stops and disposes the instance
+        // itself, once.
         var (host, context) = await HostingTestHost.StartAsync();
 
         var parent = new Parent(context);
@@ -177,7 +177,8 @@ public class HostedServiceHandlerRaceTests
 
         // Assert
         await stopping;
-        Assert.True(await detached);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => detached);
+        Assert.True(instance.IsStopped);
         Assert.True(instance.IsDisposed);
         Assert.Equal(1, instance.DisposeCount);
     }
@@ -602,7 +603,7 @@ public class HostedServiceHandlerRaceTests
         try
         {
             await AsyncTestHelpers.WaitUntilAsync(
-                () => remainingInstance.IsDisposed,
+                () => remainingInstance.IsStopped,
                 message: "The drain never ran the stops it snapshotted itself.");
         }
         finally
@@ -1136,9 +1137,11 @@ public class HostedServiceHandlerRaceTests
         await attachment.DrainAsync();
         Assert.True(created.ToArray() is [{ IsStarted: true }]);
 
-        // Holds the detach's stop body, so a drain that missed it returns while it has provably not run.
-        using var stop = attachment.GetSlot().HoldAtTransition();
+        // Holds the detach's stop body, so a drain that missed it returns while it has provably not run. Armed from
+        // inside the seam, which follows the stopping phase, so it holds the detach's stop rather than that phase.
         using var snapshot = handler.HoldAtDrainEnqueue();
+        TestHook? stop = null;
+        snapshot.OnReached = () => stop = attachment.GetSlot().HoldAtTransition();
 
         var stopping = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => host.StopAsync());
         await snapshot.WaitUntilReachedAsync();
@@ -1150,8 +1153,9 @@ public class HostedServiceHandlerRaceTests
         // Assert
         var returnedEarly = await Task.WhenAny(stopping, Task.Delay(DrainMustNotReturnWithin)) == stopping;
 
-        stop.Release();
+        stop!.Release();
         await stopping.WaitAsync(TestTimeouts.Default);
+        stop.Dispose();
 
         Assert.False(
             returnedEarly,

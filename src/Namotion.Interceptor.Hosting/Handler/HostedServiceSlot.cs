@@ -54,6 +54,10 @@ internal sealed class HostedServiceSlot
     private Exception? _startFault;
     private HostedServiceHandler? _owner;
     private IHostedService? _lastFactoryInstance;
+
+    // Written and read by transition bodies only, which the queue serializes.
+    private IHostedService? _stoppedInstance;
+    private IHostedService? _stoppingCalledFor;
     private bool _detached;
 
     /// <summary>
@@ -198,6 +202,34 @@ internal sealed class HostedServiceSlot
         {
             _detached = true;
         }
+    }
+
+    /// <summary>
+    /// Keeps an instance that shutdown stopped until its stopped phase calls <c>StoppedAsync</c> and disposes it.
+    /// Only transition bodies call it, so the queue serializes it with <see cref="TakeStoppedInstance"/>.
+    /// </summary>
+    public void KeepStoppedInstance(IHostedService instance) => _stoppedInstance = instance;
+
+    /// <summary>
+    /// Records that the shutdown's stopping phase called <c>StoppingAsync</c> of <paramref name="instance"/>, so a stop
+    /// that follows does not call it again. Only transition bodies call it.
+    /// </summary>
+    public void MarkStoppingCalled(IHostedService instance) => _stoppingCalledFor = instance;
+
+    /// <summary>Whether <see cref="MarkStoppingCalled"/> recorded <paramref name="instance"/>, forgetting it either way.</summary>
+    public bool TakeStoppingCalled(IHostedService instance)
+    {
+        var stoppingCalled = ReferenceEquals(_stoppingCalledFor, instance);
+        _stoppingCalledFor = null;
+        return stoppingCalled;
+    }
+
+    /// <summary>Takes the instance <see cref="KeepStoppedInstance"/> kept, or null.</summary>
+    public IHostedService? TakeStoppedInstance()
+    {
+        var instance = _stoppedInstance;
+        _stoppedInstance = null;
+        return instance;
     }
 
     /// <summary>
