@@ -40,6 +40,31 @@ public class SubjectNameOptionsTests
     }
 
     [Theory]
+    [InlineData('"')]
+    [InlineData('<')]
+    [InlineData('>')]
+    [InlineData('|')]
+    [InlineData(':')]
+    [InlineData('*')]
+    [InlineData('?')]
+    [InlineData('\\')]
+    [InlineData('/')]
+    [InlineData('\0')]
+    [InlineData('\u0001')]
+    [InlineData('\u001F')]
+    public void WhenNameContainsACharacterThatWindowsDoesNotAllow_ThenItIsRejectedOnEveryPlatform(char character)
+    {
+        // Arrange
+        var options = CreateOptions();
+
+        // Act
+        var error = options.Validate($"invalid{character}name");
+
+        // Assert
+        Assert.Equal("File name contains invalid characters", error);
+    }
+
+    [Theory]
     [InlineData("history")]
     [InlineData("HISTORY")]
     [InlineData(" History ")]
@@ -204,6 +229,19 @@ public class SubjectNameOptionsTests
 
         // Act
         var name = options.SuggestName("Living/room", typeof(SubjectNameOptionsTests));
+
+        // Assert
+        Assert.Equal(nameof(SubjectNameOptionsTests), name);
+    }
+
+    [Fact]
+    public void WhenThePreferredNameIsAMacAddress_ThenTheTypeNameIsSuggested()
+    {
+        // Arrange
+        var options = new SubjectNameOptions("File name", ".json", []);
+
+        // Act
+        var name = options.SuggestName("7C:C6:B6:12:34:56", typeof(SubjectNameOptionsTests));
 
         // Assert
         Assert.Equal(nameof(SubjectNameOptionsTests), name);
