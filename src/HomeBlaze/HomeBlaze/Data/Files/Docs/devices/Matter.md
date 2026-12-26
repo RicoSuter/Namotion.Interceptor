@@ -73,7 +73,7 @@ Thread devices need a border router between their network and yours. The border 
 The compose file is set up for the Home Assistant Connect ZBT-2, at 460800 baud. The stick needs Thread firmware (OpenThread RCP) and can come with Zigbee firmware instead; it cannot run both. HomeBlaze does not flash sticks. Flash it once, with nothing else using it (`docker compose --profile thread stop thread`) and without unplugging it. An interrupted flash can leave it unusable until it is recovered.
 
 - In a Chromium-based browser such as Chrome or Edge, open the [ZBT-2 page of the Open Home Foundation toolbox](https://toolbox.openhomefoundation.org/home-assistant-connect-zbt-2/), choose **Install firmware** and then the Thread firmware.
-- Or on the command line, with Python 3.11 or newer and its `venv` module, which Debian, Ubuntu and Raspberry Pi OS install with the package `python3-venv`. The firmware below is the version the border router image was tried with. Check the device path first: other sticks, such as a Z-Wave stick, look alike under `/dev/ttyACM*`, so always use the path under `/dev/serial/by-id`.
+- Or on the command line, with Python 3.11 or newer (Ubuntu 22.04 has 3.10, so use the browser flasher there) and its `venv` module, which Debian, Ubuntu and Raspberry Pi OS install with the package `python3-venv`. The firmware below is the version the border router image was tried with. Check the device path first: other sticks, such as a Z-Wave stick, look alike under `/dev/ttyACM*`, so always use the path under `/dev/serial/by-id`.
 
 ```bash
 ls /dev/serial/by-id/
@@ -100,7 +100,24 @@ echo "THREAD_RADIO=/dev/serial/by-id/usb-Nabu_Casa_ZBT-2_XXXX-if00" >> .env
 docker compose --profile matter --profile thread up -d
 ```
 
-`data/Matter/Thread` holds the network's keys and the socket of the REST API, so only root may open it; the service creates it and makes root its owner with mode 700 at each start. If `.env` sets `COMPOSE_PROFILES`, add `matter,thread` to it and run `docker compose up -d` instead, since `--profile` replaces that list. Then, in the controller's settings, select **Use the compose file's border router** below **Thread border router URL**, which sets it to `unix:///data/Matter/Thread/otbr.sock`, and save.
+`data/Matter/Thread` holds the network's keys and the socket of the REST API, so only root may open it; the service creates it and makes root its owner with mode 700 at each start. If `.env` sets `COMPOSE_PROFILES`, add `matter,thread` to it and run `docker compose up -d` instead, since `--profile` replaces that list.
+
+HomeBlaze names the network it creates `HomeBlaze-` and its PAN ID in four hex digits, such as `HomeBlaze-BD71`; it picks the PAN ID at random, so that networks nearby are unlikely to have the same one. Optionally, give the network a name of your own instead, only while the border router has no network: replace `MyHome` with a name of up to 16 characters without spaces and run the commands below. They stop when the border router already has a network or when a step fails. HomeBlaze then uses that network, and offers no way to rename it later.
+
+```bash
+docker compose --profile thread exec thread bash -c '
+ok() { ot-ctl "$@" | grep -q "^Done" || { echo "Stopped: ot-ctl $* failed." >&2; exit 1; }; }
+if ot-ctl dataset active | grep -q "^Done"; then echo "Stopped: the border router already has a network." >&2; exit 1; fi
+ok dataset init new
+ok dataset networkname MyHome
+ok dataset channel 15
+ok dataset commit active
+ok ifconfig up
+ok thread start'
+docker compose --profile thread exec thread ot-ctl networkname
+```
+
+The last command prints the network's name. Then, in the controller's settings, select **Use the compose file's border router** below **Thread border router URL**, which sets it to `unix:///data/Matter/Thread/otbr.sock`, and save.
 
 The border router connects the Thread network to the host's LAN interface of the default route, the name after `dev` in the output of `ip route show default`, and `docker compose --profile thread logs thread` names it after `Infra link selected`. On a host with more than one network, set another one in `.env`, such as `THREAD_INTERFACE=eth1`.
 
@@ -115,14 +132,6 @@ HomeBlaze checks the border router while it is connected to the Matter server: w
 | Thread is turned off although there is a network | Says so, unless it is the network HomeBlaze asked this border router to create and has not seen turned on yet: that one it turns on, in every check until it has seen it on once, also when the answer to the creation or to turning it on was lost. HomeBlaze recognizes it by the PAN ID it requested, remembered before it asked, and then by its extended PAN ID. It forgets it once seen on, when the border router has another network, when the border router URL changes and when HomeBlaze restarts. Any other network stays off, because someone may have turned it off on purpose. |
 | The border router cannot be reached or is restarting | Shows why and what to check, and tries again. The Matter server keeps the dataset. |
 | The border router's state cannot be read | Shows why. The dataset is still stored in the Matter server, as when the firmware version cannot be read. |
-
-The four hex digits of a created network's name, such as `HomeBlaze-BD71`, are its PAN ID, which HomeBlaze picks at random, so that networks nearby are unlikely to have the same one. To give the network a name of your own, of up to 16 characters, create it on the border router before you set the **Thread border router URL**, and HomeBlaze uses it:
-
-```bash
-docker compose --profile thread exec thread bash -c 'ot-ctl dataset init new && ot-ctl dataset networkname MyHome && ot-ctl dataset channel 15 && ot-ctl dataset commit active && ot-ctl ifconfig up && ot-ctl thread start'
-```
-
-A network cannot be renamed later without adding its devices again.
 
 HomeBlaze stores the dataset in its own entry of the Matter server, `homeblaze-thread-` and the extended PAN ID, and never writes the default entry or an entry of another program. It adds devices over Bluetooth with that entry, so a Thread device needs a reachable border router whose dataset is stored, and a Wi-Fi device needs the Wi-Fi credentials. Until the entry is stored, a code that also names the network and a manual code are added on the network only, and a code that names only Bluetooth is refused while the server's default entry holds a dataset. Other programs that add devices through the same server use its default entry. HomeBlaze never removes an entry, so the server keeps the keys of every network the border router had. While the connection uses a border router, a dataset cannot be set by hand. If another program gives the Matter server a Thread network while HomeBlaze creates its first one, the server keeps both.
 
@@ -145,11 +154,11 @@ The border router needs the host's network and the `NET_ADMIN` capability, so us
 4. Check that the host is clean:
    - `ip link show wpan0` says that the device does not exist.
    - `sudo ip6tables -S | grep -E "OT_|wpan0"` prints nothing.
-   - `docker compose --profile thread run --rm --entrypoint ipset thread list -n`, which runs only the `ipset` command of the image, prints no `otbr-ingress-*`.
+   - `docker compose --profile thread run --rm --entrypoint ipset thread list -n`, which runs only the `ipset` command of the image, prints no `otbr-ingress-*`. Keep the stick plugged in until this check is done, because the command needs its device.
 
    If something remains, which happens only after a forced kill, restart the host, or start the service and stop it normally with `docker compose --profile thread up -d thread` and `docker compose --profile thread stop thread`, then check again.
 5. Remove `THREAD_RADIO`, and `THREAD_INTERFACE` if set, from `.env`, and `thread` from `COMPOSE_PROFILES`. Undo any change to forwarding.
-6. `data/Matter/Thread` holds the keys of the network. Delete the folder only when you no longer need that network. The Matter server keeps HomeBlaze's entries with their keys in `data/Matter/Server`; to start Matter over, delete only `data/Matter/Server`, never all of `data/Matter`.
+6. `data/Matter/Thread` holds the keys of the network. Delete the folder only when you no longer need that network. The Matter server keeps HomeBlaze's entries with their keys in `data/Matter/Server`; to start Matter over while you keep the Thread network, delete only `data/Matter/Server`, never all of `data/Matter`.
 
 ## Adding Devices
 
@@ -211,7 +220,7 @@ Never run the old and the new host at the same time with the same `data/Matter/S
 - **"No device found. Is it in pairing mode and on the same network?"**, or **"No device found. Is it in pairing mode, and on the same network or close to the Matter server's Bluetooth adapter?"** after a search that also used Bluetooth: a device closes its pairing mode after some minutes, and many open it again when powered off and on, such as by taking the battery out and putting it back. Otherwise IPv6 or mDNS does not reach the device, so check that the server runs with [host networking](#matter-server) on the same network, or move the device closer to the Bluetooth adapter.
 - **"The Thread border router cannot be reached"**: see `docker compose --profile thread logs thread`. Docker reporting the missing device `/dev/homeblaze-thread-needs-THREAD_RADIO` means that `THREAD_RADIO` is not set.
 - **The `thread` service restarts again and again**: `docker compose --profile thread logs thread` says why. "ip6tables does not work on this host" is a problem of the host: it needs IPv6 and nf_tables support in its kernel, and the service needs the `NET_ADMIN` capability of the compose file. "The IPv4 firewall workaround of the compose file does not fit this border router image" means that the image changed, see [No IPv4 firewall rules](#no-ipv4-firewall-rules). "The web interface workaround of the compose file does not fit this border router image" also means that the image changed: return the image of the `thread` service to the version that the compose file of your HomeBlaze release pins.
-- **"The border router has no Thread network, but the Matter server has the dataset of one"**: `data/Matter/Thread` was lost, or the Matter server has the network of another program. Stop the `thread` service, restore `data/Matter/Thread` from a backup and start it again. The old network's entry stays on the Matter server, so HomeBlaze never creates a network by itself there again. To start a new network, give the border router one by hand and restart it: `docker compose --profile thread exec thread bash -c 'ot-ctl dataset init new && ot-ctl dataset commit active'`, then `docker compose --profile thread restart thread`. HomeBlaze then adds an entry for it; devices of the old network have to be reset and added again.
+- **"The border router has no Thread network, but the Matter server has the dataset of one"**: `data/Matter/Thread` was lost, or the Matter server has the network of another program. Stop the `thread` service, restore `data/Matter/Thread` from a backup and start it again. The old network's entry stays on the Matter server, so HomeBlaze never creates a network by itself there again. To start a new network, create one by hand with the commands for a name of your own in [Start the border router](#start-the-border-router). HomeBlaze then adds an entry for it; devices of the old network have to be reset and added again.
 - **"The Thread network of the border router has not been passed to the Matter server yet"**: while the Matter server's default entry holds a dataset, a device whose code names only Bluetooth is refused until HomeBlaze's entry is stored, also a Wi-Fi device. Wait until the Matter page shows the Thread network as passed to the Matter server.
 - **A bridged device shows no values**: the bridge reports it unreachable; check the device in the bridge's own app.
 
