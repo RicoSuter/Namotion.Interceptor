@@ -151,7 +151,7 @@ public partial class MatterController : BackgroundService,
         }
         catch (MatterException exception)
         {
-            throw CreateCommissioningException(exception);
+            throw CreateCommissioningException(exception, searchedBluetooth: !networkOnly && IsBluetoothEnabled == true);
         }
     }
 
@@ -166,7 +166,7 @@ public partial class MatterController : BackgroundService,
         }
         catch (MatterException exception)
         {
-            throw CreateCommissioningException(exception);
+            throw CreateCommissioningException(exception, searchedBluetooth: false);
         }
     }
 
@@ -439,10 +439,10 @@ public partial class MatterController : BackgroundService,
             : "The connection to the Matter server was lost.") + consequence, exception);
 
     /// <summary>Logs the server's technical error and returns the exception that explains it in plain words.</summary>
-    private InvalidOperationException CreateCommissioningException(MatterException exception)
+    private InvalidOperationException CreateCommissioningException(MatterException exception, bool searchedBluetooth)
     {
         _logger.LogWarning(exception, "Commissioning a Matter device failed.");
-        return new InvalidOperationException(MatterCommissioning.GetFailureMessage(exception), exception);
+        return new InvalidOperationException(MatterCommissioning.GetFailureMessage(exception, searchedBluetooth), exception);
     }
 
     private TimeSpan GetEffectiveRetryInterval()

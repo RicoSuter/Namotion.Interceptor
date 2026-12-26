@@ -115,7 +115,7 @@ public class MatterCommissioningTests
     }
 
     [Theory]
-    [InlineData(MatterCommissioningFailureReason.NotDiscovered, "No device found. Is it in pairing mode and close to the Matter server's Bluetooth adapter or on the same network?")]
+    [InlineData(MatterCommissioningFailureReason.NotDiscovered, "No device found. Is it in pairing mode and on the same network?")]
     [InlineData(MatterCommissioningFailureReason.PasscodeMismatch, "The device rejected the pairing code.")]
     [InlineData(MatterCommissioningFailureReason.InvalidPayload, "The pairing code is not valid.")]
     [InlineData(MatterCommissioningFailureReason.AttestationRejected, "The device's certificates were not accepted.")]
@@ -127,9 +127,31 @@ public class MatterCommissioningTests
         var exception = new MatterException(MatterErrorCode.NodeCommissionFailed, "technical details", commissioningFailureReason: reason);
 
         // Act
-        var message = MatterCommissioning.GetFailureMessage(exception);
+        var message = MatterCommissioning.GetFailureMessage(exception, searchedBluetooth: false);
 
         // Assert
         Assert.Equal(expected, message);
+    }
+
+    [Fact]
+    public async Task WhenBluetoothSearchFindsNoDevice_ThenTheMessageNamesTheBluetoothAdapter()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        session.Server.Handler = request => request["command"]!.GetValue<string>() switch
+        {
+            "parse_onboarding_payload" => new JsonObject { ["type"] = "manual", ["setup_pin_code"] = 20202021, ["short_discriminator"] = 15 },
+            "commission_with_code" => throw new FakeMatterServerErrorException(new JsonObject
+            {
+                ["error_code"] = 1, ["details"] = "No device discovered", ["reason"] = "not-discovered"
+            }),
+            _ => null
+        };
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.CommissionDeviceAsync("34970112332", CancellationToken.None));
+
+        // Assert
+        Assert.Equal("No device found. Is it in pairing mode and close to the Matter server's Bluetooth adapter?", exception.Message);
     }
 }
