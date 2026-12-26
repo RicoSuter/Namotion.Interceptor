@@ -25,9 +25,7 @@ public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
         using var loader = new NuGetPluginLoader(CreateOptions(isHostPackage: name => name == SharedPackageName));
 
         // Act
-        var result = await loader.LoadPluginsAsync(
-            [new NuGetPluginReference(FirstPluginName, "1.0.0"), new NuGetPluginReference(SecondPluginName, "1.0.0")],
-            CancellationToken.None);
+        var result = await loader.LoadAsync(FirstPluginName, SecondPluginName);
 
         // Assert
         AssertBothFailWithTheRangeConflict(result);
@@ -44,12 +42,10 @@ public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
         using var loader = new NuGetPluginLoader(CreateOptions(isHostPackage: name => name == SharedPackageName));
 
         // Act
-        var result = await loader.LoadPluginsAsync(
-            [new NuGetPluginReference(FirstPluginName, "1.0.0"), new NuGetPluginReference(SecondPluginName, "1.0.0")],
-            CancellationToken.None);
+        var result = await loader.LoadAsync(FirstPluginName, SecondPluginName);
 
         // Assert
-        Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
+        result.AssertSuccess();
         Assert.Equal(2, result.LoadedPlugins.Count);
         Assert.All(result.LoadedPlugins, plugin =>
             Assert.Equal("1.6.0", Assert.Single(plugin.Dependencies, dependency => dependency.PackageName == SharedPackageName).Version));
@@ -65,9 +61,7 @@ public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
         using var loader = new NuGetPluginLoader(CreateOptions(isHostPackage: name => name == SharedPackageName));
 
         // Act
-        var result = await loader.LoadPluginsAsync(
-            [new NuGetPluginReference(FirstPluginName, "1.0.0"), new NuGetPluginReference(SecondPluginName, "1.0.0")],
-            CancellationToken.None);
+        var result = await loader.LoadAsync(FirstPluginName, SecondPluginName);
 
         // Assert
         Assert.Empty(result.LoadedPlugins);
@@ -90,9 +84,7 @@ public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
         using var loader = new NuGetPluginLoader(CreateOptions(isHostPackage: null));
 
         // Act
-        var result = await loader.LoadPluginsAsync(
-            [new NuGetPluginReference(FirstPluginName, "1.0.0"), new NuGetPluginReference(SecondPluginName, "1.0.0")],
-            CancellationToken.None);
+        var result = await loader.LoadAsync(FirstPluginName, SecondPluginName);
 
         // Assert
         AssertBothFailWithTheRangeConflict(result);
@@ -109,7 +101,7 @@ public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
         using var loader = new NuGetPluginLoader(CreateOptions(isHostPackage: name => name == SharedPackageName));
 
         // Act
-        var result = await loader.LoadPluginsAsync([new NuGetPluginReference(FirstPluginName, "1.0.0")], CancellationToken.None);
+        var result = await loader.LoadAsync(FirstPluginName);
 
         // Assert
         Assert.Empty(result.LoadedPlugins);
