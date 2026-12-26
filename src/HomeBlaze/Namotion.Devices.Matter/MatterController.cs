@@ -39,6 +39,12 @@ public partial class MatterController : BackgroundService,
     // Kept apart from the scheme, which Sonar S1075 would otherwise report as a hard-coded URI.
     private const string DefaultSocketPath = "/data/Matter/Server/matter.sock";
 
+    /// <summary>The <see cref="ThreadBorderRouterUrl"/> of the compose profile's border router: the socket in its storage folder.</summary>
+    public const string ComposeThreadBorderRouterUrl = "unix://" + ComposeThreadBorderRouterSocketPath;
+
+    // Kept apart from the scheme, as DefaultSocketPath.
+    private const string ComposeThreadBorderRouterSocketPath = "/data/Matter/Thread/otbr.sock";
+
     /// <summary>The default <see cref="RetryInterval"/>, in seconds.</summary>
     public const int DefaultRetryIntervalSeconds = 30;
 
@@ -204,7 +210,8 @@ public partial class MatterController : BackgroundService,
     {
         cancellationToken.ThrowIfCancellationRequested();
         var connection = GetConnection();
-        return await _commissioning.RunAsync(connection, SendCommissioningAsync(connection, code, networkOnly), cancellationToken);
+        var searchedBluetooth = !networkOnly && connection.ServerInfo.BluetoothEnabled;
+        return await _commissioning.RunAsync(connection, SendCommissioningAsync(connection, code, networkOnly), searchedBluetooth, cancellationToken);
     }
 
     // Without the caller's cancellation, so that a canceled request is tracked until the server ends the commissioning.
@@ -483,7 +490,7 @@ public partial class MatterController : BackgroundService,
 
     /// <summary>Logs the server's technical error and returns the exception that explains it in plain words.</summary>
     private InvalidOperationException CreateCommissioningException(MatterException exception)
-        => new(_commissioning.LogFailure(exception), exception);
+        => new(_commissioning.LogFailure(exception, searchedBluetooth: false), exception);
 
     private TimeSpan GetEffectiveRetryInterval()
     {

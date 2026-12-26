@@ -76,30 +76,43 @@ services:
         done
 
   matter-server:
-    # Opt-in Matter controller backend for the Matter controller subject: docker compose --profile matter up -d
-    # Create its storage folder first, owned by the server's user: sudo install -d -m 700 -o 1000 -g 1000 data/Matter/Server
-    image: ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7
+    # Opt-in Matter server for the Matter controller: docker compose --profile matter up -d
+    image: &matter-server-image ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7
     profiles: [matter]
     restart: unless-stopped
+    depends_on:
+      matter-server-init: { condition: service_completed_successfully }
     network_mode: host  # IPv6 link-local addresses and mDNS of Matter devices
     read_only: true
     tmpfs:
       - /tmp
-    volumes:
-      - type: bind  # fabric, nodes and credentials; homeblaze reaches the socket as /data/Matter/Server/matter.sock
-        source: ./data/Matter/Server
-        target: /data
-        bind: { create_host_path: false }  # keep: a missing folder fails the start; without this key compose creates it owned by root
-      # - /run/dbus:/run/dbus:ro  # Bluetooth commissioning, with BLUETOOTH_ADAPTER below
     environment:
       LISTEN_ADDRESS: /data/matter.sock  # a Unix socket only, no network port; the image's health check reads this variable
       DEFAULT_FABRIC_LABEL: HomeBlaze    # the name other ecosystems show for this controller
-      # BLUETOOTH_ADAPTER: "0"           # Bluetooth adapter hci0, with the D-Bus mount above
-      # NOBLE_BINDINGS: dbus             # reach the adapter through BlueZ over D-Bus, with BLUETOOTH_ADAPTER
+      NOBLE_BINDINGS: dbus               # Bluetooth through BlueZ, used only with the Bluetooth block below
+    volumes:
+      # Docker creates a missing folder owned by root; matter-server-init then gives it to user 1000.
+      # create_host_path: false would fail, because this container is created before the init runs.
+      - ./data/Matter/Server:/data
+      # Bluetooth, see the Matter docs: uncomment the next three lines
+      # - /run/dbus:/run/dbus:ro
+    # security_opt: [apparmor:unconfined]  # Docker's AppArmor profile blocks D-Bus
+    # command: [--bluetooth-adapter, "0"]  # the host's first BlueZ adapter; the option needs a value
+
+  matter-server-init:
+    # Runs on each docker compose up, before matter-server starts: gives data/Matter/Server to the server's user, mode 700
+    image: *matter-server-image
+    profiles: [matter]
+    user: root
+    network_mode: none
+    read_only: true
+    volumes:
+      - ./data/Matter/Server:/data
+    entrypoint: [sh, -c, "chown -R 1000:1000 /data && chmod 700 /data"]
 
   thread:
     # Opt-in Thread border router for the Matter controller; read the Matter documentation before using it.
-    # Needs a Thread USB stick, THREAD_RADIO and THREAD_INTERFACE in .env, and: sudo install -d -m 700 data/Matter/Thread
+    # Needs a Thread USB stick and THREAD_RADIO in .env.
     # Never unplug or plug in a USB serial stick while it runs.
     image: openthread/border-router:v2026.12.0@sha256:4798f4c0ddc8f80160e2fec36d3594e0910fe4f6d6e869ef3164b77acc2b0b3c
     profiles: [thread]
@@ -115,13 +128,12 @@ services:
       # The stick's /dev/serial/by-id/... path; without it, Docker reports this missing device and does not start the service.
       - ${THREAD_RADIO:-/dev/homeblaze-thread-needs-THREAD_RADIO}:/dev/thread-radio
     volumes:
-      - type: bind  # the network's keys and the socket of the REST API, which has no login and returns the keys; homeblaze reaches it as /data/Matter/Thread/otbr.sock
-        source: ./data/Matter/Thread
-        target: /data
-        bind: { create_host_path: false }  # keep: a missing folder fails the start instead of being created
+      # The network's keys and the socket of the REST API, which has no login and returns the keys; homeblaze reaches it
+      # as /data/Matter/Thread/otbr.sock. Docker creates a missing folder, and the entrypoint allows only root in it.
+      - ./data/Matter/Thread:/data
     environment:
       OT_RCP_DEVICE: spinel+hdlc+uart:///dev/thread-radio?uart-baudrate=460800
-      OT_INFRA_IF: ${THREAD_INTERFACE:-}    # the LAN interface of the host, such as eth0
+      OT_INFRA_IF: ${THREAD_INTERFACE:-}    # the LAN interface of the host, such as eth0; empty for the one of the default route
       OT_REST_LISTEN_ADDR: /data/otbr.sock  # a Unix socket, so no port is opened
       OT_LOG_LEVEL: "5"                     # notice; the image's default 7 also logs debug output
     entrypoint:
@@ -129,6 +141,11 @@ services:
       - -c
       - |
         set -e
+        # Without THREAD_INTERFACE, the interface of the IPv4 default route, else of the IPv6 one; the image's run script reads it.
+        if [ -z "$$OT_INFRA_IF" ]; then
+          OT_INFRA_IF="$$({ ip route show default; ip -6 route show default; } | awk '{ for (i = 1; i < NF; i++) if ($$i == "dev") { print $$(i + 1); exit } }')"
+        fi
+        export OT_INFRA_IF
         if [ -z "$$OT_INFRA_IF" ] || [ ! -e "/sys/class/net/$$OT_INFRA_IF" ]; then
           echo "Set THREAD_INTERFACE in .env to the LAN interface of this host, as 'ip route show default' shows it." >&2
           exit 1

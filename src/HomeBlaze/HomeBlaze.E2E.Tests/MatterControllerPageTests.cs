@@ -216,7 +216,8 @@ public class MatterControllerPageTests
             Assert.Equal(router.Dataset, request["args"]!["dataset"]!.GetValue<string>());
             var entryId = request["args"]!["id"]!.GetValue<string>();
             Assert.Matches("^homeblaze-thread-[0-9a-f]{16}$", entryId);
-            await Assertions.Expect(page.GetByTestId("matter-border-router-state")).ToHaveTextAsync("connected");
+            await Assertions.Expect(page.GetByTestId("matter-border-router-state")).ToHaveTextAsync("reachable");
+            await Assertions.Expect(page.GetByTestId("matter-border-router-thread")).ToHaveTextAsync("on (leader)");
             await Assertions.Expect(page.GetByTestId("matter-border-router-network")).ToHaveTextAsync(new Regex("^HomeBlaze-[0-9A-F]{4}$"));
             await Assertions.Expect(page.GetByTestId("matter-border-router-firmware")).ToHaveTextAsync(router.Firmware);
             await Assertions.Expect(page.GetByTestId("matter-capability-border-router")).ToHaveTextAsync("Thread border router: connected");
@@ -228,6 +229,30 @@ public class MatterControllerPageTests
         {
             _fixture.RemoveSubjectFromRoot(name, controller);
         }
+    }
+
+    [Fact]
+    public async Task WhenTheComposeBorderRouterIsChosenInTheSettings_ThenItsSocketIsSaved()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<MatterController>(_ => { });
+        var page = await SubjectBrowserPage.OpenAsync(_fixture, stored.Name);
+        var editButton = page.Locator("#scrollContainer [data-testid='edit-subject-button']").Last;
+        await Assertions.Expect(editButton).ToBeVisibleAsync();
+        await editButton.ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog);
+        // The form shows the controller's server URL once it handles input.
+        await Assertions.Expect(dialog.GetByTestId("matter-edit-server-url")).ToHaveValueAsync(MatterController.DefaultServerUrl);
+        var url = dialog.GetByTestId("matter-edit-thread-border-router-url");
+
+        // Act
+        await dialog.GetByTestId("matter-edit-thread-border-router-compose").ClickAsync();
+        await Assertions.Expect(url).ToHaveValueAsync(MatterController.ComposeThreadBorderRouterUrl);
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0);
+
+        // Assert
+        Assert.Equal(MatterController.ComposeThreadBorderRouterUrl, stored.Subject.ThreadBorderRouterUrl);
     }
 
     [Fact]

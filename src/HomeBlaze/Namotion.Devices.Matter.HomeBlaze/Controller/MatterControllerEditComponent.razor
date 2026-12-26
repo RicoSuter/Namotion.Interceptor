@@ -23,6 +23,12 @@
                   Immediate="true"
                   Class="mt-4"
                   data-testid="matter-edit-thread-border-router-url" />
+    @* A unix:// URL is not valid on Windows. *@
+    @if (string.IsNullOrWhiteSpace(_threadBorderRouterUrl) && !OperatingSystem.IsWindows())
+    {
+        <MudButton Variant="Variant.Text" Size="Size.Small" Class="mt-1" OnClick="UseComposeThreadBorderRouter"
+                   data-testid="matter-edit-thread-border-router-compose">Use the compose file's border router</MudButton>
+    }
 </MudForm>
 
 @code {
@@ -70,6 +76,12 @@
     private static string? ValidateThreadBorderRouterUrl(string? url) => MatterController.GetThreadBorderRouterUrlError(url?.Trim());
 
     private string? GetThreadBorderRouterUrl() => string.IsNullOrWhiteSpace(_threadBorderRouterUrl) ? null : _threadBorderRouterUrl.Trim();
+
+    private void UseComposeThreadBorderRouter()
+    {
+        _threadBorderRouterUrl = MatterController.ComposeThreadBorderRouterUrl;
+        OnFieldChanged();
+    }
 
     private void OnFieldChanged()
     {

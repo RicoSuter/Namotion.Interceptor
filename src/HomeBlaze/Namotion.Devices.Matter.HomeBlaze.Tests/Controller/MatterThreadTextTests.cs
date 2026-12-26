@@ -33,6 +33,41 @@ public class MatterThreadTextTests
     }
 
     [Theory]
+    [InlineData(true, ThreadBorderRouterState.Disabled, null, "reachable")]
+    [InlineData(true, null, null, "checking")]
+    [InlineData(true, null, "It cannot be reached.", "not available")]
+    [InlineData(false, ThreadBorderRouterState.Leader, null, "unknown")]
+    public void WhenBorderRouterStateIsDescribed_ThenItSaysWhetherTheBorderRouterAnswers(bool isMatterServerConnected, ThreadBorderRouterState? state, string? problem, string expected)
+    {
+        // Act & Assert
+        Assert.Equal(expected, MatterThreadText.GetBorderRouterState(isMatterServerConnected, state, problem));
+    }
+
+    [Theory]
+    [InlineData(ThreadBorderRouterState.Leader, "Home", "on (leader)")]
+    [InlineData(ThreadBorderRouterState.Router, "Home", "on (router)")]
+    [InlineData(ThreadBorderRouterState.Child, "Home", "on (child)")]
+    [InlineData(ThreadBorderRouterState.Detached, "Home", "connecting")]
+    [InlineData(ThreadBorderRouterState.Disabled, "Home", "off")]
+    [InlineData(ThreadBorderRouterState.Disabled, null, "no network")]
+    [InlineData(null, null, null)]
+    public void WhenThreadStateIsDescribed_ThenItNamesTheRoleOfTheBorderRouter(ThreadBorderRouterState? state, string? networkName, string? expected)
+    {
+        // Act & Assert
+        Assert.Equal(expected, MatterThreadText.GetThreadState(state, networkName));
+    }
+
+    [Fact]
+    public void WhenTheMatterServerIsNotConnected_ThenTheThreadStateIsNotShown()
+    {
+        // Arrange
+        using var controller = new MatterController(NullLogger<MatterController>.Instance);
+
+        // Act & Assert
+        Assert.Null(MatterThreadText.GetThreadState(controller));
+    }
+
+    [Theory]
     [InlineData(true, ThreadBorderRouterState.Leader, null, Color.Success)]
     [InlineData(true, ThreadBorderRouterState.Leader, "Thread is off.", Color.Warning)]
     [InlineData(true, ThreadBorderRouterState.Disabled, null, Color.Default)]
