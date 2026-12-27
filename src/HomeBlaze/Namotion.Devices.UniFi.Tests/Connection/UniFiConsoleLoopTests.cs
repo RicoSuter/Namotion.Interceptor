@@ -530,18 +530,15 @@ public class UniFiConsoleLoopTests
     }
 
     [Fact]
-    public async Task WhenADataDirectoryAndACanonicalPathExist_ThenTheKnownClientsAreKeptInTheUniFiFolder()
+    public async Task WhenTheConsoleHasADataFolder_ThenTheKnownClientsAreKeptInIt()
     {
         // Arrange
-        const string canonicalPath = "Network/UniFi Console.json";
-        var dataDirectory = Path.Combine(Path.GetTempPath(), "unifi-loop-tests-" + Guid.NewGuid().ToString("N"));
+        var dataDirectory = CreateDataDirectoryPath();
         var test = new TestConsole(_ => Fixtures.CreateHandler());
         try
         {
-            var resolver = new FakePathResolver();
-            resolver.Paths[test.Console] = canonicalPath;
-            Attach(CreateContext(resolver, dataDirectory), test.Console);
-            var expectedFile = Path.Combine(dataDirectory, "UniFi", UniFiKnownClientStore.GetFileName(canonicalPath) + ".json");
+            Attach(CreateContext(new FakePathResolver(), new TestSubjectDataDirectories(dataDirectory)), test.Console);
+            var expectedFile = Path.Combine(TestSubjectDataDirectories.GetDirectory(dataDirectory), "known-clients.json");
 
             // Act
             await test.StartAsync();
@@ -549,41 +546,53 @@ public class UniFiConsoleLoopTests
 
             // Assert
             await AsyncTestHelpers.WaitUntilAsync(() => File.Exists(expectedFile), message: "The console should save its known clients.");
-            Assert.Single(Directory.GetFiles(Path.Combine(dataDirectory, "UniFi")));
+            await test.DisposeAsync();
+            Assert.Equal([expectedFile], Directory.GetFiles(dataDirectory, "*", SearchOption.AllDirectories));
         }
         finally
         {
             await test.DisposeAsync();
-            if (Directory.Exists(dataDirectory))
-            {
-                Directory.Delete(dataDirectory, true);
-            }
+            DeleteDirectory(dataDirectory);
         }
+    }
+
+    [Fact]
+    public async Task WhenTheConsoleHasNoDataFolder_ThenTheKnownClientsAreNotKept()
+    {
+        // Arrange
+        var logger = new RecordingLogger<UniFiConsole>();
+        await using var test = new TestConsole(_ => Fixtures.CreateHandler(), logger: logger);
+        Attach(CreateContext(new FakePathResolver()), test.Console);
+
+        // Act
+        await test.StartAsync();
+        await test.WaitForTimerAsync(1);
+
+        // Assert
+        Assert.Null(test.Console.KnownClientStore);
+        Assert.NotEmpty(test.Console.Clients);
+        Assert.Empty(logger.Warnings);
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task WhenTheSubjectGetsItsPathAfterStarting_ThenTheKnownClientStoreIsCreatedLoadedAndSaved(bool isFileOfTheSite)
+    public async Task WhenTheConsoleGetsADataFolderAfterStarting_ThenTheKnownClientsAreLoadedAndSaved(bool isFileOfTheSite)
     {
         // Arrange
-        const string canonicalPath = "Network/UniFi Console.json";
-        var dataDirectory = Path.Combine(Path.GetTempPath(), "unifi-loop-tests-" + Guid.NewGuid().ToString("N"));
-        var expectedFile = Path.Combine(dataDirectory, "UniFi", UniFiKnownClientStore.GetFileName(canonicalPath) + ".json");
+        var dataDirectory = CreateDataDirectoryPath();
+        var expectedFile = Path.Combine(TestSubjectDataDirectories.GetDirectory(dataDirectory), "known-clients.json");
         new UniFiKnownClientStore(expectedFile).Save(new KnownClientFile(isFileOfTheSite ? SiteId.ToString() : OtherSiteId, StoredClients()));
-        var logger = new RecordingLogger<UniFiConsole>();
-        var resolver = new FakePathResolver();
-        var test = new TestConsole(_ => Fixtures.CreateHandler(), logger: logger);
+        var test = new TestConsole(_ => Fixtures.CreateHandler());
         try
         {
-            Attach(CreateContext(resolver, dataDirectory), test.Console);
             await test.StartAsync();
             await test.WaitForTimerAsync(1);
             Assert.DoesNotContain(StoredClientMac, test.Console.Clients.Keys);
             Assert.Null(test.Console.KnownClientStore);
 
             // Act
-            resolver.Paths[test.Console] = canonicalPath;
+            Attach(CreateContext(new FakePathResolver(), new TestSubjectDataDirectories(dataDirectory)), test.Console);
             test.Time.Advance(PollingInterval);
             await test.WaitForTimerAsync(2);
 
@@ -600,15 +609,43 @@ public class UniFiConsoleLoopTests
             Assert.Equal(SiteId.ToString(), saved.SiteId);
             Assert.Equal(test.Console.Clients.Count, saved.Clients.Count);
             Assert.Equal(isFileOfTheSite, saved.Clients.Any(client => client.MacAddress == StoredClientMac));
-            Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Information && entry.Message.Contains("no path yet", StringComparison.Ordinal));
         }
         finally
         {
             await test.DisposeAsync();
-            if (Directory.Exists(dataDirectory))
-            {
-                Directory.Delete(dataDirectory, true);
-            }
+            DeleteDirectory(dataDirectory);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheDataFolderCannotBeGotten_ThenOneWarningIsLoggedAndALaterPollTriesAgain()
+    {
+        // Arrange
+        var dataDirectory = CreateDataDirectoryPath();
+        var directories = new TestSubjectDataDirectories(dataDirectory) { Failure = new IOException("Disk full.") };
+        var logger = new RecordingLogger<UniFiConsole>();
+        var test = new TestConsole(_ => Fixtures.CreateHandler(), logger: logger);
+        try
+        {
+            Attach(CreateContext(new FakePathResolver(), directories), test.Console);
+            await test.StartAsync();
+            await test.WaitForTimerAsync(1);
+            Assert.True(directories.RequestCount > 1);
+            Assert.Null(test.Console.KnownClientStore);
+
+            // Act
+            directories.Failure = null;
+            test.Time.Advance(PollingInterval);
+            await test.WaitForTimerAsync(2);
+
+            // Assert
+            Assert.NotNull(test.Console.KnownClientStore);
+            Assert.Single(logger.Warnings, warning => warning.Contains("data folder", StringComparison.Ordinal));
+        }
+        finally
+        {
+            await test.DisposeAsync();
+            DeleteDirectory(dataDirectory);
         }
     }
 
@@ -640,7 +677,7 @@ public class UniFiConsoleLoopTests
     {
         // Arrange
         var resolver = new FakePathResolver();
-        var context = CreateContext(resolver, dataDirectory: null);
+        var context = CreateContext(resolver);
         await using var test = new TestConsole(_ => Fixtures.CreateHandler());
         Attach(context, test.Console);
         await test.StartAsync();
@@ -663,13 +700,24 @@ public class UniFiConsoleLoopTests
         new(OtherStoredClientMac, null, new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero))
     ];
 
-    private static IInterceptorSubjectContext CreateContext(ISubjectPathResolver resolver, string? dataDirectory)
+    private static string CreateDataDirectoryPath() =>
+        Path.Combine(Path.GetTempPath(), "unifi-loop-tests-" + Guid.NewGuid().ToString("N"));
+
+    private static void DeleteDirectory(string path)
+    {
+        if (Directory.Exists(path))
+        {
+            Directory.Delete(path, true);
+        }
+    }
+
+    private static IInterceptorSubjectContext CreateContext(ISubjectPathResolver resolver, ISubjectDataDirectoryProvider? dataDirectories = null)
     {
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
         context.AddService(resolver);
-        if (dataDirectory is not null)
+        if (dataDirectories is not null)
         {
-            context.AddService<IDataDirectoryProvider>(new TestDataDirectory(dataDirectory));
+            context.AddService(dataDirectories);
         }
 
         return context;
@@ -770,10 +818,5 @@ public class UniFiConsoleLoopTests
             GetPath(subject, style) is { } path ? [path] : [];
 
         public IInterceptorSubject? ResolveSubject(string path, PathStyle style, IInterceptorSubject? relativeTo = null) => null;
-    }
-
-    private sealed class TestDataDirectory(string dataDirectory) : IDataDirectoryProvider
-    {
-        public string DataDirectory { get; } = dataDirectory;
     }
 }

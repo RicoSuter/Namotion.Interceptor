@@ -145,7 +145,7 @@ namespace Namotion.Devices.UniFi
     [System.ComponentModel.Description("UniFi OS console with the devices, clients, networks and Wi-Fi networks of its si" +
         "te")]
     [System.ComponentModel.DisplayName("UniFi Console")]
-    public class UniFiConsole : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.IHubDevice, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkHost, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class UniFiConsole : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.IHubDevice, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IDataDirectoryOwner, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkHost, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public const string DefaultName = "UniFi Console";
         public const int DefaultPollingIntervalSeconds = 30;
@@ -165,6 +165,8 @@ namespace Namotion.Devices.UniFi
         [HomeBlaze.Abstractions.Attributes.State(Position=121)]
         [Namotion.Interceptor.Attributes.Derived]
         public int ConnectedDeviceCount { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? DataDirectoryId { get; set; }
         [HomeBlaze.Abstractions.Attributes.State(Position=120)]
         [Namotion.Interceptor.Attributes.Derived]
         public int DeviceCount { get; }

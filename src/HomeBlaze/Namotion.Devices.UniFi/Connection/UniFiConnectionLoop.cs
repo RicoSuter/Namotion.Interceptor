@@ -29,7 +29,7 @@ internal sealed class UniFiConnectionLoop
     private string? _stateHostAddress;
     private string? _stateSiteId;
     private bool _isKnownClientsLoaded;
-    private bool _isMissingKnownClientPathLogged;
+    private bool _isDataDirectoryFailureLogged;
     private bool _isSnapshotApplied;
     private TimeSpan _apiKeyRetryDelay = InitialApiKeyRetryDelay;
 
@@ -61,7 +61,15 @@ internal sealed class UniFiConnectionLoop
         while (!stoppingToken.IsCancellationRequested)
         {
             var hostAddress = UpdateHostAddress();
-            LoadKnownClients();
+            try
+            {
+                await LoadKnownClientsAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+
             if (hostAddress is null)
             {
                 _console.IsConnected = false;
@@ -108,25 +116,20 @@ internal sealed class UniFiConnectionLoop
     internal static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>
-    /// Creates the known client store when none is set and the subject has a data directory and a canonical path, and
-    /// restores the clients of its file once the store exists. A subject created at runtime starts before it has a
-    /// parent and so a canonical path, so this runs before every connection and every applied poll until it succeeds.
+    /// Creates the known client store when none is set and the subject has a data folder, and restores the clients of
+    /// its file once the store exists. A subject created at runtime can start before it has a data folder, so this runs
+    /// before every connection and every applied poll until it succeeds.
     /// </summary>
-    private void LoadKnownClients()
+    private async Task LoadKnownClientsAsync(CancellationToken stoppingToken)
     {
-        if (_isKnownClientsLoaded)
+        if (_isKnownClientsLoaded || await TryGetKnownClientStoreAsync(stoppingToken) is not { } store)
         {
             return;
         }
 
+        _isKnownClientsLoaded = true;
         try
         {
-            if (TryGetKnownClientStore() is not { } store)
-            {
-                return;
-            }
-
-            _isKnownClientsLoaded = true;
             var file = store.Load(out var isCorrupt);
             if (isCorrupt)
             {
@@ -140,25 +143,33 @@ internal sealed class UniFiConnectionLoop
         }
         catch (Exception exception)
         {
-            _isKnownClientsLoaded = true;
             _logger.LogError(exception, "UniFi console {HostAddress}: loading the known clients failed.", _console.HostAddress);
         }
     }
 
-    /// <returns>The known client store, created when none is set yet; null while the subject has no data directory or
-    /// no canonical path.</returns>
-    private IUniFiKnownClientStore? TryGetKnownClientStore()
+    /// <returns>The known client store, created when none is set yet; null while the subject has no data folder or it
+    /// cannot be gotten.</returns>
+    private async Task<IUniFiKnownClientStore?> TryGetKnownClientStoreAsync(CancellationToken stoppingToken)
     {
         if (_console.KnownClientStore is { } store)
         {
             return store;
         }
 
-        _console.KnownClientStore = UniFiKnownClientStore.TryCreate(_console, out var hasDataDirectory);
-        if (_console.KnownClientStore is null && hasDataDirectory && !_isMissingKnownClientPathLogged)
+        try
         {
-            _isMissingKnownClientPathLogged = true;
-            _logger.LogInformation("UniFi console {HostAddress}: the subject has no path yet, so the known clients are kept once it has one.", _console.HostAddress);
+            if (await _console.GetDataDirectoryAsync(stoppingToken) is { } directory)
+            {
+                _console.KnownClientStore = new UniFiKnownClientStore(Path.Combine(directory, UniFiKnownClientStore.FileName));
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+        {
+            if (!_isDataDirectoryFailureLogged)
+            {
+                _isDataDirectoryFailureLogged = true;
+                _logger.LogWarning(exception, "UniFi console {HostAddress}: getting the data folder failed, so the known clients are not kept until it succeeds.", _console.HostAddress);
+            }
         }
 
         return _console.KnownClientStore;
@@ -307,7 +318,7 @@ internal sealed class UniFiConnectionLoop
             try
             {
                 var snapshot = await UniFiPoller.PollAsync(connection, site, stoppingToken);
-                LoadKnownClients();
+                await LoadKnownClientsAsync(stoppingToken);
                 _console.SnapshotMerger.Apply(snapshot);
                 _isSnapshotApplied = true;
                 failures = 0;
