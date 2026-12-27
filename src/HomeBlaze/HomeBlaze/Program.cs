@@ -17,6 +17,7 @@ using HomeBlaze.Samples;
 using HomeBlaze.OpcUa;
 using HomeBlaze.OpcUa.Blazor;
 using HomeBlaze.Plugins;
+using HomeBlaze.Plugins.StaticAssets;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Diagnostics;
 using HomeBlaze.Storage;
@@ -254,6 +255,8 @@ if (mcpEnabled)
 
 app.MapDefaultEndpoints();
 app.MapStaticAssets().AllowAnonymous();
+// Keeps the fallback policy: only the app behind the account gate loads files of plugins.
+app.MapPluginStaticAssets();
 app.MapHomeBlazeAccountEndpoints();
 app.MapStorageFiles();
 app.MapRazorComponents<App>()

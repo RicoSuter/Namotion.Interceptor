@@ -165,7 +165,8 @@ public class ZWaveHubOperationTests
     [Fact]
     public async Task WhenStoppingTakesTooLong_ThenItReturnsAfterTenSecondsAndTheCleanupContinues()
     {
-        // Arrange: no answer to the STOP. The response timeout has the same time as the limit, so the timers are counted.
+        // Arrange: no answer to the STOP. Other timers can have the same due times as ZWaveHubOperations.StopTimeout and
+        // NetworkOperationLimits.StopAnswer, so the existing timers with those due times are counted.
         var simulator = CreateSimulator();
         simulator.Management.StopAnswer = null;
         var hub = CreateHub(simulator);
@@ -174,10 +175,13 @@ public class ZWaveHubOperationTests
         await WaitForReadyAsync(hub);
         await hub.StartPairingAsync(null, CancellationToken.None).WaitAsync(TestTimeouts.Default);
         var timers = simulator.Time.Timers.Count(timer => timer.DueTime == ZWaveHubOperations.StopTimeout);
+        var answerTimers = simulator.Time.Timers.Count(timer => timer.DueTime == NetworkOperationLimits.StopAnswer);
 
-        // Act
+        // Act: the wait for the answer starts once the ACK of the STOP was handled. Advancing the time before would expire
+        // the wait for the ACK, and the STOP would wait for a retransmission that the time never reaches.
         var stop = hub.StopPairingAsync(CancellationToken.None);
         await simulator.WaitForStopAsync(AddFunction);
+        await simulator.Time.WaitForTimerAsync(NetworkOperationLimits.StopAnswer, answerTimers + 1);
         await simulator.PassAsync(ZWaveHubOperations.StopTimeout, timers + 1);
         await stop.WaitAsync(TestTimeouts.Default);
 

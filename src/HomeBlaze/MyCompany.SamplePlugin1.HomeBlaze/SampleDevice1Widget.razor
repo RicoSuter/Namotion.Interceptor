@@ -2,6 +2,9 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(SampleDevice1))]
 @inject IUserPermissions Permissions
 @implements ISubjectComponent
+@implements IDisposable
+@using Microsoft.JSInterop
+@inject IJSRuntime JSRuntime
 
 @if (Subject is SampleDevice1 device)
 {
@@ -11,6 +14,7 @@
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.Sensors" Class="mr-2" />
                 <MudText Typo="Typo.h6">@(Permissions.Read(device, static device => device.Name, null) ?? "Sample Device")</MudText>
+                <span class="sample-plugin-badge" @ref="_badge">Sample plugin</span>
             </MudStack>
 
             <MudDivider />
@@ -39,6 +43,30 @@
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
+
+    private ElementReference _badge;
+    private bool _disposed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && Subject is SampleDevice1)
+        {
+            // Served from the plugin package by the plugin static file endpoint of the host.
+            await using var module = await JSRuntime.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/MyCompany.SamplePlugin1.HomeBlaze/SampleDevice1Widget.razor.js");
+
+            // The widget can be removed while the module loads.
+            if (!_disposed)
+            {
+                await module.InvokeVoidAsync("markLoaded", _badge);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+    }
 
     private static RenderFragment Value(string caption, double? value, string unit) =>
         @<MudStack>
