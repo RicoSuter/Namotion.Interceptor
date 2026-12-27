@@ -334,9 +334,11 @@ public class MyStromApiTokenTests
         // Act
         await using var running = await MyStromTestHost.StartAsync(subject);
 
-        // Assert
+        // Assert - the third poll with the token follows the reconnect. Counting every /report would include the probe
+        // without the token, so the failing poll alone reaches three while the first connection still reads as running.
         await AsyncTestHelpers.WaitUntilAsync(() =>
-            device.CountRequests("/report") >= 3 && subject is { Status: ServiceStatus.Running, IsConnected: true });
+            device.Requests.Count(request => request is { PathAndQuery: "/report", Token: not null }) >= 3
+            && subject is { Status: ServiceStatus.Running, IsConnected: true });
         Assert.Equal(2, device.CountRequests("/info"));
     }
 
