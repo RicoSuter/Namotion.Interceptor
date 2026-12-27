@@ -376,6 +376,10 @@ public sealed partial class MarkdownContentParser
             return MarkdownParseResult.Empty;
         }
 
+        // Held until the parse has released the subjects it does not use, which then never start a hosted service.
+        // From the context the serializer creates them in: a page the storage loads is parsed before it is attached.
+        using var startup = _serializer.DeferHostedServiceStarts();
+
         var page = MarkdownPageParser.Parse(content);
         var basePath = GetLinkBasePath(parent);
         var pageName = EscapeForLink(Path.GetFileName(parent.FullPath));

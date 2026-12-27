@@ -53,6 +53,8 @@ Once the token is set, the web interface, and with it **Open Web UI**, may no lo
 | `TurnOn` | Turns the relay on |
 | `TurnOff` | Turns the relay off (respects `AllowTurnOff` flag) |
 
+The operations need a running switch: while it is stopped, they fail with an error instead of sending the request.
+
 ## State Properties
 
 | Property | Unit | Description |
