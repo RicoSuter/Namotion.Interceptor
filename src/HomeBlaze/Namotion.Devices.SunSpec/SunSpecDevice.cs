@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
@@ -16,6 +17,7 @@ using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Hosting;
 using Namotion.Interceptor.Modbus;
 using Namotion.Interceptor.Modbus.Client;
+using Namotion.Interceptor.Registry;
 
 namespace Namotion.Devices.SunSpec;
 
@@ -31,6 +33,7 @@ namespace Namotion.Devices.SunSpec;
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "A device root aggregates its function subjects and the capability interfaces it implements; splitting it would only spread the same dependencies across files.")]
 public partial class SunSpecDevice :
     BackgroundService,
+    IPrivateContextConfigurator,
     IModbusDiscovery,
     IConfigurable,
     IConnectionState,
@@ -89,6 +92,20 @@ public partial class SunSpecDevice :
     private TimeSpan _initialRediscoveryInterval;
     private bool _isPlannedRediscovery;
 
+    // Set before a source starts, so a configuration edit applies only through the restart it signals; read by the run loop.
+    private ModbusClientConfiguration _sourceConfiguration = new() { Host = string.Empty };
+    private TimeSpan _valueExpiry;
+
+    /// <summary>
+    /// The running source, or null. This subject owns it for the duration of its own run: the start or the run loop
+    /// starts it, and whichever of the run loop's restart and <see cref="StopAsync"/> takes it first stops and
+    /// disposes it, so a loop that never ran or outlives a timed out stop still leaves nothing running.
+    /// </summary>
+    private ModbusSubjectClientSource? _source;
+
+    /// <summary>Why the source the start tried to start failed, for the run loop to report and retry.</summary>
+    private Exception? _startFailure;
+
     // Written by a discovery, read by the next one; reset on a configuration change.
     private HashSet<byte> _missingUnitIds = [];
 
@@ -113,11 +130,11 @@ public partial class SunSpecDevice :
     // Written and read by the run loop; tests read it through ReconnectBackOffDelay.
     private long _reconnectBackOffDelayTicks;
 
-    // The poll time the current source reported once its initial load completed, and whether it was read yet; run loop only.
+    // The poll time the current source reported once its initial load completed, and whether it was read yet, and when
+    // the source started; reset when a source starts, otherwise run loop only.
     private DateTimeOffset? _pollTimeAtInitialLoad;
     private bool _hasPollTimeAtInitialLoad;
-
-    private bool _hasSource;
+    private long _sourceStartTimestamp;
 
     private int _discoveryCount;
 
@@ -204,9 +221,9 @@ public partial class SunSpecDevice :
     internal bool AreValuesCleared => !Volatile.Read(ref _hasUnclearedValues);
 
     /// <summary>
-    /// Gets whether a Modbus source exists: from its start until it is released, before the reconnect delay.
+    /// Gets whether a Modbus source exists: from its start until it is stopped, before the reconnect delay.
     /// </summary>
-    internal bool HasSource => Volatile.Read(ref _hasSource);
+    internal bool HasSource => Volatile.Read(ref _source) is not null;
 
     /// <summary>
     /// Gets the validated blocks of the current source, each with its effective unit ID. Set before a source starts.
@@ -519,6 +536,31 @@ public partial class SunSpecDevice :
         }
     }
 
+    public override async Task StartAsync(CancellationToken cancellationToken)
+    {
+        _startFailure = null;
+        // Started here rather than from the run loop, which the base start only schedules: the source registers in its
+        // own start, and inside this one that registration counts towards startup completion.
+        if (!string.IsNullOrWhiteSpace(HostAddress) && TryPrepareSource(SourceRestart.ConfigurationChanged, out _))
+        {
+            _startFailure = await TryStartSourceAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await base.StartAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken).ConfigureAwait(false);
+
+        // After the run loop has exited, and also for a loop that never ran because this stop landed first.
+        await StopSourceAsync(isConnectionStateKept: false, cancellationToken).ConfigureAwait(false);
+
+        IsConnected = false;
+        Status = ServiceStatus.Stopped;
+        StatusMessage = null;
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var restart = SourceRestart.ConfigurationChanged;
@@ -527,6 +569,9 @@ public partial class SunSpecDevice :
             var hostAddress = HostAddress;
             if (string.IsNullOrWhiteSpace(hostAddress))
             {
+                // An edit can clear the address after the start read it, so the start's source may still run.
+                Interlocked.Exchange(ref _startFailure, null);
+                await StopSourceAsync(isConnectionStateKept: false, stoppingToken).ConfigureAwait(false);
                 Status = ServiceStatus.Stopped;
                 StatusMessage = "No host address configured";
                 await WaitWithoutSourceAsync(Timeout.InfiniteTimeSpan, GetValueExpiry(GetEffectivePollingInterval(), MinimumValueExpiry), stoppingToken).ConfigureAwait(false);
@@ -536,72 +581,103 @@ public partial class SunSpecDevice :
 
             restart = await RunSourceAsync(hostAddress, restart, stoppingToken).ConfigureAwait(false);
         }
-
-        IsConnected = false;
-        Status = ServiceStatus.Stopped;
-        StatusMessage = null;
     }
 
+    /// <summary>
+    /// Runs the source, or starts one, until a configuration edit, a chain change, a rediscovery, a failure or missing
+    /// data asks for a new one, then stops it so that the next one never polls beside it, and waits the reconnect delay.
+    /// Returns without stopping it when the subject stops, whose own stop does.
+    /// </summary>
     private async Task<SourceRestart> RunSourceAsync(string hostAddress, SourceRestart previousRestart, CancellationToken stoppingToken)
     {
-        // Captured once, so a configuration edit applies only through the restart it signals.
-        var pollingInterval = GetEffectivePollingInterval();
-        var valueExpiry = GetValueExpiry(pollingInterval, MinimumValueExpiry);
-        if (previousRestart == SourceRestart.ConfigurationChanged)
-        {
-            ResetDiscoveryState(pollingInterval);
-        }
-
         var isPlannedRediscovery = previousRestart == SourceRestart.Rediscovery;
-        _isPlannedRediscovery = isPlannedRediscovery;
-        var source = await TryCreateSourceAsync(hostAddress, pollingInterval, valueExpiry, stoppingToken).ConfigureAwait(false);
-        if (source is null)
-        {
-            return SourceRestart.ConfigurationChanged;
-        }
 
-        var restart = SourceRestart.ConfigurationChanged;
-        try
+        var failure = Interlocked.Exchange(ref _startFailure, null);
+        if (failure is null && Volatile.Read(ref _source) is null)
         {
+            if (!TryPrepareSource(previousRestart, out var configurationError))
+            {
+                _logger.LogError(configurationError, "SunSpec device {HostAddress} has an invalid configuration.", hostAddress);
+                Status = ServiceStatus.Error;
+                StatusMessage = configurationError.Message;
+                await WaitWithoutSourceAsync(Timeout.InfiniteTimeSpan, GetValueExpiry(GetEffectivePollingInterval(), MinimumValueExpiry), stoppingToken).ConfigureAwait(false);
+                return SourceRestart.ConfigurationChanged;
+            }
+
             if (!isPlannedRediscovery)
             {
                 Status = ServiceStatus.Starting;
                 StatusMessage = "Connecting...";
             }
 
-            Volatile.Write(ref _hasSource, true);
-            _hasPollTimeAtInitialLoad = false;
-            var sourceStartTimestamp = Clock.GetTimestamp();
-            source.Diagnostics.Changed += RequestStatusCheck;
-            source.PollCompleted += RequestStatusCheck;
-            await this.AttachHostedServiceAsync(source, stoppingToken).ConfigureAwait(false);
-            restart = await MonitorSourceAsync(source, hostAddress, isPlannedRediscovery, valueExpiry, sourceStartTimestamp, stoppingToken).ConfigureAwait(false);
+            failure = await TryStartSourceAsync(stoppingToken).ConfigureAwait(false);
+        }
+
+        var source = Volatile.Read(ref _source);
+        var restart = await WatchSourceAsync(source, failure, hostAddress, isPlannedRediscovery, stoppingToken).ConfigureAwait(false);
+        if (stoppingToken.IsCancellationRequested)
+        {
+            return restart;
+        }
+
+        // Awaited before the next source connects, which a device that accepts a single client needs.
+        await StopSourceAsync(isConnectionStateKept: restart == SourceRestart.Rediscovery, stoppingToken).ConfigureAwait(false);
+        return await WaitToReconnectAsync(source, restart, stoppingToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Reports a source that failed to start, or mirrors a running one until it must restart, and returns why.
+    /// </summary>
+    private async Task<SourceRestart> WatchSourceAsync(
+        ModbusSubjectClientSource? source, Exception? startFailure, string hostAddress, bool isPlannedRediscovery, CancellationToken stoppingToken)
+    {
+        if (startFailure is not null)
+        {
+            // A start that the stop canceled did not fail.
+            if (!stoppingToken.IsCancellationRequested)
+            {
+                ReportFailure(startFailure, hostAddress);
+            }
+
+            return SourceRestart.Failed;
+        }
+
+        if (source is null)
+        {
+            return SourceRestart.ConfigurationChanged;
+        }
+
+        try
+        {
+            return await MonitorSourceAsync(source, hostAddress, isPlannedRediscovery, _valueExpiry, _sourceStartTimestamp, stoppingToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
-            // Stopping: the source is released below.
+            // Stopping: the subject's own stop stops the source.
+            return SourceRestart.ConfigurationChanged;
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "SunSpec device {HostAddress} failed.", hostAddress);
-            Status = ServiceStatus.Error;
-            StatusMessage = exception.Message;
-            restart = SourceRestart.Failed;
+            ReportFailure(exception, hostAddress);
+            return SourceRestart.Failed;
         }
-        finally
-        {
-            source.Diagnostics.Changed -= RequestStatusCheck;
-            source.PollCompleted -= RequestStatusCheck;
-            await ReleaseSourceAsync(source, hostAddress, isConnectionStateKept: restart == SourceRestart.Rediscovery, stoppingToken).ConfigureAwait(false);
-            Volatile.Write(ref _hasSource, false);
-        }
+    }
 
-        // A poll the source completed after the last status update.
-        ObservePolledData(source.Diagnostics.Polling.LastPollTime);
+    /// <summary>
+    /// Waits the reconnect delay after <paramref name="source"/> stopped, and returns why the next source starts.
+    /// </summary>
+    private async Task<SourceRestart> WaitToReconnectAsync(ModbusSubjectClientSource? source, SourceRestart restart, CancellationToken stoppingToken)
+    {
+        var valueExpiry = _valueExpiry;
+        if (source is not null)
+        {
+            // A poll the source completed after the last status update.
+            ObservePolledData(source.Diagnostics.Polling.LastPollTime);
+        }
 
         var reconnectDelay = restart is SourceRestart.Unreachable or SourceRestart.NoData
-            ? BackOff(SunSpecConnectionFailure.GetBackOffCause(restart, source.Diagnostics.LastError, valueExpiry))
-            : GetReconnectDelay(restart, pollingInterval, RediscoveryReconnectDelay);
+            ? BackOff(SunSpecConnectionFailure.GetBackOffCause(restart, source?.Diagnostics.LastError, valueExpiry))
+            : GetReconnectDelay(restart, _sourceConfiguration.PollingInterval, RediscoveryReconnectDelay);
 
         // A planned rediscovery reconnects within a moment and keeps the values, so it never clears them.
         var hasConfigurationChanged = restart == SourceRestart.Rediscovery
@@ -609,6 +685,82 @@ public partial class SunSpecDevice :
             : await WaitWithoutSourceAsync(reconnectDelay, valueExpiry, stoppingToken).ConfigureAwait(false);
 
         return hasConfigurationChanged ? SourceRestart.ConfigurationChanged : restart;
+    }
+
+    private void ReportFailure(Exception exception, string hostAddress)
+    {
+        _logger.LogError(exception, "SunSpec device {HostAddress} failed.", hostAddress);
+        Status = ServiceStatus.Error;
+        StatusMessage = exception.Message;
+    }
+
+    /// <summary>Creates and starts a source, and returns why it failed, having stopped and disposed it, or null.</summary>
+    private async Task<Exception?> TryStartSourceAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var source = this.CreateModbusClientSource(_sourceConfiguration, _logger);
+            source.Diagnostics.Changed += RequestStatusCheck;
+            source.PollCompleted += RequestStatusCheck;
+            _hasPollTimeAtInitialLoad = false;
+            Volatile.Write(ref _source, source);
+            _sourceStartTimestamp = Clock.GetTimestamp();
+            await source.StartAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            await StopSourceAsync(isConnectionStateKept: false, CancellationToken.None).ConfigureAwait(false);
+            return exception;
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            // Published after a stop that already took the previous source, which only a timed out stop leaves running.
+            await StopSourceAsync(isConnectionStateKept: false, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Stops and disposes the source, if this caller takes it. A canceled token cuts the source's own stop short; the
+    /// dispose still runs.
+    /// </summary>
+    private async Task StopSourceAsync(bool isConnectionStateKept, CancellationToken cancellationToken)
+    {
+        if (Interlocked.Exchange(ref _source, null) is not { } source)
+        {
+            return;
+        }
+
+        source.Diagnostics.Changed -= RequestStatusCheck;
+        source.PollCompleted -= RequestStatusCheck;
+        try
+        {
+            await source.StopAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The caller's deadline, not a failure of the source.
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Failed to stop the Modbus source of {Device}.", Title);
+        }
+
+        try
+        {
+            await source.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Failed to dispose the Modbus source of {Device}.", Title);
+        }
+
+        if (!isConnectionStateKept)
+        {
+            IsConnected = false;
+        }
     }
 
     /// <summary>
@@ -783,72 +935,87 @@ public partial class SunSpecDevice :
             : null;
 
     /// <summary>
-    /// Prepares the discovery and creates the source, or reports an invalid configuration and waits for a change to it.
+    /// Validates the configuration and prepares the discovery for the next source, so that a configuration only an edit
+    /// can fix is reported as such rather than as a failure that is retried.
     /// </summary>
-    private async Task<ModbusSubjectClientSource?> TryCreateSourceAsync(
-        string hostAddress, TimeSpan pollingInterval, TimeSpan valueExpiry, CancellationToken stoppingToken)
+    private bool TryPrepareSource(SourceRestart restart, [NotNullWhen(false)] out Exception? error)
     {
-        if (TryGetUnitIds(UnitIds, out var unitIds, out var error))
+        var pollingInterval = GetEffectivePollingInterval();
+        var valueExpiry = GetValueExpiry(pollingInterval, MinimumValueExpiry);
+        if (restart == SourceRestart.ConfigurationChanged)
         {
-            try
-            {
-                _unitIds = unitIds;
-                _catalog = new SunSpecModelCatalog(_definitionDirectory.Load(GetModelDefinitionsDirectory(), SunSpecModelFactory.IsGenerated, _logger));
-
-                var blockDefinitions = _blockDefinitionDirectory.Load(GetBlockDefinitionsDirectory(), _logger, out var definitionError);
-
-                // A skipped file may be meant to replace a built-in layout that stalls the device, so no block is read
-                // with the built-in in its place.
-                if (definitionError is not null && Blocks is { Length: > 0 })
-                {
-                    throw new InvalidDataException(definitionError);
-                }
-
-                if (!SunSpecBlockConfigurationValidator.TryValidate(Blocks, unitIds, blockDefinitions, out var blocks, out var blockError))
-                {
-                    throw new InvalidDataException(blockError);
-                }
-
-                // Not reset with the other discovery state: changing an unrelated setting must not probe a block that may
-                // stall the device again.
-                if (_blockStatesEndpoint != (HostAddress, Port))
-                {
-                    _blockStatesEndpoint = (HostAddress, Port);
-                    _blockStates = [];
-                }
-
-                _blockStates = SunSpecBlockDiscovery.KeepUnchangedStates(_blockStates, BlockConfigurations, BlockDefinitions, blocks, blockDefinitions);
-                BlockDefinitions = blockDefinitions;
-                BlockConfigurations = blocks;
-
-                // The models still hold the previous source's polls, so they are only compared again after this source's discovery.
-                Volatile.Write(ref _isChainGuardArmed, false);
-
-                return this.CreateModbusClientSource(
-                    new ModbusClientConfiguration
-                    {
-                        Host = hostAddress,
-                        Port = Port,
-                        UnitId = unitIds[0],
-                        PollingInterval = pollingInterval,
-                        ConnectRequestDelay = GetEffectiveConnectRequestDelay(),
-                        RequestTimeout = RequestTimeout,
-                        MaximumRegisterGap = MaximumRegisterGap,
-                        MaximumUnreadCycles = GetMaximumUnreadCycles(pollingInterval, valueExpiry)
-                    },
-                    _logger);
-            }
-            catch (Exception exception)
-            {
-                _logger.LogError(exception, "SunSpec device {HostAddress} has an invalid configuration.", hostAddress);
-                error = exception.Message;
-            }
+            ResetDiscoveryState(pollingInterval);
         }
 
-        Status = ServiceStatus.Error;
-        StatusMessage = error;
-        await WaitWithoutSourceAsync(Timeout.InfiniteTimeSpan, valueExpiry, stoppingToken).ConfigureAwait(false);
-        return null;
+        if (!TryGetUnitIds(UnitIds, out var unitIds, out var unitIdError))
+        {
+            error = new ArgumentException(unitIdError);
+            return false;
+        }
+
+        SunSpecModelCatalog catalog;
+        IReadOnlyDictionary<string, SunSpecBlockDefinition> blockDefinitions;
+        string? definitionError;
+        ModbusClientConfiguration configuration;
+        try
+        {
+            catalog = new SunSpecModelCatalog(_definitionDirectory.Load(GetModelDefinitionsDirectory(), SunSpecModelFactory.IsGenerated, _logger));
+            blockDefinitions = _blockDefinitionDirectory.Load(GetBlockDefinitionsDirectory(), _logger, out definitionError);
+            configuration = new ModbusClientConfiguration
+            {
+                Host = HostAddress ?? string.Empty,
+                Port = Port,
+                UnitId = unitIds[0],
+                PollingInterval = pollingInterval,
+                ConnectRequestDelay = GetEffectiveConnectRequestDelay(),
+                RequestTimeout = RequestTimeout,
+                MaximumRegisterGap = MaximumRegisterGap,
+                MaximumUnreadCycles = GetMaximumUnreadCycles(pollingInterval, valueExpiry)
+            };
+            configuration.Validate();
+        }
+        catch (Exception exception)
+        {
+            error = exception;
+            return false;
+        }
+
+        // A skipped file may be meant to replace a built-in layout that stalls the device, so no block is read with the
+        // built-in in its place.
+        if (definitionError is not null && Blocks is { Length: > 0 })
+        {
+            error = new InvalidDataException(definitionError);
+            return false;
+        }
+
+        if (!SunSpecBlockConfigurationValidator.TryValidate(Blocks, unitIds, blockDefinitions, out var blocks, out var blockError))
+        {
+            error = new InvalidDataException(blockError);
+            return false;
+        }
+
+        // Not reset with the other discovery state: changing an unrelated setting must not probe a block that may stall
+        // the device again.
+        if (_blockStatesEndpoint != (HostAddress, Port))
+        {
+            _blockStatesEndpoint = (HostAddress, Port);
+            _blockStates = [];
+        }
+
+        _blockStates = SunSpecBlockDiscovery.KeepUnchangedStates(_blockStates, BlockConfigurations, BlockDefinitions, blocks, blockDefinitions);
+        BlockDefinitions = blockDefinitions;
+        BlockConfigurations = blocks;
+
+        _unitIds = unitIds;
+        _catalog = catalog;
+        _sourceConfiguration = configuration;
+        _valueExpiry = valueExpiry;
+        _isPlannedRediscovery = restart == SourceRestart.Rediscovery;
+
+        // The models still hold the previous source's polls, so they are only compared again after this source's discovery.
+        Volatile.Write(ref _isChainGuardArmed, false);
+        error = null;
+        return true;
     }
 
     /// <summary>
@@ -910,36 +1077,6 @@ public partial class SunSpecDevice :
     // failure. A rejected poll request is a per-cycle failure and no error.
     private static bool HasSourceFailed(ModbusClientDiagnostics diagnostics)
         => diagnostics.LastError is not (null or ModbusConfigurationException);
-
-    private async Task ReleaseSourceAsync(ModbusSubjectClientSource source, string hostAddress, bool isConnectionStateKept, CancellationToken stoppingToken)
-    {
-        try
-        {
-            await this.DetachHostedServiceAsync(source, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            // The hosting refuses detaching while the host stops, and then stops the source itself.
-        }
-        catch (Exception exception)
-        {
-            _logger.LogWarning(exception, "Failed to detach the Modbus source of {HostAddress}.", hostAddress);
-        }
-
-        try
-        {
-            await source.DisposeAsync().ConfigureAwait(false);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogWarning(exception, "Failed to dispose the Modbus source of {HostAddress}.", hostAddress);
-        }
-
-        if (!isConnectionStateKept)
-        {
-            IsConnected = false;
-        }
-    }
 
     /// <summary>
     /// Waits like <see cref="WaitForConfigurationChangeAsync"/> while no source exists, and clears the values once
@@ -1098,5 +1235,11 @@ public partial class SunSpecDevice :
         {
             return false;
         }
+    }
+
+    void IPrivateContextConfigurator.ConfigureContext(IInterceptorSubjectContext context)
+    {
+        // The discovery and the register resolver read the registry, so running alone needs one too.
+        context.WithRegistry();
     }
 }
