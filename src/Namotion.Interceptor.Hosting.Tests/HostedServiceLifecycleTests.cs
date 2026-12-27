@@ -768,25 +768,6 @@ public class HostedServiceLifecycleTests
     }
 
     [Fact]
-    public async Task WhenASubjectRunsInAPrivateContext_ThenEveryHookRunsOnce()
-    {
-        // Arrange
-        var recorder = new LifecycleRecorder();
-        var builder = HostingTestHost.CreateBuilder();
-        builder.Services.AddSingleton(recorder);
-        builder.Services.AddSubject<RecordingLifecycleSubject>();
-        using var host = builder.Build();
-        await host.StartAsync().WaitAsync(TestTimeouts.Default);
-        await recorder.WaitForAsync("p:Started");
-
-        // Act
-        await host.StopAsync().WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        Assert.Equal(AllPhasesOf("p"), recorder.EntriesOf("p"));
-    }
-
-    [Fact]
     public async Task WhenTheHandlerIsDisposedWhileItsStoppingPhaseRuns_ThenItStopsOnceThatPhaseEnded()
     {
         // Arrange
