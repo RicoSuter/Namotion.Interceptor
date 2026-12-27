@@ -3,6 +3,7 @@ using System.Collections.Frozen;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
 
 namespace HomeBlaze.Automation.Persistence;

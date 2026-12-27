@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using HomeBlaze.Services;
+using HomeBlaze.Abstractions;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Mcp;
 
