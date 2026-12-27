@@ -14,6 +14,9 @@ internal sealed class RecordingConfigurationWriter : IConfigurationWriter
     /// <summary>Awaited by every write before it returns, when set.</summary>
     public Task? Gate { get; set; }
 
+    /// <summary>Makes a write wait for <see cref="Gate"/> also once it is cancelled, as a write queued behind another one does.</summary>
+    public bool IgnoresCancellation { get; set; }
+
     public IReadOnlyList<IInterceptorSubject> Subjects
     {
         get
@@ -27,6 +30,8 @@ internal sealed class RecordingConfigurationWriter : IConfigurationWriter
 
     public async Task<bool> WriteConfigurationAsync(IInterceptorSubject subject, CancellationToken cancellationToken)
     {
+        // Taken at the start of the write, so that a test can set the result of a later write while this one is pending.
+        var result = Result;
         lock (_lock)
         {
             _subjects.Add(subject);
@@ -34,9 +39,9 @@ internal sealed class RecordingConfigurationWriter : IConfigurationWriter
 
         if (Gate is { } gate)
         {
-            await gate.WaitAsync(cancellationToken);
+            await gate.WaitAsync(IgnoresCancellation ? CancellationToken.None : cancellationToken);
         }
 
-        return Result;
+        return result;
     }
 }

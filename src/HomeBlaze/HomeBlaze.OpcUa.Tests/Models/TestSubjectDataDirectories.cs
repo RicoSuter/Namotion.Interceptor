@@ -4,7 +4,7 @@ namespace HomeBlaze.OpcUa.Tests.Models;
 
 /// <summary>
 /// Hands out <c>Subjects/&lt;id&gt;/</c> in the data directory, assigning a new id to an owner without one, and
-/// counts the requests. With <paramref name="neverCompletes"/> no request ever completes, not even a canceled one.
+/// counts the requests. With <paramref name="neverCompletes"/> a request ends only by its cancellation.
 /// </summary>
 internal sealed class TestSubjectDataDirectories(string dataDirectory, bool neverCompletes = false) : ISubjectDataDirectoryProvider
 {
@@ -17,7 +17,7 @@ internal sealed class TestSubjectDataDirectories(string dataDirectory, bool neve
         Interlocked.Increment(ref _requestCount);
         if (neverCompletes)
         {
-            return new TaskCompletionSource<string>().Task;
+            return new TaskCompletionSource<string>().Task.WaitAsync(cancellationToken);
         }
 
         owner.DataDirectoryId ??= Guid.NewGuid().ToString("N");

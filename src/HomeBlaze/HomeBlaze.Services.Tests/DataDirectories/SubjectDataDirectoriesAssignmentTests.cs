@@ -152,6 +152,42 @@ public class SubjectDataDirectoriesAssignmentTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenARequestIsCancelledWhileTheIdIsWritten_ThenItReturnsAtOnceAndTheWriteDecidesTheId(bool isWritten)
+    {
+        // Arrange
+        var dataDirectories = CreateDataDirectories();
+        var owner = new OwnerSubject(_context);
+        var writeGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _writer.Gate = writeGate.Task;
+        _writer.IgnoresCancellation = true;
+        _writer.Result = isWritten;
+        using var cancellation = new CancellationTokenSource();
+        var request = dataDirectories.GetDataDirectoryAsync(owner, cancellation.Token);
+        await AsyncTestHelpers.WaitUntilAsync(() => _writer.Subjects.Count == 1);
+
+        // Act
+        await cancellation.CancelAsync();
+
+        // Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request.WaitAsync(TestTimeouts.Default));
+        var assignedId = owner.DataDirectoryId;
+        Assert.NotNull(assignedId);
+
+        // A later request waits for the pending write rather than returning an id that is not saved.
+        var later = dataDirectories.GetDataDirectoryAsync(owner, CancellationToken.None);
+        Assert.False(later.IsCompleted);
+
+        _writer.Result = true;
+        writeGate.SetResult();
+        var result = await later.WaitAsync(TestTimeouts.Default);
+        Assert.Equal(Path.Combine(_dataDirectory, "Subjects", owner.DataDirectoryId!), result);
+        Assert.Equal(isWritten, assignedId == owner.DataDirectoryId);
+        Assert.Equal(isWritten ? 1 : 2, _writer.Subjects.Count);
+    }
+
+    [Theory]
     [InlineData("../x")]
     [InlineData("ABCDEF0123456789ABCDEF0123456789")]
     [InlineData("")]

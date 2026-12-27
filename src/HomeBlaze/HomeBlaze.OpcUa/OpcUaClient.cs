@@ -264,9 +264,7 @@ public partial class OpcUaClient
 
     async ValueTask<bool> IConnectorOwner<IOpcUaSubjectClientSource>.WaitUntilStartableAsync(CancellationToken cancellationToken)
     {
-        // The request is abandoned on cancellation: it may be writing the new id through the storage whose
-        // worker is applying the edit that cancels it.
-        _dataDirectory = await this.GetDataDirectoryAsync(cancellationToken).WaitAsync(cancellationToken);
+        _dataDirectory = await this.GetDataDirectoryAsync(cancellationToken);
         return true;
     }
 

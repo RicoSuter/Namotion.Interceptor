@@ -75,7 +75,8 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
     /// <inheritdoc />
     /// <remarks>
     /// While another instance owns the id, the request waits until that instance is detached and its hosted services have
-    /// stopped, logging a warning every 10 seconds.
+    /// stopped, logging a warning every 10 seconds. A cancellation ends the request at once; the save of a new id that has
+    /// started goes on, and the id is cleared again if it fails.
     /// </remarks>
     /// <exception cref="InvalidOperationException">The owner is not an interceptor subject, its <see cref="IDataDirectoryOwner.DataDirectoryId"/>
     /// property has no <see cref="ConfigurationAttribute"/>, its id is not 32 lowercase hexadecimal digits, a new id could not be saved,
@@ -295,6 +296,26 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
         // A concurrent request must not return while the id it reads is not saved yet.
         var assignmentLock = _assignmentLocks.GetValue(owner, static _ => new SemaphoreSlim(1, 1));
         await assignmentLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        var assignment = AssignIdAsync(owner, subject, assignmentLock);
+        try
+        {
+            // A writer may observe its token only once it starts to write, so the caller abandons the wait itself:
+            // whatever is ahead of the write may be waiting for this caller to stop.
+            return await assignment.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _ = assignment.ContinueWith(
+                task => _logger.LogWarning(task.Exception, "Saving the data folder id of {Subject} failed after its request was canceled.", subject),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            throw;
+        }
+    }
+
+    // Releases the assignment lock. Canceled only by Stop, as the save goes on when the request that started it is canceled.
+    private async Task<string> AssignIdAsync(IDataDirectoryOwner owner, IInterceptorSubject subject, SemaphoreSlim assignmentLock)
+    {
         try
         {
             var id = owner.DataDirectoryId;
@@ -313,7 +334,7 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
             var isWritten = false;
             try
             {
-                isWritten = await writer.WriteConfigurationAsync(subject, cancellationToken).ConfigureAwait(false);
+                isWritten = await writer.WriteConfigurationAsync(subject, _stopping.Token).ConfigureAwait(false);
             }
             finally
             {
