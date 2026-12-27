@@ -686,14 +686,37 @@ using Microsoft.Extensions.Hosting;
 using Namotion.Interceptor.Attributes;
 
 [InterceptorSubject]
-public partial class Recorder : BackgroundService, IDataDirectoryOwner
+public partial class Recorder : BackgroundService, IDataDirectoryOwner, IMonitoredService
 {
     [Configuration]
     public partial string? DataDirectoryId { get; set; } // assigned by the host, never set it
 
+    [State]
+    public partial ServiceStatus Status { get; private set; }
+
+    [State]
+    public partial string? StatusMessage { get; private set; }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var directory = await this.GetDataDirectoryAsync(stoppingToken);
+        string? directory;
+        try
+        {
+            // At every start, as the previous run's folder may have gone to another instance since.
+            directory = await this.GetDataDirectoryAsync(stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            Status = ServiceStatus.Error;
+            StatusMessage = exception.Message;
+            return;
+        }
+
+        Status = ServiceStatus.Running;
         if (directory is null)
         {
             return; // no host provides folders, such as in a unit test: run without persistence
@@ -707,19 +730,19 @@ public partial class Recorder : BackgroundService, IDataDirectoryOwner
 
 `GetDataDirectoryAsync` returns the full path of the folder, created if needed, or `null` when the context has no `ISubjectDataDirectoryProvider`, as in a unit test or standalone use. A test that needs a folder registers a provider over a temporary directory. The code that writes the data may be the subject's activated service instead of the subject, which then calls the method on the subject (see [Devices](#devices-a-subject-with-a-service)).
 
-The first request assigns the id and saves it with the subject's configuration, as `dataDirectoryId`, so a subject that never asks keeps its file unchanged. Therefore:
+The first request assigns the id and saves it with the subject's configuration, as `dataDirectoryId`, so a subject that never asks keeps its file unchanged. The rules for a subject that keeps data:
 
-- **Request the folder only when the subject is about to store something**, since the first request rewrites the configuration file.
-- **Request it only from the subject's own hosted run work**, such as `ExecuteAsync` or the run loop of its service. Never await it from `ApplyConfigurationAsync` or anything else that runs on a storage worker: the request waits for the storages to load and saves through them, so it can wait for the very work that awaits it.
+- **Without an id, request the folder only when the subject is about to store something**, since the first request rewrites the configuration file. A device that never reached its hardware, for example, has nothing to store yet.
+- **With an id, request the folder at every start and never keep the path across starts**, since a stopped instance no longer owns its folder. A request of the instance that owns the folder returns at once.
+- **Report a failed request in the status of the subject**, as for other startup failures, as the example does.
+- **Request it only from the subject's own hosted run work**, such as `ExecuteAsync`, `StopAsync` or the run loop of its service. Never await it from `ApplyConfigurationAsync` or anything else that runs on a storage worker: the request waits for the storages to load and saves through them, so it can wait for the very work that awaits it.
 - **Pass a token that your stop cancels**, since the request can wait.
 - **The subject must be saved in a configuration**, its own file or nested in another subject's. For a subject that nothing saves, the request throws.
 - **A type with a `[Configuration(RecreateOnChange = true)]` property cannot own a folder** yet. The request throws `NotSupportedException`.
 
-A request that fails throws, so report it in the status of the subject, as for other startup failures.
+**Waiting.** A request waits until the graph has settled: the root and the first load of every storage. While requests wait for it, a warning every 10 seconds names what is still loading. A folder has one owner instance at a time. A reloaded subject gets it only after the previous instance has left the graph and its hosted services have stopped (`StoppingAsync`, `StopAsync` and `StoppedAsync`), so a final write made there is seen by the new instance. A stop that hangs keeps the folder, and the waiting instance logs a warning every 10 seconds. A request made before the subject is attached to the graph is treated like one of a detached subject: the folder is released again once its hosted services have stopped. A canceled request returns at once. At shutdown, the waits end once every hosted service has stopped, so a subject sees its own stopping token canceled first, and a stop that asks for its folder still gets it.
 
-**Waiting.** A request waits until the graph has settled: the root and the first load of every storage. A folder has one owner instance at a time. A reloaded subject gets it only after the previous instance has left the graph and its hosted services have stopped (`StoppingAsync`, `StopAsync` and `StoppedAsync`), so a final write made there is seen by the new instance. A stop that hangs keeps the folder, and the waiting instance logs a warning every 10 seconds. A canceled request returns at once, and shutdown cancels all waits.
-
-**Duplicates.** A copied configuration file carries the same id. Two subjects that declare one id at startup both fail their requests until HomeBlaze is restarted with `dataDirectoryId` removed from the copy. A copy added while HomeBlaze runs waits for the original to release the folder, with the same warning.
+**Duplicates.** A copied configuration file carries the same id. Two subjects that declare one id at startup both fail their requests until HomeBlaze is restarted with `dataDirectoryId` removed from the copy. A copy added while HomeBlaze runs waits for the original to release the folder, with the same warning. In a rare case, a subject reloaded while the graph settles at startup can be counted together with its new instance, and then both fail their requests as duplicates until HomeBlaze is restarted.
 
 **Deletion.** Only an explicit delete through the storage, such as the **Delete** operation of a subject stored in a file, deletes folders: that of the deleted subject and those of the owners nested in its configuration, once they have stopped. Owners inside a nested storage keep theirs, as their files stay. A folder is also kept when its id is a startup duplicate or another subject still declares it. Moves, reloads, restarts, edits by hand and files deleted on disk never delete a folder.
 
