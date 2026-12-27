@@ -73,14 +73,14 @@ Feeds can be remote NuGet V3 service index URLs or local folder paths. In the ex
 | `feeds` | NuGet package sources (remote URLs or local folder paths), tried in order |
 | `hostIdentifier` | Host identifier for assembly attribute matching (required for automatic discovery via attributes) |
 | `hostPackages` | Manual override patterns for shared contract assemblies loaded into the default context (typically empty when using automatic discovery) |
-| `cacheDirectory` | Local directory for caching downloaded plugin packages (null = temporary directory, re-downloaded on restart) |
+| `cacheDirectory` | Local directory for caching downloaded plugin packages (null = temporary directory, re-downloaded on restart, and `Clear cache` is disabled) |
 | `plugins` | Plugin packages to load by name and optional version from the configured feeds |
 
 ### Subject Model
 
 The plugin system uses two subjects in the `HomeBlaze.Plugins` namespace:
 
-**PluginManager** -- owns plugin configuration and runtime state. Implements `IConfigurable` so it can be deserialized from `Plugins.json` via the `$type` discriminator. Its `[Configuration]` properties (`Plugins`, `Feeds`, `HostIdentifier`, `HostPackages`) are persisted. Its `[State]` property `LoadedPlugins` is a `Dictionary<string, Plugin>` keyed by package name, populated at startup from `PluginLoader`.
+**PluginManager** -- owns plugin configuration and runtime state. Implements `IConfigurable` so it can be deserialized from `Plugins.json` via the `$type` discriminator. Its `[Configuration]` properties (`Plugins`, `Feeds`, `HostIdentifier`, `HostPackages`, `CacheDirectory`) are persisted. Its `Clear cache` operation needs a cache folder that was configured at startup. Its `[State]` property `LoadedPlugins` is a `Dictionary<string, Plugin>` keyed by package name, populated at startup from `PluginLoader`.
 
 **Plugin** (in `HomeBlaze.Plugins`) -- represents a loaded plugin. Has `[State]` properties (`Name`, `Version`, `Description`, `Authors`, `IconUrl`, `Tags`, `Assemblies` (string[]), `HostDependencies`, `PrivateDependencies`, `Status`, `StatusMessage`), `[Derived]` properties (`Title`, `IconName`, `IconColor`), and a parameterless `[Operation] RemovePlugin()` that uses `this.Name`. Holds a reference to its parent `PluginManager`.
 
@@ -184,9 +184,37 @@ A plugin's styles and scripts are served from its loaded package at `_content/{p
 
 The Razor SDK packs the files of `wwwroot`, the scoped style bundle and the `.razor.js` modules into the `staticwebassets` folder of the package, taking them from the static web assets manifest that the build writes. `dotnet pack --no-build` reads the manifest of the configuration it packs, which is Release by default, while a plain `dotnet build` writes only the Debug one, so it fails or packs the files of an older Release build. Pass the same `-c` to both commands, or let `dotnet pack` build. A project with `GeneratePackageOnBuild`, such as the sample plugins, packs through `dotnet build` instead, because its `dotnet pack` does not build.
 
-### Plugin Updates
+### Installing and Updating a Plugin
 
-Plugins support unload and reload but not hot-reload. In practice, HomeBlaze restarts to pick up plugin changes. The update cycle is: unload the plugin group, update the version in `Plugins.json`, reload via `LoadPluginsAsync`.
+Plugins support unload and reload but not hot-reload. HomeBlaze restarts to pick up plugin changes. Relative feed and cache paths in `Plugins.json` resolve against the application folder, not the data folder, so in a container use absolute paths below `/data`, which the volume keeps across restarts. This `Plugins.json` loads plugins from a local feed folder, falls back to nuget.org for dependencies that are not in the folder, and caches the packages in a subfolder of the local feed:
+
+```json
+{
+  "$type": "HomeBlaze.Plugins.PluginManager",
+  "feeds": [
+    { "name": "local", "url": "/data/Plugins" },
+    { "name": "nuget.org", "url": "https://api.nuget.org/v3/index.json" }
+  ],
+  "hostIdentifier": "HomeBlaze",
+  "hostPackages": [],
+  "cacheDirectory": "/data/Plugins/.cache",
+  "plugins": [
+    { "packageName": "MyCompany.SamplePlugin1.HomeBlaze", "version": "1.0.0" }
+  ]
+}
+```
+
+Use a cache folder that holds only the plugin cache. `Clear cache` deletes only the unpacked packages in it, the `{id}/{version}` folders that hold a `.nuspec`, and keeps anything else. The cache folder must not be a filesystem root, a feed folder or a folder that contains one; a folder inside or beside a feed is fine.
+
+To pack a plugin, run `dotnet pack -p:IsPackable=true` and let it build; a project with `GeneratePackageOnBuild`, such as the sample plugins, packs through `dotnet build` instead. Do not add `--no-build` after a normal `dotnet build`, because the package then loses the static files (see [Static Files](#static-files)). Copy the resulting `.nupkg` into the feed folder, `data/Plugins` next to the compose file and `/data/Plugins` in the container, together with your own packages it depends on that no remote feed serves, such as `MyCompany.SamplePlugin1` and `MyCompany.Abstractions` for the sample.
+
+To update a plugin:
+
+1. Copy the new package into `data/Plugins`. When its version changed, set the new version in `Plugins.json`.
+2. When the package was rebuilt with the same version, run `Clear cache` on the plugin manager, which deletes the unpacked packages at the next start. The cache keeps one folder per package version, so a rebuilt package with an unchanged version is ignored until the cache is cleared. A new version gets its own folder, so it needs no `Clear cache`; clearing the cache then only frees the space the old versions take.
+3. Run `Shut down` on the Installation subject, or restart the application another way.
+
+`Shut down` is only available in a container; see [Restart policy and plugins](../../administration/installation.md#restart-policy-and-plugins) for the restart policy it needs.
 
 ### Host-Shared Package Discovery
 

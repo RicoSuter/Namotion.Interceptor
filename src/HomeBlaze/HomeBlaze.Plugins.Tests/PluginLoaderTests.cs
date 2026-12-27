@@ -32,6 +32,69 @@ public class PluginLoaderTests
         Assert.False(foundAfterDispose);
     }
 
+    [Fact]
+    public async Task WhenTheCacheFolderIsALocalFeedFolder_ThenLoadingThrowsAndKeepsTheFeed()
+    {
+        // Arrange
+        var feed = Path.Combine(Path.GetTempPath(), "plugin-loader-feed-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(feed, "Package", "1.0.0"));
+        File.WriteAllText(Path.Combine(feed, "Package", "1.0.0", "Package.nuspec"), "x");
+        File.WriteAllText(Path.Combine(feed, PluginCacheMarker.FileName), string.Empty);
+        try
+        {
+            using var loader = CreateLoader(new PluginConfiguration
+            {
+                Feeds = [new PluginFeedEntry { Name = "local", Url = feed }],
+                CacheDirectory = feed,
+            });
+
+            // Act & Assert
+            await Assert.ThrowsAsync<InvalidOperationException>(() => loader.LoadPluginsAsync(CancellationToken.None));
+            Assert.Null(loader.Loader);
+            Assert.True(Directory.Exists(Path.Combine(feed, "Package", "1.0.0")));
+        }
+        finally
+        {
+            Directory.Delete(feed, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task WhenAClearWasRequested_ThenLoadingClearsTheCacheAndKeepsTheFeed()
+    {
+        // Arrange
+        var root = Path.Combine(Path.GetTempPath(), "plugin-loader-clear-" + Guid.NewGuid().ToString("N"));
+        var feed = Path.Combine(root, "Plugins");
+        var cache = Path.Combine(feed, "Cache");
+        Directory.CreateDirectory(Path.Combine(cache, "Package", "1.0.0"));
+        File.WriteAllText(Path.Combine(cache, "Package", "1.0.0", "Package.nuspec"), "x");
+        File.WriteAllText(Path.Combine(feed, "Package.1.0.0.nupkg"), "x");
+        PluginCacheMarker.Request(cache);
+        try
+        {
+            using var loader = CreateLoader(new PluginConfiguration
+            {
+                Feeds = [new PluginFeedEntry { Name = "local", Url = feed }],
+                CacheDirectory = cache,
+            });
+
+            // Act
+            await loader.LoadPluginsAsync(CancellationToken.None);
+
+            // Assert
+            Assert.False(Directory.Exists(Path.Combine(cache, "Package", "1.0.0")));
+            Assert.False(File.Exists(Path.Combine(cache, PluginCacheMarker.FileName)));
+            Assert.True(File.Exists(Path.Combine(feed, "Package.1.0.0.nupkg")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static PluginLoader CreateLoader(PluginConfiguration configuration) =>
+        new(configuration, NullLoggerFactory.Instance, new PluginStaticAssets(NullLogger<PluginStaticAssets>.Instance));
+
     private static string FindPluginsFolder()
     {
         var directory = Path.GetDirectoryName(typeof(PluginLoaderTests).Assembly.Location)!;

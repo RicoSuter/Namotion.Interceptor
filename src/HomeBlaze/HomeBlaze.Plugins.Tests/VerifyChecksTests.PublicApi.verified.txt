@@ -93,6 +93,7 @@ namespace HomeBlaze.Plugins
     public class PluginLoader : System.IDisposable
     {
         public PluginLoader(HomeBlaze.Plugins.PluginConfiguration? config, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory, HomeBlaze.Plugins.StaticAssets.PluginStaticAssets staticAssets) { }
+        public string? CacheDirectory { get; }
         public Namotion.NuGet.Plugins.NuGetPluginLoadResult? LoadResult { get; }
         public Namotion.NuGet.Plugins.Loading.NuGetPluginLoader? Loader { get; }
         public void Dispose() { }
@@ -107,6 +108,11 @@ namespace HomeBlaze.Plugins
     public class PluginManager : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public PluginManager(HomeBlaze.Plugins.PluginLoader pluginLoader) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? CacheDirectory { get; set; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("ClearCache", "IsEnabled")]
+        public bool ClearCache_IsEnabled { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public HomeBlaze.Plugins.Models.PluginFeedEntry[] Feeds { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -126,6 +132,9 @@ namespace HomeBlaze.Plugins
         [HomeBlaze.Abstractions.Attributes.Operation(RequiresConfirmation=true, Title="Add Plugin")]
         public void AddPlugin(string packageName, string version) { }
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Deletes the unpacked plugin packages at the next start, so a rebuilt package with" +
+            " the same version is loaded again.", Icon="DeleteSweep", RequiresConfirmation=true, Title="Clear cache")]
+        public void ClearCache() { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
