@@ -67,7 +67,7 @@ public class OpcUaServerTests
     public async Task WhenThePathIsNotConfigured_ThenTheStartFailsWithoutWaitingForTheRoot()
     {
         // Arrange
-        await using var testHost = await OpcUaTestHost.StartAsync();
+        await using var testHost = await OpcUaTestHost.StartAsync(loadRoot: false);
         var server = testHost.CreateServer(path: string.Empty, isEnabled: false);
         testHost.Container.Server = server;
         await OpcUaTestHost.WaitForWrapperStartedAsync(server);
@@ -89,7 +89,7 @@ public class OpcUaServerTests
     public async Task WhenTheRootHasNotLoaded_ThenTheStartWaitsForItBeforeCreatingTheConnector()
     {
         // Arrange
-        await using var testHost = await OpcUaTestHost.StartAsync();
+        await using var testHost = await OpcUaTestHost.StartAsync(loadRoot: false);
         var server = testHost.CreateServer("/NotInTheGraph");
 
         // Act
@@ -199,7 +199,7 @@ public class OpcUaServerTests
     public async Task WhenTheSubjectLeavesTheGraphWhileAStartWaitsForTheRoot_ThenTheStartIsAbandoned()
     {
         // Arrange
-        await using var testHost = await OpcUaTestHost.StartAsync();
+        await using var testHost = await OpcUaTestHost.StartAsync(loadRoot: false);
 
         // Disabled, so the wrapper starts nothing itself and the start below comes from another caller.
         var server = testHost.CreateServer("/NotInTheGraph", isEnabled: false);
@@ -233,7 +233,7 @@ public class OpcUaServerTests
     public async Task WhenAStartWaitsForARootThatNeverLoads_ThenItFailsAndAStopCanRun()
     {
         // Arrange
-        await using var testHost = await OpcUaTestHost.StartAsync();
+        await using var testHost = await OpcUaTestHost.StartAsync(loadRoot: false);
         var server = testHost.CreateServer(
             "/NotInTheGraph", isEnabled: false, rootLoadWaitTimeout: TimeSpan.FromMilliseconds(200));
         testHost.Container.Server = server;
@@ -263,7 +263,7 @@ public class OpcUaServerTests
     public async Task WhenAReconfigurationIsCanceledWhileItsStartWaitsForTheRoot_ThenTheServerReportsStopped()
     {
         // Arrange
-        await using var testHost = await OpcUaTestHost.StartAsync();
+        await using var testHost = await OpcUaTestHost.StartAsync(loadRoot: false);
         var server = testHost.CreateServer("/NotInTheGraph", isEnabled: false);
         testHost.Container.Server = server;
 

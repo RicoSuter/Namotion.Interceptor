@@ -28,12 +28,16 @@ namespace HomeBlaze.OpcUa;
 [SubjectIcon("Cable")]
 [InterceptorSubject]
 public partial class OpcUaClient
-    : BackgroundService, IConfigurable, ITitleProvider, IIconProvider, IConnectorOwner<IOpcUaSubjectClientSource>
+    : BackgroundService, IConfigurable, ITitleProvider, IIconProvider, IDataDirectoryOwner,
+      IConnectorOwner<IOpcUaSubjectClientSource>
 {
     private readonly ILogger<OpcUaClient> _logger;
 
     /// <summary>The connector this wrapper owns for the duration of its own run.</summary>
     private readonly OwnedConnectorHost<IOpcUaSubjectClientSource> _connectorHost;
+
+    /// <summary>The data folder, or null when the context hands out none. Set by every start.</summary>
+    private string? _dataDirectory;
 
     // Configuration properties
 
@@ -88,6 +92,12 @@ public partial class OpcUaClient
     [Configuration]
     [State(Position = 0)]
     public partial bool IsEnabled { get; set; }
+
+    /// <summary>
+    /// Id of the folder in the data directory that keeps this client's certificate store. Assigned on its first start.
+    /// </summary>
+    [Configuration]
+    public partial string? DataDirectoryId { get; set; }
 
     // State properties
 
@@ -252,16 +262,29 @@ public partial class OpcUaClient
         return string.IsNullOrEmpty(ServerUrl) ? "Server URL is not configured" : null;
     }
 
+    async ValueTask<bool> IConnectorOwner<IOpcUaSubjectClientSource>.WaitUntilStartableAsync(CancellationToken cancellationToken)
+    {
+        _dataDirectory = await this.GetDataDirectoryAsync(cancellationToken);
+        return true;
+    }
+
     IOpcUaSubjectClientSource IConnectorOwner<IOpcUaSubjectClientSource>.CreateInstance()
     {
-        var rootPathSegments = RootPath?.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var configuration = CreateClientConfiguration();
+        var rootPathSegments = configuration.RootPath;
         var root = new OpcUaDynamicSubject(rootPathSegments is { Length: > 0 } ? rootPathSegments[^1] : "Root");
         Root = root;
 
+        return root.CreateOpcUaClientSource(configuration, _logger);
+    }
+
+    /// <summary>Creates the configuration of the next client source.</summary>
+    internal OpcUaClientConfiguration CreateClientConfiguration()
+    {
         var configuration = new OpcUaClientConfiguration
         {
             ServerUrl = ServerUrl,
-            RootPath = rootPathSegments,
+            RootPath = RootPath?.Split('/', StringSplitOptions.RemoveEmptyEntries),
             DefaultSamplingInterval = SamplingInterval,
             TypeResolver = new HomeBlazeOpcUaTypeResolver(_logger),
             ValueConverter = new OpcUaValueConverter(),
@@ -272,12 +295,13 @@ public partial class OpcUaClient
             AutoAcceptUntrustedCertificates = AcceptUntrustedServerCertificates,
         };
 
-        if (OpcUaCertificateStoreLocation.Resolve(this, "Client") is { } certificateStorePath)
+        // Per instance, so a certificate that one client accepts is not trusted by another.
+        if (_dataDirectory is not null)
         {
-            configuration.CertificateStoreBasePath = certificateStorePath;
+            configuration.CertificateStoreBasePath = Path.Combine(_dataDirectory, "Pki");
         }
 
-        return root.CreateOpcUaClientSource(configuration, _logger);
+        return configuration;
     }
 
     ConnectorDiagnostics IConnectorOwner<IOpcUaSubjectClientSource>.GetDiagnostics(IOpcUaSubjectClientSource source)
