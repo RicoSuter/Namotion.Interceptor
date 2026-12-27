@@ -65,9 +65,8 @@ public class WebTestingHostFactory<TProgram> : WebApplicationFactory<TProgram>
         // Point to test-specific plugin configuration
         builder.UseSetting("PluginConfigurationPath", Path.Combine(AppContext.BaseDirectory, "TestData", "Plugins.json"));
 
-        // The serializer of the configuration reads the types once, the first time it reads a configuration, which the
-        // hosted service that loads the root does. So the types of the tests are added by a hosted service that starts
-        // before every other one: added after the start of the server, they are missed whenever the root loads first.
+        // The types of the tests are added by a hosted service that starts before every other one, so that the root
+        // loads their files as subjects and not as plain JSON files.
         builder.ConfigureServices(services => services.Insert(0, ServiceDescriptor.Singleton<IHostedService>(
             provider => new TestTypeRegistration(this, provider.GetRequiredService<TypeProvider>()))));
 

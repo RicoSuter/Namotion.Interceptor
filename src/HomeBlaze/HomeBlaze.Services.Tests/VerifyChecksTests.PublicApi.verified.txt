@@ -236,8 +236,11 @@ namespace HomeBlaze.Services
     {
         public TypeProvider() { }
         public System.Collections.Generic.IReadOnlyCollection<System.Type> Types { get; }
+        public event System.EventHandler? TypesChanged;
+        public System.Collections.Generic.IReadOnlyList<System.Type> AddAssemblies(System.Collections.Generic.IEnumerable<System.Reflection.Assembly> assemblies) { }
         public HomeBlaze.Services.TypeProvider AddAssembly(System.Reflection.Assembly assembly) { }
-        public void AddTypes(System.Collections.Generic.IEnumerable<System.Type> types) { }
+        public System.Collections.Generic.IReadOnlyList<System.Type> AddTypes(System.Collections.Generic.IEnumerable<System.Type> types) { }
+        public bool TryGetType(string fullName, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out System.Type? type) { }
     }
 }
 namespace HomeBlaze.Services.Clients
