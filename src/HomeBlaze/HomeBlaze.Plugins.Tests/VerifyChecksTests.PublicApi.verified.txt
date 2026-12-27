@@ -1,4 +1,5 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.E2E.Tests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Plugins.Tests")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace HomeBlaze.Plugins.Models
@@ -156,6 +157,7 @@ namespace HomeBlaze.Plugins.StaticAssets
     {
         public PluginStaticAssets(Microsoft.Extensions.Logging.ILogger<HomeBlaze.Plugins.StaticAssets.PluginStaticAssets> logger) { }
         public System.Collections.Immutable.ImmutableArray<string> StyleSheets { get; }
+        public event System.Action? Changed;
         public System.IDisposable Add(Namotion.NuGet.Plugins.Loading.NuGetPlugin plugin) { }
     }
 }

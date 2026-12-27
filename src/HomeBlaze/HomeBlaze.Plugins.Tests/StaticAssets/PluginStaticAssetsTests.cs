@@ -110,6 +110,8 @@ public class PluginStaticAssetsTests : IDisposable
         // Arrange
         var registry = CreateRegistry();
         var packageDirectory = CreatePackage("P", false);
+        var raisedCount = 0;
+        registry.Changed += () => raisedCount++;
 
         // Act
         using var handle = registry.Add("P", packageDirectory);
@@ -117,6 +119,49 @@ public class PluginStaticAssetsTests : IDisposable
         // Assert
         Assert.False(registry.TryGetDirectory("P", out _));
         Assert.Empty(registry.StyleSheets);
+        Assert.Equal(0, raisedCount);
+    }
+
+    [Fact]
+    public void WhenAPackageIsAddedAndRemoved_ThenChangedIsRaisedAfterEachWithTheNewStyleSheets()
+    {
+        // Arrange
+        var registry = CreateRegistry();
+        var packageDirectory = CreatePackage("P", true, "P.bundle.scp.css");
+        var observedStyleSheets = new List<string[]>();
+        registry.Changed += () => observedStyleSheets.Add(registry.StyleSheets.ToArray());
+
+        // Act
+        var handle = registry.Add("P", packageDirectory);
+        handle.Dispose();
+        handle.Dispose();
+
+        // Assert
+        Assert.Equal(2, observedStyleSheets.Count);
+        Assert.Equal(["_content/P/P.bundle.scp.css"], observedStyleSheets[0]);
+        Assert.Empty(observedStyleSheets[1]);
+    }
+
+    [Fact]
+    public void WhenAChangedHandlerThrows_ThenTheRegistrationAndItsRemovalStillCompleteAndTheHandlersAfterItAreRaised()
+    {
+        // Arrange
+        var registry = CreateRegistry();
+        var packageDirectory = CreatePackage("P", true, "P.bundle.scp.css");
+        var raisedCount = 0;
+        registry.Changed += () => throw new InvalidOperationException("handler failure");
+        registry.Changed += () => raisedCount++;
+
+        // Act
+        var handle = registry.Add("P", packageDirectory);
+        var foundWhileRegistered = registry.TryGetDirectory("P", out _);
+        handle.Dispose();
+
+        // Assert
+        Assert.True(foundWhileRegistered);
+        Assert.False(registry.TryGetDirectory("P", out _));
+        Assert.Empty(registry.StyleSheets);
+        Assert.Equal(2, raisedCount);
     }
 
     public void Dispose()
