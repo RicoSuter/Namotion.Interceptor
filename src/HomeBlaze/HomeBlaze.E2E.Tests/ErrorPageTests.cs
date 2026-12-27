@@ -31,5 +31,6 @@ public class ErrorPageTests
         Assert.Contains("id=\"nav-drawer\"", html);
         Assert.DoesNotContain("href=\"pages/", html);
         Assert.DoesNotContain("mud-nav-group", html);
+        Assert.DoesNotContain("SamplePlugin", html);
     }
 }
