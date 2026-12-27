@@ -8,40 +8,40 @@ namespace Namotion.NuGet.Plugins.Resolution;
 /// <summary>
 /// Resolves the full transitive dependency tree for a package.
 /// </summary>
-public class DependencyGraphResolver
+internal class DependencyGraphResolver
 {
     private readonly IDependencyInfoProvider _provider;
     private readonly ILogger _logger;
     private readonly HostDependencyResolver? _hostDependencies;
-    private readonly Func<string, bool>? _isHostPackage;
+    private readonly TrustedPlatformAssemblies? _trustedPlatformAssemblies;
 
     internal DependencyGraphResolver(
         IDependencyInfoProvider provider,
         HostDependencyResolver? hostDependencies = null,
-        Func<string, bool>? isHostPackage = null,
+        TrustedPlatformAssemblies? trustedPlatformAssemblies = null,
         ILogger? logger = null)
     {
         _provider = provider;
         _logger = logger ?? NullLogger.Instance;
         _hostDependencies = hostDependencies;
-        _isHostPackage = isHostPackage;
+        _trustedPlatformAssemblies = trustedPlatformAssemblies;
     }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DependencyGraphResolver"/> class using the specified NuGet feeds.
+    /// A dependency whose id equals the name of an assembly of the running shared framework is
+    /// provided by the host and skipped; resolution fails when it requires a newer major or minor version than that assembly.
     /// </summary>
     /// <param name="feeds">The NuGet feeds to query for package metadata.</param>
     /// <param name="hostDependencies">Optional host dependency resolver for skipping already-provided packages.</param>
-    /// <param name="isHostPackage">Optional predicate that determines whether a package should be treated as host-provided.</param>
     /// <param name="includePrerelease">Whether to include pre-release package versions when resolving dependencies.</param>
     /// <param name="logger">An optional logger for diagnostic output.</param>
     public DependencyGraphResolver(
         IReadOnlyList<NuGetFeed> feeds,
         HostDependencyResolver? hostDependencies = null,
-        Func<string, bool>? isHostPackage = null,
         bool includePrerelease = false,
         ILogger? logger = null)
-        : this(new NuGetDependencyInfoProvider(feeds, includePrerelease, logger), hostDependencies, isHostPackage, logger)
+        : this(new NuGetDependencyInfoProvider(feeds, includePrerelease, logger), hostDependencies, TrustedPlatformAssemblies.Current, logger)
     {
     }
 
@@ -82,6 +82,19 @@ public class DependencyGraphResolver
         return result;
     }
 
+    /// <summary>
+    /// Collects the version ranges the tree requires of each package, including the packages resolution skips.
+    /// A node whose version is not the one in <paramref name="flatDependencies"/> was replaced by an upgrade,
+    /// so its own requirements are left out; those of its children are not.
+    /// </summary>
+    internal Dictionary<string, List<VersionRange>> FlattenRequirements(
+        DependencyNode root, Dictionary<string, NuGetVersion> flatDependencies)
+    {
+        var result = new Dictionary<string, List<VersionRange>>(StringComparer.OrdinalIgnoreCase);
+        FlattenRequirementsRecursive(root, flatDependencies, result);
+        return result;
+    }
+
     private static void FlattenRecursive(DependencyNode node, Dictionary<string, NuGetVersion> result)
     {
         if (!result.TryGetValue(node.PackageName, out var existing) || node.Version > existing)
@@ -95,6 +108,32 @@ public class DependencyGraphResolver
         }
     }
 
+    private static void FlattenRequirementsRecursive(
+        DependencyNode node,
+        Dictionary<string, NuGetVersion> flatDependencies,
+        Dictionary<string, List<VersionRange>> result)
+    {
+        if (flatDependencies[node.PackageName] == node.Version)
+        {
+            foreach (var (packageId, versionRange) in node.Requirements)
+            {
+                if (!result.TryGetValue(packageId, out var ranges))
+                {
+                    ranges = [];
+                    result[packageId] = ranges;
+                }
+
+                ranges.Add(versionRange);
+            }
+        }
+
+        // A child first visited under a replaced node gets no second node, so its requirements count.
+        foreach (var dependency in node.Dependencies)
+        {
+            FlattenRequirementsRecursive(dependency, flatDependencies, result);
+        }
+    }
+
     private async Task ResolveRecursiveAsync(
         DependencyNode node,
         Dictionary<string, NuGetVersion> visited,
@@ -102,6 +141,7 @@ public class DependencyGraphResolver
     {
         var dependencies = await _provider.GetDependenciesAsync(
             node.PackageName, node.Version.ToNormalizedString(), cancellationToken);
+        node.Requirements = dependencies;
 
         foreach (var (dependencyId, versionRange) in dependencies)
         {
@@ -138,10 +178,10 @@ public class DependencyGraphResolver
                 continue;
             }
 
-            // Skip dependencies matching the host package predicate
-            if (_isHostPackage?.Invoke(dependencyId) == true)
+            if (_trustedPlatformAssemblies?.TryGetFrameworkVersion(dependencyId, out var availableVersion) == true)
             {
-                _logger.LogDebug("Skipping host package {PackageId} during resolution (matched IsHostPackage predicate).", dependencyId);
+                ThrowIfNewerThanAvailable(dependencyId, versionRange, availableVersion);
+                _logger.LogDebug("Skipping host package {PackageId} during resolution (shared framework assembly).", dependencyId);
                 continue;
             }
 
@@ -157,6 +197,18 @@ public class DependencyGraphResolver
             visited[dependencyId] = resolvedVersion;
 
             await ResolveRecursiveAsync(dependencyNode, visited, cancellationToken);
+        }
+    }
+
+    private static void ThrowIfNewerThanAvailable(string packageId, VersionRange versionRange, Version availableVersion)
+    {
+        var requiredVersion = versionRange.MinVersion;
+        if (requiredVersion != null &&
+            !NuGetVersionCompatibility.IsCompatible(requiredVersion, new NuGetVersion(availableVersion.Major, availableVersion.Minor, 0)))
+        {
+            throw new InvalidOperationException(
+                $"The package '{packageId}' is required in version {requiredVersion.ToNormalizedString()}, " +
+                $"but the host provides its assembly in version {availableVersion}.");
         }
     }
 }

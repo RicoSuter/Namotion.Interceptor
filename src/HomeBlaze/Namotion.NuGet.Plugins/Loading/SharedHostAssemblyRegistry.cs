@@ -1,26 +1,26 @@
-using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.Loader;
+using NuGet.Versioning;
 
 namespace Namotion.NuGet.Plugins.Loading;
 
 /// <summary>
-/// Manages shared host assembly paths across all NuGetPluginLoader instances.
-/// Each instance tracks the paths it registered. On disposal, only those paths
-/// are removed. The Resolving handler tries all registered paths for a given
-/// assembly name until one succeeds.
+/// Manages the external host packages shared in the default context across all NuGetPluginLoader instances,
+/// one version per package. Each instance registers its own assembly paths of a package; the Resolving handler
+/// tries the registered paths for a given assembly name until one succeeds. A package's version stays registered
+/// while an instance registers it, and for the rest of the process once the handler resolved one of its assemblies,
+/// because the default context cannot unload it.
 /// When using multiple loader instances, sharing a single CacheDirectory is
 /// recommended to avoid redundant downloads.
 /// </summary>
 internal class SharedHostAssemblyRegistry : IDisposable
 {
+    // All static state and _disposed are guarded by StaticLock.
     private static readonly Lock StaticLock = new();
-    private static readonly ConcurrentDictionary<string, HashSet<string>> SharedAssemblyPaths
-        = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, SharedPackage> SharedPackages = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, SharedPackage> PackagesByAssemblyName = new(StringComparer.OrdinalIgnoreCase);
 
     private static int _instanceCount;
-
-    private readonly HashSet<string> _ownedPaths = new(StringComparer.OrdinalIgnoreCase);
 
     private bool _disposed;
 
@@ -35,34 +35,100 @@ internal class SharedHostAssemblyRegistry : IDisposable
         }
     }
 
-    public void AddAssemblyPath(string assemblyName, string path)
+    /// <summary>
+    /// Gets the registered version of a package, or null when none is.
+    /// </summary>
+    public NuGetVersion? GetVersion(string packageName)
     {
         lock (StaticLock)
         {
-            var paths = SharedAssemblyPaths.GetOrAdd(
-                assemblyName, _ => new HashSet<string>(StringComparer.OrdinalIgnoreCase));
-            paths.Add(path);
-            _ownedPaths.Add(path);
+            return SharedPackages.TryGetValue(packageName, out var package) ? package.Version : null;
+        }
+    }
+
+    /// <summary>
+    /// Registers a package version with this instance's assembly paths of it.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The instance is disposed.</exception>
+    /// <exception cref="InvalidOperationException">Another version of the package is registered.</exception>
+    public void AddPackage(string packageName, NuGetVersion version, IReadOnlyList<string> assemblyPaths)
+    {
+        lock (StaticLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            if (!SharedPackages.TryGetValue(packageName, out var package))
+            {
+                package = new SharedPackage(version);
+                SharedPackages[packageName] = package;
+            }
+            else if (package.Version != version)
+            {
+                throw new InvalidOperationException(
+                    $"The host-shared package '{packageName}' is registered in version {package.Version}, not {version}.");
+            }
+
+            if (!package.OwnerPaths.TryGetValue(this, out var paths))
+            {
+                paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                package.OwnerPaths[this] = paths;
+            }
+
+            foreach (var path in assemblyPaths)
+            {
+                paths.Add(path);
+                PackagesByAssemblyName.TryAdd(Path.GetFileNameWithoutExtension(path), package);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes this instance's registration of every package not in <paramref name="usedPackageNames"/>.
+    /// </summary>
+    public void ReleaseUnusedPackages(IReadOnlySet<string> usedPackageNames)
+    {
+        lock (StaticLock)
+        {
+            foreach (var (packageName, package) in SharedPackages)
+            {
+                if (!usedPackageNames.Contains(packageName))
+                {
+                    Release(packageName, package);
+                }
+            }
         }
     }
 
     private static Assembly? OnDefaultContextResolving(AssemblyLoadContext context, AssemblyName assemblyName)
     {
-        if (assemblyName.Name != null &&
-            SharedAssemblyPaths.TryGetValue(assemblyName.Name, out var paths))
+        if (assemblyName.Name is not { } name)
         {
-            string[] snapshot;
-            lock (StaticLock)
+            return null;
+        }
+
+        string[] paths;
+        lock (StaticLock)
+        {
+            if (!PackagesByAssemblyName.TryGetValue(name, out var package))
             {
-                snapshot = [.. paths];
+                return null;
             }
 
-            foreach (var path in snapshot)
+            paths = package.OwnerPaths.Values
+                .SelectMany(ownerPaths => ownerPaths)
+                .Where(path => string.Equals(Path.GetFileNameWithoutExtension(path), name, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+
+            // Means "may have loaded": set before loading, so a release during the load keeps the version, also
+            // when the load then fails.
+            package.IsResolved |= paths.Length > 0;
+        }
+
+        foreach (var path in paths)
+        {
+            if (File.Exists(path))
             {
-                if (File.Exists(path))
-                {
-                    return context.LoadFromAssemblyPath(path);
-                }
+                return context.LoadFromAssemblyPath(path);
             }
         }
 
@@ -71,28 +137,51 @@ internal class SharedHostAssemblyRegistry : IDisposable
 
     public void Dispose()
     {
-        if (!_disposed)
+        lock (StaticLock)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             _disposed = true;
 
-            lock (StaticLock)
+            foreach (var (packageName, package) in SharedPackages)
             {
-                foreach (var (assemblyName, paths) in SharedAssemblyPaths)
-                {
-                    paths.ExceptWith(_ownedPaths);
-                    if (paths.Count == 0)
-                    {
-                        SharedAssemblyPaths.TryRemove(assemblyName, out _);
-                    }
-                }
+                Release(packageName, package);
+            }
 
-                _ownedPaths.Clear();
+            if (--_instanceCount == 0)
+            {
+                AssemblyLoadContext.Default.Resolving -= OnDefaultContextResolving;
+            }
+        }
+    }
 
-                if (--_instanceCount == 0)
+    /// <summary>
+    /// Removes this instance's registration of the package; must hold StaticLock.
+    /// </summary>
+    private void Release(string packageName, SharedPackage package)
+    {
+        if (package.OwnerPaths.Remove(this) && package.OwnerPaths.Count == 0 && !package.IsResolved)
+        {
+            SharedPackages.Remove(packageName);
+            foreach (var (assemblyName, mappedPackage) in PackagesByAssemblyName)
+            {
+                if (mappedPackage == package)
                 {
-                    AssemblyLoadContext.Default.Resolving -= OnDefaultContextResolving;
+                    PackagesByAssemblyName.Remove(assemblyName);
                 }
             }
         }
+    }
+
+    private sealed class SharedPackage(NuGetVersion version)
+    {
+        public NuGetVersion Version { get; } = version;
+
+        public Dictionary<SharedHostAssemblyRegistry, HashSet<string>> OwnerPaths { get; } = [];
+
+        public bool IsResolved { get; set; }
     }
 }
