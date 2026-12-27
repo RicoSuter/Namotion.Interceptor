@@ -3,8 +3,10 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Services.DataDirectories;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
+using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Services.Tests.DataDirectories;
 
@@ -318,6 +320,53 @@ public class SubjectDataDirectoriesOwnershipTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenAMovedOwnerAsksForItsFolderBeforeItsAttachIsSeen_ThenItKeepsTheFolderAfterItsFirstStop()
+    {
+        // Arrange
+        Settle();
+        var id = NewId();
+        var owner = AddOwner("before", id);
+        var directory = await RequestAsync(owner);
+        RemoveChild("before");
+        var firstStop = await WaitForStopRequestAsync(owner);
+        Task<string>? requestAtTheAttach = null;
+        _context.AddService(new BeforeDataDirectoriesAttachHook(owner, () =>
+        {
+            // As a hosted service that the attach restarts, which asks for its folder before the data folders see the
+            // attach, while the stop of the detach ends.
+            requestAtTheAttach = _dataDirectories.GetDataDirectoryAsync(owner, CancellationToken.None);
+            firstStop.SetResult();
+        }));
+
+        // Act
+        // Without the synchronization context of the test, so that the release continues within the end of the stop.
+        await Task.Run(() => AddChild("after", owner));
+        var copy = AddOwner("copy", id);
+        var copyRequest = _dataDirectories.GetDataDirectoryAsync(copy, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(directory, await requestAtTheAttach!.WaitAsync(TestTimeouts.Default));
+        Assert.False(copyRequest.IsCompleted);
+    }
+
+    [Fact]
+    public async Task WhenTheOwnerRequestsAfterTheHostStopped_ThenItGetsItsFolderAtOnce()
+    {
+        // Arrange
+        Settle();
+        var owner = AddOwner("owner", NewId());
+        var directory = await RequestAsync(owner);
+        _dataDirectories.Stop();
+
+        // Act
+        var request = _dataDirectories.GetDataDirectoryAsync(owner, CancellationToken.None);
+
+        // Assert
+        Assert.True(request.IsCompletedSuccessfully);
+        Assert.Equal(directory, await request);
+    }
+
+    [Fact]
     public async Task WhenAMovedOwnerIsReloadedWhileItsFirstStopRuns_ThenTheNewInstanceWaitsForTheSecondStop()
     {
         // Arrange
@@ -453,5 +502,24 @@ public class SubjectDataDirectoriesOwnershipTests : IDisposable
     {
         _dataDirectories.Stop();
         Directory.Delete(_dataDirectory, recursive: true);
+    }
+
+    /// <summary>
+    /// Runs an action once, when the subject is attached to the context, after the registry and before the data folders.
+    /// </summary>
+    [RunsAfter(typeof(SubjectRegistry))]
+    [RunsBefore(typeof(SubjectDataDirectories))]
+    private sealed class BeforeDataDirectoriesAttachHook(IInterceptorSubject subject, Action action) : ILifecycleHandler
+    {
+        private Action? _action = action;
+
+        public void HandleLifecycleChange(SubjectLifecycleChange change)
+        {
+            if (_action is { } pending && change.IsContextAttach && ReferenceEquals(change.Subject, subject))
+            {
+                _action = null;
+                pending();
+            }
+        }
     }
 }

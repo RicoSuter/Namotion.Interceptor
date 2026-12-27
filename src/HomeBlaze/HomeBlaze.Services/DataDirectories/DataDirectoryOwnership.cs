@@ -10,8 +10,7 @@ namespace HomeBlaze.Services.DataDirectories;
 /// hosted services have stopped, and the ids that several attached owners declared when the graph settled are refused.
 /// </summary>
 /// <remarks>
-/// <see cref="Attached"/> and <see cref="Detached"/> must see every attach and detach of an owner, the attach before the
-/// owner's hosted services restart, so that a re-attached owner keeps its id.
+/// <see cref="Attached"/> and <see cref="Detached"/> must see every attach and detach of an owner, each after the registry.
 /// </remarks>
 internal sealed class DataDirectoryOwnership
 {
@@ -123,6 +122,7 @@ internal sealed class DataDirectoryOwnership
                 // folder must not wait for its own release.
                 if (ReferenceEquals(holder.Owner, owner))
                 {
+                    KeepIfAttached(holder, subject);
                     return;
                 }
             }
@@ -147,6 +147,27 @@ internal sealed class DataDirectoryOwnership
             }
 
             _ = ReleaseAsync(holder, releaseGeneration);
+        }
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="owner"/> owns <paramref name="id"/>, and then keeps the id with an attached owner as
+    /// <see cref="Attached"/> does. Does not wait and does not throw.
+    /// </summary>
+    /// <param name="owner">The requesting owner.</param>
+    /// <param name="subject">The requesting owner as a subject.</param>
+    /// <param name="id">The data folder id of the owner.</param>
+    public bool TryKeep(IDataDirectoryOwner owner, IInterceptorSubject subject, string id)
+    {
+        lock (_lock)
+        {
+            if (!_holders.TryGetValue(id, out var holder) || !ReferenceEquals(holder.Owner, owner))
+            {
+                return false;
+            }
+
+            KeepIfAttached(holder, subject);
+            return true;
         }
     }
 
@@ -297,6 +318,17 @@ internal sealed class DataDirectoryOwnership
         }
 
         holder.Released.TrySetResult();
+    }
+
+    // Under the lock. A request of an attached owner keeps its id as its attach does, since the hosted services that its
+    // attach restarts can ask before Attached sees the attach. Read under the lock: the registry forgets a subject before
+    // Detached sees its detach, so a detach that follows a positive read starts its own release.
+    private static void KeepIfAttached(Holder holder, IInterceptorSubject subject)
+    {
+        if (subject.TryGetRegisteredSubject() is not null)
+        {
+            holder.MarkAttached();
+        }
     }
 
     private static string Describe(IInterceptorSubject subject) =>

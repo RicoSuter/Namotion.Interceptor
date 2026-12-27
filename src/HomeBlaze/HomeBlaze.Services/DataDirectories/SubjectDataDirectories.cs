@@ -16,10 +16,8 @@ namespace HomeBlaze.Services.DataDirectories;
 /// </summary>
 // After the registry, so that a storage container that leaves the graph is out of the registry when this handler wakes
 // the settling to collect the containers again; before it, the settling could find the container again and wait on it.
-// Before the context inheritance, and so before the hosting handler that runs after it, so that a re-attached owner is
-// marked before its hosted services restart and ask for their folder.
+// The ownership relies on it as well, see DataDirectoryOwnership.
 [RunsAfter(typeof(SubjectRegistry))]
-[RunsBefore(typeof(ContextInheritanceHandler))]
 public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILifecycleHandler
 {
     private static readonly ConditionalWeakTable<Type, StrongBox<bool>> IdPropertyIsConfiguration = new();
@@ -74,7 +72,8 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
 
     /// <inheritdoc />
     /// <remarks>
-    /// While another instance owns the id, the request waits until that instance is detached and its hosted services have
+    /// A request of the instance that owns the id returns at once, whatever the token and <see cref="Stop"/>. While
+    /// another instance owns the id, the request waits until that instance is detached and its hosted services have
     /// stopped, logging a warning every 10 seconds. A cancellation ends the request at once; the save of a new id that has
     /// started goes on, and the id is cleared again if it fails.
     /// </remarks>
@@ -82,12 +81,18 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
     /// property has no <see cref="ConfigurationAttribute"/>, its id is not 32 lowercase hexadecimal digits, a new id could not be saved,
     /// or more than one attached owner declared the id when the graph settled.</exception>
     /// <exception cref="NotSupportedException">The owner type has a <see cref="ConfigurationAttribute.RecreateOnChange"/> property.</exception>
-    /// <exception cref="OperationCanceledException">The token was cancelled or <see cref="Stop"/> was called.</exception>
+    /// <exception cref="OperationCanceledException">The token was cancelled or <see cref="Stop"/> was called before the owner owned the id.</exception>
     public async Task<string> GetDataDirectoryAsync(IDataDirectoryOwner owner, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(owner);
         var subject = owner as IInterceptorSubject ?? throw new InvalidOperationException(
             $"The data directory owner '{owner.GetType().FullName}' is not an interceptor subject.");
+
+        // Before the tokens are observed, so that the owner also gets its folder in its stop at the shutdown.
+        if (owner.DataDirectoryId is { } currentId && _ownership.TryKeep(owner, subject, currentId))
+        {
+            return CreateDirectory(currentId);
+        }
 
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopping.Token);
         await _settled.Value.WaitAsync(cancellation.Token).ConfigureAwait(false);
@@ -95,10 +100,7 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
         ValidateOwnerType(subject);
         var id = await GetOrAssignIdAsync(owner, subject, cancellation.Token).ConfigureAwait(false);
         await _ownership.AcquireAsync(owner, subject, id, cancellation.Token).ConfigureAwait(false);
-
-        var directory = Path.Combine(_subjectsDirectory, id);
-        Directory.CreateDirectory(directory);
-        return directory;
+        return CreateDirectory(id);
     }
 
     /// <inheritdoc />
@@ -249,6 +251,13 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
         {
             _logger.LogWarning(exception, "The data folder {DataDirectoryId} of the deleted subject {Subject} could not be deleted and is left behind.", id, subject);
         }
+    }
+
+    private string CreateDirectory(string id)
+    {
+        var directory = Path.Combine(_subjectsDirectory, id);
+        Directory.CreateDirectory(directory);
+        return directory;
     }
 
     private async Task SettleAsync()
