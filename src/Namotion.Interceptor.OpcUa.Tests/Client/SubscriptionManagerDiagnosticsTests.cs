@@ -493,6 +493,64 @@ public class SubscriptionManagerDiagnosticsTests
     }
 
     [Fact]
+    public async Task WhenAnItemFailsToSubscribeThenItsNodeIsUnknownThenItFailsAgain_ThenItGetsEveryRetryBeforeEscalation()
+    {
+        // Arrange - two retries spent, then the node is unknown for a while.
+        var (source, manager, pollingManager, _, monitoredItem) = await CreateEscalationSetupAsync(StatusCodes.BadTooManyMonitoredItems);
+        await using var _ = source;
+        await using var __ = manager;
+        await using var ___ = pollingManager;
+        for (var attempt = 0; attempt < SubscriptionManager.MaxHealAttemptsBeforeEscalation - 1; attempt++)
+        {
+            await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+        }
+
+        monitoredItem.SetError(new ServiceResult(StatusCodes.BadNodeIdUnknown));
+        await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+
+        // Act
+        monitoredItem.SetError(new ServiceResult(StatusCodes.BadTooManyMonitoredItems));
+        for (var attempt = 0; attempt < SubscriptionManager.MaxHealAttemptsBeforeEscalation - 1; attempt++)
+        {
+            await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+        }
+
+        var countBeforeTheLastRetry = pollingManager.PollingItemCount;
+        await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(0, countBeforeTheLastRetry);
+        Assert.Equal(1, pollingManager.PollingItemCount);
+    }
+
+    [Fact]
+    public async Task WhenApplyChangesThrowsForTheWholeBatch_ThenItemsWithoutAnErrorAreKeptForRetry()
+    {
+        // Arrange - an item the batch failure left not created and without a status of its own.
+        var configuration = CreateConfiguration();
+        configuration.EnablePollingFallback = false;
+        await using var source = CreateClientSource(configuration: configuration);
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        await using var manager = CreateManager(
+            source,
+            propertyWriter,
+            configuration,
+            new ConcurrentQueue<Exception>(),
+            static (_, _) => Task.FromException(new ServiceResultException(StatusCodes.BadServerHalted, "halted")));
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        var monitoredItem = CreateFailedNameItem(source, StatusCodes.Good);
+        subscription.AddItem(monitoredItem);
+        manager.TrackMonitoredItem(monitoredItem);
+
+        // Act
+        await manager.ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, CancellationToken.None);
+
+        // Assert
+        Assert.Contains(monitoredItem, subscription.MonitoredItems);
+        Assert.True(manager.IsTracked(monitoredItem));
+    }
+
+    [Fact]
     public async Task WhenPrimaryApplyChangesTokenIsCancelled_ThenFailureIsNotReportedAndFilteringContinues()
     {
         // Arrange
@@ -769,7 +827,7 @@ public class SubscriptionManagerDiagnosticsTests
             source.ReportBackgroundError,
             NullLogger.Instance);
 
-        private static MonitoredItem CreateFailedNameItem(OpcUaSubjectClientSource source, uint statusCode)
+    private static MonitoredItem CreateFailedNameItem(OpcUaSubjectClientSource source, uint statusCode)
     {
         var property = new RegisteredSubject((TestRoot)source.RootSubject)
             .TryGetProperty(nameof(TestRoot.Name))!;

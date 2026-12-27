@@ -186,7 +186,8 @@ internal class SubscriptionManager : IAsyncDisposable
 
     /// <summary>
     /// Whether the item still belongs to a property. A detached subject's items stay in the SDK subscription until the
-    /// session ends, untracked.
+    /// session ends, untracked: the health monitor does not count them, and the escalation does not poll them, but an
+    /// ApplyChanges for a tracked item in the same subscription still creates them, and their notifications are ignored.
     /// </summary>
     internal bool IsTracked(MonitoredItem item) => _monitoredItems.ContainsKey(item.ClientHandle);
 
@@ -481,6 +482,12 @@ internal class SubscriptionManager : IAsyncDisposable
     /// </summary>
     internal static FailedMonitoredItemDisposition ClassifyFailedItem(StatusCode statusCode, bool pollingEnabled)
     {
+        // A failed item without a status of its own was left by an ApplyChanges that failed for the whole batch.
+        if (StatusCode.IsGood(statusCode))
+        {
+            return FailedMonitoredItemDisposition.KeepForRetry;
+        }
+
         if (IsSubscriptionUnsupported(statusCode))
         {
             return pollingEnabled
@@ -541,7 +548,8 @@ internal class SubscriptionManager : IAsyncDisposable
 
     /// <summary>
     /// Escalates a retryable item that keeps failing past <see cref="MaxHealAttemptsBeforeEscalation"/>
-    /// to polling instead of retrying forever, unless its node is unknown, which polling cannot read either. Runs only when polling is enabled; reconnect clears the
+    /// to polling instead of retrying forever, unless its node is unknown, which polling cannot read
+    /// either. Runs only when polling is enabled; reconnect clears the
     /// polling set and re-attempts every item, so escalation is not permanent.
     /// </summary>
     public async Task EscalatePersistentlyFailedItemsAsync(CancellationToken cancellationToken)

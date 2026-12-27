@@ -307,7 +307,7 @@ internal sealed class PollingManager : IAsyncDisposable
         foreach (var item in _pollingItems.Values.ToArray())
         {
             var key = item.NodeId.ToString();
-            _pollingItems.TryUpdate(key, item with { LastValue = null }, item);
+            _pollingItems.TryUpdate(key, item with { LastValue = null, FailedStatusCode = 0 }, item);
             // If TryUpdate fails, item was removed or modified concurrently - skip silently
         }
     }

@@ -27,6 +27,8 @@ public class FailedMonitoredItemDispositionTests
     [InlineData(StatusCodes.BadUserAccessDenied, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
     [InlineData(StatusCodes.BadNotReadable, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
     [InlineData(StatusCodes.BadNotImplemented, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
+    // Not created and no error, as after an ApplyChanges that threw for the whole batch: retried.
+    [InlineData(StatusCodes.Good, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
     // Retried, see OpcUaStatusCodeClassifier.
     [InlineData(StatusCodes.BadNodeIdUnknown, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
     [InlineData(StatusCodes.BadNodeIdUnknown, false, nameof(FailedMonitoredItemDisposition.KeepForRetry))]

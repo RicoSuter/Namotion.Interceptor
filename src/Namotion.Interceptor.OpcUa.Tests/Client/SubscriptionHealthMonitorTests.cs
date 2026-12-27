@@ -224,6 +224,44 @@ public class SubscriptionHealthMonitorTests
         Assert.Empty(logger.Warnings);
     }
 
+    [Fact]
+    public void WhenItemIsNotCreatedWithoutAnError_ThenIsRetryableReturnsTrue()
+    {
+        // Arrange - as after an ApplyChanges that threw for the whole batch.
+        var item = CreateMonitoredItem(StatusCodes.Good, created: false);
+
+        // Act
+        var isRetryable = SubscriptionHealthMonitor.IsRetryable(item);
+
+        // Assert
+        Assert.True(isRetryable);
+    }
+
+    [Fact]
+    public async Task WhenAnItemWhoseNodeWasUnknownIsCreated_ThenItsSubscriptionIsReported()
+    {
+        // Arrange
+        var item = CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false);
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(item);
+        var monitor = new SubscriptionHealthMonitor(
+            NullLogger.Instance,
+            static _ => { },
+            applyChangesAsync: (_, _) =>
+            {
+                item.ServerId = 1;
+                item.SetError(ServiceResult.Good);
+                return Task.CompletedTask;
+            });
+        var recovered = new List<Subscription>();
+
+        // Act
+        await monitor.CheckAndHealSubscriptionsAsync([subscription], static _ => true, recovered.Add, CancellationToken.None);
+
+        // Assert
+        Assert.Same(subscription, Assert.Single(recovered));
+    }
+
     private static MonitoredItem CreateMonitoredItem(uint statusCode, bool created)
     {
         var item = new MonitoredItem(NullTelemetryContext.Instance)

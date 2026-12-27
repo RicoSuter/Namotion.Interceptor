@@ -29,7 +29,7 @@ internal sealed class SubscriptionHealthMonitor
     /// Retries the failed monitored items of every subscription that has any.
     /// </summary>
     /// <param name="subscriptions">The subscriptions to check.</param>
-    /// <param name="isTracked">Whether an item still belongs to a property; an untracked item is left alone.</param>
+    /// <param name="isTracked">Whether an item still belongs to a property; an untracked item never triggers a retry.</param>
     /// <param name="onItemsRecovered">Called for a subscription in which at least one item recovered.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     public async Task CheckAndHealSubscriptionsAsync(
@@ -73,7 +73,7 @@ internal sealed class SubscriptionHealthMonitor
                     }
                     else
                     {
-                        // Each item was warned about when it failed, and one the server does not have never recovers.
+                        // Each item was warned about when it failed, and a node the server does not have yet keeps failing.
                         _logger.LogDebug(
                             "OPC UA subscription {Id}: none of {Total} failed items recovered.", subscription.Id, unhealthyCount);
                     }
@@ -128,11 +128,14 @@ internal sealed class SubscriptionHealthMonitor
 
     /// <summary>
     /// Determines if a failed monitored item should be retried.
-    /// Returns false for permanent design-time errors, true for transient errors.
+    /// Returns false for permanent design-time errors, true for transient errors and for an item that is not created and
+    /// has no status of its own, as after an ApplyChanges that failed for the whole batch.
     /// </summary>
     internal static bool IsRetryable(MonitoredItem item)
     {
         var statusCode = item.Status?.Error?.StatusCode ?? StatusCodes.Good;
-        return OpcUaStatusCodeClassifier.IsTransientError(statusCode);
+        return StatusCode.IsGood(statusCode)
+            ? !item.Created
+            : OpcUaStatusCodeClassifier.IsTransientError(statusCode);
     }
 }

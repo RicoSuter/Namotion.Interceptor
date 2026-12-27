@@ -496,8 +496,8 @@ builder.Services.AddOpcUaSubjectClientSource(
 - Retries transient errors (for example `BadTooManyMonitoredItems`, `BadOutOfService`) for up to three consecutive health checks (roughly 15 seconds at the default interval), so a genuinely transient failure recovers on its own.
 - If an item keeps failing past that bound and `EnablePollingFallback` is enabled (the default), it escalates to polling rather than retrying the subscription forever. An item whose node the server does not know (`BadNodeIdUnknown`) is the exception: a read fails for it as well, so it stays subscribed and is retried at every health check until the node appears.
 - With polling disabled there is nothing better to escalate to, so the item keeps being retried and recovers on its own once the node returns; it is never dropped.
-- Nodes that do not support subscriptions (`BadNotSupported`, `BadMonitoredItemFilterUnsupported`) fall back to polling immediately when enabled.
-- Skips permanent design-time errors (`BadAttributeIdInvalid`, `BadIndexRangeInvalid`). `BadNodeIdUnknown` is retried: a server that is starting answers it for every node it has not created yet, and the address space can change within a session.
+- Nodes that do not support subscriptions (`BadNotSupported`, `BadMonitoredItemFilterUnsupported`) fall back to polling when enabled: at once when the item is created, and past the retry bound when a retry first reports it.
+- Skips permanent design-time errors (`BadAttributeIdInvalid`, `BadIndexRangeInvalid`). `BadNodeIdUnknown` is retried: a server that is starting answers it for every node it has not created yet, and a node can be added later in the session. Only an item that failed to be created is retried; a node removed after its item was created is not detected until the next reconnect. An item left without a status by a request that failed for the whole batch is retried as well.
 - Reconnect re-attempts a real subscription for every item, so escalation to polling is not permanent.
 - Health checks run at configurable intervals (minimum: 1 second, default: 5 seconds).
 
@@ -728,7 +728,7 @@ This built-in client registers the `ClaimedPropertyCount` gauge, so it reports t
 | `IsReconnecting` | A reconnection attempt is in flight. A distinct sub-state of not being operational, not a second spelling of it. |
 | `SessionId` | The current session identifier, `null` when there is no session. |
 | `SubscriptionCount` | Active OPC UA subscriptions. |
-| `MonitoredItemCount` | Monitored items across all subscriptions. |
+| `MonitoredItemCount` | Monitored items across all subscriptions, including items still retried because their node is unknown. |
 
 `Reconnects` is the reconnection history. Every counter is monotonic since `StartTime`, so a reconnect storm is visible as `TotalAttempts` climbing without `TotalSucceeded` keeping up. `LastConnectionTime` is the exception listed first below: it is not a counter and deliberately survives the epoch reset, because it records a discrete past event rather than an amount accumulated during the run.
 
