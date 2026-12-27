@@ -99,40 +99,36 @@ internal class SharedHostAssemblyRegistry : IDisposable
         }
     }
 
-    private static Assembly? OnDefaultContextResolving(AssemblyLoadContext context, AssemblyName assemblyName)
-    {
-        if (assemblyName.Name is not { } name)
-        {
-            return null;
-        }
+    /// <summary>
+    /// Gets the path the default context loads an assembly of a registered package from when it resolves it now, or
+    /// null when none is registered.
+    /// </summary>
+    public string? GetAssemblyPath(string assemblyName) => FindAssemblyPath(assemblyName, markResolved: false);
 
+    private static Assembly? OnDefaultContextResolving(AssemblyLoadContext context, AssemblyName assemblyName) =>
+        assemblyName.Name is { } name && FindAssemblyPath(name, markResolved: true) is { } path ? context.LoadFromAssemblyPath(path) : null;
+
+    private static string? FindAssemblyPath(string assemblyName, bool markResolved)
+    {
         string[] paths;
         lock (StaticLock)
         {
-            if (!PackagesByAssemblyName.TryGetValue(name, out var package))
+            if (!PackagesByAssemblyName.TryGetValue(assemblyName, out var package))
             {
                 return null;
             }
 
             paths = package.OwnerPaths.Values
                 .SelectMany(ownerPaths => ownerPaths)
-                .Where(path => string.Equals(Path.GetFileNameWithoutExtension(path), name, StringComparison.OrdinalIgnoreCase))
+                .Where(path => string.Equals(Path.GetFileNameWithoutExtension(path), assemblyName, StringComparison.OrdinalIgnoreCase))
                 .ToArray();
 
             // Means "may have loaded": set before loading, so a release during the load keeps the version, also
             // when the load then fails.
-            package.IsResolved |= paths.Length > 0;
+            package.IsResolved |= markResolved && paths.Length > 0;
         }
 
-        foreach (var path in paths)
-        {
-            if (File.Exists(path))
-            {
-                return context.LoadFromAssemblyPath(path);
-            }
-        }
-
-        return null;
+        return paths.FirstOrDefault(File.Exists);
     }
 
     public void Dispose()
