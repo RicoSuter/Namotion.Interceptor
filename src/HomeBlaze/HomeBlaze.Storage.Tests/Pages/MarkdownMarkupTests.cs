@@ -1,6 +1,7 @@
 using System.Net;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
+using HomeBlaze.Storage.Internal.Templates;
 using Namotion.Interceptor;
 
 namespace HomeBlaze.Storage.Tests.Pages;
@@ -136,5 +137,114 @@ public class MarkdownMarkupTests
         Assert.Equal(
             new[] { null, $"\n<p>An <img alt=\"{GetPowerText(page)}\"> image.</p>\n", "<p>After.</p>\n" },
             markup.Select(segment => segment.Html));
+    }
+
+    [Fact]
+    public async Task WhenTemplatesAreKept_ThenABlockWithAValueIsTheSameTemplateOnEveryRender()
+    {
+        // Arrange
+        var page = await AddPageAsync("First.\n\nSecond {{ meter/Power }} end.\n\nThird.");
+        var templates = new Dictionary<RenderExpression, MarkupTemplate?>();
+
+        // Act
+        var first = MarkdownMarkup.GetRenderSegments(page.Children.Values, timeZone: null, templates: templates);
+        var second = MarkdownMarkup.GetRenderSegments(page.Children.Values, timeZone: null, templates: templates);
+
+        // Assert
+        Assert.Equal(new[] { null, "\n<p>First.</p>\n", null, "<p>Third.</p>\n" }, first.Select(segment => segment.Html));
+        var template = first[2].Template!;
+        Assert.Equal(
+            new[]
+            {
+                MarkupTemplateFrameKind.OpenElement, MarkupTemplateFrameKind.Markup, MarkupTemplateFrameKind.Value,
+                MarkupTemplateFrameKind.Markup, MarkupTemplateFrameKind.CloseElement, MarkupTemplateFrameKind.Markup
+            },
+            template.Frames.Select(frame => frame.Kind));
+        Assert.Equal(page.Children.Values.OfType<RenderExpression>().Single().GetText(null), template.GetText(template.Frames[2], null));
+        Assert.Same(template, second[2].Template);
+    }
+
+    [Fact]
+    public async Task WhenAnAttributeHasSeveralValues_ThenItsTextIsJoinedFromThem()
+    {
+        // Arrange
+        var page = await AddPageAsync("<div title=\"&lt;{{ meter/Power | raw }}&gt;{{ meter/Power | raw }}\"></div>");
+        var templates = new Dictionary<RenderExpression, MarkupTemplate?>();
+
+        // Act
+        var segments = MarkdownMarkup.GetRenderSegments(page.Children.Values, timeZone: null, templates: templates);
+
+        // Assert
+        var template = segments.Single(segment => segment.Template is not null).Template!;
+        var attribute = template.Frames.Single(frame => frame.Kind == MarkupTemplateFrameKind.Attribute);
+        Assert.Equal("<1234.5>1234.5", template.GetText(attribute, null));
+    }
+
+    [Theory]
+    [InlineData("<img src=\"{{ meter/Power | raw }}.png\">", "<img src=\"1234.5.png\">")]
+    [InlineData("<pre class=\"mermaid\">A{{ meter/Power | raw }}</pre>", "<pre class=\"mermaid\">A1234.5</pre>")]
+    [InlineData("<div>{{ meter/Power | raw }}", "<div>1234.5")]
+    public async Task WhenABlockCannotBeATemplate_ThenItIsOneMarkupStringWithItsValues(string text, string expected)
+    {
+        // Arrange
+        var page = await AddPageAsync(text);
+        var templates = new Dictionary<RenderExpression, MarkupTemplate?>();
+
+        // Act
+        var first = MarkdownMarkup.GetRenderSegments(page.Children.Values, timeZone: null, templates: templates);
+        var second = MarkdownMarkup.GetRenderSegments(page.Children.Values, timeZone: null, templates: templates);
+
+        // Assert
+        Assert.All(first.Concat(second), segment => Assert.Null(segment.Template));
+        Assert.Contains(expected, string.Concat(first.Select(segment => segment.Html)));
+        Assert.Contains(expected, string.Concat(second.Select(segment => segment.Html)));
+        Assert.Null(Assert.Single(templates).Value);
+    }
+
+    [Fact]
+    public async Task WhenAnExpressionHasAnError_ThenItsBlockIsOneMarkupStringWithTheError()
+    {
+        // Arrange
+        var page = await AddPageAsync("Power {{ meter/Power | unknown }} W.");
+
+        // Act
+        var segments = MarkdownMarkup.GetRenderSegments(
+            page.Children.Values, timeZone: null, templates: new Dictionary<RenderExpression, MarkupTemplate?>());
+
+        // Assert
+        Assert.All(segments, segment => Assert.Null(segment.Template));
+        Assert.Contains("data-testid=\"expression-error\"", string.Concat(segments.Select(segment => segment.Html)));
+    }
+
+    [Fact]
+    public async Task WhenAWidgetStandsBetweenTheTagsOfAnElement_ThenBothPartsStayMarkup()
+    {
+        // Arrange
+        var page = await AddPageAsync(
+            $"<div>\n<b>{{{{ meter/Power | raw }}}}</b>\n\n:: {Namespace}.TestMeter Power=1\n::\n\n<i>{{{{ meter/Power | raw }}}}</i>\n</div>");
+
+        // Act
+        var segments = MarkdownMarkup.GetRenderSegments(
+            page.Children.Values, timeZone: null, templates: new Dictionary<RenderExpression, MarkupTemplate?>());
+
+        // Assert
+        Assert.All(segments, segment => Assert.Null(segment.Template));
+        Assert.Equal(2, segments.Count(segment => segment.Html?.Contains("1234.5", StringComparison.Ordinal) == true));
+        Assert.Equal(2, segments.Count(segment => segment.Widget is TestMeter));
+    }
+
+    [Fact]
+    public async Task WhenTextIsGrouped_ThenABlockWithAValueStaysMarkup()
+    {
+        // Arrange
+        var page = await AddPageAsync("Power {{ meter/Power | raw }} W.");
+
+        // Act
+        var segments = MarkdownMarkup.GetRenderSegments(
+            page.Children.Values, timeZone: null, groupsText: true, new Dictionary<RenderExpression, MarkupTemplate?>());
+
+        // Assert
+        Assert.All(segments, segment => Assert.Null(segment.Template));
+        Assert.Contains(segments, segment => segment.Html?.Contains("Power 1234.5 W.", StringComparison.Ordinal) == true);
     }
 }

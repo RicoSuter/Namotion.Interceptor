@@ -269,6 +269,26 @@ The reader sees "Speed: 600 RPM", and the tooltip of the text shows the target s
 - **In the frontmatter**.
 - **In the address of a markdown link**: `[text](https://example.com/{{ path }})` gives a broken link. Write the link as an HTML `<a>` element, where an expression works inside the `href` attribute.
 
+### How a Change Is Shown
+
+A changed value changes only its own text or attribute on the page. The elements around it stay as they are, also in HTML and SVG that you write: a CSS animation runs on, a CSS transition runs from the old value to the new one, a text selection stays, and an opened `<details>` element stays open.
+
+~~~~markdown
+<div style="width: {{ /Demo/Conveyor/CurrentSpeed | raw }}px; height: 8px; background: teal; transition: width 1s"></div>
+~~~~
+
+The reader sees a bar that glides to its new width whenever the speed changes.
+
+This needs HTML that a browser builds as you wrote it. Other HTML shows the same values, but each change builds the HTML around it again, up to the next widget block, which restarts its animations. That is the case with:
+
+- **Tags that do not match**: an element without its closing tag, such as a `<li>` without `</li>`, tags closed in another order, or a tag that ends with `/>` outside of an `<svg>`, except for elements without content such as `<br/>`.
+- **Elements in a place where a browser moves them**: such as a `<div>` in a `<p>`, or a `<tr>` directly in a `<table>` without a `<tbody>`.
+- **Names in the wrong case**: SVG names need their exact case, such as `viewBox` and `linearGradient`, and HTML elements lower case.
+- **A value where it is not text or a quoted attribute value**: such as `<div title={{ path }}>`, or in a comment or a `<style>` element.
+- **A value in an `<img>`, a `<pre>`, a button or a form field**, which includes a Mermaid diagram with a value, or in an attribute with a prefix such as `xlink:href`. Use `href` in place of `xlink:href`.
+- **An element with a value in it that has a script attribute**: such as `onclick`. A `<script>` element anywhere has the same effect.
+- **An expression with an error**.
+
 ### Expression Limits
 
 - **Length and depth**: An expression is at most 1000 characters long and nests at most 32 levels. Each parenthesis counts as a level, and so does each `not` or `!`, so a chain of them reaches the limit. A longer or deeper expression shows an error in place of the value.

@@ -320,13 +320,14 @@ namespace HomeBlaze.Storage.Internal
     }
     public static class MarkdownMarkup
     {
-        public static System.Collections.Generic.List<HomeBlaze.Storage.Internal.MarkdownRenderSegment> GetRenderSegments(System.Collections.Generic.IEnumerable<Namotion.Interceptor.IInterceptorSubject> children, HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone, bool groupsText = false) { }
+        public static System.Collections.Generic.List<HomeBlaze.Storage.Internal.MarkdownRenderSegment> GetRenderSegments(System.Collections.Generic.IEnumerable<Namotion.Interceptor.IInterceptorSubject> children, HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone, bool groupsText = false, System.Collections.Generic.Dictionary<HomeBlaze.Storage.Internal.RenderExpression, HomeBlaze.Storage.Internal.Templates.MarkupTemplate?>? templates = null) { }
     }
     public readonly struct MarkdownRenderSegment : System.IEquatable<HomeBlaze.Storage.Internal.MarkdownRenderSegment>
     {
-        public MarkdownRenderSegment(string? Html, Namotion.Interceptor.IInterceptorSubject? Widget, HomeBlaze.Storage.Internal.HtmlSegment? Start = null) { }
+        public MarkdownRenderSegment(string? Html, Namotion.Interceptor.IInterceptorSubject? Widget, HomeBlaze.Storage.Internal.HtmlSegment? Start = null, HomeBlaze.Storage.Internal.Templates.MarkupTemplate? Template = null) { }
         public string? Html { get; init; }
         public HomeBlaze.Storage.Internal.HtmlSegment? Start { get; init; }
+        public HomeBlaze.Storage.Internal.Templates.MarkupTemplate? Template { get; init; }
         public Namotion.Interceptor.IInterceptorSubject? Widget { get; init; }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
@@ -348,6 +349,37 @@ namespace HomeBlaze.Storage.Internal
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+}
+namespace HomeBlaze.Storage.Internal.Templates
+{
+    public sealed class MarkupTemplate
+    {
+        public MarkupTemplate(System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame> frames, System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.RenderExpression> expressions) { }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame> Frames { get; }
+        public string GetText(in HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame frame, HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone) { }
+    }
+    public readonly struct MarkupTemplateFrame : System.IEquatable<HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame>
+    {
+        public MarkupTemplateFrame(HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrameKind Kind, string? Text = null, int ValueIndex = -1, System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts = default) { }
+        public HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrameKind Kind { get; init; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts { get; init; }
+        public string? Text { get; init; }
+        public int ValueIndex { get; init; }
+    }
+    public enum MarkupTemplateFrameKind
+    {
+        Markup = 0,
+        Value = 1,
+        OpenElement = 2,
+        Attribute = 3,
+        CloseElement = 4,
+    }
+    public readonly struct MarkupTemplatePart : System.IEquatable<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart>
+    {
+        public MarkupTemplatePart(string? Text, int ValueIndex = -1) { }
+        public string? Text { get; init; }
+        public int ValueIndex { get; init; }
     }
 }
 namespace HomeBlaze.Storage.Metadata
