@@ -387,6 +387,7 @@ src/HomeBlaze/HomeBlaze/Data/History/
 src/HomeBlaze/HomeBlaze/Data/Agents/
 src/HomeBlaze/HomeBlaze/Data/AutomationState/
 src/HomeBlaze/HomeBlaze/Data/OpcUa/
+src/HomeBlaze/HomeBlaze/Data/Subjects/
 src/HomeBlaze/HomeBlaze/Data/DataProtection-Keys/
 src/HomeBlaze/HomeBlaze/Data/Secrets.json
 # Performance pass artifacts
