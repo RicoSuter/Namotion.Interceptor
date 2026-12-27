@@ -104,17 +104,18 @@ public class SunSpecDeviceTests
     }
 
     [Fact]
-    public void WhenNoPathIsConfigured_ThenDefinitionsAreInTheDataDirectory()
+    public void WhenNoPathIsConfigured_ThenThereIsNoDefinitionsDirectory()
     {
         // Arrange
-        var dataDirectory = Path.Combine(Path.GetTempPath(), "sunspec-data");
-        var device = TestHost.CreateAttachedDevice(dataDirectory);
+        var device = TestHost.CreateAttachedDevice(Path.Combine(Path.GetTempPath(), "sunspec-data"));
 
         // Act
-        var directory = device.GetModelDefinitionsDirectory();
+        var modelDirectory = device.GetModelDefinitionsDirectory();
+        var blockDirectory = device.GetBlockDefinitionsDirectory();
 
         // Assert
-        Assert.Equal(Path.Combine(dataDirectory, "SunSpec", "Models"), directory);
+        Assert.Null(modelDirectory);
+        Assert.Null(blockDirectory);
     }
 
     [Fact]
@@ -143,16 +144,6 @@ public class SunSpecDeviceTests
 
         // Assert
         Assert.Equal(path, device.GetModelDefinitionsDirectory());
-    }
-
-    [Fact]
-    public void WhenThereIsNoDataDirectory_ThenThereIsNoDefaultDefinitionsDirectory()
-    {
-        // Act
-        var device = TestHost.CreateAttachedDevice();
-
-        // Assert
-        Assert.Null(device.GetModelDefinitionsDirectory());
     }
 
     [Fact]
