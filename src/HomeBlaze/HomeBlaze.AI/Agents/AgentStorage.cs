@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -7,71 +5,24 @@ using Microsoft.Extensions.Logging;
 namespace HomeBlaze.AI.Agents;
 
 /// <summary>
-/// The data files of an agent: their names, a flat storage name derived from the agent's canonical path followed by
-/// one suffix per file, and their reading and writing.
+/// The data files of an agent: their names in the agent's data folder, and their reading and writing.
 /// </summary>
 internal static class AgentStorage
 {
-    /// <summary>The suffix of the timeline file.</summary>
-    public const string TimelineSuffix = ".timeline.jsonl";
+    /// <summary>The name of the timeline file.</summary>
+    public const string TimelineFileName = "timeline.jsonl";
 
-    /// <summary>The suffix of the memory file.</summary>
-    public const string MemorySuffix = ".memory.json";
+    /// <summary>The name of the memory file.</summary>
+    public const string MemoryFileName = "memory.json";
 
-    /// <summary>The suffix of the session file written before session kinds existed.</summary>
-    public const string LegacySessionSuffix = ".session.json";
+    /// <summary>The name of the run statistics file.</summary>
+    public const string StatsFileName = "stats.json";
 
-    /// <summary>The suffix of the run statistics file.</summary>
-    public const string StatsSuffix = ".stats.json";
+    /// <summary>The name of the working directory of external processes.</summary>
+    public const string WorkingDirectoryName = "workdir";
 
-    /// <summary>The suffix of the working directory of external processes.</summary>
-    public const string WorkingDirectorySuffix = ".workdir";
-
-    private const string SessionPrefix = ".session.";
+    private const string SessionPrefix = "session.";
     private const string JsonExtension = ".json";
-    private const string RootName = "_root";
-    private const string HashSeparator = "__";
-
-    // The Windows set, so data directories move between platforms without renames.
-    private static readonly char[] InvalidFileNameCharacters = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
-
-    /// <summary>
-    /// The storage name of the agent at a canonical path: its segments joined with '_', for example
-    /// <c>Agents_Claude</c> for <c>/Agents/Claude</c>. When a segment contains '_' or a character that is invalid in
-    /// file names, which is replaced by '_', the name ends with "__" and a hash of the path, so two paths never share
-    /// a name. Paths that differ only in letter case get names that differ only in letter case, which share files on
-    /// a case-insensitive file system.
-    /// </summary>
-    public static string GetName(string subjectPath)
-    {
-        var trimmed = subjectPath.Trim('/');
-        if (trimmed.Length == 0)
-        {
-            // A segment never starts with '_' without getting a hash, so no path with segments has this name.
-            return RootName;
-        }
-
-        var isAmbiguous = false;
-        var characters = trimmed.ToCharArray();
-        for (var index = 0; index < characters.Length; index++)
-        {
-            var character = characters[index];
-            if (character == '/')
-            {
-                // An empty segment would put "__" into the name, which marks a hash.
-                isAmbiguous |= characters[index - 1] == '_';
-                characters[index] = '_';
-            }
-            else if (character == '_' || InvalidFileNameCharacters.Contains(character) || char.IsControl(character))
-            {
-                isAmbiguous = true;
-                characters[index] = '_';
-            }
-        }
-
-        var name = new string(characters);
-        return isAmbiguous ? name + HashSeparator + GetPathHash(trimmed) : name;
-    }
 
     /// <summary>
     /// Reads a data file of an agent and parses it, or returns null when the agent has no storage, the file does not
@@ -141,9 +92,9 @@ internal static class AgentStorage
         }
     }
 
-    /// <summary>The suffix of the session file of a session kind: lowercase letters, digits and hyphens.</summary>
+    /// <summary>The name of the session file of a session kind: lowercase letters, digits and hyphens.</summary>
     /// <exception cref="ArgumentException">The kind is empty or has other characters.</exception>
-    public static string GetSessionSuffix(string sessionKind)
+    public static string GetSessionFileName(string sessionKind)
     {
         if (!IsValidSessionKind(sessionKind))
         {
@@ -154,12 +105,11 @@ internal static class AgentStorage
     }
 
     /// <summary>
-    /// Deletes the session files of the agent named <paramref name="storageName"/> except the one of
-    /// <paramref name="keptKind"/> (all when null), including the legacy file without a kind. Returns whether a file of
-    /// another kind was deleted; the legacy file does not count. Failures are not thrown: a file that cannot be deleted
-    /// stays, and the next call tries again.
+    /// Deletes the session files in <paramref name="directory"/> except the one of <paramref name="keptKind"/> (all
+    /// when null). Returns whether a file was deleted. Failures are not thrown: a file that cannot be deleted stays,
+    /// and the next call tries again.
     /// </summary>
-    public static bool DeleteOtherSessionFiles(string directory, string storageName, string? keptKind)
+    public static bool DeleteOtherSessionFiles(string directory, string? keptKind)
     {
         if (!Directory.Exists(directory))
         {
@@ -167,18 +117,18 @@ internal static class AgentStorage
         }
 
         var deletedOtherKind = false;
-        var prefix = storageName + SessionPrefix;
         try
         {
-            foreach (var path in Directory.EnumerateFiles(directory, prefix + "*" + JsonExtension))
+            foreach (var path in Directory.EnumerateFiles(directory, SessionPrefix + "*" + JsonExtension))
             {
                 var fileName = Path.GetFileName(path);
-                if (!fileName.StartsWith(prefix, StringComparison.Ordinal))
+                if (!fileName.StartsWith(SessionPrefix, StringComparison.Ordinal) ||
+                    fileName.Length < SessionPrefix.Length + JsonExtension.Length)
                 {
                     continue;
                 }
 
-                var kind = fileName[prefix.Length..^JsonExtension.Length];
+                var kind = fileName[SessionPrefix.Length..^JsonExtension.Length];
                 if (!IsValidSessionKind(kind) || kind == keptKind)
                 {
                     continue;
@@ -192,7 +142,6 @@ internal static class AgentStorage
             // The directory went away or cannot be listed; the files that were not reached stay for the next call.
         }
 
-        TryDelete(Path.Combine(directory, storageName + LegacySessionSuffix));
         return deletedOtherKind;
     }
 
@@ -218,12 +167,5 @@ internal static class AgentStorage
         {
             return false;
         }
-    }
-
-    private static string GetPathHash(string trimmedPath)
-    {
-        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
-        SHA256.HashData(Encoding.UTF8.GetBytes(trimmedPath), hash);
-        return Convert.ToHexStringLower(hash[..4]);
     }
 }

@@ -14,11 +14,11 @@ public class ClaudeCliProviderTests
     private static Task<AgentTestContext<ClaudeCliProvider>> StartAsync(FakeClaudeCli cli, Action<LlmAgent>? configure = null) =>
         AgentTestContext.StartAsync(new ClaudeCliProvider { CliPath = cli.ScriptPath }, configure, options: new() { Endpoint = Endpoint });
 
-    private static string SessionPath(AgentTestContext<ClaudeCliProvider> test) => test.GetDataFilePath(AgentStorage.GetSessionSuffix("claude-cli"));
+    private static string SessionPath(AgentTestContext<ClaudeCliProvider> test) => test.GetDataFilePath(AgentStorage.GetSessionFileName("claude-cli"));
 
     private static string[] GetTurnFiles(AgentTestContext<ClaudeCliProvider> test)
     {
-        var directory = test.GetDataFilePath(AgentStorage.WorkingDirectorySuffix);
+        var directory = test.GetDataFilePath(AgentStorage.WorkingDirectoryName);
         return [.. Directory.GetFiles(directory, ".mcp-*"), .. Directory.GetFiles(directory, ".system-prompt-*")];
     }
 

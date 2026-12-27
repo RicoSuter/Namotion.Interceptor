@@ -52,7 +52,7 @@ public class LlmAgentBackendTests
     {
         // Arrange
         await using var test = await StartAsync();
-        var otherKindPath = test.GetDataFilePath(AgentStorage.GetSessionSuffix("claude-cli"));
+        var otherKindPath = test.GetDataFilePath(AgentStorage.GetSessionFileName("claude-cli"));
         await WriteDataFileAsync(otherKindPath);
         test.Provider.Handler = (_, _, _) => Task.FromResult(
             new AgentTurnResult("[quiet] ok", null, new AgentRateLimit("allowed", 0.5, null, 0.25, null)));
@@ -73,27 +73,11 @@ public class LlmAgentBackendTests
     }
 
     [Fact]
-    public async Task WhenOnlyALegacySessionFileExists_ThenItIsDeletedWithoutADivider()
-    {
-        // Arrange
-        await using var test = await StartAsync();
-        var legacyPath = test.GetDataFilePath(AgentStorage.LegacySessionSuffix);
-        await WriteDataFileAsync(legacyPath);
-
-        // Act
-        await test.RunNowAndWaitAsync();
-
-        // Assert
-        Assert.False(File.Exists(legacyPath));
-        Assert.DoesNotContain(test.Agent.Timeline.Entries, entry => entry.Kind == AgentTimelineEntryKind.Divider);
-    }
-
-    [Fact]
     public async Task WhenASessionFileOfTheProvidersKindExists_ThenItIsKept()
     {
         // Arrange
         await using var test = await StartAsync();
-        var sessionPath = test.GetDataFilePath(AgentStorage.GetSessionSuffix("fake"));
+        var sessionPath = test.GetDataFilePath(AgentStorage.GetSessionFileName("fake"));
         await WriteDataFileAsync(sessionPath);
 
         // Act
@@ -152,7 +136,7 @@ public class LlmAgentBackendTests
     {
         // Arrange
         await using var test = await StartAsync();
-        var sessionPath = test.GetDataFilePath(AgentStorage.GetSessionSuffix("fake"));
+        var sessionPath = test.GetDataFilePath(AgentStorage.GetSessionFileName("fake"));
         await WriteDataFileAsync(sessionPath);
 
         // Act
@@ -357,7 +341,7 @@ public class LlmAgentBackendTests
         // Arrange
         await using var test = await StartAsync();
         await test.RunNowAndWaitAsync();
-        var sessionPath = test.GetDataFilePath(AgentStorage.GetSessionSuffix("fake"));
+        var sessionPath = test.GetDataFilePath(AgentStorage.GetSessionFileName("fake"));
         await WriteDataFileAsync(sessionPath);
         var replacement = new FakeProvider();
 
@@ -379,7 +363,7 @@ public class LlmAgentBackendTests
         // Arrange
         await using var test = await StartAsync();
         await test.RunNowAndWaitAsync();
-        var oldSessionPath = test.GetDataFilePath(AgentStorage.GetSessionSuffix("fake"));
+        var oldSessionPath = test.GetDataFilePath(AgentStorage.GetSessionFileName("fake"));
         await WriteDataFileAsync(oldSessionPath);
         var other = new FakeProvider { SessionKind = "other" };
 

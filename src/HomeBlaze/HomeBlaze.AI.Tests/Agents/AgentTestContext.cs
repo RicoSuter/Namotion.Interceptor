@@ -145,11 +145,18 @@ internal sealed class FixedEndpointAddress : IAgentEndpointAddress
     public Uri? GetAgentEndpoint() => _endpoint;
 }
 
-internal sealed class TestDataDirectory : IDataDirectoryProvider
+/// <summary>Hands out <c>Subjects/&lt;id&gt;/</c> at once, assigning <see cref="DataDirectoryId"/> to an owner without one.</summary>
+internal sealed class TestSubjectDataDirectories(string dataDirectory) : ISubjectDataDirectoryProvider
 {
-    public TestDataDirectory(string dataDirectory) => DataDirectory = dataDirectory;
+    public const string DataDirectoryId = "0123456789abcdef0123456789abcdef";
 
-    public string DataDirectory { get; }
+    public Task<string> GetDataDirectoryAsync(IDataDirectoryOwner owner, CancellationToken cancellationToken)
+    {
+        owner.DataDirectoryId ??= DataDirectoryId;
+        var directory = Path.Combine(dataDirectory, "Subjects", owner.DataDirectoryId);
+        Directory.CreateDirectory(directory);
+        return Task.FromResult(directory);
+    }
 }
 
 internal static class AgentTestContext
@@ -270,7 +277,7 @@ internal sealed class AgentTestContext<TProvider> : IAsyncDisposable
         context.AddService(new SubjectPathResolver(context, () => root));
         if (options.HasDataDirectory)
         {
-            context.AddService<IDataDirectoryProvider>(new TestDataDirectory(dataDirectory));
+            context.AddService<ISubjectDataDirectoryProvider>(new TestSubjectDataDirectories(dataDirectory));
         }
 
         var services = AgentTestContext.CreateServices(root, options.TokenRegistry, options.Endpoint, timeProvider, options.ToolSource);
@@ -289,8 +296,9 @@ internal sealed class AgentTestContext<TProvider> : IAsyncDisposable
         return test;
     }
 
-    /// <summary>The path of the agent's data file with the given suffix, such as <see cref="AgentStorage.LegacySessionSuffix"/>.</summary>
-    public string GetDataFilePath(string suffix) => Path.Combine(DataDirectory, "Agents", AgentStorage.GetName("/" + AgentName) + suffix);
+    /// <summary>The path of the agent's data file, such as <see cref="AgentStorage.MemoryFileName"/>.</summary>
+    public string GetDataFilePath(string fileName) =>
+        Path.Combine(DataDirectory, "Subjects", TestSubjectDataDirectories.DataDirectoryId, fileName);
 
     /// <summary>Opens the given gates when the context is disposed, before it stops the agent.</summary>
     /// <remarks>

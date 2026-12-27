@@ -310,7 +310,7 @@ namespace HomeBlaze.AI.Agents
     [System.ComponentModel.Category("AI")]
     [System.ComponentModel.Description("AI agent that runs on an LLM provider, such as the Anthropic API, an OpenAI-compa" +
         "tible endpoint or the Claude CLI.")]
-    public sealed class LlmAgent : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public sealed class LlmAgent : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IDataDirectoryOwner, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public const string AnsweringStatusMessage = "Answering";
         public const string BackgroundRunStatusMessage = "Running";
@@ -325,6 +325,8 @@ namespace HomeBlaze.AI.Agents
         public HomeBlaze.AI.Agents.AgentEffort? BackgroundEffort { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? BackgroundModel { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? DataDirectoryId { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public HomeBlaze.AI.Agents.AgentEffort? Effort { get; set; }
         [HomeBlaze.Abstractions.Attributes.State("Usage (5 hours)", Position=8)]

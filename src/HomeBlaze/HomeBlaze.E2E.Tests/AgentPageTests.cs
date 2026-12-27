@@ -296,7 +296,7 @@ public class AgentPageTests
         }
         finally
         {
-            DeleteAgentData(resolver, agent);
+            DeleteAgentData(agent);
         }
     }
 
@@ -341,7 +341,7 @@ public class AgentPageTests
         }
         finally
         {
-            DeleteAgentData(resolver, agent);
+            DeleteAgentData(agent);
         }
     }
 
@@ -369,7 +369,7 @@ public class AgentPageTests
         }
         finally
         {
-            DeleteAgentData(resolver, agent);
+            DeleteAgentData(agent);
         }
     }
 
@@ -701,7 +701,7 @@ public class AgentPageTests
         finally
         {
             GetCliProvider(agent).CliPath = originalCliPath;
-            DeleteAgentData(resolver, agent);
+            DeleteAgentData(agent);
             Directory.Delete(scriptDirectory, recursive: true);
         }
     }
@@ -763,8 +763,8 @@ public class AgentPageTests
             Directory.Delete(firstDirectory, recursive: true);
             Directory.Delete(secondDirectory, recursive: true);
             await AsyncTestHelpers.WaitUntilAsync(() => !firstAgent.IsBusy);
-            DeleteAgentData(resolver, firstAgent);
-            DeleteAgentData(resolver, secondAgent);
+            DeleteAgentData(firstAgent);
+            DeleteAgentData(secondAgent);
         }
     }
 
@@ -803,7 +803,7 @@ public class AgentPageTests
         }
         finally
         {
-            DeleteAgentData(resolver, agent);
+            DeleteAgentData(agent);
         }
     }
 
@@ -855,7 +855,7 @@ public class AgentPageTests
         }
         finally
         {
-            DeleteAgentData(resolver, agent);
+            DeleteAgentData(agent);
         }
     }
 
@@ -1053,7 +1053,7 @@ public class AgentPageTests
             finally
             {
                 GetCliProvider(agent).CliPath = originalCliPath;
-                DeleteAgentData(resolver, agent);
+                DeleteAgentData(agent);
             }
         }
         finally
@@ -1062,40 +1062,24 @@ public class AgentPageTests
         }
     }
 
-    /// <summary>Deletes the data files of an agent that a test stored, see <see cref="DeleteAgentData(SubjectPathResolver, LlmAgent)"/>.</summary>
-    private void DeleteAgentData(LlmAgent agent) =>
-        DeleteAgentData(_fixture.ServerServices.GetRequiredService<SubjectPathResolver>(), agent);
-
     /// <summary>The Claude CLI provider of a seeded agent, whose CLI path the test may change.</summary>
     private static ClaudeCliProvider GetCliProvider(LlmAgent agent) => Assert.IsType<ClaudeCliProvider>(agent.GetProvider());
 
     /// <summary>
-    /// Deletes the timeline, session, memory and working directory the agent keeps in the data directory of the
-    /// host, which is the output folder of this project.
+    /// Deletes the data folder of the agent in the data directory of the host, which is the output folder of this
+    /// project.
     /// </summary>
-    private static void DeleteAgentData(SubjectPathResolver resolver, LlmAgent agent)
+    private static void DeleteAgentData(LlmAgent agent)
     {
-        var agentDirectory = Path.Combine(AppContext.BaseDirectory, "Agents");
-        var path = resolver.GetPath(agent, PathStyle.Canonical);
-        if (path is null || !Directory.Exists(agentDirectory))
+        if (agent.DataDirectoryId is not { } id)
         {
             return;
         }
 
-        var storageName = AgentStorage.GetName(path);
-        foreach (var file in Directory.GetFiles(agentDirectory, storageName + ".*"))
+        var agentDirectory = Path.Combine(AppContext.BaseDirectory, HomeBlazePaths.SubjectsDirectory, id);
+        if (Directory.Exists(agentDirectory))
         {
-            File.Delete(file);
-        }
-
-        foreach (var directory in Directory.GetDirectories(agentDirectory, storageName + ".*"))
-        {
-            Directory.Delete(directory, recursive: true);
-        }
-
-        if (!Directory.EnumerateFileSystemEntries(agentDirectory).Any())
-        {
-            Directory.Delete(agentDirectory);
+            Directory.Delete(agentDirectory, recursive: true);
         }
     }
 }

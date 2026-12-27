@@ -19,7 +19,8 @@ namespace HomeBlaze.AI.Agents;
 [Description("AI agent that runs on an LLM provider, such as the Anthropic API, an OpenAI-compatible endpoint or the Claude CLI.")]
 [InterceptorSubject]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "The agent coordinates configuration, triggers, the turn gate, prompts, memory, timeline and tool scoping around one lifecycle and state lock; logic that needs no agent state lives in helper types, so splitting the class would spread that shared state.")]
-public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider
+public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider,
+    IDataDirectoryOwner
 {
     /// <summary>The text of the error entry recorded for a chat message that was cancelled before a reply.</summary>
     public const string CancelledText = "Cancelled before a reply.";
@@ -71,7 +72,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     private string[] _normalizedWatchPaths = [];
     private volatile string? _configurationError;
     private string? _storageDirectory;
-    private string? _storageName;
     private volatile bool _isStorageLoaded;
 
     public LlmAgent(AgentServices services, ILogger<LlmAgent> logger)
@@ -88,6 +88,10 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         MaxToolCallsPerTurn = 25;
         Status = ServiceStatus.Stopped;
     }
+
+    /// <inheritdoc />
+    [Configuration]
+    public partial string? DataDirectoryId { get; set; }
 
     [Configuration]
     public partial string? Name { get; set; }
@@ -472,19 +476,14 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
 
     private async Task InitializeStorageAsync(CancellationToken cancellationToken)
     {
-        var context = ((IInterceptorSubject)this).Context;
-        var dataDirectory = context.TryGetService<IDataDirectoryProvider>()?.DataDirectory;
-        var resolver = context.TryGetService<ISubjectPathResolver>();
-        var path = resolver?.GetPath(this, PathStyle.Canonical);
-        if (dataDirectory is not null && path is not null)
+        if (await this.GetDataDirectoryAsync(cancellationToken) is { } dataDirectory)
         {
-            _storageDirectory = Path.Combine(dataDirectory, "Agents");
-            _storageName = AgentStorage.GetName(path);
-            WorkingDirectory = Path.Combine(_storageDirectory, _storageName + AgentStorage.WorkingDirectorySuffix);
+            _storageDirectory = dataDirectory;
+            WorkingDirectory = Path.Combine(dataDirectory, AgentStorage.WorkingDirectoryName);
         }
         else
         {
-            _logger.LogWarning("The agent {Agent} has no data directory or path; its timeline and memory are not persisted.", Title);
+            _logger.LogWarning("The agent {Agent} has no data directory; its timeline and memory are not persisted.", Title);
         }
 
         await LoadTimelineAsync(cancellationToken);
@@ -492,7 +491,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         // Loaded before it is published, so the memory editor never writes to a memory that has not read its file.
         // A restart keeps the instance of an unchanged path, also of none, so two instances never write the same file
         // and a memory without storage keeps its entries.
-        var memoryPath = GetStoragePath(AgentStorage.MemorySuffix);
+        var memoryPath = GetStoragePath(AgentStorage.MemoryFileName);
         var memory = Memory.FilePath == memoryPath
             ? Memory
             : new AgentMemory(memoryPath, _services.TimeProvider, _logger);
@@ -515,7 +514,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         // Loaded before it is published, so a reader never sees an empty placeholder. A restart keeps the instance of
         // an unchanged path, also of none, so an append of the stopped run and this load share its file lock, or the
         // append lands in the timeline that the agent shows when it has no storage.
-        var timelinePath = GetStoragePath(AgentStorage.TimelineSuffix);
+        var timelinePath = GetStoragePath(AgentStorage.TimelineFileName);
         var timeline = Timeline.FilePath == timelinePath
             ? Timeline
             : new AgentTimeline(timelinePath);
@@ -523,14 +522,14 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         Timeline = timeline;
     }
 
-    private string? GetStoragePath(string suffix) =>
-        _storageDirectory is null ? null : Path.Combine(_storageDirectory, _storageName + suffix);
+    private string? GetStoragePath(string fileName) =>
+        _storageDirectory is null ? null : Path.Combine(_storageDirectory, fileName);
 
     /// <summary>
     /// Persists the run count and the last activity, also while the host stops; the caller holds the turn gate.
     /// </summary>
     private Task WriteRunStatisticsAsync() => AgentStorage.TryWriteDataFileAsync(
-        GetStoragePath(AgentStorage.StatsSuffix),
+        GetStoragePath(AgentStorage.StatsFileName),
         JsonSerializer.Serialize(new AgentStats(RunCount, LastActivityTime), AgentJsonContext.Default.AgentStats),
         "after a restart the run count and the last activity may be older",
         _logger,
@@ -544,7 +543,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     private async Task RestoreRunStatisticsAsync(CancellationToken cancellationToken)
     {
         var statistics = await AgentStorage.TryReadJsonDataFileAsync(
-            GetStoragePath(AgentStorage.StatsSuffix),
+            GetStoragePath(AgentStorage.StatsFileName),
             content => JsonSerializer.Deserialize(content, AgentJsonContext.Default.AgentStats),
             "the run count starts at zero and the last activity is unknown",
             _logger,

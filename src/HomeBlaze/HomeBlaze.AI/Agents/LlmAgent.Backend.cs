@@ -72,9 +72,9 @@ public partial class LlmAgent
 
         DropBackend();
         var sessionKind = provider.SessionKind;
-        var sessionSuffix = AgentStorage.GetSessionSuffix(sessionKind);
+        var sessionFileName = AgentStorage.GetSessionFileName(sessionKind);
         var deletedOtherKind = _storageDirectory is not null &&
-            AgentStorage.DeleteOtherSessionFiles(_storageDirectory, _storageName!, sessionKind);
+            AgentStorage.DeleteOtherSessionFiles(_storageDirectory, sessionKind);
         if (deletedOtherKind)
         {
             await AppendDividerAsync(ProviderChangedText);
@@ -88,7 +88,7 @@ public partial class LlmAgent
         }
 
         _previousSessionKind = sessionKind;
-        var context = new AgentBackendContext(this, GetStoragePath(sessionSuffix), WorkingDirectory);
+        var context = new AgentBackendContext(this, GetStoragePath(sessionFileName), WorkingDirectory);
 
         // Subscribed before the backend loads, so a configuration change meanwhile counts for the failure rule.
         provider.ConfigurationChanged += OnProviderConfigurationChanged;
