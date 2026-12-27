@@ -27,6 +27,7 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
     private readonly string _subjectsDirectory;
     private readonly Func<IInterceptorSubject, IConfigurationWriter?> _getConfigurationWriter;
     private readonly Func<CancellationToken, Task<IInterceptorSubject>> _waitForSettledAsync;
+    private readonly Func<IInterceptorSubject, CancellationToken, Task> _waitForHostedServicesStoppedAsync;
     private readonly ILogger<SubjectDataDirectories> _logger;
     private readonly DataDirectoryOwnership _ownership;
 
@@ -62,6 +63,7 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
         _settled = new Lazy<Task>(SettleAsync);
         _getConfigurationWriter = getConfigurationWriter ?? throw new ArgumentNullException(nameof(getConfigurationWriter));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _waitForHostedServicesStoppedAsync = waitForHostedServicesStoppedAsync;
         _ownership = new DataDirectoryOwnership(waitForHostedServicesStoppedAsync, timeProvider, logger, _stopping.Token);
     }
 
@@ -152,11 +154,100 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
     internal bool IsDeletable(IDataDirectoryOwner owner) => _ownership.IsDeletable(owner);
 
     /// <summary>
-    /// Cancels every waiting and every later <see cref="GetDataDirectoryAsync"/>. Deletes and releases nothing.
+    /// Deletes the data folders of deliberately deleted owners, each once the owner is detached and its hosted services
+    /// have stopped, and only when <see cref="IsDeletable"/> allows it then. Owners without a valid id are skipped. Returns
+    /// without waiting; a folder that cannot be deleted is logged and left behind, and <see cref="Stop"/> drops the deletions
+    /// that have not run yet.
+    /// </summary>
+    /// <param name="owners">The deleted owners, collected before they were detached.</param>
+    public void DeleteWhenReleased(IReadOnlyList<IDataDirectoryOwner> owners)
+    {
+        ArgumentNullException.ThrowIfNull(owners);
+
+        // The deletions can wait for long, so they do not keep the flow of the caller, such as a storage operation.
+        using (ExecutionContext.SuppressFlow())
+        {
+            foreach (var owner in owners)
+            {
+                // Validated, so that no path outside the Subjects folder is ever deleted.
+                if (owner is IInterceptorSubject subject && owner.DataDirectoryId is { } id && DataDirectoryIds.IsValid(id))
+                {
+                    // Started here, so that the wait covers the hosted services that the subject has now. Also for an
+                    // owner that never asked for its folder, whose stop could still ask for it.
+                    Task stopped;
+                    try
+                    {
+                        stopped = _waitForHostedServicesStoppedAsync(subject, _stopping.Token);
+                    }
+                    catch (Exception exception)
+                    {
+                        stopped = Task.FromException(exception);
+                    }
+
+                    // On the thread pool, so that neither the walk of the graph nor the delete runs on the caller.
+                    _ = Task.Run(() => DeleteWhenReleasedAsync(owner, subject, id, stopped));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Cancels every waiting and every later <see cref="GetDataDirectoryAsync"/>, and drops the deletions of
+    /// <see cref="DeleteWhenReleased"/> that have not run. Deletes and releases nothing.
     /// </summary>
     public void Stop()
     {
         _stopping.Cancel();
+    }
+
+    private async Task DeleteWhenReleasedAsync(IDataDirectoryOwner owner, IInterceptorSubject subject, string id, Task stopped)
+    {
+        try
+        {
+            try
+            {
+                await stopped.ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !_stopping.IsCancellationRequested)
+            {
+                // The hosting handler logs a failed stop; the subject no longer uses the folder either way.
+                _logger.LogDebug(exception, "The hosted services of the deleted subject {Subject} failed to stop.", subject);
+            }
+
+            await _ownership.WaitUntilReleasedAsync(owner, _stopping.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (_stopping.IsCancellationRequested)
+        {
+            return;
+        }
+
+        using var reservation = _ownership.TryReserveForDeletion(owner, subject, id);
+        if (reservation is null)
+        {
+            _logger.LogDebug(
+                "The data folder {DataDirectoryId} of the deleted subject {Subject} is kept: the graph has not settled, the id is a startup duplicate, or another subject declares or holds it.",
+                id, subject);
+            return;
+        }
+
+        try
+        {
+            Directory.Delete(Path.Combine(_subjectsDirectory, id), recursive: true);
+            _logger.LogInformation("Deleted the data folder {DataDirectoryId} of the deleted subject {Subject}.", id, subject);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // Never created, as for a subject that never asked for its folder.
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(exception, "The data folder {DataDirectoryId} of the deleted subject {Subject} could not be deleted and is left behind.", id, subject);
+        }
     }
 
     private async Task SettleAsync()

@@ -7,6 +7,7 @@ using HomeBlaze.Services.Secrets;
 using HomeBlaze.Storage.Abstractions;
 using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Metadata;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
@@ -64,6 +65,30 @@ public abstract class StorageTestBase : IAsyncLifetime
         Action<FluentStorageContainer>? configure = null,
         ILogger<FluentStorageContainer>? logger = null)
     {
+        var serviceProvider = CreateServices();
+        var storage = new FluentStorageContainer(
+            serviceProvider.GetRequiredService<SubjectTypeRegistry>(),
+            serviceProvider.GetRequiredService<ConfigurableSubjectSerializer>(),
+            serviceProvider,
+            logger)
+        {
+            ConnectionString = StorageDirectory.FullName,
+            EnableFileWatching = enableFileWatching
+        };
+
+        ((IInterceptorSubject)storage).Context.AddFallbackContext(Context!);
+        configure?.Invoke(storage);
+        _storages.Add(storage);
+        return storage;
+    }
+
+    /// <summary>
+    /// The services and the context of the application, which become <see cref="Context"/>: what the storage of
+    /// <see cref="CreateStorage"/> runs with.
+    /// </summary>
+    /// <param name="configuration">The configuration of the <see cref="RootManager"/>, or null for its defaults.</param>
+    protected IServiceProvider CreateServices(IConfiguration? configuration = null)
+    {
         var typeProvider = new TypeProvider();
         typeProvider.AddAssembly(typeof(FluentStorageContainer).Assembly);
         typeProvider.AddAssembly(typeof(Samples.Motor).Assembly);
@@ -81,6 +106,11 @@ public abstract class StorageTestBase : IAsyncLifetime
             services.AddSingleton(new SecretStore(secretsPath));
         }
 
+        if (configuration is not null)
+        {
+            services.AddSingleton(configuration);
+        }
+
         services.AddSingleton<SubjectFactory>();
         services.AddSingleton<ConfigurableSubjectSerializer>();
         services.AddSingleton<EventBus>();
@@ -93,21 +123,7 @@ public abstract class StorageTestBase : IAsyncLifetime
 
         // As the root manager of the application does.
         context.AddService<ISubjectPathResolver>(serviceProvider.GetRequiredService<SubjectPathResolver>());
-
-        var storage = new FluentStorageContainer(
-            typeRegistry,
-            serviceProvider.GetRequiredService<ConfigurableSubjectSerializer>(),
-            serviceProvider,
-            logger)
-        {
-            ConnectionString = StorageDirectory.FullName,
-            EnableFileWatching = enableFileWatching
-        };
-
-        ((IInterceptorSubject)storage).Context.AddFallbackContext(context);
-        configure?.Invoke(storage);
-        _storages.Add(storage);
-        return storage;
+        return serviceProvider;
     }
 
     protected Samples.Motor CreateMotor(string name = "Motor")

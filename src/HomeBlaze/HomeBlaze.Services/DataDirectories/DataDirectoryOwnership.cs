@@ -234,6 +234,71 @@ internal sealed class DataDirectoryOwnership
         return true;
     }
 
+    /// <summary>
+    /// Completes once <paramref name="owner"/> holds no id: at once when it holds none, else when the release of each id it
+    /// holds has handed the id over. Does not complete while an attach keeps an id with the owner.
+    /// </summary>
+    /// <param name="owner">The owner.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    public Task WaitUntilReleasedAsync(IDataDirectoryOwner owner, CancellationToken cancellationToken)
+    {
+        List<Task>? releases = null;
+        lock (_lock)
+        {
+            foreach (var holder in _holders.Values)
+            {
+                if (ReferenceEquals(holder.Owner, owner))
+                {
+                    (releases ??= []).Add(holder.Released.Task);
+                }
+            }
+        }
+
+        return releases is null ? Task.CompletedTask : Task.WhenAll(releases).WaitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Holds <paramref name="id"/> for deleting the folder of <paramref name="owner"/>, so that a request for the id waits
+    /// until the returned reservation is disposed. Returns null when the folder must not be deleted: see
+    /// <see cref="IsDeletable"/>, or another instance holds the id.
+    /// </summary>
+    /// <param name="owner">The deleted owner.</param>
+    /// <param name="subject">The deleted owner as a subject.</param>
+    /// <param name="id">The data folder id of the owner.</param>
+    public IDisposable? TryReserveForDeletion(IDataDirectoryOwner owner, IInterceptorSubject subject, string id)
+    {
+        if (!IsDeletable(owner))
+        {
+            return null;
+        }
+
+        // Held by no owner, so that neither a request nor an attach or detach of the deleted owner ends the reservation.
+        var holder = new Holder(DeletionOwner.Instance, subject, id, Describe(subject));
+        lock (_lock)
+        {
+            // Taken by a request since the graph was walked, which then holds the folder.
+            if (!_holders.TryAdd(id, holder))
+            {
+                return null;
+            }
+        }
+
+        return new DeletionReservation(this, holder);
+    }
+
+    private void EndDeletion(Holder holder)
+    {
+        lock (_lock)
+        {
+            if (_holders.TryGetValue(holder.Id, out var current) && ReferenceEquals(current, holder))
+            {
+                _holders.Remove(holder.Id);
+            }
+        }
+
+        holder.Released.TrySetResult();
+    }
+
     private static string Describe(IInterceptorSubject subject) =>
         subject.Context.TryGetService<ISubjectPathResolver>()?.GetPath(subject, PathStyle.Canonical) ??
         subject.GetType().FullName ?? subject.GetType().Name;
@@ -299,6 +364,22 @@ internal sealed class DataDirectoryOwnership
         }
 
         holder.Released.TrySetResult();
+    }
+
+    private sealed class DeletionOwner : IDataDirectoryOwner
+    {
+        public static readonly DeletionOwner Instance = new();
+
+        public string? DataDirectoryId
+        {
+            get => null;
+            set => throw new NotSupportedException();
+        }
+    }
+
+    private sealed class DeletionReservation(DataDirectoryOwnership ownership, Holder holder) : IDisposable
+    {
+        public void Dispose() => ownership.EndDeletion(holder);
     }
 
     private sealed class Holder(IDataDirectoryOwner owner, IInterceptorSubject subject, string id, string description)
