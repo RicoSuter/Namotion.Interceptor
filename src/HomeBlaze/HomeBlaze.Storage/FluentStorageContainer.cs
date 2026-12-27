@@ -227,7 +227,7 @@ public partial class FluentStorageContainer :
     /// one created and did not place is released after it, because no pass places it any more. An operation
     /// after the stop does not place it either.
     /// </remarks>
-    public override Task StopAsync(CancellationToken cancellationToken)
+    public override async Task StopAsync(CancellationToken cancellationToken)
     {
         StorageConnection? connection;
         lock (_connectionLock)
@@ -242,7 +242,13 @@ public partial class FluentStorageContainer :
             _ = ReleaseUnplacedSubjectsAsync(connection);
         }
 
-        return base.StopAsync(cancellationToken);
+        await base.StopAsync(cancellationToken);
+
+        // A stop can keep ExecuteAsync from ever connecting. A connect that holds the gate completes it itself.
+        if (_connectGate.CurrentCount == 1)
+        {
+            _initialLoad.TrySetResult();
+        }
     }
 
     // Not waited for by the stop: the worker can be held by a pass, or by a storage that does not answer.

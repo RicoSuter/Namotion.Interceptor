@@ -1,3 +1,4 @@
+using FluentStorage.Storage;
 using HomeBlaze.Storage.Abstractions;
 
 namespace HomeBlaze.Storage.Tests;
@@ -52,6 +53,61 @@ public class StorageInitialLoadTests : StorageTestBase
 
         // Assert
         await storage.InitialLoad.WaitAsync(DeadlockTimeout);
+    }
+
+    [Fact]
+    public async Task WhenTheStorageIsStoppedBeforeConnecting_ThenInitialLoadCompletes()
+    {
+        // Arrange
+        var storage = CreateStorage();
+
+        // Act
+        await storage.StopAsync(CancellationToken.None);
+
+        // Assert
+        await storage.InitialLoad.WaitAsync(DeadlockTimeout);
+    }
+
+    [Fact]
+    public async Task WhenTheStartIsCanceledBeforeConnecting_ThenInitialLoadCompletesWithTheStop()
+    {
+        // Arrange
+        var storage = CreateStorage();
+
+        // Act
+        await storage.StartAsync(new CancellationToken(canceled: true));
+        await storage.StopAsync(CancellationToken.None);
+
+        // Assert
+        await storage.InitialLoad.WaitAsync(DeadlockTimeout);
+        Assert.Equal(StorageStatus.Disconnected, storage.Status);
+    }
+
+    [Fact]
+    public async Task WhenTheStorageIsStoppedDuringTheFirstPass_ThenInitialLoadCompletesOnlyAfterIt()
+    {
+        // Arrange
+        PausableStore? client = null;
+        Task? listingReached = null;
+        var storage = CreateStorage(configure: container => container.ClientDecorator = inner =>
+        {
+            client = new PausableStore(inner);
+            listingReached = client.PauseNext(nameof(IStore.ListObjects));
+            return client;
+        });
+        var connect = storage.ConnectAsync(CancellationToken.None);
+        await listingReached!;
+
+        // Act
+        await storage.StopAsync(CancellationToken.None);
+        var isCompletedDuringFirstPass = storage.InitialLoad.IsCompleted;
+        client!.Release();
+        await storage.InitialLoad.WaitAsync(DeadlockTimeout);
+
+        // Assert
+        Assert.False(isCompletedDuringFirstPass);
+        Assert.Equal(StorageStatus.Connected, storage.Status);
+        await connect;
     }
 
     [Fact]

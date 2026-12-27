@@ -20,7 +20,7 @@ public interface IStorageContainer
 
     /// <summary>
     /// Completes once the first connection attempt has ended: the storage was loaded, connecting or loading it
-    /// failed, or the container was disposed. It never faults or cancels, so read <see cref="Status"/> for the
+    /// failed, or the container was disposed or stopped before an attempt. It never faults or cancels, so read <see cref="Status"/> for the
     /// outcome. A later reconnect does not reset it.
     /// </summary>
     /// <remarks>
