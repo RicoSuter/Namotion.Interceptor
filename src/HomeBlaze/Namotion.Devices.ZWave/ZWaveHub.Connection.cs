@@ -1,6 +1,5 @@
 using HomeBlaze.Abstractions;
 using Microsoft.Extensions.Logging;
-using Namotion.Interceptor;
 using Namotion.ZWave;
 using Namotion.ZWave.DeviceDatabase;
 using Namotion.ZWave.NodeCache;
@@ -82,9 +81,11 @@ public partial class ZWaveHub
         {
             SetStatus(ServiceStatus.Starting, null);
             var appliesConfigurations = settings.HomeId is null || ConnectedHomeId is null || ConnectedHomeId == settings.HomeId;
+            // Before the transport is created, so that a failed or canceled request leaves none behind.
+            var nodeCache = await CreateNodeCacheAsync(cancellationToken);
             controller = await ZWaveController.ConnectAsync(
                 TransportFactory(settings),
-                settings.CreateOptions(appliesConfigurations, CreateNodeCache(), TimeProvider),
+                settings.CreateOptions(appliesConfigurations, nodeCache, TimeProvider),
                 _loggerFactory,
                 cancellationToken);
 
@@ -234,9 +235,11 @@ public partial class ZWaveHub
         }
     }
 
-    private JsonFileNodeCache? CreateNodeCache()
+    // Only from the run loop: the first request writes the configuration to save the folder id, which must not be awaited
+    // while the configuration is applied.
+    private async Task<JsonFileNodeCache?> CreateNodeCacheAsync(CancellationToken cancellationToken)
     {
-        var dataDirectory = ((IInterceptorSubject)this).Context.TryGetService<IDataDirectoryProvider>()?.DataDirectory;
-        return dataDirectory is null ? null : new JsonFileNodeCache(Path.Combine(dataDirectory, "ZWave", "NodeCache"));
+        var dataDirectory = await this.GetDataDirectoryAsync(cancellationToken);
+        return dataDirectory is null ? null : new JsonFileNodeCache(Path.Combine(dataDirectory, "NodeCache"));
     }
 }

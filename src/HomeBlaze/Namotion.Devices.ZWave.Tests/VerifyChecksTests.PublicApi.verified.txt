@@ -268,7 +268,7 @@ namespace Namotion.Devices.ZWave
     [System.ComponentModel.Category("Hardware")]
     [System.ComponentModel.Description("Z-Wave network of a USB stick or a network bridge, with a subject for each device")]
     [System.ComponentModel.DisplayName("Z-Wave hub")]
-    public class ZWaveHub : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.Devices.IHubDevice, HomeBlaze.Abstractions.Devices.IPairingController, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class ZWaveHub : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.Devices.IHubDevice, HomeBlaze.Abstractions.Devices.IPairingController, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IDataDirectoryOwner, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public ZWaveHub(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.ZWave.ZWaveHub> logger, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=420)]
@@ -293,6 +293,8 @@ namespace Namotion.Devices.ZWave
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=191)]
         [System.ComponentModel.Category("Pairing")]
         public Namotion.Devices.ZWave.ZWaveHubOperationKind CurrentOperation { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? DataDirectoryId { get; set; }
         [HomeBlaze.Abstractions.Attributes.State(Position=423)]
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Devices")]

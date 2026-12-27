@@ -149,7 +149,9 @@ public class ZWaveHubConnectionTests
             await WaitForSwitchAsync(hub, 20, 0);
 
             // Assert
-            Assert.NotEmpty(Directory.EnumerateFiles(Path.Combine(dataDirectory.FullName, "ZWave", "NodeCache"), "*.json"));
+            Assert.Equal(TestSubjectDataDirectories.DataDirectoryId, hub.DataDirectoryId);
+            Assert.True(File.Exists(Path.Combine(
+                dataDirectory.FullName, "Subjects", TestSubjectDataDirectories.DataDirectoryId, "NodeCache", $"{SimulatedController.HomeId:X8}.json")));
             Assert.Equal("ZW090 (20)", hub.Devices[20].Title);
             Assert.DoesNotContain(second.Nodes[20].Received, item => item.Command is ManufacturerSpecificGet or VersionGet or VersionCommandClassGet);
             Assert.DoesNotContain(second.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.RequestNodeInfo);
@@ -158,6 +160,48 @@ public class ZWaveHubConnectionTests
         {
             dataDirectory.Delete(recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task WhenTheHubIsNotConfigured_ThenItRequestsNoDataFolder()
+    {
+        // Arrange
+        var dataDirectory = Directory.CreateTempSubdirectory("zwave-devices-tests-");
+        try
+        {
+            var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+            var hub = ZWaveTestHost.CreateHub(simulator, dataDirectory.FullName, hub => hub.PortName = null);
+
+            // Act
+            await using var running = await ZWaveTestHost.StartAsync(hub);
+            await AsyncTestHelpers.WaitUntilAsync(() => hub.Status == ServiceStatus.Error);
+
+            // Assert
+            Assert.Null(hub.DataDirectoryId);
+            Assert.Empty(dataDirectory.EnumerateFileSystemInfos());
+        }
+        finally
+        {
+            dataDirectory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheHubStopsWhileItsDataFolderIsPending_ThenItStopsWithoutConnecting()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var dataDirectories = new TestSubjectDataDirectories(Path.GetTempPath(), neverCompletes: true);
+        var hub = ZWaveTestHost.Create(simulator, configureContext: context => context.AddService<ISubjectDataDirectoryProvider>(dataDirectories)).Hub!;
+        var running = await ZWaveTestHost.StartAsync(hub);
+        await dataDirectories.Requested.Task.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        await running.DisposeAsync();
+
+        // Assert
+        Assert.Equal(ServiceStatus.Stopped, hub.Status);
+        Assert.Equal(0, simulator.CountConnects());
     }
 
     [Fact]

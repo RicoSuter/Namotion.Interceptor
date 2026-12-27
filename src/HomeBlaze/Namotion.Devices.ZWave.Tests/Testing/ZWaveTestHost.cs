@@ -66,7 +66,7 @@ public partial class ZWaveTestHost : IConfigurationWriter
         configureContext?.Invoke(context);
         if (dataDirectory is not null)
         {
-            context.WithService<IDataDirectoryProvider>(() => new TestDataDirectory(dataDirectory));
+            context.AddService<ISubjectDataDirectoryProvider>(new TestSubjectDataDirectories(dataDirectory));
         }
 
         var hub = new ZWaveHub(logger ?? NullLogger<ZWaveHub>.Instance, NullLoggerFactory.Instance)
@@ -93,10 +93,5 @@ public partial class ZWaveTestHost : IConfigurationWriter
             await hub.StopAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
             hub.Dispose();
         }
-    }
-
-    private sealed class TestDataDirectory(string dataDirectory) : IDataDirectoryProvider
-    {
-        public string DataDirectory { get; } = dataDirectory;
     }
 }
