@@ -446,6 +446,22 @@ public class GraphRoutesTests
     }
 
     [Fact]
+    public async Task WhenThePathOfTheAutomationIsResolved_ThenTheRouteHasTheHoldersOfTheAutomationAndOfItsAncestors()
+    {
+        // Arrange
+        await using var fixture = await RouteFixture.CreateAsync();
+
+        // Act
+        var path = fixture.Automation.PathResolver.GetPath(fixture.Automation, PathStyle.Canonical, fixture.Routes.BeginRoute());
+        fixture.Routes.EndRoute(fixture.Routes.AutomationPath);
+
+        // Assert
+        Assert.Equal("/Folder/Automation", path);
+        Assert.Equal([new PropertyReference(fixture.Folder, nameof(TestFolder.Children)), fixture.RootChildren], fixture.Routes.AutomationPath.Route.Properties.ToArray());
+        Assert.False(fixture.Routes.AutomationPath.Route.IsUnbounded);
+    }
+
+    [Fact]
     public async Task WhenAResolutionRecordsTheSameRouteAgain_ThenTheSlotKeepsTheStoredInstance()
     {
         // Arrange

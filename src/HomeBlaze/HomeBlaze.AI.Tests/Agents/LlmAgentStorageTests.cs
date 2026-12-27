@@ -18,6 +18,7 @@ public class LlmAgentStorageTests
         await test.RestartAgentAsync();
 
         // Assert
+        Assert.True(File.Exists(test.GetDataFilePath(AgentStorage.MemoryFileName)));
         Assert.Equal("remember the freezer", test.Agent.Memory.GetSnapshot().TryGetEntry("alerts/freezer")?.Value);
     }
 }

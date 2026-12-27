@@ -128,4 +128,5 @@ internal sealed class HostedAutomationTestHost : IAsyncDisposable
         _dataDirectories.Stop();
         await _services.DisposeAsync();
         Directory.Delete(DataDirectory, recursive: true);
-    }}
+    }
+}
