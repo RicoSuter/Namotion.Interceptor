@@ -226,6 +226,7 @@ internal class OpcUaSubjectServer : SubjectConnectorBase, IOpcUaSubjectServer, I
             await RunAttemptAsync(stoppingToken, async attempt =>
             {
                 var linkedToken = attempt.Token;
+                TimeSpan? retryDelay = null;
 
                 var application = await _configuration.CreateApplicationInstanceAsync().ConfigureAwait(false);
                 var server = new OpcUaStandardServer(_subject, this, _configuration, _logger);
@@ -301,7 +302,7 @@ internal class OpcUaSubjectServer : SubjectConnectorBase, IOpcUaSubjectServer, I
                     // Jitter prevents thundering herd when multiple servers fail simultaneously
                     var baseDelay = Math.Min(Math.Pow(2, consecutiveFailures - 1), 30);
                     var jitter = Random.Shared.NextDouble() * 2;
-                    await Task.Delay(TimeSpan.FromSeconds(baseDelay + jitter), stoppingToken);
+                    retryDelay = TimeSpan.FromSeconds(baseDelay + jitter);
                 }
                 finally
                 {
@@ -335,6 +336,13 @@ internal class OpcUaSubjectServer : SubjectConnectorBase, IOpcUaSubjectServer, I
                         try { server.Dispose(); }
                         catch (Exception ex) { _logger.LogDebug(ex, "Error disposing OPC UA server."); }
                     }
+                }
+
+                if (retryDelay is { } delay)
+                {
+                    // Waited only after the shutdown above: a start that failed part way can already accept
+                    // sessions, and a client that connects while the loop waits finds none of its nodes.
+                    await Task.Delay(delay, stoppingToken).ConfigureAwait(false);
                 }
             }).ConfigureAwait(false);
         }

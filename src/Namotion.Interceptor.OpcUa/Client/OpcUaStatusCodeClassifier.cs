@@ -28,9 +28,10 @@ namespace Namotion.Interceptor.OpcUa.Client;
 /// </remarks>
 internal static class OpcUaStatusCodeClassifier
 {
+    // BadNodeIdUnknown is deliberately absent: the address space can change within a session, and a
+    // server that is starting answers it for every node it has not created yet.
     private static readonly HashSet<uint> PermanentCodes =
     [
-        StatusCodes.BadNodeIdUnknown,
         StatusCodes.BadNodeIdInvalid,
         StatusCodes.BadAttributeIdInvalid,
         StatusCodes.BadIndexRangeInvalid,

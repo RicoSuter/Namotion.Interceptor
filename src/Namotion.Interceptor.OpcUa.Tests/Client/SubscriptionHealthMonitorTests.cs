@@ -48,7 +48,6 @@ public class SubscriptionHealthMonitorTests
     }
 
     [Theory]
-    [InlineData(StatusCodes.BadNodeIdUnknown)]
     [InlineData(StatusCodes.BadNodeIdInvalid)]
     [InlineData(StatusCodes.BadAttributeIdInvalid)]
     [InlineData(StatusCodes.BadIndexRangeInvalid)]
@@ -78,6 +77,8 @@ public class SubscriptionHealthMonitorTests
     [InlineData(StatusCodes.BadUserAccessDenied)]
     [InlineData(StatusCodes.BadNotReadable)]
     [InlineData(StatusCodes.BadNotImplemented)]
+    // A server that is starting answers this for every node it has not created yet.
+    [InlineData(StatusCodes.BadNodeIdUnknown)]
     public void WhenItemHasTransientBadStatus_ThenIsRetryableReturnsTrue(uint statusCode)
     {
         // Arrange

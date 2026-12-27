@@ -497,7 +497,7 @@ builder.Services.AddOpcUaSubjectClientSource(
 - If an item keeps failing past that bound and `EnablePollingFallback` is enabled (the default), it escalates to polling rather than retrying the subscription forever.
 - With polling disabled there is nothing better to escalate to, so the item keeps being retried and recovers on its own once the node returns; it is never dropped.
 - Nodes that do not support subscriptions (`BadNotSupported`, `BadMonitoredItemFilterUnsupported`) fall back to polling immediately when enabled.
-- Skips permanent design-time errors (`BadNodeIdUnknown`, `BadAttributeIdInvalid`, `BadIndexRangeInvalid`).
+- Skips permanent design-time errors (`BadAttributeIdInvalid`, `BadIndexRangeInvalid`). `BadNodeIdUnknown` is retried: a server that is starting answers it for every node it has not created yet, and the address space can change within a session.
 - Reconnect re-attempts a real subscription for every item, so escalation to polling is not permanent.
 - Health checks run at configurable intervals (minimum: 1 second, default: 5 seconds).
 
