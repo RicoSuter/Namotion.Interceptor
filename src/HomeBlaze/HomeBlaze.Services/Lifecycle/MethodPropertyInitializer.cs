@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services.Metadata;
+using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking.Lifecycle;
@@ -15,6 +16,9 @@ namespace HomeBlaze.Services.Lifecycle;
 /// Lifecycle handler that creates virtual properties for [Operation] and [Query] methods.
 /// Each method is stored as a MethodMetadata value with full metadata and InvokeAsync capability.
 /// </summary>
+// After the context inheritance: a subject whose own context does not hold the registry reaches it only once it
+// inherits the context of its parent.
+[RunsAfter(typeof(ContextInheritanceHandler))]
 public class MethodPropertyInitializer : ILifecycleHandler
 {
     // Per subject type, as the class method that implements an interface method decides. Weak, so that the types of

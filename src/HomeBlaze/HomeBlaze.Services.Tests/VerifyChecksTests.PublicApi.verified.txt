@@ -675,6 +675,8 @@ namespace HomeBlaze.Services.Display
 }
 namespace HomeBlaze.Services.Lifecycle
 {
+    [Namotion.Interceptor.Attributes.RunsAfter(new System.Type[] {
+            typeof(Namotion.Interceptor.Tracking.Lifecycle.ContextInheritanceHandler)})]
     public class MethodPropertyInitializer : Namotion.Interceptor.Tracking.Lifecycle.ILifecycleHandler
     {
         public MethodPropertyInitializer() { }
