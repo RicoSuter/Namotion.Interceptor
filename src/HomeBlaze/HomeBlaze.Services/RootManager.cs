@@ -1,11 +1,13 @@
 using System.Text;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Messaging;
+using HomeBlaze.Services.DataDirectories;
 using HomeBlaze.Services.Messaging;
 using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Hosting;
 
@@ -21,6 +23,7 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
     private readonly ConfigurableSubjectSerializer _serializer;
     private readonly IInterceptorSubjectContext _context;
     private readonly ILogger<RootManager>? _logger;
+    private readonly SubjectDataDirectories _dataDirectories;
 
     // Continuations run off the loading thread so a UI waiter cannot resume inline inside the load.
     private readonly TaskCompletionSource<IInterceptorSubject> _rootLoaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -70,6 +73,17 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
         // lookups: storage, history and connectors resolve their relative paths against it.
         context.AddService(this);
 
+        // Added after the registry of the context, so a storage container that leaves the graph is out of the registry
+        // when this handler wakes the settling to collect the containers again.
+        _dataDirectories = new SubjectDataDirectories(
+            DataDirectory,
+            cancellationToken => GraphSettling.WaitAsync(this, () => _dataDirectories!.StorageLeftGraph, cancellationToken),
+            subject => this.GetConfigurationWriter(subject),
+            InterceptorHostingExtensions.WaitForHostedServicesStoppedAsync,
+            TimeProvider.System,
+            loggerFactory?.CreateLogger<SubjectDataDirectories>() ?? NullLogger<SubjectDataDirectories>.Instance);
+        context.AddService(_dataDirectories);
+
         // Subjects loaded below resolve their own canonical path (the history stores do it on every
         // recorded change), so the resolver has to be in the context before the graph exists. Taking
         // it as a dependency is what guarantees that ordering.
@@ -95,6 +109,13 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
     /// Assigning <see cref="Root"/> directly does not complete it.
     /// </summary>
     public Task<IInterceptorSubject> RootLoaded => _rootLoaded.Task;
+
+    /// <inheritdoc />
+    public override Task StopAsync(CancellationToken cancellationToken)
+    {
+        _dataDirectories.Stop();
+        return base.StopAsync(cancellationToken);
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

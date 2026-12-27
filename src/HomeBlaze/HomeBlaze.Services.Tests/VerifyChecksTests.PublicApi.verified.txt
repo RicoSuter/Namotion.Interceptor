@@ -127,6 +127,7 @@ namespace HomeBlaze.Services
         public Namotion.Interceptor.IInterceptorSubject? Root { get; }
         public System.Threading.Tasks.Task<Namotion.Interceptor.IInterceptorSubject> RootLoaded { get; }
         protected override System.Threading.Tasks.Task ExecuteAsync(System.Threading.CancellationToken stoppingToken) { }
+        public override System.Threading.Tasks.Task StopAsync(System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task<bool> WriteConfigurationAsync(Namotion.Interceptor.IInterceptorSubject subject, System.Threading.CancellationToken cancellationToken) { }
     }
     public static class RootManagerExtensions
@@ -320,6 +321,16 @@ namespace HomeBlaze.Services.Components
         public System.Collections.Generic.IEnumerable<HomeBlaze.Services.Components.SubjectComponentRegistration> GetComponents(System.Type subjectType, HomeBlaze.Components.Abstractions.Attributes.SubjectComponentType type) { }
         public HomeBlaze.Services.Components.SubjectComponentRegistration? GetEditorComponent(System.Type subjectType, bool isCreating) { }
         public bool HasComponent(System.Type subjectType, HomeBlaze.Components.Abstractions.Attributes.SubjectComponentType type, string? name = null) { }
+    }
+}
+namespace HomeBlaze.Services.DataDirectories
+{
+    public sealed class SubjectDataDirectories : HomeBlaze.Abstractions.ISubjectDataDirectoryProvider, Namotion.Interceptor.Tracking.Lifecycle.ILifecycleHandler
+    {
+        public SubjectDataDirectories(string dataDirectory, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task> waitForSettledAsync, System.Func<Namotion.Interceptor.IInterceptorSubject, HomeBlaze.Storage.Abstractions.IConfigurationWriter?> getConfigurationWriter, System.Func<Namotion.Interceptor.IInterceptorSubject, System.Threading.CancellationToken, System.Threading.Tasks.Task> waitForHostedServicesStoppedAsync, System.TimeProvider timeProvider, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Services.DataDirectories.SubjectDataDirectories> logger) { }
+        public System.Threading.Tasks.Task<string> GetDataDirectoryAsync(HomeBlaze.Abstractions.IDataDirectoryOwner owner, System.Threading.CancellationToken cancellationToken) { }
+        public void HandleLifecycleChange(Namotion.Interceptor.Tracking.Lifecycle.SubjectLifecycleChange change) { }
+        public void Stop() { }
     }
 }
 namespace HomeBlaze.Services.Diagnostics
