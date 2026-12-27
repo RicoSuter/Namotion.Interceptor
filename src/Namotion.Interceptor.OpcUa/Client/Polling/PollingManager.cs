@@ -378,7 +378,7 @@ internal sealed class PollingManager : IAsyncDisposable
                         _logger.LogWarning("Polling read failed for {NodeId}: {Status}",
                             pollingItem.NodeId, dataValue.StatusCode);
                     }
-                    else
+                    else if (_logger.IsEnabled(LogLevel.Debug))
                     {
                         _logger.LogDebug("Polling read failed again for {NodeId}: {Status}",
                             pollingItem.NodeId, dataValue.StatusCode);

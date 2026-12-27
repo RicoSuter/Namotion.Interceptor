@@ -27,9 +27,7 @@ public class FailedMonitoredItemDispositionTests
     [InlineData(StatusCodes.BadUserAccessDenied, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
     [InlineData(StatusCodes.BadNotReadable, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
     [InlineData(StatusCodes.BadNotImplemented, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
-    // An unknown node can appear within the session: a server that is starting, or one whose address
-    // space changes, answers this for a node it serves a moment later. Dropping it left the property
-    // dark until the next manual session restart.
+    // Retried, see OpcUaStatusCodeClassifier.
     [InlineData(StatusCodes.BadNodeIdUnknown, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
     [InlineData(StatusCodes.BadNodeIdUnknown, false, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
     // Permanent design-time errors: dropping is correct, retrying never succeeds.

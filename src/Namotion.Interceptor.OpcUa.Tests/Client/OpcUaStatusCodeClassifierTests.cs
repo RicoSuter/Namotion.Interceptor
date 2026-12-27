@@ -46,8 +46,7 @@ public class OpcUaStatusCodeClassifierTests
     [InlineData(StatusCodes.BadDeviceFailure)]
     [InlineData(StatusCodes.BadSensorFailure)]
     [InlineData(StatusCodes.BadTooManyMonitoredItems)]
-    // The address space can change within a session, and a server that is starting answers this
-    // for every node it has not created yet.
+    // Retried, see OpcUaStatusCodeClassifier.
     [InlineData(StatusCodes.BadNodeIdUnknown)]
     public void WhenStatusIsTransientBadCode_ThenIsTransientErrorReturnsTrue(uint statusCode)
     {

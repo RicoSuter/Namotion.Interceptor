@@ -184,6 +184,12 @@ internal class SubscriptionManager : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Whether the item still belongs to a property. A detached subject's items stay in the SDK subscription until the
+    /// session ends, untracked.
+    /// </summary>
+    internal bool IsTracked(MonitoredItem item) => _monitoredItems.ContainsKey(item.ClientHandle);
+
     internal void TrackMonitoredItem(MonitoredItem item)
     {
         if (item.Handle is RegisteredSubjectProperty property)
@@ -554,21 +560,11 @@ internal class SubscriptionManager : IAsyncDisposable
                     continue;
                 }
 
-                // Untracked: its subject was detached, which leaves the SDK item in the subscription until the session
-                // ends. Escalating it would register a detached subject's property with the polling manager.
-                if (!_monitoredItems.ContainsKey(monitoredItem.ClientHandle))
+                if (!IsTracked(monitoredItem) || !SubscriptionHealthMonitor.IsRetryable(monitoredItem))
                 {
-                    if (!_healAttempts.IsEmpty)
-                    {
-                        _healAttempts.TryRemove(monitoredItem.ClientHandle, out _);
-                    }
-                    continue;
-                }
-
-                if (!SubscriptionHealthMonitor.IsRetryable(monitoredItem))
-                {
-                    // A runtime transition to permanent-bad is left in the subscription until reconnect,
-                    // but drop any heal counter so the map only tracks currently-retryable failing items.
+                    // An untracked item belongs to a detached subject, and escalating it would register that subject's
+                    // property for polling. A runtime transition to permanent-bad is left in the subscription until
+                    // reconnect. Either way drop any heal counter, so the map only tracks currently-retryable items.
                     if (!_healAttempts.IsEmpty)
                     {
                         _healAttempts.TryRemove(monitoredItem.ClientHandle, out _);
@@ -652,7 +648,7 @@ internal class SubscriptionManager : IAsyncDisposable
         foreach (var item in subscription.MonitoredItems)
         {
             // A released property's SDK item stays in the subscription; only the tracked ones are registered.
-            if (item.Handle is not RegisteredSubjectProperty property || !_monitoredItems.ContainsKey(item.ClientHandle))
+            if (item.Handle is not RegisteredSubjectProperty property || !IsTracked(item))
             {
                 continue;
             }

@@ -29,10 +29,12 @@ internal sealed class SubscriptionHealthMonitor
     /// Retries the failed monitored items of every subscription that has any.
     /// </summary>
     /// <param name="subscriptions">The subscriptions to check.</param>
+    /// <param name="isTracked">Whether an item still belongs to a property; an untracked item is left alone.</param>
     /// <param name="onItemsRecovered">Called for a subscription in which at least one item recovered.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     public async Task CheckAndHealSubscriptionsAsync(
         IReadOnlyCollection<Subscription> subscriptions,
+        Func<MonitoredItem, bool> isTracked,
         Action<Subscription>? onItemsRecovered,
         CancellationToken cancellationToken)
     {
@@ -40,7 +42,7 @@ internal sealed class SubscriptionHealthMonitor
         {
             foreach (var subscription in subscriptions)
             {
-                var unhealthyCount = GetUnhealthyCount(subscription);
+                var unhealthyCount = GetUnhealthyCount(subscription, isTracked);
                 if (unhealthyCount == 0)
                 {
                     continue;
@@ -51,7 +53,7 @@ internal sealed class SubscriptionHealthMonitor
                     // Try to heal failed monitored items by reapplying the subscription changes
                     await _applyChangesAsync(subscription, cancellationToken).ConfigureAwait(false);
 
-                    var stillUnhealthyCount = GetUnhealthyCount(subscription);
+                    var stillUnhealthyCount = GetUnhealthyCount(subscription, isTracked);
                     if (stillUnhealthyCount < unhealthyCount)
                     {
                         onItemsRecovered?.Invoke(subscription);
@@ -63,11 +65,17 @@ internal sealed class SubscriptionHealthMonitor
                             "OPC UA subscription {Id} healed successfully: All {Count} items now healthy.",
                             subscription.Id, unhealthyCount);
                     }
-                    else
+                    else if (stillUnhealthyCount < unhealthyCount)
                     {
                         _logger.LogWarning(
                             "OPC UA subscription {Id} healed partially: {Healthy}/{Total} items recovered.",
                             subscription.Id, unhealthyCount - stillUnhealthyCount, unhealthyCount);
+                    }
+                    else
+                    {
+                        // Each item was warned about when it failed, and one the server does not have never recovers.
+                        _logger.LogDebug(
+                            "OPC UA subscription {Id}: none of {Total} failed items recovered.", subscription.Id, unhealthyCount);
                     }
                 }
                 catch (Exception ex)
@@ -96,12 +104,12 @@ internal sealed class SubscriptionHealthMonitor
         }
     }
 
-    private static int GetUnhealthyCount(Subscription subscription)
+    private static int GetUnhealthyCount(Subscription subscription, Func<MonitoredItem, bool> isTracked)
     {
         var count = 0;
         foreach (var item in subscription.MonitoredItems)
         {
-            if (IsUnhealthy(item) && IsRetryable(item))
+            if (IsUnhealthy(item) && IsRetryable(item) && isTracked(item))
             {
                 count++;
             }

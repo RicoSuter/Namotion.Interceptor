@@ -365,14 +365,7 @@ public class SubscriptionManagerDiagnosticsTests
         await using var source = CreateClientSource(configuration: configuration);
         var reportedErrors = new ConcurrentQueue<Exception>();
         var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
-        await using var pollingManager = new PollingManager(
-            source,
-            sessionProvider: () => default,
-            propertyWriter,
-            configuration,
-            source.PollingMetrics,
-            source.ReportBackgroundError,
-            NullLogger.Instance);
+        await using var pollingManager = CreatePollingManager(source, propertyWriter, configuration);
         var applyAttempts = 0;
         await using var manager = CreateManager(
             source,
@@ -408,14 +401,7 @@ public class SubscriptionManagerDiagnosticsTests
         await using var source = CreateClientSource(configuration: configuration);
         var reportedErrors = new ConcurrentQueue<Exception>();
         var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
-        await using var pollingManager = new PollingManager(
-            source,
-            sessionProvider: () => default,
-            propertyWriter,
-            configuration,
-            source.PollingMetrics,
-            source.ReportBackgroundError,
-            NullLogger.Instance);
+        await using var pollingManager = CreatePollingManager(source, propertyWriter, configuration);
         await using var manager = CreateManager(
             source, propertyWriter, configuration, reportedErrors, (_, _) => Task.CompletedTask, pollingManager);
         var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
@@ -425,10 +411,10 @@ public class SubscriptionManagerDiagnosticsTests
         manager.TryAddSubscription(subscription);
         await manager.ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, CancellationToken.None);
 
-        // Act
+        // Act - detached as the client source detaches a subject, from both managers.
         manager.RemoveItemsForSubject(source.RootSubject);
         pollingManager.RemoveItemsForSubject(source.RootSubject);
-        for (var attempt = 0; attempt < SubscriptionManager.MaxHealAttemptsBeforeEscalation + 1; attempt++)
+        for (var attempt = 0; attempt < SubscriptionManager.MaxHealAttemptsBeforeEscalation; attempt++)
         {
             await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
         }
@@ -681,7 +667,18 @@ public class SubscriptionManagerDiagnosticsTests
             .SetValue(item.Status, revisedSamplingInterval);
     }
 
-    private static MonitoredItem CreateFailedNameItem(OpcUaSubjectClientSource source, uint statusCode)
+    private static PollingManager CreatePollingManager(
+        OpcUaSubjectClientSource source, SubjectPropertyWriter propertyWriter, OpcUaClientConfiguration configuration)
+        => new(
+            source,
+            sessionProvider: () => default,
+            propertyWriter,
+            configuration,
+            source.PollingMetrics,
+            source.ReportBackgroundError,
+            NullLogger.Instance);
+
+        private static MonitoredItem CreateFailedNameItem(OpcUaSubjectClientSource source, uint statusCode)
     {
         var property = new RegisteredSubject((TestRoot)source.RootSubject)
             .TryGetProperty(nameof(TestRoot.Name))!;

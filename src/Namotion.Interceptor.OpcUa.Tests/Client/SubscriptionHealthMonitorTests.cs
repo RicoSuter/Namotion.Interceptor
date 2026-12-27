@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.OpcUa.Client.Resilience;
+using Namotion.Interceptor.Testing;
 using Opc.Ua;
 using Opc.Ua.Client;
 using static Namotion.Interceptor.OpcUa.Tests.Client.ClientSourceTestFactory;
@@ -77,7 +78,7 @@ public class SubscriptionHealthMonitorTests
     [InlineData(StatusCodes.BadUserAccessDenied)]
     [InlineData(StatusCodes.BadNotReadable)]
     [InlineData(StatusCodes.BadNotImplemented)]
-    // A server that is starting answers this for every node it has not created yet.
+    // Retried, see OpcUaStatusCodeClassifier.
     [InlineData(StatusCodes.BadNodeIdUnknown)]
     public void WhenItemHasTransientBadStatus_ThenIsRetryableReturnsTrue(uint statusCode)
     {
@@ -127,7 +128,7 @@ public class SubscriptionHealthMonitorTests
             applyChangesAsync: (_, _) => Task.FromException(error));
 
         // Act
-        await monitor.CheckAndHealSubscriptionsAsync([subscription], onItemsRecovered: null, CancellationToken.None);
+        await monitor.CheckAndHealSubscriptionsAsync([subscription], static _ => true, onItemsRecovered: null, CancellationToken.None);
 
         // Assert
         Assert.Equal(1, Volatile.Read(ref reportCount));
@@ -156,7 +157,7 @@ public class SubscriptionHealthMonitorTests
         var recovered = new List<Subscription>();
 
         // Act
-        await monitor.CheckAndHealSubscriptionsAsync([subscription], recovered.Add, CancellationToken.None);
+        await monitor.CheckAndHealSubscriptionsAsync([subscription], static _ => true, recovered.Add, CancellationToken.None);
 
         // Assert
         Assert.Same(subscription, Assert.Single(recovered));
@@ -175,10 +176,52 @@ public class SubscriptionHealthMonitorTests
         var recovered = new List<Subscription>();
 
         // Act
-        await monitor.CheckAndHealSubscriptionsAsync([subscription], recovered.Add, CancellationToken.None);
+        await monitor.CheckAndHealSubscriptionsAsync([subscription], static _ => true, recovered.Add, CancellationToken.None);
 
         // Assert
         Assert.Empty(recovered);
+    }
+
+    [Fact]
+    public async Task WhenAnUnhealthyItemIsNoLongerTracked_ThenItsSubscriptionIsNotHealed()
+    {
+        // Arrange
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false));
+        var applyCount = 0;
+        var monitor = new SubscriptionHealthMonitor(
+            NullLogger.Instance,
+            static _ => { },
+            applyChangesAsync: (_, _) =>
+            {
+                applyCount++;
+                return Task.CompletedTask;
+            });
+
+        // Act
+        await monitor.CheckAndHealSubscriptionsAsync([subscription], static _ => false, onItemsRecovered: null, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(0, applyCount);
+    }
+
+    [Fact]
+    public async Task WhenNoItemRecovers_ThenNoWarningIsLogged()
+    {
+        // Arrange - the item was warned about when it failed, and a node the server does not have never recovers.
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false));
+        var logger = new RecordingLogger();
+        var monitor = new SubscriptionHealthMonitor(
+            logger,
+            static _ => { },
+            applyChangesAsync: static (_, _) => Task.CompletedTask);
+
+        // Act
+        await monitor.CheckAndHealSubscriptionsAsync([subscription], static _ => true, onItemsRecovered: null, CancellationToken.None);
+
+        // Assert
+        Assert.Empty(logger.Warnings);
     }
 
     private static MonitoredItem CreateMonitoredItem(uint statusCode, bool created)
