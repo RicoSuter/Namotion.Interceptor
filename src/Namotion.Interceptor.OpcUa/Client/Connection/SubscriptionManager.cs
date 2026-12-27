@@ -456,6 +456,12 @@ internal class SubscriptionManager : IAsyncDisposable
     }
 
     /// <summary>
+    /// Checks if a status code means the server does not know the node, which a read cannot reach either, so such an item
+    /// is never escalated to polling.
+    /// </summary>
+    private static bool IsNodeUnknown(StatusCode statusCode) => statusCode == StatusCodes.BadNodeIdUnknown;
+
+    /// <summary>
     /// Checks if a status code indicates that subscriptions are not supported for this node.
     /// These items should fall back to polling if enabled.
     /// </summary>
@@ -535,7 +541,7 @@ internal class SubscriptionManager : IAsyncDisposable
 
     /// <summary>
     /// Escalates a retryable item that keeps failing past <see cref="MaxHealAttemptsBeforeEscalation"/>
-    /// to polling instead of retrying forever. Runs only when polling is enabled; reconnect clears the
+    /// to polling instead of retrying forever, unless its node is unknown, which polling cannot read either. Runs only when polling is enabled; reconnect clears the
     /// polling set and re-attempts every item, so escalation is not permanent.
     /// </summary>
     public async Task EscalatePersistentlyFailedItemsAsync(CancellationToken cancellationToken)
@@ -560,11 +566,15 @@ internal class SubscriptionManager : IAsyncDisposable
                     continue;
                 }
 
-                if (!IsTracked(monitoredItem) || !SubscriptionHealthMonitor.IsRetryable(monitoredItem))
+                if (!IsTracked(monitoredItem)
+                    || !SubscriptionHealthMonitor.IsRetryable(monitoredItem)
+                    || IsNodeUnknown(monitoredItem.Status.Error?.StatusCode ?? StatusCodes.Good))
                 {
                     // An untracked item belongs to a detached subject, and escalating it would register that subject's
                     // property for polling. A runtime transition to permanent-bad is left in the subscription until
-                    // reconnect. Either way drop any heal counter, so the map only tracks currently-retryable items.
+                    // reconnect. An unknown node fails a read as it fails a subscription, so it stays subscribed and is
+                    // retried until it appears. Either way drop any heal counter, so an item that later fails for
+                    // another reason gets every retry before escalation.
                     if (!_healAttempts.IsEmpty)
                     {
                         _healAttempts.TryRemove(monitoredItem.ClientHandle, out _);

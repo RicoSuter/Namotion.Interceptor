@@ -494,7 +494,7 @@ builder.Services.AddOpcUaSubjectClientSource(
 
 **Retry and escalation logic:**
 - Retries transient errors (for example `BadTooManyMonitoredItems`, `BadOutOfService`) for up to three consecutive health checks (roughly 15 seconds at the default interval), so a genuinely transient failure recovers on its own.
-- If an item keeps failing past that bound and `EnablePollingFallback` is enabled (the default), it escalates to polling rather than retrying the subscription forever.
+- If an item keeps failing past that bound and `EnablePollingFallback` is enabled (the default), it escalates to polling rather than retrying the subscription forever. An item whose node the server does not know (`BadNodeIdUnknown`) is the exception: a read fails for it as well, so it stays subscribed and is retried at every health check until the node appears.
 - With polling disabled there is nothing better to escalate to, so the item keeps being retried and recovers on its own once the node returns; it is never dropped.
 - Nodes that do not support subscriptions (`BadNotSupported`, `BadMonitoredItemFilterUnsupported`) fall back to polling immediately when enabled.
 - Skips permanent design-time errors (`BadAttributeIdInvalid`, `BadIndexRangeInvalid`). `BadNodeIdUnknown` is retried: a server that is starting answers it for every node it has not created yet, and the address space can change within a session.

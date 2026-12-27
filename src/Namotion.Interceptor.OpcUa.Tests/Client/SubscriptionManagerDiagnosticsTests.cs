@@ -405,7 +405,8 @@ public class SubscriptionManagerDiagnosticsTests
         await using var manager = CreateManager(
             source, propertyWriter, configuration, reportedErrors, (_, _) => Task.CompletedTask, pollingManager);
         var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
-        var monitoredItem = CreateFailedNameItem(source, StatusCodes.BadNodeIdUnknown);
+        // A failure that would be escalated if the item were still tracked.
+        var monitoredItem = CreateFailedNameItem(source, StatusCodes.BadTooManyMonitoredItems);
         subscription.AddItem(monitoredItem);
         manager.TrackMonitoredItem(monitoredItem);
         manager.TryAddSubscription(subscription);
@@ -421,6 +422,74 @@ public class SubscriptionManagerDiagnosticsTests
 
         // Assert
         Assert.Equal(0, pollingManager.PollingItemCount);
+    }
+
+    [Fact]
+    public async Task WhenAnItemsNodeIsUnknown_ThenItStaysSubscribedAndIsNeverEscalatedToPolling()
+    {
+        // Arrange
+        var (source, manager, pollingManager, subscription, monitoredItem) = await CreateEscalationSetupAsync(StatusCodes.BadNodeIdUnknown);
+        await using var _ = source;
+        await using var __ = manager;
+        await using var ___ = pollingManager;
+
+        // Act - well past the bound: a read fails for an unknown node just as a subscription does.
+        for (var attempt = 0; attempt < SubscriptionManager.MaxHealAttemptsBeforeEscalation * 2; attempt++)
+        {
+            await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+        }
+
+        // Assert
+        Assert.Equal(0, pollingManager.PollingItemCount);
+        Assert.Contains(monitoredItem, subscription.MonitoredItems);
+    }
+
+    [Fact]
+    public async Task WhenAnExistingNodeKeepsFailingToSubscribe_ThenItIsEscalatedToPollingAtTheBound()
+    {
+        // Arrange
+        var (source, manager, pollingManager, subscription, monitoredItem) = await CreateEscalationSetupAsync(StatusCodes.BadTooManyMonitoredItems);
+        await using var _ = source;
+        await using var __ = manager;
+        await using var ___ = pollingManager;
+
+        // Act
+        for (var attempt = 0; attempt < SubscriptionManager.MaxHealAttemptsBeforeEscalation; attempt++)
+        {
+            await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+        }
+
+        // Assert
+        Assert.Equal(1, pollingManager.PollingItemCount);
+        Assert.DoesNotContain(monitoredItem, subscription.MonitoredItems);
+    }
+
+    [Fact]
+    public async Task WhenAnUnknownNodeAppearsAndThenFailsToSubscribe_ThenItGetsEveryRetryBeforeEscalation()
+    {
+        // Arrange
+        var (source, manager, pollingManager, _, monitoredItem) = await CreateEscalationSetupAsync(StatusCodes.BadNodeIdUnknown);
+        await using var _ = source;
+        await using var __ = manager;
+        await using var ___ = pollingManager;
+        for (var attempt = 0; attempt < SubscriptionManager.MaxHealAttemptsBeforeEscalation; attempt++)
+        {
+            await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+        }
+
+        // Act
+        monitoredItem.SetError(new ServiceResult(StatusCodes.BadTooManyMonitoredItems));
+        for (var attempt = 0; attempt < SubscriptionManager.MaxHealAttemptsBeforeEscalation - 1; attempt++)
+        {
+            await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+        }
+
+        var countBeforeTheLastRetry = pollingManager.PollingItemCount;
+        await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(0, countBeforeTheLastRetry);
+        Assert.Equal(1, pollingManager.PollingItemCount);
     }
 
     [Fact]
@@ -665,6 +734,28 @@ public class SubscriptionManagerDiagnosticsTests
         typeof(MonitoredItemStatus)
             .GetProperty(nameof(MonitoredItemStatus.SamplingInterval))!
             .SetValue(item.Status, revisedSamplingInterval);
+    }
+
+    /// <summary>
+    /// A subscription manager with polling enabled that tracks one subscription holding one failed Name item, already
+    /// sorted by the creation filter.
+    /// </summary>
+    private static async Task<(OpcUaSubjectClientSource Source, SubscriptionManager Manager, PollingManager PollingManager,
+        Subscription Subscription, MonitoredItem MonitoredItem)> CreateEscalationSetupAsync(uint statusCode)
+    {
+        var configuration = CreateConfiguration();
+        var source = CreateClientSource(configuration: configuration);
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        var pollingManager = CreatePollingManager(source, propertyWriter, configuration);
+        var manager = CreateManager(
+            source, propertyWriter, configuration, new ConcurrentQueue<Exception>(), (_, _) => Task.CompletedTask, pollingManager);
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        var monitoredItem = CreateFailedNameItem(source, statusCode);
+        subscription.AddItem(monitoredItem);
+        manager.TrackMonitoredItem(monitoredItem);
+        manager.TryAddSubscription(subscription);
+        await manager.ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, CancellationToken.None);
+        return (source, manager, pollingManager, subscription, monitoredItem);
     }
 
     private static PollingManager CreatePollingManager(
