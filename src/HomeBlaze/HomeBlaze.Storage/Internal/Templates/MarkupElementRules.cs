@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Frozen;
 
 namespace HomeBlaze.Storage.Internal.Templates;
@@ -9,6 +10,9 @@ namespace HomeBlaze.Storage.Internal.Templates;
 internal static class MarkupElementRules
 {
     public const string ForeignObject = "foreignObject";
+
+    private static readonly SearchValues<char> AttributeNameCharacters =
+        SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.");
 
     // The elements that can hold a value, in their text, their attributes or their content.
     private static readonly FrozenSet<string> HtmlElements = FrozenSet.Create(
@@ -96,6 +100,12 @@ internal static class MarkupElementRules
         {
             // Declares only the prefix, which nothing reads in a document.
             return name == "xmlns:xlink";
+        }
+
+        // A browser can refuse to set an attribute with another name, although it reads it from markup.
+        if (!char.IsAsciiLetter(name[0]) || name.AsSpan().ContainsAnyExcept(AttributeNameCharacters))
+        {
+            return false;
         }
 
         var lowerCaseName = name.ToLowerInvariant();

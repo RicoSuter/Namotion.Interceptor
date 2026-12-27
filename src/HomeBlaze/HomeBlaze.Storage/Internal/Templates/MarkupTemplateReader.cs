@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Net;
+using System.Text.RegularExpressions;
 using HomeBlaze.Storage.Pages;
 
 namespace HomeBlaze.Storage.Internal.Templates;
@@ -8,7 +9,7 @@ namespace HomeBlaze.Storage.Internal.Templates;
 /// Reads the markup of a block into frames that render it element by element, so that a changed value changes only its text
 /// or attribute. It reads only markup that a browser builds as written, and gives up on everything else.
 /// </summary>
-internal sealed class MarkupTemplateReader
+internal sealed partial class MarkupTemplateReader
 {
     /// <summary>Stands for the value of an expression in the markup. No HTML contains it.</summary>
     public const char ValuePlaceholder = '\0';
@@ -475,7 +476,8 @@ internal sealed class MarkupTemplateReader
 
             var reference = rest[..(end + 1)].ToString();
             var decoded = WebUtility.HtmlDecode(reference);
-            if (decoded == reference || char.IsControl(decoded[0]))
+            if (!CharacterReference().IsMatch(reference) || decoded == reference ||
+                char.IsControl(decoded[0]) || (decoded.Length == 1 && char.IsSurrogate(decoded[0])))
             {
                 return false;
             }
@@ -486,6 +488,10 @@ internal sealed class MarkupTemplateReader
         text = WebUtility.HtmlDecode(text);
         return true;
     }
+
+    // Without the two names of HTML 4 that HTML 5 gives another character.
+    [GeneratedRegex("^&(?!lang;|rang;)(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#[xX][0-9A-Fa-f]+);$")]
+    private static partial Regex CharacterReference();
 
     private enum TokenKind
     {

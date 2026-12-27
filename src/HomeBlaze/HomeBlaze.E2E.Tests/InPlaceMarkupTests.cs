@@ -266,26 +266,29 @@ public class InPlaceMarkupTests
     [Fact]
     public async Task WhenTheTimeZoneOfTheViewerResolvesAfterTheFirstRender_ThenADateIsShownInIt()
     {
-        // Arrange & Act: dates are shown as a placeholder until the browser has told its time zone.
+        // Arrange & Act: dates are shown as a placeholder until the browser has told its time zone. No server runs in this one,
+        // which is 5 hours and 45 minutes ahead.
         var (_, page) = await OpenPageAsync(
             "<div id=\"live\">Since {{ $P/Since }}</div>\n",
-            live => live.Since = new DateTimeOffset(2031, 5, 6, 7, 8, 9, TimeSpan.Zero));
+            live => live.Since = new DateTimeOffset(2031, 5, 6, 7, 8, 9, TimeSpan.Zero),
+            new() { TimezoneId = "Asia/Kathmandu" });
 
         // Assert
-        await Assertions.Expect(page.Locator("#live")).ToContainTextAsync("2031", new() { Timeout = Timeout });
+        await Assertions.Expect(page.Locator("#live")).ToContainTextAsync(":53", new() { Timeout = Timeout });
     }
 
     private Task WritePageAsync(string content) =>
         _fixture.WriteDemoPageAsync(PageName, "---\ntitle: In Place\n---\n\n" + content.Replace(PathPlaceholder, _path, StringComparison.Ordinal));
 
-    private async Task<(LiveValuesSubject Subject, IPage Page)> OpenPageAsync(string content, Action<LiveValuesSubject> initialize)
+    private async Task<(LiveValuesSubject Subject, IPage Page)> OpenPageAsync(
+        string content, Action<LiveValuesSubject> initialize, BrowserNewContextOptions? contextOptions = null)
     {
         var (name, subject) = await _fixture.AddSubjectToRootAsync<LiveValuesSubject>();
         initialize(subject);
         _path = "/" + name;
         await WritePageAsync(content);
 
-        var page = await _fixture.CreatePageAsync();
+        var page = await _fixture.CreatePageAsync(contextOptions);
         await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/{PageName}");
         await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
 

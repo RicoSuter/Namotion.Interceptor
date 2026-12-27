@@ -279,7 +279,9 @@ A changed value changes only its own text or attribute on the page. The elements
 
 The reader sees a bar that glides to its new width whenever the speed changes.
 
-This needs HTML that a browser builds as you wrote it. Other HTML shows the same values, but each change builds the HTML around it again, up to the next widget block, which restarts its animations. That is the case with:
+The page editor and the preview next to it build a block of text again on each change.
+
+A viewed page also does this for a block with HTML that a browser would not build as you wrote it, or that has a part of its own state. Such a block shows the same values, but its animations restart. The paragraphs of a page are blocks of their own, but from the first HTML element that you write as a block on, everything up to the next widget block is one block, so one such place affects all of it. These are the cases:
 
 - **Tags that do not match**: an element without its closing tag, such as a `<li>` without `</li>`, tags closed in another order, or a tag that ends with `/>` outside of an `<svg>`, except for elements without content such as `<br/>`.
 - **Elements in a place where a browser moves them**: such as a `<div>` in a `<p>`, or a `<tr>` directly in a `<table>` without a `<tbody>`.
@@ -287,6 +289,7 @@ This needs HTML that a browser builds as you wrote it. Other HTML shows the same
 - **A value where it is not text or a quoted attribute value**: such as `<div title={{ path }}>`, or in a comment or a `<style>` element.
 - **A value in an `<img>`, a `<pre>`, a button or a form field**, which includes a Mermaid diagram with a value, or in an attribute with a prefix such as `xlink:href`. Use `href` in place of `xlink:href`.
 - **An element with a value in it that has a script attribute**: such as `onclick`. A `<script>` element anywhere has the same effect.
+- **An element that is not made for text and graphics**: such as `<iframe>`, `<form>`, `<dialog>` or `<math>`, also without a value. A custom element such as `<my-element>` can stand next to values, but not hold one.
 - **An expression with an error**.
 
 ### Expression Limits
