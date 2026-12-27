@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.OpcUa.Client;
 using Namotion.Interceptor.OpcUa.Server;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace HomeBlaze.OpcUa.Tests;
@@ -60,26 +61,88 @@ public class OpcUaCertificateStoreTests
         Assert.Equal(GetCertificateStorePath(server.DataDirectoryId), configuration.CertificateStoreBasePath);
     }
 
-    [Fact]
-    public async Task WhenTheClientIsNotConfigured_ThenNoDataFolderIsRequested()
+    [Theory]
+    [InlineData(null, true, ServiceStatus.Error)]
+    [InlineData(OpcUaTestHost.DeadServerUrl, false, ServiceStatus.Stopped)]
+    public async Task WhenTheClientIsNotConfiguredOrDisabled_ThenNoDataFolderIsRequested(
+        string? serverUrl, bool isEnabled, ServiceStatus expectedStatus)
     {
         // Arrange
-        await using var testHost = await OpcUaTestHost.StartAsync();
-        var client = testHost.CreateClient(serverUrl: null);
-        client.DataDirectoryId = null;
+        var provider = new TestSubjectDataDirectories(DataDirectory);
+        var client = CreateClient(CreateContext(provider));
+        client.ServerUrl = serverUrl ?? string.Empty;
+        client.IsEnabled = isEnabled;
 
         // Act
-        testHost.Container.Client = client;
-        await OpcUaTestHost.WaitForStatusAsync(() => client.Status, ServiceStatus.Error);
+        await client.StartAsync(CancellationToken.None);
+        await OpcUaTestHost.WaitForStatusAsync(() => client.Status, expectedStatus);
+        await client.StopAsync(CancellationToken.None);
 
         // Assert
-        Assert.Null(client.DataDirectoryId);
+        Assert.Equal(0, provider.RequestCount);
     }
 
-    private static IInterceptorSubjectContext CreateContextWithDataFolders()
+    [Fact]
+    public async Task WhenAStopIsRequestedWhileTheFolderIsPending_ThenTheStartIsCanceled()
+    {
+        // Arrange
+        var provider = new TestSubjectDataDirectories(DataDirectory, neverCompletes: true);
+        var client = CreateClient(CreateContext(provider));
+        await client.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => provider.RequestCount == 1);
+
+        // Act
+        await client.StopAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ServiceStatus.Stopped, client.Status);
+        Assert.Null(client.Connector);
+        await client.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task WhenTheConfigurationIsEditedWhileTheFolderIsPending_ThenTheStartIsRestarted()
+    {
+        // Arrange
+        var provider = new TestSubjectDataDirectories(DataDirectory, neverCompletes: true);
+        var client = CreateClient(CreateContext(provider));
+        await client.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => provider.RequestCount == 1);
+
+        // Act
+        await client.ApplyConfigurationAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => provider.RequestCount == 2);
+        await client.StopAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        Assert.Equal(ServiceStatus.Stopped, client.Status);
+    }
+
+    [Fact]
+    public async Task WhenTheWrapperIsStoppedWhileTheFolderIsPending_ThenTheStartIsCanceled()
+    {
+        // Arrange
+        var provider = new TestSubjectDataDirectories(DataDirectory, neverCompletes: true);
+        var client = CreateClient(CreateContext(provider));
+
+        // Returns without the folder, so a detach is not queued behind it.
+        await client.StartAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => provider.RequestCount == 1);
+
+        // Act
+        await client.StopAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ServiceStatus.Stopped, client.Status);
+    }
+
+    private static IInterceptorSubjectContext CreateContextWithDataFolders() =>
+        CreateContext(new TestSubjectDataDirectories(DataDirectory));
+
+    private static IInterceptorSubjectContext CreateContext(ISubjectDataDirectoryProvider provider)
     {
         var context = InterceptorSubjectContext.Create();
-        context.AddService<ISubjectDataDirectoryProvider>(new TestSubjectDataDirectories(DataDirectory));
+        context.AddService(provider);
         return context;
     }
 

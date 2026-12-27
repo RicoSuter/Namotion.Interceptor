@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Tracking;
 
 namespace HomeBlaze.OpcUa;
 
@@ -22,8 +23,8 @@ internal sealed class OwnedConnectorHost<TService>
     private readonly ILogger _logger;
 
     /// <summary>
-    /// Wakes the diagnostics loop. Never disposed, because an instance may still signal it while it is
-    /// being disposed.
+    /// Wakes the run loop for a diagnostics round or a requested start. Never disposed, because an instance
+    /// may still signal it while it is being disposed.
     /// </summary>
     private readonly SemaphoreSlim _diagnosticsUpdateRequested = new(0, 1);
 
@@ -40,8 +41,8 @@ internal sealed class OwnedConnectorHost<TService>
     /// <summary>
     /// Serializes every path that starts, stops or reads the instance or writes the status, the wrapper's
     /// own stop included, so the status each one commits is never overwritten by one that started before
-    /// it. Once the run is canceled every holder releases it in bounded time: each wait a start makes
-    /// observes the run's token, and a stop waits only for the instance's own stop.
+    /// it. A holder releases it promptly once the run is canceled or <see cref="_startInterrupt"/> is: each
+    /// wait a start makes observes both, and a stop waits only for the instance's own stop.
     /// </summary>
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -54,6 +55,21 @@ internal sealed class OwnedConnectorHost<TService>
 
     /// <summary>The running instance, or null. Written only under <see cref="_gate"/>.</summary>
     private TService? _instance;
+
+    /// <summary>
+    /// Canceled and replaced by a stop request and a configuration edit before they wait for
+    /// <see cref="_gate"/>, which ends every start requested before. A start therefore reads the token
+    /// before it reads whether it is still wanted. Never disposed, as a start may still link to it.
+    /// </summary>
+    private CancellationTokenSource _startInterrupt = new();
+
+    /// <summary>1 while the run loop is asked to start an instance.</summary>
+    private int _startRequested;
+
+    /// <summary>
+    /// Holds startup completion open from the wrapper's start until the run loop has started the instance.
+    /// </summary>
+    private IDisposable[] _startupDeferrals = [];
 
     public OwnedConnectorHost(IConnectorOwner<TService> owner, ILogger logger)
     {
@@ -72,9 +88,10 @@ internal sealed class OwnedConnectorHost<TService>
     internal TService? Current => Volatile.Read(ref _instance);
 
     /// <summary>
-    /// Begins the wrapper's run and starts the instance when the wrapper is enabled. Called from the
-    /// wrapper's own StartAsync ahead of the base call, which only schedules the run loop, so a startup
-    /// completion wait covers the instance's start. Never throws: every failure is reported as a status.
+    /// Begins the wrapper's run and, when the wrapper is enabled, requests the run loop to start the
+    /// instance. Called from the wrapper's own StartAsync ahead of the base call, which schedules that loop.
+    /// Returns without waiting for the start, so a stop of the wrapper is never queued behind it, while a
+    /// startup completion wait still covers it.
     /// </summary>
     public async Task StartRunAsync(CancellationToken cancellationToken)
     {
@@ -92,9 +109,13 @@ internal sealed class OwnedConnectorHost<TService>
             _run?.Dispose();
             Volatile.Write(ref _run, new CancellationTokenSource());
 
+            ReleaseStartupDeferrals();
             if (_owner.IsEnabled)
             {
-                await StartInstanceAsync(cancellationToken);
+                _startupDeferrals = _owner.Context.GetServices<IStartupCompletion>()
+                    .Select(completion => completion.Defer())
+                    .ToArray();
+                RequestStart();
             }
         }
         finally
@@ -104,8 +125,9 @@ internal sealed class OwnedConnectorHost<TService>
     }
 
     /// <summary>
-    /// The wrapper's own background loop, which publishes the running instance's diagnostics when the
-    /// instance signals a change and otherwise every <see cref="DiagnosticsSampleInterval"/>.
+    /// The wrapper's own background loop, which starts the instance when asked to and publishes the running
+    /// instance's diagnostics when the instance signals a change and otherwise every
+    /// <see cref="DiagnosticsSampleInterval"/>.
     /// </summary>
     public async Task RunAsync(CancellationToken stoppingToken)
     {
@@ -113,6 +135,7 @@ internal sealed class OwnedConnectorHost<TService>
         {
             while (!stoppingToken.IsCancellationRequested)
             {
+                await TryStartRequestedAsync(stoppingToken);
                 TryApplyDiagnostics();
                 await _diagnosticsUpdateRequested.WaitAsync(DiagnosticsSampleInterval, stoppingToken);
             }
@@ -131,6 +154,7 @@ internal sealed class OwnedConnectorHost<TService>
         // Before the gate, so a start holding it abandons its waits and releases it.
         Volatile.Read(ref _run)?.Cancel();
         await stopExecution(cancellationToken);
+        ReleaseStartupDeferrals();
 
         // Here rather than at the end of the run loop: a stop that lands before the loop was scheduled
         // cancels it without running it.
@@ -154,13 +178,20 @@ internal sealed class OwnedConnectorHost<TService>
     }
 
     /// <summary>
-    /// Applies a configuration edit by stopping the instance and, while the wrapper is enabled and runs,
-    /// starting a new one from the edited configuration.
+    /// Applies a configuration edit by ending a start in progress, stopping the instance and, while the
+    /// wrapper is enabled and runs, requesting the run loop to start a new one from the edited configuration.
     /// </summary>
+    /// <remarks>
+    /// Never starts inline: a storage applies an edited file on its worker, and a start may have to write
+    /// the configuration through that same worker.
+    /// </remarks>
     public async Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
+        InterruptStarts();
         if (!await TryEnterGateAsync(cancellationToken))
         {
+            // The interrupted start is still wanted.
+            RequestStart();
             return;
         }
 
@@ -169,10 +200,10 @@ internal sealed class OwnedConnectorHost<TService>
             await StopAndReportAsync(cancellationToken);
 
             // Read under the gate the stop above holds: a stop request that lands after this read then
-            // runs behind the start and stops it, instead of being undone by it.
+            // ends the requested start, instead of being undone by it.
             if (_owner.IsEnabled && _run is { IsCancellationRequested: false })
             {
-                await StartInstanceAsync(cancellationToken);
+                RequestStart();
             }
         }
         finally
@@ -183,6 +214,8 @@ internal sealed class OwnedConnectorHost<TService>
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        // Read before the gate, so a stop requested from here on ends this start.
+        var interrupt = Volatile.Read(ref _startInterrupt).Token;
         if (!await TryEnterGateAsync(cancellationToken))
         {
             return;
@@ -190,7 +223,7 @@ internal sealed class OwnedConnectorHost<TService>
 
         try
         {
-            await StartInstanceAsync(cancellationToken);
+            await StartInstanceAsync(cancellationToken, interrupt);
         }
         finally
         {
@@ -200,6 +233,7 @@ internal sealed class OwnedConnectorHost<TService>
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
+        InterruptStarts();
         if (!await TryEnterGateAsync(cancellationToken))
         {
             return;
@@ -235,7 +269,7 @@ internal sealed class OwnedConnectorHost<TService>
     }
 
     /// <summary>Creates and starts an instance, unless one is running. Must be called with <see cref="_gate"/> held.</summary>
-    private async Task StartInstanceAsync(CancellationToken cancellationToken)
+    private async Task StartInstanceAsync(CancellationToken cancellationToken, CancellationToken interrupt)
     {
         if (_instance is not null)
         {
@@ -251,6 +285,11 @@ internal sealed class OwnedConnectorHost<TService>
             return;
         }
 
+        if (interrupt.IsCancellationRequested)
+        {
+            return;
+        }
+
         CommitStatus(ServiceStatus.Starting, message: null);
 
         if (_owner.GetConfigurationError() is { } configurationError)
@@ -259,7 +298,7 @@ internal sealed class OwnedConnectorHost<TService>
             return;
         }
 
-        using var startCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, run.Token);
+        using var startCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, run.Token, interrupt);
         var instance = default(TService);
         try
         {
@@ -298,6 +337,63 @@ internal sealed class OwnedConnectorHost<TService>
         // After Running, because the status message follows the diagnostics only while Running.
         _owner.ApplyDiagnostics(instance);
         _logger.LogInformation("{Service} started for {Target}", _owner.LogName, _owner.LogTarget);
+    }
+
+    /// <summary>Performs a start requested with <see cref="RequestStart"/>. Never throws.</summary>
+    private async Task TryStartRequestedAsync(CancellationToken stoppingToken)
+    {
+        if (Interlocked.Exchange(ref _startRequested, 0) == 0)
+        {
+            return;
+        }
+
+        var interrupt = Volatile.Read(ref _startInterrupt).Token;
+        if (!await TryEnterGateAsync(stoppingToken))
+        {
+            return;
+        }
+
+        try
+        {
+            if (_owner.IsEnabled)
+            {
+                await StartInstanceAsync(stoppingToken, interrupt);
+            }
+        }
+        catch (Exception exception)
+        {
+            // A failing status write; the loop has to survive it.
+            _logger.LogError(exception, "Failed to start {Service} for {Target}", _owner.LogName, _owner.LogTarget);
+        }
+        finally
+        {
+            // An interrupted start that was requested again keeps startup completion open.
+            if (Volatile.Read(ref _startRequested) == 0)
+            {
+                ReleaseStartupDeferrals();
+            }
+
+            ReleaseGate();
+        }
+    }
+
+    private void RequestStart()
+    {
+        Interlocked.Exchange(ref _startRequested, 1);
+        RequestDiagnosticsUpdate();
+    }
+
+    private void InterruptStarts()
+    {
+        Interlocked.Exchange(ref _startInterrupt, new CancellationTokenSource()).Cancel();
+    }
+
+    private void ReleaseStartupDeferrals()
+    {
+        foreach (var deferral in Interlocked.Exchange(ref _startupDeferrals, []))
+        {
+            deferral.Dispose();
+        }
     }
 
     /// <summary>
@@ -415,7 +511,7 @@ internal sealed class OwnedConnectorHost<TService>
     }
 
     /// <summary>
-    /// Wakes the diagnostics loop. Runs on whichever thread raised the change signal, so it must not block.
+    /// Wakes the run loop. Runs on whichever thread raised the change signal, so it must not block.
     /// </summary>
     private void RequestDiagnosticsUpdate()
     {

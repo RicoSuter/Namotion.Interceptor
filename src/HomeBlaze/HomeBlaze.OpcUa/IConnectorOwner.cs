@@ -46,9 +46,10 @@ internal interface IConnectorOwner<TService> : IInterceptorSubject
     /// start must abandon, which the start then reports as Stopped.
     /// </summary>
     /// <remarks>
-    /// Runs with the host's gate held, and the wrapper's own stop waits for that gate, so the wait has to
-    /// observe the token, which the wrapper's stop cancels, and has to be bounded, because the Start
-    /// operation passes no token of its own.
+    /// Runs with the host's gate held. A stop request, a configuration edit and the wrapper's own stop
+    /// cancel the token and then wait for that gate, so the wait has to end promptly on cancellation, also
+    /// for work that may itself be waiting for the caller, such as a write through a storage whose worker is
+    /// applying a configuration edit.
     /// </remarks>
     ValueTask<bool> WaitUntilStartableAsync(CancellationToken cancellationToken) => new(true);
 

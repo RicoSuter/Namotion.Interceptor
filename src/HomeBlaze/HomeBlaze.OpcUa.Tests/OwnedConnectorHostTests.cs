@@ -15,6 +15,7 @@ public class OwnedConnectorHostTests
         var owner = new FakeConnectorOwner();
         var host = new OwnedConnectorHost<FakeConnector>(owner, NullLogger.Instance);
         await host.StartRunAsync(CancellationToken.None);
+        await host.StartAsync(CancellationToken.None);
         Assert.Equal(ServiceStatus.Running, owner.Status);
 
         // What the Stop operation of a wrapper does, right after the edit read that a start is wanted.
@@ -29,10 +30,19 @@ public class OwnedConnectorHostTests
         await host.ApplyConfigurationAsync(CancellationToken.None);
         await stop.WaitAsync(TestTimeouts.Default);
 
+        // The loop performs the start that the edit requested before it first waits.
+        using var stopping = new CancellationTokenSource();
+        var pump = new ManualSynchronizationContext();
+        var loop = pump.Start(() => host.RunAsync(stopping.Token));
+
         // Assert
         Assert.False(owner.Enabled);
         Assert.Null(host.Current);
         Assert.Equal(ServiceStatus.Stopped, owner.Status);
+
+        await stopping.CancelAsync();
+        pump.RunNext();
+        await loop.WaitAsync(TestTimeouts.Default);
     }
 
     [Fact]

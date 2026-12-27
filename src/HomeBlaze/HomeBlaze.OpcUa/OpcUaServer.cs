@@ -266,8 +266,7 @@ public partial class OpcUaServer
                 return false;
             }
 
-            // Bounded because the start holds the host's gate across this wait and the Start operation
-            // passes no token, so an unbounded wait on a root that never loads keeps Stop out.
+            // Bounded, so that a root that never loads is reported as an error.
             await _rootManager.RootLoaded.WaitAsync(RootLoadWaitTimeout, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || _rootManager.RootLoaded.IsCanceled)
@@ -284,7 +283,9 @@ public partial class OpcUaServer
             }
         }
 
-        _dataDirectory = await this.GetDataDirectoryAsync(cancellationToken);
+        // The request is abandoned on cancellation: it may be writing the new id through the storage whose
+        // worker is applying the edit that cancels it.
+        _dataDirectory = await this.GetDataDirectoryAsync(cancellationToken).WaitAsync(cancellationToken);
         return true;
     }
 
