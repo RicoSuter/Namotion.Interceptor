@@ -79,7 +79,8 @@ public class RootManager : BackgroundService, IHostedLifecycleService, IConfigur
             subject => this.GetConfigurationWriter(subject),
             InterceptorHostingExtensions.WaitForHostedServicesStoppedAsync,
             TimeProvider.System,
-            loggerFactory?.CreateLogger<SubjectDataDirectories>() ?? NullLogger<SubjectDataDirectories>.Instance);
+            loggerFactory?.CreateLogger<SubjectDataDirectories>() ?? NullLogger<SubjectDataDirectories>.Instance,
+            () => GraphSettling.DescribePendingLoads(this));
         context.AddService(_dataDirectories);
 
         // Subjects loaded below resolve their own canonical path (the history stores do it on every

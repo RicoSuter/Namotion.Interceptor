@@ -269,15 +269,31 @@ public partial class SqliteHistoryStoreSubject :
         }
 
         var databasePath = DatabasePath;
+        string? subjectDirectory = null;
+        try
+        {
+            // Requested only for the default location, since the first request writes this subject's configuration.
+            if (string.IsNullOrWhiteSpace(databasePath))
+            {
+                subjectDirectory = await this.GetDataDirectoryAsync(stoppingToken).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            Status = "Error";
+            LastError = exception.Message;
+            _logger.LogError(exception, "Failed to get the data folder of the SQLite history store.");
+            return;
+        }
+
         string? directory = null;
         SqliteHistoryStore engine;
         try
         {
-            // Requested only for the default location, since the first request writes this subject's configuration.
-            var subjectDirectory = string.IsNullOrWhiteSpace(databasePath)
-                ? await this.GetDataDirectoryAsync(stoppingToken).ConfigureAwait(false)
-                : null;
-
             var dataDirectory = context.TryGetService<IDataDirectoryProvider>()?.DataDirectory;
             directory = SqliteDatabaseLocation.Resolve(databasePath, dataDirectory, subjectDirectory);
 
@@ -289,10 +305,6 @@ public partial class SqliteHistoryStoreSubject :
                 maxJsonSize: MaxJsonSize,
                 getUtcNow: () => DateTimeOffset.UtcNow,
                 logger: _logger);
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            return;
         }
         catch (Exception exception)
         {
@@ -309,9 +321,8 @@ public partial class SqliteHistoryStoreSubject :
         Exception? failure = null;
         try
         {
-            // The change-queue subscription is live from construction, before the first await. The
-            // coverage session starts only afterwards, so no change can fall inside claimed coverage
-            // without reaching the engine.
+            // The change-queue processor below subscribes when it is constructed, and the coverage session
+            // starts only afterwards, so no change can fall inside claimed coverage without reaching the engine.
             recorder = new HistoryChangeRecorder(engine, resolver, _logger);
             _recorder = recorder;
 

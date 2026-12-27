@@ -557,6 +557,35 @@ public class UniFiConsoleLoopTests
     }
 
     [Fact]
+    public async Task WhenTheConsoleStartsAgain_ThenItRequestsItsDataFolderAgain()
+    {
+        // Arrange
+        var dataDirectory = CreateDataDirectoryPath();
+        var directories = new TestSubjectDataDirectories(dataDirectory);
+        var test = new TestConsole(_ => Fixtures.CreateHandler());
+        try
+        {
+            Attach(CreateContext(new FakePathResolver(), directories), test.Console);
+            await test.StartAsync();
+            await test.WaitForPollAsync();
+            await test.Console.StopAsync(CancellationToken.None);
+            var requestsOfTheFirstRun = directories.RequestCount;
+
+            // Act
+            await test.StartAsync();
+            await AsyncTestHelpers.WaitUntilAsync(() => directories.RequestCount > requestsOfTheFirstRun, message: "The console should request its data folder again.");
+
+            // Assert
+            Assert.Equal(1, requestsOfTheFirstRun);
+        }
+        finally
+        {
+            await test.DisposeAsync();
+            DeleteDirectory(dataDirectory);
+        }
+    }
+
+    [Fact]
     public async Task WhenTheConsoleHasNoDataFolder_ThenTheKnownClientsAreNotKept()
     {
         // Arrange

@@ -61,6 +61,27 @@ public class SubjectDataDirectoriesDeletionTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenAnOwnerIsDeletedWhileTheFlowIsSuppressed_ThenItsFolderIsDeletedAfterItStopped()
+    {
+        // Arrange
+        var owner = AddOwner("owner", NewId());
+        var directory = await RequestAsync(owner);
+        RemoveChild("owner");
+
+        // Act
+        using (ExecutionContext.SuppressFlow())
+        {
+            _dataDirectories.DeleteWhenReleased([owner]);
+        }
+
+        await AsyncTestHelpers.WaitUntilAsync(() => GetStopRequests(owner).Count() >= 2);
+        CompleteStopRequests(owner);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => !Directory.Exists(directory));
+    }
+
+    [Fact]
     public async Task WhenTheCopyOfADuplicateIsDeleted_ThenTheFolderIsKept()
     {
         // Arrange

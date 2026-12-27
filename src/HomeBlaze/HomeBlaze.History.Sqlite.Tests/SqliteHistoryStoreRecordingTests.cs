@@ -4,6 +4,7 @@ using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -73,11 +74,12 @@ public class SqliteHistoryStoreRecordingTests
         return (context, root, rootManager);
     }
 
-    private static (SqliteHistoryStoreSubject Store, string DatabasePath) CreateStore(IInterceptorSubjectContext sharedContext)
+    private static (SqliteHistoryStoreSubject Store, string DatabasePath) CreateStore(
+        IInterceptorSubjectContext sharedContext, ILogger<SqliteHistoryStoreSubject>? logger = null)
     {
         var databasePath = Path.Combine(Path.GetTempPath(), "hb-sqlite-hist-" + Guid.NewGuid().ToString("N"));
 
-        var store = new SqliteHistoryStoreSubject(NullLogger<SqliteHistoryStoreSubject>.Instance)
+        var store = new SqliteHistoryStoreSubject(logger ?? NullLogger<SqliteHistoryStoreSubject>.Instance)
         {
             DatabasePath = databasePath,
             // A short buffer time keeps the change-queue batch small so the warm-up loop converges quickly.
@@ -352,7 +354,8 @@ public class SqliteHistoryStoreRecordingTests
             Failure = new IOException("The configuration could not be saved.")
         };
         var (context, _, _) = CreateGraph(dataDirectories);
-        var (store, databasePath) = CreateStore(context);
+        var logger = new RecordingLogger<SqliteHistoryStoreSubject>();
+        var (store, databasePath) = CreateStore(context, logger);
         store.DatabasePath = string.Empty;
         var hostedService = (IHostedService)store;
         try
@@ -363,6 +366,9 @@ public class SqliteHistoryStoreRecordingTests
 
             // Assert
             Assert.Equal("The configuration could not be saved.", store.LastError);
+            var error = Assert.Single(logger.Errors);
+            Assert.Contains("data folder", error);
+            Assert.DoesNotContain("(null)", error);
         }
         finally
         {

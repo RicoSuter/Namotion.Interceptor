@@ -78,6 +78,37 @@ public class GraphSettlingTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenStoragesHaveNotLoaded_ThenThePendingLoadsNameTheirPaths()
+    {
+        // Arrange
+        var (rootManager, _) = await StartRootManagerAsync();
+        var root = (FakeStorageSubject)await rootManager.RootLoaded.WaitAsync(TestTimeouts.Default);
+        var loaded = new FakeStorageSubject();
+        root.Children = new Dictionary<string, IInterceptorSubject> { ["nested"] = new FakeStorageSubject(), ["loaded"] = loaded };
+        loaded.CompleteInitialLoad();
+
+        // Act
+        var pendingLoads = GraphSettling.DescribePendingLoads(rootManager);
+
+        // Assert
+        Assert.Equal(["/", "/Children[nested]"], pendingLoads.Order());
+    }
+
+    [Fact]
+    public void WhenTheRootIsNotLoaded_ThenThePendingLoadsNameTheRootConfiguration()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithRegistry().WithLifecycle();
+        var rootManager = CreateRootManager(context);
+
+        // Act
+        var pendingLoads = GraphSettling.DescribePendingLoads(rootManager);
+
+        // Assert
+        Assert.Equal(["the root configuration"], pendingLoads);
+    }
+
+    [Fact]
     public void WhenTheRegistryIsAddedAfterTheDataDirectories_ThenTheRegistryHandlesLifecycleChangesFirst()
     {
         // Arrange

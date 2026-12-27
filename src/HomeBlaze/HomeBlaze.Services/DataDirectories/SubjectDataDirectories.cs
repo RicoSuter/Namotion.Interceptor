@@ -21,11 +21,14 @@ namespace HomeBlaze.Services.DataDirectories;
 public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILifecycleHandler
 {
     private static readonly ConditionalWeakTable<Type, StrongBox<bool>> IdPropertyIsConfiguration = new();
+    private static readonly TimeSpan SettlingWarningInterval = TimeSpan.FromSeconds(10);
 
     private readonly string _subjectsDirectory;
     private readonly Func<IInterceptorSubject, IConfigurationWriter?> _getConfigurationWriter;
     private readonly Func<CancellationToken, Task<IInterceptorSubject>> _waitForSettledAsync;
     private readonly Func<IInterceptorSubject, CancellationToken, Task> _waitForHostedServicesStoppedAsync;
+    private readonly Func<IReadOnlyList<string>>? _describePendingSettling;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger<SubjectDataDirectories> _logger;
     private readonly DataDirectoryOwnership _ownership;
 
@@ -34,6 +37,7 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
     private readonly ConditionalWeakTable<IDataDirectoryOwner, SemaphoreSlim> _assignmentLocks = new();
 
     private TaskCompletionSource _storageLeftGraph = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _settlingRequestCount;
 
     /// <summary>
     /// Creates the data folders of subjects in <paramref name="dataDirectory"/>.
@@ -44,13 +48,16 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
     /// <param name="waitForHostedServicesStoppedAsync">Completes once the hosted services of a detached subject have stopped.</param>
     /// <param name="timeProvider">The time provider for the warnings of long waits.</param>
     /// <param name="logger">The logger.</param>
+    /// <param name="describePendingSettling">Names what the graph still waits for to settle, for the warning logged every
+    /// 10 seconds while a request waits for it; null to name nothing.</param>
     public SubjectDataDirectories(
         string dataDirectory,
         Func<CancellationToken, Task<IInterceptorSubject>> waitForSettledAsync,
         Func<IInterceptorSubject, IConfigurationWriter?> getConfigurationWriter,
         Func<IInterceptorSubject, CancellationToken, Task> waitForHostedServicesStoppedAsync,
         TimeProvider timeProvider,
-        ILogger<SubjectDataDirectories> logger)
+        ILogger<SubjectDataDirectories> logger,
+        Func<IReadOnlyList<string>>? describePendingSettling = null)
     {
         ArgumentNullException.ThrowIfNull(dataDirectory);
         ArgumentNullException.ThrowIfNull(waitForHostedServicesStoppedAsync);
@@ -62,6 +69,8 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
         _getConfigurationWriter = getConfigurationWriter ?? throw new ArgumentNullException(nameof(getConfigurationWriter));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _waitForHostedServicesStoppedAsync = waitForHostedServicesStoppedAsync;
+        _describePendingSettling = describePendingSettling;
+        _timeProvider = timeProvider;
         _ownership = new DataDirectoryOwnership(waitForHostedServicesStoppedAsync, timeProvider, logger, _stopping.Token);
     }
 
@@ -95,7 +104,7 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
         }
 
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopping.Token);
-        await _settled.Value.WaitAsync(cancellation.Token).ConfigureAwait(false);
+        await WaitForSettledAsync(cancellation.Token).ConfigureAwait(false);
 
         ValidateOwnerType(subject);
         var id = await GetOrAssignIdAsync(owner, subject, cancellation.Token).ConfigureAwait(false);
@@ -168,7 +177,7 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
         ArgumentNullException.ThrowIfNull(owners);
 
         // The deletions can wait for long, so they do not keep the flow of the caller, such as a storage operation.
-        using (ExecutionContext.SuppressFlow())
+        using (ExecutionContext.IsFlowSuppressed() ? (AsyncFlowControl?)null : ExecutionContext.SuppressFlow())
         {
             foreach (var owner in owners)
             {
@@ -260,10 +269,70 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
         return directory;
     }
 
+    private async Task WaitForSettledAsync(CancellationToken cancellationToken)
+    {
+        var settled = _settled.Value;
+        if (settled.IsCompleted)
+        {
+            await settled.ConfigureAwait(false);
+            return;
+        }
+
+        Interlocked.Increment(ref _settlingRequestCount);
+        try
+        {
+            await settled.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _settlingRequestCount);
+        }
+    }
+
     private async Task SettleAsync()
     {
-        var root = await _waitForSettledAsync(_stopping.Token).ConfigureAwait(false);
+        var settling = _waitForSettledAsync(_stopping.Token);
+        _ = WarnWhileSettlingAsync(settling);
+        var root = await settling.ConfigureAwait(false);
         _ownership.Settle(root);
+    }
+
+    // Once per interval rather than per request, as every owner that stores data at its start waits here.
+    private async Task WarnWhileSettlingAsync(Task settling)
+    {
+        using var delayCancellation = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token);
+        try
+        {
+            while (true)
+            {
+                var delay = Task.Delay(SettlingWarningInterval, _timeProvider, delayCancellation.Token);
+                if (await Task.WhenAny(settling, delay).ConfigureAwait(false) == settling)
+                {
+                    return;
+                }
+
+                await delay.ConfigureAwait(false);
+                if (Volatile.Read(ref _settlingRequestCount) is var count and > 0)
+                {
+                    var pending = _describePendingSettling?.Invoke() ?? [];
+                    _logger.LogWarning(
+                        "{Count} data folder requests wait for the graph to settle; still loading: {Pending}.",
+                        count, pending.Count > 0 ? string.Join(", ", pending) : "unknown");
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopped.
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to warn about the data folder requests that wait for the graph to settle.");
+        }
+        finally
+        {
+            delayCancellation.Cancel();
+        }
     }
 
     private static void ValidateOwnerType(IInterceptorSubject subject)

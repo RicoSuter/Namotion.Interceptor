@@ -29,6 +29,7 @@ internal sealed class UniFiConnectionLoop
     private string? _stateHostAddress;
     private string? _stateSiteId;
     private bool _isKnownClientsLoaded;
+    private IUniFiKnownClientStore? _dataDirectoryStore;
     private bool _isDataDirectoryFailureLogged;
     private bool _isSnapshotApplied;
     private TimeSpan _apiKeyRetryDelay = InitialApiKeyRetryDelay;
@@ -58,6 +59,7 @@ internal sealed class UniFiConnectionLoop
 
     public async Task RunAsync(CancellationToken stoppingToken)
     {
+        ReleaseDataDirectoryStore();
         while (!stoppingToken.IsCancellationRequested)
         {
             var hostAddress = UpdateHostAddress();
@@ -109,6 +111,17 @@ internal sealed class UniFiConnectionLoop
         }
     }
 
+    // The folder of an earlier run may have gone to another instance since its stop, so each run requests it again.
+    private void ReleaseDataDirectoryStore()
+    {
+        if (_dataDirectoryStore is not null && ReferenceEquals(_console.KnownClientStore, _dataDirectoryStore))
+        {
+            _console.KnownClientStore = null;
+        }
+
+        _dataDirectoryStore = null;
+    }
+
     internal static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>
@@ -137,12 +150,12 @@ internal sealed class UniFiConnectionLoop
 
     /// <summary>
     /// Creates the known client store when none is set and the subject has a data folder, and restores the clients of
-    /// its file once the store exists. A subject created at runtime can start before it has a data folder, so this runs
-    /// until it succeeds.
+    /// its file once the store exists, once per instance. A subject created at runtime can start before it has a data
+    /// folder, so this runs until it succeeds.
     /// </summary>
     private async Task LoadKnownClientsAsync(CancellationToken stoppingToken)
     {
-        if (_isKnownClientsLoaded || await TryGetKnownClientStoreAsync(stoppingToken) is not { } store)
+        if (await TryGetKnownClientStoreAsync(stoppingToken) is not { } store || _isKnownClientsLoaded)
         {
             return;
         }
@@ -180,7 +193,8 @@ internal sealed class UniFiConnectionLoop
         {
             if (await _console.GetDataDirectoryAsync(stoppingToken) is { } directory)
             {
-                _console.KnownClientStore = new UniFiKnownClientStore(Path.Combine(directory, UniFiKnownClientStore.FileName));
+                _dataDirectoryStore = new UniFiKnownClientStore(Path.Combine(directory, UniFiKnownClientStore.FileName));
+                _console.KnownClientStore = _dataDirectoryStore;
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !stoppingToken.IsCancellationRequested)

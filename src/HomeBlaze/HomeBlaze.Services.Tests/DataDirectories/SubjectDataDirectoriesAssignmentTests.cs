@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Services.DataDirectories;
 using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
@@ -34,6 +35,34 @@ public class SubjectDataDirectoriesAssignmentTests : IDisposable
         Assert.False(request.IsCompleted);
         _settled.SetResult(new ParentSubject(_context));
         await request.WaitAsync(TestTimeouts.Default);
+    }
+
+    [Fact]
+    public async Task WhenARequestWaitsForTheGraphToSettle_ThenAWarningNamingWhatIsStillLoadingIsLoggedEveryTenSeconds()
+    {
+        // Arrange
+        var timeProvider = new FakeTimeProvider();
+        var logger = new RecordingLogger<SubjectDataDirectories>();
+        var dataDirectories = new SubjectDataDirectories(
+            _dataDirectory,
+            cancellationToken => _settled.Task.WaitAsync(cancellationToken),
+            _ => _writer,
+            (_, _) => Task.CompletedTask,
+            timeProvider,
+            logger,
+            () => ["/Devices", "/Pages"]);
+        var request = dataDirectories.GetDataDirectoryAsync(new OwnerSubject(_context), CancellationToken.None);
+
+        // Act
+        timeProvider.Advance(TimeSpan.FromSeconds(10));
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Warnings.Count >= 1);
+        timeProvider.Advance(TimeSpan.FromSeconds(10));
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Warnings.Count >= 2);
+
+        // Assert
+        Assert.All(logger.Warnings, warning => Assert.Equal("1 data folder requests wait for the graph to settle; still loading: /Devices, /Pages.", warning));
+        Assert.False(request.IsCompleted);
+        dataDirectories.Stop();
     }
 
     [Fact]

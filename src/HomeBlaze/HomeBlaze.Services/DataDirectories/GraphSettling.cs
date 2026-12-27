@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions;
 using HomeBlaze.Storage.Abstractions;
 using Namotion.Interceptor;
 
@@ -35,6 +36,32 @@ internal static class GraphSettling
 
             await Task.WhenAny(Task.WhenAll(pendingLoads), storageLeft).WaitAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Names what <see cref="WaitAsync"/> still waits for: the root configuration until it is loaded, then the canonical
+    /// path of every reachable <see cref="IStorageContainer"/> whose initial load is pending.
+    /// </summary>
+    /// <param name="rootManager">The root manager whose graph is awaited.</param>
+    public static IReadOnlyList<string> DescribePendingLoads(RootManager rootManager)
+    {
+        if (!rootManager.RootLoaded.IsCompletedSuccessfully)
+        {
+            return ["the root configuration"];
+        }
+
+        var root = rootManager.RootLoaded.Result;
+        var pathResolver = root.Context.TryGetService<ISubjectPathResolver>();
+        var pending = new List<string>();
+        foreach (var subject in SubjectGraph.EnumerateReachable(root))
+        {
+            if (subject is IStorageContainer { InitialLoad.IsCompleted: false })
+            {
+                pending.Add(pathResolver?.GetPath(subject, PathStyle.Canonical) ?? subject.GetType().Name);
+            }
+        }
+
+        return pending;
     }
 
     private static void CollectPendingLoads(IInterceptorSubject root, List<Task> pendingLoads)
