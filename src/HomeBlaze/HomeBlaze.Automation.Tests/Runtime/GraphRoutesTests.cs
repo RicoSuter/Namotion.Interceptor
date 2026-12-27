@@ -446,24 +446,6 @@ public class GraphRoutesTests
     }
 
     [Fact]
-    public async Task WhenTheLocationIsResolved_ThenTheRouteHasTheHoldersOfTheAutomationAndOfItsAncestors()
-    {
-        // Arrange
-        await using var fixture = await RouteFixture.CreateAsync();
-        var location = CheckpointLocation.Of(fixture.Automation, fixture.Host.Logger);
-
-        // Act
-        var hasMoved = location.HasMoved(fixture.Automation, fixture.Routes.BeginRoute());
-        fixture.Routes.EndRoute(fixture.Routes.Location);
-
-        // Assert
-        Assert.False(hasMoved);
-        Assert.Equal("/Folder/Automation", location.AutomationPath);
-        Assert.Equal([new PropertyReference(fixture.Folder, nameof(TestFolder.Children)), fixture.RootChildren], fixture.Routes.Location.Route.Properties.ToArray());
-        Assert.False(fixture.Routes.Location.Route.IsUnbounded);
-    }
-
-    [Fact]
     public async Task WhenAResolutionRecordsTheSameRouteAgain_ThenTheSlotKeepsTheStoredInstance()
     {
         // Arrange

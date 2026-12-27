@@ -14,7 +14,7 @@ namespace HomeBlaze.Automation.Tests;
 /// <summary>
 /// Runs the same seeded scenario on two hosts, one with graph routes and one whose dispatcher treats every route as
 /// unbounded, which is the dispatch without routes, and compares everything observable after each step: the statuses,
-/// states, state changes and checkpoint locations of the automations, the runs of every rule and what the runs changed
+/// states and state changes of the automations, the runs of every rule and what the runs changed
 /// in the graph. Any difference is a behavior that the routes changed.
 /// </summary>
 /// <remarks>
@@ -275,7 +275,6 @@ public class AutomationGraphRouteDifferentialTests
             {
                 text.Append(automation.Name).Append(": ").Append(automation.Status).Append(", ").Append(automation.StatusMessage)
                     .Append(", state ").Append(automation.CurrentState).Append(" since ").Append(automation.StateEnteredAt)
-                    .Append(", at ").Append(automation.Runtime?.Location.AutomationPath)
                     .Append(", changes [").AppendJoin("; ", _stateChanges[automation]).Append(']').Append('\n');
                 foreach (var (key, rule) in automation.Rules.OrderBy(rule => rule.Key, StringComparer.Ordinal))
                 {
@@ -549,8 +548,7 @@ public class AutomationGraphRouteDifferentialTests
 
         // Adds the automation to another container and removes it from one it was in, except sometimes, which leaves it
         // with several parents until a later move. The automations process the addition before the removal, which they
-        // otherwise race: one that resolves between the two writes sees the subject with both parents, and a move starts
-        // it fresh.
+        // otherwise race: one that resolves between the two writes sees the subject with both parents.
         private async Task<string> MoveAutomationAsync()
         {
             var automation = _automations[_random.Next(_automations.Count)];

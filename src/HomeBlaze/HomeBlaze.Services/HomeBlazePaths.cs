@@ -31,9 +31,6 @@ public static class HomeBlazePaths
     /// <summary>Folder of the ASP.NET Core Data Protection keys, relative to the data directory.</summary>
     public const string DataProtectionKeysDirectory = "DataProtection-Keys";
 
-    /// <summary>Folder of the checkpoint files of automations, relative to the data directory.</summary>
-    public const string AutomationStateDirectory = "AutomationState";
-
     /// <summary>Folder of the data folders of subjects, relative to the data directory.</summary>
     public const string SubjectsDirectory = "Subjects";
 

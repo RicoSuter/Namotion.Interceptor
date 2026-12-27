@@ -629,15 +629,12 @@ public class AutomationGraphRouteTests
         host.Graph.Add("Room", calm);
         var automation = await host.AddAutomationAsync("Levels", Rule("../../Level > 5"), automation => calm.Add("Levels", automation));
         var stormy = new TestFolder { Level = 9, Children = new Dictionary<string, IInterceptorSubject> { ["Levels"] = automation } };
-        var pathBefore = automation.Runtime!.Location.AutomationPath;
 
         // Act
         host.Graph.Add("Room", stormy);
         await automation.FlushAsync();
 
         // Assert
-        Assert.Equal("/Room/Levels", pathBefore);
-        Assert.Equal("/Room/Levels", automation.Runtime.Location.AutomationPath);
         Assert.Equal(1, host.Blinds.CloseCount);
     }
 
@@ -1118,7 +1115,7 @@ public class AutomationGraphRouteTests
 
     // The Save hands the state of each trigger to the trigger of the new rule instance, which resolves its route again.
     [Fact]
-    public async Task WhenASaveCarriesTheTriggersOverAndTheRulesAreDeactivatedThen_ThenOnlyTheLocationIsInTheUnion()
+    public async Task WhenASaveCarriesTheTriggersOverAndTheRulesAreDeactivatedThen_ThenOnlyThePathOfTheAutomationIsInTheUnion()
     {
         // Arrange
         await using var host = await AutomationTestHost.StartAsync(_ => { });
@@ -1139,7 +1136,7 @@ public class AutomationGraphRouteTests
         Assert.Contains(new PropertyReference(room, nameof(TestRoom.Sensor)), unionBefore);
         Assert.Contains(new PropertyReference(room, nameof(TestRoom.Button)), unionBefore);
         Assert.Equal(unionBefore, unionAfterTheSave);
-        Assert.Equal(Routes(automation).Location.Route.Properties.ToHashSet(), Routes(automation).Union.ToHashSet());
+        Assert.Equal(Routes(automation).AutomationPath.Route.Properties.ToHashSet(), Routes(automation).Union.ToHashSet());
     }
 
     private static Dictionary<string, AutomationRule> CreateCarriedRules() => Keyed(

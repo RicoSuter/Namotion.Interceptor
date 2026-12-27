@@ -7,14 +7,14 @@ using HomeBlaze.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
-using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Automation;
 
 /// <summary>
 /// Rules that react to property changes and subject events, optionally within named states. Every input and every run is
 /// processed on one worker per automation. The current state, the time it was entered and the last run of each rule are
-/// kept in a checkpoint file below the data directory, not in the configuration.
+/// kept in a checkpoint file in the data folder of the automation, not in the configuration; the folder stays with the
+/// automation when it is moved, reloaded or restarted.
 /// </summary>
 [Category("Automation")]
 [Description("Runs rules on property changes and events, optionally within named states.")]
@@ -22,13 +22,12 @@ namespace HomeBlaze.Automation;
 [SubjectIcon("AutoMode")]
 [InterceptorSubject]
 public partial class Automation : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider,
-    IObservable<AutomationStateChangedEvent>, ILifecycleHandler
+    IObservable<AutomationStateChangedEvent>, IDataDirectoryOwner
 {
     private readonly ILogger<Automation> _logger;
     private readonly Subject<AutomationStateChangedEvent> _stateChanged = new();
     private AutomationRuntime? _runtime;
     private int _configurationVersion;
-    private volatile bool _isDetached;
 
     /// <summary>Creates an automation with the services it takes, which dependency injection resolves.</summary>
     /// <param name="pathResolver">Resolves the paths of the rules.</param>
@@ -61,6 +60,10 @@ public partial class Automation : BackgroundService, IConfigurable, IMonitoredSe
 
     [Configuration]
     public partial string? Name { get; set; }
+
+    /// <inheritdoc />
+    [Configuration]
+    public partial string? DataDirectoryId { get; set; }
 
     /// <summary>Whether the rules are active. A disabled automation keeps its state and its checkpoint.</summary>
     [Configuration]
@@ -161,23 +164,6 @@ public partial class Automation : BackgroundService, IConfigurable, IMonitoredSe
         }
     }
 
-    void ILifecycleHandler.HandleLifecycleChange(SubjectLifecycleChange change)
-    {
-        if (!ReferenceEquals(change.Subject, this))
-        {
-            return;
-        }
-
-        if (change.IsContextAttach)
-        {
-            _isDetached = false;
-        }
-        else if (change.IsContextDetach)
-        {
-            _isDetached = true;
-        }
-    }
-
     /// <summary>The worker of the current start, or null while the automation is stopped.</summary>
     internal AutomationRuntime? Runtime => Volatile.Read(ref _runtime);
 
@@ -222,7 +208,6 @@ public partial class Automation : BackgroundService, IConfigurable, IMonitoredSe
         }
 
         runtime.Close();
-        OnWorkerEnded(runtime);
         runtime.Abandon();
         Status = ServiceStatus.Stopped;
     }
@@ -256,8 +241,6 @@ public partial class Automation : BackgroundService, IConfigurable, IMonitoredSe
             return;
         }
 
-        OnWorkerEnded(runtime);
-        runtime.Release();
         if (error is not null)
         {
             StatusMessage = error;
@@ -265,8 +248,6 @@ public partial class Automation : BackgroundService, IConfigurable, IMonitoredSe
 
         Status = error is null ? ServiceStatus.Stopped : ServiceStatus.Error;
     }
-
-    private void OnWorkerEnded(AutomationRuntime runtime) => runtime.DeleteCheckpointIfOrphaned(_isDetached);
 
     // A configuration file may hold an explicit null, which the runtime never expects.
     partial void OnStatesChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];

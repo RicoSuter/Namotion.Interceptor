@@ -1,9 +1,10 @@
 using System.Text.Json;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Automation.Persistence;
 using HomeBlaze.Automation.Tests.Testing;
 using Microsoft.Extensions.Hosting;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Hosting;
+using Namotion.Interceptor.Testing;
 using static HomeBlaze.Automation.Tests.Testing.RuleBuilder;
 
 namespace HomeBlaze.Automation.Tests;
@@ -17,10 +18,27 @@ public class AutomationCheckpointLifecycleTests
         automation.Rules = Keyed(("started", Create("Started", AutomationRuleMode.On, [When("/Weather/Power > 500")], [Enter("Running")], inState: "Idle")));
     };
 
+    // Closes the blinds on a gust and stalls in a run on rain, which ignores the cancellation of a stop until it ends.
+    private static Action<Automation> Closer() => automation => automation.Rules = Keyed(
+        ("close", On("Close", When("/Weather/Gust > 8"), Invoke("/Blinds/Close"))),
+        ("stall", On("Stall", When("/Weather/Rain > 0"), Invoke("/Blinds/Stall"))));
+
     private static async Task<string?> ReadStateAsync(string path)
     {
         using var checkpoint = JsonDocument.Parse(await File.ReadAllTextAsync(path));
         return checkpoint.RootElement.GetProperty("currentState").GetString();
+    }
+
+    private static async Task<long?> ReadRunCountAsync(string path, string ruleKey)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        using var checkpoint = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+        var rules = checkpoint.RootElement.GetProperty("rules");
+        return rules.TryGetProperty(ruleKey, out var rule) && rule.TryGetProperty("runCount", out var runCount) ? runCount.GetInt64() : null;
     }
 
     [Fact]
@@ -47,7 +65,7 @@ public class AutomationCheckpointLifecycleTests
         await host.ResetAsync();
 
         // Assert
-        var setAside = Assert.Single(Directory.GetFiles(Path.GetDirectoryName(host.CheckpointPath)!, "Storm.json.unreadable-*"));
+        var setAside = Assert.Single(Directory.GetFiles(Path.GetDirectoryName(host.CheckpointPath)!, "checkpoint.json.unreadable-*"));
         Assert.Equal("{ \"currentState\": ", await File.ReadAllTextAsync(setAside));
         Assert.Equal("Idle", stateAfterTheStart);
         Assert.StartsWith("The checkpoint could not be read and was moved to " + setAside, messageAfterTheStart);
@@ -77,31 +95,16 @@ public class AutomationCheckpointLifecycleTests
     }
 
     [Fact]
-    public async Task WhenTheAutomationIsRemoved_ThenItsCheckpointIsDeleted()
+    public async Task WhenTheAutomationMoves_ThenItKeepsItsCheckpoint()
     {
         // Arrange
-        await using var host = await AutomationTestHost.StartAsync(Washer());
-        var existedBefore = File.Exists(host.CheckpointPath);
-
-        // Act
-        host.Graph.Remove("Storm");
-        await host.StopAsync();
-
-        // Assert
-        Assert.True(existedBefore);
-        Assert.False(File.Exists(host.CheckpointPath));
-    }
-
-    [Fact]
-    public async Task WhenTheAutomationMovesToAnotherFolder_ThenItStartsFromItsInitialStateAtTheNewPath()
-    {
-        // Arrange
-        await using var host = await AutomationTestHost.StartAsync(Washer());
+        await using var host = await HostedAutomationTestHost.StartAsync();
+        var automation = await host.AddAutomationAsync("Storm", Washer());
         host.Weather.Power = 600;
-        await host.FlushAsync();
+        await automation.FlushAsync();
         host.Weather.Power = 0;
-        var automation = host.Automation;
-        var stateBeforeMove = automation.CurrentState;
+        await automation.FlushAsync();
+        var id = automation.DataDirectoryId;
         var basement = new TestRoot();
         host.Graph.Add("Basement", basement);
 
@@ -110,162 +113,92 @@ public class AutomationCheckpointLifecycleTests
         basement.Children = new Dictionary<string, IInterceptorSubject> { ["Storm"] = automation };
         host.Graph.Remove("Storm");
         await automation.FlushAsync();
-        var stateAfterMove = automation.CurrentState;
-        host.Weather.Power = 600;
-        await automation.FlushAsync();
+        var stateAfterTheMove = automation.CurrentState;
+        var runsAfterTheMove = automation.Rules["started"].RunCount;
 
-        // Assert
-        Assert.Equal("Running", stateBeforeMove);
-        Assert.Equal("Idle", stateAfterMove);
-        Assert.Equal(1L, host.Rule("started").RunCount);
-        Assert.False(File.Exists(Path.Combine(host.DataDirectory, "AutomationState", "Storm.json")));
-        Assert.Equal("Running", await ReadStateAsync(Path.Combine(host.DataDirectory, "AutomationState", "Basement", "Storm.json")));
-    }
-
-    [Fact]
-    public async Task WhenTheAutomationIsInBothFoldersWhileItMoves_ThenItsRunsAreNotTakenAlong()
-    {
-        // Arrange
-        await using var host = await AutomationTestHost.StartAsync(Washer());
-        host.Weather.Power = 600;
-        await host.FlushAsync();
-        host.Weather.Power = 0;
-        var automation = host.Automation;
-        var basement = new TestRoot();
-        host.Graph.Add("Basement", basement);
-
-        // Act
-        basement.Children = new Dictionary<string, IInterceptorSubject> { ["Storm"] = automation };
-        await automation.FlushAsync();
-        host.Graph.Remove("Storm");
-        await automation.FlushAsync();
-
-        // Assert
-        Assert.Null(host.Rule("started").LastTriggeredAt);
-        Assert.Null(host.Rule("started").LastRunOutcome);
-        Assert.Equal(0L, host.Rule("started").RunCount);
-        Assert.Equal("Idle", automation.CurrentState);
-        Assert.False(File.Exists(Path.Combine(host.DataDirectory, "AutomationState", "Storm.json")));
-        Assert.True(File.Exists(Path.Combine(host.DataDirectory, "AutomationState", "Basement", "Storm.json")));
-    }
-
-    [Fact]
-    public async Task WhenTheAutomationIsRemovedAndAddedAtAnotherPath_ThenItStartsFromItsInitialStateWithoutItsRuns()
-    {
-        // Arrange
-        await using var host = await AutomationTestHost.StartAsync(Washer());
-        host.Weather.Power = 600;
-        await host.FlushAsync();
-        host.Weather.Power = 0;
-        var automation = host.Automation;
-        var stateBeforeMove = automation.CurrentState;
-
-        // Act
-        host.Graph.Remove("Storm");
-        await host.StopAsync();
+        // Removed and added at another path, it stops and starts again from its checkpoint.
+        basement.Children = new Dictionary<string, IInterceptorSubject>();
+        await automation.WaitForHostedServicesStoppedAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
         host.Graph.Add("Laundry", automation);
-        await ((IHostedService)automation).StartAsync(CancellationToken.None);
-        await automation.FlushAsync();
+        await HostedAutomationTestHost.WaitUntilRunningAsync(automation);
 
         // Assert
-        Assert.Equal("Running", stateBeforeMove);
-        Assert.Equal("Idle", automation.CurrentState);
-        Assert.Null(host.Rule("started").LastTriggeredAt);
-        Assert.Equal(0L, host.Rule("started").RunCount);
-        Assert.False(File.Exists(Path.Combine(host.DataDirectory, "AutomationState", "Storm.json")));
-        Assert.True(File.Exists(Path.Combine(host.DataDirectory, "AutomationState", "Laundry.json")));
+        Assert.Equal("Running", stateAfterTheMove);
+        Assert.Equal(1L, runsAfterTheMove);
+        Assert.Equal("Running", automation.CurrentState);
+        Assert.Equal(1L, automation.Rules["started"].RunCount);
+        Assert.Equal(id, automation.DataDirectoryId);
+        Assert.Same(automation, Assert.Single(host.Writer.Subjects));
+        Assert.Equal("Running", await ReadStateAsync(host.GetCheckpointPath(automation)));
     }
 
     [Fact]
-    public async Task WhenTheAutomationHadAnErrorBeforeItMoved_ThenItRunsWithoutTheError()
+    public async Task WhenTheAutomationIsReloaded_ThenTheNewInstanceStartsFromTheFinalCheckpointOfTheOldOne()
     {
         // Arrange
-        await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(
-            ("jam", On("Jam", When("/Weather/Rain > 0"), Invoke("/Blinds/Jam")))));
+        await using var host = await HostedAutomationTestHost.StartAsync();
+        var oldAutomation = await host.AddAutomationAsync("Storm", Closer());
+        host.Weather.Gust = 9;
+        await oldAutomation.FlushAsync();
+        host.Weather.Gust = 0;
+        await oldAutomation.FlushAsync();
+        var checkpointPath = host.GetCheckpointPath(oldAutomation);
+        var runsWrittenBeforeTheReload = await ReadRunCountAsync(checkpointPath, "close");
+
+        // The old instance stops only once its stalled run ends, after its stop was requested.
         host.Weather.Rain = 1;
-        await host.FlushAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Blinds.IsStalled);
         host.Weather.Rain = 0;
-        var automation = host.Automation;
-        var statusBeforeMove = automation.Status;
-        var basement = new TestRoot();
-        host.Graph.Add("Basement", basement);
+        var newAutomation = host.CreateAutomation("Storm", Closer());
+        newAutomation.DataDirectoryId = oldAutomation.DataDirectoryId;
 
         // Act
-        basement.Children = new Dictionary<string, IInterceptorSubject> { ["Storm"] = automation };
-        host.Graph.Remove("Storm");
-        await automation.FlushAsync();
+        // As storage reloads a changed file: the new instance takes the place of the old one, which is detached by it.
+        host.Graph.Add("Storm", newAutomation);
+        await AsyncTestHelpers.WaitUntilAsync(() => newAutomation.Runtime is not null);
+        var statusWhileTheOldOneStops = newAutomation.Status;
+        host.Blinds.EndStall();
+        await HostedAutomationTestHost.WaitUntilRunningAsync(newAutomation);
 
         // Assert
-        Assert.Equal(ServiceStatus.Error, statusBeforeMove);
-        Assert.Equal(ServiceStatus.Running, automation.Status);
-        Assert.Null(automation.StatusMessage);
+        Assert.Null(runsWrittenBeforeTheReload);
+        Assert.Equal(ServiceStatus.Starting, statusWhileTheOldOneStops);
+        Assert.Equal(ServiceStatus.Stopped, oldAutomation.Status);
+        Assert.Equal(1L, newAutomation.Rules["close"].RunCount);
+        Assert.Equal(1L, newAutomation.Rules["stall"].RunCount);
+        Assert.Equal(1L, await ReadRunCountAsync(checkpointPath, "close"));
     }
 
     [Fact]
-    public async Task WhenTheAutomationStartedBeforeItHadAPath_ThenItLoadsTheCheckpointOfItsFirstPath()
+    public async Task WhenTheContextHasNoSubjectDataFolders_ThenTheStateIsNotKeptAndAWarningIsLogged()
     {
-        // Arrange
-        await using var host = await AutomationTestHost.StartAsync(automation => { });
-        var checkpointPath = Path.Combine(host.DataDirectory, "AutomationState", "Basement", "Washer.json");
-        new AutomationCheckpointStore(checkpointPath).Write(new AutomationCheckpoint
-        {
-            CurrentState = "Running",
-            StateEnteredAt = AutomationTestHost.Start.AddHours(-1),
-            Rules = new Dictionary<string, RuleCheckpoint> { ["started"] = new() { RunCount = 3, LastTriggeredAt = AutomationTestHost.Start.AddHours(-1) } }
-        });
-        var washer = host.CreateAutomation("Washer");
-        Washer()(washer);
-
-        // In the context of the graph as a root of its own, which has no path.
-        ((IInterceptorSubject)washer).Context.AddFallbackContext(host.Graph.Context);
-        await ((IHostedService)washer).StartAsync(CancellationToken.None);
-        await washer.FlushAsync();
-        var pathAtStart = host.Graph.Resolver.GetPath(washer, PathStyle.Canonical);
-        var stateWithoutPath = washer.CurrentState;
-        var basement = new TestRoot();
-        basement.Children = new Dictionary<string, IInterceptorSubject> { ["Washer"] = washer };
-
         // Act
-        host.Graph.Add("Basement", basement);
-        await washer.FlushAsync();
-        await ((IHostedService)washer).StopAsync(CancellationToken.None);
+        await using var host = await AutomationTestHost.StartAsync(Washer(), keepsCheckpoints: false);
 
         // Assert
-        Assert.Null(pathAtStart);
-        Assert.Equal("Idle", stateWithoutPath);
-        Assert.Equal("Running", washer.CurrentState);
-        Assert.Equal(3L, washer.Rules["started"].RunCount);
-        Assert.Equal("Running", await ReadStateAsync(checkpointPath));
+        Assert.Equal("Idle", host.Automation.CurrentState);
+        Assert.Equal(ServiceStatus.Running, host.Automation.Status);
+        Assert.Null(host.Automation.DataDirectoryId);
+        Assert.Contains(host.Logger.Messages, message => message.Contains("is not kept across restarts", StringComparison.Ordinal));
+        Assert.Empty(Directory.GetFileSystemEntries(host.DataDirectory));
     }
 
     [Fact]
-    public async Task WhenTheAutomationMovesBeforeItsWorkerWatchesTheGraph_ThenItFollowsTheMoveAtOnce()
+    public async Task WhenTheDataFolderCannotBeHandedOut_ThenTheAutomationShowsTheErrorAndRunsNoRules()
     {
         // Arrange
-        await using var host = await AutomationTestHost.StartAsync(automation => { });
-        var washer = host.CreateAutomation("Washer");
-        Washer()(washer);
-        host.Graph.Add("Washer", washer);
-        var basement = new TestRoot();
-        host.Graph.Add("Basement", basement);
-
-        // The move happens on the worker while it registers, after the start took the path and before graph changes reach it.
-        host.ChangeDispatcher.ListenerDecorator = listener =>
-        {
-            host.ChangeDispatcher.ListenerDecorator = null;
-            basement.Children = new Dictionary<string, IInterceptorSubject> { ["Washer"] = washer };
-            host.Graph.Remove("Washer");
-            return listener;
-        };
+        await using var host = await AutomationTestHost.StartAsync(Washer());
+        await host.StopAsync();
+        host.DataDirectories.Failure = new InvalidOperationException("The data folder id is declared twice.");
 
         // Act
-        await ((IHostedService)washer).StartAsync(CancellationToken.None);
-        await washer.FlushAsync();
-        await ((IHostedService)washer).StopAsync(CancellationToken.None);
+        await ((IHostedService)host.Automation).StartAsync(CancellationToken.None);
+        await host.Automation.ExecuteTask!;
 
         // Assert
-        Assert.False(File.Exists(Path.Combine(host.DataDirectory, "AutomationState", "Washer.json")));
-        Assert.True(File.Exists(Path.Combine(host.DataDirectory, "AutomationState", "Basement", "Washer.json")));
+        Assert.Equal(ServiceStatus.Error, host.Automation.Status);
+        Assert.Equal("The data folder id is declared twice.", host.Automation.StatusMessage);
+        Assert.False(host.Automation.IsRunningRules);
     }
 
     [Fact]

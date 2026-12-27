@@ -9,62 +9,11 @@ public sealed class AutomationCheckpointStoreTests : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
-    [Theory]
-    [InlineData("/Automations/Storm", "AutomationState/Automations/Storm.json")]
-    [InlineData("/Pages/Home.md/Storm", "AutomationState/Pages/Home.md/Storm.json")]
-    [InlineData("/Laundry/Washer_2", "AutomationState/Laundry/Washer_2.json")]
-    [InlineData("/A:B/C?", "AutomationState/A%3AB/C%3F.json")]
-    [InlineData("/100%", "AutomationState/100%25.json")]
-    [InlineData("/a/..", "AutomationState/a/%2E%2E.json")]
-    [InlineData("/Dot./Space ", "AutomationState/Dot%2E/Space%20.json")]
-    [InlineData("/CON/lpt1.x", "AutomationState/%43ON/%6Cpt1.x.json")]
-    [InlineData("/Storm.json/Rain", "AutomationState/Storm%2Ejson/Rain.json")]
-    [InlineData("/", "AutomationState/%2F.json")]
-    public void WhenAnAutomationPathIsMapped_ThenTheFileMirrorsIt(string automationPath, string expected)
-    {
-        // Act
-        var path = AutomationCheckpointStore.GetFilePath(_directory, automationPath);
-
-        // Assert
-        Assert.Equal(Path.Combine(_directory, expected.Replace('/', Path.DirectorySeparatorChar)), path);
-    }
-
-    [Theory]
-    [InlineData("/a:b", "/a_b")]
-    [InlineData("/x/a?b", "/x/a*b")]
-    [InlineData("/a/..", "/a/_")]
-    [InlineData("/a%3Ab", "/a:b")]
-    [InlineData("/Storm.json/Rain", "/Storm")]
-    [InlineData("/", "/_root")]
-    public void WhenTwoAutomationPathsDiffer_ThenTheirFilesDifferAndNeitherIsInTheFolderOfTheOther(string first, string second)
-    {
-        // Act
-        var firstPath = AutomationCheckpointStore.GetFilePath(_directory, first)!;
-        var secondPath = AutomationCheckpointStore.GetFilePath(_directory, second)!;
-
-        // Assert
-        Assert.NotEqual(firstPath, secondPath, StringComparer.OrdinalIgnoreCase);
-        Assert.False(firstPath.StartsWith(secondPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
-        Assert.False(secondPath.StartsWith(firstPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
-    }
-
-    [Fact]
-    public void WhenThereIsNoDataDirectoryOrPath_ThenThereIsNoFile()
-    {
-        // Act
-        var withoutDirectory = AutomationCheckpointStore.GetFilePath(null, "/Storm");
-        var withoutPath = AutomationCheckpointStore.GetFilePath(_directory, null);
-
-        // Assert
-        Assert.Null(withoutDirectory);
-        Assert.Null(withoutPath);
-    }
-
     [Fact]
     public void WhenACheckpointIsWritten_ThenItIsReadBackAndNoTemporaryFileRemains()
     {
         // Arrange
-        var store = new AutomationCheckpointStore(Path.Combine(_directory, "AutomationState", "Storm.json"));
+        var store = new AutomationCheckpointStore(Path.Combine(_directory, "Storm", AutomationCheckpointStore.FileName));
         var run = new RuleCheckpoint { RunCount = 3, LastRunOutcome = AutomationRunOutcome.DryRun, LastRunMessage = "Would run /Blinds/Close()" };
         var checkpoint = new AutomationCheckpoint
         {
@@ -82,7 +31,7 @@ public sealed class AutomationCheckpointStoreTests : IDisposable
         Assert.Equal("Open", read.CurrentState);
         Assert.Equal(checkpoint.StateEnteredAt, read.StateEnteredAt);
         Assert.Equal(run, read.Rules["remind"]);
-        Assert.Equal([store.FilePath!], Directory.GetFiles(Path.Combine(_directory, "AutomationState")));
+        Assert.Equal([store.FilePath!], Directory.GetFiles(Path.Combine(_directory, "Storm")));
         using var document = JsonDocument.Parse(File.ReadAllText(store.FilePath!));
         Assert.Equal("DryRun", document.RootElement.GetProperty("rules").GetProperty("remind").GetProperty("lastRunOutcome").GetString());
     }
@@ -91,7 +40,7 @@ public sealed class AutomationCheckpointStoreTests : IDisposable
     public void WhenTheFileHoldsARunOutcomeThatNoLongerExists_ThenTheOutcomeIsReadAsNoneAndTheRestIsKept()
     {
         // Arrange
-        var path = Path.Combine(_directory, "AutomationState", "Storm.json");
+        var path = Path.Combine(_directory, "Storm", AutomationCheckpointStore.FileName);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, """
             {
@@ -129,15 +78,15 @@ public sealed class AutomationCheckpointStoreTests : IDisposable
     public void WhenAnInterruptedWriteLeftATemporaryFile_ThenTheStoreDeletesItWhenItReads()
     {
         // Arrange
-        var folder = Path.Combine(_directory, "AutomationState");
+        var folder = Path.Combine(_directory, "Storm");
         Directory.CreateDirectory(folder);
-        var path = Path.Combine(folder, "Storm.json");
+        var path = Path.Combine(folder, AutomationCheckpointStore.FileName);
         var store = new AutomationCheckpointStore(path);
         store.Write(new AutomationCheckpoint { CurrentState = "Open" });
         var leftover = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        var ofAnotherAutomation = Path.Combine(folder, "Storm.json.x.json." + Guid.NewGuid().ToString("N") + ".tmp");
+        var ofAnotherFile = Path.Combine(folder, AutomationCheckpointStore.FileName + ".x.json." + Guid.NewGuid().ToString("N") + ".tmp");
         var unrelated = path + ".notes.tmp";
-        foreach (var file in new[] { leftover, ofAnotherAutomation, unrelated })
+        foreach (var file in new[] { leftover, ofAnotherFile, unrelated })
         {
             File.WriteAllText(file, "{");
         }
@@ -148,58 +97,25 @@ public sealed class AutomationCheckpointStoreTests : IDisposable
         // Assert
         Assert.Equal("Open", checkpoint?.CurrentState);
         Assert.False(File.Exists(leftover));
-        Assert.True(File.Exists(ofAnotherAutomation));
+        Assert.True(File.Exists(ofAnotherFile));
         Assert.True(File.Exists(unrelated));
     }
 
     [Fact]
-    public void WhenTheStoreIsDeleted_ThenTheFileIsGoneAndLaterWritesDoNothing()
+    public void WhenTheStoreIsAbandoned_ThenItNoLongerWritesOrMovesTheFile()
     {
         // Arrange
-        var path = Path.Combine(_directory, "AutomationState", "Storm.json");
-        var store = new AutomationCheckpointStore(path);
-        store.Write(new AutomationCheckpoint());
-
-        // Act
-        store.Delete();
-        store.Write(new AutomationCheckpoint { CurrentState = "Open" });
-
-        // Assert
-        Assert.False(File.Exists(path));
-    }
-
-    [Fact]
-    public void WhenAnotherStoreTakesTheFile_ThenTheFirstStoreNoLongerWritesOrDeletesIt()
-    {
-        // Arrange
-        var path = Path.Combine(_directory, "AutomationState", "Storm.json");
-        var first = new AutomationCheckpointStore(path);
-        first.Write(new AutomationCheckpoint { CurrentState = "Open" });
-
-        // Act
-        var second = new AutomationCheckpointStore(path);
-        second.Write(new AutomationCheckpoint { CurrentState = "Closed" });
-        first.Write(new AutomationCheckpoint { CurrentState = "Open" });
-        var isDeletedByTheFirst = first.Delete();
-
-        // Assert
-        Assert.False(isDeletedByTheFirst);
-        Assert.Equal("Closed", second.Read()?.CurrentState);
-    }
-
-    [Fact]
-    public void WhenAStoreIsReleased_ThenItNoLongerWritesTheFile()
-    {
-        // Arrange
-        var path = Path.Combine(_directory, "AutomationState", "Storm.json");
+        var path = Path.Combine(_directory, "Storm", AutomationCheckpointStore.FileName);
         var store = new AutomationCheckpointStore(path);
         store.Write(new AutomationCheckpoint { CurrentState = "Open" });
 
         // Act
-        store.Release();
+        store.Abandon();
         store.Write(new AutomationCheckpoint { CurrentState = "Closed" });
+        var movedTo = store.MoveAside(DateTimeOffset.UnixEpoch);
 
         // Assert
+        Assert.Null(movedTo);
         Assert.Equal("Open", store.Read()?.CurrentState);
     }
 
@@ -207,7 +123,7 @@ public sealed class AutomationCheckpointStoreTests : IDisposable
     public void WhenTheFileCannotBeReplaced_ThenTheWriteThrows()
     {
         // Arrange
-        var path = Path.Combine(_directory, "AutomationState", "Storm.json");
+        var path = Path.Combine(_directory, "Storm", AutomationCheckpointStore.FileName);
         Directory.CreateDirectory(path);
         var store = new AutomationCheckpointStore(path);
 
