@@ -159,6 +159,7 @@ These are critical conventions the implementation MUST follow:
 - **Consider separate DTOs from subjects** -- don't put `[JsonPropertyName]` on subject properties. Deserialize into internal DTOs, then map to subject properties explicitly. This keeps subjects clean and avoids mixing serialization concerns into the domain model.
 - **Consider hybrid JSON parsing** -- for APIs with dynamic keys (e.g., `"switch:0"`, `"cover:1"`), parse the top level with `JsonElement.EnumerateObject()` and deserialize per-component into typed DTOs.
 - **Child collections: arrays vs dictionaries** -- use arrays when index is the identity (relay 0, pin 3, phase A). Use `Dictionary<string, T>` when identity comes from external system (API IDs, serial numbers). See v2 docs for details.
+- **Data a subject keeps** (files outside its configuration, such as caches or state) -- follow [Keeping Data of a Subject](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#keeping-data-of-a-subject) instead of choosing a folder under the data directory.
 - **Use `ILogger<T>` in the device's service** -- resolve it in `CreateHostedService` for logging errors, warnings, and key lifecycle events. Don't silently swallow exceptions.
 
 ### Deliverables

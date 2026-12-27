@@ -673,6 +673,58 @@ HomeBlaze's context opts out of automatic activation, because it holds local and
 
 Code that creates a device itself activates it with `subject.ActivateHostedService(serviceProvider)` once it is configured. That includes a device's service creating child devices that have a service. [Hosting](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/docs/hosting.md#a-subject-with-a-service) covers who activates and the rest of the semantics.
 
+## Keeping Data of a Subject
+
+A subject that keeps files of its own, such as a timeline, a cache or certificates, gets a private folder, `Subjects/<id>/` in the [data folder](../administration/configuration.md#data-folder). The folder stays with the subject across restarts, renames and moves, and is deleted when the subject is deliberately deleted. The subject needs no path logic and no cleanup code. Settings belong in [`[Configuration]` properties](#configuration-properties) instead.
+
+Implement `IDataDirectoryOwner` with a `[Configuration]` property on the subject class (the attribute on the interface does not save it), call `GetDataDirectoryAsync`, and write with `AtomicFile`, which replaces a file so that it is never read half written. All three are in `HomeBlaze.Abstractions`.
+
+```csharp
+using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Attributes;
+using Microsoft.Extensions.Hosting;
+using Namotion.Interceptor.Attributes;
+
+[InterceptorSubject]
+public partial class Recorder : BackgroundService, IDataDirectoryOwner
+{
+    [Configuration]
+    public partial string? DataDirectoryId { get; set; } // assigned by the host, never set it
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var directory = await this.GetDataDirectoryAsync(stoppingToken);
+        if (directory is null)
+        {
+            return; // no host provides folders, such as in a unit test: run without persistence
+        }
+
+        var path = Path.Combine(directory, "recording.json");
+        await AtomicFile.WriteAllTextAsync(path, "{}", stoppingToken);
+    }
+}
+```
+
+`GetDataDirectoryAsync` returns the full path of the folder, created if needed, or `null` when the context has no `ISubjectDataDirectoryProvider`, as in a unit test or standalone use. A test that needs a folder registers a provider over a temporary directory. The code that writes the data may be the subject's activated service instead of the subject, which then calls the method on the subject (see [Devices](#devices-a-subject-with-a-service)).
+
+The first request assigns the id and saves it with the subject's configuration, as `dataDirectoryId`, so a subject that never asks keeps its file unchanged. Therefore:
+
+- **Request the folder only when the subject is about to store something**, since the first request rewrites the configuration file.
+- **Request it only from the subject's own hosted run work**, such as `ExecuteAsync` or the run loop of its service. Never await it from `ApplyConfigurationAsync` or anything else that runs on a storage worker: the request waits for the storages to load and saves through them, so it can wait for the very work that awaits it.
+- **Pass a token that your stop cancels**, since the request can wait.
+- **The subject must be saved in a configuration**, its own file or nested in another subject's. For a subject that nothing saves, the request throws.
+- **A type with a `[Configuration(RecreateOnChange = true)]` property cannot own a folder** yet. The request throws `NotSupportedException`.
+
+A request that fails throws, so report it in the status of the subject, as for other startup failures.
+
+**Waiting.** A request waits until the graph has settled: the root and the first load of every storage. A folder has one owner instance at a time. A reloaded subject gets it only after the previous instance has left the graph and its hosted services have stopped (`StoppingAsync`, `StopAsync` and `StoppedAsync`), so a final write made there is seen by the new instance. A stop that hangs keeps the folder, and the waiting instance logs a warning every 10 seconds. A canceled request returns at once, and shutdown cancels all waits.
+
+**Duplicates.** A copied configuration file carries the same id. Two subjects that declare one id at startup both fail their requests until HomeBlaze is restarted with `dataDirectoryId` removed from the copy. A copy added while HomeBlaze runs waits for the original to release the folder, with the same warning.
+
+**Deletion.** Only an explicit delete through the storage, such as the **Delete** operation of a subject stored in a file, deletes folders: that of the deleted subject and those of the owners nested in its configuration, once they have stopped. Owners inside a nested storage keep theirs, as their files stay. A folder is also kept when its id is a startup duplicate or another subject still declares it. Moves, reloads, restarts, edits by hand and files deleted on disk never delete a folder.
+
+The edit dialogs do not show `DataDirectoryId`, since changing it would separate the subject from its data.
+
 ## Property Attributes
 
 Add metadata to properties using `[PropertyAttribute]`:
@@ -954,6 +1006,7 @@ Core platform interfaces and attributes:
 | Attributes | `[Configuration]`, `[State]`, `[Operation]`, `[Query]`, `[Slot]`, `[SubjectPath]`, `[SubjectIcon]`, `[ExcludeFromCreation]`, `[SingleInstance]`, `StateUnit` |
 | Display | `ITitleProvider`, `IIconProvider` |
 | Lifecycle | `IConfigurable`, `IMonitoredService`, `IServerSubject` |
+| Data | `IDataDirectoryOwner`, `AtomicFile`, see [Keeping Data of a Subject](#keeping-data-of-a-subject) |
 | Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
 | Security | `IAuthenticatedSubject` |
 | Networking | `IConnectionState`, `INetworkAdapter`, `INetworkHost`, `INetworkClient`, `MacAddresses`, `MacAddressComparison` |

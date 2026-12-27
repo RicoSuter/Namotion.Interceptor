@@ -19,6 +19,7 @@ HomeBlaze persists several categories of data through a pluggable storage layer.
 | Documents | PDFs, images, data files linked to subjects | Binary blobs | Yes |
 | Metadata | Titles, icons and order in navigation, notes, links, tags and comments (see [Metadata](metadata.md)) | JSON (separate from subject config) | Yes |
 | Plugin configuration | NuGet feed URLs, package list | JSON | Yes |
+| Subject data | Agent memory, automation checkpoints, certificates, history database | Files of the subject's own format in `Subjects/<id>/` of the data folder | Yes, see [Subject Data](#subject-data-implemented) |
 | Property values (live state) | Sensor readings, device status | — | No — recovers from field devices (satellites), peers via WebSocket Welcome snapshot (central/standby) |
 | Time-series history | Property change history | Via history sink (see [History](history.md)) | Yes (separate concern) |
 
@@ -268,6 +269,10 @@ The `[State]` attribute marks runtime-only properties that are not persisted.
 `IConfigurationWriter` forms a chain resolved via the subject's parent hierarchy — the nearest parent that implements `IConfigurationWriter` handles persistence. This allows different storage containers to own different subtrees.
 
 A storage container stores one subject per JSON file, so a subject nested in that file's configuration through `[Configuration]` properties, such as a cell of a grid layout, is written by rewriting the whole file. A markdown page rewrites the block of the subject instead, see Write-back under [Markdown Pages](#markdown-pages-implemented). A writer returns `false` when it wrote nothing, because it stores no configuration that contains the subject or is not connected, and its caller has to report that instead of success. `RootManager` writes the root configuration file one save at a time, so two saves of the root at once neither fail on the open file nor let the earlier state overwrite the later one.
+
+## Subject Data [Implemented]
+
+A subject that keeps data of its own outside its configuration, such as an agent's memory or a recorded history, gets a folder `Subjects/<id>/` in the data folder, keyed by an id that the host assigns and saves with the subject's configuration. It is a plain directory beside the storage, not part of it: it is not browsable and the storage backend does not apply to it. How a subject uses it, and when a folder is deleted, is described in [Keeping Data of a Subject](../../development/building-subjects.md#keeping-data-of-a-subject).
 
 ## HA and Multi-Instance Storage [Planned]
 

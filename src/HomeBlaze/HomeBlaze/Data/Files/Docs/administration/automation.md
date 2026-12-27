@@ -318,7 +318,7 @@ The status of a rule starts with its mode, `On`, `DryRun` or `Off` (a rule that 
 
 After a restart, the current state, when it was entered, and the last trigger time and the last run of each rule are restored without a state change event, and offline time counts: a condition such as `now - ../StateEnteredAt > 10m` can be true right after the start. Device readings are not restored; they are missing until the device reports, so rules over them wait. Holds and waiting triggers start over, see [Property conditions](#property-conditions).
 
-The state belongs to the path of the automation: moving it to another folder or renaming its file starts it fresh at the new path, from its initial state. An action and the saved state are not one transaction, so a crash right after a notification can send that notification again after the restart. [Operational details](#operational-details) has where the state is stored and what a crash can lose.
+The state stays with the automation when its file is renamed or moved to another folder. An action and the saved state are not one transaction, so a crash right after a notification can send that notification again after the restart. [Operational details](#operational-details) has where the state is stored and what a crash can lose.
 
 ---
 
@@ -577,13 +577,13 @@ This section describes how the automation stores, batches and limits its work. I
 
 Each automation keeps its current state, when it entered it, and the last trigger time and last run of each rule in a checkpoint file, not in its configuration.
 
-- **Location**: the folder `AutomationState` of the [data folder](configuration.md#data-folder), at the path of the automation: `/Demo/ConveyorGuard` has `Data/AutomationState/Demo/ConveyorGuard.json`. A character that a file name cannot hold, such as `:`, and `%` itself are written as `%` and their hexadecimal code, so that every path has a file of its own.
+- **Location**: `checkpoint.json` in the automation's own folder, `Subjects/<id>/` of the [data folder](configuration.md#data-folder), where `<id>` is the `dataDirectoryId` in its configuration file.
 - **Writes**: the file is replaced as a whole, and each write is flushed to disk. A state change is written before it is published. The runs, run counts and trigger times are written at most every 5 seconds, with the next state change, and when the automation stops.
 - **What a crash loses**: a crash or a power loss can lose the runs of the last 5 seconds, with their run counts and trigger times, so a cooldown can end early and the history shows the run count of such a rule drop, as after a reset of a counter.
 - **Failed writes**: when the runs cannot be written, the status reads "The runs could not be saved and are saved again in 5 seconds: ...", which is shown and logged once and stays, also after a successful run, until the runs are written.
-- **Unreadable file**: a checkpoint that cannot be read is kept next to it as `ConveyorGuard.json.unreadable-<timestamp>`, and the automation starts from its initial state and shows the error until **Reset state** or a saved valid configuration. If the file cannot be moved aside either, the automation writes no checkpoint and keeps the error until **Reset state**, so that the file is never replaced silently. A checkpoint with a run outcome it does not know keeps its state and run counts, without that outcome.
-- **Moves and deletes**: moving or renaming an automation deletes the checkpoint at the old path and starts it again from its initial state, and deleting an automation deletes its checkpoint.
-- **Reset by hand**: stop HomeBlaze and delete the file of the automation.
+- **Unreadable file**: a checkpoint that cannot be read is kept next to it as `checkpoint.json.unreadable-<timestamp>`, and the automation starts from its initial state and shows the error until **Reset state** or a saved valid configuration. If the file cannot be moved aside either, the automation writes no checkpoint and keeps the error until **Reset state**, so that the file is never replaced silently. A checkpoint with a run outcome it does not know keeps its state and run counts, without that outcome.
+- **Moves and deletes**: moving or renaming an automation keeps its checkpoint, and **Delete** deletes it with the folder. An automation whose file is deleted on disk leaves its folder behind.
+- **Reset by hand**: stop HomeBlaze and delete `checkpoint.json` of the automation.
 
 ### Recent runs from history
 
@@ -624,7 +624,6 @@ The following features are not available yet:
 - Dry runs that simulate state changes, so that a workflow of several states can be observed end to end.
 - Computing when other uses of the clock can change, such as `now` compared with a path, as in `now > /Door/Deadline`.
 - Keeping a trigger that waits for Only if across a restart.
-- Keeping the checkpoint when an automation is renamed or moved.
 - Carrying the current state over when it is renamed in the editor.
 - Event descriptors: display names, descriptions, units or hidden fields for event types, and friendly names for event types.
 - Restoring a property from its history at startup, which would interact with readings that start empty.

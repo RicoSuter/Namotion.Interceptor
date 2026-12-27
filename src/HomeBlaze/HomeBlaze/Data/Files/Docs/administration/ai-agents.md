@@ -346,7 +346,7 @@ The agent's own notebook of key-value entries, kept across runs and chats, such 
 - **`update_memory`** is always available and does not count against the tool-call budget. One call applies a list of set and remove changes in order, all or nothing. Removing a key that ends in `/` removes its subtree.
 - **In the prompt**, the memory is marked as data that never overrides the instructions.
 - **The Memory tab** lets you read, add, edit and delete entries once the agent has started. The form warns when the agent changed an entry you are editing, since saving replaces that change; the last write of a key always wins.
-- **A damaged file** is copied to `.memory.json.damaged`; the readable entries are kept.
+- **A damaged file** is copied to `memory.json.damaged`; the readable entries are kept.
 
 ---
 
@@ -496,20 +496,18 @@ Web tools add cost: on the API, each search is billed on top of the tokens and f
 
 ## Files
 
-Each agent keeps its data in the `Agents` folder of the [data folder](configuration.md#data-folder):
+Each agent keeps its data in its own folder, `Subjects/<id>/` of the [data folder](configuration.md#data-folder), where `<id>` is the `dataDirectoryId` in the agent's file:
 
 | File | Content |
 |---|---|
-| `<name>.timeline.jsonl` | The timeline, newest 500 entries; tool arguments and results as previews of up to 2000 characters |
-| `<name>.memory.json` | The memory entries |
-| `<name>.session.<kind>.json` | The chat session, named by the session kind of the provider: `claude-cli` holds the CLI session id, `chat-history` the messages and summary of the Anthropic and OpenAI providers |
-| `<name>.stats.json` | The run count and last activity; without it, the count starts at 0 |
-| `<name>.workdir/` | The working directory of the CLI |
+| `timeline.jsonl` | The timeline, newest 500 entries; tool arguments and results as previews of up to 2000 characters |
+| `memory.json` | The memory entries |
+| `session.<kind>.json` | The chat session, named by the session kind of the provider: `claude-cli` holds the CLI session id, `chat-history` the messages and summary of the Anthropic and OpenAI providers |
+| `stats.json` | The run count and last activity; without it, the count starts at 0 |
+| `workdir/` | The working directory of the CLI |
 
-- **Name**: the agent's path with slashes as underscores, so `/Agents/EnergyAdvisor` becomes `Agents_EnergyAdvisor`. A path with an underscore or a character file names cannot hold gets `__` and a hash, so `/Agents/Energy_Advisor` becomes `Agents_Energy_Advisor__` and eight hex digits.
-- **Letter case**: paths that differ only in case share files on a case-insensitive file system, such as the Windows default. Give such agents names that differ in more than case.
-- **Session kind**: the next turn on a provider of another kind deletes the session file of the old kind. A `<name>.session.json` without a kind, written by 0.11 and earlier, is deleted the same way.
-- **Renaming or moving** the agent's file starts with new, empty files; the old ones stay until you delete them. Deleting the files resets timeline, memory, chat and run count.
+- **Session kind**: the next turn on a provider of another kind deletes the session file of the old kind.
+- **Renaming, moving and deleting**: a renamed or moved agent keeps its files, and **Delete** deletes them with the agent. Deleting the files by hand, with HomeBlaze stopped, resets timeline, memory, chat and run count.
 
 ---
 

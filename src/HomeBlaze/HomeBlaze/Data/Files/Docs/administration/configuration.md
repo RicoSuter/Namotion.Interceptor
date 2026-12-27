@@ -61,11 +61,8 @@ Data/
 ├── Root.json            root configuration
 ├── Secrets.json         values of secret configuration properties
 ├── Files/               devices, dashboards, pages, Plugins.json, docs
-├── Agents/              timeline, memory, chat session, run count and CLI working directory of AI agents
-├── AutomationState/     current state and last runs of automations, one checkpoint file each
 ├── DataProtection-Keys/ ASP.NET Core keys that keep antiforgery tokens valid across restarts
-├── History/Sqlite/      SQLite history
-└── OpcUa/               OPC UA certificates
+└── Subjects/<id>/       data that one subject keeps, one folder per subject
 ```
 
 When running from source, the data folder is `src/HomeBlaze/HomeBlaze/Data`. The container image uses `/data`; see [Installation](installation.md#data-folder).
@@ -78,9 +75,7 @@ A secret can also be typed into a file in plaintext, by hand or in the raw edito
 
 The file is plaintext, created with permissions that let only the user HomeBlaze runs as read it on Linux and macOS. Anyone who can log in as that user or as root can read it, so limit who can log in, run HomeBlaze as its own user, and in Docker keep the data folder on a volume only the container uses. HomeBlaze reads the file once at startup and replaces it with the values it holds in memory whenever a secret is stored, so stop HomeBlaze before restoring or editing `Secrets.json`: a running HomeBlaze overwrites the file on its next secret change, such as a token a device renews, and the restored or edited entries are lost. Each secret keeps its key, and a changed value replaces its entry, so a token that a device renews often does not make the file grow. A changed value is stored when its subject is saved, before the file of the subject is written. When that save is refused or fails, a file that already references the secret reads the new value, while a newly entered secret is only stored and not yet referenced until the next save that succeeds, and the other values of the file stay as they were until the next save that succeeds. Entries of removed secrets stay until a later cleanup. A `Secrets.json` that is not a valid JSON object of string values stops the start, so a restored copy must be complete. A reference whose key is missing, for example after restoring `Files/` without `Secrets.json`, leaves its property empty with a warning in the log until the secret is entered again, which stores it under the same key, or under a new one while another secret property references that key too, such as in a copy of the file. A copied file keeps using the secrets of the original until a secret of the copy is changed, which then gets its own entry, and so does a reference copied to another secret property.
 
-`AutomationState/` holds one checkpoint file per automation with its current state and last runs, described in [Automations: The checkpoint](automation.md#the-checkpoint).
-
-`OpcUa/` holds the certificate stores of the OPC UA client and server subjects, `OpcUa/Client/Pki` and `OpcUa/Server/Pki`, described in [OPC UA](opc-ua.md#certificates).
+`Subjects/` holds the data that subjects keep outside their configuration: the [files of AI agents](ai-agents.md#files), [automation checkpoints](automation.md#the-checkpoint), the [known clients of a UniFi console](../devices/UniFi.md#known-clients), [OPC UA certificates](opc-ua.md#certificates), the [Z-Wave node cache](../devices/ZWave.md#interview-and-node-cache) and the SQLite history database. To find the folder of a subject, read `dataDirectoryId` in its configuration file, which HomeBlaze adds when the subject first needs the folder. The folder stays with the subject when its file is renamed or moved. **Delete** on a subject stored in a file also deletes its folder and the folders of subjects nested in that file; nothing else deletes a folder, so deleting the file on disk or editing it by hand keeps it. A copy of a configuration file carries the same `dataDirectoryId`, so remove it from the copy. Two subjects with the same id at startup both get no folder until a restart without the duplicate, and a copy added while HomeBlaze runs waits for the original, with a warning in the log.
 
 ---
 
