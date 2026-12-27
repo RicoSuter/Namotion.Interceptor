@@ -16,12 +16,20 @@ public sealed class DisposableRecordingLifecycleService : RecordingLifecycleServ
     /// <summary>Awaited inside <see cref="StoppedAsync"/> without honoring its token.</summary>
     public Task? StoppedHold { get; init; }
 
+    /// <summary>Runs at the end of <see cref="StoppedAsync"/>.</summary>
+    public Func<Task>? StoppedAction { get; init; }
+
     public override async Task StoppedAsync(CancellationToken cancellationToken)
     {
         await base.StoppedAsync(cancellationToken);
         if (StoppedHold is not null)
         {
             await StoppedHold;
+        }
+
+        if (StoppedAction is not null)
+        {
+            await StoppedAction();
         }
 
         _recorder.Record(_name, "StoppedReturned");

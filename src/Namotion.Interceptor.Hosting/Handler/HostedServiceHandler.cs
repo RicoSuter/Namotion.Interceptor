@@ -43,7 +43,10 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
     /// </summary>
     private CancellationToken _shutdownToken;
 
-    /// <summary>The slots the stopping phase found, which the stop phases stop. Written once, before the gate is read.</summary>
+    /// <summary>
+    /// The slots the stopping phase found, which the stop phases stop. Written once by the stopping phase, before it sets
+    /// _shutdownSnapshotTaken and _stoppingPhaseCompleted, which order it for the stop phases.
+    /// </summary>
     private KeyValuePair<HostedServiceSlot, IInterceptorSubject>[] _shutdownSnapshot = [];
     private readonly ConcurrentDictionary<HostedServiceSlot, IInterceptorSubject> _stopOnDrain = new();
     // Reference equality, as everywhere a subject is a key: two value equal subjects sharing one entry
@@ -237,7 +240,8 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
     /// transition, or canceling an <c>AttachHostedServiceAsync</c> await would abort a start already
     /// under way and record it as a failure.
     /// </remarks>
-    internal Task? TryTakeOwnershipAndStart(IInterceptorSubject subject, HostedServiceSlot slot)
+    internal Task? TryTakeOwnershipAndStart(
+        IInterceptorSubject subject, HostedServiceSlot slot, HostedServiceStartOutcome? outcome = null)
     {
         if (_gate.IsDraining)
         {
@@ -256,7 +260,7 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
         var start = slot.TryTakeOwnershipAndEnqueueAsync(
             this,
             subject,
-            () => RunStartAsync(subject, slot, completionDeferrals, startDeferral),
+            () => RunStartAsync(subject, slot, completionDeferrals, startDeferral, outcome),
             out var ownershipTaken);
 
         if (start is null)
@@ -298,17 +302,20 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
         IInterceptorSubject subject,
         HostedServiceSlot slot,
         IDisposable[] completionDeferrals,
-        HostedServiceStartDeferral? startDeferral)
+        HostedServiceStartDeferral? startDeferral,
+        HostedServiceStartOutcome? outcome)
     {
         try
         {
-            slot.SetStartRefusedByShutdown(false);
             await _gate.WaitForOpenAsync().ConfigureAwait(false);
             if (!MayStart(subject, slot)
                 || (startDeferral is not null && !await WaitForStartDeferralAsync(subject, slot, startDeferral).ConfigureAwait(false)))
             {
-                // Read by an awaited attach, which reports a start the shutdown kept from running as refused.
-                slot.SetStartRefusedByShutdown(_gate.IsDraining);
+                if (_gate.IsDraining)
+                {
+                    outcome?.MarkRefusedByShutdown();
+                }
+
                 return;
             }
 
@@ -718,7 +725,7 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
         catch (OperationCanceledException exception)
             when (step == StopStep.Stop
                 || HostedServiceLifecycleHooks.IsCanceledBy(exception, cancellationToken)
-                || (_gate.IsDraining && exception.CancellationToken == _shutdownToken))
+                || exception is HostedServiceCallRefusedException)
         {
             return null;
         }
@@ -769,7 +776,8 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
         }
         catch (Exception exception)
         {
-            if (!HostedServiceLifecycleHooks.IsCanceledBy(exception, cancellationToken))
+            if (!HostedServiceLifecycleHooks.IsCanceledBy(exception, cancellationToken)
+                && exception is not HostedServiceCallRefusedException)
             {
                 _logger?.LogError(
                     exception,
@@ -1031,11 +1039,11 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
 
             if (cancellationToken.IsCancellationRequested)
             {
-                throw new OperationCanceledException(cancellationToken);
+                throw new HostedServiceCallRefusedException(cancellationToken);
             }
         }
 
-        throw new OperationCanceledException(shutdownToken);
+        throw new HostedServiceCallRefusedException(shutdownToken);
     }
 
     /// <summary>
@@ -1220,8 +1228,8 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
     /// <summary>
     /// Runs the shutdown of <see cref="StopAsync"/> when it has not begun, so a host disposed without being stopped still
     /// stops and disposes what this handler started and refuses every later start. After a <see cref="StoppingAsync"/>
-    /// alone it first waits for the stopping phase within the same timeout, and past it runs the stop phases anyway, as
-    /// every phase still runs past a deadline. Does nothing after a stop.
+    /// alone it first waits for the stopping phase within the same timeout. Past it, it starts the stop phases without
+    /// waiting for them, as every phase still runs past a deadline. Does nothing after a stop.
     /// </summary>
     /// <remarks>
     /// The container disposes in reverse creation order, so a service it created after the handler, such

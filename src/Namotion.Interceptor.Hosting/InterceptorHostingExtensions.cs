@@ -69,7 +69,8 @@ public static class InterceptorHostingExtensions
         this IInterceptorSubject subject, Func<T> factory, CancellationToken cancellationToken)
         where T : class, IHostedService
     {
-        var attachment = Attach(subject, factory, openGate: true, out var handler, out var start);
+        var outcome = new HostedServiceStartOutcome();
+        var attachment = Attach(subject, factory, openGate: true, out var handler, out var start, outcome);
         if (handler is null)
         {
             // No handler means no context to bound the lifetime, so the factory is stored and nothing runs.
@@ -81,7 +82,7 @@ public static class InterceptorHostingExtensions
             await start.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        if (start is null ? handler.IsShuttingDown : attachment.Slot.StartRefusedByShutdown)
+        if (start is null ? handler.IsShuttingDown : outcome.RefusedByShutdown)
         {
             // Refused, before the enqueue or by the start body, so removed again rather than left for a later host, as a
             // faulted start is.
@@ -283,7 +284,8 @@ public static class InterceptorHostingExtensions
         Func<T> factory,
         bool openGate,
         out HostedServiceHandler? handler,
-        out Task? start)
+        out Task? start,
+        HostedServiceStartOutcome? outcome = null)
         where T : class, IHostedService
     {
         // Resolved before the add and again after it, for the reasons in
@@ -292,7 +294,7 @@ public static class InterceptorHostingExtensions
         handler = subject.Context.TryGetService<HostedServiceHandler>();
         var attachment = new HostedServiceAttachment<T>(new HostedServiceSlot(factory, subject: null));
         PublishAttachment(subject, attachment);
-        start = StartPublishedAttachment(subject, attachment.Slot, openGate, ref handler);
+        start = StartPublishedAttachment(subject, attachment.Slot, openGate, ref handler, outcome);
         return attachment;
     }
 
@@ -302,7 +304,11 @@ public static class InterceptorHostingExtensions
     /// start, or null when nothing was enqueued.
     /// </summary>
     private static Task? StartPublishedAttachment(
-        IInterceptorSubject subject, HostedServiceSlot slot, bool openGate, ref HostedServiceHandler? handler)
+        IInterceptorSubject subject,
+        HostedServiceSlot slot,
+        bool openGate,
+        ref HostedServiceHandler? handler,
+        HostedServiceStartOutcome? outcome = null)
     {
         handler ??= TryResolveHandlerAfterPublish(subject);
         if (handler is null)
@@ -321,7 +327,7 @@ public static class InterceptorHostingExtensions
 
         // The liveness read, the ownership take and the enqueue have to be one step, which a caller
         // cannot compose without reopening the window a concurrent context detach slips through.
-        return handler.TryTakeOwnershipAndStart(subject, slot);
+        return handler.TryTakeOwnershipAndStart(subject, slot, outcome);
     }
 
     /// <summary>

@@ -929,6 +929,153 @@ public class HostedServiceLifecycleTests
         Assert.Equal(AllPhasesOf("a"), recorder.EntriesOf("a"));
     }
 
+    [Fact]
+    public async Task WhenTheStoppedHookOfAnInstanceARemovalFinishesAwaitsARefusedDetach_ThenNothingIsLogged()
+    {
+        // Arrange
+        var (host, context, recorder, _, logger) = await StartHostAsync();
+        using var _ = host;
+        var person = new Person(context);
+        var siblingAttachment = await person.AttachHostedServiceAsync(() => new RecordingLifecycleService("s", recorder), CancellationToken.None)
+            .WaitAsync(TestTimeouts.Default);
+        var stopHold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var clearer = new ChildClearingHostedSubject { StopHold = stopHold.Task };
+        var b = new PersonWithLifecycleService("b", recorder);
+        clearer.Child = b;
+        ((IInterceptorSubject)clearer).Context.AddFallbackContext(context);
+        await b.AttachHostedServiceAsync(
+                () => new DisposableRecordingLifecycleService("d", recorder)
+                {
+                    StoppedAction = () => person.DetachHostedServiceAsync(siblingAttachment, CancellationToken.None)
+                },
+                CancellationToken.None)
+            .WaitAsync(TestTimeouts.Default);
+        await recorder.WaitForAsync("b:Started", "d:Started");
+
+        // Act - "b" leaves the graph after the shutdown stopped it, so its removal runs the StoppedAsync of "d".
+        var stopping = host.StopAsync();
+        await recorder.WaitForAsync("b:Stop", "d:Stop");
+        stopHold.SetResult();
+        await stopping.WaitAsync(TestTimeouts.Default);
+        await recorder.WaitForAsync("d:Disposed");
+
+        // Assert
+        Assert.Empty(logger.Errors);
+    }
+
+    [Fact]
+    public async Task WhenAStoppingHookAwaitsARefusedDetachUnderAnUncancelableShutdownToken_ThenNothingIsLogged()
+    {
+        // Arrange
+        var (host, context, recorder, root, logger) = await StartHostAsync();
+        using var _ = host;
+        var person = new Person(context);
+        var siblingAttachment = await person.AttachHostedServiceAsync(() => new RecordingLifecycleService("s", recorder), CancellationToken.None)
+            .WaitAsync(TestTimeouts.Default);
+        root.Child = new PersonWithLifecycleService("a", recorder)
+        {
+            StoppingAction = hookToken => person.DetachHostedServiceAsync(siblingAttachment, hookToken)
+        };
+        await recorder.WaitForAsync("a:Started");
+        var handler = context.TryGetService<HostedServiceHandler>()!;
+
+        // Act
+        await handler.StoppingAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await handler.StopAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(AllPhasesOf("a"), recorder.EntriesOf("a"));
+        Assert.Equal(AllPhasesOf("s"), recorder.EntriesOf("s"));
+        Assert.Empty(logger.Errors);
+    }
+
+    [Fact]
+    public async Task WhenAnAwaitedAttachsStartIsSkippedOutsideTheShutdown_ThenTheAttachSucceeds()
+    {
+        // Arrange
+        var (host, context, recorder, root, _) = await StartHostAsync();
+        using var _ = host;
+        var p = new PersonWithLifecycleService("p", recorder);
+        root.Child = p;
+        await recorder.WaitForAsync("p:Started");
+        var deferral = context.DeferHostedServiceStarts()!;
+        var attaching = p.AttachHostedServiceAsync(() => new RecordingLifecycleService("a", recorder), CancellationToken.None);
+
+        // Act - "p" leaves the graph while the start is deferred, so the start is skipped without any shutdown.
+        root.Child = null;
+        deferral.Dispose();
+        var attachment = await attaching.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Contains(attachment, p.GetHostedServiceAttachments());
+        Assert.Empty(recorder.EntriesOf("a"));
+        await host.StopAsync().WaitAsync(TestTimeouts.Default);
+    }
+
+    [Fact]
+    public async Task WhenARemovalStopsAnInstanceWhoseStoppingAsyncTheShutdownAbandoned_ThenItIsDisposedOnlyAfterThatHookReturns()
+    {
+        // Arrange
+        var (host, context, recorder, root, _) = await StartHostAsync();
+        using var _ = host;
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var p = new PersonWithLifecycleService("p", recorder);
+        root.Child = p;
+        await p.AttachHostedServiceAsync(
+                () => new DisposableRecordingLifecycleService("d", recorder)
+                {
+                    StoppingGate = hold,
+                    StoppingIgnoresToken = true,
+                    StoppingAction = _ =>
+                    {
+                        recorder.Record("d", "StoppingReturned");
+                        return Task.CompletedTask;
+                    }
+                },
+                CancellationToken.None)
+            .WaitAsync(TestTimeouts.Default);
+        var handler = context.TryGetService<HostedServiceHandler>()!;
+        using var cancellation = new CancellationTokenSource();
+        var stoppingPhase = handler.StoppingAsync(cancellation.Token);
+        await recorder.WaitForAsync("d:Stopping");
+        await cancellation.CancelAsync();
+        await stoppingPhase.WaitAsync(TestTimeouts.Default);
+
+        // Act - "p" and "d" leave the graph before the stop phases, so a removal stops "d" while its StoppingAsync runs.
+        root.Child = null;
+        await recorder.WaitForAsync("d:StoppedReturned");
+        var disposed = recorder.WaitForAsync("d:Disposed");
+        // A short bound for something that must not happen: without the chain, the dispose follows at once.
+        var disposedWhileTheHookRan = await Task.WhenAny(disposed, Task.Delay(TimeSpan.FromMilliseconds(200))) == disposed;
+        hold.SetResult();
+        await disposed;
+
+        // Assert
+        var entries = recorder.Entries;
+        Assert.False(disposedWhileTheHookRan, string.Join(", ", entries));
+        Assert.True(entries.IndexOf("d:Disposed") > entries.IndexOf("d:StoppingReturned"), string.Join(", ", entries));
+        await host.StopAsync().WaitAsync(TestTimeouts.Default);
+    }
+
+    [Fact]
+    public async Task WhenARefusedCallWithAnUnrelatedTokenFollowsAShutdownUnderAnUncancelableToken_ThenItCompletesCanceled()
+    {
+        // Arrange
+        var (host, context, recorder, _, _) = await StartHostAsync();
+        using var _ = host;
+        using var unrelated = new CancellationTokenSource();
+        var person = new Person(context);
+        var handler = context.TryGetService<HostedServiceHandler>()!;
+        await handler.StoppingAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await handler.StopAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => person
+            .AttachHostedServiceAsync(() => new RecordingLifecycleService("a", recorder), unrelated.Token)
+            .WaitAsync(TestTimeouts.Default));
+        Assert.Empty(recorder.EntriesOf("a"));
+    }
+
     /// <summary>
     /// Starts a host with a subject "root" in its context that holds the children, records as "root" and is
     /// itself started and stopped. <paramref name="configure"/> registers services after the handler.

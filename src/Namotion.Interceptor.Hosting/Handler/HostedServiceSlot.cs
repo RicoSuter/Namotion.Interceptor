@@ -59,7 +59,8 @@ internal sealed class HostedServiceSlot
     private IHostedService? _stoppedInstance;
     private IHostedService? _stoppingCalledFor;
     private Task? _abandonedHook;
-    private bool _startRefusedByShutdown;
+
+    // Written under _queueLock, read there and, through IsDetached, with Volatile from any thread.
     private bool _detached;
 
     /// <summary>
@@ -242,15 +243,6 @@ internal sealed class HostedServiceSlot
         _abandonedHook = null;
         return hook;
     }
-
-    /// <summary>
-    /// Whether the last start body returned without starting because the shutdown had begun. Written by start bodies, read
-    /// by an awaited attach once its start completed.
-    /// </summary>
-    public bool StartRefusedByShutdown => Volatile.Read(ref _startRefusedByShutdown);
-
-    /// <summary>Records the outcome <see cref="StartRefusedByShutdown"/> reports. Only start bodies call it.</summary>
-    public void SetStartRefusedByShutdown(bool refused) => Volatile.Write(ref _startRefusedByShutdown, refused);
 
     /// <summary>Takes the instance <see cref="KeepStoppedInstance"/> kept, or null.</summary>
     public IHostedService? TakeStoppedInstance()
